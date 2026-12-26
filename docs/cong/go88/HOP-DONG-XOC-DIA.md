@@ -699,3 +699,18 @@ Client hỏi khoá `xocDia` của `popupFAQRemoteConfig`, mỗi nút một **tra
 - `render.mjs` có thêm kiểu dòng `cards` (thẻ: hàng đồng xu, tên, ghi chú, tiền nhận), và vẽ bỏ một trang trước khi vẽ thật: trang đầu tiên của trình
   duyệt thu nhỏ xúc xắc khác mọi trang sau, làm phép so "vẽ hai lần phải giống nhau" đỏ.
 - Chưa đo trên bản build có vá FAQ-1: cỡ 1200×520 là cỡ ảnh kiểm MD5 đã đo hiện trọn trong cùng popup.
+
+## 21. Trang quản trị Xóc Đĩa (26/12, phiếu 08 gói 4)
+
+Mã: `backend/src/Platform.Admin/web/src/XocDia.tsx`, `xocdia.css` (mọi lớp nằm dưới `.xd`); ảnh cắt từ client, nguồn từng ảnh ở
+`backend/src/Platform.Admin/web/public/xocdia/SOURCES.md`. Một lệnh đọc `xocdia-table` mỗi 2 giây cho cả trang, dừng khi tab ẩn. Auto thua chỉ ở trang Auto thua.
+
+- **Phòng**: bốn thẻ linh vật (6 Long, 7 Hổ, 8 Sư, 9 Phụng), sáu nút bàn (0…5). Mở trang là phòng Phụng.
+- **Sân khấu**: `round` quyết định pha. Trước `bettingAt` là đang xóc; tới `closesAt` là đang cược, vòng đếm chạy theo giờ của server (`now`); 5 giây cuối
+  đổi đỏ; `status` 2 thì nhấc bát, bốn quân lăn ra đúng `coin1…coin4`. Hết ván thì đĩa còn giữ kết quả ván trước. Phụng nổ hũ khi `jackpot.asks` có dòng của
+  ván này ở trạng thái 2.
+- **Đặt kết quả**: lật từng quân, bấm một trong bảy cửa (bấm lại đổi sang bộ khác cũng ăn cửa đó), hoặc bấm một trong năm bộ. Lãi lỗ nhà cái = tổng tiền thật
+  trừ `stake × tỉ lệ` của các cửa ăn, làm tròn xuống từng cửa; server làm tròn theo từng người ở từng cửa (`RoundRules.Settle`) nên có thể lệch vài xu. Tỉ lệ và cửa ăn ghi ở `GATES` của trang,
+  chép từ `Games.XocDia`: đổi luật thì đổi cả hai chỗ.
+- **Tiền ảo, khách ảo**: khoá `virtual` (V975, `../../THIET-KE-QUAN-LY-BOT.md` §17); sáu bàn không có bàn ảo nên hiện "Không có bàn ảo".
+- **Đường cầu**: 100 ván, chẵn trắng, lẻ đỏ, số trong chấm là số quân trắng; ô tính theo số ván nên ván mới không làm dời ô cũ.

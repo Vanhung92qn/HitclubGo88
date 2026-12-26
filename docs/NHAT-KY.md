@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Trang quản trị Xóc Đĩa vẽ lại: chiếu, đĩa, bát, bốn linh vật (chat 08, gói 4b)
+
+- **Việc**: `XocDia.tsx`, `xocdia.css` viết lại, ảnh ở `public/xocdia/`. Chọn phòng bằng thẻ linh vật, bát có vòng đếm, mở bát thì quân lăn ra đúng kết quả;
+  đặt kết quả bằng từng quân, bằng cửa hoặc bộ có sẵn, thấy ngay lãi lỗ nhà cái; bảy cửa có tiền thật, tiền ảo, số người; đường cầu 100 ván; Hũ Phụng.
+  Chi tiết: `cong/go88/HOP-DONG-XOC-DIA.md` §21.
+- **Không đổi gì ở server**: mọi nút cũ còn nguyên và gọi đúng endpoint cũ. Trang vẫn đọc một lệnh mỗi 2 giây.
+- **Cạm bẫy**: CSS của trang nạp trước `index.css`, nên lớp đổi màu một nút `.btn` phải viết `.xd .xd-pop`; viết `.xd-pop` thì mất màu mà không báo gì.
+- **Kiểm**: chụp headless 390×844 và 1440×900 ở ba giao diện với dữ liệu giả, sáu pha của ván; không tràn ngang, không lỗi CSP, nút nào cũng ≥ 44 px.
+
 ## 2026-12-26 — Deploy lượt 2 của đợt 4, và vì sao build trên máy dev lâu (lead)
 
 - **LIVE** Hitclub 15:35, Go88 15:38, `709748159`: Xóc Đĩa gói 1 + 2 (chat 08), trang chỉnh cầu Lô Đề Siêu Tốc V850 (chat 12), video dealer cho tám bàn C5 (chat 05), người chơi ảo và hũ của Aviator V990 (chat 11), ảnh luật Tài Xỉu

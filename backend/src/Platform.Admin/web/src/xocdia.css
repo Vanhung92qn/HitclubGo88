@@ -1,105 +1,324 @@
-/* Xóc Đĩa board — coins and the gate / result controls. Layout (bc-*) is reused from baucua.css. */
+/* Xóc Đĩa's admin page, version 2 (docs/cong/go88/HOP-DONG-XOC-DIA.md §21). The page stands on the system's own surfaces (light, dark, One Dark);
+   the game is on the stage alone: a woven mat in the room's colour, the porcelain plate, the bowl, the coins, the room's beast
+   (public/xocdia/SOURCES.md). Motion is transform and opacity only, and stops when the machine asks for less. The few values that move are
+   custom properties set through the CSSOM (the admin CSP has no 'unsafe-inline'). Classes all xd-prefixed and under .xd: the SPA's CSS is global. */
 
-.xd-coins {
-  display: inline-flex;
-  gap: 0.25rem;
-  align-items: center;
-}
-
-.xd-coin {
-  width: 1.15rem;
-  height: 1.15rem;
-  border-radius: 50%;
-  display: inline-block;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22);
-}
-
-.xd-coin.red {
-  background: radial-gradient(circle at 35% 30%, #e46b6b, #c0392b);
-}
-
-.xd-coin.white {
-  background: radial-gradient(circle at 35% 30%, #ffffff, #e4e0d1);
-}
-
-.xd-result {
+.xd {
+  --xd-red: #c62828;
+  --xd-gold: #a86a00;
+  --xd-gold-rgb: 200, 137, 20;
+  --xd-ease: cubic-bezier(.16, 1, .3, 1);
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin: 0.5rem 0 0.2rem;
-}
-
-.xd-rt {
-  font-weight: 700;
-  font-size: 1.05rem;
-}
-
-.xd-cell {
-  text-align: center;
-  justify-content: center;
-}
-
-.xd-rooms,
-.xd-gates {
-  display: flex;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  margin-top: 0.35rem;
-}
-
-.xd-results {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-top: 0.5rem;
-}
-
-.xd-res {
-  display: inline-flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.55rem 0.7rem;
-  border-radius: 0.7rem;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  background: rgba(128, 128, 128, 0.08);
-  color: inherit;
-  cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+:root[data-theme="dark"] .xd, :root[data-theme="onedark"] .xd { --xd-red: #ef5350; --xd-gold: #f2be55; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .xd { --xd-red: #ef5350; --xd-gold: #f2be55; }
+}
+.xd .page-head { margin-bottom: 0; }
+
+/* The rooms: one colour each, the players' tables share the jade one. */
+.xd .r-table { --room: #14705f; --room-rgb: 20, 112, 95; --mat: #0c3f37; }
+.xd .r-long { --room: #1f62c9; --room-rgb: 31, 98, 201; --mat: #10305f; }
+.xd .r-ho { --room: #1a8a50; --room-rgb: 26, 138, 80; --mat: #0d4329; }
+.xd .r-su { --room: #cf6a12; --room-rgb: 207, 106, 18; --mat: #6a300a; }
+.xd .r-phung { --room: #b52a84; --room-rgb: 181, 42, 132; --mat: #561241; }
+
+.xd-dim { color: var(--text-muted); font-size: .84rem; }
+.xd-note { margin: .75rem 0 0; color: var(--text-muted); font-size: .8rem; line-height: 1.45; }
+.xd-kicker { display: block; color: var(--text-muted); font-size: .8rem; font-weight: 600; }
+.xd-head { display: flex; align-items: center; justify-content: space-between; gap: .35rem .75rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.xd-head h2 { margin: 0; font-size: 1.02rem; font-weight: 700; }
+.xd-net { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.xd-net.up { color: var(--success); }
+.xd-net.down { color: var(--danger); }
+.xd-net.flat { color: var(--text-muted); }
+.xd-legend { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; color: var(--text-muted); font-size: .82rem; }
+.xd-legend i { width: .7rem; height: .7rem; border-radius: 50%; }
+.xd-legend i:not(:first-child) { margin-left: .5rem; }
+.xd-legend b { margin-left: .5rem; color: var(--text); }
+.xd-legend i.real { background: var(--l-user); }
+.xd-legend i.virtual { background: var(--l-crowd); }
+.xd-legend i.even { background: #fbf7ec; box-shadow: inset 0 0 0 1px #a99f88; }
+.xd-legend i.odd { background: #c62828; }
+
+.xd button { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+
+/* ---------- quân vị: one face vermilion, one face white ---------- */
+.xd-coins { display: inline-flex; align-items: center; gap: .22rem; }
+.xd-coin { display: inline-block; flex: 0 0 auto; width: 1.05rem; height: 1.05rem; border-radius: 50%; }
+.xd-coin.white { background: radial-gradient(circle at 38% 32%, #fff 0 30%, #f4eedf 62%, #d9cfb9); box-shadow: inset 0 0 0 1px #a99f88; }
+.xd-coin.red { background: radial-gradient(circle at 38% 32%, #ec6a5a 0 12%, #cf2f2a 55%, #97191a); box-shadow: inset 0 0 0 1px rgba(80, 6, 8, .55); }
+
+.xd-slot { display: inline-flex; gap: .2rem; }
+.xd-slot i {
+  min-width: 1.35rem; padding: .08rem .25rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2);
+  color: var(--text-muted); font-style: normal; font-size: .78rem; font-weight: 700; text-align: center;
+}
+.xd-slot i.hit { border-color: rgb(var(--xd-gold-rgb)); background: rgba(var(--xd-gold-rgb), .2); color: var(--xd-gold); }
+
+/* ---------- choosing the room ---------- */
+.xd-rooms { display: grid; gap: .65rem; }
+.xd-houses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+.xd-house {
+  position: relative; display: flex; align-items: center; min-height: 84px; padding: .7rem .9rem; overflow: hidden; border: 0;
+  border-radius: var(--radius); background: linear-gradient(100deg, var(--mat), var(--room)); color: #fff; text-align: left; cursor: pointer;
+  transition: transform .2s var(--xd-ease), box-shadow .2s;
+}
+.xd-house img {
+  position: absolute; right: -.2rem; top: 50%; height: 118%; width: auto; max-width: 62%; object-fit: contain; transform: translateY(-50%);
+  opacity: .82; transition: transform .35s var(--xd-ease), opacity .2s;
+}
+.xd-house.r-ho img, .xd-house.r-su img { height: 84%; right: .5rem; }
+.xd-house-text { position: relative; display: grid; gap: .1rem; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.xd-house-text b { font-size: 1.15rem; font-weight: 800; }
+.xd-house-text small { font-size: .78rem; font-weight: 500; }
+.xd-house.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--room); }
+.xd-house.on img { opacity: 1; transform: translateY(-50%) scale(1.06); }
+.xd-tables { display: flex; flex-wrap: wrap; gap: .45rem; }
+.xd-chip {
+  min-height: 44px; padding: .4rem .95rem; border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface);
+  color: var(--text-muted); font-size: .88rem; font-weight: 600; cursor: pointer; transition: color .15s, border-color .15s, background-color .15s;
+}
+.xd-chip.on { border-color: var(--accent); background: rgba(var(--accent-rgb), .12); color: var(--accent); }
+
+.xd-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1rem; align-items: stretch; }
+
+/* ---------- the stage ---------- */
+.xd-stage { display: flex; flex-direction: column; overflow: hidden; }
+.xd-mat {
+  --dish: 272px;
+  position: relative; flex: 1 1 auto; display: flex; align-items: flex-end; justify-content: center; min-height: 410px; padding: 0 1rem 1.9rem;
+  overflow: hidden; isolation: isolate;
+  /* the reed of a chiếu: fine weft over the room's colour, with its two border bands */
+  background:
+    linear-gradient(to right, rgba(0, 0, 0, .34) 0 14px, rgba(240, 205, 130, .5) 14px 16px, transparent 16px 24px, rgba(240, 205, 130, .28) 24px 25px, transparent 25px calc(100% - 25px), rgba(240, 205, 130, .28) calc(100% - 25px) calc(100% - 24px), transparent calc(100% - 24px) calc(100% - 16px), rgba(240, 205, 130, .5) calc(100% - 16px) calc(100% - 14px), rgba(0, 0, 0, .34) calc(100% - 14px)),
+    radial-gradient(ellipse 62% 66% at 50% 62%, rgba(255, 255, 255, .2), transparent 72%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .17) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, var(--mat), var(--room) 140%);
+}
+.xd-mat.plain { --dish: 300px; align-items: center; padding-bottom: 0; }
+.xd-mascot {
+  position: absolute; z-index: 0; left: 50%; top: .6rem; height: 196px; width: auto; max-width: none; transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent);
+}
+/* the tiger's picture is cut flat above and below: its top melts into the mat, the plate hides its foot */
+.xd-stage.r-ho .xd-mascot { top: 1.2rem; height: 146px; -webkit-mask-image: linear-gradient(transparent, #000 16% 72%, transparent 98%); mask-image: linear-gradient(transparent, #000 16% 72%, transparent 98%); }
+.xd-stage.r-su .xd-mascot { top: .5rem; height: 172px; }
+.xd-stage.r-phung .xd-mascot { height: 214px; top: .3rem; }
+
+.xd-dish { position: relative; z-index: 2; flex: 0 0 auto; width: var(--dish); height: var(--dish); border-radius: 50%; box-shadow: 0 16px 26px -8px rgba(0, 0, 0, .65); }
+.xd-ring { position: absolute; inset: -4.5%; width: 109%; height: 109%; }
+.xd-ring circle { fill: none; stroke-width: 2.2; }
+.xd-ring .track { stroke: rgba(0, 0, 0, .35); }
+.xd-ring .left { stroke: #ffd66b; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.xd-dish.closing .xd-ring .left { stroke: #ff6a55; }
+.xd-plate { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xd-plate-ring { stroke: var(--room); }
+.xd-roll { position: absolute; inset: 0; }
+.xd-piece { position: absolute; inset: 0; display: grid; place-items: center; transform: translate(var(--x), var(--y)); }
+.xd-piece .xd-coin { width: 19%; height: 19%; box-shadow: inset 0 0 0 2px rgba(90, 70, 40, .35), 0 4px 6px rgba(40, 25, 5, .45); transform: rotate(var(--r)); }
+.xd-piece.rolls { animation: xd-out .85s var(--xd-ease) calc(.16s + var(--i) * 70ms) both; }
+.xd-piece.rolls .xd-coin { animation: xd-turn .95s var(--xd-ease) calc(.16s + var(--i) * 70ms) both; }
+@keyframes xd-out { from { transform: translate(0, 0); } }
+@keyframes xd-turn { from { transform: rotate(calc(var(--r) - 520deg)) scale(.82); } }
+
+.xd-bowl { position: absolute; inset: 9%; transition: transform .6s var(--xd-ease), opacity .4s ease .12s; }
+.xd-bowl img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 10px 9px rgba(30, 15, 0, .5)); pointer-events: none; }
+.xd-dish.up .xd-bowl { transform: translateY(-62%) rotate(-14deg) scale(.92); opacity: 0; }
+.xd-dish.shaking { animation: xd-shake .32s linear infinite; }
+.xd-dish.betting .xd-bowl img, .xd-dish.closing .xd-bowl img { animation: xd-tremble 2.6s ease-in-out infinite; }
+.xd-dish.closing .xd-bowl img { animation-duration: .8s; }
+@keyframes xd-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  25% { transform: translate(-5px, 3px) rotate(-1.6deg); }
+  50% { transform: translate(4px, -4px) rotate(1.2deg); }
+  75% { transform: translate(5px, 2px) rotate(-.8deg); }
+}
+@keyframes xd-tremble {
+  0%, 62%, 100% { transform: translate(0, 0) rotate(0); }
+  68%, 84% { transform: translate(-1.5px, .5px) rotate(-.7deg); }
+  76%, 92% { transform: translate(1.5px, -.5px) rotate(.7deg); }
+}
+.xd-count {
+  position: absolute; left: 50%; top: 49%; display: grid; place-items: center; width: 27%; height: 27%; border-radius: 50%; transform: translate(-50%, -50%); color: #4a1d06;
+  font-variant-numeric: tabular-nums; text-align: center; pointer-events: none;
+}
+.xd-count:has(b, small) { background: radial-gradient(#fffaf0 40%, rgba(255, 246, 226, .82)); }
+.xd-count b { font-size: 2.3rem; font-weight: 800; line-height: 1; }
+.xd-count small { font-size: 1.05rem; font-weight: 700; }
+.xd-dish.closing .xd-count b { color: #b3160d; }
+
+.xd-meter {
+  position: absolute; z-index: 3; left: 50%; bottom: .55rem; display: flex; align-items: baseline; gap: .45rem; padding: .3rem .95rem; transform: translateX(-50%);
+  border: 1px solid #e9bd5c; border-radius: var(--pill); background: rgba(32, 4, 22, .86); color: #ffe3a0; font-size: .82rem; white-space: nowrap;
+}
+.xd-meter b { color: #ffd45c; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.xd-stage.r-phung .xd-mat { padding-bottom: 3.4rem; }
+
+/* The jackpot popping: the phoenix's flame on both sides of the plate. */
+.xd-flame { position: absolute; z-index: 1; bottom: .5rem; height: 86%; width: auto; mix-blend-mode: screen; transform-origin: 50% 100%; animation: xd-fire 1.1s ease-in-out infinite alternate; }
+.xd-flame.a { left: 2%; }
+.xd-flame.b { right: 2%; animation-delay: -.55s; }
+@keyframes xd-fire {
+  from { transform: scale(.94, .9); opacity: .72; }
+  to { transform: scale(1.05, 1.06); opacity: 1; }
+}
+.xd-banner {
+  position: absolute; z-index: 4; left: 50%; bottom: .55rem; display: grid; justify-items: center; padding: .45rem 1.4rem .5rem; transform: translateX(-50%);
+  border: 1px solid #ffd45c; border-radius: 14px; background: linear-gradient(#8f0f2c, #4d0621); color: #ffe9b0; white-space: nowrap;
+  animation: xd-pop .5s cubic-bezier(.2, 1.5, .4, 1) .5s both;
+}
+.xd-banner span { font-size: .84rem; font-weight: 700; }
+.xd-banner b { color: #ffd45c; font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+@keyframes xd-pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }
+
+.xd-info { display: grid; gap: .8rem; padding: 1rem clamp(1rem, 3vw, 1.25rem) 1.1rem; }
+.xd-info-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.xd-gn { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.xd-phase { padding: .3rem .8rem; border-radius: var(--pill); background: var(--surface-2); color: var(--text-muted); font-size: .84rem; font-weight: 600; }
+.xd-phase.betting { background: rgba(var(--success-rgb), .14); color: var(--success); }
+.xd-phase.closing, .xd-phase.shaking { background: rgba(var(--warning-rgb), .16); color: var(--warning); }
+.xd-phase.open { background: rgba(var(--accent-rgb), .14); color: var(--accent); }
+.xd-phase.void { background: rgba(var(--danger-rgb), .13); color: var(--danger); }
+.xd-result { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; min-height: 1.9rem; }
+.xd-result .xd-coin { width: 1.4rem; height: 1.4rem; }
+.xd-with { display: inline-flex; align-items: center; gap: .35rem; color: var(--text-muted); font-size: .88rem; }
+.xd-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem .75rem; margin: 0; padding-top: .8rem; border-top: 1px solid var(--border-soft); }
+.xd-stats dt { color: var(--text-muted); font-size: .78rem; }
+.xd-stats dd { margin: .1rem 0 0; font-size: 1.12rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xd-stats .real dd { color: var(--l-user); }
+.xd-stats .virtual dd { color: var(--l-crowd); }
+
+/* ---------- setting the result ---------- */
+.xd-set { display: flex; flex-direction: column; }
+.xd-pick { display: flex; justify-content: center; gap: .8rem; padding: .35rem 0 .9rem; }
+.xd-flip { width: 66px; height: 66px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform .15s var(--xd-ease); }
+.xd-flip:active { transform: scale(.93); }
+.xd-flip .xd-coin { display: grid; place-items: center; width: 100%; height: 100%; font-style: normal; font-size: 1.35rem; font-weight: 700; animation: xd-flip .28s ease-out; }
+.xd-flip .xd-coin.white { box-shadow: inset 0 0 0 1.5px #a99f88, inset 0 0 0 6px rgba(169, 159, 136, .2), var(--shadow-1); }
+.xd-flip .xd-coin.red { box-shadow: inset 0 0 0 1.5px #7d1012, inset 0 0 0 6px rgba(80, 6, 8, .22), var(--shadow-1); }
+.xd-flip .xd-coin.none { border: 2px dashed var(--text-faint); background: var(--surface-2); color: var(--text-muted); }
+@keyframes xd-flip { from { transform: scaleX(.08); } }
+.xd-chosen { display: grid; gap: .3rem; min-height: 4.2rem; padding: .7rem .85rem; border-radius: var(--radius-sm); background: var(--surface-2); font-size: .88rem; line-height: 1.4; }
+.xd-chosen > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .15rem .55rem; }
+.xd-chosen > div > span { color: var(--text-muted); }
+.xd-chosen .xd-net { font-size: 1.05rem; }
+.xd-five { display: grid; gap: .35rem; margin-top: .75rem; }
+.xd-res {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; min-height: 44px; padding: .35rem .8rem;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: .9rem; font-weight: 600; text-align: left; cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.xd-res.on { border-color: var(--accent); background: rgba(var(--accent-rgb), .1); }
+.xd-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
+.xd-actions .btn.primary { flex: 1 1 9rem; }
+.xd .xd-cancel { border-color: rgba(var(--danger-rgb), .45); color: var(--danger); }
+.xd-pending { display: flex; align-items: center; gap: .6rem; min-height: 2.2rem; margin-top: .75rem; color: var(--text-muted); font-size: .84rem; }
+.xd-pending.on { padding: .5rem .8rem; border-radius: var(--radius-sm); background: rgba(var(--warning-rgb), .14); color: var(--text); }
+
+/* ---------- Hũ Phụng ---------- */
+.xd-jackpot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem 1.1rem; overflow: hidden; }
+.xd-jackpot-art { height: 96px; width: auto; margin: -.6rem 0 -.6rem -.3rem; }
+.xd-jackpot-main strong { display: block; color: var(--xd-gold); font-size: clamp(1.7rem, 5vw, 2.2rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.xd-jackpot-act { display: grid; justify-items: end; gap: .35rem; }
+.xd .xd-pop { border-color: #a5236f; background: linear-gradient(135deg, #c2338c, #8c1c60); color: #fff; }
+.xd .xd-pop:hover { background: linear-gradient(135deg, #cf3f99, #9a226b); color: #fff; }
+.xd-standing { color: var(--xd-gold); font-size: .84rem; font-weight: 600; }
+.xd-ask { display: inline-block; padding: .12rem .55rem; border-radius: var(--pill); background: var(--surface-2); color: var(--text-muted); font-size: .78rem; font-weight: 600; }
+.xd-ask.s1 { background: rgba(var(--warning-rgb), .16); color: var(--warning); }
+.xd-ask.s2 { background: rgba(var(--success-rgb), .14); color: var(--success); }
+
+/* ---------- the seven gates: the two sides and the pair, then the four exact ones ---------- */
+.xd-gates { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .6rem; }
+.xd-gate {
+  --gate: 150, 140, 115;
+  position: relative; grid-column: span 3; display: grid; align-content: start; justify-items: start; gap: .35rem; min-height: 132px; padding: .8rem .9rem;
+  border: 1px solid rgba(var(--gate), .5); border-radius: var(--radius); background: linear-gradient(rgba(var(--gate), .15), rgba(var(--gate), .03) 62%), var(--surface);
+  text-align: left; cursor: pointer; transition: border-color .2s, box-shadow .2s;
+}
+.xd-gate.g2, .xd-gate.g6, .xd-gate.g5 { grid-column: span 4; }
+.xd-gate.g0, .xd-gate.g1, .xd-gate.g5 { --gate: 206, 48, 44; }
+.xd-gate.g6 { --gate: var(--xd-gold-rgb); }
+.xd-gate-top { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; width: 100%; }
+.xd-gate-top b { font-size: 1.05rem; font-weight: 700; }
+.xd-gate-top em { color: var(--text-muted); font-style: normal; font-size: .84rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.xd-gate-sub { color: var(--text-muted); font-size: .8rem; line-height: 1.05rem; }
+.xd-gate-real, .xd-gate-virtual { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .45rem; font-variant-numeric: tabular-nums; }
+.xd-gate-real { margin-top: .15rem; color: var(--l-user); font-size: 1.2rem; font-weight: 700; }
+.xd-gate-virtual { color: var(--l-crowd); font-size: .95rem; font-weight: 600; }
+.xd-gate small { color: var(--text-muted); font-size: .78rem; font-weight: 500; }
+.xd-gate.would { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.xd-gate.won { border-color: rgb(var(--xd-gold-rgb)); box-shadow: 0 0 0 2px rgb(var(--xd-gold-rgb)), 0 8px 22px -8px rgba(var(--xd-gold-rgb), .8); }
+.xd-gate-flag { position: absolute; right: .8rem; top: -.62rem; padding: .1rem .6rem; border-radius: var(--pill); background: var(--accent); color: var(--accent-contrast); font-size: .78rem; font-weight: 700; }
+.xd-gate.won .xd-gate-flag { background: #ffd054; color: #4a2b00; }
+
+/* ---------- the road ---------- */
+.xd-road-card { min-width: 0; }
+.xd-road { overflow-x: auto; padding: 1px; border-radius: var(--radius-sm); -webkit-overflow-scrolling: touch; }
+.xd-road-grid {
+  --cell: 34px;
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, var(--cell)); grid-auto-columns: var(--cell); width: max-content; min-width: 100%;
+  border-radius: var(--radius-sm); background-color: var(--surface-2);
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: var(--cell) var(--cell);
+}
+.xd-road-grid i { place-self: center; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-style: normal; font-size: .84rem; font-weight: 700; }
+.xd-road-grid i.even { background: #fbf7ec; box-shadow: inset 0 0 0 1.5px #a99f88; color: #4b4333; }
+.xd-road-grid i.odd { background: #c62828; color: #fff; }
+.xd-road-grid i.new { animation: xd-in .45s cubic-bezier(.2, 1.5, .4, 1) both; outline: 2px solid var(--accent); outline-offset: 1px; }
+@keyframes xd-in { from { transform: scale(.3); opacity: 0; } }
+
+.xd-history { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+.xd-hist { display: grid; justify-items: center; gap: .35rem; padding: .55rem .2rem; border-radius: var(--radius-sm); background: var(--surface-2); }
+.xd-hist small { color: var(--text-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) {
+  .xd-house:hover { transform: translateY(-2px); }
+  .xd-house:hover img { opacity: 1; }
+  .xd-chip:hover { border-color: var(--accent); color: var(--text); }
+  .xd-res:hover { border-color: rgba(var(--accent-rgb), .6); }
+  .xd-gate:hover { border-color: rgba(var(--gate), .95); }
 }
 
-.xd-res:hover {
-  border-color: rgba(128, 128, 128, 0.6);
+@media (min-width: 1360px) {
+  .xd-history { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+@media (max-width: 1080px) {
+  .xd-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .xd-houses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .xd-house { min-height: 76px; padding: .6rem .75rem; }
+  .xd-house img { height: 82%; max-width: 50%; right: .1rem; opacity: .9; }
+  .xd-house.r-ho img, .xd-house.r-su img { height: 70%; right: .3rem; }
+  .xd-house-text small { max-width: 5.2rem; line-height: 1.25; }
+  .xd-tables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .xd-mat { --dish: 212px; min-height: 368px; padding-bottom: 1.4rem; }
+  .xd-mat.plain { --dish: 244px; min-height: 300px; }
+  .xd-mascot { height: 162px; }
+  .xd-stage.r-ho .xd-mascot { height: 134px; }
+  .xd-stage.r-su .xd-mascot { height: 156px; }
+  .xd-stage.r-phung .xd-mascot { height: 176px; top: .2rem; }
+  .xd-stage.r-phung .xd-mat { min-height: 396px; padding-bottom: 3.1rem; }
+  .xd-count b { font-size: 1.9rem; }
+  .xd-flame { height: 70%; }
+  .xd-flame.a { left: -14%; }
+  .xd-flame.b { right: -14%; }
+  .xd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem .75rem; }
+  .xd-jackpot { grid-template-columns: auto minmax(0, 1fr); }
+  .xd-jackpot-art { height: 68px; }
+  .xd-jackpot-act { grid-column: 1 / -1; justify-items: stretch; text-align: center; }
+  .xd-gates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .xd-gate, .xd-gate.g2, .xd-gate.g5 { grid-column: span 1; }
+  .xd-gate { order: 3; min-height: 128px; }
+  .xd-gate.g2, .xd-gate.g5 { order: 1; }
+  .xd-gate.g6 { grid-column: 1 / -1; order: 2; min-height: 0; }
+  .xd-history { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-.xd-res.on {
-  border-color: #e0a43b;
-  box-shadow: 0 0 0 2px rgba(224, 164, 59, 0.35);
-}
-
-.xd-res-name {
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
-
-/* "Hũ Phụng": the mini slot's four cells, those like the bowl lit. */
-.xd-slot {
-  display: inline-flex;
-  gap: 0.2rem;
-  align-items: center;
-}
-
-.xd-slot-cell {
-  min-width: 1.2rem;
-  padding: 0 0.25rem;
-  border-radius: 0.3rem;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 700;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-}
-
-.xd-slot-cell.hit {
-  border-color: #e0a43b;
-  background: rgba(224, 164, 59, 0.25);
+@media (prefers-reduced-motion: reduce) {
+  .xd *, .xd *::before, .xd *::after { animation: none !important; transition: none !important; }
 }

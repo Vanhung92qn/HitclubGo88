@@ -2018,7 +2018,13 @@ export interface XocDiaTable {
     // 2009's Phoenix room (V803): the mini slot's four cells, each a figure 0..4 (white coins), once the round is locked; null otherwise.
     slots: number[] | null
   } | null
-  gates: Array<{ gate: number; stake: number }>
+  // Real money and real players by gate; bettors: the round's real players in all.
+  gates: Array<{ gate: number; stake: number; people: number }>
+  bettors: number
+  // What the room's virtual table shows (V975): guests in the room, and by gate its money with how many seated guests hold some. Null where
+  // no host told any (the players' tables).
+  virtual: { people: number; gates: Array<{ gate: number; stake: number; people: number }> } | null
+  // The newest 100 rounds, newest first.
   history: Array<{ gn: number; rt: number; slots: number[] | null }>
   pending: { coin1: number; coin2: number; coin3: number; coin4: number; createdBy: string; createdAt: string; note: string | null } | null
   // The jackpot's room alone. asks: the newest 10 asks and pops — status 1 asked, 2 popped, 3 cancelled (reason); origin 1 an admin's
