@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
+
+- **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
+  nhận 1305 (30 dòng gần nhất) rồi từng 1311. Không cần vá client. Mã: `Games/LoDe/Md5/LoDeMd5Chat.cs`; chỗ móc ở `Realtime`: `IMiniGameFollower` (`ZoneWatches.cs`).
+- **Khách ảo** (`LoDeMd5GuestChatter.cs`, `LoDeMd5GuestLines.cs`): báo con đang theo, khoe con vừa trúng, than con trượt, đọc giải vừa hiện. "Trúng" tính bằng đúng luật
+  của game trên bảng giải đã hiện; không câu nào lặp trong 10 phút.
+- **Cài đặt bot**: V845 thêm dòng 2303 (80 khách, 300 câu một giờ), chép từ bản đang đứng; chiếm khoảng 0,0065 kho tên. Công tắc `LoDe__Md5__Bots__Enabled`.
+- **Cạm bẫy**: client đếm chữ số và âm tiết giống số ("bay", "to"), từ 7 trở lên thì ẩn dòng và chặn người viết 10 phút; câu của khách ảo giữ tối đa 4 chữ số. Plugin
+  `numberGameChatPlugin` dùng chung với Number Game (609): server chỉ nhận 1311 của người đang mở trang 2303.
+
 ## 2026-12-27 — Bầu Cua Bonus 3012 có bảng thưởng và mở ở hai cổng; vì sao 2305, 2306 không hiện hình dealer (lead)
 
 - **Bầu Cua Bonus**: chủ chốt "làm bám theo client". Client không có con số nào, chỉ có hình dạng: viên 1 đến 3, hệ số nguyên, và sáng mọi ô server gửi trong một ván

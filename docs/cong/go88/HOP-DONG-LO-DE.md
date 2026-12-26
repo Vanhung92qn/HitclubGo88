@@ -448,7 +448,7 @@ socket chat riêng như Sunwin.
 | Game | Plugin | Client gửi | Client nhận |
 |---|---|---|---|
 | Lô Đề | `lodeChatPlugin` (LCH:19-55) | 1105 đăng ký (LC:412, 1341, 1378), 1106 huỷ (LC:1397), 1111 `{mgs}` chat (CLC:67) | 1111, 1105, 1112 (LC:1243-1263) |
-| Siêu Tốc | `numberGameChatPlugin` (SCH:21-56) | chỉ 1111 `{mgs}` chat (`T591/ChatLodeSTController.ts:67`); 1305/1306 có hàm nhưng **không ai gọi** [ĐO: grep] | 1311, 1305 (SC:1316-1333) |
+| Siêu Tốc | `numberGameChatPlugin` (SCH:21-56) | chỉ **1311** `{mgs}` chat (`T591/ChatLodeSTController.ts:67` → SCH:30-36); 1305/1306 có hàm nhưng **không ai gọi** [ĐO: grep] | 1311, 1305 (SC:1316-1333) |
 
 - 1111 / 1311 nhận: `{tst?, c, fu, mgs}`; `c` 0 = người chơi (vàng nếu là mình), khác 0 = hệ thống (đỏ); `tst` trùng lần trước ⇒ bỏ.
 - 1105 / 1305: `{cH: [{fu, mgs, iB?, uid?}]}` lịch sử; `iB` khác 0 ⇒ `mgs` là **chuỗi JSON** của một vé (`{money, dai, type, number}`,
@@ -457,7 +457,15 @@ socket chat riêng như Sunwin.
   đã định dạng kiểu "30,000" (LC:1309). Client không bao giờ gửi 1112 (`sendRequestDatCuoc` không ai gọi) ⇒ server tự phát khi có vé
   [ĐỊNH NGHĨA, tuỳ chọn].
 - `sendTKP` (1007 / 1307) không ai gọi.
-- Siêu Tốc không đăng ký ⇒ không nhận được chat (mục 11, L5).
+- **Server của 2303 (27/12)**: client không đăng ký nên server nghe thay. Ai đang mở socket Siêu Tốc (mục 6) thì phiên mini của họ nhận 1305 một
+  lần (30 dòng gần nhất) rồi từng 1311; đóng socket là thôi. Mỗi 1311 mang một `tst` riêng vì client bỏ dòng trùng `tst` với dòng trước. Dòng quá
+  40 ký tự (ô nhập của client) thì bỏ, không báo, như mọi phòng chat; số dư dưới 20.000 xu thì trả popup `[5,{cmd:1,c:1311,mgs}]`.
+  Mã: `Platform.GameHost/Games/LoDe/Md5/LoDeMd5Chat.cs`.
+- **Khách ảo 2303 (27/12)**: nói về con đang theo, con vừa trúng hoặc trượt, giải vừa hiện; chỉ nói điều đã hiện cho người chơi, không lặp câu trong
+  10 phút. Mỗi dòng tối đa 4 chữ số: client đếm chữ số và âm tiết giống số, từ 7 trở lên thì ẩn dòng và chặn người viết 10 phút
+  (`T024/CheckContentChatInvalid.ts:79-127`). Mức chat, số khách: trang cài đặt bot, dòng 2303.
+- Plugin `numberGameChatPlugin` là của **cả** Number Game (`T644/NumberGameController.ts:330`, `:358`; `ChatNumberGameController.ts:53`): cùng mã 1305 /
+  1311. Server chỉ nhận 1311 của người đang mở trang 2303; game kia làm chat thì phải chia lệnh này theo trang đang mở.
 - Định tuyến hai plugin này là việc của socket mini đời B (vùng của làn Phương ngữ, `SocketDialects.cs`).
 
 ## 10. Số dư
@@ -476,7 +484,7 @@ socket chat riêng như Sunwin.
 | L2 | Nuôi số Lô Đề gửi `amount` = `toString()` của số thực, vd `2.01 × 27` ⇒ `"54.269999999999996"`. Với `pay_number` 18, 27: **55.634 / 199.802** cặp ra quá 2 chữ số lẻ [ĐO: Node] | NS:892 (`getTienMoiKy`, NS:742-748) | vá làm tròn 2 số lẻ: đã vá 26/12, gói Y; server đọc thập phân chính xác, từ chối số xu không nguyên |
 | L3 | Nuôi số: HTTP lỗi ⇒ `onLoadErr`, callback không chạy ⇒ nút "Đặt cược" khoá tới khi đóng popup; Lô Đề còn bỏ các miền chưa gửi | NSX:78-87, LRH:211-224; NSXS:68-74, SRH:171-184 | server trả 200 + `failed` cho lỗi từng vé; vá client cho đường lỗi đi tiếp: đã phát hành 26/12 |
 | L4 | Gõ **tổng** tiền: client suy tiền mỗi con rồi làm tròn 2 số lẻ nhưng giữ tổng đã gõ ⇒ `amount ≠ amount_one × pay_number × n` (vd tổng 100 K, `pay_number` 27 ⇒ 3,7 K × 27 = 99,9 K) | LC:1160-1190; SC:1194-1215 | server từ chối ở bước xem trước (Lô Đề); vá client tính lại tổng, cả hai game: đã vá 26/12, gói Y |
-| L5 | Siêu Tốc không bao giờ gửi 1305 ⇒ không có lịch sử chat, không nhận chat của người khác [SUY: tuỳ server có đẩy không cần đăng ký] | SCH:21-25, 52-56 không ai gọi | vá client gọi đăng ký / huỷ như Lô Đề (LC:412, 1397): CHƯA, server chưa có `numberGameChatPlugin` / `lodeChatPlugin` (mục 14 việc 7) |
+| L5 | Siêu Tốc không bao giờ gửi 1305 ⇒ không có lịch sử chat, không nhận chat của người khác [SUY: tuỳ server có đẩy không cần đăng ký] | SCH:21-25, 52-56 không ai gọi | hết với 2303 từ 27/12, **không cần vá client**: server nghe thay (mục 9) |
 | L6 | Vé hoàn tiền không có trạng thái: Lô Đề chỉ 0/1/2 (TLL:35-48), Siêu Tốc chỉ RUNNING/WIN/LOSE (SC:1342-1362; TLS:51-65) | — | chủ duyệt 26/12: nhãn "Hoàn tiền", đã vá, gói Y. Server gửi sẵn `3` (302) và `"REFUND"` (2303) |
 | L7 | Thống kê Lô Đề chọn 50 / 100 kỳ gọi `city_id` 1 cố định thay vì đài đang xem | LC:1789 | vá client dùng đài đang chọn: đã vá 26/12, gói Y |
 | L8 | `isIgnoreShowResult` so **số thứ tự trong ngày** của kỳ: đóng popup ở kỳ 1440 lúc gần 0 h rồi ở lại ⇒ cả ngày sau không hiện xổ (vẫn có kết quả ở tab) | SC:3671-3676, 3512 | vá client so cả mã kỳ (câu hỏi 7): đã phát hành 26/12 |
@@ -522,7 +530,7 @@ Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trư
 5. MD5 mục 7: rút lúc mở, `origin` / `md5`, set kết quả kỳ kế. Chốt kiểm "không lộ" có đột biến (CLAUDE.md §4): đột biến gửi bảng giải
    hay `key` ở 100 / 200 / `results` / `search` / lịch sử ⇒ test đỏ.
 6. Nuôi số Siêu Tốc mục 8: nhận vé cho kỳ chưa mở (lược đồ: kỳ tương lai hay vé chờ — vướng "một kỳ mở mỗi dòng" của V130).
-7. Chat mục 9: định tuyến `lodeChatPlugin`, `numberGameChatPlugin` trên socket mini (qua lead, làn Phương ngữ).
+7. Chat mục 9: `numberGameChatPlugin` của 2303 xong 27/12; `lodeChatPlugin` của 302 chưa.
 8. Bảng game: Lô Đề 1005 → 302 (`Classic`); Siêu Tốc MD5 → **2303** (lead chung cấp 14/12; `docs/cong/README.md` §5). Migration của làn
    tạo công tắc 2303 **ĐÓNG**. Tên bản **`Md5`** (lead cổng duyệt 14/12): thư mục con của họ cạnh `Classic` (302) và `SieuToc` (303), vd.
    `Platform.GameHost/Games/LoDe/Md5/`, cùng cách gọi với Tài Xỉu MD5 (`Games/TaiXiu/Md5`, CLAUDE.md §2). Ghi `Md5` (LoDe) vào
@@ -530,7 +538,7 @@ Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trư
 
 Client (ghi `VA-CLIENT.md` của cổng; vá ở nguồn, build lại):
 - L1 (`Math.round`), L2 (`toFixed(2)`), L3 (đường lỗi Nuôi số đi tiếp), L4 (tính lại tổng), L5 (đăng ký chat Siêu Tốc), L7 (đài thống kê),
-  L8 (so mã kỳ) — kỹ thuật, người chơi không thấy khác. L1, L3, L8 đã phát hành 26/12; L2, L4, L7 ở gói Y; L5 chờ server;
+  L8 (so mã kỳ) — kỹ thuật, người chơi không thấy khác. L1, L3, L8 đã phát hành 26/12; L2, L4, L7 ở gói Y; L5 không cần vá (server nghe thay, mục 9);
 - L6: chủ duyệt nhãn "Hoàn tiền" 26/12; vá ở gói Y.
 
 Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST ở mục 3, 5 và mỗi khung 100 / 200 / 201 / 202, chat 1105 / 1111 / 1112 / 1305 /
@@ -552,6 +560,7 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST
 4. **Lỗi cả lệnh Nuôi số Lô Đề (L3).** 4xx + `{msg}` kèm vá client (đề xuất), hay 200 với `total_tickets: 0` (client chỉ hiện "Có lỗi xảy
    ra", không cần vá)?
 5. **Chat Siêu Tốc (L5).** Vá client đăng ký 1305 / huỷ 1306 (đề xuất), hay server tự đăng ký phiên mini của người đang nối socket Siêu Tốc?
+   → **Lead chốt 27/12**: server tự đăng ký (mục 9).
 6. **Vé hoàn tiền (L6).** Hai client không có nhãn. A: vá client thêm nhãn "Hoàn tiền" (người chơi thấy ⇒ chủ duyệt). B: trả trạng thái
    lạ, dòng hiện không nhãn [SUY]. Hoàn tiền chỉ xảy ra khi huỷ kỳ (lỗi không sửa được hay admin ra lệnh).
    → **Chủ chốt A** (26/12): nhãn "Hoàn tiền", số tiền trả lại màu trắng, không dấu. Vá ở gói Y.
