@@ -31,6 +31,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<LobbyBannerAdmin>();
         // The lobby's season and the links of its support menu ("Mùa & link sảnh", V830).
         services.AddSingleton<LobbyLookAdmin>();
+        // The quests' catalog and the rewards paid ("Nhiệm vụ", V841 over V775).
+        services.AddSingleton<QuestCatalogAdmin>();
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();
         // Each game's own back-office services (its set result, board, levers…) are its admin block's (Platform.Admin, IAdminModule;

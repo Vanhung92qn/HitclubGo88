@@ -40,6 +40,39 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: (a) backfill của V851 chạy trên 36 dòng V132 đã seed nên **có** chạm dòng — không phải "xanh giả trên template rỗng";
   (b) `all-provinces` xếp theo miền rồi `ord`, nên đài cuối danh sách là Hậu Giang chứ không phải số lớn nhất; (c) `DeployConsistencyTests`
   của cc30 đếm **tên từng handle** trước socket, thêm một khối Caddy là phải thêm tên vào danh sách đó.
+
+## 2026-12-27 — Trang admin "Nhiệm vụ": thêm, sửa, tắt, xếp lại và xem ai đã nhận (phiếu 06, mục 2)
+
+- **Việc gì:** popup "Nhiệm vụ" của sảnh đời B đọc `lobby.quest` (V775) nhưng danh mục chỉ sửa được bằng tay trên DB. Nay có trang admin
+  `Nhiệm vụ`: hai thẻ nhóm (nhiệm vụ ngày / nhiệm vụ chung), mỗi dòng một nhiệm vụ với mã, tiêu đề, nội dung, một dòng tóm tắt "đòi gì",
+  thưởng, số lượt đã nhận và xu đã trả; nút Tắt/Bật, Sửa, ↑, ↓, Xoá; dưới cùng là bảng "Ai đã nhận" lọc theo nhiệm vụ, phân trang keyset.
+  Sửa ở đây có hiệu lực ở **lần người chơi mở popup kế tiếp** — không cần build lại client.
+- **Tệp chính:** `V841_quest_admin.sql` + `20261228020100_QuestAdmin`; `Backoffice/QuestCatalogAdmin.cs`; `Platform.Admin/AdminQuestEndpoints.cs`
+  (7 tuyến dưới `/api/admin/quests`); SPA `web/src/Quests.tsx` + `quests.css` + `api.ts` + `App.tsx`.
+- **Đường ghi theo đúng khuôn V530 (banner):** vai `quest_writer` NOLOGIN, hạ quyền tường minh, kiểm tư cách thành viên cả hai chiều; các hàm
+  `lobby.admin_add_quest / admin_update_quest / admin_set_quest_enabled / admin_move_quest / admin_delete_quest` là `SECURITY DEFINER` thuộc vai
+  đó, `backoffice_app` chỉ có `EXECUTE`; đọc (`admin_quests`, `admin_quest_claims`) thuộc `admin_board_reader`. `QuestCatalogAdmin` ghi
+  `BackofficeAudit` **trong cùng giao dịch** với thay đổi.
+- **Nghiệp vụ chốt:**
+  - **Nhóm (`daily`) không đổi được sau khi tạo** — khoá ngoại `(quest_id, daily)` của `lobby.quest_claim` trỏ vào đó; tuyến `update` luôn
+    truyền `daily: false` và SQL không đụng cột đó.
+  - **Nhiệm vụ đã có người nhận thưởng thì không xoá được, chỉ tắt được** — chính khoá ngoại đó chặn; C# dịch `ForeignKeyViolation` thành
+    `Claimed` thay vì ném 500. Dòng đó hiện chữ "đã có người nhận · chỉ tắt được" và nút Xoá mờ đi.
+  - **Trần 40 nhiệm vụ**, kiểm trong hàm dưới khoá tư vấn `hashtext('lobby.quest')` (id và vị trí = max + 1), lỗi `QST02` ⇒ trang báo "danh
+    mục đã đầy".
+  - `admin_move_quest` đánh số lại 1..n **trong nhóm** rồi mới đổi chỗ, nên vị trí trùng hay thủng do sửa tay đều tự lành.
+- **Cạm bẫy:**
+  - Mọi `CHECK` của V775 được soi lại **trước** khi gọi DB (`RefusalOf`), để trang chỉ đúng ô sai thay vì nuốt `23514`; danh sách từ nạp tiền
+    (`ck_quest_content_no_top_up`) soi cả lúc gõ. Nếu DB vẫn từ chối thì C# trả `Refused("refused")` chứ không báo thành công.
+  - `lobby.quest.id` là `smallint`: đọc bằng `ScalarAsync<long>` ném `InvalidCastException` (bắt được khi chạy test, không phải lúc biên dịch).
+  - Mốc "hôm nay" của hai số KPI lấy qua `BusinessCalendar` (`Asia/Ho_Chi_Minh`), không `CURRENT_DATE`.
+  - `web/src/gameNames.ts` còn thiếu nhiều gid đời B (2001, 2004, 2008, 2009, 2100, 2415, 603, 604…) nên chip game in "Game 2100"; bảng dùng
+    chung nhiều trang nên để nguyên, bổ sung ở một gói riêng.
+- **Đã chạy:** Ledger `*QuestCatalogAdminTests*` 5 (PostgreSQL thật: nhiệm vụ tạo ở trang hiện trên bảng của người chơi và mọi thay đổi cũng
+  vậy, kèm ba dòng `BackofficeAudit`; 10 ô sai + mã trùng bị chặn trước DB và không ghi gì; nhiệm vụ đã có người nhận không xoá được còn
+  nhiệm vụ chưa ai nhận thì xoá được; thứ tự trong nhóm đổi được mà nhóm kia đứng yên; trang đọc danh mục kèm số đã trả và bảng ai đã nhận
+  mới nhất trước, phân trang keyset), `*LiveMigrationTests*` 16, Admin `*AdminHostListing*` 2 (đã đóng băng lại hai tệp `Listings/Admin*`),
+  `npm run build` (tsc + vite) xanh, `doc_refs` OK.
 ## 2026-12-27 — Bầu Cua Bonus 3012: bàn ảo, khách đặt cược, trả thưởng theo ô và chat (chat 28, gói 1)
 
 - **Việc**: bàn 3012 trước chỉ có người thật. Nay khách ảo ngồi cùng: `23020` và `23016` có tên họ, phỉnh của họ cộng vào `bs` của `23007`, `23006` trả tiền cho họ, và họ chat

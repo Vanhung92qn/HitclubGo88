@@ -3107,8 +3107,13 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll promo-budget-fund <số
   **6** = không rõ đã xong chưa ⇒ chạy lại **đúng lệnh, đúng khoá** (lệnh đã xong chạy lại chỉ in lại kết quả cũ, không nạp hai lần).
 - `--by` thành `worker:<tên>` (3–32 ký tự a-z 0-9 _). Lịch sử: `lobby.promo_budget_move` (khoá, số tiền, người, ghi chú, trạng thái, số dư sau).
 - Đối soát: `PromoBudgetMovedAsItsMoveSays`, `PromoBudgetMovesOnlyByQuestsAndMoves`, `QuestRewardPaidAsItsClaimSays`.
-- Danh mục 8 nhiệm vụ (D1–D5, N1–N3) ở `lobby.quest` (V775). Đổi đích, thưởng, chữ, hay tắt một nhiệm vụ (`enabled`): bằng migration — vai
-  runtime không ghi được bảng này.
+- Danh mục nhiệm vụ (`lobby.quest`, V775; 8 dòng đầu D1–D5, N1–N3) sửa ở **trang admin "Nhiệm vụ"** (nhóm "Quản lý", V841): thêm, sửa đích /
+  thưởng / chữ / game, tắt–bật, đổi thứ tự, xoá; dưới cùng là bảng "Ai đã nhận". Không build client, không deploy — người chơi thấy danh mục
+  mới ở **lần mở popup kế tiếp**. Vai runtime vẫn không ghi được bảng này: trang ghi qua hàm `SECURITY DEFINER` của vai `quest_writer`, mỗi
+  thay đổi kèm một dòng `BackofficeAudit`.
+  - **Nhóm (ngày / chung) chọn lúc tạo, sau đó không đổi được**; nhiệm vụ **đã có người nhận thưởng chỉ tắt được, không xoá được** (khoá ngoại
+    của `lobby.quest_claim`). Trần 40 nhiệm vụ.
+  - Nội dung nhiệm vụ **không được nhắc nạp tiền** (`ck_quest_content_no_top_up`) — trang cảnh báo ngay lúc gõ.
 
 ### Bot Telegram xác minh SĐT (làn `account/phone-telegram`, 2026-11-24 — `docs/THIET-KE-XAC-MINH-SDT.md`)
 

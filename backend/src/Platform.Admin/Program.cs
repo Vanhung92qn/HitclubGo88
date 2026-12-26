@@ -71,6 +71,7 @@ app.MapAdminGiftcodeEndpoints();
 app.MapAdminNewsMailEndpoints();
 app.MapAdminLobbyBannerEndpoints();
 app.MapAdminLobbyLookEndpoints();
+app.MapAdminQuestEndpoints();
 app.MapAdminGameEndpoints();
 app.MapModules(games);
 app.MapAdminBotEndpoints();
