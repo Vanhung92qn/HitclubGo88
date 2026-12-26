@@ -103,6 +103,40 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: `db.ScalarAsync<DateTimeOffset>` ném `InvalidCastException` (Npgsql trả `System.DateTime`) — đọc `to_char(... AT TIME ZONE 'UTC')`.
   Bảng "Thư đã gửi" ở 390 px rộng hơn màn hình nhưng nằm trong `.nm-tablewrap` (`overflow-x: auto`), trang không trôi ngang.
 
+## 2026-12-27 — Trang admin "Quỹ khuyến mãi": xem quỹ, nạp, rút — trang ghi lệnh, worker chuyển xu (phiếu 06, mục 3)
+
+- **Việc gì:** quỹ trả thưởng nhiệm vụ trước giờ chỉ đầy/vơi bằng lệnh worker `promo-budget-fund`. Nay có trang admin `Quỹ khuyến mãi`:
+  quỹ đang có, xu đã trả cho nhiệm vụ (tổng + hôm nay), số lệnh đang chờ; ô nạp (+) / rút (−) kèm ghi chú; lịch sử nạp rút kèm lý do nếu
+  bị từ chối. Lệnh worker vẫn chạy được, cùng một bảng và cùng một đường tiền.
+- **Trang KHÔNG chuyển xu** (y như trang Cộng/trừ tiền và quỹ nhà cái V581): trang ghi **bốn cột** của lệnh + dòng `BackofficeAudit` trong
+  một giao dịch, rồi lượt quét của worker (`PromoBudgetService`, 1 giây, 20 lệnh một lượt, chép nhịp `HouseFundMoveService`) chuyển xu và
+  trả lời lệnh trong **một** giao dịch sổ cái dưới khoá của chính lệnh. `backoffice_app` chỉ được `INSERT (request_key, amount,
+  requested_by, note)` và `SELECT` năm cột đó, nên trang **không bao giờ** đặt được `status`, `budget_after`, `answer`, `done_at` — có bài
+  kiểm thật: `UPDATE … SET status = 1` của vai đó trả `42501`.
+- **Chống chuyển hai lần:** khoá = mã lệnh của trang (`admin-<guid>`), một mã cho một lần mở form. Bấm hai lần, trình duyệt gửi lại, hay
+  nhập TOTP rồi gửi lại ⇒ `UNIQUE (request_key)` biến lần sau thành **cùng một lệnh**; cùng mã mà khác số tiền hay ghi chú ⇒ 409
+  `request_conflict`, không ghi gì. Mã đang được một yêu cầu khác ghi (chưa đọc được) ⇒ 503 `try_again` — gửi lại **đúng mã cũ**, không bao
+  giờ mã mới.
+- **Tệp chính:** `V842_promo_budget_admin.sql` + `20261228020200_PromoBudgetAdmin`; `Backoffice/PromoBudgetAdmin.cs`;
+  `Lobby/PromoBudgetService.cs`; `Platform.Admin/AdminPromoBudgetEndpoints.cs` (4 tuyến); SPA `PromoBudget.tsx` + `promobudget.css`;
+  `Platform.Worker/Program.cs` (`AddPromoBudgetMoves`).
+- **Tách `PromoBudgetStore`** (mã đường tiền, giữ nguyên mọi hợp đồng lỗi): `MoveAsync` = ghi lệnh + `CarryOutAsync(move)`; thêm
+  `ReadWaitingAsync(limit)` cho lượt quét. Chỗ "đọc lại kết cục" chuyển từ tra theo khoá sang tra theo id, nên không cần biết khoá của người
+  đã ghi lệnh. Lệnh `promo-budget-fund` không đổi hành vi (6 bài cũ xanh nguyên).
+- **Cạm bẫy:**
+  - `INSERT … RETURNING id` **cần quyền SELECT** trên cột trả về: cấp `INSERT` bốn cột mà quên `SELECT` thì vai ghi nhận `42501` (bắt được
+    lúc chạy test, không phải lúc biên dịch).
+  - Hàm đọc một lệnh không có thật trả `NULL` ⇒ `ExecuteScalarAsync` cho `DBNull`, ép `(string?)` là `InvalidCastException`; phải `as string`.
+  - Mốc "hôm nay" của KPI lấy qua `BusinessCalendar` (`Asia/Ho_Chi_Minh`), không `CURRENT_DATE`.
+- **Hai chỗ sửa nhỏ của trang Nhiệm vụ, lead giao đi kèm gói này:** `gameNames.ts` có tên mọi game đời B (601–604, 2001…3012) lấy đúng như ô
+  sảnh — sáu game bài của dây Sunwin trùng tên (1, 2, 4, 5, 7, 8) thì ghi "(dây Sunwin)" để không hai dòng đọc giống nhau; và ở 390 px số
+  thưởng có **một chỗ cố định** (dòng riêng ngay dưới tiêu đề) thay vì lúc bên phải lúc rớt xuống tuỳ độ dài tiêu đề.
+- **Đã chạy:** Ledger `*PromoBudget*` 12 (6 bài mới trên PostgreSQL thật: lệnh của trang được lượt quét SAU chuyển và chỉ một lần, kể cả khi
+  một lượt khác giữ lại lệnh cũ · cùng mã gửi lại ba lần ⇒ một lệnh, một bút toán, một dòng audit · năm lần gửi cùng lúc ⇒ một lệnh · cùng mã
+  khác nội dung ⇒ từ chối, không ghi gì · rút quá quỹ ⇒ trả lời từ chối, không bút toán nào, rồi rút hết thì được · trang đọc đúng quỹ, xu đã
+  trả và lịch sử keyset; cộng 6 bài cũ của lệnh worker), `*Quest*` 56, `*LiveMigrationTests*` 16, Admin `*AdminHostListing*` 2 (đóng băng lại
+  `Listings/Admin*`), Architecture 120, `npm run build` xanh, `doc_refs` OK.
+
 ## 2026-12-27 — Lô Đề truyền thống 302 lên dây đời B: REST, profile, cửa Caddy, lịch sử (chat 27, gói 1)
 
 - **Việc**: 302 có đủ luật, bảng, người lái, đối soát và trang admin từ tháng 10, nhưng dây là dây Sunwin (`Authorization`, `/lode/live`,

@@ -33,6 +33,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<LobbyLookAdmin>();
         // The quests' catalog and the rewards paid ("Nhiệm vụ", V841 over V775).
         services.AddSingleton<QuestCatalogAdmin>();
+        // The promotion budget the quests are paid out of ("Quỹ khuyến mãi", V842 over V775): the page writes the move, the worker moves.
+        services.AddSingleton<PromoBudgetAdmin>();
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();
         // Each game's own back-office services (its set result, board, levers…) are its admin block's (Platform.Admin, IAdminModule;

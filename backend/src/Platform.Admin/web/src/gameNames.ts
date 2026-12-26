@@ -1,14 +1,18 @@
-// Every game a player can play, by gid, as the admin's pages name it — and the families of versions that share a name
-// (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.1: a ban by gid, a button for the whole family). The player detail page reads it.
+// Every game a player can play, by gid, as its lobby tile names it (the lead, 27/12) — the six card games of the Sunwin wire whose
+// name a generation-B game carries too (1, 2, 4, 5, 7, 8: this line serves neither) say so, so no two rows read alike
+// — and the families of versions that share a name — and the families of versions that share a name
+// (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.1: a ban by gid, a button for the whole family). The player detail page reads it; so do the
+// quests' page (the games a quest counts) and every page that prints a game by its id. The FAMILIES are the ban dialog's and are left as
+// they are: a name is a label, a family is a button that bans several games at once.
 
 export const GAME_NAMES: Readonly<Record<number, string>> = {
-  1: 'Tiến Lên Miền Nam',
-  2: 'Sâm Lốc',
-  4: 'Mậu Binh',
-  5: 'Liêng',
+  1: 'Tiến Lên Miền Nam (dây Sunwin)',
+  2: 'Sâm Lốc (dây Sunwin)',
+  4: 'Mậu Binh (dây Sunwin)',
+  5: 'Liêng (dây Sunwin)',
   6: 'Poker',
-  7: 'Xì Tố',
-  8: 'Phỏm',
+  7: 'Xì Tố (dây Sunwin)',
+  8: 'Phỏm (dây Sunwin)',
   100: 'Tài Xỉu',
   199: 'Mini Poker',
   206: 'Trên Dưới',
@@ -27,13 +31,27 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   435: 'Roulette Live',
   601: 'Bát Môn',
   602: 'Tam Hoa',
+  603: 'Catte',
+  604: 'Cào Rùa',
+  2001: 'Tiến Lên Đếm Lá',
+  2002: 'Sâm Lốc',
+  2004: 'Mậu Binh',
+  2005: 'Liêng',
+  2007: 'Xì Tố',
+  2008: 'Phỏm',
+  2009: 'Xóc Đĩa SevenGates',
   2012: 'Bầu Cua 4 ô',
+  2100: 'Tài Xỉu MD5',
   2202: 'Kim Cương AnyTwo',
   2204: 'Thần Tài WildPops',
   2303: 'Lô Đề Siêu Tốc MD5',
+  2305: 'Tài Xỉu Live',
+  2306: 'Xóc Đĩa Live',
   2400: 'Bắn Cá Hải Thần',
-  2422: 'Xì Dách (Hitclub/Go88)',
-  2506: 'Aviator (Hitclub/Go88)',
+  2415: 'Keno 2415',
+  2422: 'Xì Dách',
+  2506: 'Aviator',
+  3001: 'Tiến Lên Miền Nam',
   3012: 'Bầu Cua Bonus',
 }
 

@@ -156,7 +156,11 @@
   .qs-fgrid { grid-template-columns: minmax(0, 1fr); }
   .qs-ctitle { align-items: stretch; }
   .qs-ctitle .qs-btn { width: 100%; }
-  .qs-rpay { align-items: flex-start; }
+  /* The reward has ONE place on a narrow screen: its own line right under the title, whatever the title's length — wrapping put it
+     beside some titles and below others (the lead, 27/12). */
+  .qs-rhead { flex-direction: column; flex-wrap: nowrap; gap: .45rem; }
+  .qs-rpay { flex-direction: row; align-items: baseline; gap: .35rem; }
+  .qs-rpay strong { font-size: 1rem; }
   .qs-table table, .qs-table thead, .qs-table tbody, .qs-table tr, .qs-table td { display: block; width: 100%; }
   .qs-table thead { display: none; }
   .qs-table tr { padding: .5rem 0; border-bottom: 1px solid var(--border-soft); }
