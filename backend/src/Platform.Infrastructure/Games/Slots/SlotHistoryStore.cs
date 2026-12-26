@@ -145,6 +145,40 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
         return ([.. merged.Skip(skip).Take(limit)], count + invented.Count);
     }
 
+    /// <summary>
+    /// The pops the generation-B jackpot history shows, newest first: the real ones (<see cref="ReadPopLinesAsync"/>) and, while the game's
+    /// virtual board is on, the board's among them, each with its symbols and the number it is shown under.
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotPopLine> Items, long Count)> ReadShownPopLinesAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        var invented = virtualBoards is null ? [] : await virtualBoards.PopsAsync(gameId, cancellationToken).ConfigureAwait(false);
+        if (invented.Count == 0)
+        {
+            return await ReadPopLinesAsync(gameId, limit, skip, cancellationToken).ConfigureAwait(false);
+        }
+
+        var (real, count) = await ReadPopLinesAsync(gameId, checked(skip + limit), 0, cancellationToken).ConfigureAwait(false);
+        var merged = real.Concat(invented.Select(pop => new SlotPopLine(pop.SessionId, pop.Stake, pop.Name, pop.Paid, pop.Symbols, pop.At))).OrderByDescending(pop => pop.At);
+        return ([.. merged.Skip(skip).Take(limit)], count + invented.Count);
+    }
+
+    /// <summary>
+    /// <see cref="ReadShownPopLinesAsync"/> for a big slot (<see cref="ReadBigPopLinesAsync"/>): a virtual pop says neither the lines played nor
+    /// a free spin, as a pop P7b kept.
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotBigPopLine> Items, long Count)> ReadShownBigPopLinesAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        var invented = virtualBoards is null ? [] : await virtualBoards.PopsAsync(gameId, cancellationToken).ConfigureAwait(false);
+        if (invented.Count == 0)
+        {
+            return await ReadBigPopLinesAsync(gameId, limit, skip, cancellationToken).ConfigureAwait(false);
+        }
+
+        var (real, count) = await ReadBigPopLinesAsync(gameId, checked(skip + limit), 0, cancellationToken).ConfigureAwait(false);
+        var merged = real.Concat(invented.Select(pop => new SlotBigPopLine(pop.SessionId, pop.Stake, pop.Name, pop.Paid, pop.Symbols, pop.At, null, null))).OrderByDescending(pop => pop.At);
+        return ([.. merged.Skip(skip).Take(limit)], count + invented.Count);
+    }
+
     private static SlotRankedSpin Ranked(VirtualWin win) => new(win.Stake, win.Name, win.Paid, win.Description, win.At);
 
     /// <summary>

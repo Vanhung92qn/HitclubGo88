@@ -52,6 +52,15 @@ public sealed class SlotVirtualBoardStoreTests(PostgresFixture fixture)
             Assert.Contains(pop.Stake, SlotMachines.Of(SlotMachines.ThanTaiWildPopsGid)!.Stakes);
         });
 
+        // The generation-B history: the same pops, each with its grid and number, a page further on in the same order.
+        var (shown, shownCount) = await store.ReadShownPopLinesAsync(SlotMachines.ThanTaiWildPopsGid, 6, 0, Ct);
+        Assert.Equal(count, shownCount);
+        Assert.Equal(pops.Select(pop => (pop.DisplayName, pop.Paid, pop.At)), shown.Select(pop => (pop.DisplayName, pop.JackpotWon, pop.At)));
+        Assert.All(shown, pop => Assert.True(pop.SpinId > 0 && pop.Symbols.Count > 0));
+        var (big, _) = await store.ReadShownBigPopLinesAsync(SlotMachines.ThanTaiWildPopsGid, 3, 3, Ct);
+        Assert.Equal(shown.Skip(3).Select(pop => pop.SpinId), big.Select(pop => pop.SpinId));
+        Assert.All(big, pop => Assert.True(pop.Lines is null && pop.FreeSpin is null));
+
         var (top, ranked) = await store.ReadTopAsync(SlotMachines.ThanTaiWildPopsGid, 6, 0, Ct);
         Assert.InRange(ranked, 6, SlotHistoryStore.RankingDepth);
         Assert.Equal(top.OrderByDescending(spin => spin.Paid), top);

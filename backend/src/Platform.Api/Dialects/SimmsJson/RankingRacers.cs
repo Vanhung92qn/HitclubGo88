@@ -43,15 +43,23 @@ internal sealed partial class RankingRacers(NpgsqlDataSource dataSource, TimePro
 
     /// <summary>
     /// A game's virtual top over business days <paramref name="first"/> to <paramref name="last"/> now: best first; none while the top does not
-    /// show, or nothing is known of the crowd.
+    /// show, or nothing is known of the crowd. <paramref name="popsOf"/>: the game's virtual jackpots of a day, their winners among the racers.
     /// </summary>
     public async Task<IReadOnlyList<CrowdTopWinner>> OverAsync(
-        short gameId, CrowdTopBoard board, DateOnly first, DateOnly last, CancellationToken cancellationToken)
+        short gameId, CrowdTopBoard board, DateOnly first, DateOnly last, CancellationToken cancellationToken,
+        Func<DateOnly, IReadOnlyList<CrowdTopPop>>? popsOf = null)
     {
         var known = await KnownAsync(cancellationToken).ConfigureAwait(false);
         return known?.Settings is not { } settings
             ? []
-            : CrowdTop.Over(gameId, first, last, time.GetUtcNow(), day => known.DayOf(gameId, board, day), settings, calendar);
+            : CrowdTop.Over(gameId, first, last, time.GetUtcNow(), day => known.DayOf(gameId, board, day).With(popsOf?.Invoke(day) ?? []), settings, calendar);
+    }
+
+    /// <summary>The crowd's names while the game's top shows, none otherwise: what a virtual history that has no switch of its own goes by.</summary>
+    public async Task<IReadOnlyList<CrowdName>> CrowdAsync(short gameId, CancellationToken cancellationToken)
+    {
+        var known = await KnownAsync(cancellationToken).ConfigureAwait(false);
+        return known?.Settings is { } settings && CrowdTop.Shows(gameId, settings, time.GetUtcNow()) ? known.Names : [];
     }
 
     private async Task<RacersRead?> KnownAsync(CancellationToken cancellationToken)

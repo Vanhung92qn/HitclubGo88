@@ -19,9 +19,37 @@ public enum CrowdTopBoard
 /// <param name="First">When in the day it moves first, below <paramref name="Every"/>.</param>
 public sealed record CrowdTopRacer(long PlayerId, string DisplayName, long Total, double Pace, TimeSpan Every, TimeSpan First);
 
+/// <summary>A virtual jackpot of the game's history (SlotVirtualBoards, TrenDuoiVirtualPops): who took it, how much, when.</summary>
+public sealed record CrowdTopPop(long PlayerId, string DisplayName, long Amount, DateTimeOffset At);
+
 /// <summary>A business day of a game's virtual top: its racers, and the shape of the day their totals are shared out by.</summary>
 public sealed record CrowdTopDay(IReadOnlyList<CrowdTopRacer> Racers, IReadOnlyList<short> Shape)
 {
+    /// <summary>The day's virtual jackpots, on top of what their winners race for.</summary>
+    public IReadOnlyList<CrowdTopPop> Pops { get; init; } = [];
+
+    /// <summary>
+    /// The day with the game's virtual jackpots of it, those to come included: who takes one races from the day's start, in the place of a
+    /// racer with one of the least totals when it is none of them, and its amount goes up by the jackpot when it pops. So the history's winner
+    /// is on its day's board, with the jackpot or more.
+    /// </summary>
+    public CrowdTopDay With(IReadOnlyList<CrowdTopPop> pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        if (pops.Count == 0 || Racers.Count == 0)
+        {
+            return this;
+        }
+
+        var poppers = pops.Select(pop => pop.PlayerId).ToHashSet();
+        var racing = Racers.Select(racer => racer.PlayerId).ToHashSet();
+        var places = Racers.Where(racer => !poppers.Contains(racer.PlayerId)).OrderBy(racer => racer.Total).ThenBy(racer => racer.PlayerId);
+        var given = pops.Where(pop => !racing.Contains(pop.PlayerId)).DistinctBy(pop => pop.PlayerId)
+            .Zip(places, (pop, place) => (place.PlayerId, Racer: place with { PlayerId = pop.PlayerId, DisplayName = pop.DisplayName }))
+            .ToDictionary(change => change.PlayerId, change => change.Racer);
+        return this with { Racers = [.. Racers.Select(racer => given.GetValueOrDefault(racer.PlayerId, racer))], Pops = pops };
+    }
+
     /// <summary>A day no name races.</summary>
     public static CrowdTopDay None { get; } = new([], CrowdDay.Shared);
 }
@@ -155,7 +183,7 @@ public static class CrowdTop
         return [.. sums.Values.OrderByDescending(winner => winner.Won).ThenBy(winner => winner.PlayerId)];
     }
 
-    /// <summary>What each racer of <paramref name="day"/> has won at <paramref name="now"/>, in whole thousands, best first (ties by id).</summary>
+    /// <summary>What each racer of <paramref name="day"/> has won at <paramref name="now"/>, in whole thousands and its jackpots, best first (ties by id).</summary>
     public static IReadOnlyList<CrowdTopWinner> StandingsAt(DateOnly day, DateTimeOffset now, CrowdTopDay racers, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(racers);
@@ -179,7 +207,9 @@ public static class CrowdTop
                 share = FirstWin + ((1 - FirstWin) * Math.Pow(curve.At(moved), racer.Pace));
             }
 
-            winners.Add(new CrowdTopWinner(racer.PlayerId, racer.DisplayName, Math.Max(SmallestStep, (long)(racer.Total * share) / SmallestStep * SmallestStep)));
+            var popped = racers.Pops.Where(pop => pop.PlayerId == racer.PlayerId && pop.At <= now).Sum(pop => pop.Amount);
+            winners.Add(new CrowdTopWinner(
+                racer.PlayerId, racer.DisplayName, Math.Max(SmallestStep, (long)(racer.Total * share) / SmallestStep * SmallestStep) + popped));
         }
 
         return [.. winners.OrderByDescending(winner => winner.Won).ThenBy(winner => winner.PlayerId)];

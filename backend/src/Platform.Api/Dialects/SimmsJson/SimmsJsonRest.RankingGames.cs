@@ -28,8 +28,14 @@ internal static partial class SimmsJsonRest
     /// <summary>Real net winners of a period, the most first.</summary>
     private delegate Task<IReadOnlyList<RankedRow>> RankingRead(IServiceProvider services, DateTimeOffset from, DateTimeOffset until, CancellationToken ct);
 
-    /// <summary>A game a ranking serves: its canonical id, and who really won.</summary>
-    private sealed record RankedGame(short GameId, RankingRead Read);
+    /// <summary>A game's virtual jackpots of a business day, the ones to come with them.</summary>
+    private delegate Task<IReadOnlyList<VirtualWin>> VirtualPopsRead(IServiceProvider services, DateOnly day, CancellationToken ct);
+
+    /// <summary>
+    /// A game a ranking serves: its canonical id, who really won, and — of a game whose jackpot history has virtual pops — those pops, whose
+    /// winners its board shows too.
+    /// </summary>
+    private sealed record RankedGame(short GameId, RankingRead Read, VirtualPopsRead? Pops = null);
 
     /// <summary>
     /// The games of <c>GET {urlRanking}top/{gid}/…</c> besides both Tài Xỉu (<see cref="TaiXiuRankingWeek"/>), by the gid their popups ask with: the
@@ -56,11 +62,12 @@ internal static partial class SimmsJsonRest
     /// </summary>
     private static readonly Dictionary<string, RankedGame> DayTopGames = new(StringComparer.Ordinal)
     {
-        [MiniPokerHistory] = new(MiniPokerMachine.Gid, (services, from, until, ct) => SlotRowsAsync(services, MiniPokerMachine.Gid, from, until, ct)),
-        [KimCuongHistory] = new(SlotMachines.KimCuongAnyTwoGid, (services, from, until, ct) => SlotRowsAsync(services, SlotMachines.KimCuongAnyTwoGid, from, until, ct)),
+        [MiniPokerHistory] = SlotGame(MiniPokerMachine.Gid),
+        [KimCuongHistory] = SlotGame(SlotMachines.KimCuongAnyTwoGid),
         [TrenDuoiHistory] = new(TrenDuoiOptions.GameId, async (services, from, until, ct) =>
             [.. (await services.GetRequiredService<TrenDuoiHistoryStore>().ReadDayWinnersAsync(from, until, TopMostRows, ct))
-                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))],
+            TrenDuoiDayPopsAsync),
         ["vgcg_1"] = CardGame(2001),
         ["vgcg_2"] = CardGame(2002),
         ["vgcg_4"] = CardGame(2004),
@@ -93,6 +100,11 @@ internal static partial class SimmsJsonRest
         [.. (await services.GetRequiredKeyedService<BauCuaHistoryStore>(gameId).ReadTopWinnersAsync(from, until, RankingMostRows, ct))
             .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))];
 
+    private static RankedGame SlotGame(short gameId) => new(
+        gameId,
+        (services, from, until, ct) => SlotRowsAsync(services, gameId, from, until, ct),
+        (services, day, ct) => services.GetRequiredService<SlotVirtualBoards>().DayPopsAsync(gameId, day, ct));
+
     private static async Task<IReadOnlyList<RankedRow>> SlotRowsAsync(IServiceProvider services, short gameId, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
         [.. (await services.GetRequiredService<SlotHistoryStore>().ReadDayWinnersAsync(gameId, from, until, TopMostRows, ct))
             .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))];
@@ -107,7 +119,14 @@ internal static partial class SimmsJsonRest
         var (from, until) = (calendar.StartOf(first), calendar.StartOf(last.AddDays(1)));
         var real = await services.GetRequiredService<RankingReads>().ReadAsync(
             FormattableString.Invariant($"wins {game.GameId} {last.DayNumber - first.DayNumber}"), from, token => game.Read(services, from, until, token), ct);
-        return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(game.GameId, CrowdTopBoard.Wins, first, last, ct));
+        var pops = new Dictionary<DateOnly, IReadOnlyList<CrowdTopPop>>();
+        for (var day = first; game.Pops is { } read && day <= last; day = day.AddDays(1))
+        {
+            pops[day] = [.. (await read(services, day, ct)).Select(pop => new CrowdTopPop(pop.NameId, pop.Name, pop.Paid, pop.At))];
+        }
+
+        return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(
+            game.GameId, CrowdTopBoard.Wins, first, last, ct, day => pops.GetValueOrDefault(day, [])));
     }
 
     /// <summary>

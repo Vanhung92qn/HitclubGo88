@@ -41,7 +41,7 @@ internal static partial class SimmsJsonRest
     private static async Task<JackpotHistoryReply> BigSlotPopsAsync(SlotHistoryStore store, short gameId, int asked, int skip, int take, CancellationToken ct)
     {
         var machine = SlotMachines.Of(gameId) ?? throw new InvalidOperationException($"No machine runs the game {gameId}.");
-        var (items, count) = await store.ReadBigPopLinesAsync(gameId, take, skip, ct);
+        var (items, count) = await store.ReadShownBigPopLinesAsync(gameId, take, skip, ct);
         return new JackpotHistoryReply(Ok, OkCode, "", [.. items.Select(pop => new JackpotHistoryRow(
             pop.At.ToUnixTimeMilliseconds(),
             new JackpotHistoryContent(

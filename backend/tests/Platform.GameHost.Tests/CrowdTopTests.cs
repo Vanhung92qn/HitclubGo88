@@ -187,6 +187,27 @@ public sealed class CrowdTopTests
     }
 
     [Fact]
+    public void Who_takes_a_virtual_jackpot_races_the_whole_day_and_goes_up_by_it_when_it_pops()
+    {
+        var day = DayOf(Day, History());
+        var racer = day.Racers.MaxBy(each => each.Total)!;
+        var stranger = Names.First(name => day.Racers.All(each => each.PlayerId != name.PlayerId));
+        var at = DayStart.AddHours(15);
+        var with = day.With([new CrowdTopPop(stranger.PlayerId, stranger.DisplayName, 5_012_345, at), new CrowdTopPop(racer.PlayerId, racer.DisplayName, 700_001, at)]);
+
+        // The stranger has the place of the least racer; everyone else races as before.
+        var least = day.Racers.OrderBy(each => each.Total).ThenBy(each => each.PlayerId).First();
+        Assert.Equal(day.Racers.Select(each => each.PlayerId == least.PlayerId ? stranger.PlayerId : each.PlayerId), with.Racers.Select(each => each.PlayerId));
+        Assert.Equal(day.Racers.Select(each => (each.Total, each.Pace, each.Every, each.First)), with.Racers.Select(each => (each.Total, each.Pace, each.Every, each.First)));
+
+        long WonBy(long id, DateTimeOffset now, CrowdTopDay of) => CrowdTop.StandingsAt(Day, now, of, Calendar).Single(winner => winner.PlayerId == id).Won;
+        Assert.Equal(WonBy(least.PlayerId, at.AddTicks(-1), day), WonBy(stranger.PlayerId, at.AddTicks(-1), with));
+        Assert.Equal(WonBy(least.PlayerId, at, day) + 5_012_345, WonBy(stranger.PlayerId, at, with));
+        Assert.Equal(WonBy(racer.PlayerId, DayEnd, day) + 700_001, WonBy(racer.PlayerId, DayEnd, with));
+        Assert.Empty(CrowdTopDay.None.With([new CrowdTopPop(1, "x", 1, at)]).Racers);
+    }
+
+    [Fact]
     public void Nothing_shows_while_the_game_hides_its_bots_its_top_is_off_or_it_races_no_name()
     {
         var at = DayStart.AddHours(20);

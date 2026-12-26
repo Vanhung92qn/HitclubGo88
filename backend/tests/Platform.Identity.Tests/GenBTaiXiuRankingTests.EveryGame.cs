@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Games.Slots;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Identity.Tests;
@@ -70,8 +72,16 @@ public sealed partial class GenBTaiXiuRankingTests
         {
             (long, string, long)[] real = gameId == 2004 ? [(a.PlayerId, "rankshowe1", cardNet)] : [];
             using var day = await DayTopAsync(client, a.Session, gid);
-            AssertRanking(day, Mixed(real, await RacersAsync(api.Db, now, today, gameId)));
             seen[gid] = Ids(day);
+            if (gameId is 199 or 2202 or 206)
+            {
+                // A virtual jackpot of today, if this day has one, puts its winner among the racers (the test below).
+                var nets = NetsOf(day).Select(row => row.Net).ToList();
+                Assert.Equal(nets.OrderDescending(), nets);
+                continue;
+            }
+
+            AssertRanking(day, Mixed(real, await RacersAsync(api.Db, now, today, gameId)));
         }
 
         // Twenty rows each; A third of the two it won at; no board a copy of another.
@@ -97,6 +107,80 @@ public sealed partial class GenBTaiXiuRankingTests
         Assert.Equal(before.Keys.Order(), after.Keys.Order());
         Assert.All(after, row => Assert.True(row.Value >= before[row.Key]));
         Assert.True(after.Values.Sum() > before.Values.Sum());
+    }
+
+    [Fact]
+    public async Task The_jackpot_histories_have_virtual_pops_and_each_days_winners_stand_on_that_days_board()
+    {
+        // The evening of the first day from today on which Mini Poker, Kim Cương and Trên Dưới all pop: when they do is no name's matter.
+        var today = Calendar.BusinessDayOf(TimeProvider.System.GetUtcNow());
+        VirtualName[] anyone = [new(1, "x", DateTimeOffset.MinValue)];
+        var pools = new[] { 100L, 1_000, 10_000 }.Select((stake, place) => new VirtualPool(stake, 5_000 * stake, place)).ToList();
+        var updown = new[] { 1_000L, 10_000, 50_000, 100_000, 500_000 }.Select((stake, place) => new VirtualPool(stake, 20 * stake, place)).ToList();
+        IEnumerable<VirtualWin>[] histories =
+        [
+            pools.SelectMany(pool => SlotVirtualBoard.Pops(SlotMachines.Of(199)!, pool, anyone, today.AddDays(200), Calendar.StartOf)),
+            pools.SelectMany(pool => SlotVirtualBoard.Pops(SlotMachines.Of(2202)!, pool, anyone, today.AddDays(200), Calendar.StartOf)),
+            updown.SelectMany(pool => SlotVirtualBoard.Pops(206, TrenDuoiVirtualPops.PopsPerDay, pool, anyone, today.AddDays(200), Calendar.StartOf)),
+        ];
+        var popDays = histories.Select(pops => pops.Where(pop => pop.At < Calendar.StartOf(Calendar.BusinessDayOf(pop.At)).AddHours(20))
+            .Select(pop => Calendar.BusinessDayOf(pop.At)).ToHashSet()).ToList();
+        var day = Enumerable.Range(0, 200).Select(today.AddDays).First(each => popDays.All(days => days.Contains(each)));
+        var now = Calendar.StartOf(day).AddHours(20);
+
+        var clock = new MovableClock(now);
+        await using var api = await ApiAsync(clock);
+        var client = api.CreateClient();
+        await LayCrowdAsync(api.Db);
+        await LayVersionAsync(api.Db, topOn: true, guests: 100, "199, 2202, 206");
+        var a = await SignUpAsync(api, "rankev21", "rankshowg1");
+
+        foreach (var (asked, gid) in new[] { ("199", "vgmn_199"), ("202", "vgmn_202"), ("206", "vgmn_206"), ("204", null) })
+        {
+            var (rows, total) = await JackpotsAsync(client, asked, 0);
+            Assert.True(total > 20, $"{asked}: {total} pops");
+            Assert.Equal(13, rows.Count);
+            Assert.Equal(rows.OrderByDescending(row => row.At), rows);
+            Assert.All(rows, row => Assert.True(row.At <= now && row.Jackpot > 0 && row.SessionId > 0 && row.Name.StartsWith("duatop", StringComparison.Ordinal)));
+            Assert.All(rows, row => Assert.Equal(asked != "206", row.HasSymbols));
+            Assert.All(rows, row => Assert.Equal(asked == "204", row.PaidLines > 0));
+            var (next, _) = await JackpotsAsync(client, asked, 13);
+            Assert.True(next.Count > 0 && next[0].At <= rows[^1].At);
+
+            if (gid is not null)
+            {
+                using var board = await DayTopAsync(client, a.Session, gid);
+                var nets = board.RootElement.GetProperty("data").EnumerateArray()
+                    .ToDictionary(row => row.GetProperty("fullname").GetString()!, row => row.GetProperty("game_winlost").GetInt64());
+                Assert.Equal(20, nets.Count);
+                var won = rows.Where(row => row.At >= Calendar.StartOf(day)).ToList();
+                Assert.NotEmpty(won);
+                Assert.All(won, row => Assert.True(nets[row.Name] >= row.Jackpot, $"{asked}: {row.Name} took {row.Jackpot}"));
+            }
+        }
+
+        // The top switched off: Trên Dưới's virtual pops go with it.
+        await LayVersionAsync(api.Db, topOn: false, guests: 100, "199, 2202, 206");
+        clock.Advance(RacersReadEvery + TimeSpan.FromSeconds(1));
+        Assert.Equal(0, (await JackpotsAsync(client, "206", 0)).Total);
+        Assert.True((await JackpotsAsync(client, "199", 0)).Total > 20);
+    }
+
+    private sealed record PopRow(DateTimeOffset At, string Name, long Jackpot, long SessionId, bool HasSymbols, int PaidLines);
+
+    /// <summary>A page of 13 of the jackpot history, as T074/SlotLSHView asks for it: no session.</summary>
+    private static async Task<(List<PopRow> Rows, long Total)> JackpotsAsync(HttpClient client, string game, int offset)
+    {
+        using var reply = JsonDocument.Parse(await client.GetStringAsync(new Uri($"/api/history/jackpots?game_id={game}&offset={offset}&limit=13", UriKind.Relative), Ct));
+        var data = reply.RootElement;
+        return ([.. data.GetProperty("data").EnumerateArray().Select(row => (At: row.GetProperty("timestamp").GetInt64(), Content: row.GetProperty("content")))
+            .Select(row => new PopRow(
+                DateTimeOffset.FromUnixTimeMilliseconds(row.At),
+                row.Content.GetProperty("displayName").GetString()!,
+                row.Content.GetProperty("jackpot").GetInt64(),
+                row.Content.GetProperty("sessionId").GetInt64(),
+                row.Content.TryGetProperty("symbols", out var symbols) && symbols.ValueKind == JsonValueKind.Array && symbols.GetArrayLength() > 0,
+                row.Content.TryGetProperty("jpWL", out var lines) && lines.ValueKind == JsonValueKind.Array ? lines.GetArrayLength() : 0))], data.GetProperty("total").GetInt64());
     }
 
     [Fact]
