@@ -299,6 +299,33 @@ public sealed class DaoVangSessionStoreTests(PostgresFixture fixture)
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.daovang_session"));
     }
 
+    /// <summary>
+    /// 🔴 The purse is read under its lock BEFORE the board is written, so an automatic turn — which opens and ends the session
+    /// in one transaction, netting the stake against what it pays — cannot be played out of a purse that does not hold the stake.
+    /// Without that read the net of a winning board is positive and the non-negative balance check lets it through, while a losing
+    /// board is refused and written nowhere: free digging, winnings only (the lead, 2026-12-27). The board here is rigged to win.
+    /// </summary>
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(Stake - 1)]
+    public async Task An_automatic_turn_that_would_win_is_refused_when_the_purse_is_short(long funds)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await DaoVangWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(funds, Ct);
+
+        // Three rocks of gold at two bombs pays 1.35 × the stake: a winning board, and a positive net on the main account.
+        var turn = await world.Store.OpenAsync(player.Id, player.LoginId, Stake, Mines, [FirstGold, SecondGold, 7], auto: true, Guid.NewGuid(), Ct);
+
+        Assert.Equal(DaoVangRefusal.InsufficientFunds, turn.Refusal);
+        Assert.Null(turn.Move);
+        Assert.Equal(funds, await world.MainAsync(player, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.daovang_session"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {(short)LedgerReferenceKind.DaoVangSession}"));
+        Assert.Equal(0L, await world.HouseAsync(Ct));
+        await AssertLedgerHoldsAsync(db);
+    }
+
     /// <summary>A socket that no longer holds the session cannot move it: the player came back on another one.</summary>
     [Fact]
     public async Task Only_the_socket_holding_the_session_may_move_it()

@@ -102,20 +102,33 @@ public sealed partial class DaoVangSessionStore(
             CultureInfo.InvariantCulture,
             $"{playerId}|{loginId}|{stake}|{mines}|{layout}|{string.Join(',', breaking.Opened)}|{breaking.Gold}|{(short)status}|{held}|{auto}|{watch:N}|{day:yyyy-MM-dd}");
 
+        // 🔴 The accounts the postings touch, made before the transaction and locked by it: the balance that decides whether the
+        // player can afford the stake is read INSIDE the transaction, with the row locked (CLAUDE.md rule 11). A turn that opens
+        // and ends at once nets the stake against what it pays, so a purse of nothing would pass the non-negative balance check
+        // on a winning board and be refused on a losing one — free digging, winnings only (the lead, 2026-12-27).
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.DaoVangSessionEscrow, id, cancellationToken).ConfigureAwait(false);
+        var house = ended ? await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false) : (AccountId?)null;
+        AccountId[] locked = house is { } capital ? [main, escrow, capital] : [main, escrow];
+
         try
         {
             await WithSameKeyAsync(
-                    ct => ledger.PostWithinAsync(
+                    ct => ledger.PostWithinLockedAsync(
                         key,
                         TransactionKind.Bet,
                         new LedgerReference(LedgerReferenceKind.DaoVangSession, id),
                         intent,
-                        async (context, inner) =>
+                        locked,
+                        async (context, balances, inner) =>
                         {
+                            if (balances[main] < stake)
+                            {
+                                throw new OpenRefusedException(DaoVangRefusal.InsufficientFunds);
+                            }
+
                             await EnsureLiveAsync(context, loginId, playerId, now, inner).ConfigureAwait(false);
                             await InsertSessionAsync(context, id, playerId, loginId, stake, mines, layout, breaking, status, held, auto, watch, day, inner)
                                 .ConfigureAwait(false);
-                            var escrow = await context.EnsureAccountAsync(AccountKind.DaoVangSessionEscrow, id, inner).ConfigureAwait(false);
                             if (!ended)
                             {
                                 return [new Posting(main, -stake), new Posting(escrow, stake)];
@@ -123,13 +136,12 @@ public sealed partial class DaoVangSessionStore(
 
                             // The turn ended the session it opened: the escrow takes the stake and is emptied again, here, so no
                             // session is ever left holding money nobody will come back for.
-                            var house = await context.EnsureAccountAsync(AccountKind.HouseCapital, null, inner).ConfigureAwait(false);
                             return
                             [
                                 new Posting(main, paid - stake),
                                 new Posting(escrow, stake),
                                 new Posting(escrow, -stake),
-                                new Posting(house, stake - paid),
+                                new Posting(house!.Value, stake - paid),
                             ];
                         },
                         ct),
