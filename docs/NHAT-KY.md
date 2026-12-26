@@ -286,6 +286,38 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: chưa bật banner nào thì sảnh dùng 4 banner mặc định nhúng trong server; không seed chúng vào DB vì ảnh nằm ở `Platform.Api` và có bản riêng theo
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
+## 2026-12-27 — Hắc Hồng 610 lên dây: ván, tiền, hũ và dòng hũ của ô sảnh (chat 23, gói 1)
+
+- **Việc**: game mới, họ mới (`Games.HacHong`). Ba lá chia ra, chín cửa ăn theo bảng in trên bàn: đỏ / đen 2,00 · sảnh 28 · đôi 5,5 ·
+  thùng 19 · bốn chất 1,68 (số lấy thẳng từ ảnh luật `BlackRed_Animation.png`, không đoán). Phế 0. Ván 30 giây: 15 giây cược, đóng
+  trước 3 giây, 15 giây kết quả.
+- **Tệp chính**: `Games.HacHong/**` (luật thuần + 86 bài kiểm RTP), `Platform.Infrastructure/Persistence/Sql/V920_hachong.sql` +
+  EF `20261228120000_HacHong`, `Platform.Infrastructure/Games/HacHong/**`, `Platform.Protocol/HacHong/**`,
+  `Platform.GameHost/Games/HacHong/**`, `Platform.Api/.../SimmsJsonRest.HacHongHistory.cs`, hợp đồng dây
+  `docs/cong/go88/HOP-DONG-HAC-HONG.md`, e2e `e2e/genb-hachong-wire.mjs`.
+- **Cam kết**: mở ván là rút ba lá, sinh khoá 32 ký tự, công bố `sha256('#sid{c1,c2,c3}key')` trong `5005` — client hiện nó dưới nhãn
+  "SHA256". Ràng buộc `ck_hachong_round_commitment` tự tính lại hàm băm trong DB, nên không ai ghi được một cam kết không khớp. Không
+  đường đọc nào trả `drawn` hay `result_key` trước khi ván quyết toán.
+- **Hũ**: mẫu A v2 — chỉ admin nổ, nổ ra **sảnh đồng chất của đúng chất admin chọn** (vì thế chỉ nổ được ở bốn cửa chất). Một ván chia
+  tự nhiên ra sảnh đồng chất thì **trả bình thường, không nổ** (`ck_hachong_round_jackpot` + `result_source`). Ván nổ dài 35 giây thay
+  vì 30: `ends_at` dời thêm 5 giây **ngay trong giao dịch đóng**, chỗ duy nhất của lịch được phép đổi — trước lúc đóng không khung nào
+  mang `ends_at` nên không ai bị đổi giờ dưới chân. Lý do 20 giây: đo hoạt cảnh người chia + màn chúc mừng (≈14,5 s, hợp đồng mục 4).
+- **Ô sảnh**: ô `vgmn_88` là `jackPotType "SingleMini"` nên số hũ phải đi bằng khung `10000` của sảnh — trước đó không có dòng nào.
+  Thêm vào `SimmsJsonLobbyJackpotRows` (như Bát Môn) **và** thêm `"vgmn_88"` vào `jackpotConfig` của hồ sơ: bảng mặc định 29 nhãn của
+  client không có khoá này, thiếu thì nhãn đứng nguyên số của prefab.
+- **Kiểm**: `HacHongRoundStoreTests` 8/8 trên PostgreSQL thật + một phép đột biến (quyết toán đọc `drawn` thay `result` ⇒ đỏ đúng một
+  bài, khôi phục bằng tệp mới rồi xanh lại trên build `--no-incremental`). `GenerationBRestTests` 12/12, `*Composition*` 4/4.
+  `e2e/genb-local` pha `hachong-wire` PASS 16/16 trên client thật (Go88): ván #1 ra `[23,39,19]` — ba lá cơ ⇒ đỏ, thùng, cơ —,
+  `sha256(rs.t)` khớp `md5` lúc mở, sổ cái lệch đúng 8.000, đối soát sạch (26 tài khoản, 5 giao dịch, 11 bút toán).
+- **Cạm bẫy**:
+  - Ảnh chụp `5000` lấy số người nghe **đã công bố trước đó**, nên người vừa vào bàn trống đọc `tTU: 0` trong khi `5016` đã đếm cả
+    mình. E2e bắt được; giờ đếm sống lúc trả lời.
+  - `5002` của game này **không mang `sid`** (HRH:25-33): phải nhận vào ván đang mở lúc khung tới, không thể kiểm bằng `sid` như các
+    game khác. Chỗ kiểm "hết giờ" chỉ còn `5010`.
+  - Hợp đồng viết trước lệch mã ba chỗ, đã sửa theo mã (CLAUDE.md §5): `p` của `5000` không có `m` (số dư đi bằng `317` của socket
+    bài) và luôn gửi; `5006` mang thêm `tJpV` và `md5`; `jpTpIds` của `5011` **có** gửi.
+  - Client Sunwin không có game này (không có bundle `hachong`, không có `redBlackPlugin`) [ĐO]: không có phần dùng chung nào.
+- **Còn lại**: gói 2 bàn ảo + chat ảo, gói 3 trang admin (V922).
 
 ## 2026-12-27 — Ảnh đại diện đã chọn hiện cả ở ghế bàn game đời B (chat 03, gói 1c)
 
