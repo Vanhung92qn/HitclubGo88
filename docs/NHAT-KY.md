@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
+
+- **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.
+- **Mở công tắc**: 610 Hitclub 05:50:32, Go88 05:53:47; 302 Hitclub 05:50:33, Go88 05:53:49. Cả hai đã chơi đạt trên client thật ở hai cổng trước khi mở. Lô Đề mở kỳ tới 03/01; hai nguồn kết quả
+  (xskt, Minh Ngọc) trả 200 từ VPS. Kỳ xổ đầu tiên: chiều 27/12, Nam 16:15, Trung 17:15, Bắc 18:15.
+- **Ba khai báo một game mới hay quên**, lượt kiểm của lead bắt ở Hắc Hồng: dự án `Games.<X>` trong `GameRuleProjects` (`DependencyRulesTests`), tên trong `AllGamesHistory` phải là khoá có thật của
+  `gameNameConvert`, và `ReconciliationSnapshot.cs`. Lead ghi lại bản chụp đối soát lúc gộp bằng `RECONCILIATION_SNAPSHOT_WRITE=1`; số bộ kiểm trong `ReconciliationSetsTests` đổi thành "ít nhất 32" vì
+  con số đúng y chỉ làm hai game bất kỳ xung đột nhau.
+
 ## 2026-12-27 — Lô Đề 302 chơi được trên client thật ở cả hai cổng (chat 27, gói 1 verify)
 
 - **Việc**: pha `lode-flow` của `e2e/genb-local.mjs` (`e2e/genb-lode-flow.mjs`) chơi 302 qua chính client của cổng: từ sảnh bấm ô `vgld_1005`, đọc ba danh mục miền, bấm hết mọi tab cược và mọi
