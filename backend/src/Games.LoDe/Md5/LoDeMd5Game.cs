@@ -9,4 +9,10 @@ public static class LoDeMd5Game
 {
     /// <summary>The game's canonical id (the portals' registry, docs/cong/README.md §5): its draws, catalog, lease and switch (V680).</summary>
     public const short GameId = 2303;
+
+    /// <summary>
+    /// The game's streams, their periods in MINUTES: the client's own game ids (contract §5.3), and as text the stream column of
+    /// game.lode_draw — what the host runs and what the admin sets a result for.
+    /// </summary>
+    public static IReadOnlyList<int> StreamMinutes { get; } = [1, 3, 5];
 }

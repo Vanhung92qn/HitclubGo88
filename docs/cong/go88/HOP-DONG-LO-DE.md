@@ -395,13 +395,26 @@ mục 5) [ĐỊNH NGHĨA chuỗi]:
   3691-3727; TKQ:96-99), có nút chép cả chuỗi (SC:3677-3690, 3736-3749).
 - Lúc mở kỳ, server chọn bảng giải theo thứ tự: lệnh admin đặt cho kỳ đó > RNG mật mã; ghi bảng, `key`, `md5` cùng giao dịch mở kỳ.
   Kỳ đã mở thì bảng **không đổi** nữa ⇒ `origin` của 201 luôn băm ra đúng `md5` đã công bố.
-- Admin đặt kết quả cho **kỳ chưa mở** kế tiếp của một dòng; kỳ đã mở thì từ chối. Auto thua kiểu 303 không làm được (mục 15, câu 2: chờ chủ).
+- Admin đặt kết quả cho **kỳ chưa mở** kế tiếp của một dòng; kỳ đã mở thì từ chối. Không có auto thua (mục 15, câu 2: chốt A).
 - **Không lộ**: trước 201 của kỳ k, không khung, không đường REST nào mang bảng giải, `origin` hay `key` của kỳ k:
   - 100 chỉ có `cr {t, no, md5}`; `lr` chỉ kỳ đã đóng; 200 chỉ `{t, no, md5}`;
   - `results` và `search` chỉ trả kỳ đã đóng; `search` mã kỳ đang mở hay chưa mở ⇒ mảng rỗng;
   - lịch sử vé: vé của kỳ đang mở luôn "RUNNING", không `winAmount`;
   - kỳ đã rút trước (kỳ đang mở, lệnh admin cho kỳ kế) chỉ nằm trong DB và trang admin.
 - Vé Nuôi số của kỳ chưa mở không ảnh hưởng gì: bảng giải rút lúc kỳ mở, sau khi vé đã nằm sẵn.
+
+### 7.1 Trang chỉnh cầu của admin (26/12)
+
+- **Đường** (`AdminLoDeMd5Endpoints.cs`, chỉ superadmin, chỉ ở cổng có game):
+  - `GET /api/admin/games/2303/lode-md5?history=1|3|5`: ba dòng, kỳ đang bán (cả bảng giải đã khoá), kỳ kế đã có vé Nuôi số, vé theo từng số,
+    lệnh đặt đang chờ, 60 kỳ gần nhất của một dòng;
+  - `GET …/lode-md5-draw?stream=&key=`: một kỳ, vé của kỳ đó; `origin` chỉ có khi kỳ đã trả thưởng;
+  - `POST …/lode-md5-result` `{stream, special, numbers?, note?}` và `DELETE …?stream=`: đặt, huỷ kết quả kỳ kế. Đăng ký đang mở thì đặt bị từ chối (409).
+- **Đặt kết quả**: `special` là 2 số cuối hoặc đủ 5 số giải Đặc Biệt; `numbers` là 26 số còn lại, ô nào bỏ trống thì máy sinh bằng RNG mật mã **ngay lúc đặt**. Mỗi dòng
+  một lệnh chờ, lệnh sau thay lệnh trước. Kỳ mở lấy đúng bảng đó, `md5` tính trên bảng đó. Huỷ lệnh thì kỳ kế rút ngẫu nhiên.
+- **Tiền trên từng số** (`Games.LoDe.Exposure`): nhà cái được hay mất bao nhiêu nếu hai số cuối của giải Đặc Biệt là số đó (Đề, Đầu, Đuôi), và mỗi nháy Lô phải trả bao nhiêu.
+  Lấy từ cùng bảng trả thưởng với lúc trả vé. Xiên, Trượt, Ba Càng tính riêng, không nằm trong ô số.
+- **Không lộ thêm gì cho người chơi**: hai hàm đọc V850 chỉ cấp cho vai trò của trang admin.
 
 ## 8. Siêu Tốc: Nuôi số
 
@@ -523,7 +536,7 @@ Kiểm đầu–cuối trên client thật (CLAUDE.md §4): mỗi đường REST
    (`lodesieutoc`), khác máy: rút và cam kết lúc mở kỳ. Lô Đề đời B giữ **302** (`Classic`): cùng luật, Nuôi số chỉ là cách đặt nhiều vé.
    Commit này ghi 2303 vào bảng §5 của `docs/cong/README.md` và hàng 52 của bảng game trong `README.md` cổng Go88 (trước ghi `SieuToc`
    303). Tên bản trong mã: **`Md5`** (lead cổng duyệt 14/12; mục 14, việc 8).
-2. **Auto thua Siêu Tốc MD5 — CHỜ CHỦ** (lead cổng hỏi chủ, 14/12). Auto thua của 303 chọn bảng xấu nhất theo vé **lúc đóng**
+2. **Auto thua Siêu Tốc MD5 — ĐÃ CHỐT A** (phiếu đợt 4, 26/12: không có auto thua). Câu hỏi gốc 14/12: Auto thua của 303 chọn bảng xấu nhất theo vé **lúc đóng**
    (thiết kế §20.4); lúc mở chưa có vé.
    - A (đề xuất): bản MD5 không có auto thua, chỉ set kết quả kỳ kế; `md5` luôn khớp.
    - B: cho lái lúc đóng như Tài Xỉu MD5 (`origin` không khớp `md5`).

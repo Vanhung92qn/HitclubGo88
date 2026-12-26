@@ -33,12 +33,7 @@ internal sealed record LoDeMd5Options(IReadOnlyList<LoDeMd5Stream> Streams)
     /// <summary>How many draws ahead of the open one a Nuôi số order may buy (NSS:28: one to twenty).</summary>
     public const int MostSessionsAhead = 20;
 
-    public static LoDeMd5Options Production { get; } = new(
-        [
-            new LoDeMd5Stream(1, "1 phút"),
-            new LoDeMd5Stream(3, "3 phút"),
-            new LoDeMd5Stream(5, "5 phút"),
-        ]);
+    public static LoDeMd5Options Production { get; } = new([.. LoDeMd5Game.StreamMinutes.Select(minutes => new LoDeMd5Stream(minutes, $"{minutes} phút"))]);
 
     /// <summary>The stream of a client's game id (<c>gameId</c>, <c>{id}</c>, <c>gid</c>); null for an id that is none of them.</summary>
     public LoDeMd5Stream? StreamOf(int id) => Streams.FirstOrDefault(stream => stream.Id == id);

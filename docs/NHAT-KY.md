@@ -22,6 +22,16 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: `cH` gửi 50 câu chứ không phải 30, vì khung chat của client giữ đúng 50 dòng; gửi ít hơn thì người vào lại mất phần đầu.
 - **Đột biến**: bỏ điều kiện "có lệnh admin" ⇒ `Without_an_ask_the_cells_never_show_the_bowl_three_times_and_nothing_pops` đỏ.
 
+## 2026-12-26 — Lô Đề Siêu Tốc MD5 (2303) có trang chỉnh cầu (chat 12, gói 1)
+
+- **Việc**: game đang mở nhưng admin chưa có trang nào cho nó. Thêm trang "Chỉnh cầu → Lô Đề Siêu Tốc": lồng cầu chạy theo giờ của kỳ, ba dòng 1 / 3 / 5 phút, đặt kết quả kỳ kế bằng hai số
+  cuối hoặc từng giải, bản đồ 00–99 cho biết nhà cái được hay mất bao nhiêu ở mỗi số, vé và người cược, 60 kỳ gần nhất.
+- **Tệp chính**: V850 (`20261227050000_LoDeMd5Admin`, hai hàm chỉ đọc), `Backoffice/LoDeMd5ResultAdmin.cs`, `AdminLoDeMd5Endpoints.cs`, `Games.LoDe/Exposure.cs`, web `LoDeMd5.tsx` + `lodemd5.css`.
+- **Nghiệp vụ đổi**: không. Đặt kết quả vẫn đi qua hàm của V680. Kỳ đang bán chỉ xem vì MD5 đã công bố; game này không có auto thua.
+- **Cạm bẫy**: ô bỏ trống được sinh lúc admin bấm đặt, không phải lúc kỳ mở. Vì thế admin thấy đủ 27 số của kỳ kế ngay sau khi đặt.
+- **Đã kiểm**: đặt qua endpoint rồi mở kỳ, ra đúng 27 số và MD5 khớp; huỷ thì kỳ kế ngẫu nhiên (`LoDeMd5LeverEndpointTests`). Chưa thử trên production.
+- **Còn**: ảnh luật cho nút "?" (khoá `lodeST`) ở gói sau; nút chỉ chạy khi gói client X có FAQ-1.
+
 ## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
 
 - **Popup Thông tin cá nhân**: server có thêm `GET /loyalty/ext/v1/profile` (`SimmsJsonRest.Loyalty.cs`), cửa cổng mở đường này. Lớp VIP bật sẵn trong prefab của popup nên client gọi tuyến ở mỗi lần mở; không có thì

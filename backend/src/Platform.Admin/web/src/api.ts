@@ -2254,6 +2254,175 @@ export async function getLoDeBoard(id: number, from: string, to: string): Promis
   return res.ok ? { ok: true, value: (await res.json()) as LoDeBoard } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- Lô Đề Siêu Tốc MD5 (2303; docs/cong/go88/HOP-DONG-LO-DE.md §7.1): its board and its draws (V850, with what LoDeMd5ResultAdmin works
+// out by the rules), and the set result of a stream's NEXT draw to open. A sheet is North's 27 numbers, the special first. ----
+
+/** A draw's tickets number by number (Games.LoDe.Exposure): numbers no ticket is on are left out. */
+export interface LoDeMd5Exposure {
+  // staked: Đề Đặc Biệt; paysIfSpecial: what đầu, đuôi and đề get back if the special ends in it; loPaysPerMatch: Lô 2 số, for each match.
+  numbers: Array<{ number: string; staked: number; paysIfSpecial: number; loStaked: number; loPaysPerMatch: number }>
+  triples: Array<{ number: string; staked: number; paysIfSpecial: number }>
+  // kind: Games.LoDe.BetKind.
+  kinds: Array<{ kind: number; tickets: number; cost: number }>
+  tickets: number
+  cost: number
+  // What the đầu, đuôi and đề tickets cost, and the 3 càng tickets.
+  specialCost: number
+  tripleCost: number
+}
+
+export interface LoDeMd5LiveDraw {
+  stream: string
+  drawKey: string
+  // 0 not open yet (tickets bought ahead), 1 on sale, 2 closed, its tickets being paid.
+  status: number
+  opensAt: string
+  closesAt: string
+  // Drawn and committed to at the opening: the admin is told, no player is.
+  sheet: string[] | null
+  source: number | null
+  md5: string | null
+  tickets: number
+  cost: number
+  // Of the draw on sale and of the stream's first draw not open yet; returned: what its tickets get back from its sheet, once it is drawn.
+  exposure?: LoDeMd5Exposure
+  returned?: number | null
+  bettors?: Array<{ playerId: number; tickets: number; cost: number; returned: number | null }>
+}
+
+export interface LoDeMd5Player {
+  id: number
+  name: string
+  username: string
+  label: number | null
+  test: boolean
+}
+
+export interface LoDeMd5RecentDraw {
+  drawKey: string
+  // 3 paid, 4 void (its tickets refunded).
+  status: number
+  special: string | null
+  source: number | null
+  closesAt: string
+  tickets: number
+  players: number
+  cost: number
+  returned: number
+}
+
+export interface LoDeMd5Pending {
+  stream: string
+  special: string
+  numbers: string[] | null
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+// status: 1 pending, 2 laid on drawKey, 3 cancelled or replaced (reason says).
+export interface LoDeMd5Set {
+  id: number
+  stream: string
+  special: string
+  whole: boolean
+  status: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+  appliedAt: string | null
+  drawKey: string | null
+  reason: string | null
+}
+
+export interface LoDeMd5Board {
+  now: string
+  streams: Array<{ stream: string; seconds: number; next: { drawKey: string; opensAt: string; closesAt: string } }>
+  live: LoDeMd5LiveDraw[]
+  players: LoDeMd5Player[]
+  last: Array<{ stream: string; drawKey: string; sheet: string[]; source: number; md5: string; settledAt: string }>
+  recent: LoDeMd5RecentDraw[]
+  pending: LoDeMd5Pending[]
+  sets: LoDeMd5Set[]
+}
+
+export interface LoDeMd5Draw {
+  stream: string
+  drawKey: string
+  status: number
+  opensAt: string
+  closesAt: string
+  settledAt: string | null
+  voidedAt: string | null
+  sheet: string[] | null
+  source: number | null
+  md5: string | null
+  // The string the md5 is of: a paid draw's alone.
+  origin: string | null
+  tickets: number
+  players: number
+  cost: number
+  returned: number
+  // Its 300 newest tickets; hits and returned are null until it is paid.
+  rows: Array<{
+    id: number
+    playerId: number
+    name: string
+    username: string
+    label: number | null
+    test: boolean
+    kind: number
+    kindName: string | null
+    numbers: string[]
+    unitStake: number
+    rateBp: number
+    cost: number
+    hits: number | null
+    returned: number | null
+    placedAt: string
+  }>
+  set: { special: string; whole: boolean; createdBy: string; createdAt: string; note: string | null } | null
+}
+
+export async function getLoDeMd5Board(id: number, history: string): Promise<Result<LoDeMd5Board>> {
+  const res = await fetch(`/api/admin/games/${id}/lode-md5?history=${history}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LoDeMd5Board } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getLoDeMd5Draw(id: number, stream: string, key: string): Promise<Result<LoDeMd5Draw>> {
+  const res = await fetch(`/api/admin/games/${id}/lode-md5-draw?stream=${stream}&key=${key}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LoDeMd5Draw } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// special: its last two to five digits, the ones before them drawn by the server. numbers: null (the others are drawn at the opening) or the
+// sheet's 27, the special's place empty, an empty one drawn by the server. Answers what was stored.
+export async function setLoDeMd5Result(
+  id: number,
+  stream: string,
+  special: string,
+  numbers: string[] | null,
+  note: string | null,
+): Promise<Result<{ stream: string; special: string; numbers: string[] | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/lode-md5-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ stream, special, numbers, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { stream: string; special: string; numbers: string[] | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearLoDeMd5Result(id: number, stream: string): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/lode-md5-result?stream=${stream}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---- The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8, §12; game.admin_slot_board, V172 then V173). source: 1 drawn,
 // 2 forced, 3 auto-lose. bot: the spin's player is a bot of the reserve (identity.player.kind 2).
 export interface SlotPoolRow {

@@ -30,6 +30,7 @@ const GAMES: Record<number, string> = {
   602: 'Tam Hoa (Hitclub/Go88)',
   2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
   2100: 'Tài Xỉu MD5 (Hitclub/Go88)',
+  2303: 'Lô Đề Siêu Tốc MD5 (Hitclub/Go88)',
   2422: 'Xì Dách (Hitclub/Go88)',
   2506: 'Aviator (Hitclub/Go88)',
   3012: 'Bầu Cua Bonus (Hitclub/Go88)',

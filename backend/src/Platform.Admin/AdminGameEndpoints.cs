@@ -6,6 +6,7 @@ using Games.TamHoa;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
+using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Hosting.Modules;
 
 namespace Platform.Admin;
@@ -868,10 +869,10 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
-    // ---- Lô Đề: the board of 302 (a span of business days). ----
+    // ---- Lô Đề: the board of 302 or, on a portal that serves it, 2303 (a span of business days). ----
 
     private static async Task<IResult> GetLoDeBoardAsync(
-        int id, HttpContext http, BackofficeAuth auth, LoDeResultAdmin lode, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+        int id, HttpContext http, BackofficeAuth auth, PortalGames games, LoDeResultAdmin lode, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
         if (session is null)
@@ -879,7 +880,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (id != LoDeClassicGameId)
+        if (id != LoDeClassicGameId && !(id == LoDeMd5ResultAdmin.GameId && games.Serves(LoDeMd5ResultAdmin.GameId)))
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }

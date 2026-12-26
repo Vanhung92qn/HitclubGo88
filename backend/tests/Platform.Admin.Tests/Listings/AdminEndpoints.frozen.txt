@@ -109,6 +109,10 @@ POST /api/admin/games/{id:int}/aviator-crash-now | SuperadminWrite/Never | rate 
 GET /api/admin/games/{id:int}/aviator-day | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorDayAsync | order 0
 GET /api/admin/games/{id:int}/aviator-round/{gn:long} | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorRoundAsync | order 0
 GET /api/admin/games/{id:int}/lode-board | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetLoDeBoardAsync | order 0
+GET /api/admin/games/{id:int}/lode-md5 | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminLoDeMd5Endpoints.BoardAsync | order 0
+GET /api/admin/games/{id:int}/lode-md5-draw | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminLoDeMd5Endpoints.DrawAsync | order 0
+POST /api/admin/games/{id:int}/lode-md5-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLoDeMd5Endpoints.SetAsync | order 0
+DELETE /api/admin/games/{id:int}/lode-md5-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLoDeMd5Endpoints.ClearAsync | order 0
 GET /api/admin/slots/watch | Read/Never | rate admin-address | Platform.Admin.AdminSlotEndpoints.GetWatchAsync | order 0
 GET /api/admin/slots/{id:int}/board | Read/Never | rate admin-address | Platform.Admin.AdminSlotEndpoints.GetBoardAsync | order 0
 POST /api/admin/slots/{id:int}/auto-lose | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminSlotEndpoints.SetAutoLoseAsync | order 0

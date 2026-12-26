@@ -33,6 +33,7 @@ Platform.Infrastructure.Backoffice.GameResultAdmin -> Platform.Infrastructure.Ba
 Platform.Infrastructure.Backoffice.GiftcodeAdmin -> Platform.Infrastructure.Backoffice.GiftcodeAdmin | Singleton
 Platform.Infrastructure.Backoffice.JackpotPopAdmin -> Platform.Infrastructure.Backoffice.JackpotPopAdmin | Singleton
 Platform.Infrastructure.Backoffice.KenoTwentyOfEightyResultAdmin -> Platform.Infrastructure.Backoffice.KenoTwentyOfEightyResultAdmin | Singleton
+Platform.Infrastructure.Backoffice.LoDeMd5ResultAdmin -> Platform.Infrastructure.Backoffice.LoDeMd5ResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LoDeResultAdmin -> Platform.Infrastructure.Backoffice.LoDeResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyBannerAdmin -> Platform.Infrastructure.Backoffice.LobbyBannerAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyNotifyAdmin -> factory Platform.Infrastructure.Backoffice.BackofficeServiceCollectionExtensions | Singleton
