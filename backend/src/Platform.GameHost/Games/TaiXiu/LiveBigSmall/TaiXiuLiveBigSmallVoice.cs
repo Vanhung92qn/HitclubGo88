@@ -1,3 +1,5 @@
+using System.Globalization;
+using Games.TaiXiu.LiveBigSmall;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.C5Jackpot;
@@ -28,9 +30,14 @@ internal sealed class TaiXiuLiveBigSmallVoice : ILiveGenerationBVoice
     public string? Idle(DayPart part, bool slang, Random random) => TaiXiuC5JackpotChatComposer.Idle(part, slang, random);
 
     public string? Road(IReadOnlyList<string> newestFirst, Random random) =>
-        TaiXiuC5JackpotChatComposer.Road(TaiXiuC5JackpotRoad.Of(newestFirst), random);
+        TaiXiuC5JackpotChatComposer.Road(TaiXiuC5JackpotRoad.Of([.. newestFirst.Select(AsRoad)]), random);
 
     public string? Dealer(string? dealerName, Random random) =>
         TaiXiuC5JackpotChatComposer.Dealer(dealerName, random) is { } line
         && !line.Contains("chẵn", StringComparison.Ordinal) && !line.Contains("lẻ", StringComparison.Ordinal) ? line : null;
+
+    /// <summary>A result of ours, <c>"135"</c>, as the family's road reads one, <c>"1,3,5"</c>; as it is when it is no dice of ours (the road ends there).</summary>
+    private static string AsRoad(string resultRaw) => TaiXiuLiveBigSmallRules.TryReadDice(resultRaw) is { } dice
+        ? string.Create(CultureInfo.InvariantCulture, $"{dice.First},{dice.Second},{dice.Third}")
+        : resultRaw;
 }

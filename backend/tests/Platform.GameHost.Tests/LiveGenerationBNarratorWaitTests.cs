@@ -26,7 +26,7 @@ public sealed class LiveGenerationBNarratorWaitTests
         using var gate = new DatabaseGate(RealtimeMetrics.Unread, TimeProvider.System);
         using var narrator = new LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>(
             new TaiXiuLiveBigSmallGame(), desk, new DatabaseWork(new NoLedger(), TimeProvider.System, gate), RetryJitter.None, TimeProvider.System, new QuietChat(),
-            new OpenGameSwitches(), NullLogger<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>.Instance);
+            new OpenGameSwitches(), LiveGenerationBGuestsTests.Guests(TimeProvider.System, enabled: false), NullLogger<LiveGenerationBNarrator<TaiXiuLiveBigSmallGame>>.Instance);
 
         await narrator.StartAsync(stop);
         while (desk.Asked < 6)
