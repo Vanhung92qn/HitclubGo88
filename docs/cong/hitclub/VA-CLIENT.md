@@ -1250,6 +1250,7 @@ việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Chưa
 | `fe9c357d9` | L6, K7: nhãn "Hoàn tiền" (2303, 302, 2415) |
 | `b923eb290` | ảnh luật Phỏm trang 2: Ù tròn X10, Ù khan X5 |
 | `626f6c5a0` | L6, thêm: câu báo khi bấm "Kết quả" của vé hoàn; TR-1: chữ "Trang" ở popup lịch sử cược |
+| `fa790affa` | BM-1: hai câu của Bát Môn 601 |
 
 - Cùng dòng với Go88. Khác: Aviator ở `T652/` (Go88 `T651/`); A6 ở `T611/PopupXepHangGame.ts:832-841` (Go88 `:830-839`); U-1 của Volta ở
   `T754/VoGameHTTPManager.ts` (Go88 `T753/`).

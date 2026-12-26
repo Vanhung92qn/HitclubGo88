@@ -2272,8 +2272,9 @@ Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đủ c
 | `c4ea61544` | L6, K7 (Lô Đề Nhanh 2303, Lô Đề 302, Keno 2415) | vé của kỳ huỷ ghi "Hoàn tiền" và số tiền trả lại, màu trắng, không dấu cộng trừ |
 | `2e1466c5f` | Ảnh luật Phỏm trang 2 | hai số: Ù tròn X10, Ù khan X5, khớp trang 1 và server |
 | `e3a4f06cf` | L6, thêm (2303) | bấm "Kết quả" của vé hoàn tiền thì hiện "Phiên này đã huỷ, không có kết quả" |
+| `e0ac4b3df` | BM-1 (Bát Môn 601) | bảng xếp hạng ngày chưa ai thắng ghi "Không tìm thấy dữ liệu", không còn popup trống; bấm hũ không ai trúng thì báo "Hũ này chưa có người trúng" thay cho câu tiếng Anh |
 
-U-1, L6, K7 và ảnh Phỏm: chủ duyệt 26/12. Câu báo của `e3a4f06cf`: lead duyệt 27/12.
+U-1, L6, K7 và ảnh Phỏm: chủ duyệt 26/12. Câu báo của `e3a4f06cf` và BM-1: lead duyệt 27/12.
 
 Lỗi gốc của tám vá đầu: [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) §11 và [`HOP-DONG-LO-DE.md`](HOP-DONG-LO-DE.md) §11. Chỗ sửa (dòng sau vá):
 - **A1** `T651/AviatorController.ts:267-270`, `:355`: `100002` không còn viết nhãn số dư hay `tempGold`; nhãn chỉ chạy theo `310` / `317` (`:334-337`).
@@ -2299,6 +2300,8 @@ Lỗi gốc của tám vá đầu: [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) 
   popup của câu "Kết quả sẽ có sau khi kết thúc phiên": kỳ huỷ không có kết quả, bản cũ mở popup rồi ném lỗi.
 - **K7** `subgames/keno/scripts/T126/TableCellKetQuaCuoc.ts:53`: `status` `"4"` = "HOÀN TIỀN" (viết hoa như ba trạng thái kia), hiện `amount`. Server đang gửi `"3"`; đổi
   sang `"4"` SAU khi gói này phát hành, đổi trước thì client cũ giữ chữ của ô vẽ lần trước.
+- **BM-1** `resources/8Gates/PopupRank.prefab`: nhãn `lbErr` có sẵn câu tiếng Việt, nhưng khoá `NoDataFound` tra ở bảng chữ chung (không có khoá đó ở cổng nào) rồi ghi đè
+  thành rỗng; bỏ khoá, câu viết đúng như bảng chữ của game. `T058/PopupJackpotHistory8Gate.ts:69`: câu báo ghi thẳng, bỏ import thừa.
 - **Ảnh Phỏm** `resources/Help/luatCHoiPhom_2.png`: hoán đổi hai con số lấy từ chính ảnh đó; ngoài hai ô số không điểm ảnh nào đổi. Cỡ, `.meta` và uuid giữ nguyên.
   sha256 mới `845454b849716ba8…`, cũ `7b21ede7…`.
 
@@ -2328,6 +2331,8 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 | L6, bảng vé 2303 | "Thắng: -999,999M" đỏ, hoặc "Đang chờ.." mãi | "Hoàn tiền: 54K" trắng, không tính là đang chờ |
 | L6, bấm "Kết quả" của vé 2303 hoàn | hỏi server, bảng vé ném lỗi `reading 'code'` | không hỏi, hiện câu báo; vé đang chờ và vé thắng như cũ |
 | L6, vé 302 `status` 3 | giữ chữ của ô vẽ trước | "Hoàn tiền" và tiền cược, trắng |
+| BM-1, xếp hạng ngày rỗng, hoặc server lỗi | popup trống | "Không tìm thấy dữ liệu"; ngày có người thắng thì không hiện |
+| BM-1, bấm hũ không ai trúng | "Jackpot has no winners!" | "Hũ này chưa có người trúng" |
 | K7, lệnh Keno `"4"` | giữ chữ của ô vẽ trước, số 0 | "HOÀN TIỀN" và tiền cược, trắng |
 | F-1, chữ của 34 prefab đã sửa vẽ bằng font của chúng | — | 0 dòng cho ký tự điều khiển. Kịch bản có tự kiểm: vẽ một nhãn chứa U+0008 thì đếm được 1 dòng |
 
@@ -2342,7 +2347,6 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 | ~~Hũ sảnh Tài Xỉu: `assets/_frompack/configJackpotsNode.json` ẩn hũ dưới 1.000.000.000, hũ mồi 50.000.000~~ | không đổi | chủ chốt 26/12: giữ như gốc |
 | ~~Kim Cương nổ hũ chỉ hiện "+mX"~~ | không đổi | chủ chốt 26/12: giữ như gốc |
 | Nút tự xoá lịch sử cược / giao dịch: server chưa có chức năng (mục dưới) | ẩn các nút, hoặc server làm thật | chủ |
-| Bát Môn 601, hai cổng [đọc mã]: bảng xếp hạng ngày chưa ai thắng là popup trống, vì nhãn `lbErr` của `resources/8Gates/PopupRank.prefab` tra khoá `NoDataFound` mà bảng chữ chung không có; bấm một hũ không có người trúng thì câu báo là tiếng Anh (`T058/PopupJackpotHistory8Gate.ts:70`) | hiện "Không tìm thấy dữ liệu" như bảng chữ của chính game | lead |
 | L5: chat của Lô Đề Nhanh | thấy chat của người khác và lịch sử chat | server trước (`numberGameChatPlugin`, `lodeChatPlugin` chưa có), rồi client gọi 1305 / 1306 |
 
 #### Nút tự xoá lịch sử: người chơi đang thấy gì (26/12)
