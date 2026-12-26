@@ -9,8 +9,9 @@ namespace Platform.Infrastructure.Backoffice;
 /// <summary>One game's switch for the admin list, with the two signals the UI (and the API) gate "open" on.</summary>
 /// <param name="TableHosted">Hosted by its tables (game.card_game) — the card games; opening the switch does not serve them.</param>
 /// <param name="Driven">Its lease has been taken at least once (epoch &gt;= 1): a host drives it. Epoch never resets, so this is stable.</param>
+/// <param name="LastDealerRoundAt">When the newest Dealer round of a Live game was first seen (game.live_round); null for any other game, and for one never seen.</param>
 public sealed record GameAdminRow(
-    short GameId, bool Open, DateTimeOffset ChangedAt, string ChangedBy, string? Note, bool TableHosted, bool Driven);
+    short GameId, bool Open, DateTimeOffset ChangedAt, string ChangedBy, string? Note, bool TableHosted, bool Driven, DateTimeOffset? LastDealerRoundAt = null);
 
 public enum GameSwitchResult
 {
@@ -37,9 +38,12 @@ public sealed class GameAdmin(NpgsqlDataSource dataSource)
             """
             SELECT s.game_id, s.open, s.changed_at, s.changed_by, s.note,
                    COALESCE(l.epoch, 0) >= 1 OR EXISTS (SELECT 1 FROM game.session_game AS g WHERE g.game_id = s.game_id) AS driven,
-                   EXISTS (SELECT 1 FROM game.card_game c WHERE c.game_id = s.game_id) AS table_hosted
+                   EXISTS (SELECT 1 FROM game.card_game c WHERE c.game_id = s.game_id) AS table_hosted,
+                   d.first_seen_at AS last_dealer_round_at
               FROM game.game_switch AS s
               LEFT JOIN game.lease AS l ON l.game_id = s.game_id
+              LEFT JOIN LATERAL (
+                  SELECT r.first_seen_at FROM game.live_round AS r WHERE r.game_id = s.game_id ORDER BY r.session_id DESC LIMIT 1) AS d ON true
              ORDER BY s.game_id
             """,
             connection);
@@ -55,7 +59,8 @@ public sealed class GameAdmin(NpgsqlDataSource dataSource)
                 reader.GetString(3),
                 await reader.IsDBNullAsync(4, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(4),
                 TableHosted: reader.GetBoolean(6),
-                Driven: reader.GetBoolean(5)));
+                Driven: reader.GetBoolean(5),
+                LastDealerRoundAt: await reader.IsDBNullAsync(7, cancellationToken).ConfigureAwait(false) ? null : reader.GetFieldValue<DateTimeOffset>(7)));
         }
 
         return rows;
