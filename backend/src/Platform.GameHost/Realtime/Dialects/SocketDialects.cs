@@ -331,7 +331,8 @@ internal static class SocketDialects
                 Houses(provider),
                 provider.GetService<KenoTwentyOfEightyChat>(),
                 provider.GetService<BatMonCommands>(),
-                provider.GetService<TamHoaCommands>()))
+                provider.GetService<TamHoaCommands>(),
+                provider.GetService<LoDeMd5Chat>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

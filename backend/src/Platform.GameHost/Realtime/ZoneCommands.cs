@@ -22,6 +22,7 @@ using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BatMon;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
+using Platform.GameHost.Games.LoDe.Md5;
 
 namespace Platform.GameHost.Realtime;
 
@@ -230,6 +231,9 @@ internal sealed class ZoneCommands
 
     public int Count => _commands.Length;
 
+    /// <summary>The game a minigame zone follows without asking, from its LogIn on; null: none.</summary>
+    public IMiniGameFollower? Follower { get; private init; }
+
     public ZoneCommand this[int index] => _commands[index];
 
     /// <summary>
@@ -276,6 +280,10 @@ internal sealed class ZoneCommands
     /// Tam Hoa's (602) requests, "dynastyWheelPlugin" (<see cref="TamHoaCommands"/>, docs/cong/go88/HOP-DONG-TAM-HOA.md §5), on a portal that
     /// serves the game. Null: none of them.
     /// </param>
+    /// <param name="loDeMd5Chat">
+    /// Siêu Tốc MD5's (2303) chat, "numberGameChatPlugin" (<see cref="LoDeMd5Chat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that
+    /// serves the game: its page never asks to listen, so it is the zones' <see cref="Follower"/> too. Null: none of it.
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -293,7 +301,8 @@ internal sealed class ZoneCommands
         HouseRooms? houses = null,
         KenoTwentyOfEightyChat? kenoChat = null,
         BatMonCommands? batMon = null,
-        TamHoaCommands? tamHoa = null)
+        TamHoaCommands? tamHoa = null,
+        LoDeMd5Chat? loDeMd5Chat = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -337,6 +346,7 @@ internal sealed class ZoneCommands
             .. kenoChat is null ? [] : kenoChat.Declared,
             .. batMon is null ? [] : batMon.Declared,
             .. tamHoa is null ? [] : tamHoa.Declared,
+            .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,
@@ -348,7 +358,7 @@ internal sealed class ZoneCommands
             throw new InvalidOperationException($"The lobby's 10002 is declared {left} times: the lobby icons leave by it once.");
         }
 
-        return new(declared);
+        return new(declared) { Follower = loDeMd5Chat };
     }
 
     /// <summary>

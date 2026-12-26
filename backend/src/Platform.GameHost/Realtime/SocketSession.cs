@@ -120,6 +120,7 @@ internal sealed partial class SocketSession(
     private const long BalancePush = -2;
     private const long TickerPush = -3;
     private const long WatchPush = -4;
+    private const long FollowTurn = -7;
 
     // What a watch's turn carries as its frame: nothing — one array for them all, never read or written (a new one for
     // every zone at every narration was garbage on the fan-out path; P5.6, P-1).
@@ -249,6 +250,13 @@ internal sealed partial class SocketSession(
             _closeRequest.TrySetResult(Closing.LoginEnded);
         }
     }
+
+    /// <summary>
+    /// The minigame zone, if <paramref name="loginId"/> has it in its turn, is handed to the game it follows unasked
+    /// (<see cref="SocketRegistry.FollowMiniGame"/>). Not queued when the queue is full or the socket closing: never a close for it. Any
+    /// thread.
+    /// </summary>
+    public void FollowMiniGame(long loginId) => _work.Writer.TryWrite(new Work(FollowTurn, "", NoFrame, default, null, -1, loginId));
 
     /// <summary>
     /// Balances wait in <paramref name="member"/> (<see cref="LobbyDirectory"/>): one work item shows them in their turn,
@@ -489,6 +497,10 @@ internal sealed partial class SocketSession(
 
             case WatchPush:
                 return await SendWatchedAsync(work.Watch!, cancellationToken);
+
+            case FollowTurn:
+                FollowUnasked(work.KickedLogin);
+                return null;
 
             case TableWire.JoinRoomRequest:
                 return OfHouse(work) ? await HouseJoinAsync(work, cancellationToken) : await JoinRoomAsync(work, cancellationToken);
@@ -765,7 +777,22 @@ internal sealed partial class SocketSession(
         }
 
         SetSession(zone, session, signature, member);
-        return (_connection.Enqueue(reply), LogInResult.Succeeded);
+        var closing = _connection.Enqueue(reply);
+        if (closing is null && zone == MiniGameZone)
+        {
+            FollowUnasked(session.LoginId);
+        }
+
+        return (closing, LogInResult.Succeeded);
+    }
+
+    /// <summary>Work loop: the minigame zone, while <paramref name="loginId"/> has it, handed to the game it follows unasked.</summary>
+    private void FollowUnasked(long loginId)
+    {
+        if (_commands.Follower is { } follower && _miniGame is { } session && session.LoginId == loginId)
+        {
+            follower.Reached(session, _miniGameWatches ??= new MiniGameWatches(this));
+        }
     }
 
     /// <summary>
@@ -1349,7 +1376,7 @@ internal sealed partial class SocketSession(
 
     /// <param name="MiniGameSignature">A minigame LogIn's signature, as the read loop marked it queued.</param>
     /// <param name="Command">A zone request's declared command (<see cref="ZoneCommands"/>), or -1.</param>
-    /// <param name="KickedLogin">A kick's login (<see cref="KickRequest"/>).</param>
+    /// <param name="KickedLogin">A kick's login (<see cref="KickRequest"/>), or a <see cref="FollowTurn"/>'s.</param>
     /// <param name="KickReason">Why that login ended.</param>
     /// <param name="Member">The lobby whose offered balances a <see cref="BalancePush"/> shows.</param>
     /// <param name="Watch">What a <see cref="WatchPush"/> takes and sends.</param>

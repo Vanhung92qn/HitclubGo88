@@ -2347,7 +2347,7 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 | ~~Hũ sảnh Tài Xỉu: `assets/_frompack/configJackpotsNode.json` ẩn hũ dưới 1.000.000.000, hũ mồi 50.000.000~~ | không đổi | chủ chốt 26/12: giữ như gốc |
 | ~~Kim Cương nổ hũ chỉ hiện "+mX"~~ | không đổi | chủ chốt 26/12: giữ như gốc |
 | Nút tự xoá lịch sử cược / giao dịch: server chưa có chức năng (mục dưới) | ẩn các nút, hoặc server làm thật | chủ |
-| L5: chat của Lô Đề Nhanh | thấy chat của người khác và lịch sử chat | server trước (`numberGameChatPlugin`, `lodeChatPlugin` chưa có), rồi client gọi 1305 / 1306 |
+| ~~L5: chat của Lô Đề Nhanh~~ | thấy chat của người khác và lịch sử chat | không cần vá: server 2303 tự nghe thay (27/12, `HOP-DONG-LO-DE.md` mục 9) |
 
 #### Nút tự xoá lịch sử: người chơi đang thấy gì (26/12)
 

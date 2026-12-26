@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using Platform.Core.Identity;
 using static Platform.GameHost.Realtime.SocketConnection;
 
 namespace Platform.GameHost.Realtime;
@@ -58,4 +59,17 @@ internal interface IZoneWatches
     /// queued (the work queue is full, or the socket closing): never a close for it.
     /// </summary>
     bool Waiting(IZoneWatch watch);
+}
+
+/// <summary>
+/// A game the minigame zone follows without ever asking for it: its page reads what the zone is told and never says it listens (Siêu Tốc
+/// MD5's chat), so the host starts it in the page's place (<see cref="ZoneCommands.Follower"/>).
+/// </summary>
+internal interface IMiniGameFollower
+{
+    /// <summary>
+    /// Work loop: the minigame zone is <paramref name="session"/>'s — it has just logged in, or the game asked for the zones of its login
+    /// (<see cref="SocketRegistry.FollowMiniGame"/>). What the game tells it waits for a later turn; never throws, never waits.
+    /// </summary>
+    void Reached(Session session, IZoneWatches zone);
 }
