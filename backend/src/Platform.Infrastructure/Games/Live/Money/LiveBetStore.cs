@@ -1053,11 +1053,12 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     private static async Task<LiveBetRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-        {
-            return null;
-        }
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? RoundOf(reader) : null;
+    }
 
+    /// <summary>The round of a row whose first columns are <see cref="RoundColumns"/>.</summary>
+    private static LiveBetRoundRecord RoundOf(NpgsqlDataReader reader)
+    {
         DateTimeOffset? MaybeAt(int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetFieldValue<DateTimeOffset>(ordinal);
         return new LiveBetRoundRecord(
             reader.GetInt64(0),

@@ -30,11 +30,11 @@ public sealed class PublicJackpots(
     /// whose pool goes back to its seed at the Phoenix round's close, about half a second before the 907 opens the bowl — a list or a history
     /// read in between would tell the pop ahead of it. Bầu Cua 2012's the same (docs/cong/go88/HOP-DONG-BAU-CUA.md §13): decided at the
     /// close, told with the 1407; Aviator Classic's (2506), whose pool goes back to its seed at the take-off of the round that pops, a flight
-    /// ahead of its end; and Bát Môn's (601): back at its seed at the round's close, three seconds before the 6006 and thirteen before the
-    /// wheels stop. The generation-B clients read neither route (their profile sends no jackpot_url); the lobby's socket tells 601's pool
+    /// ahead of its end; Bát Môn's (601): back at its seed at the round's close, three seconds before the 6006 and thirteen before the
+    /// wheels stop; and the Live tables' (2305, 2306), decided just before the round is settled, told with the dealer's result. The generation-B clients read neither route (their profile sends no jackpot_url); the lobby's socket tells 601's pool
     /// masked (IBatMonRoundStore.ReadLobbyPoolAsync).
     /// </summary>
-    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 601, 2009, 2012, 2506 };
+    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 601, 2009, 2012, 2305, 2306, 2506 };
 
     /// <summary>The games whose jackpot runs, less <see cref="ToldAtTheTableAlone"/>: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = [.. games.Where(game => !ToldAtTheTableAlone.Contains(game))];

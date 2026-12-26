@@ -1,12 +1,7 @@
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
-using Platform.Infrastructure.Outbox;
-using Platform.Infrastructure.Reconciliation;
-using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.Ledger.Tests.Live.Money.LiveWorld;
 
@@ -39,7 +34,7 @@ public sealed class LiveGenBRulesMoneyTests(PostgresFixture fixture)
     public async Task Tai_Xiu_Live_gen_B_pays_its_side_1_97_with_no_rake_and_holds_a_player_to_one_side()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var game = await GenBWorld.CreateAsync(db, 2305);
+        var game = await LiveGenBWorld.CreateAsync(db, 2305);
         var alice = await game.World.Players.PlayerAsync(Funds, Ct);
         var bob = await game.World.Players.PlayerAsync(Funds, Ct);
         var round = await game.OpenAsync(1);
@@ -64,7 +59,7 @@ public sealed class LiveGenBRulesMoneyTests(PostgresFixture fixture)
     public async Task Xoc_Dia_Live_gen_B_pays_the_images_table_less_2_percent_of_each_win_booked_to_the_rake_account()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var game = await GenBWorld.CreateAsync(db, 2306);
+        var game = await LiveGenBWorld.CreateAsync(db, 2306);
         var alice = await game.World.Players.PlayerAsync(Funds, Ct);
         var bob = await game.World.Players.PlayerAsync(Funds, Ct);
 
@@ -108,63 +103,4 @@ public sealed class LiveGenBRulesMoneyTests(PostgresFixture fixture)
 
     private static Task<string> PlayersOfAsync(TestDatabase db, long roundId) => db.ScalarAsync<string>(
         $"SELECT string_agg(returned || ' ' || rake, '|' ORDER BY player_id) FROM game.live_bet_player WHERE round_id = {roundId}");
-
-    /// <summary>A gen-B live game over its own database: the world's Dealer and players and clock, the catalog's rules for the money.</summary>
-    private sealed class GenBWorld
-    {
-        private readonly LiveLease _lease;
-
-        private GenBWorld(LiveWorld world, LiveBetStore store, LiveLease lease)
-        {
-            World = world;
-            Store = store;
-            _lease = lease;
-        }
-
-        public LiveWorld World { get; }
-
-        public LiveBetStore Store { get; }
-
-        private static LiveRulesCatalog Catalog { get; } = new();
-
-        public static async Task<GenBWorld> CreateAsync(TestDatabase db, short game)
-        {
-            var world = await LiveWorld.CreateAsync(db, Ct, game: game);
-            var store = new LiveBetStore(db.App, db.Ledger, Catalog, TimeProvider.System);
-            var lease = await store.TryAcquireLeaseAsync(game, "host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct)
-                ?? throw new InvalidOperationException("The lease is held elsewhere.");
-            return new GenBWorld(world, store, lease);
-        }
-
-        /// <summary>The Dealer opens round <paramref name="session"/> (a minute to bet) and ours opens on it.</summary>
-        public async Task<LiveBetRoundRecord> OpenAsync(long session)
-        {
-            await World.DealerOpensAsync(session, TimeSpan.FromMinutes(1), Ct);
-            return await Store.OpenNextAsync(_lease, Timing, Ct) ?? throw new InvalidOperationException("The round did not open.");
-        }
-
-        public Task<LiveBetBatchOutcome> BetAsync(long roundId, params LiveBetRequest[] requests) => Store.PostBetBatchAsync(Batch(roundId, requests), Ct);
-
-        /// <summary>Closes the round (its window moved into the past), has the Dealer give <paramref name="raw"/>, and settles on it.</summary>
-        public async Task SettleOnAsync(LiveBetRoundRecord round, string raw)
-        {
-            await World.ShiftAsync(round.Id, TimeSpan.FromMinutes(2), Ct);
-            Assert.Equal(1, await Store.CloseDueAsync(_lease, Ct));
-            Assert.Equal(LiveSettleResult.Settled, (await World.DealerResultAsync(round.SessionId, raw, Ct)).Result);
-            Assert.True(await Store.SettleAsync(_lease, round.Id, Ct));
-            Assert.Equal(0, await World.EscrowAsync(round.Id, Ct));
-        }
-
-        /// <summary>The ledger's invariants hold, and the reconciliation, settling every round again by the catalog's rules, finds nothing.</summary>
-        public async Task AssertHoldsAsync()
-        {
-            var invariants = await LedgerInvariants.CheckAsync(World.Db, Ct);
-            Assert.True(invariants.Accounts > 0);
-            Assert.Empty(invariants.Violations);
-            var report = await new LedgerReconciler(
-                World.Db.App, new OutboxMonitor(World.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
-                NullLogger<LedgerReconciler>.Instance, null, Catalog).RunAsync(Ct);
-            Assert.Empty(report.Violations);
-        }
-    }
 }

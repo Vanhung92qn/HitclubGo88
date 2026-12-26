@@ -2,6 +2,7 @@ using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Hosting;
 
@@ -36,6 +37,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     private readonly LiveJackpotStore? _jackpot;
     private readonly ILiveShownStakes? _shown;
     private readonly ILiveResultDiagnosis? _diagnosis;
+    private readonly ILivePortalJackpot? _portalJackpot;
     private readonly short _gameId;
     private readonly LiveRoundTiming _rounds;
     private readonly TimeProvider _time;
@@ -59,9 +61,10 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     /// <param name="jackpot">The Sunwin pops (§5.14): decided before each settlement and each refund; null, none (a game without a jackpot).</param>
     /// <param name="shown">What the table showed of its guests, kept at each close for a pop to share on; null, none.</param>
     /// <param name="diagnosis">Why the game's rules cannot read a result, logged when a round is frozen for it (live-core-12); null, none.</param>
+    /// <param name="portalJackpot">The portal's own jackpot of the game (docs/THIET-KE-HU.md §13.10): decided before each settlement; null, none.</param>
     internal LiveRoundDriver(
         LiveBetStore store, short gameId, LiveRoundTiming rounds, TimeProvider time, ILogger logger, string host, LeaseTiming timing,
-        LiveJackpotStore? jackpot = null, ILiveShownStakes? shown = null, ILiveResultDiagnosis? diagnosis = null)
+        LiveJackpotStore? jackpot = null, ILiveShownStakes? shown = null, ILiveResultDiagnosis? diagnosis = null, ILivePortalJackpot? portalJackpot = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(rounds);
@@ -74,6 +77,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         _jackpot = jackpot;
         _shown = shown;
         _diagnosis = diagnosis;
+        _portalJackpot = portalJackpot;
         _gameId = gameId;
         _rounds = rounds;
         _time = time;
@@ -312,6 +316,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
             // A Sunwin pop on the round is decided — and its players paid — BEFORE the round settles (§5.14): a pop that cannot be
             // decided now throws, and the round waits for the next turn, decided again under the same key.
             await DecideJackpotAsync(lease, roundId, stop);
+            await DecidePortalJackpotAsync(lease, roundId, stop);
             if (!await _store.SettleAsync(lease, roundId, stop))
             {
                 return false;
@@ -415,6 +420,27 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The portal's own jackpot of a round about to settle (docs/THIET-KE-HU.md §13.10) — its ask decided, the players' shares paid —, said
+    /// when the round had an ask. Nothing for a game without one, nor at a refund: a refunded round pops nothing.
+    /// </summary>
+    private async Task DecidePortalJackpotAsync(LiveLease lease, long roundId, CancellationToken stop)
+    {
+        if (_portalJackpot is null || await _store.DecidePortalJackpotAsync(lease, roundId, _portalJackpot, stop) is not { } ask)
+        {
+            return;
+        }
+
+        if (ask.Status == JackpotPopStatus.Popped)
+        {
+            Log.PortalJackpotPopped(_logger, _gameId, roundId, ask.Gn, ask.Id, ask.Gate, ask.Amount ?? 0);
+        }
+        else
+        {
+            Log.PortalJackpotNotPopped(_logger, _gameId, roundId, ask.Gn, ask.Id, ask.Gate, ask.Reason ?? "");
+        }
+    }
+
     /// <summary>Keeps the lease alive every renewal period, whatever the steps are doing (as Tài Xỉu's keeper).</summary>
     private async Task KeepAsync(CancellationToken stop)
     {
@@ -493,6 +519,12 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — Sunwin's jackpot ({Jackpot}) popped, but what the table showed of its guests at close is not known: nothing is paid automatically (Q-J6); an operator decides")]
         public static partial void JackpotGuestsUnknown(ILogger logger, short gameId, long roundId, long sessionId, long jackpot);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — the portal's jackpot popped by ask {PopId} on gate {Gate}: {Amount}")]
+        public static partial void PortalJackpotPopped(ILogger logger, short gameId, long roundId, long sessionId, long popId, int gate, long amount);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — ask {PopId} of the portal's jackpot on gate {Gate} did not pop: {Reason}")]
+        public static partial void PortalJackpotNotPopped(ILogger logger, short gameId, long roundId, long sessionId, long popId, int gate, string reason);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: lease acquired (epoch {Epoch}) by {Host}")]
         public static partial void Acquired(ILogger logger, short gameId, long epoch, string host);

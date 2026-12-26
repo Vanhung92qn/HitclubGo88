@@ -32,6 +32,7 @@ import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import BatMonPage from './BatMon'
+import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
@@ -208,6 +209,22 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'batmon',
         control: { label: 'Bát Môn (Hitclub/Go88)', icon: 'target', portalGame: 601 },
         render: (page) => <BatMonPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  // The two gen-B live tables' own jackpots (docs/THIET-KE-HU.md §13.10): the result is the dealer's, the pop alone is asked here.
+  {
+    name: 'LiveJackpot',
+    pages: [
+      {
+        view: 'livejackpot2305',
+        control: { label: 'Hũ Tài Xỉu Live', icon: 'dice' },
+        render: (page) => <LiveJackpotPage key={2305} gid={2305} onExpired={page.onExpired} />,
+      },
+      {
+        view: 'livejackpot2306',
+        control: { label: 'Hũ Xóc Đĩa Live', icon: 'disc' },
+        render: (page) => <LiveJackpotPage key={2306} gid={2306} onExpired={page.onExpired} />,
       },
     ],
   },

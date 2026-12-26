@@ -12,8 +12,8 @@ namespace Platform.Identity.Tests;
 /// The admin panel's "nổ hũ" (JackpotPopAdmin) asks a pop only of a game whose jackpot runs — its switch
 /// (Jackpot:Games:&lt;gid&gt;:Enabled, read by JackpotSwitch as the game's host reads it) on and sign-up closed — for every game it
 /// pops: Bầu Cua 2012, Tứ Linh 14 (its Hoàng Kim Long room), Aviator Classic 2506, Tài Xỉu 100 (its virtual jackpot, V577: on a side,
-/// 1 Tài), Bát Môn 601 (V752: on a gate 0..7), Tam Hoa 602 (V792: on a gate 1..3) and Xóc Đĩa 2009 (V803: its Phoenix room 9, on gate 7,
-/// "the bowl's gate"). A gid of no game it pops is refused before all of that.
+/// 1 Tài), Bát Môn 601 (V752: on a gate 0..7), Tam Hoa 602 (V792: on a gate 1..3), Xóc Đĩa 2009 (V803: its Phoenix room 9, on gate 7,
+/// "the bowl's gate"), Live Tài Xỉu 2305 (V811: on a side, 1..2) and Live Xóc Đĩa 2306 (V811: on a gate, 1..7). A gid of no game it pops is refused before all of that.
 /// Each with a round taking bets, on real PostgreSQL as backoffice_app: switched off (no key, or false) the ask is refused before the
 /// game's ask function — Disabled, audited, no jackpot_pop row although its round would take one —, switched on it is asked. And
 /// every game production's compose switches on is still asked, Tài Xỉu's written off.
@@ -34,6 +34,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         (601, null, 3),
         (602, null, 3),
         (2009, 9, 7),
+        (2305, null, 1),
+        (2306, null, 7),
     ];
 
     /// <summary>The one game of <see cref="Popped"/> production's compose writes OFF: Tài Xỉu, whose Sunwin client shows no pool.</summary>
@@ -42,10 +44,10 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     /// <summary>
     /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Tam Hoa (602), whose jackpot
     /// waits for the owner; Tứ Linh (14), whose host is gone and whose room ask stays until step 4 of docs/KE-HOACH-DON-SUNWIN.md drops it;
-    /// Bát Môn (601), Xóc Đĩa 2009, Bầu Cua 2012 and Aviator Classic 2506, whose switches the portals' own file writes
+    /// Bát Môn (601), Xóc Đĩa 2009, Bầu Cua 2012, Aviator Classic 2506 and the Live tables 2305 and 2306, whose switches the portals' own file writes
     /// (deploy/compose.portal.yml, held by DeployConsistencyTests).
     /// </summary>
-    private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 2009];
+    private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 2009, 2305, 2306];
 
     /// <summary>
     /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Roulette 3D 427, Sun Rồng 501, Aviator Sun Phụng 506, Rồng
@@ -113,7 +115,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// A gid this panel does not pop — no game has it (999), or a game this repository no longer has (Xóc Đĩa Classic 9, Aviator Sun
-    /// Phụng 506); a game with no pool, its round taking bets (Bầu Cua Bonus 3012); a game asked the other way, with a room or without one (14 and 2009 without their room, 2012 and 2506 with one), its round
+    /// Phụng 506); a game with no pool, its round taking bets (Bầu Cua Bonus 3012); a game asked the other way, with a room or without one (14 and 2009 without their room, 2012, 2506 and 2305 with one), its round
     /// taking bets — is refused first, whatever its switch says (on here), sign-up closed: its audit row alone, no ask function reached,
     /// no jackpot_pop row. It used to reach Bầu Cua's ask, the default one.
     /// </summary>
@@ -125,6 +127,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     [InlineData((short)14, null)]
     [InlineData((short)2012, 0)]
     [InlineData((short)2506, 0)]
+    [InlineData((short)2305, 0)]
     [InlineData((short)2009, null)]
     public async Task A_gid_this_panel_does_not_pop_is_refused_first_whatever_its_switch_with_its_audit_alone(short gameId, int? room)
     {
@@ -203,7 +206,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         }
 
         // The read saw the pools: those of the games named here among them.
-        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 2009, 2012, 2506 });
+        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 2009, 2012, 2305, 2306, 2506 });
         Assert.Subset(pools.ToHashSet(), RetiredPools.ToHashSet());
         foreach (var gameId in pools)
         {
@@ -413,6 +416,15 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                 INSERT INTO game.tamhoa_round (game_id, counter, opens_at, closes_at, settles_at, ends_at, drawn, result_key, md5)
                 VALUES (602, 7, now() - interval '2 seconds', now() + interval '20 seconds', now() + interval '25 seconds', now() + interval '53 seconds',
                         2, repeat('A', 32), encode(sha256(convert_to('#7{2}' || repeat('A', 32), 'UTF8')), 'hex'))
+                """,
+            // Ours on the Dealer's round: both in one statement, whose count is ours alone.
+            2305 or 2306 =>
+                $"""
+                WITH dealer AS (
+                    INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet)
+                    VALUES ({gameId}, 7, 1, now() - interval '2 seconds', now() + interval '25 seconds', 27))
+                INSERT INTO game.live_bet_round (game_id, session_id, opens_at, closes_at, dealer_closes_at)
+                VALUES ({gameId}, 7, now() - interval '2 seconds', now() + interval '20 seconds', now() + interval '25 seconds')
                 """,
             _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game the panel pops through JackpotPopAdmin."),
         };

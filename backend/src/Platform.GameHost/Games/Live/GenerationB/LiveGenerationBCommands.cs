@@ -6,7 +6,9 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Npgsql;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.Dual;
@@ -17,8 +19,7 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// <summary>
 /// One gen-B Live game's commands on the generation-B Live socket — [6, "MiniGame2", plugin, {cmd, …}], served where the Dual zone is
 /// (docs/cong/go88/HOP-DONG-LIVE.md §1-§3, §7): the table (its snapshot), joining and leaving it, a bet, the last round's bets again (where the
-/// page sends it), the chat, a tip to the dealer, the jackpot's history (empty before step L5) and the room's players (where the page asks
-/// them). Every one needs
+/// page sends it), the chat, a tip to the dealer, the jackpot's history and the room's players (where the page asks them). Every one needs
 /// the zone logged in. Any other command of the game is undeclared and so ignored, as any request no game serves.
 /// </summary>
 /// <remarks>
@@ -31,7 +32,14 @@ internal sealed class LiveGenerationBCommands<TGame>
     /// <summary>The largest amount the page can send whole: 2^53 − 1.</summary>
     private const long MostSafe = 9_007_199_254_740_991;
 
-    public LiveGenerationBCommands(TGame game, LiveGenerationBNarrator<TGame> narrator, ILiveBetDesk desk, ILivestreamChat chat, TimeProvider time)
+    public LiveGenerationBCommands(
+        TGame game,
+        LiveGenerationBNarrator<TGame> narrator,
+        LiveGenerationBJackpot<TGame> jackpot,
+        ILiveBetDesk desk,
+        ILivestreamChat chat,
+        TimeProvider time,
+        ILogger<LiveGenerationBCommands<TGame>> logger)
     {
         ArgumentNullException.ThrowIfNull(game);
         var wire = game.Wire;
@@ -54,7 +62,7 @@ internal sealed class LiveGenerationBCommands<TGame>
             // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
             Command(game, wire.ChatCommand, QueueClass.Droppable, Words, new ChatCommand(game, chat)),
             Command(game, wire.TipCommand, QueueClass.Ordered, Tips, new TipCommand(game, narrator, desk), stake),
-            Command(game, wire.JackpotHistoryCommand, QueueClass.Droppable, Boards, new JackpotHistoryCommand(game)),
+            Command(game, wire.JackpotHistoryCommand, QueueClass.Droppable, Boards, new JackpotHistoryCommand(narrator, jackpot, logger)),
         ];
 
         if (wire.RebetCommand is { } rebet)
@@ -415,13 +423,29 @@ internal sealed class LiveGenerationBCommands<TGame>
                 : null;
     }
 
-    /// <summary>FETCH_JACKPOT_HISTORY (TXLR:72-77; XDLWS:67-72): no pop before step L5 — the page says it has none. Always answered.</summary>
-    private sealed class JackpotHistoryCommand(TGame game) : IZoneCommandHandler, IZoneCommandRefusal
+    /// <summary>
+    /// FETCH_JACKPOT_HISTORY (TXLR:72-77; XDLWS:67-72): the newest pops, but one of a round whose result is not told yet; none, the page says
+    /// it has none. Always answered — with none over the budget or when they cannot be read: the page asks again when it is opened again.
+    /// </summary>
+    private sealed class JackpotHistoryCommand(LiveGenerationBNarrator<TGame> narrator, LiveGenerationBJackpot<TGame> jackpot, ILogger logger)
+        : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(request.Reply(game.Wire.JackpotHistory()));
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            IReadOnlyList<LiveGenerationBPop> pops = [];
+            try
+            {
+                pops = await jackpot.HistoryAsync(narrator.UntoldSession, cancellationToken);
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested && DatabaseWork.IsTransient(ex))
+            {
+                LiveGenerationBLog.JackpotUnread(logger, null, narrator.Game.Name, "history", DatabaseWork.Describe(ex), 0);
+            }
 
-        public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(game.Wire.JackpotHistory()) : null;
+            return request.Reply(narrator.Game.Wire.JackpotHistory(pops));
+        }
+
+        public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(narrator.Game.Wire.JackpotHistory([])) : null;
     }
 
     /// <summary>
@@ -437,7 +461,7 @@ internal sealed class LiveGenerationBCommands<TGame>
 
 /// <summary>
 /// What a gen-B Live game runs on a host of the gen-B wire (registered from the dialect's services, SocketDialects.AddSimmsJson): its chat
-/// room, its narrator (a hosted service the host starts and stops), its virtual table with its guests' chat, and its commands. Never through LiveGameCatalog (<see cref="ILiveGenerationBGame"/>).
+/// room, its narrator (a hosted service the host starts and stops), its virtual table with its guests' chat, its jackpot, and its commands. Never through LiveGameCatalog (<see cref="ILiveGenerationBGame"/>).
 /// </summary>
 internal static class LiveGenerationBHosting
 {
@@ -453,6 +477,7 @@ internal static class LiveGenerationBHosting
         // The switch's reads: the host's store, as every game that reads its switch registers it (the first registration stands).
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.AddCrowdTimeline();
+        services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         // The crowd's names, read once for every game of this wire whose virtual table is on.
         services.AddHostedService<LiveGenerationBCrowd>();
         var game = new TGame();
@@ -463,7 +488,11 @@ internal static class LiveGenerationBHosting
             .AddSingleton<LiveGenerationBGuests<TGame>>()
             .AddSingleton<ILiveGenerationBGuestTable>(provider => provider.GetRequiredService<LiveGenerationBGuests<TGame>>())
             .AddHostedService<LiveGenerationBGuestChatter<TGame>>()
+            .AddSingleton<LiveGenerationBJackpot<TGame>>()
+            // What the round driver decides the game's jackpot with (LiveRoundDrivers).
+            .AddSingleton<ILivePortalJackpot>(provider => provider.GetRequiredService<LiveGenerationBJackpot<TGame>>())
             .AddSingleton<LiveGenerationBNarrator<TGame>>()
+            .AddSingleton<ILiveGenerationBLobbyRow>(provider => provider.GetRequiredService<LiveGenerationBNarrator<TGame>>())
             // A type of its own per game: the host starts each narrator (hosted services are told apart by their type).
             .AddHostedService(provider => provider.GetRequiredService<LiveGenerationBNarrator<TGame>>())
             .AddSingleton<LiveGenerationBCommands<TGame>>();

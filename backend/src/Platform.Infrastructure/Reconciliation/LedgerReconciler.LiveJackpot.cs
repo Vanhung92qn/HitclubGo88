@@ -3,6 +3,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
 using static Platform.Infrastructure.Reconciliation.LedgerReconciler;
 
@@ -10,7 +11,9 @@ namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>
 /// Sunwin's jackpot shared on our tables (docs/THIET-KE-LIVE.md §5.14, live-core-4): a pop pays its players' shares in ONE transfer from the
-/// house's capital referenced to the pop's round (34), and its shares add up to the jackpot it was decided on.
+/// house's capital referenced to the pop's round (34), and its shares add up to the jackpot it was decided on. And the portal's own jackpot of
+/// 2305 and 2306 (docs/THIET-KE-HU.md §13.10), whose pops and their money are the shared jackpot's (<see cref="ReconciliationCheck.JackpotPopPaidItsRealPlayers"/>):
+/// here, that a pop stands on its live round.
 /// </summary>
 public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
 {
@@ -30,6 +33,7 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
         new CollectedCheck(
             ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay,
             (run, cancellationToken) => CollectLivestreamJackpotPopsAsync(run.Connection, run.Transaction, run.LiveRules, run.Violations, cancellationToken)),
+        new SqlCheck(ReconciliationCheck.LivePortalPopSharedEveryWalletOnItsGate, PortalPopWalletsSql),
     ];
 
     /// <inheritdoc/>
@@ -110,7 +114,8 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
         """;
 
     // Every pop shared stands on its round as the round stands (review of live-core-4, H1 and M3): its round is closed or settled — never
-    // voided, its stakes went back — and marked paid exactly when the pop paid; every round marked paid has a pop that paid; and while its
+    // voided, its stakes went back — and marked paid exactly when the pop paid; every round marked paid has a pop that paid, of this jackpot
+    // or of the portal's own (PortalPopWalletsSql holds that one to its round); and while its
     // bets are kept (P7b deletes them with the round), its players' shares are its players' bets on the popped gates, player by player —
     // none missing, none more, none another stake. The guests' shares cannot be checked so: what the table showed is let go once the pop is
     // decided. The subject is our round.
@@ -138,6 +143,8 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
                   FROM game.live_bet_round AS r
                  WHERE r.jackpot_paid
                    AND NOT EXISTS (SELECT 1 FROM game.live_jackpot_pop AS p WHERE p.round_id = r.id AND p.reason = 0 AND p.paid > 0)
+                   AND NOT EXISTS (SELECT 1 FROM game.jackpot_pop AS p JOIN game.jackpot_share AS s ON s.pop_id = p.id AND s.wallet
+                                    WHERE p.game_id = r.game_id AND p.round_id = r.id AND p.status = {{(short)JackpotPopStatus.Popped}})
                 UNION ALL
                 SELECT coalesce(b.round_id, w.round_id),
                        format('the live jackpot pop of round %s gives player %s a share on %s staked, but the round''s bets on its gates are %s',
@@ -148,6 +155,45 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
                  WHERE (b.stake IS DISTINCT FROM w.stake)
                    -- Bets kept: a round whose bets P7b let go is not looked at for them.
                    AND EXISTS (SELECT 1 FROM game.live_bet AS k WHERE k.round_id = coalesce(b.round_id, w.round_id))) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
+    // Every pop of the portal's own jackpot on a live table (the shared jackpot's: game.jackpot_pop of a gid with live rounds, an operator's
+    // ask each: a handful) stands on its round: the round is marked paid exactly when the pop has a player's share, and is then closed or
+    // settled — never refunded, its stakes paid a pop —; and while its bets are kept, the players' shares are the players' bets on the popped
+    // gate, player by player (docs/THIET-KE-HU.md §5, as Bát Môn's). The shares' transfer and their sum are the shared jackpot's own checks.
+    // The subject is the pop.
+    private static readonly string PortalPopWalletsSql = $$"""
+        WITH pops AS (
+            SELECT p.id, p.game_id, p.round_id, p.gn, p.gate, r.status, r.jackpot_paid,
+                   EXISTS (SELECT 1 FROM game.jackpot_share AS s WHERE s.pop_id = p.id AND s.wallet) AS shared,
+                   EXISTS (SELECT 1 FROM game.live_bet AS k WHERE k.round_id = p.round_id) AS kept
+              FROM game.jackpot_pop    AS p
+              JOIN game.live_bet_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
+             WHERE p.status = {{(short)JackpotPopStatus.Popped}})
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT p.id AS subject,
+                       format('jackpot pop %s of live game %s (round %s, Dealer #%s) %s a player, but its round is in status %s, marked paid %s',
+                              p.id, p.game_id, p.round_id, p.gn, CASE WHEN p.shared THEN 'shares' ELSE 'does not share' END, p.status, p.jackpot_paid) AS detail
+                  FROM pops AS p
+                 WHERE p.jackpot_paid <> p.shared
+                    OR (p.shared AND p.status NOT IN ({{(short)LiveBetRoundStatus.Closed}}, {{(short)LiveBetRoundStatus.Settled}}))
+                UNION ALL
+                SELECT p.id,
+                       format('jackpot pop %s of live game %s (round %s, gate %s): player %s bet %s on the gate, its share holds a stake of %s',
+                              p.id, p.game_id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0))
+                  FROM pops AS p
+                 CROSS JOIN LATERAL (SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
+                                       FROM (SELECT bet.player_id, sum(bet.amount) AS staked
+                                               FROM game.live_bet AS bet
+                                              WHERE bet.round_id = p.round_id AND bet.gate = p.gate
+                                              GROUP BY bet.player_id) AS b
+                                       FULL JOIN (SELECT x.player_id, x.stake
+                                                    FROM game.jackpot_share AS x
+                                                   WHERE x.pop_id = p.id AND x.wallet) AS s
+                                              ON s.player_id = b.player_id) AS d
+                 WHERE p.kept AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)) AS v
          ORDER BY v.subject
          LIMIT $1
         """;

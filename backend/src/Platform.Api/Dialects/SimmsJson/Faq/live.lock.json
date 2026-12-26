@@ -2,7 +2,7 @@
   "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
   "browser": "159.0.8154.113",
   "sources": {
-    "tools/faq-images/live.json": "b6ac1c39c1cccd78bbf4f3a159f6800a79da48078eaef64ec28f9fddb2c8ce6d",
+    "tools/faq-images/live.json": "b5fdb399828bbf7752742418bb83ce869cdf13bc855dfc6161ae7f733f4634bb",
     "tools/faq-images/template.html": "537561e5b60aacb0c4e4538b036dda77798a9363c2140ea61bd4d8b57b931b43",
     "tools/faq-images/render.mjs": "790103e2f084aeaf0fb86f5fde9983466ef00514c9e3857aab828ed98b623a8f",
     "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
@@ -18,14 +18,14 @@
       "key": "taixiuLive",
       "width": 1200,
       "height": 520,
-      "sha256": "518169372eefaec70c867eabdcc370140429018dbb556ecd6182a9207ecdc73f"
+      "sha256": "7a36de1f9e8443162fa71c06de74a4367c4700eaa4244aa1ec299b57e2f46d3e"
     },
     "live-taixiu-portrait": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-taixiu-portrait.png",
       "key": "taixiuLive",
       "width": 588,
       "height": 1120,
-      "sha256": "bdb305ae0252acb8260ca3849e106097df7452ccc0da7a46911755c011fc7e9a"
+      "sha256": "33c93d287cd2408206b1504a29547eef887b906490f2fd0d68d98a67e51b77cf"
     },
     "live-baccarat-long-bao-landscape": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/live-baccarat-long-bao-landscape.png",

@@ -816,6 +816,14 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck LivestreamJackpotPoppedAsItsRulesSay = new(nameof(LivestreamJackpotPoppedAsItsRulesSay));
 
     /// <summary>
+    /// A pop of the portal's own jackpot on a live table (2305, 2306; docs/THIET-KE-HU.md §13.10) stands on its round: the round is marked paid a
+    /// jackpot exactly when the pop shared a player, and is then closed or settled, never refunded; and, while the round's bets are kept, the pop
+    /// shared every player that bet its gate, each with all it staked there, and no one else. Its money is the shared jackpot's to check
+    /// (<see cref="JackpotPopPaidItsRealPlayers"/>). The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck LivePortalPopSharedEveryWalletOnItsGate = new(nameof(LivePortalPopSharedEveryWalletOnItsGate));
+
+    /// <summary>
     /// Every slot day built while its spins and sessions are still raw (report.slot_day, V472) holds what they add up to — played, put
     /// in, paid, popped, and its gambles — counted with the check's own SQL, once nothing of the day moved after its build
     /// (docs/THIET-KE-ADMIN-SLOT.md §6).
