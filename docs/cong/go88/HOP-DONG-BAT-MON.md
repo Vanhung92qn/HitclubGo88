@@ -1,10 +1,11 @@
 # Hợp đồng dây — Bát Môn đời B (Go88, Hitclub; gid client 99, lối vào `vgmn_99`; mã chuẩn 601)
 
 Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-17), câu trả lời ở mục 16. Bảng
-X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt vì client không có ảnh luật. Mã server: xong, đang
+X2 là phương án A (mục 2), số hũ như đề xuất (mục 8.4): lead chốt, chỗ client không nói. Bảng trả theo bảng in sẵn trên bàn của
+client từ 26/12 (3 bi ×5, mục 2). Mã server: xong, đang
 chạy ở Hitclub. **Chủ chốt 26/12: bật hũ, bật người chơi ảo và chat ảo** (mục 8.4, 8.5), có nhãn hũ trên ô sảnh (mục 11).
 
-Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng trả và ô X2 (đề xuất) · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
+Mục lục: 0 Phép đo hai cổng · 1 Luật và quyết định · 2 Bảng trả và ô X2 · 3 Socket và định tuyến · 4 Vòng đời ván và nhịp ·
 5 Lệnh lên · 6 Khung xuống · 7 Không lộ ô X2 và kết quả · 8 Tiền và hũ · 9 Số dư · 10 REST và cấu hình · 11 Ô sảnh và bảng hũ sảnh ·
 12 Lỗi sẵn của client · 13 Không có bản Sunwin · 14 Hitclub khác gì · 15 Việc phải làm · 16 Câu hỏi cho lead cổng
 
@@ -71,10 +72,13 @@ Ngoài bundle [ĐO]:
 **Quyết định của chủ** cho luật nói chung (nguyên văn phiếu làn): "Ảnh luật trong client có thì bắt buộc theo đúng; không có thì đề
 xuất, lead chốt."
 
-**Ảnh luật trong client: không có** [ĐO]:
+**Ảnh luật trong client: chỉ có bảng trả** [ĐỌC, 2026-12-26; bản 17/12 của mục này ghi "không có" là sai]:
+- bảng trả in sẵn trên bàn: `assets/_autoatlas/auto_9e4189f6/VN_infoBetContent.png` (uuid `b87a6341…`, cả hai client), node
+  `Gates/bgGate/InfoReward` của scene `EightGate`: "1 TẦNG X2 · 2 TẦNG X3 · 3 TẦNG X5 · 4 TẦNG NỔ HŨ!";
 - nút luật ⇒ `PopupFAQ` với `setGameID("8Gates")` (EGC:1131-1149); `PopupFAQ8Gate` chỉ kế thừa `PopupFAQRemote` (`T058/PopupFAQ8Gate.ts`):
-  nội dung **tải từ xa** theo khoá `8Gates`, client không mang chữ luật nào;
-- mặt bánh `_autoatlas/…/Wheel_1..4.png`: 8 ô màu đều nhau, không in hệ số; `X2_1..4.png`: biểu tượng X2 (một cỡ mỗi bánh).
+  nội dung **tải từ xa** theo khoá `8Gates`; ảnh do server phát, mục 10;
+- mặt bánh `_autoatlas/…/Wheel_1..4.png`: 8 ô màu đều nhau, không in hệ số; `X2_1..4.png`: biểu tượng X2 (một cỡ mỗi bánh), không nói
+  cộng bao nhiêu.
 
 ⇒ Luật dưới đây rút từ mã client, phần client không quy định là [ĐỊNH NGHĨA]:
 
@@ -87,55 +91,54 @@ xuất, lead chốt."
 | Hũ | Nhãn hũ `tJpV` (EGC:338-340, 457-459), hoạt cảnh rồng khi `iJp` (EGC:564-578, 805-814), lịch sử hũ `6011` (PJH, PRJ); lịch sử cược tự nhận "Jackpot" khi 4 bi cùng cửa (IBH:58-62) | **Mẫu nổ hũ = 4 bi cùng cửa**; ván thường không bao giờ ra (mục 8.4) |
 | Phỉnh | Bộ Việt `1K · 5K · 10K · 100K · 500K · 1 tr · 5 tr · 10 tr · 50 tr` (EGC:41, chọn theo `lang`, EGC:703-713). `lang` lấy `GamePlayManager.language` (EGC:224) = `Vie` (`T606/GamePlayManager.ts:120`, Hitclub :279), không chỗ nào gán khác [ĐO: `grep`] | Tối thiểu 1.000, trần 100 tr mỗi cửa mỗi người mỗi ván [ĐỊNH NGHĨA; câu 12] |
 
-## 2. Bảng trả và ô X2 (đề xuất, chờ chủ duyệt)
+## 2. Bảng trả và ô X2
 
-**Trả của một cược** (gồm vốn) [ĐỊNH NGHĨA]: gọi `k` = số bánh dừng ở cửa mình; mỗi bánh đó đếm **2** nếu ô nó dừng mang X2, **1** nếu
-không; `m` = tổng đếm.
-- `m = 0` ⇒ trả 0 (mất cược);
-- `m ≥ 1` ⇒ trả `cược × (1 + m)`. Không X2: 1 bi → ×2, 2 bi → ×3, 3 bi → ×4 (gồm vốn).
+**Trả của một cược** (gồm vốn): theo số bánh dừng ở cửa mình, đúng bảng client in trên bàn (mục 1), cộng thêm **1 lần** cược cho mỗi
+bánh trong số đó dừng đúng ô X2 của nó (client không nói ô X2 cộng bao nhiêu: [ĐỊNH NGHĨA], lead chốt).
 
-Ván thường không ra 4 bi cùng cửa ⇒ 8⁴ − 8 = **4.088** kết quả đều nhau (rút lại khi ra mẫu nổ, mục 8.4). Với một cửa: `k` = 0 ở
+| Số bánh ở cửa mình | 0 | 1 | 2 | 3 | 4 (nổ hũ) |
+|---|---|---|---|---|---|
+| Trả, không X2 | 0 | ×2 | ×3 | **×5** | ×5 + suất hũ |
+| Trả lớn nhất, mọi bánh đó trên X2 | 0 | ×3 | ×5 | ×8 | ×9 + suất hũ |
+
+Ở ô "4" client in "NỔ HŨ!", không in hệ số; ×5 là số của server. Bảng này chạy từ 2026-12-26 (lead chốt); trước đó 3 bánh trả ×4.
+
+🔴 **Đổi bảng trả thì phải tăng `Paytable.Version`.** Đối soát và lịch sử cược quyết toán lại ván cũ từ ô kết quả rồi so với số đã trả:
+mỗi ván giữ bảng nó đã trả ở `game.batmon_round.rules_version` (V986: 1 = 3 bánh ×4, 2 = bảng trên), ghi trong chính lệnh quyết toán.
+
+Ván thường không ra 4 bi cùng cửa ⇒ 8⁴ − 8 = **4.088** kết quả đều nhau (rút lại khi ra mẫu nổ, mục 8.4). Với một cửa: 0 bánh ở
 2.394 kết quả, 1 ở 1.372, 2 ở 294, 3 ở 28 [ĐO].
 
-**RTP nền (không X2): `267/292` = 91,438 %** [ĐO]. Mỗi ô X2 rút đều, độc lập với bánh, thêm đúng **1/64** (bánh i dừng ở cửa mình với
-xác suất 511/4088 = 1/8 kể cả khi đã bỏ mẫu nổ; ô (i, cửa mình) mang X2 với xác suất `N/32`; bốn bánh ⇒ `4 × 1/8 × N/32`) [SUY,
-phép đo dưới khẳng định].
+**Ô X2: mỗi bánh đúng một ô, cửa đều trên 8, bốn bánh độc lập** (phương án A, lead chốt 17/12; hai phương án kia rút 3–4 ô chung cho cả
+vòng). RTP [ĐO]:
 
-| Phương án | Cách rút X2 mỗi ván | RTP | Ghi chú |
-|---|---|---|---|
-| C | 3 ô (trọng số 5.628) hoặc 4 ô (7.147) trên 12.775; các ô khác nhau, đều trên 32 ô | 97/100 đúng | Đề xuất đầu của làn. Hai bánh có thể cùng có X2 |
-| **A — lead chốt 17/12** | Mỗi bánh đúng một ô X2, cửa đều trên 8, bốn bánh độc lập | **1141/1168** ≈ 97,688 % | Đơn giản nhất, khớp hình: client vẽ X2 theo từng bi (lịch sử cược có 4 nút đè 4 bi, mục 10) |
-| B | Đúng 3 ô, đều trên 32 ô | 4491/4672 ≈ 96,126 % | |
+| | Bảng này | Bảng cũ (3 bánh ×4) |
+|---|---|---|
+| Không X2 | 269/292 ≈ 92,123 % | 267/292 ≈ 91,438 % |
+| **Có X2** | **1149/1168 ≈ 98,373 %** | 1141/1168 ≈ 97,688 % |
+| Đã biết cửa mình có một ô X2 | 611/584 ≈ 104,623 % | ≈ 103,9 % |
 
-- Trả lớn nhất: ván thường ×7 (3 bi cùng cửa đều trên X2); ván nổ ×9 (4 bi trên X2), chưa kể suất hũ. Trần 100 tr ⇒ 900 tr ≤ 2^53 − 1
-  (CLAUDE.md quy tắc 13).
-- Không phương án nào cho người chơi lợi thế **khi chưa biết X2**. Biết X2 trước khi cược thì có: cửa có một X2 kỳ vọng 1,039 ⇒ X2
-  phải rút và công bố **sau** khi đóng cược (mục 7).
+- Dòng cuối: biết X2 trước khi cược thì người chơi có lợi ⇒ X2 phải rút và công bố **sau** khi đóng cược (mục 7).
+- Trả lớn nhất ×9: trần 100 tr ⇒ 900 tr ≤ 2^53 − 1 (CLAUDE.md quy tắc 13).
 
-**Chứng minh tới phân số** [ĐO; Python 3, `python -I -B`, chạy 0,4 s]: chỉ 4 ô (i, cửa mình) ảnh hưởng một cửa, nên liệt kê 16 mẫu
-X2 × 4.088 kết quả.
+**Chứng minh tới phân số** [ĐO; Python 3, `python -I -B`]: chỉ 4 ô (bánh i, cửa mình) ảnh hưởng một cửa, nên liệt kê 16 mẫu X2 × 4.088
+kết quả. Bài `PaytableTests` ghim cùng các phân số này bằng vét cạn trên chính mã.
 
 ```python
 from fractions import Fraction as F
 from itertools import product
-from math import comb
 OUT = [o for o in product(range(8), repeat=4) if len(set(o)) > 1]        # 4088 kết quả ván thường
+BACK = [0, 2, 3, 5, 5]                                                     # trả theo số bánh ở cửa mình; bảng cũ [0, 2, 3, 4, 5]
 def pay(o, g, x2):                                                         # 1 đồng vào cửa g; x2 = các bánh có X2 ở cửa g
-    m = sum(2 if i in x2 else 1 for i, v in enumerate(o) if v == g)
-    return 1 + m if m else 0
+    on = [i for i, v in enumerate(o) if v == g]
+    return BACK[len(on)] + sum(i in x2 for i in on)
 def rtp(p):                                                                # p(S) = P(đúng các ô (i, 0), i ∈ S, mang X2)
     return sum(p(S) * F(sum(pay(o, 0, S) for o in OUT), 4088)
                for S in ({i for i in range(4) if b[i]} for b in product((0, 1), repeat=4)))
-uni = lambda n: lambda S: F(comb(28, n - len(S)), comb(32, n))
-print(rtp(lambda S: F(not S)))                                             # 267/292
-print(rtp(lambda S: F(1, 8) ** len(S) * F(7, 8) ** (4 - len(S))))          # A: 1141/1168
-print(rtp(uni(3)), F(5628, 12775) * rtp(uni(3)) + F(7147, 12775) * rtp(uni(4)))   # B: 4491/4672, C: 97/100
+print(rtp(lambda S: F(not S)))                                             # 269/292
+print(rtp(lambda S: F(1, 8) ** len(S) * F(7, 8) ** (4 - len(S))))          # 1149/1168
+print(F(sum(pay(o, 0, {0}) for o in OUT), 4088))                           # 611/584
 ```
-
-Phép đo có thấy dữ liệu [ĐO]: cho X2 đếm 3 thay 2 ⇒ A thành 1,0394 (> 1); bỏ `1 +` ở trả ⇒ nền đổi.
-
-**Lead chốt A** (17/12): "client vẽ X2 theo từng bi (4 nút đè 4 bi, `bse` là vị trí bi), nên một ô X2 mỗi bánh khớp hình nhất và đơn giản
-nhất. 97,69 % gần Tài Xỉu (98 %)." Bảng là **một hằng**; bài vét cạn ghim đúng `1141/1168`, đột biến đổi hằng phải đỏ.
 
 ## 3. Socket và định tuyến
 
@@ -388,7 +391,7 @@ client nghe `INTEGRATION_MONEY_UPDATED` (EGC:236) và vẽ lại nhãn nếu `ca
 |---|---|---|
 | Lịch sử cược | `PopupBetHistory8Gate.showData("vgmn_99")` (EGC:1167-1184; PBH kế thừa SLC) ⇒ `GET {bet_history_url}/?from=&size=10&game_id=vgmn_99`, có token (SLC:57-76) [ĐO: `numItemPerPage: 10` ở `resources/8Gates/PopupBetHistory.prefab:2045`] | Tuyến C7a thêm nhánh `vgmn_99`, dòng ở bảng dưới |
 | Xếp hạng | `GET {urlRanking}top/vgmn_99/daily/win` (PR8:24-31) ⇒ `data[].{fullname, total}`; `total` hiện ở cả hai cột (PR8:57-62) | Tuyến C7c thêm nhánh `vgmn_99`: ròng của người thật (không tài khoản test, tên đám đông, tài khoản đã đóng) trên các ván đã quyết toán trong kỳ, chỉ người ròng > 0, nhiều trước. Client chỉ hỏi `daily`; `weekly` trả theo cùng đường như mọi game C7c. Từ 26/12 bảng có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4) |
-| Luật | `PopupFAQRemote` khoá `8Gates` (EGC:1131-1149) | Profile giữ `popupFAQRemoteConfig: {}` ⇒ vá có sẵn ở PFR:102-111 hiện bảng "tải thất bại", không TypeError. Câu 14 |
+| Luật | `PopupFAQRemote` khoá `8Gates` (EGC:1131-1149) | Hai trang ảnh (luật và ô X2; hũ) 1140×520, sinh từ `tools/faq-images/batmon.json`, số trong ảnh do `BatMonRulesImageTests` ghim vào mã. Phát khi bật `SimmsJsonFaq.ReleaseLoadsRemoteImages` lúc phát hành gói vá client FAQ-1; tới lúc đó profile giữ `popupFAQRemoteConfig: {}` ⇒ bảng "tải thất bại", không TypeError. Câu 14 |
 | Thống kê | Bảng từ `htr` của `6000` và kết quả từng ván (ESH; `PopupSessionHistory`) | Không REST |
 
 **Dòng lịch sử cược** (`_source`; SLC:111-125 thêm `sessionId = _source.id`) [ĐỊNH NGHĨA, theo C7a]: một dòng mỗi **ván** của người đó
@@ -481,7 +484,8 @@ Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Bát M�
 
 1. **Mã chuẩn 5001** (phiếu cấp): ghi dòng ở `../README.md` §5 trong commit đầu tiên có mã. — **Lead đổi sang 601** (họ mới lấy số
    601–999: mã ≥ 4096 không có số bể `PoolNumber.MostGames`, mã > 4700 không có phòng nhà `HouseRoomId.LastGameId`; `../README.md` §5).
-2. **Bảng X2**: C, A hay B (mục 2)? — **Lead: A**, một X2 mỗi bánh, 1141/1168. Một hằng; vét cạn ghim phân số.
+2. **Bảng X2**: C, A hay B (mục 2)? — **Lead: A**, một X2 mỗi bánh; vét cạn ghim phân số. **Lead 26/12:**
+   3 bánh trả ×5 theo bảng client in trên bàn, thay ×4 ⇒ 1149/1168 (mục 2).
 3. **Số hũ**: mầm 50.000.000 · góp 100 phần vạn · không trần (mục 8.4)? — **Lead: như đề xuất**, ghi ở V750; chủ đổi thì một V sau.
 4. **Nhịp**: cược 25 s (server đóng ở 22 s cùng lúc client khoá, X2 hiện 3 s), quay 10 s + kết quả 8 s ⇒ 43 s một ván; ván nổ thêm 5 s
    (mục 4)? — **Lead: 43 s (ván nổ 48 s).**
@@ -495,7 +499,7 @@ Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Bát M�
 11. **Vá client** V-BM-2 (`jpl` rỗng treo 20 s)? — **Lead: vào gói client X.** Đặc tả ở `VA-CLIENT.md` hai cổng, đã gửi lead 17/12.
 12. **Mức cược**: tối thiểu 1.000, trần 100 tr mỗi cửa mỗi người mỗi ván? — **Lead: đồng ý.**
 13. **AK 77 `BatMonRoundEscrow`, RK 39 `BatMonRound`**? — **Lead: còn trống trên main** (cuối là AK 76, RK 38); lead kiểm lại lúc gộp.
-14. **FAQ** rỗng? — **Lead: đồng ý.**
+14. **FAQ** rỗng? — **Lead: đồng ý.** Thay ngày 26/12: hai trang ảnh, bật lúc phát hành gói vá FAQ-1 (mục 10).
 15. **Chat** như Tài Xỉu, nhịp 3 tin / 5 s? — **Lead: đồng ý.**
 16. **Admin đặt X2**: không? — **Lead: đồng ý**; nhưng đặt kết quả 4 bánh vẫn tính đúng X2 đã rút, auto thua dùng `Worst` khi đã biết X2
     (mục 8.3).
