@@ -11,6 +11,14 @@ Mục mới nhất ở trên cùng.
 - **Nghiệp vụ đổi**: không, không chạm tiền.
 - **Kiểm**: `GenBLoyaltyTests` 1, `GenerationBRestTests` 12, Architecture 117, đều xanh.
 
+## 2026-12-26 — Ảnh luật nút "?" của Tài Xỉu vẽ lại y như ảnh thật (chat 07, gói 2)
+
+- **Việc**: hai ảnh Tài Xỉu (ngang, dọc) giờ nói đúng từng chữ, đúng bố cục popup thật chủ đưa. Bốn ảnh MD5 giữ nguyên chữ, thay phông, màu, tiêu đề cho cùng kiểu.
+  Vẫn TẮT (`ReleaseLoadsRemoteImages`), lead bật khi gói X lên.
+- **Tệp**: `tools/faq-images/` (`taixiu.json`, `template.html`, `render.mjs`, `dice/`, phông Source Sans 3 thay Be Vietnam Pro).
+- **Đánh đổi**: chữ là của nhà thật, có hai chỗ khác server: "chia hết cho 10" (hũ chỉ nổ khi admin đặt) và "RTP 99.5%" (phế 2% phần khớp). `TaiXiuRulesImageTests`
+  vì vậy ghim nguyên văn bảy dòng, không so với mã nữa.
+
 ## 2026-12-26 — Aviator 2506: nút NỔ NGAY (chat 11 đợt 4, gói 1)
 
 - **Việc**: trang chỉnh cầu Aviator có nút đỏ NỔ NGAY, chỉ sáng khi máy bay đang bay và không phải ván nổ hũ; bấm một lần, máy bay rơi sau khoảng 1,3 giây. Điện thoại: nút dính đáy màn hình.
