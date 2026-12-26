@@ -151,6 +151,7 @@ public sealed class GenerationBRestTests
         // app_info's brandCode, one of the clients' G0 group, since the owner's Bát Môn popups (26/12): without it each threw.
         // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
         // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
+        // numbergame's two, Number Game 609's REST root and socket, since its lane (ticket 21; docs/cong/go88/HOP-DONG-NUMBER-GAME.md).
         Assert.Equal(
             [
                 "app_info.brandCode: (absent) -> \"bc114102\"",
@@ -183,6 +184,8 @@ public sealed class GenerationBRestTests
                 "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
+                "numbergame.api: (absent) -> \"https://lab.example/numbergame/\"",
+                "numbergame.socket: (absent) -> \"wss://lab.example/ws/numbergame\"",
                 "pay.urls.postSafeTransfer: (absent) -> \"https://lab.example/api/pay/safe-transfer\"",
                 "pay.urls.postVerifyDeviceWithdraw: (absent) -> \"https://lab.example/api/pay/verify-device-withdraw\"",
                 "popupEventConfig.lsEvents: (absent) -> []",

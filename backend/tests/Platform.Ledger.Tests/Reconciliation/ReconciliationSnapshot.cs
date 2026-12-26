@@ -148,6 +148,14 @@ HacHongPoppedRoundShowsItsSuitsStraightFlush
 HacHongRoundOfTheDrawKeepsItsCommitment
 HacHongGameKeepsItsSchedule
 HacHongRoundGotWhatItsCardsSay
+RussianRouletteEndedRoundEscrowIsEmpty
+RussianRouletteLiveRoundEscrowHoldsItsBets
+RussianRoulettePositionsEqualTheirBets
+RussianRouletteRoundPaidEachPlayerItsReturn
+RussianRoulettePopSharedEveryWalletOnItsChamber
+RussianRouletteRoundOfTheDrawKeepsItsCommitment
+RussianRouletteGameKeepsItsSchedule
+RussianRouletteRoundGotWhatItsResultSays
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -366,6 +374,14 @@ a07921d6995d WITH recent AS (SELECT r.id
 311bf64b08d8 WITH recent AS (SELECT r.id
 e56f2eae4b15 SELECT r.id,
 89b5d2e5ad70 SELECT r.id, r.result, p.player_id, coalesce(p.returned, -1)
+c2a8187d29a0 SELECT r.id,
+ad9fb6fd03bd SELECT r.id,
+da3e4d8d235f WITH recent AS (SELECT r.id
+7d65372b892d WITH recent AS (SELECT r.id
+15997e2c2301 WITH recent AS (SELECT r.id
+8c58a1443fc2 WITH recent AS (SELECT r.id
+90ad41f920a8 SELECT r.id,
+05e746d822ca SELECT r.id, coalesce(r.starter, 0), coalesce(r.chamber, 0), p.player_id, coalesce(p.retur
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -588,6 +604,14 @@ RoundOutcomeReturnsItsStakes books
 RoundPaidEachPlayerItsOutcome books
 RoundPositionsEqualTheirBets books
 RoundRakeIsBooked books
+RussianRouletteEndedRoundEscrowIsEmpty books
+RussianRouletteGameKeepsItsSchedule operational
+RussianRouletteLiveRoundEscrowHoldsItsBets books
+RussianRoulettePopSharedEveryWalletOnItsChamber books
+RussianRoulettePositionsEqualTheirBets books
+RussianRouletteRoundGotWhatItsResultSays books
+RussianRouletteRoundOfTheDrawKeepsItsCommitment books
+RussianRouletteRoundPaidEachPlayerItsReturn books
 SafeMovesOnlyWithItsOwnMain books
 SafeTransferIsItsPlayersOwn books
 SicboEndedRoundEscrowIsEmpty books
