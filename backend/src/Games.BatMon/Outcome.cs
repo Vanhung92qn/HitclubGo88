@@ -110,12 +110,12 @@ public sealed class Outcome : IEquatable<Outcome>
 
 /// <summary>
 /// The round's X2 cells: one per wheel (table A, the lead's, 2026-12-17; docs/cong/go88/HOP-DONG-BAT-MON.md §2), each on a gate drawn
-/// evenly and on its own. A wheel that stops on its X2 cell counts twice for that gate (<see cref="Paytable"/>). Drawn inside the
+/// evenly and on its own. A wheel that stops on its X2 cell pays that gate once more (<see cref="Paytable"/>). Drawn inside the
 /// transaction that closes the bets and shown only after it commits: a gate with a known X2 is worth more than its stake (§7).
 /// </summary>
 public sealed class BonusCells : IEquatable<BonusCells>
 {
-    /// <summary>X2 cells per wheel: table A. The exhaustive test pins the return this gives (1141/1168).</summary>
+    /// <summary>X2 cells per wheel: table A. The exhaustive test pins the return this gives (1149/1168).</summary>
     public const int PerWheel = 1;
 
     private readonly int[] _gates;

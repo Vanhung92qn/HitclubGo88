@@ -140,8 +140,8 @@ public sealed class BatMonVirtualTableTests
         Assert.Equal(new BatMonTopic(BatMonTalk.Won, 6, Amount: 40_000), BatMonGuestChatter.OfTheResult(1, bets, drawn, Outcome.Of([6, 1, 2, 3]), noBonus));
         // Red once: 20,000 back of 60,000 — a gate came, and it lost on the round.
         Assert.Equal(new BatMonTopic(BatMonTalk.WonLittle, 4), BatMonGuestChatter.OfTheResult(1, bets, drawn, Outcome.Of([4, 1, 2, 3]), noBonus));
-        // Violet three times: 50,000 × 4 = 200,000.
-        Assert.Equal(new BatMonTopic(BatMonTalk.WonBig, 6, Count: 3, Amount: 140_000), BatMonGuestChatter.OfTheResult(1, bets, drawn, Outcome.Of([6, 6, 6, 3]), noBonus));
+        // Violet three times: 50,000 × 5 = 250,000 back of 60,000.
+        Assert.Equal(new BatMonTopic(BatMonTalk.WonBig, 6, Count: 3, Amount: 190_000), BatMonGuestChatter.OfTheResult(1, bets, drawn, Outcome.Of([6, 6, 6, 3]), noBonus));
         // Neither: the green that came twice named beside the gate it had most on.
         Assert.Equal(new BatMonTopic(BatMonTalk.Lost, 6, 1, Amount: 60_000), BatMonGuestChatter.OfTheResult(1, bets, drawn, Outcome.Of([1, 1, 2, 3]), noBonus));
         Assert.Null(BatMonGuestChatter.OfTheResult(2, [], drawn, Outcome.Of([1, 1, 2, 3]), noBonus));

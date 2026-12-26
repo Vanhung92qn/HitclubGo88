@@ -3,24 +3,38 @@ using Platform.Core.Ledger;
 namespace Games.BatMon;
 
 /// <summary>
-/// What a bet on a gate comes back as, in whole times its stake, the stake included (docs/cong/go88/HOP-DONG-BAT-MON.md §2, §8.1): each
-/// wheel that stops on the gate counts <see cref="Hit"/>, or <see cref="DoubledHit"/> when it stops on its X2 cell; a bet that counts
-/// nothing loses, one that counts m gets back 1 + m. No rules picture in either client, so the table is the lane's, the X2 draw the
-/// lead's (table A, 2026-12-17): about 97.69 % back (1141/1168), pinned exactly by the tests.
+/// What a bet on a gate comes back as, in whole times its stake, the stake included (docs/cong/go88/HOP-DONG-BAT-MON.md §2, §8.1): the
+/// client's own table (<see cref="BackByWheels"/>) by how many wheels stop on the gate, and <see cref="PerDoubledWheel"/> more for each of
+/// them that stops on its X2 cell; no wheel there, nothing back. The X2 draw is the lead's (table A, 2026-12-17), as is what an X2 cell
+/// adds, which the client prints nowhere: 1149/1168 back, about 98.37 %, pinned exactly by the tests. A changed table is a new
+/// <see cref="Version"/>: a settled round keeps its own (game.batmon_round.rules_version, V986), and is settled again by it alone.
 /// </summary>
 public static class Paytable
 {
-    /// <summary>What a wheel stopping on the gate counts.</summary>
-    public const int Hit = 1;
+    /// <summary>The table rounds are paid by today, written with each settlement: 1 until 2026-12-26 (three wheels ×4), 2 the client's own.</summary>
+    public const int Version = 2;
 
-    /// <summary>What it counts when it stops on its X2 cell.</summary>
-    public const int DoubledHit = 2;
+    /// <summary>What a wheel that stops on its X2 cell adds, in times the stake.</summary>
+    public const int PerDoubledWheel = 1;
 
-    /// <summary>The most a bet gets back: four wheels on its gate, each on its X2 cell (a jackpot round only); 7 in a fair round.</summary>
-    public const int HighestReturn = 1 + Wheels.Count * DoubledHit;
+    /// <summary>
+    /// What a bet gets back by how many of the four wheels stop on its gate, none first: the table both clients print on the game's own
+    /// table (assets/_autoatlas/auto_9e4189f6/VN_infoBetContent.png, scene EightGate's Gates/bgGate/InfoReward: "1 TẦNG X2, 2 TẦNG X3,
+    /// 3 TẦNG X5, 4 TẦNG NỔ HŨ!"). Four come in a jackpot round alone, whose share of the pool is paid apart. An older
+    /// <paramref name="version"/> is for a round that was paid by it.
+    /// </summary>
+    public static ReadOnlySpan<int> BackByWheels(int version = Version) => version switch
+    {
+        1 => [0, 2, 3, 4, 5],
+        2 => [0, 2, 3, 5, 5],
+        _ => throw new ArgumentOutOfRangeException(nameof(version), version, "No such paytable."),
+    };
 
-    /// <summary>What a bet on <paramref name="gate"/> gets back, in times its stake: 0, or 1 + what its wheels count.</summary>
-    public static int Multiplier(int gate, Outcome outcome, BonusCells bonus)
+    /// <summary>The most a bet gets back: four wheels on its gate, each on its X2 cell (a jackpot round only); 8 in a fair round.</summary>
+    public static int HighestReturn => BackByWheels()[Wheels.Count] + (Wheels.Count * PerDoubledWheel);
+
+    /// <summary>What a bet on <paramref name="gate"/> gets back, in times its stake, by the table of <paramref name="version"/>.</summary>
+    public static int Multiplier(int gate, Outcome outcome, BonusCells bonus, int version = Version)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         ArgumentNullException.ThrowIfNull(bonus);
@@ -29,16 +43,18 @@ public static class Paytable
             throw new ArgumentOutOfRangeException(nameof(gate), gate, "Not a gate.");
         }
 
-        var counted = 0;
+        var stopped = 0;
+        var doubled = 0;
         for (var wheel = 0; wheel < Wheels.Count; wheel++)
         {
             if (outcome.Gates[wheel] == gate)
             {
-                counted += bonus.IsDoubled(wheel, gate) ? DoubledHit : Hit;
+                stopped++;
+                doubled += bonus.IsDoubled(wheel, gate) ? 1 : 0;
             }
         }
 
-        return counted == 0 ? 0 : 1 + counted;
+        return BackByWheels(version)[stopped] + (doubled * PerDoubledWheel);
     }
 }
 
@@ -56,18 +72,21 @@ public sealed record Settlement(IReadOnlyDictionary<long, long> ReturnedByPlayer
 public static class RoundRules
 {
     /// <summary>What <paramref name="bet"/> gets back on <paramref name="outcome"/> with the round's X2 cells.</summary>
-    public static long ReturnOf(PlacedBet bet, Outcome outcome, BonusCells bonus)
+    public static long ReturnOf(PlacedBet bet, Outcome outcome, BonusCells bonus, int version = Paytable.Version)
     {
         if (bet.Amount < 1 || bet.Amount > BetAdmission.MostPerGate)
         {
             throw new ArgumentOutOfRangeException(nameof(bet), bet.Amount, "A bet's stake is 1 to the gate's limit.");
         }
 
-        return checked(bet.Amount * Paytable.Multiplier(bet.Gate, outcome, bonus));
+        return checked(bet.Amount * Paytable.Multiplier(bet.Gate, outcome, bonus, version));
     }
 
-    /// <summary>The round's settlement: each player's return (every bettor has an entry, 0 when all lost), the stakes and the payout.</summary>
-    public static Settlement Settle(Outcome outcome, BonusCells bonus, IReadOnlyList<PlacedBet> bets)
+    /// <summary>
+    /// The round's settlement: each player's return (every bettor has an entry, 0 when all lost), the stakes and the payout. A round already paid
+    /// is settled again by the <paramref name="version"/> its row keeps.
+    /// </summary>
+    public static Settlement Settle(Outcome outcome, BonusCells bonus, IReadOnlyList<PlacedBet> bets, int version = Paytable.Version)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         ArgumentNullException.ThrowIfNull(bonus);
@@ -77,7 +96,7 @@ public static class RoundRules
         long paid = 0;
         foreach (var bet in bets)
         {
-            var back = ReturnOf(bet, outcome, bonus);
+            var back = ReturnOf(bet, outcome, bonus, version);
             staked = checked(staked + bet.Amount);
             paid = checked(paid + back);
             returned[bet.PlayerId] = checked(returned.GetValueOrDefault(bet.PlayerId) + back);

@@ -74,6 +74,8 @@ internal static class SimmsJsonFaq
     /// played in landscape alone.</item>
     /// <item><c>aviator</c>: the "Luật chơi" of Aviator's side menu (PopupBackAviator.ts:59-65), in the popup of <c>taixiuBalance</c>,
     /// which it opens in landscape alone (<c>showPopupFAQRemote</c>'s default).</item>
+    /// <item><c>8Gates</c>: Bát Môn's two pages, the rules and the jackpot, in a popup of its own (8Gates/PopupFAQ, the same prefab on both
+    /// portals; the "?", T058/EightGateController.ts), which shows an image 1140 wide as it is. In landscape alone.</item>
     /// <item><c>taixiuLive</c>: Live Tài Xỉu 2305's "?" (TXLiveController.ts, Go88 T099 :604, Hitclub :602), in the popup of <c>taixiuBalance</c>.
     /// Live Xóc Đĩa 2306 opens the client's own popup and asks for no key.</item>
     /// <item>The eight C5 tables' "LUẬT CHƠI" (T067/C5GameAdapter.ts showGuide :320-334, both clients), in landscape alone, each under the key
@@ -89,6 +91,7 @@ internal static class SimmsJsonFaq
         ("lodeST", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["lodest-rules-landscape"], ["lodest-rules-portrait"]),
         ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["xocdia-rules-landscape", "xocdia-md5-landscape", "xocdia-hu-landscape"], []),
         ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["aviator-rules-landscape"], []),
+        ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", ["batmon-rules-landscape", "batmon-hu-landscape"], []),
         ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-landscape"], ["live-taixiu-portrait"]),
         ("c5BaccaratLongBao", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-long-bao-landscape"], []),
         ("c5BaccaratBigWin", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-landscape"], []),

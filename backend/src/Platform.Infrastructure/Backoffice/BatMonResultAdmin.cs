@@ -6,6 +6,7 @@ using Games.BatMon;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
@@ -73,8 +74,12 @@ public sealed class BatMonResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             round["hits"] = Array(drawn.PositionsHit(outcome));
             var settlement = RoundRules.Settle(outcome, drawn, MoneyOf(board));
             round["staked"] = settlement.Staked;
-            round["paid"] = settlement.Paid;
-            round["houseNet"] = settlement.HouseNet;
+            // A settled round is told by what it paid: the table it was paid by may be an older one (game.batmon_round.rules_version).
+            var paid = (int)round["status"]! == (int)BatMonRoundStatus.Settled
+                ? board["bettors"]!.AsArray().Sum(bettor => (long?)bettor!["returned"] ?? 0)
+                : settlement.Paid;
+            round["paid"] = paid;
+            round["houseNet"] = settlement.Staked - paid;
         }
 
         foreach (var line in board["history"]!.AsArray().Select(line => line!.AsObject()))

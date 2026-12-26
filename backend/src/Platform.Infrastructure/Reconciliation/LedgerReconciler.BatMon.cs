@@ -67,9 +67,9 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
 
     /// <summary>
     /// <see cref="ReconciliationCheck.BatMonRoundGotWhatItsWheelsSay"/>: every round settled within the window (<see cref="HouseFundWindowOpens"/>)
-    /// is settled AGAIN by the game's rules (<see cref="RoundRules.Settle"/>) from its stored cells, its X2 cells and its bets, and each
-    /// player's stored return compared with what the rules give. A round the rules refuse to read — a cell off its wheel, a bet past the
-    /// gate's limit — is a violation too.
+    /// is settled AGAIN by the game's rules (<see cref="RoundRules.Settle"/>, the table its row keeps) from its stored cells, its X2 cells
+    /// and its bets, and each player's stored return compared with what the rules give. A round the rules refuse to read — a cell off its
+    /// wheel, a bet past the gate's limit — is a violation too.
     /// </summary>
     /// <returns>The rounds it settled again: the rows of its line in the run's timing.</returns>
     private static async Task<int> CollectResettledAsync(
@@ -78,10 +78,10 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
         ICollection<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
-        var rounds = new Dictionary<long, (short[] Cells, short[] Bonus, Dictionary<long, long> Stored, List<PlacedBet> Bets)>();
+        var rounds = new Dictionary<long, (short[] Cells, short[] Bonus, short RulesVersion, Dictionary<long, long> Stored, List<PlacedBet> Bets)>();
         await using (var command = new NpgsqlCommand(
             $"""
-            SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1)
+            SELECT r.id, r.result, r.bonus, p.player_id, coalesce(p.returned, -1), r.rules_version
               FROM game.batmon_round AS r
               JOIN game.batmon_round_player AS p ON p.round_id = r.id
              WHERE r.game_id = {GameId} AND r.status = {(short)BatMonRoundStatus.Settled} AND r.settled_at >= {HouseFundWindowOpens}
@@ -99,6 +99,7 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
                     rounds[id] = round = (
                         reader.IsDBNull(1) ? [] : reader.GetFieldValue<short[]>(1),
                         reader.IsDBNull(2) ? [] : reader.GetFieldValue<short[]>(2),
+                        reader.GetInt16(5),
                         [],
                         []);
                 }
@@ -139,7 +140,7 @@ public sealed class BatMonReconciliation : IReconciliationCheckSet
             {
                 var outcome = Outcome.OfCells([.. round.Cells.Select(cell => (int)cell)]);
                 var bonus = BonusCells.OfCells([.. round.Bonus.Select(cell => (int)cell)]);
-                var given = RoundRules.Settle(outcome, bonus, round.Bets).ReturnedByPlayer;
+                var given = RoundRules.Settle(outcome, bonus, round.Bets, round.RulesVersion).ReturnedByPlayer;
                 var wrong = round.Stored.Where(stored => given.GetValueOrDefault(stored.Key, -1) != stored.Value).ToList();
                 if (wrong.Count > 0)
                 {

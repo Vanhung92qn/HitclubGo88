@@ -1,0 +1,229 @@
+{
+  "about": "Bat Mon 601 (generation B, both portals): the text of the two pages of its remote FAQ popup (8Gates: 0 the rules, 1 the jackpot) and every number in them, the server's own rules. What the gates pay is the client's own table, printed on its table (VN_infoBetContent.png: 1 TANG X2, 2 TANG X3, 3 TANG X5, 4 TANG NO HU!); a card's red coins are the wheels that stop on the gate. render.mjs draws the images from it; Platform.GameHost.Tests BatMonRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, the same in both). That the jackpot pops only in a round an operator asked for is not told to players (docs/cong/go88/HOP-DONG-BAT-MON.md §8.4): what the page says, four wheels on one gate, is so in every round that pops and in no other.",
+  "numbers": {
+    "wheels": {
+      "value": 4,
+      "source": "repo:backend/src/Games.BatMon/Wheels.cs:31"
+    },
+    "gates": {
+      "value": 8,
+      "source": "repo:backend/src/Games.BatMon/Wheels.cs:34"
+    },
+    "betSeconds": {
+      "value": 22,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:261"
+    },
+    "oneWheel": {
+      "value": 2,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26"
+    },
+    "twoWheels": {
+      "value": 3,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26"
+    },
+    "threeWheels": {
+      "value": 5,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26"
+    },
+    "fourWheels": {
+      "value": 5,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:75"
+    },
+    "exampleReturn": {
+      "value": 30000,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:75"
+    },
+    "doubledPerWheel": {
+      "value": 1,
+      "source": "repo:backend/src/Games.BatMon/Outcome.cs:119"
+    },
+    "doubledAdds": {
+      "value": 1,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:18"
+    },
+    "doubledExample": {
+      "value": 6,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:18"
+    },
+    "leastStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:148"
+    },
+    "mostPerGate": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.BatMon/RoundRules.cs:150"
+    },
+    "contributionBasisPoints": {
+      "value": 100,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V750_batmon.sql:342"
+    },
+    "seed": {
+      "value": 50000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V750_batmon.sql:342"
+    },
+    "jackpotExample": {
+      "value": 200000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "gateExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "stakeExample": {
+      "value": 500000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "shareExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    }
+  },
+  "sections": {
+    "play": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Vòng quay có **${wheels} tầng**, mỗi tầng chia **${gates} cửa** màu.",
+          "source": "repo:backend/src/Games.BatMon/Wheels.cs:31; repo:backend/src/Games.BatMon/Wheels.cs:34"
+        },
+        {
+          "text": "Đặt cược vào một hoặc nhiều cửa trong **${betSeconds} giây**. Hết giờ, ${wheels} tầng cùng quay, mỗi tầng dừng ở một cửa.",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:261"
+        },
+        {
+          "text": "Có ít nhất một tầng dừng ở cửa của bạn là thắng. Càng nhiều tầng, nhận về càng nhiều.",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26; client:_autoatlas/auto_9e4189f6/VN_infoBetContent.png"
+        }
+      ]
+    },
+    "pays": {
+      "label": "TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "kind": "cards",
+          "text": "DTTT | __1 tầng__ | dừng ở cửa của bạn | **x${oneWheel}**\nDDTT | __2 tầng__ | dừng ở cửa của bạn | **x${twoWheels}**\nDDDT | __3 tầng__ | dừng ở cửa của bạn | **x${threeWheels}**\nDDDD | __4 tầng__ | dừng ở cửa của bạn | **NỔ HŨ!**",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26; client:_autoatlas/auto_9e4189f6/VN_infoBetContent.png"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược. Ví dụ: cược ${exampleStake}, 2 tầng dừng ở cửa đó, nhận về **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:75"
+        },
+        {
+          "text": "Mỗi lần đặt từ **${leastStake}**, tối đa **${mostPerGate}** cho một cửa mỗi ván.",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:148; repo:backend/src/Games.BatMon/RoundRules.cs:150"
+        }
+      ]
+    },
+    "doubled": {
+      "label": "Ô X2",
+      "lines": [
+        {
+          "text": "Hết giờ cược, mỗi tầng mở **${doubledPerWheel} ô X2** ở một cửa ngẫu nhiên.",
+          "source": "repo:backend/src/Games.BatMon/Outcome.cs:119"
+        },
+        {
+          "text": "Tầng dừng đúng ô X2 của nó ở cửa của bạn: cộng thêm **${doubledAdds} lần** tiền cược. Ví dụ: 3 tầng, một tầng ở ô X2, nhận về **x${doubledExample}**.",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:18"
+        }
+      ]
+    },
+    "pool": {
+      "label": "HŨ BÁT MÔN",
+      "lines": [
+        {
+          "text": "Mỗi ván, **${contributionBasisPoints|percent}%** tiền cược của cả bàn cộng vào hũ. Nổ xong, hũ bắt đầu lại từ **${seed}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V750_batmon.sql:342"
+        }
+      ]
+    },
+    "pops": {
+      "label": "KHI NÀO NỔ HŨ",
+      "lines": [
+        {
+          "kind": "lead",
+          "text": "Cả ${wheels} tầng cùng dừng ở một cửa thì nổ hũ, ở cửa đó.",
+          "source": "repo:backend/src/Games.BatMon/Outcome.cs:29; client:_autoatlas/auto_9e4189f6/VN_infoBetContent.png"
+        },
+        {
+          "text": "Cược cửa đó nhận về **x${fourWheels}** tiền cược, cộng thêm ô X2 nếu có, và **phần chia từ hũ**.",
+          "source": "repo:backend/src/Games.BatMon/RoundRules.cs:26"
+        }
+      ]
+    },
+    "share": {
+      "label": "AI ĐƯỢC CHIA",
+      "lines": [
+        {
+          "text": "Mọi người đang cược ở cửa nổ được chia theo tiền cược, cộng thêm ngoài tiền thắng của cửa.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        },
+        {
+          "kind": "fraction",
+          "text": "Tiền cược của bạn x Tiền hũ\nTổng tiền cược ở cửa nổ",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        },
+        {
+          "kind": "centre",
+          "text": "Ví dụ: hũ ${jackpotExample}, cửa nổ có ${gateExample}, bạn cược ${stakeExample} thì được chia **${shareExample}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "batmon-rules-landscape",
+      "key": "8Gates",
+      "width": 1140,
+      "height": 520,
+      "fontSize": 22,
+      "lineHeight": 1.27,
+      "lineGap": 7,
+      "labelGap": 7,
+      "sectionGap": 14,
+      "zones": [
+        {
+          "x": 36,
+          "y": 4,
+          "width": 1068,
+          "height": 512,
+          "sections": [
+            "play",
+            "pays",
+            "doubled"
+          ]
+        }
+      ],
+      "about": "8Gates/PopupFAQ, page 0 (EightGateController.onClickHelp, T058): its view is 1181.5x548 and masks what is outside, the image RAW; the frame of the page buttons covers the view's last 23 px in the middle (bgPageButtonBottom, popup y -328.5, 54 high; the view ends at -324.3). No portrait image: setGameID names no orientation, so fetchImg takes URLs"
+    },
+    {
+      "name": "batmon-hu-landscape",
+      "key": "8Gates",
+      "width": 1140,
+      "height": 520,
+      "fontSize": 23,
+      "lineHeight": 1.32,
+      "lineGap": 10,
+      "labelGap": 8,
+      "sectionGap": 20,
+      "zones": [
+        {
+          "x": 36,
+          "y": 8,
+          "width": 1068,
+          "height": 506,
+          "sections": [
+            "pool",
+            "pops",
+            "share"
+          ]
+        }
+      ],
+      "about": "8Gates/PopupFAQ, page 1: as page 0"
+    }
+  ]
+}

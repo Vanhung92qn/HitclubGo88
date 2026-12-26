@@ -509,7 +509,10 @@ public sealed partial class BatMonRoundStore(
         var (from, to) = settle
             ? (BatMonRoundStatus.Closed, BatMonRoundStatus.Settled)
             : (BatMonRoundStatus.Voiding, BatMonRoundStatus.Voided);
-        var stampColumn = settle ? "settled_at" : "voided_at";
+        // A settlement keeps the version of the table it pays by: the round is settled again by it alone (the reconciliation, the history).
+        var stamp = settle
+            ? string.Create(CultureInfo.InvariantCulture, $"settled_at = clock_timestamp(), rules_version = {Paytable.Version}")
+            : "voided_at = clock_timestamp()";
 
         // "Not yet" is answered by a look that locks nothing; the transition keeps the condition and decides.
         if (settle && await NotYetDueAsync(roundId, cancellationToken).ConfigureAwait(false))
@@ -527,7 +530,7 @@ public sealed partial class BatMonRoundStore(
         var seen = await ReadPlayersOfRoundAsync(roundId, cancellationToken).ConfigureAwait(false);
         var transition = $"""
             UPDATE game.batmon_round AS r
-               SET status = {(short)to}, {stampColumn} = clock_timestamp()
+               SET status = {(short)to}, {stamp}
              WHERE r.id = $4 AND r.game_id = $3 AND r.status = {(short)from} AND {HeldBy("r", "$1", "$2", "$3")}
                {(settle ? "AND r.settles_at <= clock_timestamp()" : string.Empty)}
             """;
