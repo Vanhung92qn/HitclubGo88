@@ -33,6 +33,7 @@ public static class ReconciliationCatalog
         new BatMonReconciliation(),
         new TamHoaReconciliation(),
         new HacHongReconciliation(),
+        new RussianRouletteReconciliation(),
         new LiveReconciliation(),
         new LiveTipsReconciliation(),
         new LiveJackpotReconciliation(),

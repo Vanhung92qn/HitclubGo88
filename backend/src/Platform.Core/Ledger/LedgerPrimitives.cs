@@ -89,6 +89,8 @@ public enum AccountKind : short
     TamHoaRoundEscrow = 78,
     /// <summary>A Hắc Hồng round's escrow (gid 610, a family of its own: the Hitclub and Go88 vgmn_88): owned by its <c>game.hachong_round.id</c> (V920). Holds the round's bets until it settles or is voided (the lead, 2026-12-27; 79–81 are batch four's other lanes').</summary>
     HacHongRoundEscrow = 82,
+    /// <summary>A Russian Roulette round's escrow (gid 611, a family of its own: the Hitclub and Go88 vgmn_98): owned by its <c>game.russianroulette_round.id</c> (V930). Holds the round's bets until it settles or is voided (the ticket's number, the lead confirmed it free on 2026-12-27; 79-82 are other lanes').</summary>
+    RussianRouletteRoundEscrow = 83,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -311,6 +313,9 @@ public static class LedgerReferenceKind
     /// A standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short PromoBudgetMove = 42;
+
+    /// <summary>A Russian Roulette round (<c>game.russianroulette_round.id</c>, V930): each of its bet requests, its settlement or its void (the ticket's number, the lead confirmed it free on 2026-12-27; 43-50 are other lanes').</summary>
+    public const short RussianRouletteRound = 51;
 }
 
 public static class MoneyLimits
