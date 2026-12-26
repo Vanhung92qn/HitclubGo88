@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Ô sảnh Xóc Đĩa hiện Hũ Phụng và cầu phòng Phụng (chat 08, gói 2)
+
+- **Việc**: ô Xóc Đĩa có lại nhãn hũ và 4 dòng trong bảng hũ như trang thật; số hũ và chấm cầu đều của phòng Phụng (trước là cầu Long, không hũ).
+- **Tệp**: `XocDiaLobbyResults.ReadJackpotAsync`, `LobbyJackpotRows.cs`, hai tệp `*.capturedLobby.json` (về đúng bản bắt, băm mới ở `SimmsJsonLobby.cs`).
+- **Cạm bẫy**: lần nổ quyết lúc khoá cược và quỹ về mầm ngay, bát mở sau. Ô sảnh giữ số đã nổ tới khi ván quyết toán xong, nếu không sảnh báo nổ trước bát.
+- **Không chạm tiền**, chỉ đọc. Kiểm: `GenerationBLobbyTests` 25, `XocDiaLobbyResultsTests` 2, bài socket ô sảnh 1.
+
 ## 2026-12-26 — Deploy lượt 1 của đợt 4: sáu gói lên hai cổng (lead)
 
 - **LIVE** Hitclub 15:06, Go88 15:09, `345b32de4`: popup Thông tin cá nhân; `app_info.brandCode` (chat 10); nút NỔ NGAY của Aviator (chat 11); hũ Tài Xỉu chỉ nổ khi admin đặt (chat 07); bảng xếp hạng Tài Xỉu và MD5 giữ trong RAM (chat 13);
