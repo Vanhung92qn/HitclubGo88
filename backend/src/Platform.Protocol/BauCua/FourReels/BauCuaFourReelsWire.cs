@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Platform.Protocol.Jackpot;
+using Platform.Protocol.Tables;
 
 namespace Platform.Protocol.BauCua.FourReels;
 
@@ -111,6 +112,7 @@ public sealed record BauCuaFourReelsPlayer(long PlayerId, string DisplayName, lo
 /// <c>jSRs</c>: the four cells of the last round finished (1407 sent), family gates — only outside betting (§13); null, none.
 /// </param>
 /// <param name="Pot">The jackpot as told (<c>jpa</c>); null while the jackpot is off: not sent.</param>
+/// <param name="Chat">The room's last lines (<c>cH</c>), oldest first.</param>
 public sealed record BauCuaFourReelsTable(
     BauCuaFourReelsPhase Phase,
     long RemainingMilliseconds,
@@ -119,7 +121,8 @@ public sealed record BauCuaFourReelsTable(
     IReadOnlyList<long> GateTotals,
     IReadOnlyList<BauCuaDice> Results,
     IReadOnlyList<int>? Cells,
-    long? Pot);
+    long? Pot,
+    IReadOnlyList<TableChatLine> Chat);
 
 /// <summary>A player whose bets 1401 tells (BCC:1235-1287): what it holds IN ALL on each gate it bet, and its gold after them.</summary>
 public sealed record BauCuaFourReelsBettor(long PlayerId, long Gold, IReadOnlyList<BauCuaStake> Totals);

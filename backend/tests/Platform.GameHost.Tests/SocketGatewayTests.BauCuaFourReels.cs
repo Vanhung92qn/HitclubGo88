@@ -41,7 +41,8 @@ public sealed partial class SocketGatewayTests
     {
         [BauCuaFourReelsWire.StartGame] = ["cmd"],
         [BauCuaFourReelsWire.OthersBet] = ["cmd", "ets", "eid", "v", "ps", "uid", "m", "b", "tTU"],
-        [202] = ["cmd", "gS", "rmT", "ps", "uid", "dn", "m", "a", "b", "eid", "v", "tTU", "coins", "ets", "tr", "jSRs", "jpa"],
+        [202] = ["cmd", "gS", "rmT", "ps", "uid", "dn", "m", "a", "b", "eid", "v", "tTU", "coins", "ets", "tr", "jSRs", "jpa", "cH", "tst", "mgs", "fu"],
+        [200] = ["cmd", "t", "p", "uid", "dn", "m", "a"],
         [102] = ["cmd", "uid", "mgs", "dn"],
     };
 

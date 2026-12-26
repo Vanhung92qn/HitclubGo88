@@ -159,6 +159,7 @@ không kiểm mà thiếu thì phần sau của khung bị bỏ dở.
 | `jSRs` | :500-503 | NGOÀI pha cược: bốn ô của ván đã xong gần nhất, cột đứng yên | §13: chỉ ván đã `1407` |
 | `tr` | :509 → :1530-1536 `t.length` **không kiểm** | soi cầu: mỗi phần tử là MẢNG ba `eid` của một ván, cũ → mới | **luôn**, mảng |
 | `jpa` | :510-513 | hũ hiện tại | §9 |
+| `cH[]` | GC `onGetInGameTableInfo` | lịch sử chat `{uid, tst (ms), mgs, fu}`; 🔴 client XOÁ hộp chat ở mọi `202` rồi nạp `cH` | luôn: 30 câu cuối của phòng (`history_lines` của trang Bot) |
 
 - Đang cược (`gS` 4): client đếm, đặt bốn cột slot về quay (:496-498), vẽ cược của mọi người theo `ps[].b` và `ets` (`otherBet(e, false)`,
   :499). Ngoài pha cược: cột đứng ở `jSRs` (:500-503) hoặc quay khi không có `jSRs` (:504-508).
@@ -166,6 +167,14 @@ không kiểm mà thiếu thì phần sau của khung bị bỏ dở.
   + 30 phần tử trước, đếm phần trăm từng con (LSCB:35-86) ⇒ gửi **tối đa 31** ván [ĐỊNH NGHĨA]. `tr` rỗng (cổng mới, chưa ván nào) ⇒
   :515 ném lỗi ở dòng CUỐI của bộ xử lý: mọi ô đã được đọc xong, không mất gì (§16).
 - Không đọc: `md5`, `rs`, `iJPG`, `Mu`, `ruc`, `htr`.
+
+**Khách ảo và chat ảo** (chủ yêu cầu 26/12; khoá `BauCua__FourReels__Bots__Enabled` ở `&portal-app-env`, số khách và số câu ở trang Bot, dòng
+2012, V981): chỉ hiển thị, không một dòng DB, không sổ cái (`BauCuaVirtualTable`, `BauCuaFourReelsNarrator`).
+- Khách đứng trong `ps[]` với vàng của bàn ảo; vào / ra báo bằng `200` (`t:1` kèm `p:{uid,dn,m,a}`, `t:2` kèm `p:{uid}`) ngay trước `1404`.
+  Client ngồi 8 người giàu nhất. Cược của khách đi trong `1401`, trả thưởng trong `1407` như người thật; `tTU` và `uC` đếm cả khách.
+- Chat của khách là `102` như người chơi. Không câu nào trùng 18 câu nhanh của client, không câu nào lặp trong 50 câu gần nhất, mỗi khách một kiểu
+  gõ (`ChatHand`), biểu cảm là mã `:1` … `:12` của client. Khách chỉ nói về thứ bàn đã cho thấy: con mình đặt, kết quả sau `1407`, soi cầu, hũ.
+- Phòng giữ câu chat qua `202` và qua lần deploy (`KeptChat`), cả câu của người thật.
 
 ## 5. `1404` — mở ván
 
@@ -406,7 +415,7 @@ Giữ lịch của bản thường. Ván nổ: hoạt cảnh nổ chạy 7 s t�
   (`Games/BauCua/FourReels`: trò chơi phòng nhà cái, người kể, lệnh, khung; D1, D2, D5, H4, H5); B5 bảng gid đời B 14 ↔ 2012
   (`SocketDialects.SimmsJsonHouses`, D3, D4) trên khung dây đời B của phòng nhà cái mà gói 1 Xóc Đĩa 2009 đưa vào main; B6 trang admin
   (H6: tab 2012, bốn ô của ván đã khoá và của lịch sử, chữ của hũ bản 2, dòng Auto thua, tên công tắc); B7 tài liệu.
-- Lệch plan, lead đã chốt: bàn ảo của 2012 TẮT như 2009 (không khách ảo, không chat ảo, không tên ảo chia hũ); không bài vàng mới (bài cũ của
+- Lệch plan, lead đã chốt: bàn ảo của 2012 tắt lúc đó, BẬT từ 26/12 (§4: khách ảo, chat ảo, tên ảo chia hũ); không bài vàng mới (bài cũ của
   12 / 16 là phép hồi quy). Lệnh nổ 2012 chỉ huỷ khi không ai cược cửa nổ (`../../THIET-KE-HU.md` §13.1).
 - H8: hàm nén không đổi (như lead chấp nhận 14/12).
 

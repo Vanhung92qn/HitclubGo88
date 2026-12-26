@@ -5,6 +5,7 @@ using Platform.Protocol;
 using Platform.Protocol.BauCua;
 using Platform.Protocol.BauCua.FourReels;
 using Platform.Protocol.Jackpot;
+using Platform.Protocol.Tables;
 
 namespace Platform.GameHost.Tests;
 
@@ -53,13 +54,21 @@ public sealed class BauCuaFourReelsFramesTests
             GateTotals: ByGate((Animal.Gourd, 10_000), (Animal.Deer, 5_000)),
             Results: [Dice(Animal.Gourd, Animal.Crab, Animal.Shrimp), Dice(Animal.Deer, Animal.Rooster, Animal.Fish)],
             Cells: null,
-            Pot: 5_000_000));
+            Pot: 5_000_000,
+            Chat:
+            [
+                new TableChatLine(42, "show42", "vào nai ae", DateTimeOffset.FromUnixTimeMilliseconds(1_797_840_000_123)),
+                new TableChatLine(7, "", "no name, no line", DateTimeOffset.UnixEpoch),
+                new TableChatLine(9, "nine", ":6", DateTimeOffset.FromUnixTimeMilliseconds(1_797_840_001_000)),
+            ]));
 
         AssertFrame(
             """[5,{"cmd":202,"gS":4,"rmT":14250,"ps":[{"uid":"42","dn":"show42","m":1250000,"a":"a1","b":[{"eid":0,"v":10000},{"eid":5,"v":5000}]}]"""
             + ""","b":1000,"tTU":3,"coins":[1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000]"""
             + ""","ets":[{"eid":0,"v":10000},{"eid":1,"v":0},{"eid":2,"v":0},{"eid":3,"v":0},{"eid":4,"v":0},{"eid":5,"v":5000}]"""
-            + ""","tr":[[0,1,2],[5,4,3]],"jpa":5000000}]""",
+            + ""","tr":[[0,1,2],[5,4,3]]"""
+            + ""","cH":[{"uid":"42","tst":1797840000123,"mgs":"v\u00E0o nai ae","fu":"show42"},{"uid":"9","tst":1797840001000,"mgs":":6","fu":"nine"}]"""
+            + ""","jpa":5000000}]""",
             frame);
     }
 
@@ -74,23 +83,28 @@ public sealed class BauCuaFourReelsFramesTests
             GateTotals: ByGate(),
             Results: [],
             Cells: [(int)Animal.Gourd, (int)Animal.Gourd, (int)Animal.Crab, (int)Animal.Deer],
-            Pot: null));
+            Pot: null,
+            Chat: []));
 
         // No jpa while the jackpot is off: the label stays as it was.
         AssertFrame(
             """[5,{"cmd":202,"gS":1,"rmT":0,"ps":[{"uid":"7","dn":"seven","m":0,"a":"","b":[]}],"b":1000,"tTU":1"""
             + ""","coins":[1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000]"""
-            + ""","ets":[{"eid":0,"v":0},{"eid":1,"v":0},{"eid":2,"v":0},{"eid":3,"v":0},{"eid":4,"v":0},{"eid":5,"v":0}],"tr":[],"jSRs":[0,0,1,5]}]""",
+            + ""","ets":[{"eid":0,"v":0},{"eid":1,"v":0},{"eid":2,"v":0},{"eid":3,"v":0},{"eid":4,"v":0},{"eid":5,"v":0}],"tr":[],"cH":[],"jSRs":[0,0,1,5]}]""",
             waiting);
 
         // §13: the cells of a round are its result — a room that takes bets carries none.
         Assert.Throws<ArgumentException>(() => BauCuaFourReelsFrames.JoinTableInfo(new BauCuaFourReelsTable(
-            BauCuaFourReelsPhase.Betting, 1_000, [], 0, ByGate(), [], [0, 1, 2, 3], null)));
+            BauCuaFourReelsPhase.Betting, 1_000, [], 0, ByGate(), [], [0, 1, 2, 3], null, [])));
     }
 
     [Fact]
     public void The_start_and_the_bets_spell_their_names_by_eid()
     {
+        // 200: somebody came in, a row of the room without bets; somebody left.
+        AssertFrame("""[5,{"cmd":200,"t":1,"p":{"uid":"42","dn":"show42","m":25000000,"a":"a1"}}]""", BauCuaFourReelsFrames.PlayerJoined(42, "show42", 25_000_000, "a1"));
+        AssertFrame("""[5,{"cmd":200,"t":2,"p":{"uid":"42"}}]""", BauCuaFourReelsFrames.PlayerLeft(42));
+
         // 1404: its cmd only — nothing of the round (§5, §13).
         AssertFrame("""[5,{"cmd":1404}]""", BauCuaFourReelsFrames.StartGame());
 
@@ -170,7 +184,7 @@ public sealed class BauCuaFourReelsFramesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => BauCuaFourReelsFrames.FinishGame(
             new BauCuaDice(0, 1, 2), [new BauCuaFourReelsPayee(1, -1, 0)], BauCuaFourReelsJackpot.Off([0, 1, 2, 3])));
         Assert.Throws<ArgumentOutOfRangeException>(() => BauCuaFourReelsFrames.JoinTableInfo(new BauCuaFourReelsTable(
-            BauCuaFourReelsPhase.Waiting, 0, [], 0, ByGate(), [.. Enumerable.Repeat(new BauCuaDice(0, 0, 0), BauCuaFourReelsWire.ResultsShown + 1)], null, null)));
+            BauCuaFourReelsPhase.Waiting, 0, [], 0, ByGate(), [.. Enumerable.Repeat(new BauCuaDice(0, 0, 0), BauCuaFourReelsWire.ResultsShown + 1)], null, null, [])));
         Assert.Throws<ArgumentOutOfRangeException>(() => BauCuaFourReelsFrames.JackpotHistory(
             [.. Enumerable.Repeat(new BauCuaFourReelsPop(1, 0, 1, default, []), BauCuaFourReelsWire.PopsShown + 1)]));
     }
