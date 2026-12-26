@@ -797,6 +797,97 @@ async function postLobbyLook(path: string, body: unknown): Promise<Result<null>>
 export const setLobbySeason = (season: number): Promise<Result<null>> => postLobbyLook('/api/admin/lobby/season', { season })
 export const setLobbyLinks = (links: LobbyLinks): Promise<Result<null>> => postLobbyLook('/api/admin/lobby/links', links)
 
+/** One quest of the lobby's popup ("Nhiệm vụ", V775/V841) as the page reads it; measure 1 rounds · 2 the stake played · 3 rounds won. */
+export interface AdminQuest {
+  id: number
+  code: string
+  /** true: the day's quest (counted again from 00:00 Vietnam time); false: a standing one, paid once an account. */
+  daily: boolean
+  title: string
+  content: string
+  measure: 1 | 2 | 3
+  /** The games counted, their canonical ids; null = every game. */
+  games: number[] | null
+  cardTables: boolean
+  target: number
+  reward: number
+  /** The lobby tile the "Đi tới" button opens (vgmn_100…); null = no button. */
+  lobbyGameId: string | null
+  position: number
+  enabled: boolean
+  createdAt: string
+  claims: number
+  paid: number
+  claimsToday: number
+  paidToday: number
+}
+
+/** A reward paid, as the "Ai đã nhận" list reads it. */
+export interface AdminQuestClaim {
+  playerId: number
+  username: string
+  questId: number
+  code: string
+  daily: boolean
+  /** The business day "yyyy-MM-dd" of a daily quest, "once" of a standing one. */
+  period: string
+  amount: number
+  claimedAt: string
+}
+
+/** The rules the page shows and checks with — the server's own numbers (QuestCatalogAdmin). */
+export interface AdminQuestRules {
+  mostQuests: number
+  mostClaims: number
+  mostGames: number
+  mostTitle: number
+  mostContent: number
+  mostReward: number
+  /** Words the client reads as a top-up, which turn a quest's button into its deposit popup: barred unless the quest has a tile. */
+  topUpWords: string[]
+}
+
+export interface AdminQuestBoard {
+  rules: AdminQuestRules
+  quests: AdminQuest[]
+}
+
+export async function getQuests(): Promise<Result<AdminQuestBoard>> {
+  const res = await fetch('/api/admin/quests', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AdminQuestBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getQuestClaims(quest: number | null, before: string | null, limit: number): Promise<Result<AdminQuestClaim[]>> {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (quest != null) query.set('quest', String(quest))
+  if (before != null) query.set('before', before)
+  const res = await fetch(`/api/admin/quests/claims?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { claims: AdminQuestClaim[] }).claims }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** A quest as the page writes it; `daily` is read at an add alone (a quest never changes group), `games` null = every game. */
+export interface AdminQuestFields {
+  code: string
+  daily: boolean
+  title: string
+  content: string
+  measure: number
+  games: number[] | null
+  cardTables: boolean
+  target: number
+  reward: number
+  lobbyGameId: string | null
+  enabled: boolean
+}
+
+export const addQuest = (fields: AdminQuestFields): Promise<Result<{ id: number }>> => postNotify('/api/admin/quests', fields)
+export const updateQuest = (id: number, fields: AdminQuestFields): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/update`, fields)
+export const setQuestEnabled = (id: number, enabled: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/enabled`, { enabled })
+export const moveQuest = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/move`, { up })
+export const deleteQuest = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/delete`, {})
+
 export interface AdminGame {
   id: number
   open: boolean
