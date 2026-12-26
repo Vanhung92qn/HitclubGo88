@@ -2209,3 +2209,17 @@ Chủ duyệt phát hành gói X ngày 26/12. Phiếu 04 của đợt 4 thêm n�
   `break;` nên chạy tiếp vào nhánh HALLOWEEN. Hitclub vốn có `break`. **Người chơi thấy gì khác:** hôm nay không (chủ đề đang là Noel).
 - Không làm: cảnh báo `Can't find letter definition in texture atlas Font-export.png` (phiếu: tốn thì bỏ qua). Bốn hàm
   `getEnvironmentConfig`, `getAppIDConfig`, `getDownloadURLConfig`, `getHostURLConfig` cùng hình với V-TH-1 nhưng không có nơi gọi.
+
+#### Kiểm bằng Preview (26/12)
+
+Như Hitclub ([`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md), cùng mục), cùng kịch bản, editor 2.4.15 trên `7be4e0f3e`; hồ sơ KHÔNG có `app_info`. 0 lỗi trang ở cả bốn lượt.
+
+| Vá | Sau (Preview) |
+|---|---|
+| V-AV-1 | 15/15 mẫu đúng công thức; rút, hết ván, đăng ký lại đều về "500" |
+| V-TH-1 | `bc114102`; cảnh Tam Hoa dựng xong, 9 phỉnh |
+| V-BM-4 | WaitingForSpin: cờ tắt, nhãn đứng yên; về Betting thì theo số mới |
+| W-a | +248.000, 5.248.000 như server, đã vẽ hiệu ứng hay chưa |
+| HU-1 | chủ đề World Cup chỉ bật trang trí World Cup (đối chứng `go88-1712`: bật kèm Halloween) |
+
+- Ảnh: `Client/_anh-preview/goi-x-2612/go88-*.png` (ngoài repo).
