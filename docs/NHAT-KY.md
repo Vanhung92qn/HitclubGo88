@@ -32,6 +32,37 @@ Mục mới nhất ở trên cùng.
   "lịch sử có vé". Nhãn thật: `TableCellLSCLode.ts:9-28`, `LSCAllItem.ts:30-45`. Bài học: bước nào đọc giao diện cũng phải **khẳng định nội dung** (ngày, đài, kiểu, số, tiền, trạng thái), không
   chỉ "có dòng". Cùng loại: popup xác nhận đọc trước `showCallback` thì trả về giá trị mẫu của prefab (31-05-2020, 999-999-…, 5,000,000) — đọc khi `layout.node.active` mới đúng.
 - **Cạm bẫy 4**: nút tab kết quả (`onClickKetQuaTab`) chỉ bật tab; chữ "Hiện chưa có kết quả!" đến từ việc chọn đài TRONG tab, và chỉ hiện khi tab đang bật (`LodeController.ts:971-975`).
+## 2026-12-27 — Tab bảo mật đời B: Authenticator OTP của người chơi (chat 03, gói 1b-1)
+
+- **Việc**: tab "Bảo mật" của hộp thông tin tài khoản chưa có đường nào nên không vẽ được mã QR, không kích hoạt được, không lưu được
+  thiết lập. Nay đủ bốn lệnh (hợp đồng [`docs/cong/go88/HOP-DONG-DANG-NHAP.md`](cong/go88/HOP-DONG-DANG-NHAP.md) mục 2.10):
+  `GET /api/user/totp` (mã QR), `POST /api/user/totp/register`, `…/totp/unbind`, `POST /api/user/otp/setting`. Hai nhóm khoá profile mới:
+  `eAuthenticator` (info, register, unbind + ba trang tải app) và `otp` (register, unbind, setting). Cửa Caddy **không phải sửa**:
+  `/api/user/*` đã là dấu sao.
+- **V821 `identity.player_totp`**: một hàng một người. Bí mật niêm phong AES-256-GCM dưới `IDENTITY_TOTP_KEY` (`TotpSecretProtector`, dùng
+  lại của trang admin — khoá ở môi trường, không bao giờ trong DB); `confirmed_at` phân biệt bí mật đang chờ với authenticator đã bật;
+  `login_action` 0/1/2 là ba nút radio.
+- 🔴 **Mỗi mã tiêu đúng một lần**: bước (step) mà mã khớp được ghi bằng **chính câu lệnh làm việc** (DELETE của hủy, UPDATE của thiết
+  lập), điều kiện `last_step IS NULL OR last_step < $step` (CLAUDE.md §3 luật 18). Bản đầu tiên tiêu mã ở một câu riêng rồi mới làm việc ở
+  câu sau — hai câu, hai cuộc đua; đã gộp lại.
+- **Khoá TUỲ CHỌN** (lead chốt, chủ chưa thêm vào `.env`): `Identity:TotpKey` thiếu ⇒ cổng khởi động bình thường và bốn đường trả "Tính
+  năng Authenticator chưa được mở."; có mặt mà không phải 64 chữ hex ⇒ **dừng lúc khởi động** (gõ nhầm không được âm thầm tắt một tính
+  năng bảo mật). Đọc bằng `IdentityOptions.TotpKeyFrom`.
+- **Trả lời đăng nhập và xác thực phiên** nay mang `otps: [{"type":"TOTP","enable":true}]` + bốn công tắc **khi và chỉ khi** người chơi đã
+  kích hoạt — đó là thứ duy nhất giúp tab sống sót qua một lần tải lại trang ([H] `T592/LoadingScene.ts`:429-444, `T619/PopupDangNhap.ts`:610-623).
+  Trạng thái đọc ở API (`PlayerTotpStore.ReadAsync`, một lần tra khoá chính) chứ **không** nối thêm vào SQL của đường đăng nhập.
+- **Cố tình không phục vụ**: `otp.info` (`requestGetOTPInfo` không có chỗ gọi nào trong cả hai client) và `eAuthenticator.getSecretNumber`
+  / `.result` (`PopupVerifyEAuthenticator.checkStatusUI` luôn bật `layer6Digit`, mà `btnResend` nằm trong `layer2Digit` ⇒ không với tới).
+- **Chưa làm (1b-2)**: đăng nhập chưa hỏi mã. `ALLOW_LOGIN_OTHER_DEVICE` sẽ xử như "hỏi mọi lần" — dây này không lưu dấu vân thiết bị nào.
+- **Kiểm** (PG 55511): `GenBTotpTests` 4 bài trên HTTP thật (mã sinh y như app xác thực: mở bí mật server đã niêm phong bằng khoá test, nên
+  cả vòng niêm phong cũng được đi qua); `DeployConsistencyTests` 34; `LiveMigrationTests` 16; trọn `Platform.Api.Tests` 185 (gói thêm tuyến
+  API). Golden `api.hitclub.txt` +5 dòng (1 dịch vụ, 4 tuyến), `restPaths.Count` 26 → 30.
+- **Đột biến** (CLAUDE.md §4) trên chốt chặn duy nhất đáng kể: bỏ điều kiện `last_step < $step` khỏi DELETE của hủy ⇒ mã đã tiêu lúc kích
+  hoạt **hủy được** authenticator, `A_code_works_once_…` ĐỎ; khôi phục (ghi tệp mới, mtime = bây giờ) rồi dựng `--no-incremental` ⇒ 4/4 xanh.
+- **Cạm bẫy**: (a) đồng hồ — một mã chỉ khớp trong ±1 bước 30 giây, nên một bài cần ba mã liên tiếp thì phải **dời đồng hồ**, không chờ
+  thật; bài này thay **riêng** `TimeProvider` của `PlayerTotpStore` trong DI (đăng ký sau của API thì thắng) và đặt mốc = `UtcNow` chứ
+  không phải ngày cố định, vì DB tự đóng dấu `clock_timestamp()`. (b) đăng nhập bằng mật khẩu thu hồi phiên đang dùng (một login sống một
+  người, V005) ⇒ mọi lời gọi dùng phiên cũ phải nằm **trước** lần đăng nhập lại trong cùng một bài.
 
 ## 2026-12-27 — Chạy client thật ba lượt cùng lúc trên một máy, và lượt deploy 11, 12 của đợt 4 (lead)
 

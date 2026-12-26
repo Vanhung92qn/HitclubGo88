@@ -265,6 +265,8 @@ mục 2.1):
 | `user.auth_changepw_url2` | không có | `https://<host>/api/user/auth` | ảnh captcha của popup đổi mật khẩu (mục 2.8). Thiếu thì popup xin captcha ở chính trang ⇒ không bao giờ có ảnh |
 | `pay.urls.postSafeTransfer` | không có | `https://<host>/api/pay/safe-transfer` | két sắt: nạp vào két, rút khỏi két (chat 03 đợt 4; mục 2.9). Thiếu thì nút Chuyển POST vào chính trang |
 | `pay.urls.postVerifyDeviceWithdraw` | không có | `https://<host>/api/pay/verify-device-withdraw` | kiểm thiết bị trước khi rút khỏi két, chỉ gọi khi người chơi đã có số điện thoại (mục 2.9) |
+| `eAuthenticator` | không có | `{info, register, unbind, androidURL, iosURL, webURL}` → `https://<host>/api/user/totp`, `…/totp/register`, `…/totp/unbind` + ba trang tải app | tab bảo mật: mã QR, kích hoạt, hủy (chat 03 đợt 4, gói 1b; mục 2.10). Client lấy nguyên đối tượng (GCM:764 Hitclub, :772 Go88) rồi gọi từng khoá theo tên. Thiếu cả khoá: bản client đã vá bỏ qua êm (`null == eAuthenticator` ⇒ không gọi gì), chưa vá thì ném `TypeError` |
+| `otp` | không có | `{register, unbind, setting}` → `…/totp/register`, `…/totp/unbind`, `https://<host>/api/user/otp/setting` | ba nút radio + hai công tắc của tab bảo mật (mục 2.10). **Cố tình không gửi** `get-otp` (client hỏi bằng `hasOwnProperty`: đó là mã Telegram/SMS server này không gửi) và `info` (`requestGetOTPInfo` không có chỗ gọi nào trong cả hai client — công tắc đi theo trả lời đăng nhập và xác thực phiên) |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`.
@@ -523,7 +525,10 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
   xác thực (WCH:219-241). Bật nó thì lỗi xác thực chặn việc mở socket và mã 503 phải xét lại.
 - 🔴 Trả lời LỖI của `login` và `register` không bao giờ có khoá `data`: PDK coi mọi `data` là thành công (PDK:162-163) rồi đọc
   `data[0].token`.
-- Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `otps`, `deny_game_ids`, `p`.
+- Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `deny_game_ids`, `p`.
+- **Có gửi từ gói 1b** (mục 2.10), chỉ khi người chơi ĐÃ kích hoạt Authenticator: `otps: [{"type":"TOTP","enable":true}]` và bốn công tắc
+  `allow_login`, `allow_login_other_device`, `allow_withdraw`, `allow_withdraw_safe` — cùng `data[0]` của **đăng nhập và xác thực phiên**.
+  Chưa kích hoạt thì bỏ hẳn năm khoá: client xóa cờ của chính nó trước khi đọc ([H] LS:429-444, PDN:610-623), nên im lặng đọc là "chưa có".
 - `fullname` = tên hiển thị, `username` = tên đăng nhập.
 - Không kiểm `sign` / `time` (mục 2.2): muối nằm trong mã client, ai cũng đọc được. `fg` / `fg_id`: server không cần, không lưu, không log.
 - Chống CSRF (câu hỏi mở 9): mọi POST của `/api/*` bị từ chối khi `Origin` có mặt mà khác origin của cổng (so đúng từng ký tự với
@@ -678,8 +683,55 @@ Hai đường mới, cùng `pay.urls` với `postSafeLoad` ([H] `T606/GameConfig
 `{status:"OK", code:1, message:""}` = thiết bị quen, rút thẳng không cần OTP; `code:0` = phải nhập OTP. Phiên hết ⇒ 401 kèm câu chữ
 (popup toast `message`, PKS:123-125). Chừng nào sandbox chưa gửi được OTP (gói 3) thì luôn là 1.
 
-**Chưa đọc**: `otp_code` — popup chỉ điền khi `OTPInfo.allow_withdraw_safe` bật, mà chưa người chơi nào bật được trước khi tab bảo mật
-lên sóng (gói 1b).
+**Chưa đọc**: `otp_code` — popup chỉ điền khi `OTPInfo.allow_withdraw_safe` bật. Từ gói 1b người chơi bật được công tắc đó (mục 2.10);
+két sắt vẫn **chưa** đòi mã, việc đó đi cùng chốt chặn đăng nhập ở gói 1b-2.
+
+### 2.10 Tab bảo mật — Authenticator OTP (chat 03 đợt 4, gói 1b, 27/12)
+
+Bốn đường, phiên ở header `X-TOKEN`. Tab: [H] `T627/LayerUserSecurityEAuthen.ts` (LUSE) + `T628/UserSecurityOTPActive.ts` (USOA);
+[G] `T626/LayerUserSecurityEAuthen.ts` + `T627/UserSecurityOTPActive.ts` — **cùng số dòng**.
+
+| Khoá profile | Đường | Phương thức | Thân client gửi | Server đọc |
+|---|---|---|---|---|
+| `eAuthenticator.info` | `/api/user/totp` | GET | — | — |
+| `eAuthenticator.register` | `/api/user/totp/register` | POST | `{type, otp_code, fg_id}` | `type` (phải là `"TOTP"`), `otp_code` |
+| `eAuthenticator.unbind` | `/api/user/totp/unbind` | POST | `{otp_code}` | `otp_code` |
+| `otp.setting` | `/api/user/otp/setting` | POST | `{login_action, otp_type, otp_code, withdraw_actions, fg_id, browser}` | `login_action`, `otp_code`, `withdraw_actions` |
+
+**Mã QR** (LUSE:141-160): trả `{status:"OK", code:200, message:"", data:["data:image/png;base64,…"]}` — MỘT chuỗi, client đưa thẳng cho
+`new Image()` (`i.src = data[0].replace("\n","")`); CSP của cổng có `img-src 'self' data:` nên trình duyệt vẽ được. Client đọc `data[0]`
+**không chắn** khi `code == 200` ⇒ trả lời 200 luôn phải có `data`. Mỗi lần mở tab là một bí mật MỚI đè lên bí mật đang chờ; đã kích hoạt
+rồi thì **không** vẽ đè (phải hủy trước) ⇒ `{code:400, message:"Bạn đã kích hoạt Authenticator OTP."}`.
+
+**Kích hoạt** (LUSE:92-128): mã 200 ⇒ client đặt `OTPInfo = data[0]`, lật tab sang trạng thái đã bật, gọi lại xác thực phiên. `message`
+**luôn** được toast (LUSE:117) ⇒ mọi trả lời, kể cả thành công, phải có câu chữ. Kích hoạt xong **mọi công tắc đều tắt**; tab hiện ra để
+người chơi tự bật.
+
+**Hủy** (LUSE:60-79): mã 200 ⇒ lật về trạng thái chưa bật và xin mã QR mới. `data` rỗng: không công tắc nào còn đứng.
+
+**Ba nút radio + hai công tắc** (USOA:141-171 `generateData`): `login_action` ∈ `"ALLOW_LOGIN"` (mọi lần đăng nhập) ·
+`"ALLOW_LOGIN_OTHER_DEVICE"` (thiết bị lạ) · `"DISABLE_LOGIN_OTP"` (không hỏi lúc đăng nhập); `withdraw_actions` =
+`[{type:99,is_enable},{type:101,is_enable}]` — 99 rút ví, 101 rút két. Client xét `status == "OK"` rồi đọc `data[0]` (USOA:84-89) ⇒
+thành công trả `{status:"OK", code:200, message:"Đã lưu thiết lập bảo mật.", data:[{allow_login, allow_login_other_device,
+allow_withdraw, allow_withdraw_safe}]}`. Một `login_action` lạ ⇒ 400 "Chức năng này chưa được hỗ trợ.", không ghi gì.
+
+**Lưu** (V821 `identity.player_totp`, một hàng một người):
+- Bí mật **niêm phong AES-256-GCM** dưới `IDENTITY_TOTP_KEY` (`TotpSecretProtector`, cùng lớp với authenticator của trang admin) — khoá ở
+  môi trường tiến trình, **không bao giờ** trong database: ai đọc được bảng này cũng không suy ra mã của ai.
+- `confirmed_at` phân biệt bí mật đang chờ với authenticator đã kích hoạt; `login_action` 0/1/2 là ba nút radio.
+- 🔴 **Mỗi mã tiêu đúng một lần**: bước (step, RFC 6238 §5.2) mà mã khớp được ghi bằng **chính câu lệnh làm việc đó**, với điều kiện
+  `last_step IS NULL OR last_step < $step` (CLAUDE.md §3 luật 18) ⇒ mã bị nhìn trộm chết ngay khi người chơi dùng nó, và hai lời gọi mang
+  một mã thì đúng một lời gọi đi qua. Cửa sổ lệch đồng hồ ±1 bước, như trang admin.
+- Thuật toán đúng mặc định của mọi app xác thực: HMAC-SHA1, 6 số, 30 giây (`Totp`, dùng chung với trang admin).
+
+🔴 **`IDENTITY_TOTP_KEY` là khoá TUỲ CHỌN** (khác `ADMIN_TOTP_KEY`): thiếu khoá thì cổng khởi động bình thường, mọi thứ khác chạy như cũ,
+và bốn đường trên trả `{code:400, message:"Tính năng Authenticator chưa được mở."}` — không bí mật nào được tạo, nên không ai bị kẹt với
+một QR mà không mã nào xác nhận được. Khoá có mặt nhưng sai định dạng (không phải 64 chữ hex) thì cổng **dừng** lúc khởi động: gõ nhầm
+không được phép âm thầm tắt một tính năng bảo mật.
+
+**Chưa làm (gói 1b-2)**: đăng nhập **chưa** hỏi mã, dù `login_action` đã lưu. Khi làm, `ALLOW_LOGIN_OTHER_DEVICE` sẽ xử như "hỏi mọi lần"
+(fail-closed): dây này không lưu dấu vân thiết bị nào (mục 2.7), nên "thiết bị đã thấy" là điều server không biết được; một công tắc bảo
+mật không giữ được lời hứa thì giữ theo lối chặt.
 
 ## 3. Socket card
 

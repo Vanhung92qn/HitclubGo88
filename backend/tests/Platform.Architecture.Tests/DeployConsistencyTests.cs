@@ -429,6 +429,21 @@ public sealed partial class DeployConsistencyTests
         // The runtime role reads identity.telegram_bot.token_sealed, and the game hosts run as that role too: the key is what keeps the
         // players' bot token from them (docs/THIET-KE-XAC-MINH-SDT.md §6.1). It goes to the admin (seals), the api and the worker (open)
         // — never in the shared x-app anchor, never in a gamehost — and unset it is "" (the feature closed), not a refused start.
+        Assert.Equal(["admin", "api", "worker"], HoldersOf("Telegram__BotKey", "TELEGRAM_BOT_KEY"));
+        Assert.Contains("# TELEGRAM_BOT_KEY=", ReadLines("deploy/.env.example"));
+    }
+
+    [Fact]
+    public void Only_the_api_gets_the_key_of_the_players_authenticators()
+    {
+        // As the bot's: the game hosts and the worker run as the role that reads identity.player_totp (V821), and no key of theirs opens it.
+        Assert.Equal(["api"], HoldersOf("Identity__TotpKey", "IDENTITY_TOTP_KEY"));
+        Assert.Contains("# IDENTITY_TOTP_KEY=", ReadLines("deploy/.env.example"));
+    }
+
+    /// <summary>The services of deploy/compose.yml a key goes to, each as <c>{setting}: "${VARIABLE:-}"</c>: optional, "" when unset.</summary>
+    private static List<string> HoldersOf(string setting, string variable)
+    {
         var lines = File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.yml"));
         var holders = new List<string>();
         string? top = null;
@@ -447,15 +462,14 @@ public sealed partial class DeployConsistencyTests
             }
 
             if (!line.TrimStart().StartsWith('#')
-                && (line.Contains("Telegram__BotKey", StringComparison.Ordinal) || line.Contains("TELEGRAM_BOT_KEY", StringComparison.Ordinal)))
+                && (line.Contains(setting, StringComparison.Ordinal) || line.Contains(variable, StringComparison.Ordinal)))
             {
-                Assert.Equal("Telegram__BotKey: \"${TELEGRAM_BOT_KEY:-}\"", line.Trim());
+                Assert.Equal($"{setting}: \"${{{variable}:-}}\"", line.Trim());
                 holders.Add(service ?? top ?? "?");
             }
         }
 
-        Assert.Equal(["admin", "api", "worker"], holders.Order(StringComparer.Ordinal));
-        Assert.Contains("# TELEGRAM_BOT_KEY=", ReadLines("deploy/.env.example"));
+        return [.. holders.Order(StringComparer.Ordinal)];
     }
 
     [Fact]
