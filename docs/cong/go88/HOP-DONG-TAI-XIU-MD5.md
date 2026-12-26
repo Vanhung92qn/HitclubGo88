@@ -586,7 +586,7 @@ Không khác ở dây MD5. `diff` ngày 2026-12-14:
        quỹ" và "phiên lỗi hoàn toàn bộ tiền cược". Dòng "hạn mức nhận cược theo quỹ" đã bỏ 17/12: chủ bỏ quỹ nhà cái của MD5 (phiếu B),
        lead giao phiếu A F5 sửa và vẽ lại hai ảnh luật (ảnh kiểm tra không đổi byte nào). Q4 giữ tiêu đề "HƯỚNG DẪN" của prefab, nhãn mục kiểu `luatCHoiTaiXiu.png`.
    - Vẽ: `tools/faq-images/render.mjs` (Chrome của máy qua Playwright của e2e).
-     - Font Be Vietnam Pro Regular + Bold (SIL OFL 1.1) commit cùng `OFL.txt` (Q3).
+     - Font Source Sans 3 (SIL OFL 1.1) commit cùng `OFL.txt`; kiểu chữ, màu, tiêu đề như ảnh thật của Tài Xỉu (chủ 26/12; trước là Be Vietnam Pro, Q3).
      - Mỗi ảnh vẽ hai lần, phải trùng byte. Bộ vẽ dừng nếu chữ tràn vùng, chữ nằm dưới vùng bấm hay dưới phần popup hiện, hoặc có chữ không
        từ font kèm.
      - Khoá `txmd5.lock.json` ghi sha256 từng nguồn và từng ảnh; test so khoá với tệp.

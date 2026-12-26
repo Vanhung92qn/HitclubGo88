@@ -3,8 +3,8 @@
 // HOP-DONG-TAI-XIU-MD5.md §11 item 3; taixiu.json: Tai Xiu 100, HOP-DONG-TAI-XIU.md §6) and template.html, in the bundled fonts alone
 // (fonts/, SIL OFL 1.1), and writes them with one lock per manifest where the api embeds them:
 //   backend/src/Platform.Api/Dialects/SimmsJson/Faq/<name>.png and <manifest>.lock.json (the sha256 of every source and every image).
-// Platform.GameHost.Tests pins each manifest's numbers to the code (TaiXiuMd5RulesImageTests, TaiXiuRulesImageTests) and every lock to
-// the files (FaqImagesTests): a number or a line changed without running this again fails them.
+// Platform.GameHost.Tests pins Tai Xiu MD5's numbers to the code (TaiXiuMd5RulesImageTests), Tai Xiu 100's text to the operator's own
+// popup (TaiXiuRulesImageTests) and every lock to the files (FaqImagesTests): a number or a line changed without running this again fails them.
 // Chromium is the e2e harness's Playwright (e2e/package.json): no package of its own. The browser is the machine's Chrome, as the e2e
 // flows run it (FAQ_CHROME, else E2E_CHROME, else Chrome's usual path on Windows). Each image is drawn twice and must come out the same,
 // byte for byte; a line that leaves its zone, text under the drawn button, a zone below the part a popup shows, or a glyph from any font
@@ -22,8 +22,12 @@ const out = path.join(repo, 'backend', 'src', 'Platform.Api', 'Dialects', 'Simms
 const { chromium } = createRequire(path.join(repo, 'e2e', 'package.json'))('playwright');
 
 // What every image is drawn from, its manifest besides.
-const SHARED = ['template.html', 'render.mjs', 'fonts/BeVietnamPro-Regular.ttf', 'fonts/BeVietnamPro-Bold.ttf', 'fonts/OFL.txt'];
-const FONT_FAMILY = 'Be Vietnam Pro';
+const SHARED = [
+  'template.html', 'render.mjs', 'fonts/SourceSans3-Regular.ttf', 'fonts/SourceSans3-Semibold.ttf', 'fonts/SourceSans3-Bold.ttf', 'fonts/OFL.txt',
+  'dice/dice-1.png', 'dice/dice-6.png',
+];
+// Source Sans 3: the open font nearest the Myriad the client's own popups are set in; its Semibold file names a family of its own.
+const FONT_FAMILIES = ['Source Sans 3', 'Source Sans 3 Semibold'];
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const relative = (file) => path.relative(repo, file).split(path.sep).join('/');
 
@@ -32,6 +36,8 @@ const manifests = fs.readdirSync(here).filter((f) => f.endsWith('.json')).sort()
   .map((file) => ({ file, base: file.slice(0, -'.json'.length), ...JSON.parse(fs.readFileSync(path.join(here, file), 'utf8')) }));
 const template = fs.readFileSync(path.join(here, 'template.html'), 'utf8');
 const fontUrl = (file) => `data:font/ttf;base64,${fs.readFileSync(path.join(here, 'fonts', file)).toString('base64')}`;
+// The client's own dice (Spines/DiceRoll, frames 26 and 31, cropped to what is drawn): the faces a line may show.
+const diceUrl = Object.fromEntries([1, 6].map((face) => [face, `data:image/png;base64,${fs.readFileSync(path.join(here, 'dice', `dice-${face}.png`)).toString('base64')}`]));
 
 // "1.000.000.000": the client's own grouping (vi-VN), done here rather than by Intl, whose output follows the machine's ICU.
 const grouped = (value) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -53,16 +59,31 @@ function fill(manifest, text) {
   return filled;
 }
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// **bold**, after escaping, and a new line: the two marks a line may carry.
-const markup = (manifest, text) => escape(fill(manifest, text)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+// **a key word** (gold), __a name__ (white, bold), after escaping, and a new line: the marks a line may carry.
+const markup = (manifest, text) => escape(fill(manifest, text))
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+
+// A line by its kind: "lead" (orange, no dot), "centre" (no dot), "fraction" (what is over the bar, a new line, what is under it), or a
+// dotted line — with three dice of one face before its text when it names one ("dice").
+function drawLine(manifest, line) {
+  if (line.kind === 'fraction') {
+    const [over, under] = line.text.split('\n').map((part) => markup(manifest, part));
+    return `<div class="line fraction"><span>${over}</span><span>${under}</span></div>`;
+  }
+  if (line.kind && !['lead', 'centre'].includes(line.kind)) throw new Error(`no line of kind "${line.kind}"`);
+  if (line.dice && !diceUrl[line.dice]) throw new Error(`no dice of face ${line.dice}`);
+  const dice = line.dice ? `<span class="dice">${`<img src="${diceUrl[line.dice]}" alt="">`.repeat(3)}</span>` : '';
+  return `<div class="line ${line.kind ?? 'dot'}${dice ? ' rolled' : ''}">${dice}<span>${markup(manifest, line.text)}</span></div>`;
+}
 
 function body(manifest, image) {
   const zones = image.zones.map((zone) => {
     const sections = zone.sections.map((id) => {
       const section = manifest.sections[id];
       if (!section) throw new Error(`${image.name}: no section "${id}"`);
-      const lines = section.lines.map((line) => `<div class="line">${markup(manifest, line.text)}</div>`).join('');
-      return `<div class="section ${id}"><div class="label">${escape(section.label)}</div>${lines}</div>`;
+      const lines = section.lines.map((line) => drawLine(manifest, line)).join('');
+      const label = section.label ? `<div class="label">${escape(section.label)}</div>` : '';
+      return `<div class="section ${id}">${label}${lines}</div>`;
     }).join('');
     return `<div class="zone" style="left:${zone.x}px;top:${zone.y}px;width:${zone.width}px;height:${zone.height}px">${sections}</div>`;
   }).join('\n');
@@ -74,13 +95,16 @@ function body(manifest, image) {
 
 function page(manifest, image) {
   return template
-    .replace('/*FONT_REGULAR*/', fontUrl('BeVietnamPro-Regular.ttf'))
-    .replace('/*FONT_BOLD*/', fontUrl('BeVietnamPro-Bold.ttf'))
+    .replace('/*FONT_REGULAR*/', fontUrl('SourceSans3-Regular.ttf'))
+    .replace('/*FONT_SEMIBOLD*/', fontUrl('SourceSans3-Semibold.ttf'))
+    .replace('/*FONT_BOLD*/', fontUrl('SourceSans3-Bold.ttf'))
     .replace('/*WIDTH*/', String(image.width))
     .replace('/*HEIGHT*/', String(image.height))
     .replace('/*FONT_SIZE*/', String(image.fontSize ?? 19))
     .replace('/*LINE_HEIGHT*/', String(image.lineHeight ?? 1.36))
     .replace('/*LINE_GAP*/', String(image.lineGap ?? 5))
+    .replace('/*LABEL_GAP*/', String(image.labelGap ?? 8))
+    .replace('/*SECTION_GAP*/', String(image.sectionGap ?? 14))
     .replace('/*BODY*/', body(manifest, image));
 }
 
@@ -131,7 +155,7 @@ async function check(browserPage, image) {
   }
   await cdp.detach();
   if (glyphs === 0) problems.push('no glyph was set at all');
-  if ([...families].some((f) => f !== FONT_FAMILY)) problems.push(`glyphs set in other fonts: ${[...families].join(', ')}`);
+  if ([...families].some((f) => !FONT_FAMILIES.includes(f))) problems.push(`glyphs set in other fonts: ${[...families].join(', ')}`);
   return { problems, glyphs, families: [...families] };
 }
 
@@ -139,7 +163,7 @@ async function draw(browser, manifest, image) {
   const context = await browser.newContext({ viewport: { width: image.width, height: image.height }, deviceScaleFactor: 1 });
   const browserPage = await context.newPage();
   await browserPage.setContent(page(manifest, image), { waitUntil: 'load' });
-  await browserPage.evaluate(() => document.fonts.ready);
+  await browserPage.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
   const verdict = await check(browserPage, image);
   const png = await browserPage.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: image.width, height: image.height } });
   await context.close();

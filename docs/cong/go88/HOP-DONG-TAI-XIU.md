@@ -427,26 +427,18 @@ PXH:111-125, GCM:388-389). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.R
 **Đã làm, để TẮT — ảnh luật của nút "?" (phiếu A F5, 2026-12-17).** Nút "?" của cửa sổ Tài Xỉu mở FAQ từ xa theo khoá `taixiuBalance`
 (`TXController.ts:516`, hai client). Hôm nay profile gửi `popupFAQRemoteConfig` = `{}` ⇒ không có mục ⇒ toast "Không thể kết nối đến máy
 chủ. Xin Thử lại!" (`showPopupFAQRemote`, Hitclub T642:2131-2168, Go88 T641:1983-2020).
-- Ảnh có sẵn trong client (`resources/Help/luatCHoiTaiXiu.png`) không phải luật của ta (RTP, hũ tự nổ) ⇒ ảnh riêng, vẽ như ảnh MD5
-  (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3): nội dung ở `tools/faq-images/taixiu.json`, mỗi câu một nguồn `file:dòng`; `render.mjs` vẽ
-  `taixiu-rules-landscape` 1200×520 và `taixiu-rules-portrait` 588×1120 vào `Platform.Api/Dialects/SimmsJson/Faq/`, khoá `taixiu.lock.json`.
-- Năm mục, số nào cũng là số của mã (host không cấu hình, như production):
-  - giới thiệu: 11–18 Tài, 3–10 Xỉu; 50 giây cược rồi 15 giây mở kết quả và trả;
-  - cân cửa: cửa nhiều tiền hơn được hoàn phần chênh, từ lệnh đặt sau cùng ngược lên (ví dụ Tài 300.000, Xỉu 200.000 ⇒ Tài được hoàn
-    100.000); cửa không ai đặt thì cửa kia được hoàn toàn bộ; tiền hoàn về ví lúc trả, thắng hay thua;
-  - trả thưởng: gấp đôi phần khớp trừ phí 2% phần khớp, phí làm tròn xuống (khớp 10.000 ⇒ nhận 19.800); cửa thua mất phần khớp;
-  - giới hạn: một cửa mỗi phiên, cộng dồn; tối thiểu 1.000 mỗi lần đặt; phiên lỗi hoàn toàn bộ;
-  - hũ: tăng theo tổng tiền khớp hai cửa; nổ khi phiên ra 1-1-1 và số lần cược cửa Xỉu chẵn; cũng nổ khi ra 6-6-6 và số lần cược cửa
-    Tài chẵn — hai dòng, như hai gạch đầu dòng của ảnh client (`../../THIET-KE-HU.md` §13.8, từ Phiếu B M3 17/12; ảnh không nói tới nút
-    nổ của admin; câu cũ "phiên nổ hũ cửa Tài ra 6-6-6, cửa Xỉu ra 1-1-1" đã bỏ 17/12 vì trùng và thiếu "chẵn"); tiền hũ chia cho người
-    chơi cửa thắng theo tỷ lệ tiền cược được khớp, cửa nổ vẫn được trả như thường.
-- Kiểm: `TaiXiuRulesImageTests` ghim từng số (216 bộ xúc xắc, mặc định `TaiXiuOptions`, hai ví dụ qua `RoundRules.Resolve`) và các câu
-  cân cửa; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest; `GenerationBFaqTests` kiểm cấu hình khi bật.
+- 🔴 **Chữ trong ảnh là chữ của nhà thật, không phải luật của server** (chủ chốt 2026-12-26, đưa ảnh chụp popup thật): đủ mục, đủ chữ, bố cục
+  như ảnh. Ảnh có sẵn trong client (`resources/Help/luatCHoiTaiXiu.png`) là bản cũ hơn (chia hết cho 2; ảnh chủ đưa: cho 10). Đừng "sửa cho đúng mã".
+- Vẽ như ảnh MD5 (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3): chữ ở `tools/faq-images/taixiu.json`; `render.mjs` vẽ `taixiu-rules-landscape` 1200×520
+  và `taixiu-rules-portrait` 588×1120 vào `Platform.Api/Dialects/SimmsJson/Faq/`, khoá `taixiu.lock.json`. Xúc xắc cắt từ `Spines/DiceRoll` của client.
+- Ba phần: GIỚI THIỆU (2 dòng) · CÁCH TÍNH NỔ HŨ (dòng cam, dòng 1:1:1, dòng 6:6:6, mỗi dòng có ba viên xúc xắc) · câu chia tiền hũ và phân số.
+- Chỗ chữ khác server: hũ chỉ nổ khi admin bấm (`../../THIET-KE-HU.md` §13.8), không theo "chia hết cho 10"; "RTP 99.5%" trong khi phế là 2% phần
+  khớp (`TaiXiuOptions`). Bản 17/12 nói luật của server (cân cửa, phế, giới hạn, hũ theo "chẵn") đã thay bằng bản này.
+- Kiểm: `TaiXiuRulesImageTests` ghim nguyên văn bảy dòng; `FaqImagesTests` kiểm nguồn từng câu và khoá của mọi manifest;
+  `GenerationBFaqTests` kiểm cấu hình khi bật.
 - Popup: khoá này không có `path` riêng ⇒ `PopupFAQ/PopupFAQRemote` (khung 1230×530), dọc `PopupFAQ/PopupFAQRemote_portrait`
   (614×1161), ảnh RAW căn giữa, không cuộn. Cỡ ảnh = cỡ ảnh kiểm tra MD5, đã đo hiện trọn trong đúng hai popup đó. [SUY] Ảnh TX chưa đo
   trên bản build: đo cùng lượt M6.3 của MD5, trên bản gói X.
-- Mục hũ nói luật của Phiếu B M3 (17/12): câu "Hũ chỉ nổ khi nhà cái mở hũ" đã bỏ, thay bằng câu điều kiện tự nổ và câu chia; ảnh vẽ
-  lại cùng gói với M3. `TaiXiuRulesImageTests` kiểm hai câu đó theo `TaiXiuClassicJackpotRule.GateByRule`.
 - Cấu hình: `SimmsJsonFaq.ProfileEntry`, TẮT (`SimmsJsonFaq.ReleaseLoadsRemoteImages = false`) tới khi chủ phát hành gói X có vá FAQ-1.
   Bật trước thì toast hôm nay thành TypeError và popup rỗng. Cách bật: `docs/NHAT-KY.md` 17/12, mục F5.
 

@@ -1,13 +1,16 @@
 {
   "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
-  "browser": "159.0.8154.59",
+  "browser": "159.0.8154.113",
   "sources": {
-    "tools/faq-images/taixiu.json": "4e14a52486c2262fa6ad5d62b9ed0dac34b064fbda9a8d015b7b6c29633b5d64",
-    "tools/faq-images/template.html": "7b416a95113ad71acc65cd414c59a0a372c197469f5369372a28e79219acca91",
-    "tools/faq-images/render.mjs": "54185c053498173fc847ec150e379167659a2709efa3c7ae1bbc9c66fd866f74",
-    "tools/faq-images/fonts/BeVietnamPro-Regular.ttf": "cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3",
-    "tools/faq-images/fonts/BeVietnamPro-Bold.ttf": "7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847",
-    "tools/faq-images/fonts/OFL.txt": "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85"
+    "tools/faq-images/taixiu.json": "dd027d4af1b767b098c808d81c55795849455ce52dbe2fdfcb01bf7b0d2e8998",
+    "tools/faq-images/template.html": "d87e25b62e4f52a1350e8717d89bebd5183334f953be71794097a1d7b4a8fb4a",
+    "tools/faq-images/render.mjs": "5c8626048f7de9423f29b25be3d14f7052b98ce41c8062e0a41c0a48a0705e57",
+    "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+    "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
+    "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+    "tools/faq-images/fonts/OFL.txt": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328",
+    "tools/faq-images/dice/dice-1.png": "e6865340f31c4d9439c7bf99b964bc9acd39708e08cc8cdb98fafba106df5957",
+    "tools/faq-images/dice/dice-6.png": "f65387121b144c92ecab7f06492c7288e1358385ace82bfe0281d34d7ff6a9e4"
   },
   "images": {
     "taixiu-rules-landscape": {
@@ -15,14 +18,14 @@
       "key": "taixiuBalance",
       "width": 1200,
       "height": 520,
-      "sha256": "9de2db674e76712666f48dd9d1f6384e615e4cc02906863edb5c73acbbe12469"
+      "sha256": "5fb96fb60e77af359d74b1c28120a75c785dea415010ee35f745cfe7094d6c07"
     },
     "taixiu-rules-portrait": {
       "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/taixiu-rules-portrait.png",
       "key": "taixiuBalance",
       "width": 588,
       "height": 1120,
-      "sha256": "521d17fe66e346b8e8171f2fc0750d36cc785a2a15c59dfec51221b1bdfd43e4"
+      "sha256": "08ac4d257bc4380cbf3f82e93d3234ecaffac60e983cd7b6d7c4f225d777f68b"
     }
   }
 }
