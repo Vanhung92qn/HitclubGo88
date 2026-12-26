@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
+
+- **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
+  quay vòng may mắn; ô BONUS của vòng quay mở mini game nhiều cấp (bi thưởng, vòng quay riêng, hũ); nút "Thử Vận May" đổi điểm lấy một mini game. Mỗi mức cược
+  một hũ. Hợp đồng dây: [`cong/go88/HOP-DONG-PLINKO.md`](cong/go88/HOP-DONG-PLINKO.md).
+- **Tệp chính**: `Games.Plinko/*` (luật thuần: `Board`, `LuckyWheel`, `MiniGame`, `Meter`, `PlinkoRules`; **mọi hằng số chỉnh game ở MỘT chỗ** — `PlinkoGame`);
+  `V890_plinko.sql` + mốc EF `20261228090000`; `Platform.Infrastructure/Games/Plinko/*` (`PlinkoSpinStore` là đường tiền, `PlinkoPoolReader`, `PlinkoMiniJson`);
+  `Reconciliation/LedgerReconciler.Plinko.cs` (6 phép); `Platform.Protocol/Plinko/*`; `Platform.GameHost/Games/Plinko/*`; `e2e/genb-plinko-flow.mjs` + pha
+  `plinko-flow` của `genb-local.mjs`.
+- **Nghiệp vụ**: một lần quay = **MỘT giao dịch sổ cái** (cược, mọi bi, vòng quay, cả hai vòng mini game, hũ) — lead chốt 27/12. `1907`/`1908` chỉ là trình bày,
+  gửi **sau COMMIT**. Tỉ lệ trả đo trên 20 triệu bi mỗi cỡ: **95,71 %** (10 bi) · **94,97 %** (30) · **95,09 %** (60), trong dải 94,5–96 % lead duyệt. Hũ: hạt
+  giống 5.000 lần mức cược, góp 1 % tiền cược, nổ trong mini game (0,2 % mỗi cấp) — trả hết pool rồi nhà cái nạp lại hạt giống **trong cùng giao dịch**.
+  "Thử Vận May": điểm lưu theo người chơi × mức cược; tiêu đúng một lần dù bấm hai lần (`UPDATE … WHERE points = <giá trị đã đọc>`, đòi 1 dòng), lượt thua không
+  đi qua sổ cái vì không chuyển đồng nào.
+- **Kiểm**: `Games.Plinko.Tests` 33/33 · `PlinkoSpinStoreTests` 11/11 trên PostgreSQL thật (gồm nổ hũ + đối soát sạch) · `PlinkoWireTests` 17/17 ·
+  `LiveMigrationTests` 16/16 (V890 chạy thật) · `*Reconcil*` 350 · `Platform.Api.Tests` 180/180 · `Platform.Architecture.Tests` 120/120 · golden composition
+  ghi lại (9 dòng Plinko ở hai tệp `gamehost.hitclub*`, danh sách đối soát của worker dời số).
+- **Ba phép đột biến**: (1) bảng trọng số bàn đinh `10 → 20` và `SecondLevelCounts 60 → 50` ⇒ test luật ĐỎ; (2) khoá chống trùng của lần quay thành duy nhất mỗi
+  lần thử ⇒ `One_order_is_one_spin_however_often_it_is_asked` ĐỎ (trùng khoá chính `plinko_spin_pkey`); (3) `Guid.NewGuid()` trở lại trong vòng thử lại ⇒ hai
+  bài `PlinkoWireTests` ĐỎ. Khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi chạy lại trên build `--no-incremental`.
+- **Một ván trên client thật** (`e2e/genb-local.mjs` pha `plinko-flow`, client Go88 build `b29a73f31`): vào từ ô sảnh `vgs_270`, "Thử Vận May" thắng mở mini game
+  **hai cấp** (40 bi rồi 60 bi, mỗi cấp một bánh xe `0,5×` và `1×`, trả 10.320) — client chạy hết, nút mở lại; rồi hai lần quay operator ra lệnh
+  (`game.plinko_force`): mười bi vào cặp `0,2×` (trả 200), và năm bi ô giữa làm đầy thanh (năm nhịp `0,2` cộng đúng 1) ⇒ `iLw` true, `mLw` `0,5×`, trả 150. Ví
+  5.000.000 → 5.010.320 → 5.009.520 → 5.008.670, mỗi mốc khớp sổ cái; hũ 500.000 → 500.010 → 500.020 (góp 1 %); đối soát sau cùng **sạch** (26 tài khoản,
+  5 giao dịch, 13 bút toán); không vi phạm CSP, không lỗi trang, mọi socket trên site. Ràng buộc `nB / 2^(cLv−1) ∈ 20…100` đúng trên ván thật: 40/1 và 60/2.
+- **Cạm bẫy** (đều thành bất biến có chốt kiểm, hợp đồng §11):
+  - hệ số `bn` không có trong `aBn` ⇒ client **bỏ bi mà không đếm** ⇒ lần quay không bao giờ kết thúc, nút khoá vĩnh viễn (`PlinkoController.ts:481-500`);
+  - `mLw` ngoài bảy ô (và ≠ 0), hay `nB / 2^(cLv−1)` ngoài `20…100` ⇒ bánh xe không có animation dừng ⇒ `rollDoneFunction` không chạy ⇒ treo
+    (`PlinkoWheel.ts:47-55, 101-142`);
+  - `sP` là **phân số của 1**, client chỉ nổ thanh khi `>= .9999999` ⇒ bi giữa cuối cùng lấy phần dư để tổng đúng 1;
+  - mọi `1907` phải đi **cùng lượt** với `1908`: client thả đúng những bi nó đang giữ và không hỏi thêm (`PlinkoMiniGameController.ts:152-161`);
+  - một lượt mini game trả 0 đồng thì **không có bút toán nào để ghi** (sổ cái đòi ≥ 2 bút toán): luật đặt sàn ở bi cuối cấp một;
+  - **lỗi tự tìm ra lúc soi lại**: vòng thử lại của lệnh tạo `Guid` mới mỗi lần ⇒ khoá chống trùng khác nhau giữa các lần thử (CLAUDE.md quy tắc 10 cấm đúng
+    điều này). Khoá chính của bảng `plinko_spin` chặn được lần trả thứ hai, nhưng người chơi bị báo "hệ thống bận" trên một lần quay đã trừ tiền. Đã sửa: mã
+    lần quay **và** mã yêu cầu lấy một lần, trước lần thử đầu tiên.
+  - `GuardAsync` nối `identity.player` mà quên đặt nó vào `FROM` ⇒ mọi lần quay ném `42P01`; chính bộ test tiền bắt được.
+
 ## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
 
 - **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.
