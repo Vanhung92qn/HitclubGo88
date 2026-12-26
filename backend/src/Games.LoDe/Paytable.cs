@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Games.LoDe;
 
 /// <summary>
@@ -9,6 +11,18 @@ public readonly record struct Price(int PayCount, long RateBp)
 {
     /// <summary>The ten-thousandths a rate is counted in.</summary>
     public const long RateScale = 10_000;
+
+    /// <summary>
+    /// A rate kept in ten-thousandths as the decimal number it is — 980000 is "98", 29000 is "2.9" —, computed in whole numbers, never through
+    /// a double (CLAUDE.md rule 8): what every page that names a rate writes (the client prints "1 ăn " + rate, LDSTModePicker.ts:124).
+    /// </summary>
+    public static string RateText(long rateBp)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(rateBp);
+        var whole = (rateBp / RateScale).ToString(CultureInfo.InvariantCulture);
+        var part = rateBp % RateScale;
+        return part == 0 ? whole : whole + "." + part.ToString("D4", CultureInfo.InvariantCulture).TrimEnd('0');
+    }
 }
 
 /// <summary>

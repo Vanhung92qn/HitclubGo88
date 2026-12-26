@@ -80,6 +80,47 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
+    /// The player's tickets of each draw of <paramref name="drawIds"/> it has any in, in the order they were placed, each with its sub-mode's
+    /// name — read in the caller's transaction: the generation-B all-games history's (ticket C, C2b-2), one line a draw that tells every ticket.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<long, IReadOnlyList<LoDeTicketLine>>> ReadDrawTicketsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] drawIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(drawIds);
+        await using var command = new NpgsqlCommand(
+            $"""
+            SELECT {LoDeDrawStore.TicketColumns}, {LoDeDrawStore.DrawColumns}, coalesce(c.name, '')
+              FROM game.lode_ticket AS t
+              JOIN game.lode_draw AS d ON d.id = t.draw_id
+              LEFT JOIN game.lode_category AS c ON c.game_id = d.game_id AND c.region = d.region AND c.id = t.category_id
+             WHERE t.draw_id = ANY($1) AND t.player_id = $2
+             ORDER BY t.draw_id, t.id
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = drawIds });
+        command.Parameters.Add(Bigint(playerId));
+        var tickets = new Dictionary<long, List<LoDeTicketLine>>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var drawAt = LoDeDrawStore.TicketColumnCount;
+            var line = new LoDeTicketLine(
+                LoDeDrawStore.ReadTicket(reader),
+                LoDeDrawStore.ReadDraw(reader, drawAt),
+                reader.GetString(drawAt + LoDeDrawStore.DrawColumnCount));
+            if (!tickets.TryGetValue(line.Ticket.DrawId, out var ofDraw))
+            {
+                tickets[line.Ticket.DrawId] = ofDraw = [];
+            }
+
+            ofDraw.Add(line);
+        }
+
+        return tickets.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<LoDeTicketLine>)pair.Value);
+    }
+
+    /// <summary>
     /// The players whose settled tickets of the game's draws of the days <paramref name="from"/> to <paramref name="to"/> won
     /// them more than they cost, best first, at most <paramref name="count"/> — each with the station it made the most at (Lô
     /// Đề's ranking names one, HOP-DONG-LO-DE.md §3.8). Test accounts and the crowd's names are left out, as every top leaves them.

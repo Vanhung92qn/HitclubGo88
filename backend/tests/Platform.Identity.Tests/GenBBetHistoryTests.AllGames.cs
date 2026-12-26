@@ -70,9 +70,10 @@ public sealed partial class GenBBetHistoryTests
         Assert.Equal(3, rows.Count);
         // Tam Hoa: gameNameConvert's "Tam Hoa" (Tam Quốc Đại Chiến), not in allowShowGameYourBet: no text.
         AssertAllGamesRow(rows[0], Number(tamHoaRound.Counter), "Tam Hoa", "vgmn_89", 5_000, -5_000, afterTamHoa, "Lose", yourBet: null);
-        // Tài Xỉu: no key in gameNameConvert, its own name; the cell breaks its text at "Tổng đặt" and "Nhận ".
+        // Tài Xỉu: no key in gameNameConvert, its own name; the cell breaks its text at "Tổng đặt" and "Nhận ". Half of the 6,000 came back
+        // unmatched, so the staked column is the 3,000 that played, which the 2,940 won is paid on (ticket 06, item 1).
         AssertAllGamesRow(
-            rows[1], Number(taiXiuRound.Sid), "Tài Xỉu", "vgmn_100", 6_000, 2_940, afterTaiXiu, "Win", "Đặt Tài(6,000), Hoàn 3,000, Kết quả : 2-5-6(Tài)");
+            rows[1], Number(taiXiuRound.Sid), "Tài Xỉu", "vgmn_100", 3_000, 2_940, afterTaiXiu, "Win", "Đặt Tài(6,000), Hoàn 3,000, Kết quả : 2-5-6(Tài)");
         AssertAllGamesRow(rows[2], Number(batMonRound.Counter), "Bát Môn", "vgmn_99", 13_000, 27_000, afterBatMon, "Win", yourBet: null);
 
         // A page of one, after one: the middle row, the same total (the client's page count).
@@ -143,7 +144,8 @@ public sealed partial class GenBBetHistoryTests
         using var page = await AllGamesAsync(client, me.Session, "/?from=0&size=5");
         var (rows, total) = AssertPage(page);
         Assert.Equal(3, total);
-        AssertAllGamesRow(rows[0], Number(alone.Sid), "Tài Xỉu", "vgmn_100", 3_000, 0, balance, "REFUND", "Đặt Tài(3,000), Hoàn 3,000, Kết quả : 2-5-6(Tài)");
+        // Wholly refunded: nothing played, so nothing staked; a voided round keeps the stake it was placed with.
+        AssertAllGamesRow(rows[0], Number(alone.Sid), "Tài Xỉu", "vgmn_100", 0, 0, balance, "REFUND", "Đặt Tài(3,000), Hoàn 3,000, Kết quả : 2-5-6(Tài)");
         AssertAllGamesRow(rows[1], Number(voided.Sid), "Tài Xỉu", "vgmn_100", 2_000, 0, balance, "Cancel", "Đặt Xỉu(2,000)");
         AssertAllGamesRow(rows[2], Number(batMonRound.Counter), "Bát Môn", "vgmn_99", 4_000, 0, balance, "Cancel", yourBet: null);
     }
@@ -158,7 +160,7 @@ public sealed partial class GenBBetHistoryTests
     public void A_rows_ticket_status_is_cancel_when_voided_refund_when_given_back_whole_else_by_its_net(HistoryEnd end, long net, string ticket)
     {
         var source = SimmsJsonRest.AllGamesSourceOf(new AllGamesLine(
-            DateTimeOffset.UnixEpoch, LedgerReferenceKind.GameRound, 1, 100, "Tài Xỉu", "1", null, 1_000, net, 1_000, "Đặt Tài(1,000)", null, end));
+            DateTimeOffset.UnixEpoch, LedgerReferenceKind.GameRound, 1, 100, "Tài Xỉu", "1", null, 1_000, net, 1_000, "Đặt Tài(1,000)", null, end, null));
         Assert.Equal((ticket, "Đặt Tài(1,000)"), (source.GameTicketStatus, source.GameYourBet));
     }
 
@@ -185,7 +187,7 @@ public sealed partial class GenBBetHistoryTests
     public void A_rows_name_id_and_text_are_its_games_as_the_client_reads_them(int game, string? line, string service, string name, string id, bool text)
     {
         var source = SimmsJsonRest.AllGamesSourceOf(new AllGamesLine(
-            DateTimeOffset.FromUnixTimeMilliseconds(1_766_000_000_000), 2, 1, (short)game, service, "123", line, 1_000, 500, 1_500, "Đặt Tài(1,000)", "Tài", HistoryEnd.Settled));
+            DateTimeOffset.FromUnixTimeMilliseconds(1_766_000_000_000), 2, 1, (short)game, service, "123", line, 1_000, 500, 1_500, "Đặt Tài(1,000)", "Tài", HistoryEnd.Settled, null));
         Assert.Equal((name, id, text ? "Đặt Tài(1,000), Kết quả : Tài" : null), (source.GameName, source.GameId, source.GameYourBet));
         Assert.Equal(("123", 1_766_000_000_000L, 1_000L, 500L, (long?)1_500, "Win"), (source.Id, source.CreatedTimeTs, source.GameStake, source.GameWinlost, source.AmountAfter, source.GameTicketStatus));
     }
@@ -194,7 +196,7 @@ public sealed partial class GenBBetHistoryTests
     public void A_table_stack_round_has_no_balance_after_and_a_round_that_netted_nothing_is_a_draw()
     {
         var stack = SimmsJsonRest.AllGamesSourceOf(new AllGamesLine(
-            DateTimeOffset.UnixEpoch, LedgerReferenceKind.TableStackRound, 9, 2005, "Liêng", "9", null, 1_000, 0, null, "Cược bàn 1,000", null, HistoryEnd.Settled));
+            DateTimeOffset.UnixEpoch, LedgerReferenceKind.TableStackRound, 9, 2005, "Liêng", "9", null, 1_000, 0, null, "Cược bàn 1,000", null, HistoryEnd.Settled, null));
         Assert.Equal((null, "Draw"), (stack.AmountAfter, stack.GameTicketStatus));
         using var written = JsonDocument.Parse(JsonSerializer.Serialize(stack));
         AssertKeys(written.RootElement, "id", "created_time_ts", "game_name", "game_id", "game_stake", "game_winlost", "game_ticket_status");

@@ -881,9 +881,12 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
     (`HistoryWords.ServiceOf`), `getNameGame` trả nguyên chữ nó không biết (GamePlayManager.ts:975-977);
   - `game_id` = mã client (GAMEID, Go88 `T642/MessageCardGameHandler.ts`:127-205): bảng `SimmsJsonRest.AllGamesGames`. Lô Đề Siêu Tốc 2303
     là `mn_1005` (V680:1, ô sảnh), **không** phải `vgld_1005` (Lô Đề 302, không phục vụ ở đời B). Bàn C5 lấy mã của lịch sử C5 của chính nó;
-  - `game_stake` = tiền rời tài khoản trong ván (tổng khoản trừ); ván bài tiền-bàn = mức cược bàn; lượt quay slot = tiền cược của chính
-    lượt đó (`game.slot_spin.total_bet`, lượt miễn phí 0 — sổ cái gộp cược và thắng của một lượt thành một bút toán ròng, nên lượt thắng
-    không có khoản trừ; lead 18/12). Lượt trả đúng bằng cược không có bút toán ⇒ không có dòng;
+  - `game_stake` = tiền rời tài khoản trong ván (tổng khoản trừ) **trừ phần quay lại trong chính ván đó mà không được chơi** (phiếu 06 mục 1,
+    27/12): phần cân cửa hoàn của Tài Xỉu (`game.round_player.refund`) và cược Aviator còn mở lúc ván bị huỷ giữa chuyến trong khi một cược
+    khác đã rút. Ví dụ: đặt Tài 6.000, cân cửa hoàn 3.000, thắng 2.940 ⇒ `game_stake` 3.000 (đúng tỉ lệ trả), không phải 6.000; ván hoàn trọn
+    (`REFUND`) ⇒ 0. Dòng **huỷ** (`Cancel`) giữ nguyên tiền đã đặt: ván bị gọi về, không có phần "không được chơi". Ván bài tiền-bàn = mức cược
+    bàn; lượt quay slot = tiền cược của chính lượt đó (`game.slot_spin.total_bet`, lượt miễn phí 0 — sổ cái gộp cược và thắng của một lượt
+    thành một bút toán ròng, nên lượt thắng không có khoản trừ; lead 18/12). Lượt trả đúng bằng cược không có bút toán ⇒ không có dòng;
   - `game_winlost` = ròng; > 0 xanh, < 0 đỏ, 0 "Hoà" (ván ròng 0 vẫn là dòng — lead, plan C Q5);
   - `amount_after` = số dư ví chính ngay sau cử động cuối của ván; **không gửi** cho ván bài tiền-bàn (2005, 2007, 6), vì ván đó không chạm
     ví chính (ô hiện "-"; lead, C2a Q-A);
@@ -892,9 +895,22 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
     `REFUND` (LSCAllItem.ts:75-77). Dòng huỷ: `game_stake` = tiền đã trừ (bàn bài giữ cược: mức cược bàn, Q8), `game_winlost` = 0, không
     kết quả (chữ `game_your_bet` của Tài Xỉu chỉ còn "Đặt …"). Aviator huỷ giữa chuyến mà có cược đã rút ⇒ theo ròng, không `Cancel` (Q3).
     Mã: `HistoryEnd` (`Settled` · `Voided` · `WhollyRefunded`) trên `AllGamesLine`, `SimmsJsonRest.TicketOf`;
-  - `game_your_bet` **chỉ** cho `vgmn_100`, `vgmn_101`, `vgmn_206`, `vgmn_110`, `vgmn_109`, `sb_volta` — các mã ô in chữ (allowShowGameYourBet,
-    `T607/RMCGameYourBetOK.ts`:4-33; nhánh mặc định `getNewValueGYB`, `T639/TableCell.ts`:18-29): lời của lịch sử hồ sơ, "Đặt …, Kết quả : …".
-    Game khác (ô đọc JSON hoặc chữ vé riêng, kể cả 2303) không gửi ⇒ ô "-" (lead, plan C Q6; chi tiết từng game là C2b).
+  - `game_your_bet` = chi tiết ván **đúng hình dạng nhánh ô của game đó** (C2b-2; bảng `AllGamesCell`, `SimmsJsonRest.AllGamesDetail.cs`).
+    Mã nào ô không đọc (không có trong allowShowGameYourBet, `T607/RMCGameYourBetOK.ts`:4-33, và không phải bàn C5) thì **không gửi** ⇒ ô "-"
+    (lead, plan C2b Q6 A: không gửi `gameyourbetokConfig` để mở thêm mã). Theo nhánh (`T625/LSCAllItem.ts`:98-203, Hitclub `T626` cùng dòng):
+
+    | Mã client | Game | `game_your_bet` |
+    |---|---|---|
+    | `vgmn_100`, `vgmn_101`, `vgmn_206`, `vgmn_110`, `vgmn_109`, `sb_volta` | 100, 2100, 206, 2305, 2306, 313 | chữ của lịch sử hồ sơ, "Đặt …, Kết quả : …" (:126-131, 161-165, 194-195) |
+    | `vgmn_202`, `vgs_204` | 2202, 2204 | `{"betlines":[…],"paylines":[…]}` — ô đếm thành "Đặt N Dòng, Trúng M Dòng." (:99-105) |
+    | `vgmn_221` | 2506 | `{"pEOd":<tỉ lệ rút cao nhất, 0 nếu không rút>,"sessionId":<gn>}`; dòng nổ hũ chỉ `{"sessionId":…}` (showDetailAviator, :248-263) |
+    | `vgcg_9`, `vgcg_14` | 2009, 2012 | `{"r":[…kết quả…],"pBS":[{"bE":<cửa>,"v":<tiền>}],"tR":<nhận về>}`; dòng nổ hũ `{"jpE":<cửa>,"jpR":<phần>,"tR":<phần>}` (`LSCAllItemXD.ts`:12-35, `LSCAllItemBC.ts`:12-35) |
+    | `vgmn_97` | 3012 | JSON riêng của Bầu Cua Bonus, đúng bản lịch sử của chính game (`T010/BauCuaBonusUtils.ts`:146-217) |
+    | `mn_1005` | 2303 | mọi vé của kỳ, nối bằng "; "; vé đầu đúng chỗ ô cắt ("… đánh <số> <tiền>, rate <tỉ lệ>"), các vé sau đã ở hình dạng sau khi cắt (:144-154) |
+    | 8 mã bàn C5 (`lctp_*`) | 320–328, 435, 321 | "Cược: <các cửa>" và, đã quyết toán, "; Kết quả: …" — kèm `current_result` (showDetailGameC5, :449-488) |
+
+  - `current_result` = kết quả thô của bàn C5 như trang lịch sử của chính bàn đó gửi (một chuỗi JSON); **không gửi** cho game khác, và không
+    gửi cho ván C5 bị huỷ (chưa có kết quả);
 - **Không có dòng**: ván đang chơi; ván đã đóng băng mà chưa huỷ xong; ván của người khác. Huỷ-hoàn được đọc ở Tài Xỉu 100, Bầu Cua,
   Xóc Đĩa, Aviator, Live, Xì Dách, bàn bài giữ cược, Bát Môn / Tam Hoa / Keno 2415, Lô Đề. Sicbo, Rồng Hổ, Baccarat, Roulette, Keno 415
   (bảng ván riêng của Sunwin) vẫn chỉ đọc ván quyết toán: không client nào của dòng này chơi chúng (Sicbo đời B là bàn C5, đi lớp Live).
@@ -904,7 +920,8 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
 - Bàn bài tiền-bàn đọc từ tài khoản tiền bàn của người chơi (loại 3), một dòng mỗi ván, ròng ở tài khoản đó; mọi game khác đọc từ ví chính.
 - Phiên lạ ⇒ `{status: "FAIL", code: 401, message}` không có `data`; `Origin` lạ ⇒ 403.
 - Mọi game của `game.game_switch` phải hoặc có chữ ở `AllGamesGames` và loại ván mà lịch sử đọc được, hoặc nằm trong danh sách game Sunwin
-  không client nào của dòng này chơi (bài `GenBAllGamesGuardTests`): thêm game mà quên chữ ⇒ bài đỏ.
+  không client nào của dòng này chơi (bài `GenBAllGamesGuardTests`): thêm game mà quên chữ ⇒ bài đỏ. Cùng bài đó chặn lệch giữa ô `Cell` của
+  một game và danh sách mã mà client đọc: gửi chi tiết cho mã ô không đọc (phí công), hay quên gửi cho mã ô có đọc ("-"), đều đỏ.
 - Kiểm sau deploy: `curl -s 'https://<cổng>/api/history/bets/?from=0&size=5'` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ## 5. Các socket khác [AGENT]

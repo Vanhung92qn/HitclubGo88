@@ -120,6 +120,13 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
             ],
             page.Lines.Select(line => (line.Kind, line.Id, line.Game, line.Service, line.Number, line.Line, line.Stake, line.Net, line.BalanceAfter, line.End)));
         Assert.All(page.Lines, line => Assert.StartsWith("Đặt ", line.Played, StringComparison.Ordinal));
+        // The draw's line carries its tickets (C2b-2): the one lô 2 số on "75", 1,000 a number at V680's 98, by its sub-mode's name.
+        var ticket = Assert.Single(Assert.IsType<LoDeTicketsDetail>(page.Lines[0].Detail).Tickets);
+        Assert.Equal(
+            (draw.Id, me.Id, (BetKind)LoTwoDigits, 1_000L, 27_000L, 980_000L, "Lô 2 Số"),
+            (ticket.Ticket.DrawId, ticket.Ticket.PlayerId, ticket.Ticket.Kind, ticket.Ticket.UnitStake, ticket.Ticket.Cost, ticket.Ticket.Price.RateBp, ticket.CategoryName));
+        Assert.Equal(["75"], ticket.Ticket.Numbers);
+        Assert.All(page.Lines.Skip(1), line => Assert.Null(line.Detail));
 
         // The other player: its one Bát Môn loss.
         var theirs = Assert.Single((await history.ReadAllGamesAsync(other.Id, from, 0, 50, Ct)).Lines);
@@ -218,7 +225,7 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         var tai = await world.PlayerAsync(Funds, Ct);
         var from = DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1);
 
-        // Alone on Tài: the whole stake comes back by balancing, a net of 0 — wholly refunded (C2b Q2).
+        // Alone on Tài: the whole stake comes back by balancing, a net of 0 — wholly refunded (C2b Q2), and nothing staked (ticket 06, item 1).
         var balanced = await world.OpenAsync(lease, Ct);
         await world.Store.PostBetBatchAsync(TaiXiuWorld.Batch(balanced.Id, TaiXiuWorld.Bet(tai, TaiXiuSide.Tai, 3_000)), Ct);
         await world.MakeDueAsync(balanced.Id, Ct);
@@ -227,7 +234,7 @@ public sealed class AllGamesHistoryTests(PostgresFixture fixture)
         Assert.Empty(await history.ReadPageAsync(tai.Id, 0, 50, Ct));
         var drawn = Assert.Single((await history.ReadAllGamesAsync(tai.Id, from, 0, 50, Ct)).Lines);
         Assert.Equal(
-            (balanced.Id, (short)100, Number(balanced.Sid), 3_000L, 0L, (long?)Funds, HistoryEnd.WhollyRefunded),
+            (balanced.Id, (short)100, Number(balanced.Sid), 0L, 0L, (long?)Funds, HistoryEnd.WhollyRefunded),
             (drawn.Id, drawn.Game, drawn.Number, drawn.Stake, drawn.Net, drawn.BalanceAfter, drawn.End));
 
         // A window that starts after it: nothing.
