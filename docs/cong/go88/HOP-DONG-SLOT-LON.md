@@ -657,6 +657,10 @@ Không có X2, không có 1306 / 1309 / 1310. Màn nổ hũ in `mX`.
 
 ## 7. Slot Ktek: điểm vào
 
+> **Đã khảo sát đủ cả nhóm 2026-12-27:** [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) — 14 slot (không phải sáu: mục này đọc trước khi tính
+> bốn bản slot v3 và 9831, 9848, 9906), 4 game bàn, ba biến thể của dây, trùng Sunwin, thứ tự dựng. Mục này giữ nguyên làm điểm vào từ
+> phía sảnh; chi tiết dây ở tệp kia.
+
 Sáu game Ktek không dùng socket nào của họ Simms (card, mini, TechPlay). Mỗi game có máy chủ riêng theo giao thức Ktek:
 - REST đăng nhập;
 - socket.io v2;
@@ -685,7 +689,8 @@ Sáu game Ktek không dùng socket nào của họ Simms (card, mini, TechPlay).
 Phía ta hôm nay:
 - Cổng phục vụ `/app-config.json` với `API_URL` `""` và `SOCKET_URL` `[]` (vá client 2, `VA-CLIENT.md` dòng 2).
 - ⇒ Cảnh Ktek sẽ POST tới đường dẫn tương đối `auth/token/login?v=4`, mà không ai phục vụ [SUY: chưa đo trên trang].
-- Nối Ktek là một máy chủ giao thức mới (socket.io v2 + XOR + REST). Nằm ngoài plan này.
+- Nối Ktek là một máy chủ giao thức mới (socket.io v2 + XOR + REST). Nằm ngoài plan này. 🔴 Câu "mỗi game có máy chủ riêng" ở đầu mục
+  **sai**: cả nhóm đi chung MỘT cửa, đúng cửa cc30 mà Xì Dách 7994 đang chạy ([`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) §2, đo 27/12).
 
 ## 8. Hitclub khác gì
 

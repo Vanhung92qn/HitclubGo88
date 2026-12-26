@@ -32,6 +32,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Tài Xỉu MD5 (101, mã chuẩn 2100) trên socket mini | [`HOP-DONG-TAI-XIU-MD5.md`](HOP-DONG-TAI-XIU-MD5.md) |
 | Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
 | Slot lớn trên socket mini: Thần Tài (204, mã chuẩn 2204) đọc đủ; Tây Du Ký (218), Bóng Đá (205, không có ô sảnh), Mèo Tài Lộc (224, lưới rơi tầng) khảo sát dây; slot Ktek (giao thức riêng) chỉ điểm vào | [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) |
+| Nhóm Ktek trên cửa cc30 — 14 slot và 4 game bàn chưa có server: dây chung, ba biến thể của dây slot, trùng Sunwin tới đâu, thứ tự dựng và mã chuẩn đề xuất | [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) |
 | Plan nối Thần Tài 2204 vào host đời B (lead cổng duyệt 15/12; bước 1 xong: 204 chơi trên máy 2204; bước 2–5 xong: 1310, 1309, REST, e2e Go88 + Hitclub; công tắc vẫn đóng) | [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md) |
 | Trên Dưới (206) trên socket mini | [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
 | Poker (6) trên socket game bài — phần riêng Poker; mục 11: mức tố không kẹp (server từ chối như Sunwin) | [`HOP-DONG-POKER.md`](HOP-DONG-POKER.md) (lead soát ĐẠT mức nháp 14/12) |
@@ -97,7 +98,7 @@ Cột **Vào được**:
 | 13 | Sicbo | SICBO=12 (:92) · vgcg_12 (:138) | không có | Không | — |
 | 14 | Chắn (PIJR:101) | CHAN_GTS=20 (:93) · vgcg_20 (:139) | không có trong GBC; ô `comingSoon` "ChanScene" (CL:817) không có `.fire` | Không | Chan (408) |
 | 15 | Xì Dách nhà cái (nhãn analytics) | BLACK_JACK=10 (:94) · ktcg_100 (:140) | không có | Không | — |
-| 16 | Xì Dách (PIJR:104) | XIDACH=7994 (:104) · ktc_7994 (:167) | ktek_rng_7994 (GBC:59-60) · R7994 | Có (ô id `xidealer`, CL:624) | XiDach `AutoDrawTo21` (2422) trên cửa cc30, dây Ktek: [`HOP-DONG-XI-DACH.md`](HOP-DONG-XI-DACH.md) (đối chiếu nhà cung cấp: [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
+| 16 | Xì Dách (PIJR:104) | XIDACH=7994 (:104) · ktc_7994 (:167) | ktek_rng_7994 (GBC:59-60) · R7994 | Có (ô id `xidealer`, CL:624) | XiDach `AutoDrawTo21` (2422) trên cửa cc30, dây Ktek: [`HOP-DONG-XI-DACH.md`](HOP-DONG-XI-DACH.md) (mẫu của cả nhóm Ktek: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) §2) |
 
 **Mini game (socket mini)**
 
