@@ -172,6 +172,72 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task The_generation_B_tap_is_written_and_its_argument_belongs_to_the_taps_that_take_one()
+    {
+        // Each refusal is ck_lobby_banner_tap of V831: dropping that CHECK turns its line RED.
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var png = BannerPictures.Png(508, 794);
+        var id = await AddAsync(backoffice, png, Png, 508, 794);
+
+        // A banner starts at tap 0 with no argument, and every tap that takes none keeps none.
+        Assert.Equal((short)0, await db.ScalarAsync<short>($"SELECT tap FROM game.lobby_banner WHERE id = {id}"));
+        Assert.True(await TapAsync(backoffice, id, tap: 5, argument: null, enabled: true, starts: null, ends: null));
+        Assert.False(await TapAsync(backoffice, 999_999, tap: 5, argument: null, enabled: true, starts: null, ends: null));
+
+        // A link (tap 1), a lobby tile (2) and a setting (17) each carry theirs, in the shapes the clients read.
+        Assert.True(await TapAsync(backoffice, id, tap: 1, argument: "https://example.com:8443/a?b=1", enabled: true, starts: null, ends: null));
+        Assert.True(await TapAsync(backoffice, id, tap: 2, argument: "gp-slot-aztec", enabled: true, starts: null, ends: null));
+        Assert.True(await TapAsync(backoffice, id, tap: 2, argument: "qs_txgo-101", enabled: true, starts: null, ends: null));
+        Assert.True(await TapAsync(backoffice, id, tap: 17, argument: "passcode", enabled: true, starts: null, ends: null));
+
+        // An argument where the tap takes none, and none where it needs one.
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 5, argument: "passcode", enabled: true, starts: null, ends: null));
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 0, argument: "https://example.com", enabled: true, starts: null, ends: null));
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 1, argument: null, enabled: true, starts: null, ends: null));
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 2, argument: null, enabled: true, starts: null, ends: null));
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 17, argument: null, enabled: true, starts: null, ends: null));
+        // The link's rule is the banner link's: http, a space, a control character, past 500.
+        foreach (var link in new[] { "http://example.com", "https://exa mple.com", "https://example.com/\u0001", "https://example.com/" + new string('a', 481) })
+        {
+            await RefusedAsync(() => TapAsync(backoffice, id, tap: 1, argument: link, enabled: true, starts: null, ends: null));
+        }
+
+        // A tile id or a setting key with a space, a slash or a dot is nothing the clients could read.
+        foreach (var argument in new[] { "vgmn 100", "vgmn/100", "vgmn.100", "_vgmn_100", "" })
+        {
+            await RefusedAsync(() => TapAsync(backoffice, id, tap: 2, argument: argument, enabled: true, starts: null, ends: null));
+        }
+
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 17, argument: "pass code", enabled: true, starts: null, ends: null));
+        // No tap past the last the clients know, and the window still holds.
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 18, argument: null, enabled: true, starts: null, ends: null));
+        var now = DateTimeOffset.UtcNow;
+        await RefusedAsync(() => TapAsync(backoffice, id, tap: 5, argument: null, enabled: true, starts: now, ends: now));
+
+        // The page's list carries the tap, and still no bytes.
+        Assert.True(await TapAsync(backoffice, id, tap: 2, argument: "vgmn_100", enabled: true, starts: null, ends: null));
+        using var list = JsonDocument.Parse(await ScalarAsync<string>(backoffice, "SELECT game.admin_lobby_banners()::text"));
+        var row = list.RootElement.EnumerateArray().Single();
+        Assert.Equal(2, row.GetProperty("tap").GetInt32());
+        Assert.Equal("vgmn_100", row.GetProperty("tapArg").GetString());
+        Assert.True(row.GetProperty("showing").GetBoolean());
+        Assert.False(row.TryGetProperty("image", out _));
+
+        // The Api reads the two columns; nothing of the runtime writes them.
+        await using (var read = db.App.CreateCommand("SELECT tap, tap_arg FROM game.lobby_banner"))
+        {
+            await using var only = await read.ExecuteReaderAsync(Ct);
+            Assert.True(await only.ReadAsync(Ct));
+            Assert.Equal((short)2, only.GetInt16(0));
+            Assert.Equal("vgmn_100", only.GetString(1));
+        }
+
+        await DeniedAsync(db.App, "UPDATE game.lobby_banner SET tap = 0");
+        await DeniedAsync(db.App, "SELECT game.admin_set_lobby_banner_tap(1, 0::smallint, NULL, false, NULL, NULL, 'x')");
+    }
+
+    [Fact]
     public async Task The_support_links_start_unset_and_change_through_the_admins_function()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -215,7 +281,8 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
         Assert.Equal(
             "admin_add_lobby_banner:news_mail_writer,admin_delete_lobby_banner:news_mail_writer,admin_lobby_banner_image:admin_board_reader,"
             + "admin_lobby_banners:admin_board_reader,admin_lobby_support:admin_board_reader,admin_move_lobby_banner:news_mail_writer,"
-            + "admin_set_lobby_banner_image:news_mail_writer,admin_set_lobby_support:news_mail_writer,admin_update_lobby_banner:news_mail_writer",
+            + "admin_set_lobby_banner_image:news_mail_writer,admin_set_lobby_banner_tap:news_mail_writer,"
+            + "admin_set_lobby_support:news_mail_writer,admin_update_lobby_banner:news_mail_writer",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
@@ -276,6 +343,16 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
 
     private static Task<bool> MoveAsync(NpgsqlDataSource backoffice, long id, bool up) =>
         ScalarAsync<bool>(backoffice, "SELECT game.admin_move_lobby_banner($1, $2, 'admin:owner')", Bigint(id), Bool(up));
+
+    private static Task<bool> TapAsync(
+        NpgsqlDataSource backoffice, long id, short tap, string? argument, bool enabled, DateTimeOffset? starts, DateTimeOffset? ends) =>
+        ScalarAsync<bool>(
+            backoffice, "SELECT game.admin_set_lobby_banner_tap($1, $2, $3, $4, $5, $6, 'admin:owner')",
+            Bigint(id), Smallint(tap),
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)argument ?? DBNull.Value },
+            Bool(enabled),
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)starts ?? DBNull.Value },
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)ends ?? DBNull.Value });
 
     private static Task<bool> UpdateAsync(
         NpgsqlDataSource backoffice, long id, short action, string? link, short? game, bool enabled, DateTimeOffset? starts, DateTimeOffset? ends) =>

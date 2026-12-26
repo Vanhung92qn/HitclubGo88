@@ -3,14 +3,25 @@ using NpgsqlTypes;
 
 namespace Platform.Infrastructure.Lobby;
 
-/// <summary>A banner the lobby shows now: on and inside its window (V530). <see cref="Hash"/> is the sha256 of its picture.</summary>
-public sealed record ShownBanner(long Id, byte[] Hash, BannerImageType Type, BannerAction Action, string? Link, int? GameId)
+/// <summary>
+/// A banner the lobby shows now: on and inside its window (V530, V831). <see cref="Hash"/> is the sha256 of its picture;
+/// <see cref="Action"/>, <see cref="Link"/> and <see cref="GameId"/> are what a tap does on Sunwin's wire, <see cref="Tap"/> and
+/// <see cref="TapArgument"/> on the generation-B clients' (<see cref="BannerTap"/>).
+/// </summary>
+public sealed record ShownBanner(
+    long Id, byte[] Hash, BannerImageType Type, BannerAction Action, string? Link, int? GameId, BannerTap Tap, string? TapArgument)
 {
     /// <summary>The file name its picture is served under (<see cref="BannerCommands.FileNameOf"/>).</summary>
     public string FileName => BannerCommands.FileNameOf(Id, Hash, Type, Action);
 
     /// <summary>What fetchBanner sends as <c>url</c> (<see cref="BannerCommands.CommandOf"/>).</summary>
     public string Command => BannerCommands.CommandOf(Action, Link, GameId);
+
+    /// <summary>What the generation-B clients read as <c>action.&lt;platform&gt;.gameid</c> (<see cref="BannerTapTargets.GameIdOf"/>).</summary>
+    public string GameIdCommand => BannerTapTargets.GameIdOf(Tap, TapArgument);
+
+    /// <summary>What they read as <c>namebanner</c> (<see cref="BannerTapTargets.NameOf"/>).</summary>
+    public string Name => BannerTapTargets.NameOf(Id);
 }
 
 /// <summary>One banner picture as stored: its bytes, kind and sha256.</summary>
@@ -42,7 +53,7 @@ public sealed class LobbyBannerStore(NpgsqlDataSource dataSource)
     // "Now" is the database's clock, as the page's "showing" says (game.admin_lobby_banners).
     private const string ShownSql =
         """
-        SELECT id, image_hash, image_type, action, link, game_id
+        SELECT id, image_hash, image_type, action, link, game_id, tap, tap_arg
           FROM game.lobby_banner
          WHERE enabled AND (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at > now())
          ORDER BY position, id
@@ -62,7 +73,9 @@ public sealed class LobbyBannerStore(NpgsqlDataSource dataSource)
                 (BannerImageType)reader.GetInt16(2),
                 (BannerAction)reader.GetInt16(3),
                 reader.IsDBNull(4) ? null : reader.GetString(4),
-                reader.IsDBNull(5) ? null : reader.GetInt16(5)));
+                reader.IsDBNull(5) ? null : reader.GetInt16(5),
+                (BannerTap)reader.GetInt16(6),
+                reader.IsDBNull(7) ? null : reader.GetString(7)));
         }
 
         return shown;

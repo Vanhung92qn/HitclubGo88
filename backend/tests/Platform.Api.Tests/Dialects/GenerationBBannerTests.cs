@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Tests.Dialects;
 
@@ -151,6 +152,51 @@ public sealed class GenerationBBannerTests
         Assert.DoesNotContain("timeConfig", text, StringComparison.Ordinal);
         Assert.DoesNotContain("sbt_1004", text, StringComparison.Ordinal);
         Assert.DoesNotContain("://", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The tiles the admin page may send a banner to (V831, BannerTapTargets.Tiles) are tiles of BOTH clients' lobby that the lobby will
+    /// draw a banner for: not in the profile's <c>gameremove</c>, not coming soon (<c>gameStatusConfig.lsCommingSoon</c> or the tile's own
+    /// <c>comingSoon</c>) — for any of those three the client hides the banner, picture and all (BannerController.ts:136-140 shouldHideBanner,
+    /// which reads the resolved gameid). One tile fewer in the capture, or one more taken out of it, turns this RED.
+    /// </summary>
+    [Fact]
+    public async Task Every_tile_a_banner_may_open_is_one_both_lobbies_draw_a_banner_for()
+    {
+        var offered = BannerTapTargets.Tiles;
+        var seen = new List<int>();
+        foreach (var (portal, path) in new[] { ("go88", "/8go88"), ("hitclub", "/ahit") })
+        {
+            await using var api = ApiHost.Create(portal: portal);
+            using var http = api.CreateClient();
+            using var response = await http.GetAsync(new Uri(path, UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var profile = JsonNode.Parse(await response.Content.ReadAsByteArrayAsync(Ct))!;
+
+            var tiles = profile["configLobby"]!["lobbyInfo"]!.AsArray()
+                .ToDictionary(tile => (string)tile!["id"]!, tile => (bool?)tile!["comingSoon"] ?? false, StringComparer.Ordinal);
+            var removed = ((string)profile["gameremove"]!).Split(',').ToHashSet(StringComparer.Ordinal);
+            var soon = profile["gameStatusConfig"]!["lsCommingSoon"]!.AsObject().Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+
+            foreach (var id in offered)
+            {
+                Assert.True(tiles.ContainsKey(id), $"{path}: the lobby has no tile {id}.");
+                Assert.False(tiles[id], $"{path}: the tile {id} is coming soon, so the lobby would hide its banner.");
+                Assert.DoesNotContain(id, removed);
+                Assert.DoesNotContain(id, soon);
+            }
+
+            // Seen: a lobby of tiles was read, and the three lists that hide a banner were not empty by accident.
+            seen.Add(tiles.Count);
+            Assert.Contains("vgmn_100", tiles.Keys);
+            Assert.Contains("vgmn_111", removed);
+            Assert.Contains("vgmn_890", soon);
+            Assert.Contains(tiles, tile => tile.Value);
+        }
+
+        // Every tile of the real capture that a banner may lead to: 76 shared ids, less the ten of gameremove among them and Chắn's.
+        Assert.Equal(65, offered.Count);
+        Assert.All(seen, count => Assert.True(count >= 76, $"only {count} tiles"));
     }
 
     /// <summary>

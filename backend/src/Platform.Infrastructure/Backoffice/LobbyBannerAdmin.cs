@@ -26,20 +26,37 @@ public enum LobbyBannerOutcome
 /// <summary>A change's outcome; <see cref="Id"/> is the banner's, <see cref="Reason"/> a refusal's code.</summary>
 public sealed record LobbyBannerResult(LobbyBannerOutcome Outcome, long? Id = null, string? Reason = null);
 
-/// <summary>What a click on a banner does, its window and whether it is on — as the page sends it.</summary>
+/// <summary>What a click on a banner does on Sunwin's wire, its window and whether it is on — as that line's page sends it.</summary>
 public sealed record LobbyBannerSettings(BannerAction Action, string? Link, int? GameId, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
 
 /// <summary>
-/// The lobby's banners and customer-care links at the admin panel ("Banner &amp; CSKH", V530, V531; the owner 2026-11-27), connected as
-/// backoffice_app: each change through a SECURITY DEFINER function (news_mail_writer) with its audit row, in one transaction; the lists and
-/// the preview's picture through admin_board_reader's reads. A picture is checked with the one rule (<see cref="BannerImages.Read"/>), a link
-/// with <see cref="BannerCommands.LinkRefusal"/>, a game against <see cref="BannerCommands.LobbyGames"/>, then the tables' CHECKs have the
-/// last word. The admin host writes nothing the Api reads but these two tables.
+/// What a tap on a banner does on the generation-B wire (V831), its window and whether it is on — as this line's page ("Banner sảnh") sends
+/// it. <paramref name="Argument"/> is the tap's one argument, or null for a tap that takes none (<see cref="BannerTapTargets.Refusal"/>).
+/// </summary>
+public sealed record LobbyBannerTapSettings(BannerTap Tap, string? Argument, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
+
+/// <summary>
+/// The lobby's banners and customer-care links at the admin panel (V530, V531; the owner 2026-11-27), connected as backoffice_app: each
+/// change through a SECURITY DEFINER function (news_mail_writer) with its audit row, in one transaction; the lists and the preview's picture
+/// through admin_board_reader's reads. A picture is checked with the one rule (<see cref="BannerImages.Read"/>), a tap with
+/// <see cref="BannerTapTargets.Refusal"/>, then the tables' CHECKs have the last word. The admin host writes nothing the Api reads but these
+/// two tables.
+/// <para>
+/// This line's page ("Banner sảnh", V831) writes the generation-B tap (<see cref="SetTapAsync"/>); <see cref="UpdateAsync"/>,
+/// <see cref="BannerCommands.LobbyGames"/> and the customer-care links are Sunwin's, left in place and unread here (its links moved to the
+/// lead's "Mùa &amp; link sảnh" page for these portals).
+/// </para>
 /// </summary>
 public sealed class LobbyBannerAdmin(NpgsqlDataSource dataSource)
 {
     /// <summary>Banners at the most (game.admin_add_lobby_banner's cap).</summary>
     public const int MostBanners = 10;
+
+    /// <summary>
+    /// Banners the generation-B lobby DRAWS: its prefab holds five <c>page_N</c> nodes and the controller walks that array, dropping every
+    /// banner past it without a word (BannerController.ts:81-93 initData, both clients). The page warns past the fifth shown.
+    /// </summary>
+    public const int MostShown = 5;
 
     /// <summary>Every banner (on or off), in order, as JSON, without its picture.</summary>
     public async Task<string> ListAsync(CancellationToken cancellationToken)
@@ -160,6 +177,47 @@ public sealed class LobbyBannerAdmin(NpgsqlDataSource dataSource)
             cancellationToken);
     }
 
+    /// <summary>Sets what a tap on banner <paramref name="id"/> does on the generation-B wire, whether it is on and its window (V831).</summary>
+    public Task<LobbyBannerResult> SetTapAsync(
+        long id, LobbyBannerTapSettings settings, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (TapRefusalOf(settings) is { } reason)
+        {
+            return Task.FromResult(new LobbyBannerResult(LobbyBannerOutcome.Refused, Reason: reason));
+        }
+
+        // Npgsql writes a timestamptz only from offset 0: the page sends Vietnam time (+07:00).
+        var startsAt = settings.StartsAt?.ToUniversalTime();
+        var endsAt = settings.EndsAt?.ToUniversalTime();
+        return WriteAsync(
+            "SELECT game.admin_set_lobby_banner_tap($1, $2, $3, $4, $5, $6, $7)",
+            command =>
+            {
+                command.Parameters.Add(Bigint(id));
+                command.Parameters.Add(Smallint((short)settings.Tap));
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)settings.Argument ?? DBNull.Value });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = settings.Enabled });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)startsAt ?? DBNull.Value });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)endsAt ?? DBNull.Value });
+                command.Parameters.Add(By(actorUsername));
+            },
+            "lobby.banner.tap",
+            answer => answer is true
+                ? (id, JsonSerializer.Serialize(new
+                {
+                    tap = (short)settings.Tap,
+                    tapArg = settings.Argument,
+                    enabled = settings.Enabled,
+                    startsAt,
+                    endsAt,
+                }))
+                : (null, null),
+            actorUserId,
+            ip,
+            cancellationToken);
+    }
+
     /// <summary>Removes banner <paramref name="id"/>; its audit row keeps what it was.</summary>
     public Task<LobbyBannerResult> DeleteAsync(long id, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
         WriteAsync(
@@ -238,6 +296,22 @@ public sealed class LobbyBannerAdmin(NpgsqlDataSource dataSource)
         if (settings.Action == BannerAction.Game && (settings.GameId is not { } game || !BannerCommands.LobbyGames.Contains(game)))
         {
             return "not_a_lobby_game";
+        }
+
+        return settings.StartsAt is { } starts && settings.EndsAt is { } ends && ends <= starts ? "bad_window" : null;
+    }
+
+    /// <summary>
+    /// Why <paramref name="settings"/> cannot be a banner's on the generation-B wire, or null: a refusal of
+    /// <see cref="BannerTapTargets.Refusal"/> (<c>bad_tap</c>, <c>link_too_long</c> / <c>link_not_https</c>, <c>not_a_lobby_tile</c>,
+    /// <c>not_a_setting</c>, <c>takes_no_argument</c>), or <c>bad_window</c> (an end at or before the start).
+    /// </summary>
+    public static string? TapRefusalOf(LobbyBannerTapSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (BannerTapTargets.Refusal(settings.Tap, settings.Argument) is { } refusal)
+        {
+            return refusal;
         }
 
         return settings.StartsAt is { } starts && settings.EndsAt is { } ends && ends <= starts ? "bad_window" : null;
