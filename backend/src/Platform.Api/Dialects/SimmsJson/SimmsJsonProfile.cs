@@ -57,6 +57,11 @@ internal static class SimmsJsonProfile
                 ["logout_url"] = origin.Https(SimmsJsonRest.LogoutPath),
                 ["auth_url"] = origin.Https(SimmsJsonRest.AuthPath),
                 ["register_url"] = origin.Https(SimmsJsonRest.RegisterPath),
+                // The profile popup's one command: the avatar picker, the change of password, the rename and the number all post here
+                // ([H] T606/GameConfigManager.ts:775-779 points four of its own names at it).
+                ["update_info_url"] = origin.Https(SimmsJsonRest.UpdateInfoPath),
+                // The captcha of the change-password popup (PCP:115): the login captcha itself — one kind of image serves all three.
+                ["auth_changepw_url2"] = origin.Https(SimmsJsonRest.AuthPath),
             },
             ["server_vg"] = new JsonObject
             {

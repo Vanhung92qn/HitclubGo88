@@ -42,12 +42,50 @@ internal sealed record SessionReply(
 /// <param name="Token2">The login's socket handle: the subprotocol <c>["jwt", token2]</c>.</param>
 /// <param name="Username">The name that signs in.</param>
 /// <param name="Fullname">The display name.</param>
+/// <param name="Avatar">
+/// The frame of the avatar the player picked ("Avatar0".."Avatar59", <c>AvatarNames</c>); left out when it picked none, so the page keeps
+/// the one it remembers (T592/LoadingScene.ts:458, T619/PopupDangNhap.ts:659 both read it only when it is there).
+/// </param>
 internal sealed record SessionData(
     [property: JsonPropertyName("session_id")] string SessionId,
     [property: JsonPropertyName("token")] string Token,
     [property: JsonPropertyName("token2")] string Token2,
     [property: JsonPropertyName("username")] string Username,
-    [property: JsonPropertyName("fullname")] string Fullname);
+    [property: JsonPropertyName("fullname")] string Fullname,
+    [property: JsonPropertyName("avatar"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Avatar = null);
+
+/// <summary>
+/// The profile popup's one command, <c>user.update_info_url</c> (SimmsJsonRest.Account.cs): only what the server reads. <c>avatar</c> is a
+/// frame of the picker's atlas ([H] T626/IconAvarta.ts:23-26); <c>password</c>/<c>old_password</c> with the captcha's <c>token</c> and the
+/// typed <c>captcha</c> are a change of password (T615/PopupChangePassword.ts:156-162). The <c>fullname</c> that popup sends along is the
+/// display name it already has, and is not read; <c>otp_code</c> stands where <c>captcha</c> does for a player with an OTP app bound.
+/// </summary>
+internal sealed record AccountUpdateForm(
+    [property: JsonPropertyName("avatar")] string? Avatar,
+    [property: JsonPropertyName("password")] string? Password,
+    [property: JsonPropertyName("old_password")] string? OldPassword,
+    [property: JsonPropertyName("token")] string? Token,
+    [property: JsonPropertyName("captcha")] string? Captcha);
+
+/// <summary>A picked avatar ([H] T626/IconAvarta.ts:32-34 reads <c>data[0].avatar</c> and redraws every face of the page).</summary>
+internal sealed record AvatarReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<AvatarData> Data);
+
+/// <param name="Avatar">The frame stored, spelled back: "Avatar0".."Avatar59".</param>
+internal sealed record AvatarData([property: JsonPropertyName("avatar")] string Avatar);
+
+/// <summary>A changed password ([H] T615/PopupChangePassword.ts:180-192 reads <c>data[0].password_level</c>, unguarded).</summary>
+internal sealed record PasswordReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<PasswordData> Data);
+
+/// <param name="PasswordLevel">How strong the new password counts as: 2, since 1 is the value the popup will not close on.</param>
+internal sealed record PasswordData([property: JsonPropertyName("password_level")] int PasswordLevel);
 
 /// <summary>An ended or locked session: the empty <c>data</c> sends the client to its login screen, or signs the player out.</summary>
 internal sealed record VerifyRefusedReply(

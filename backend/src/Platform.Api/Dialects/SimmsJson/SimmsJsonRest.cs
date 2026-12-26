@@ -16,7 +16,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// The generation-B clients' REST (Hitclub, Go88; step 2.1 of docs/cong/KE-HOACH-HITCLUB-GO88.md): the profile, the image captcha, login,
 /// sign-up, the session check, logout and the safe's balance — contract: docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; and the mini games'
 /// bet history (Pha 3, SimmsJsonRest.History.cs), their jackpot history and ranking (SimmsJsonRest.Boards.cs), Tài Xỉu's ranking (SimmsJsonRest.Ranking.cs),
-/// the inbox and the quests (ticket C, SimmsJsonRest.Inbox.cs, SimmsJsonRest.Quest.cs), the VIP profile (SimmsJsonRest.Loyalty.cs). Names in the client:
+/// the inbox and the quests (ticket C, SimmsJsonRest.Inbox.cs, SimmsJsonRest.Quest.cs), the VIP profile (SimmsJsonRest.Loyalty.cs), the profile
+/// popup's own account work (chat 03 of the fourth round, SimmsJsonRest.Account.cs). Names in the client:
 /// [H] is the patched Hitclub client's <c>assets/scripts/</c> (Go88's patched client has the same code).
 /// <list type="bullet">
 /// <item>Every reply is HTTP 200 with <c>{status, code, message, …}</c>, rate limits included: the client reads a body only for HTTP
@@ -146,6 +147,8 @@ internal static partial class SimmsJsonRest
         app.MapPost(LogoutPath, (HttpContext http) => ReplyAsync(http, logger, LogoutAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(SafeLoadPath, (HttpContext http) => ReplyAsync(http, logger, SafeLoadAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(UpdateInfoPath, (HttpContext http) => ReplyAsync(http, logger, UpdateInfoAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(BetHistoryPath, (HttpContext http) => ReplyAsync(http, logger, BetHistoryAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
@@ -309,7 +312,8 @@ internal static partial class SimmsJsonRest
         }
 
         var session = verified.Value!;
-        return new SessionReply(Ok, OkCode, "", [new SessionData(session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName)]);
+        return new SessionReply(Ok, OkCode, "", [new SessionData(
+            session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName, AvatarOf(session.AvatarId))]);
     }
 
     /// <summary>[H] T589/MiniGameNode.onWSCardLogOut: POST, empty body, the session in <c>X-TOKEN</c>; the reply is not read.</summary>
@@ -352,14 +356,18 @@ internal static partial class SimmsJsonRest
     /// Null when the captcha in the body was right — it is spent then; otherwise the reply. The answer and the token are never logged.
     /// No flag, fixed answer or test path skips this: a test reads the answer from its own database.
     /// </summary>
-    private static async Task<object?> CaptchaRefusalAsync(HttpContext http, SimmsJsonForm form, CancellationToken ct)
+    private static Task<object?> CaptchaRefusalAsync(HttpContext http, SimmsJsonForm form, CancellationToken ct) =>
+        CaptchaRefusalAsync(http, form.Token, form.Captcha, ct);
+
+    /// <inheritdoc cref="CaptchaRefusalAsync(HttpContext, SimmsJsonForm, CancellationToken)"/>
+    private static async Task<object?> CaptchaRefusalAsync(HttpContext http, string? token, string? captcha, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(form.Token) || string.IsNullOrEmpty(form.Captcha))
+        if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(captcha))
         {
             return new CaptchaRequiredReply(Fail, CaptchaRequiredCode, CaptchaRequired, 1);
         }
 
-        return await http.RequestServices.GetRequiredService<ICaptchaStore>().ConsumeAsync(form.Token, form.Captcha, ct)
+        return await http.RequestServices.GetRequiredService<ICaptchaStore>().ConsumeAsync(token, captcha, ct)
             ? null
             : Error(CaptchaWrongCode, CaptchaWrong);
     }
@@ -367,8 +375,16 @@ internal static partial class SimmsJsonRest
     private static SessionReply SignedInReply(SignedIn signedIn)
     {
         var tokens = signedIn.Tokens;
-        return new SessionReply(Ok, OkCode, "", [new SessionData(tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName)]);
+        return new SessionReply(Ok, OkCode, "", [new SessionData(
+            tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName, AvatarOf(signedIn.AvatarId))]);
     }
+
+    /// <summary>
+    /// The <c>avatar</c> of a login or session-check reply: the frame the player picked, or none at all — the page then keeps the avatar it
+    /// remembers, and cmd 100 decides ([H] T070/BaseScene.ts:319-328). Written as null ⇒ the key is left out (WhenWritingNull), which the
+    /// client reads as "say nothing about it" (LoadingScene.ts:458, PopupDangNhap.ts:659).
+    /// </summary>
+    private static string? AvatarOf(short? avatarId) => avatarId is { } id ? AvatarNames.Of(id) : null;
 
     private static StatusReply Error(int code, string message) => new(Fail, code, message);
 
