@@ -42,7 +42,7 @@ Mục mới nhất ở trên cùng.
 ## 2026-12-27 — Hai lượt deploy trong đêm của đợt 4, và bỏ danh sách migration gõ tay trong bài kiểm (lead)
 
 - **Lượt 9**, `2edf1d563`, LIVE Hitclub 03:06, Go88 03:09: mùa và link của sảnh (V830), bấm banner thì đi đâu (V831, chat 01), chi tiết ván trong lịch sử mọi game (chat 06), ba dòng bảng hũ mở
-  đúng cảnh và bản khảo sát Ktek (chat 35). **Lượt 10** ngay sau đó: nhiệm vụ đếm tiền thật sự được chơi (V840, chat 06), khách ảo và chat ở Bầu Cua Bonus 3012 (V955, chat 28).
+  đúng cảnh và bản khảo sát Ktek (chat 35). **Lượt 10**, `daf1856f6`, LIVE Hitclub 03:31, Go88 03:34: nhiệm vụ đếm tiền thật sự được chơi (V840, chat 06), khách ảo và chat ở Bầu Cua Bonus 3012 (V955, chat 28).
 - **`LiveMigrationTests`**: sáu bài liệt kê tay mọi migration đứng sau một mốc (352 hằng số), nên mỗi gói có migration đều xung đột ở đó. Giờ các danh sách đọc từ thuộc tính `[Migration]` của chính
   các lớp migration; thêm migration không phải sửa tệp này nữa. Hạn chờ 30 giây nâng lên 3 phút: đó chỉ là chốt chống treo, và máy đang build cho mười bốn chat đã vượt 30 giây một lần.
 - **Cạm bẫy**: trang admin có tuyến hay dịch vụ mới thì hai tệp `Listings/Admin*.frozen.txt` của `Platform.Admin.Tests` phải đổi theo (`AdminHostListingTests`); lớp này trước đây không nằm trong lượt
