@@ -344,6 +344,7 @@ Mọi GET ở đây không mang token, trừ lịch sử.
 ### 6.1 Kết nối
 
 - URL = `urlSocketLodeSTMd5 + token` (WSM:102-108). Server xác thực `token` trong URL như mục 2.3; sai ⇒ đóng socket.
+  Phiên hết giữa chừng (đăng xuất, bị khoá) ⇒ lượt quét phiên đóng socket (`LoginSweep`, 26/12).
 - Khung là **JSON object** có ô `c`; client gọi `onReceiveLodeSTMd5(c, thân)` (WSM:88-100). Thân không parse được ⇒ bỏ qua.
 - Lúc mở, lớp nền gửi khung đăng nhập `cm_login` = **chuỗi rỗng** (WSM:83-87, 108; WHB:250-257) ⇒ server bỏ qua khung rỗng và mọi khung
   không có `c` đã biết.
@@ -415,6 +416,13 @@ mục 5) [ĐỊNH NGHĨA chuỗi]:
 - **Tiền trên từng số** (`Games.LoDe.Exposure`): nhà cái được hay mất bao nhiêu nếu hai số cuối của giải Đặc Biệt là số đó (Đề, Đầu, Đuôi), và mỗi nháy Lô phải trả bao nhiêu.
   Lấy từ cùng bảng trả thưởng với lúc trả vé. Xiên, Trượt, Ba Càng tính riêng, không nằm trong ô số.
 - **Không lộ thêm gì cho người chơi**: hai hàm đọc V850 chỉ cấp cho vai trò của trang admin.
+
+### 7.2 Ảnh luật của nút "?" (26/12)
+
+- Menu trở về của game mở `lodeST` không kèm đường nào (`T590/InGameBackPopupLode.ts:37`, cả hai cổng) ⇒ popup mặc định `PopupFAQRemote`, ảnh vẽ nguyên cỡ như
+  ảnh kiểm tra của Tài Xỉu MD5: 1200×520 ngang, 588×1120 dọc.
+- Chữ và số ở `tools/faq-images/lodest.json`; `render.mjs` vẽ, API phát ở `/faq/`. Mỗi con số ghim vào mã bằng `LoDeMd5RulesImageTests`: đổi giá trong mã mà quên vẽ lại thì test đỏ.
+- **Đang tắt** cùng công tắc `ReleaseLoadsRemoteImages` với các ảnh luật khác: chờ bản client có FAQ-1. Tới lúc đó nút vẫn báo "Không thể kết nối đến máy chủ".
 
 ## 8. Siêu Tốc: Nuôi số
 

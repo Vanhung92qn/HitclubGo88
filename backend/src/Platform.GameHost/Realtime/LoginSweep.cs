@@ -35,8 +35,8 @@ internal sealed partial class LoginSweep(
     ILogger<LoginSweep> logger,
     IEnumerable<ISweptSocketBook> books) : BackgroundService, IClusterSubscriber
 {
-    // The other books of sockets (Bắn Cá, cc30, the C5 and Volta pages, Lô Đề's chat): checked in the same rounds (§3.5 of
-    // docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md) — they heard only the bus, which may drop an event.
+    // The other books of sockets (Bắn Cá, cc30, the C5 and Volta pages, Lô Đề's chat, Lô Đề MD5's pages): checked in the same rounds
+    // (§3.5 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md) — they heard only the bus, which may drop an event.
     private readonly ISweptSocketBook[] _books = [.. books];
 
     /// <summary>login.ended events waiting for their check; past this many, one is dropped — the sweep finds its logins.</summary>

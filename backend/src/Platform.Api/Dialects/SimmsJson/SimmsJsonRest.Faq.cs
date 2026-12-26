@@ -65,6 +65,8 @@ internal static class SimmsJsonFaq
     /// <item><c>taiXiuMD5</c>: Tài Xỉu MD5's rules (TaiXiuMd5Controller.ts:550-552), in MD5's own popups, measured on 15/12.</item>
     /// <item><c>taiXiuMD5GuideCheck</c>: the button drawn in MD5's rules, the FAQ button and Thống kê phiên's help
     /// (TaiXiuMd5Controller.ts:1803-1805, TKPTXMD5.ts:400, TaiXiuMD5FAQ.ts:17).</item>
+    /// <item><c>lodeST</c>: Lô Đề Siêu Tốc MD5's "?" in the back menu (T590/InGameBackPopupLode.ts:37, both clients), in the popup the
+    /// client opens with no path of its own, as <c>taixiuBalance</c>.</item>
     /// </list>
     /// </summary>
     private static readonly (string Key, string Path, string PathPortrait, string Landscape, string Portrait)[] Entries =
@@ -72,6 +74,7 @@ internal static class SimmsJsonFaq
         ("taixiuBalance", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "taixiu-rules-landscape", "taixiu-rules-portrait"),
         ("taiXiuMD5", "PopupFAQ/PopupFAQRemoteTXMD5", "PopupFAQ/PopupFAQRemoteTXMD5_portrait", "txmd5-rules-landscape", "txmd5-rules-portrait"),
         ("taiXiuMD5GuideCheck", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "txmd5-check-landscape", "txmd5-check-portrait"),
+        ("lodeST", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", "lodest-rules-landscape", "lodest-rules-portrait"),
     ];
 
     /// <summary>Every embedded image by its served name, <c>&lt;image&gt;-&lt;sha8&gt;.png</c>.</summary>

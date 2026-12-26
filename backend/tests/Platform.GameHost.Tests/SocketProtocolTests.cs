@@ -1966,7 +1966,8 @@ public sealed partial class SocketProtocolTests
 
         Assert.Equal(WebSocketMessageType.Binary, type);
         Assert.Equal("""[2,true,1]""", WireCodec.DecodeMessagePack(bytes)!.ToJsonString());
-        Assert.Contains(host.Identity.Touched, batch => batch.Contains(3L));
+        // The use is recorded once the round has checked every login: after the ended one was told, not before.
+        await WaitUntilAsync(() => host.Identity.Touched.Any(batch => batch.Contains(3L)));
         await PingAsync(playing, 1);
     }
 

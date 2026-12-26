@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.LoDe;
@@ -18,7 +19,7 @@ namespace Platform.GameHost.Games.LoDe.Md5;
 /// </summary>
 internal sealed partial class LoDeMd5Narrator(
     LoDeMd5Store store, DatabaseWork database, LoDeMd5Options options, BusinessCalendar calendar, TimeProvider time, ILogger<LoDeMd5Narrator> logger)
-    : BackgroundService, IDrainParticipant
+    : BackgroundService, IDrainParticipant, ISweptSocketBook
 {
     /// <summary>How often the board is read: a draw's 201 and the next one's 200 reach the client within it.</summary>
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(500);
@@ -113,6 +114,22 @@ internal sealed partial class LoDeMd5Narrator(
     {
         Interlocked.Exchange(ref _draining, 1);
         await Task.WhenAll(_sockets.Keys.Select(socket => socket.CloseAsync(cancellationToken)));
+    }
+
+    /// <summary>
+    /// The logins of the sockets here, for the login sweep: each socket's login was live when it opened, and nothing told it since — a
+    /// logged-out or locked player's page went on being told every draw.
+    /// </summary>
+    public long[] LoginIds() => [.. _sockets.Keys.Select(socket => socket.Player.LoginId).Distinct()];
+
+    /// <summary>The sockets of those logins closed, whatever the reason: the client that opens another is refused its token (§6.1).</summary>
+    public void EndLogins(IReadOnlySet<long> loginIds, LoginEnd reason)
+    {
+        ArgumentNullException.ThrowIfNull(loginIds);
+        foreach (var socket in _sockets.Keys.Where(socket => loginIds.Contains(socket.Player.LoginId)))
+        {
+            socket.Close();
+        }
     }
 
     /// <summary>Each stream's draws newly settled (201, oldest first) and its draw newly opened (200), from one board to the next.</summary>

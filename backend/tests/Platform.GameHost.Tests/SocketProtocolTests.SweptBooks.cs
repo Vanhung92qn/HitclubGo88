@@ -1,8 +1,10 @@
+using System.Net.WebSockets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Live.C5;
+using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol.BanCa;
@@ -70,6 +72,32 @@ public sealed partial class SocketProtocolTests
 
         Assert.True(registry.HasTombstone(700), "the zone's login was never checked");
         Assert.Equal(BanCaWire.KickCodes.Unauthenticated, atSea.KickCode);
+    }
+
+    /// <summary>
+    /// Lô Đề Siêu Tốc MD5's page sockets (2303) are a book too: a real socket whose login ended with no event is closed by the sweep, the
+    /// other player's goes on, and is closed when its own login ends.
+    /// </summary>
+    [Fact]
+    public async Task The_sweep_closes_the_lode_md5_sockets_of_an_ended_login_alone()
+    {
+        await using var host = new FakeHost(portal: "hitclub");
+        using var ended = await host.ConnectAsync(LoDeMd5Rest.SocketPath, token: "sg_fake");
+        using var alive = await host.ConnectAsync(LoDeMd5Rest.SocketPath, token: "sg_other");
+        var sweep = host.Services.GetServices<IHostedService>().OfType<LoginSweep>().Single();
+        var narrator = host.Services.GetRequiredService<LoDeMd5Narrator>();
+        await WaitUntilAsync(() => narrator.LoginIds().Order().SequenceEqual([1L, 3L]));
+        host.Identity.Ended[1] = LoginEnd.AdminEnded;
+
+        await sweep.SweepAsync(Ct);
+
+        // No board here (no database): a socket's welcome waits out its five seconds on the host's clock before it closes.
+        Assert.Equal((WebSocketCloseStatus.NormalClosure, "bye"), await ReceiveCloseAfterAdvancingAsync(host.Clock, ended, TimeSpan.FromSeconds(30)));
+        await WaitUntilAsync(() => narrator.LoginIds().SequenceEqual([3L]));
+
+        host.Identity.Ended[3] = LoginEnd.Locked;
+        await sweep.SweepAsync(Ct);
+        Assert.Equal((WebSocketCloseStatus.NormalClosure, "bye"), await ReceiveCloseAfterAdvancingAsync(host.Clock, alive, TimeSpan.FromSeconds(30)));
     }
 
     private sealed class FaultingBook : ISweptSocketBook

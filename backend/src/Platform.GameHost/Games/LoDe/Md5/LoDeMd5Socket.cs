@@ -49,9 +49,12 @@ internal sealed partial class LoDeMd5Socket(
     /// <summary>The socket told to go: what was queued is sent first, then the close (the host drains).</summary>
     public Task CloseAsync(CancellationToken cancellationToken)
     {
-        _out.Writer.TryComplete();
+        Close();
         return Task.CompletedTask;
     }
+
+    /// <summary>The same, told by the login sweep: its login ended.</summary>
+    public void Close() => _out.Writer.TryComplete();
 
     /// <summary>Runs the socket until it closes, the client goes, or the host aborts it.</summary>
     public async Task RunAsync(CancellationToken aborted)
