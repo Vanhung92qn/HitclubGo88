@@ -4,6 +4,12 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10
 lại theo đề xuất); hợp đồng dây:
 `HOP-DONG-LO-DE.md`. Làn `game/lode`, worktree `C:\game-lode`.
 
+> 🔴 **Dây của 302 đã đổi 2026-12-27** (chat 27, gói 1). Luật nghiệp vụ (§4, §5, §7, §10, §11) vẫn đúng từng chữ; phần **dây** thì
+> không: 302 chạy dây đời B của client Hitclub/Go88 — [`cong/go88/HOP-DONG-LO-DE.md`](cong/go88/HOP-DONG-LO-DE.md) §3 là nguồn.
+> Đã **xoá** khỏi mã: WS live `/lode/live` và `LoDeLiveDrawing` (client đời B không có hộp live), `/winner-list` và Vinh danh ảo 302
+> (`LoDeClassicVirtualTop`), hai đường trực tiếp của nguồn (`ILoDeLiveFeeds`). Phần 302 của §8 (REST Sunwin), §9 (live, `/winner-list`),
+> §13 bước 5b và §19 nói về chúng là **lịch sử**. Chat trong bàn 302 (`lodeChatPlugin`) làm ở gói 3 của chat 27.
+
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản game · 3. Kiến trúc · 4. Luật thuần `Games.LoDe` · 5. Kỳ quay và lịch ·
 6. Lược đồ · 7. Đường tiền · 8. Cổng REST + WS · 9. Live, chat, xếp hạng · 10. Đối soát · 11. Can thiệp (P8) · 12. Vá client ·

@@ -522,9 +522,13 @@ GCM:258) và thư mục socket `T643` thay `T642`. Chuỗi `brand=go88` của đ
 ## 14. Việc phải làm
 
 Server (sau khi lead duyệt hợp đồng; plan Pha 2 riêng, lead duyệt trước khi viết mã):
-1. Profile: thêm `lodeConfig` (`urlLode`, `urlLodeSTMd5`, `urlSocketLodeSTMd5`) và `listCSKHLoDe` khi backend phục vụ hai game
-   (`HOP-DONG-DANG-NHAP.md` §1.5). Đường do làn Phương ngữ chọn.
-2. REST Lô Đề mục 3 trên các bảng của 302 (`game.lode_*`), xác thực `?token=`; access log không ghi chuỗi truy vấn.
+1. ~~Profile: thêm `lodeConfig` (`urlLode`, `urlLodeSTMd5`, `urlSocketLodeSTMd5`) và `listCSKHLoDe`~~ — **xong 27/12** (chat 27, gói 1):
+   `urlLode` = `https://<cổng>/lode`, `listCSKHLoDe` = `"CSKH"`; `SimmsJsonProfile.cs`.
+2. ~~REST Lô Đề mục 3 trên các bảng của 302 (`game.lode_*`), xác thực `?token=`; access log không ghi chuỗi truy vấn~~ — **xong 27/12**
+   (chat 27, gói 1): `LoDeClassicRest.cs` tám đường, cửa `@genbLoDe` của Caddy, site game không ghi access log. V851 thêm cột
+   `game.lode_station.id` (số đài: Bắc 1, Trung 2–15, Nam 16–36, theo thứ tự `ord` của V132) và đổi `code` của danh mục 302 cho khớp bộ
+   chữ client tra: Trung `loda_*` → `loxien_*` (nhóm `Lô Xiên`), Trung `3cang_*` → `xiuchu_*` (nhóm `3cang` giữ nguyên), Nam
+   `loda_*` → `da_*`. Dây cũ của Sunwin (bảng vàng ảo, socket live, `/winner-list`) đã xoá.
 3. Nuôi số Lô Đề mục 4: mỗi vé một giao dịch `Bet`, khoá chống trùng sinh từ lệnh, cửa sổ 6 ngày, lỗi từng vé đếm vào `failed`.
 4. REST Siêu Tốc mục 5 và socket mục 6 (giữ sống 15 s, 100 cho dòng 1 rồi theo 202, 201 sau COMMIT).
 5. MD5 mục 7: rút lúc mở, `origin` / `md5`, set kết quả kỳ kế. Chốt kiểm "không lộ" có đột biến (CLAUDE.md §4): đột biến gửi bảng giải

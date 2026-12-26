@@ -12,6 +12,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lô Đề truyền thống 302 lên dây đời B: REST, profile, cửa Caddy, lịch sử (chat 27, gói 1)
+
+- **Việc**: 302 có đủ luật, bảng, người lái, đối soát và trang admin từ tháng 10, nhưng dây là dây Sunwin (`Authorization`, `/lode/live`,
+  `/winner-list`) mà **không client nào ở đây gọi**. Viết lại `LoDeClassicRest` trên dây đời B (hợp đồng
+  [`docs/cong/go88/HOP-DONG-LO-DE.md`](cong/go88/HOP-DONG-LO-DE.md) §3): tám đường dưới `/lode`, xác thực `?token=` bằng **vé socket**,
+  tiền trên dây là **chuỗi nghìn xu (K)** đọc thành số thập phân đúng — lẻ xu thì từ chối, không bao giờ làm tròn (L1, L2).
+- **Hai bên profile**: `lodeConfig.urlLode` = `https://<cổng>/lode` và `listCSKHLoDe` = `"CSKH"`; cửa Caddy `@genbLoDe path /lode/*` đặt
+  **sau** `@genbLoDeMd5` (giữ nguyên số khối mà test của 2303 đếm). Site game **không ghi access log** nào — đó là thứ giữ `?token=` khỏi log.
+  Dòng 302 vào lịch sử cược chung (`vgld_1005`). Đẩy số dư sau mỗi vé là sẵn có (outbox sổ cái → `LobbyPush`), không phải viết gì.
+- **V851**: thêm `game.lode_station.id` (số đài client so bằng `===`: Bắc 1, Trung 2–15, Nam 16–36 theo thứ tự `ord` của V132, backfill
+  tường minh rồi `NOT NULL UNIQUE`), và đổi `code` danh mục 302 cho khớp bộ chữ client tra: Trung `loda_*` → `loxien_*` (nhóm hiện
+  **Lô Xiên**, tên **Xiên N** — người chơi thấy khác), Trung `3cang_*` → `xiuchu_*` (nhóm `3cang` giữ nguyên), Nam `loda_*` → `da_*`.
+  Thiếu một nhóm là client ném lỗi giữa `setDanhDeData` và đứng hình.
+- **Xoá hẳn** (không để hai dây song song): socket live `/lode/live`, `LoDeLiveDrawing`, hai đường trực tiếp của nguồn (`ILoDeLiveFeeds`),
+  `/winner-list` và Vinh danh ảo 302 + tầng họ (`LoDeVirtualTop`, `LoDeClassicVirtualTop`) — client đời B không có bảng vàng Lô Đề nào —,
+  cùng test của chúng. `/lode/ws` còn sống **tạm** cho bot chat tới gói 3.
+- **Khác hợp đồng cũ**: `amount_win` của lịch sử giờ là tiền **nhận về** (gộp), như 2303, không phải lãi ròng; trạng thái 1 khi `returned > 0`.
+  Cửa sổ bán **6 ngày theo ngày xổ** (`SellDaysAhead`), trong khi người lái vẫn mở kỳ tới today+7 cho đài tuần một lần: ngày thứ 7 có kỳ mở
+  nhưng REST từ chối "chỉ nhận vé trong 6 ngày tới".
+- **Kiểm** (PG 55513): `LoDeClassicRestTests` 9 bài mới trên HTTP thật (mỗi thân so **trọn**, không so từng ô); `*LoDe*` GameHost 73, Ledger
+  45; `BotKnobsChatTests` 8; `DeployConsistencyTests` 34; `GenBAllGamesGuardTests`; `LiveMigrationTests` 16; trọn `Platform.Api.Tests` 185. Chạy lại trọn bộ sau khi rebase lên main `daf1856f6` (3 chỗ đụng: danh sách
+  migration gõ tay đã bị main bỏ, ô lịch sử 2303 đổi hình, `ReadDrawTicketsAsync` mới) — xanh hết.
+- **Đột biến** (CLAUDE.md §4) trên chốt tiền mới duy nhất của gói: bỏ cửa "xu nguyên" của `AskedOrder.Thousands` (cho cắt phần lẻ dưới
+  xu thay vì từ chối) ⇒ lệnh `amount_one` "1.0001" **bán được** thay vì bị từ chối, `A_refused_order_…` ĐỎ; khôi phục rồi dựng lại bằng
+  `--no-incremental` ⇒ 9/9 xanh.
+- **Cạm bẫy**: (a) backfill của V851 chạy trên 36 dòng V132 đã seed nên **có** chạm dòng — không phải "xanh giả trên template rỗng";
+  (b) `all-provinces` xếp theo miền rồi `ord`, nên đài cuối danh sách là Hậu Giang chứ không phải số lớn nhất; (c) `DeployConsistencyTests`
+  của cc30 đếm **tên từng handle** trước socket, thêm một khối Caddy là phải thêm tên vào danh sách đó.
 ## 2026-12-27 — Bầu Cua Bonus 3012: bàn ảo, khách đặt cược, trả thưởng theo ô và chat (chat 28, gói 1)
 
 - **Việc**: bàn 3012 trước chỉ có người thật. Nay khách ảo ngồi cùng: `23020` và `23016` có tên họ, phỉnh của họ cộng vào `bs` của `23007`, `23006` trả tiền cho họ, và họ chat
