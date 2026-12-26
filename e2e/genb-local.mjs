@@ -27,7 +27,9 @@
 //                       histories; E2E_BIGSLOT_STEPS=3 stops after the spin), 2204's switch opened on this run's own database by the worker;
 //                       tayduky-flow is genb-tayduky-flow.mjs (Tây Du Ký 218 → 606 through the client's own scene: its room chooser, a
 //                       winning spin, a losing one, the gift round of three baskets, out through "back" and in again, the bet history),
-//                       606's switch opened on this run's own database by the worker;
+//                       606's switch opened on this run's own database by the worker; minislot-admin is minislot-admin.mjs (Tây Du Ký's
+//                       levers on the admin's Mini Slot page, driven in a browser as txmd5-admin is: its jackpots and symbols, a grid and a
+//                       pop ordered, the bots and the virtual jackpot history switched, auto thua saved), 606's switch opened the same way;
 //                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
 //                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
 //                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
@@ -141,7 +143,7 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
-  'tayduky-flow': 'genb-tayduky-flow.mjs',
+  'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
@@ -323,7 +325,7 @@ const WORKER_PORT = lanePort(lane, 3);
 // cardswire and Catte's, for their set hands).
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look'];
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -770,6 +772,7 @@ for (const phase of code === 0 ? phases : []) {
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
+      'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
