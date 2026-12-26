@@ -39,6 +39,9 @@ internal sealed partial class LoDeMd5Narrator(
 
     public bool IsDraining => Volatile.Read(ref _draining) == 1;
 
+    /// <summary>The newest board and the database's clock now: what every page has been told, or is being told; null before the first read.</summary>
+    public (LoDeMd5Board Board, DateTimeOffset Now)? Seen => Volatile.Read(ref _snapshot) is { } snapshot ? (snapshot.Board, NowOf(snapshot)) : null;
+
     /// <summary>A socket told every change of its stream from now on, until the returned handle is disposed.</summary>
     public IDisposable Join(LoDeMd5Socket socket)
     {

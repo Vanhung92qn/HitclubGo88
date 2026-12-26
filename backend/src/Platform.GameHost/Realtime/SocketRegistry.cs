@@ -129,6 +129,25 @@ internal sealed class SocketRegistry(TimeProvider time, RealtimeOptions options)
         return sessions.Length;
     }
 
+    /// <summary>
+    /// The minigame zones logged in with <paramref name="loginId"/> here are handed to the game they follow unasked
+    /// (<see cref="IMiniGameFollower"/>), each in its turn on its socket's work loop; one that logs in later is handed to it as it does. Any
+    /// thread.
+    /// </summary>
+    public void FollowMiniGame(long loginId)
+    {
+        SocketSession[] sessions;
+        lock (_lock)
+        {
+            sessions = _byLogin.TryGetValue(loginId, out var list) ? [.. list.Distinct()] : [];
+        }
+
+        foreach (var session in sessions)
+        {
+            session.FollowMiniGame(loginId);
+        }
+    }
+
     /// <summary>Whether a login has a tombstone here (its end was learnt, its lifetime not over): the tests' view of an end.</summary>
     internal bool HasTombstone(long loginId)
     {

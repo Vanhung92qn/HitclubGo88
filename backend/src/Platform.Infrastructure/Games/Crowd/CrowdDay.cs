@@ -74,6 +74,8 @@ public static class CrowdDay
         601 => 100,
         // Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 (V810): standing guests, as the C5 pages'.
         2305 or 2306 => 100,
+        // Siêu Tốc MD5 2303's chat (V845; the lead's ticket of 2026-12-27): standing guests, who only talk.
+        2303 => 100,
         _ => 0,
     };
 
