@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Client gói X lên Hitclub, deploy lượt 6 và 7 của đợt 4 (lead)
+
+- **Client Hitclub** `9e1b976fa12a99d5` LIVE 17:07 (commit client `5ae4efb7b`, 12.325 tệp, chỉ gửi 21 tệp mới, 31 MB). Bản trước còn trong kho: `0f9eb475c215be20`; quay lui
+  bằng `bash tools/vps.sh portal hitclub client-rollback`. Người chơi thấy: nút luật chơi mở ảnh của mình, phòng Xóc Đĩa hết nhãn 100/1K và mượt hơn, nút DỪNG của Aviator
+  hiện tiền nhân hệ số, ẩn rồi hiện lại trang không còn chạy nhanh dần.
+- **Lượt 6** LIVE Hitclub 17:08, Go88 17:11, `a3530478f`: trang chỉnh cầu Bát Môn vẽ lại (chat 10, V987).
+- **Lượt 7, chỉ Hitclub**: gộp `client/goi-x` (chat 04): ô game của gói X, ô Cào Rùa, ảnh luật bật (`ReleaseLoadsRemoteImages`).
+- 🔴 **Từ commit này không deploy server Go88** cho tới khi Go88 chạy client gói X: bản client Go88 đang phục vụ gặp ảnh luật từ xa thì ném TypeError và popup trống. Muốn vá gấp
+  Go88 trước lúc đó thì deploy từ `e6f7c4cef`.
+
 ## 2026-12-26 — Deploy lượt 5 của đợt 4 (lead)
 
 - **LIVE** Hitclub 16:59, Go88 17:02, `5f65bcfa8`: trang chỉnh cầu Bầu Cua 2012 vẽ lại (chat 09, V982), trang chỉnh cầu Tài Xỉu MD5 "phòng giải mã" (chat 07, V971), Bát Môn 3 bi cùng cửa
