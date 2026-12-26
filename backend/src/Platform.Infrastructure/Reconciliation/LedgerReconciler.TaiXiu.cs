@@ -287,13 +287,10 @@ public sealed class TaiXiuScheduleReconciliation : IReconciliationCheckSet
 
 /// <summary>
 /// Tài Xỉu's jackpot: every real player on the popped side has its share (the pops' money is <see cref="JackpotReconciliation"/>'s), and a
-/// pop by the game's rule is what its round's result says — and, a notice, a round whose result the rule pops that has no pop.
+/// pop by the game's rule (2026-12-17 to 2026-12-26) is what its round's result says.
 /// </summary>
-public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet, IReconciliationNoticeSet
+public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet
 {
-    /// <summary>The notice of a settled round the game's rule pops with no pop of it (<see cref="CollectRuleRoundsWithoutPopAsync"/>).</summary>
-    public const string RuleRoundWithoutPop = "TaiXiuRuleRoundWithoutPop";
-
     /// <inheritdoc/>
     public string Name => "TaiXiuJackpot";
 
@@ -309,21 +306,12 @@ public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet, IReco
             (run, cancellationToken) => CollectRulePopsAsync(run.Connection, run.Transaction, run.Violations, cancellationToken)),
     ];
 
-    /// <inheritdoc/>
-    public IReadOnlyList<ReconciliationNoticeStep> Notices { get; } =
-    [
-        new CollectedNotice(
-            RuleRoundWithoutPop,
-            (run, cancellationToken) => CollectRuleRoundsWithoutPopAsync(run.Connection, run.Transaction, run.Notices, cancellationToken)),
-    ];
-
     private const short GameId = TaiXiuClassicGame.GameId;
 
     /// <summary>
     /// <see cref="ReconciliationCheck.TaiXiuRulePopMatchesItsRound"/>: every pop by the game's rule (origin 2, V772) decided within the window
     /// (<see cref="HouseFundWindowOpens"/>) — a round's bets and dice do not change once it closed, so one look is enough — is game 100's,
-    /// and its round's dice with the bets its session detail lists on each side, counted as the close counts them
-    /// (<see cref="CrowdDisplay.RowsOnEachSide"/>), pop its side by <see cref="TaiXiuClassicJackpotRule.GateByRule"/>. A round whose bets
+    /// and its round's dice with the bets its session detail lists on each side (<see cref="CrowdDisplay.RowsOnEachSide"/>), pop its side by <see cref="TaiXiuClassicJackpotRule.GateByRule"/>. A round whose bets
     /// are gone (compacted) is passed by, as the other Tài Xỉu checks pass it by. Xóc Đĩa 2009's pops by its rule (V803, the CHECK V774
     /// widened) are not read here: its own check holds them to their round's cells (<see cref="ReconciliationCheck.XocDiaSlotShowsItsPop"/>).
     /// </summary>
@@ -498,107 +486,6 @@ public sealed class TaiXiuJackpotReconciliation : IReconciliationCheckSet, IReco
         }
 
         return (bets, chunks, unread);
-    }
-
-    /// <summary>
-    /// <see cref="RuleRoundWithoutPop"/>, a notice (Phiếu B M3-a): every round of game 100 settled within the window
-    /// (<see cref="HouseFundWindowOpens"/>) whose dice, with the bets its session detail lists on each side (<see cref="CrowdDisplay.RowsOnEachSide"/>),
-    /// pop a side by <see cref="TaiXiuClassicJackpotRule.GateByRule"/> — the rule pops a triple alone — where something was matched has a
-    /// pop: the close pops it so when no ask popped it first (JackpotStore.CloseRoundWithinAsync). None is told: the close's jackpot step
-    /// was refused (its savepoint rolled back, the JackpotRefused log line), or the jackpot was off when the round closed — the pool keeps
-    /// no round's step but the last one's (game.jackpot_pool.last_round_id), so a round closed while it was off is told too once a later
-    /// round ran the step. A notice, never a violation: the round's money is whole either way. Only a round the pool's steps have reached
-    /// is read, and while it has its bets. The subject is the round; every detail starts with the label, for a log to be searched by it.
-    /// </summary>
-    /// <returns>The rounds it read: the rows of its line in the run's timing.</returns>
-    private static async Task<int> CollectRuleRoundsWithoutPopAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        ICollection<ReconciliationNotice> notices,
-        CancellationToken cancellationToken)
-    {
-        var rounds = new List<(long Id, long Sid, short[] Faces)>();
-        await using (var command = new NpgsqlCommand(
-            $"""
-            SELECT r.id, r.sid, ARRAY[r.die1, r.die2, r.die3]
-              FROM game.round AS r
-              JOIN game.jackpot_pool AS j ON j.game_id = r.game_id AND j.last_round_id >= r.id
-             WHERE r.game_id = {GameId} AND r.status = 3 AND r.settled_at >= {HouseFundWindowOpens}
-               AND r.die1 = r.die2 AND r.die2 = r.die3
-               AND NOT EXISTS (SELECT 1 FROM game.jackpot_pop AS p
-                                WHERE p.game_id = r.game_id AND p.round_id = r.id AND p.status = {(short)JackpotPopStatus.Popped})
-               AND EXISTS (SELECT 1 FROM game.bet AS kept WHERE kept.round_id = r.id)
-             ORDER BY r.id
-            """,
-            connection,
-            transaction))
-        {
-            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            {
-                rounds.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetFieldValue<short[]>(2)));
-            }
-        }
-
-        var (bets, chunks, unread) = await ReadAsShownAsync(connection, transaction, [.. rounds.Select(round => round.Id)], cancellationToken)
-            .ConfigureAwait(false);
-
-        long told = 0;
-        var listed = 0;
-        foreach (var round in rounds)
-        {
-            var detail = Detail(round);
-            if (detail is null)
-            {
-                continue;
-            }
-
-            told++;
-            if (listed < MaxListedPerCheck)
-            {
-                notices.Add(new ReconciliationNotice(round.Id, $"{RuleRoundWithoutPop}: {detail}"));
-                listed++;
-            }
-        }
-
-        if (told > listed)
-        {
-            notices.Add(new ReconciliationNotice(null, string.Create(CultureInfo.InvariantCulture, $"{RuleRoundWithoutPop}: {told - listed} more rounds are not listed")));
-        }
-
-        return rounds.Count;
-
-        string? Detail((long Id, long Sid, short[] Faces) round)
-        {
-            var what = string.Create(CultureInfo.InvariantCulture, $"Tài Xỉu round {round.Id} (#{round.Sid}) settled on {string.Join('-', round.Faces)}");
-            if (unread.TryGetValue(round.Id, out var why))
-            {
-                return $"{what} cannot be counted as its session detail shows it, {why}: whether the game's rule pops it is not known, and it has no pop";
-            }
-
-            int tai;
-            int xiu;
-            try
-            {
-                (tai, xiu) = CrowdDisplay.RowsOnEachSide(round.Id, bets[round.Id], chunks[round.Id]);
-            }
-            catch (Exception unreadable) when (unreadable is CrowdDisplayException or ArgumentException)
-            {
-                return $"{what} cannot be counted as its session detail shows it ({unreadable.Message}): whether the game's rule pops it is not known, and it has no pop";
-            }
-
-            if (TaiXiuClassicJackpotRule.GateByRule(new Dice(round.Faces[0], round.Faces[1], round.Faces[2]), tai, xiu) is not { } gate)
-            {
-                return null;
-            }
-
-            var matched = bets[round.Id].Where(bet => (int)bet.Side == gate).Sum(bet => bet.Amount - bet.Refund);
-            return matched <= 0
-                ? null
-                : string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{what} with {tai} bet(s) on Tài and {xiu} on Xỉu, {matched} matched on side {gate}: the game's rule pops side {gate}, but the round has no pop — its close's jackpot step was refused (JackpotRefused), or the jackpot was off when it closed");
-        }
     }
 
     // A popped Tài Xỉu jackpot (docs/THIET-KE-HU.md §13.8) against its round's bets on the popped side, player by player, both

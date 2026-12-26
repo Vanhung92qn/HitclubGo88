@@ -9,6 +9,15 @@ Mục mới nhất ở trên cùng.
 - **Tệp chính**: `AviatorCrashAdmin.CrashNowAsync`, `CrashLevers.CrashNowRate`, `AviatorClassic.tsx`. Không migration: đi qua cần gạt V670, không đổi khoá hay chốt tiền.
 - **Cạm bẫy**: cần gạt gọi lúc ván ở mặt đất thì thành lệnh hẹn cho ván đó. Lệnh nổ ngay chỉ nhận đúng chuyến nó đã thấy; tới nhầm ván sau thì lùi về savepoint và trả `closed`.
 
+## 2026-12-26 — Hũ Tài Xỉu 100 thôi tự nổ, chỉ nổ khi admin đặt (chat 07, gói 1)
+
+- **Việc**: chủ chốt 26/12. Ván ra 1-1-1 hay 6-6-6 không còn tự nổ; hũ chỉ góp như mọi ván. Lệnh nổ của admin, cách góp, chia, trả giữ nguyên.
+- **Tệp**: `TaiXiuRoundStore.cs` (bước hũ thôi đếm số lần cược của mọi cược mỗi ván và thôi gọi `GateByRule`); `LedgerReconciler.TaiXiu.cs`.
+- **Đối soát**: `TaiXiuRulePopMatchesItsRound` giữ cho các lần nổ cũ (43 Hitclub, 53 Go88); notice `TaiXiuRuleRoundWithoutPop` bỏ, vì ván đủ mẫu mà không nổ
+  giờ là đúng. Golden của worker bớt một dòng.
+- **Còn lại cho chat 26**: `JackpotByRule`, `JackpotStore.PopByRuleAsync`, `Reasons.ForcedAtClosePoppedByRule` chưa gỡ, Hũ Phụng 2009 còn gọi tới khi chat 08 gộp.
+- **Đột biến**: cho bước hũ nổ theo luật lại ⇒ `A_round_of_the_old_rules_dice_pops_nothing` đỏ cả hai ca.
+
 ## 2026-12-26 — Chủ test xong, gửi 11 mục: tìm nguyên nhân, viết lại phiếu đợt 4 (lead)
 
 - **Việc**: chủ chơi thử hai cổng, báo 11 mục và log F12. Lead tìm nguyên nhân từng mục trong mã và trên production (chỉ đọc), viết lại bộ phiếu: 13 chat sửa lỗi / nâng cấp
