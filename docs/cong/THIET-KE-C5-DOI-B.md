@@ -930,10 +930,10 @@ trong trang họ: không làm.
 `DeployConsistencyTests.PortalDoor`. Trên client thật cục bộ (`e2e/genb-local.mjs`, ván giả, trang nguồn giả ở origin khác): NHAT-KY 26/12.
 Chính lần chạy đó bắt được tuyến vé 404 ở api đời B, thứ mà bốn bài trên đều xanh.
 
-### 2.15 Ảnh luật tám bàn C5 và Tài Xỉu Live — đã làm, còn TẮT (đợt 4 phiếu 05, 26/12)
+### 2.15 Ảnh luật tám bàn C5 và Tài Xỉu Live (đợt 4 phiếu 05, 26/12)
 
-Chữ và số ở `tools/faq-images/live.json`, mỗi dòng ghi nguồn trong mã luật; vẽ bằng `render.mjs`, khai ở `SimmsJsonRest.Faq.cs`. Client chưa hỏi tới khi
-`ReleaseLoadsRemoteImages` còn `false`, bật cùng lúc với các ảnh luật khác.
+Chữ và số ở `tools/faq-images/live.json`, mỗi dòng ghi nguồn trong mã luật; vẽ bằng `render.mjs`, khai ở `SimmsJsonRest.Faq.cs`. Bật cùng gói X
+(`SimmsJsonFaq.ReleaseLoadsRemoteImages`, 26/12), như các ảnh luật khác.
 
 | Bàn | Khoá client hỏi (`faqKey` rỗng) | Ảnh |
 |---|---|---|

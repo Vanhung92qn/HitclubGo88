@@ -263,11 +263,10 @@ mục 2.1):
 | `popupEventConfig` | không có | `{lsEvents: []}` | tab "Sự kiện" của cùng popup (phiếu C, C3a; mục 4.8): `getEventPopupConfig` chép khoá này (`T607/RMCPopupEventConfig.ts`:14-16), `TabEventController.initData` đọc `lsEvents.length` không chặn (`T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là tab ném lỗi; mảng rỗng hiện nút "không có sự kiện" |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
-  isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`, `popupFAQRemoteConfig: {}`.
-  `popupFAQRemoteConfig` vẫn rỗng sau C7b (lead cổng, 14/12): ảnh luật có sẵn bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
-  Từ TX MD5 M6 (15/12), api phục vụ ảnh luật MD5 ở `/faq/<ảnh>-<sha8>.png` (chỉ tên băm; tên lạ 404) nhưng config vẫn rỗng: hai bản client
-  đời B đang chạy không vẽ được ảnh FAQ từ xa nào. Config chỉ gửi sau khi chủ phát hành bản có vá FAQ-1 (`HOP-DONG-TAI-XIU-MD5.md` §11
-  mục 3).
+  isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`.
+  `popupFAQRemoteConfig` trỏ các nút trợ giúp vào ảnh luật của ta ở `/faq/<ảnh>-<sha8>.png` (chỉ tên băm; tên lạ 404) từ gói X 26/12
+  (`SimmsJsonFaq`). Trước đó là `{}`: bản client chưa có vá FAQ-1 không vẽ được ảnh FAQ từ xa nào (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3). Ảnh luật
+  có sẵn trong client không phục vụ: bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
   `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
   `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Go88 bỏ qua lời gọi khi URL rỗng; Hitclub vẫn gọi vào chính trang, thân

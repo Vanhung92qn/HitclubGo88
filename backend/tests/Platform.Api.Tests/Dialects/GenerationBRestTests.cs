@@ -133,9 +133,8 @@ public sealed class GenerationBRestTests
         // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
         // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each); and comingsoon, "logdevice"
         // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
-        // popupFAQRemoteConfig is SimmsJsonFaq's, below: the empty object the door sent (C7b), the FAQ's images served but not pointed at,
-        // until the owner releases the clients with FAQ-1 — before, any image their PopupFAQRemote loads ends in a TypeError and an empty
-        // popup. That it is still off: GenerationBFaqTests; what it sends once on: GenerationBFaqTests too.
+        // popupFAQRemoteConfig is SimmsJsonFaq's, below: the door sent an empty object (C7b); since the clients with FAQ-1 it points the
+        // help buttons at the FAQ's images. What it sends: GenerationBFaqTests.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
         // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
         // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).

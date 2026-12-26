@@ -422,7 +422,7 @@ mục 5) [ĐỊNH NGHĨA chuỗi]:
 - Menu trở về của game mở `lodeST` không kèm đường nào (`T590/InGameBackPopupLode.ts:37`, cả hai cổng) ⇒ popup mặc định `PopupFAQRemote`, ảnh vẽ nguyên cỡ như
   ảnh kiểm tra của Tài Xỉu MD5: 1200×520 ngang, 588×1120 dọc.
 - Chữ và số ở `tools/faq-images/lodest.json`; `render.mjs` vẽ, API phát ở `/faq/`. Mỗi con số ghim vào mã bằng `LoDeMd5RulesImageTests`: đổi giá trong mã mà quên vẽ lại thì test đỏ.
-- **Đang tắt** cùng công tắc `ReleaseLoadsRemoteImages` với các ảnh luật khác: chờ bản client có FAQ-1. Tới lúc đó nút vẫn báo "Không thể kết nối đến máy chủ".
+- Bật cùng gói X, bản client có FAQ-1 (`SimmsJsonFaq.ReleaseLoadsRemoteImages`, 26/12), như các ảnh luật khác.
 
 ## 8. Siêu Tốc: Nuôi số
 

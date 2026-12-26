@@ -16,8 +16,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>Those names only: any other path under <c>/faq/</c> is a 404, and nothing lists them. GET only.</item>
 /// <item>On this wire alone (<see cref="RestDialects"/>): Sunwin's api has no such path.</item>
 /// </list>
-/// Nothing asks for them yet: <c>popupFAQRemoteConfig</c> stays <c>{}</c> while <see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/> is
-/// false (<see cref="SimmsJsonFaq.ProfileEntry(PublicOrigin)"/>).
+/// The profile's <c>popupFAQRemoteConfig</c> points the help buttons at them (<see cref="SimmsJsonFaq.ProfileEntry(PublicOrigin)"/>).
 /// </summary>
 internal static partial class SimmsJsonRest
 {
@@ -47,12 +46,11 @@ internal static class SimmsJsonFaq
 {
     /// <summary>
     /// Whether the releases the players run load a remote FAQ image: the client patch FAQ-1, in the Client lane's package X for both
-    /// portals. True in the commit that goes out with the owner's release of that package, never before: the running releases' fetchImg
-    /// reads <c>getContent</c> off what <c>cc.loader.load</c> gives, which Cocos 2.4.15 never has (T616/PopupFAQRemote.ts:162 of both
-    /// releases, Go88 6c6370ff7 and Hitclub 7c84fc633), so an entry here would turn today's toast "Không thể kết nối đến máy chủ" into a TypeError and an empty popup (the
-    /// lead, 15/12). One switch for both portals: package X carries FAQ-1 for both. How to turn it on: docs/NHAT-KY.md, 17/12, F5.
+    /// portals, released on 26/12. A server with this true must not run in front of an older release (Go88 6c6370ff7, Hitclub 7c84fc633):
+    /// its fetchImg reads <c>getContent</c> off what <c>cc.loader.load</c> gives, which Cocos 2.4.15 never has
+    /// (T616/PopupFAQRemote.ts:162), so an entry here is a TypeError and an empty popup there. One switch for both portals.
     /// </summary>
-    internal const bool ReleaseLoadsRemoteImages = false;
+    internal const bool ReleaseLoadsRemoteImages = true;
 
     private const string ResourcePrefix = "SimmsJsonFaq.";
 
@@ -106,7 +104,7 @@ internal static class SimmsJsonFaq
     /// <summary>Every embedded image by its served name, <c>&lt;image&gt;-&lt;sha8&gt;.png</c>.</summary>
     public static FrozenDictionary<string, byte[]> Images { get; } = Load();
 
-    /// <summary>The profile's <c>popupFAQRemoteConfig</c>: <c>{}</c> until <see cref="ReleaseLoadsRemoteImages"/>.</summary>
+    /// <summary>The profile's <c>popupFAQRemoteConfig</c>, by <see cref="ReleaseLoadsRemoteImages"/>.</summary>
     public static JsonObject ProfileEntry(PublicOrigin origin) => ProfileEntry(origin, ReleaseLoadsRemoteImages);
 
     /// <summary>

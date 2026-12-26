@@ -681,7 +681,7 @@ lúc đông ~583 tr (Chẵn/Lẻ 153 tr mỗi cửa, cửa khác ~55 tr) ⇒ qu�
   `XocDiaSevenGatesBotChatterTests`, `JackpotPopAdminSwitchTests`, `JackpotEndpointContractTests`, `WorkerJackpotPopTests`,
   `DeployConsistencyTests`. Đột biến M1–M13: `../../NHAT-KY.md` 2026-12-18; bỏ điều kiện "có lệnh" ⇒ đỏ: 2026-12-26.
 
-## 20. Ảnh luật (26/12, phiếu 08 gói 3; để TẮT tới khi phát hành gói X)
+## 20. Ảnh luật (26/12, phiếu 08 gói 3; bật cùng gói X)
 
 Client hỏi khoá `xocDia` của `popupFAQRemoteConfig`, mỗi nút một **trang** (chỉ số từ 0, `PopupFAQRemote.setGameID`; Hitclub, Go88 cùng số trang):
 
