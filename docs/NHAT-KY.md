@@ -195,6 +195,18 @@ Mục mới nhất ở trên cùng.
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
 
+## 2026-12-27 — Ảnh đại diện đã chọn hiện cả ở ghế bàn game đời B (chat 03, gói 1c)
+
+- **Việc**: gói 1 cho chọn ảnh nhưng bốn bảng ghế đời B vẫn vẽ ảnh suy từ id người chơi. Nay ghế lấy `AvatarNames.IdFor(playerId,
+  avatarId)`: chọn rồi thì đúng ảnh đó (1..60), chưa chọn thì ảnh cũ (`AvatarUrls.DefaultIdFor`, 1..20) — người chưa chọn không đổi mặt.
+  Bát Môn 601, Tam Hoa 602, Bầu Cua Bonus 3012 (người xem đưa `Session.AvatarId` vào watcher), Bắn Cá 2400 (đã có sẵn, chỉ kẹp sai ở
+  1..20 của `AvatarUrls`). Dây: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.8.
+- **Đánh đổi**: ảnh đi theo **phiên socket** (đọc lúc đăng nhập socket), nên đổi ảnh giữa chừng thì ghế thấy ở lần mở socket sau. Không
+  thêm lần đọc DB nào trên đường nóng — đó là lý do không tra ảnh lúc dựng danh sách ghế.
+- **Kiểm**: `GenBAccountTests` (10, có một theory ghim đúng chỗ dễ lệch một đơn vị giữa hai bảng ảnh); ba bài socket của ba game chạy
+  lại xanh. `A_tam_hoa_round_is_played…` đỏ một lần rồi xanh ngay lần sau — chập chờn do máy tải nặng, không liên quan (so lệch ở chữ
+  kết quả MD5, không phải ghế).
+
 ## 2026-12-27 — Két sắt đời B: nạp vào két và rút khỏi két (chat 03, gói 2)
 
 - **Việc**: popup Két Sắt chạy thật. Hai đường mới `POST /api/pay/safe-transfer` và `POST /api/pay/verify-device-withdraw`

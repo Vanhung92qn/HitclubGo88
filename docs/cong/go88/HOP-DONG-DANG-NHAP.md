@@ -627,6 +627,10 @@ bằng 400 chứ không phải 401 như các lệnh khác: 401 sẽ để ngư�
 - Hiện ngay: popup tự vẽ lại theo `data[0].avatar`; trang tải lại thì đọc `avatar` của trả lời đăng nhập / kiểm phiên, và `a` của cmd 100.
   Người chưa chọn ⇒ **không gửi khoá `avatar`** và `a` = `""`, để trang giữ ảnh nó nhớ trong localStorage, nếu không thì `"Avatar0"`
   (BS:319-328).
+- **Ghế bàn game đời B** (Bát Môn 6016, Tam Hoa 11016, Bầu Cua Bonus 23016, Bắn Cá 1001/1006) cũng vẽ ảnh đã chọn: bốn bảng ghế dùng
+  chung một bảng khung 60 ô, lấy id qua `AvatarNames.IdFor(playerId, avatarId)` — chọn rồi thì ảnh đó, chưa chọn thì ảnh suy từ id như
+  trước (1..20), nên người chưa chọn không đổi mặt. Giá trị đi theo **phiên socket** (`Session.AvatarId`, đọc lúc socket đăng nhập), nên
+  đổi ảnh giữa chừng thì bàn nhận ảnh mới ở lần mở socket sau; popup và sảnh thì đổi ngay. Khách ảo vẫn lấy ảnh suy từ id của chúng.
 
 **Đổi mật khẩu** ([H] `T615/PopupChangePassword.ts`):
 - Captcha lấy ở `user.auth_changepw_url2` — chính là `auth_url`: một loại ảnh phục vụ cả đăng nhập, đăng ký và đổi mật khẩu (PCP:115 gửi
