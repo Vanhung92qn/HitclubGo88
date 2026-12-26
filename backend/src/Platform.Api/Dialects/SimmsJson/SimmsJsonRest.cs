@@ -107,6 +107,7 @@ internal static partial class SimmsJsonRest
         AddRussianRouletteHistory(builder.Services);
         AddLongTuHistory(builder.Services);
         AddAviatorClassicHistory(builder.Services);
+        AddDaoVangHistory(builder.Services);
         AddInbox(builder.Services);
         AddQuests(builder.Services);
         builder.Services.AddLiveTokenVault();

@@ -122,6 +122,12 @@ internal static partial class SimmsJsonRest
             return await AviatorClassicWinnersAsync(services, today, query["date"].ToString(), take, ct);
         }
 
+        if (gid == DaoVangHistory)
+        {
+            // Đào Vàng's popup is of the same group, with the same picker (SimmsJsonRest.DaoVangHistory.cs).
+            return await DaoVangWinnersAsync(services, today, query["date"].ToString(), take, ct);
+        }
+
         return Ranked(DayTopGames.TryGetValue(gid, out var game) ? (await WinsBoardAsync(services, game, today, today, ct)).Take(take) : []);
     }
 

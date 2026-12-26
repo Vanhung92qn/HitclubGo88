@@ -3,6 +3,7 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.DaoVang;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Plinko;
 using Games.Plinko;
@@ -160,6 +161,9 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.DaoVangSession:
+                    played.AddRange(await DaoVangAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BanCaSession:
                     played.AddRange(await BanCaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -638,6 +642,54 @@ internal static class HistoryRounds
         }
 
         return rounds;
+    }
+
+    // Đào Vàng (game.daovang_session: 607): sessions that ended; an open one has no result yet. Its line carries the session as its own
+    // history reads it, so the all-games cell can print the factor the player ended at (showDetailDaoVang, T626/LSCAllItem.ts:256-273).
+    private static async Task<List<PlayedRound>> DaoVangAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var sessions = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.stake, s.mines, s.gold, s.held, s.status, s.auto_taken, s.started_at
+              FROM game.daovang_session AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status <> 1
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            var blown = reader.GetInt16(6) == 3;
+            var gold = reader.GetInt16(4);
+            var autoTaken = reader.GetBoolean(7);
+            var line = new DaoVangSessionLine(
+                id,
+                reader.GetInt64(2),
+                reader.GetInt16(3),
+                gold,
+                reader.GetInt64(5),
+                blown,
+                autoTaken,
+                reader.GetFieldValue<DateTimeOffset>(8));
+            sessions.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.DaoVangSession, id),
+                reader.GetInt16(1),
+                "DV" + Number(id),
+                Number(id),
+                "Đặt " + HistoryWords.Money(line.Stake),
+                blown ? "trúng bom" : Number(gold) + " cục vàng" + (autoTaken ? ", nhận tự động" : ""),
+                0)
+            {
+                Detail = new DaoVangDetail(line),
+            });
+        }
+
+        return sessions;
     }
 
     // Bắn Cá (game.banca_session: 400): one line a closed session (docs/THIET-KE-BAN-CA.md §13, code CA - BC is Bầu Cua's) - the
@@ -1222,6 +1274,7 @@ internal static class HistoryWords
         2415 => "Keno",                  // T063/GameDefine.ts:86
         2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
+        607 => "Đào Vàng",               // the client's own words for the game (T091/MineSweeperController.ts:642, both portals)
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         _ => "Game bài",

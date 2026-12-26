@@ -72,6 +72,10 @@
 //                       docs/cong/go88/HOP-DONG-HAC-HONG.md, step HH8): as tamhoa-wire for 610 (Jackpot:Games:610:Enabled, its switch
 //                       opened and closed again by the script) but WITHOUT the admin — the game's admin page is its own package, so the
 //                       round shows the cards it drew and the script checks the commitment the open published;
+//                       daovang-flow is genb-daovang-flow.mjs (a browser: Đào Vàng 607 through the client's own scene, the body of which
+//                       is T091/MineSweeperController — docs/cong/go88/HOP-DONG-DAO-VANG.md, the ticket's step 4): the script opens 607's
+//                       switch on this run's own database and plays a session to a win, one to a bomb, drops the socket mid-session and
+//                       walks out to the lobby and in again, reading the ledger and game.daovang_session at every step;
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
@@ -154,6 +158,7 @@ const SCRIPTS = {
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
+  'daovang-flow': 'genb-daovang-flow.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
 };
@@ -779,6 +784,7 @@ for (const phase of code === 0 ? phases : []) {
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
       'plinko-flow': `---- ${portal}: Plinko 608 (the client's vgs_270) through the page: a won "Thu Van May", its mini game, and two spins the operator ordered`,
+      'daovang-flow': `---- ${portal}: Đào Vàng 607 (the client's vgmn_230) through the page: a win, a bomb, the socket dropped, out and in again`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,

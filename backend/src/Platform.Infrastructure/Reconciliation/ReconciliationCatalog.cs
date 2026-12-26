@@ -37,6 +37,7 @@ public static class ReconciliationCatalog
         new RussianRouletteReconciliation(),
         new LongTuReconciliation(),
         new PlinkoReconciliation(),
+        new DaoVangReconciliation(),
         new LiveReconciliation(),
         new LiveTipsReconciliation(),
         new LiveJackpotReconciliation(),

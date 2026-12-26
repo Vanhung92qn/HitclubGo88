@@ -723,6 +723,7 @@ public readonly record struct ReconciliationCheck
     /// the round showed: the other checks compare the money with the stored returns; only this one says whether those returns are the cards'.
     /// </summary>
     public static readonly ReconciliationCheck HacHongRoundGotWhatItsCardsSay = new(nameof(HacHongRoundGotWhatItsCardsSay));
+
     /// <summary>A Long Tu round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-LONG-TU.md §8.2).</summary>
     public static readonly ReconciliationCheck LongTuEndedRoundEscrowIsEmpty = new(nameof(LongTuEndedRoundEscrowIsEmpty));
 
@@ -811,6 +812,23 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck RussianRouletteRoundGotWhatItsResultSays = new(nameof(RussianRouletteRoundGotWhatItsResultSays));
 
+    // Đào Vàng (docs/cong/go88/HOP-DONG-DAO-VANG.md §8): one player's session, its own escrow, no round and no table.
+
+    /// <summary>An open Đào Vàng session's escrow holds exactly its stake: the money is there the whole time the board is being broken.</summary>
+    public static readonly ReconciliationCheck DaoVangOpenEscrowHoldsTheStake = new(nameof(DaoVangOpenEscrowHoldsTheStake));
+
+    /// <summary>A Đào Vàng session that was taken or blown has emptied its escrow.</summary>
+    public static readonly ReconciliationCheck DaoVangEndedEscrowIsEmpty = new(nameof(DaoVangEndedEscrowIsEmpty));
+
+    /// <summary>The ledger moved each Đào Vàng player as the session says: the stake out, and what a session taken paid back in.</summary>
+    public static readonly ReconciliationCheck DaoVangMainMovedAsTheSessionSays = new(nameof(DaoVangMainMovedAsTheSessionSays));
+
+    /// <summary>What a Đào Vàng session holds is its stake at the factor of the gold it broke, from the one paytable the player was shown.</summary>
+    public static readonly ReconciliationCheck DaoVangHeldIsTheTablesFactor = new(nameof(DaoVangHeldIsTheTablesFactor));
+
+    /// <summary>A Đào Vàng session whose clock ran out is taken within seconds, from any host: one this late means no host is sweeping.</summary>
+    public static readonly ReconciliationCheck DaoVangNoSessionIsLeftBehind = new(nameof(DaoVangNoSessionIsLeftBehind), isOperational: true);
+
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 
@@ -846,6 +864,7 @@ public readonly record struct ReconciliationCheck
     /// every hand dealt is a position's or a guest's.
     /// </summary>
     public static readonly ReconciliationCheck XiDachGuestsStakeNothing = new(nameof(XiDachGuestsStakeNothing));
+
     /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
     public static readonly ReconciliationCheck BanCaEscrowHoldsWhatTheSessionSays = new(nameof(BanCaEscrowHoldsWhatTheSessionSays));
 

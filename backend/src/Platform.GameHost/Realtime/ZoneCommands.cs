@@ -28,6 +28,7 @@ using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.NumberGame;
 using Platform.GameHost.Games.Plinko;
+using Platform.GameHost.Games.DaoVang;
 
 namespace Platform.GameHost.Realtime;
 
@@ -311,6 +312,10 @@ internal sealed class ZoneCommands
     /// Plinko's (608) three requests (<see cref="PlinkoCommands"/>, docs/cong/go88/HOP-DONG-PLINKO.md), on a portal that serves the game.
     /// Null: none of them.
     /// </param>
+    /// <param name="daoVang">
+    /// Đào Vàng's (607) requests, "goalMachinePlugin" (<see cref="DaoVangCommands"/>, docs/cong/go88/HOP-DONG-DAO-VANG.md §5), on a portal
+    /// that serves the game. Null: none of them.
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -334,7 +339,8 @@ internal sealed class ZoneCommands
         LongTuCommands? longTu = null,
         LoDeMd5Chat? loDeMd5Chat = null,
         NumberGameChat? numberGameChat = null,
-        PlinkoCommands? plinko = null)
+        PlinkoCommands? plinko = null,
+        DaoVangCommands? daoVang = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -384,6 +390,7 @@ internal sealed class ZoneCommands
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
             .. numberGameChat is null ? [] : numberGameChat.Declared,
             .. plinko is null ? [] : plinko.Declared,
+            .. daoVang is null ? [] : daoVang.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,

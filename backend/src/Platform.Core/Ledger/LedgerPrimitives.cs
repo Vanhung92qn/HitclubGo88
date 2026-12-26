@@ -101,6 +101,8 @@ public enum AccountKind : short
     /// brings it back to its seed in the same transaction.
     /// </summary>
     PlinkoJackpot = 80,
+    /// <summary>A Đào Vàng session's escrow (gid 607, a family of its own: the Hitclub and Go88 vgmn_230): owned by its <c>game.daovang_session.id</c> (V880). Holds the session's stake while the player is breaking rocks, until the player takes the money, hits a bomb or the session is auto-taken (the lead, 2026-12-27).</summary>
+    DaoVangSessionEscrow = 79,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -336,6 +338,11 @@ public static class LedgerReferenceKind
     /// keyed <c>pk:spin:&lt;request&gt;</c> or <c>pk:try:&lt;request&gt;</c>.
     /// </summary>
     public const short PlinkoSpin = 48;
+    /// <summary>
+    /// A Đào Vàng session (<c>game.daovang_session.id</c>, V880): its opening (the stake into escrow) and its ending — the money taken, the
+    /// bomb, or the auto-take (the lead, 2026-12-27). One reference for the whole session: breaking a rock moves no money.
+    /// </summary>
+    public const short DaoVangSession = 47;
 }
 
 public static class MoneyLimits

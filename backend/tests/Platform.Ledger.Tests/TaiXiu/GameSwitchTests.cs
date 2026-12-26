@@ -21,7 +21,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
     /// The switches the base stream brings, each saying "migration V…": the fixture's database runs the base stream alone. A line's stream
     /// brings its games' switches on its own databases (LineMigrations, docs/KE-HOACH-TAI-CAU-TRUC.md §2.5) — never counted here.
     /// </summary>
-    internal const long BaseStreamSwitches = 54;
+    internal const long BaseStreamSwitches = 55;
 
     private const short TaiXiu = TaiXiuClassicGame.GameId;
     private static readonly Dice Thirteen = new(2, 5, 6);
@@ -103,6 +103,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Long Tu (612, V940), closed too, with its lease row.
         // And Plinko (608, V890), closed too, with a jackpot pool for each of its bet levels; it has no round and no lease.
         // And Mèo Tài Lộc (605, V860), closed too, with its five slot pools.
+        // And Đào Vàng (607, V880), closed too; it has no round and no lease: a session is one player's.
         Assert.Equal(BaseStreamSwitches, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
 
         // They are the base stream's, all of them: the fixture's database ran it alone — no line's history table beside the base's, which

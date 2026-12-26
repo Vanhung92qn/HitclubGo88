@@ -42,6 +42,9 @@ internal enum AllGamesCell
     /// <summary>Bầu Cua Bonus's own history JSON (BauCuaBonusFormatHistory, G T010/BauCuaBonusUtils.ts:146-217).</summary>
     BauCuaBonus,
 
+    /// <summary><c>{sessionId, currOdd}</c> and <c>aco</c>, the factor a session ended at (showDetailDaoVang, :256-273).</summary>
+    DaoVang,
+
     /// <summary>A Lô Đề Siêu Tốc draw's tickets as the cell cuts them (:144-154).</summary>
     LoDe,
 
@@ -89,6 +92,7 @@ internal static partial class SimmsJsonRest
             line, round, faces => [.. faces.Select(AnimalWord)], AnimalWord, gate => BauCuaFourReelsWire.EidOf(gate)), null),
         (AllGamesCell.BauCua, PopDetail pop) => (PopJson(line, AnimalWord(pop.Gate)), null),
         (AllGamesCell.BauCuaBonus, BauCuaBonusDetail bonus) => (BauCuaBonusYourBet(bonus.Round), null),
+        (AllGamesCell.DaoVang, DaoVangDetail session) => (DaoVangYourBet(session.Session), null),
         (AllGamesCell.LoDe, LoDeTicketsDetail draw) => (LoDeTicketsText(draw.Tickets), null),
         (AllGamesCell.Plinko, PlinkoDetail spin) => (PlinkoYourBet(line, spin), null),
         (AllGamesCell.C5, LiveGatesDetail live) => C5Detail(line.Game, live),
