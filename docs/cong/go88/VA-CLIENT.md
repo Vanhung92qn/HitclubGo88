@@ -1728,7 +1728,8 @@ vào gói client X đang làm; làn game không sửa repo client. Chưa commit,
 ### Chờ gói (gói client KẾ, sau gói X) — Bát Môn (601) V-BM-4, làn Bát Môn + Tam Hoa
 
 Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồng [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) §9, §12 (BM6). Lead gốc
-17/12: **không** vào gói X, vào gói client kế; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
+17/12: **không** vào gói X, vào gói client kế; làn game không sửa repo client. **26/12: vào lần build cuối của gói X**, commit `b6cde4fdb`
+(mục cuối tệp).
 - Dòng dẫn đọc ở HEAD `cea147504` của `portal/go88-m1` (đã có V-BM-2 ⇒ từ dòng 376 trở đi lệch +7 so với hợp đồng, hợp đồng đọc ở
   `346b388ab`). Hitclub cùng dòng ở HEAD `7800956ec` (mục Hitclub cùng tên).
 
@@ -1788,7 +1789,8 @@ Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồ
 
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
 
-- **Vá W-a — bỏ hai phép cộng thưởng trong `finishThisGame`.** Tệp `subgames/bacay/scripts/T002/BaCayController.ts`.
+- **Vá W-a — bỏ hai phép cộng thưởng trong `finishThisGame`.** Tệp `subgames/bacay/scripts/T002/BaCayController.ts`. **26/12: vào lần build
+  cuối của gói X**, commit `f5fb3d2bc` (mục cuối tệp).
   - Lỗi: server gửi số thật ở `1502` (Q2 = W-a, lead 17/12; [`HOP-DONG-CAO-RUA.md`](HOP-DONG-CAO-RUA.md) §8): `mX` = ròng của ghế, gồm
     thưởng J♥Q♥K♥ 3 × b do nhà trả; `m` = số dư sau quyết toán. Trang đã vẽ hiệu ứng "+b×3" của một ghế TRƯỚC `1502` thì cờ
     `isShowAnimBonusMoney` của ghế đó đã bật (`scripts/T608/PlayerView.ts:420-422`). Hiệu ứng được vẽ ở `BaCayController.ts:722` khi
@@ -1812,7 +1814,8 @@ Một vá cho Bát Môn (gid client 99, `vgmn_99`, mã chuẩn 601), hợp đồ
 ### Chờ gói (lần build gộp kế, sau bản build `6c6370ff7`) — Tam Hoa (602) V-TH-1, làn Bát Môn + Tam Hoa
 
 Một vá cho Tam Hoa (gid client 89, `vgmn_89`, bundle `dynastywheel`, mã chuẩn 602), hợp đồng [`HOP-DONG-TAM-HOA.md`](HOP-DONG-TAM-HOA.md)
-§12 (TH1), câu 11. Lead gốc 17/12: vào gói client X; làn game không sửa repo client. Chưa commit, chưa build, chưa phát hành.
+§12 (TH1), câu 11. Lead gốc 17/12: vào gói client X; làn game không sửa repo client. **26/12: vào lần build cuối của gói X bằng cách vá
+khác** — một chỗ ở `RMCAppInfoConfig.ts` thay cho năm chỗ đọc dưới đây, commit `2d4423dbc` (mục cuối tệp).
 🔴 **Không có vá này thì không mở được game** ⇒ công tắc 602 ĐÓNG sau khi gộp backend, tới khi gói X phát hành.
 - Dòng dẫn đọc ở HEAD `cea147504` của `portal/go88-m1` (đã có V-BCB-4 và V-BM-2). `DW` = `assets/subgames/dynastywheel/scripts`. Mã game
   trùng Hitclub từng byte sau khi đổi tên `T###`, cùng dòng (hợp đồng §0).
@@ -2171,3 +2174,38 @@ CSP. Trước khi đo, Preview xác nhận chạy mã đã vá: `cc.game._stTime
   hộp thư bốn ca, dòng danh sách Xóc Đĩa (gỡ VX-2; VX-3 với bốn dòng nhà cái và hai dòng VIP; REALTIME đối chứng trong cùng Preview), hai bảng
   xếp hạng ép mở.
 - 0 lỗi trang ở mọi lượt Preview. Lỗi editor đã biết (bốn dòng "Failed to `new X()` under the hood") vẫn có, như ở mục trên.
+
+### Chờ gói X (lần build cuối của gói X, sau `292fc3f40`) — vá 26/12 (phiếu 04, đợt 4)
+
+Chủ duyệt phát hành gói X ngày 26/12. Phiếu 04 của đợt 4 thêm năm vá nhỏ rồi build một lần. Commit trên `portal/go88-m1` (chưa push), sau
+`292fc3f40`:
+
+| Commit | Vá |
+|---|---|
+| `ca50fde59` | V-AV-1 |
+| `2d4423dbc` | V-TH-1 |
+| `b6cde4fdb` | V-BM-4 (mục "Chờ gói" của Bát Môn ở trên, làm đúng như viết) |
+| `f5fb3d2bc` | W-a (mục "Chờ gói" của Cào Rùa ở trên, làm đúng như viết) |
+| `7be4e0f3e` | HU-1 (chỉ Go88) |
+
+- Mỗi chỗ đổi có chú thích `Portal patch (<mã vá>)`, trừ HU-1 (một dòng `break;`). Biên dịch TS 0 lỗi (6 tệp). Tệp đổi: LF, không BOM.
+- **Vá V-AV-1 — nút DỪNG của Aviator ghi số tiền sẽ nhận khi dừng.** Tệp `T651/AviatorBoxBet.ts:335`, `:345`, `:433-439`;
+  `T651/AviatorController.ts:231`, `:608-609`.
+  - Lỗi (chủ báo 26/12): máy bay bay, hệ số tăng mà số trên nút DỪNG đứng yên ở mức cược. Client gốc chỉ vẽ lại số đó khi đổi mức cược.
+  - Vá: mỗi lần nhãn hệ số đổi (`setStringHeSo`), hai ô cược gọi `showCashOutMoney(hệ số)`. Ô đã đặt và chưa rút ghi
+    `floor(cược × floor(hệ số × 100) / 100)`: làm tròn xuống như server trả (`Payout.Won`). Rút xong (`cashOutResponse`), hết ván
+    (`endGame`) và mỗi lần đăng ký lại phòng thì số về mức cược.
+  - Đăng ký lại: hai lời gọi `udpateBetLabel()` ở nhánh SUBSCRIBLE vốn chỉ chạy ở lần đầu (`isFirstSub`), nay chạy mọi lần; thiếu chỗ này
+    thì mất mạng giữa ván, vào lại sẽ còn số của ván trước.
+  - **Người chơi thấy gì khác:** số trên nút DỪNG tăng theo hệ số; bấm dừng nhận đúng số đang ghi, hoặc nhỉnh hơn nếu hệ số kịp tăng trước
+    khi server nhận lệnh.
+- **Vá V-TH-1 — thiếu `app_info` thì mã thương hiệu là nhóm G0, ở mọi nơi đọc.** Tệp `T607/RMCAppInfoConfig.ts:5-11`.
+  - Lỗi: `getBrandCodeConfig()` ném `Cannot read properties of null (reading 'brandCode')` khi hồ sơ không có `app_info`; 41 chỗ gọi, gồm
+    năm chỗ của Tam Hoa (602 không mở được) và chỗ đặt vị trí popup (`T024/GameUtils.ts`, popup của Bát Môn).
+  - Vá: hàm trả `"bc114102"` khi thiếu; `getBrandCodeConfigOrG0` (V-BCB-4) nay là chính hàm đó. Thay cách sửa năm chỗ đọc viết ngày 17/12.
+  - Từ 26/12 server cũng gửi `app_info.brandCode` = `bc114102` (`SimmsJsonProfile`, commit `a256793cf`). Hai bên cùng giá trị nên chạy được
+    với server có hay không có khoá đó.
+- **Vá HU-1 — chủ đề World Cup không còn bật kèm trang trí Halloween.** Tệp `T638/HeaderUi.ts:162`: nhánh `ThemeType.WORLD_CUP` thiếu
+  `break;` nên chạy tiếp vào nhánh HALLOWEEN. Hitclub vốn có `break`. **Người chơi thấy gì khác:** hôm nay không (chủ đề đang là Noel).
+- Không làm: cảnh báo `Can't find letter definition in texture atlas Font-export.png` (phiếu: tốn thì bỏ qua). Bốn hàm
+  `getEnvironmentConfig`, `getAppIDConfig`, `getDownloadURLConfig`, `getHostURLConfig` cùng hình với V-TH-1 nhưng không có nơi gọi.

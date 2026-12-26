@@ -885,7 +885,7 @@ client. Chưa commit, chưa build.
 
 Cùng vá V-BM-4 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá (bốn chỗ), người chơi thấy gì khác và cách
 kiểm ghi ở đó (hợp đồng [`../go88/HOP-DONG-BAT-MON.md`](../go88/HOP-DONG-BAT-MON.md) §9, §12, BM6). Lead gốc 17/12: **không** vào gói X,
-vào gói client kế; làn game không sửa repo client. Chưa commit, chưa build.
+vào gói client kế; làn game không sửa repo client. **26/12: vào lần build cuối của gói X**, commit `fabe8ebb9` (mục cuối tệp).
 - Dòng dẫn đọc ở HEAD `7800956ec` của `portal/hitclub-m1` (đã có V-BM-2). `assets/scripts/T058/EightGateController.ts` `:42-47`, `:204-207`,
   `:211-221`, `:329-344`, `:402-410`, `:737-767`, `:827-832`, `:930-932`: cùng dòng Go88 HEAD `cea147504` (dòng 280–1300 của hai tệp chỉ khác
   một dòng chú thích của V-BM-2, dòng 376). `T606/GamePlayManager.ts`: cùng đường dẫn, câu console giữ nguyên.
@@ -895,7 +895,8 @@ vào gói client kế; làn game không sửa repo client. Chưa commit, chưa b
 ### Chờ gói (lần build gộp kế, sau bản build `7c84fc633`) — Cào Rùa 604: W-a, tiền thưởng J♥Q♥K♥ (làn Catte + Cào Rùa)
 
 Cùng vá W-a với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác và cách kiểm ghi ở đó
-(hợp đồng [`../go88/HOP-DONG-CAO-RUA.md`](../go88/HOP-DONG-CAO-RUA.md) §8, §15: bundle `bacay` giống Go88 trừ dòng `import`).
+(hợp đồng [`../go88/HOP-DONG-CAO-RUA.md`](../go88/HOP-DONG-CAO-RUA.md) §8, §15: bundle `bacay` giống Go88 trừ dòng `import`). **26/12: vào
+lần build cuối của gói X**, commit `5ae4efb7b` (mục cuối tệp).
 - Tệp `subgames/bacay/scripts/T001/BaCayController.ts`, cùng dòng Go88 (`:781-790`; hiệu ứng `:722`, `:890`, `:961`; `:1160-1162`);
   `scripts/T608/PlayerView.ts:420-422` cùng dòng. Đọc ở HEAD `7800956ec` của `portal/hitclub-m1`; không đổi từ bản phát hành `7c84fc633`
   (`git diff` rỗng), hai phép cộng có trong `assets/bacay/index.926e1.js` của bản đó [ĐO 17/12]. Bản ứng viên ở
@@ -905,8 +906,8 @@ Cùng vá W-a với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-C
 
 Cùng vá V-TH-1 với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá (năm chỗ đọc, bốn dòng import), người chơi thấy
 gì khác và cách kiểm ghi ở đó (hợp đồng [`../go88/HOP-DONG-TAM-HOA.md`](../go88/HOP-DONG-TAM-HOA.md) §12, TH1, câu 11). Lead gốc 17/12: vào
-gói client X; làn game không sửa repo client. Chưa commit, chưa build. 🔴 Không có vá này thì không mở được game ⇒ công tắc 602 ĐÓNG tới khi
-gói X phát hành.
+gói client X; làn game không sửa repo client. **26/12: vào lần build cuối của gói X bằng cách vá khác**, commit `5bfa739cf` (mục cuối tệp).
+🔴 Không có vá này thì không mở được game ⇒ công tắc 602 ĐÓNG tới khi gói X phát hành.
 - Dòng dẫn đọc ở HEAD `7800956ec` của `portal/hitclub-m1` (đã có V-BCB-4). `DWChatController.ts:6`, `:22`; `DWConfig.ts:3`, `:15`, `:19`;
   `DWMD5.ts:6`, `:36`; `DWPopupPlayerListItem.ts:2`, `:24`: cùng đường dẫn, cùng dòng Go88 [ĐO 17/12, `grep -n`]. `getBrandCodeConfigOrG0`
   ở `assets/scripts/T607/RMCAppInfoConfig.ts:10-13`, `T117/GbBrandChecker.ts:2`, `:20`: cùng dòng. `grep -c "getBrandCodeConfig()"` toàn
@@ -1172,3 +1173,34 @@ Go88 đóng rồi mới mở Hitclub (khoá giữ 06:25–07:31). Trước khi m
 - Ảnh: `H:\clients\_anh-preview\goi-x-1812\hit-*.png` (ngoài repo; `-truoc` = `hitclub-1712`, `-sau-preview` = Preview): Long Bảo, chữ chạy,
   hộp thư bốn ca, dòng danh sách Xóc Đĩa (gỡ VX-2; VX-3 và REALTIME đối chứng), hai bảng xếp hạng ép mở.
 - 0 lỗi trang ở mọi lượt Preview.
+
+### Chờ gói X (lần build cuối của gói X, sau `9b0a8bec3`) — vá 26/12 (phiếu 04, đợt 4)
+
+Cùng phiếu và cùng các vá với mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác ghi ở đó.
+Commit trên `portal/hitclub-m1` (chưa push), sau `9b0a8bec3`:
+
+| Commit | Vá |
+|---|---|
+| `d99fe0b6b` | V-AV-1 |
+| `5bfa739cf` | V-TH-1 |
+| `fabe8ebb9` | V-BM-4 |
+| `5ae4efb7b` | W-a |
+
+- Mã trùng Go88 từng dòng. Khác đường dẫn: Aviator ở `T652/` (Go88 `T651/`), `BaCayController.ts` ở `subgames/bacay/scripts/T001/` (Go88
+  `T002/`). HU-1 không cần: `T639/HeaderUi.ts` của Hitclub vốn có `break`. Biên dịch TS 0 lỗi (5 tệp).
+
+#### Kiểm bằng Preview (26/12)
+
+Khoá `editor-build` của văn phòng chung do làn giữ từ 14:31, một editor. Gói `runtime-bridge` lại có trong kho
+`~/.CocosCreator/builtin-extensions/2.4.15` (163 tệp, trùng băm với lần 18/12): làn dời sang `Client/_lan-client-x-1712/quarantine-2612/`,
+kho rỗng trước khi mở editor. Hồ sơ KHÔNG có `app_info`. Trước: bản build `7800956ec` (`_build/hitclub-1712`). Sau: Preview editor 2.4.15 trên
+`5ae4efb7b`. Kịch bản `dot-2612/make-tests.mjs` của làn (ngoài repo): mở đúng cảnh game, gọi đúng hàm đã vá, không server.
+
+| Vá | Trước (`hitclub-1712`) | Sau (Preview) |
+|---|---|---|
+| V-AV-1 | cược 500, hệ số 1,91 → 2,10: nút ghi "500" ở cả 15 mẫu | "950" ở 1,91 → "1,020" ở 2,05: 15/15 mẫu đúng công thức; ô thứ hai chưa cược giữ "10,000"; rút, hết ván, đăng ký lại đều về "500" |
+| V-TH-1 | `getBrandCodeConfig()` ném TypeError; cảnh Tam Hoa ném khi dựng | `bc114102`; hồ sơ có `app_info` thì vẫn lấy của hồ sơ; Tam Hoa dựng xong, 9 phỉnh 1K…50M, 0 lỗi trang |
+| V-BM-4 | WaitingForSpin: cờ bật, nhãn chạy tới số mới ngay | cờ tắt, nhãn đứng yên; ván huỷ về Betting thì nhãn theo số mới; vào giữa WaitingForSpin cờ tắt, vào lúc Betting cờ bật |
+| W-a | ghế đã vẽ hiệu ứng J♥Q♥K♥: +398.000, số dư 5.398.000 | +248.000, 5.248.000 như `mX`, `m` của server; ghế chưa vẽ không đổi |
+
+- Ảnh: `Client/_anh-preview/goi-x-2612/hit-*.png` (ngoài repo; `-truoc`, `-sau-preview`). 0 lỗi trang ở cả bốn lượt Preview.
