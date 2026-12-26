@@ -17,30 +17,15 @@ public sealed record TaiXiuMd5CrowdName(long PlayerId, string DisplayName, DateT
 /// </summary>
 public sealed class TaiXiuMd5CrowdStore(NpgsqlDataSource dataSource)
 {
-    private const string FromCrowdSql =
+    private const string CrowdNamesSql =
         """
+        SELECT p.id, p.display_name, p.created_at
           FROM identity.player AS p
          WHERE p.kind = 3
            AND NOT p.is_test_account
            AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+         ORDER BY p.id
         """;
-
-    private const string CrowdNamesSql = "SELECT p.id, p.display_name, p.created_at\n" + FromCrowdSql + "\n ORDER BY p.id";
-
-    private const string CountSql = "SELECT count(*), coalesce(max(p.id), 0)\n" + FromCrowdSql;
-
-    /// <summary>
-    /// How many names <see cref="ReadCrowdNamesAsync"/> would read, and the newest's id: a reader that keeps the names reads them again only
-    /// when these move (names are made and retired, never renamed one by one).
-    /// </summary>
-    public async Task<(long Count, long NewestId)> ReadCrowdCountAsync(CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand(CountSql);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? (reader.GetInt64(0), reader.GetInt64(1))
-            : throw new InvalidOperationException("The crowd's count came back without a row.");
-    }
 
     public async Task<IReadOnlyList<TaiXiuMd5CrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
     {

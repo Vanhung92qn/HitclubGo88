@@ -60,10 +60,6 @@ internal static partial class SimmsJsonRest
 
     private static void AddTamHoaHistory(IServiceCollection services) =>
         services.AddSingleton(provider => new TamHoaHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
-
-    /// <summary>The "Tổng thắng" board of 89: the real players' net winnings of the rounds of 602 settled in [<paramref name="from"/>, <paramref name="until"/>).</summary>
-    private static async Task<TamHoaTopReply> TamHoaWinnersAsync(TamHoaHistoryStore store, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
-        new(Ok, OkCode, "", [.. (await store.ReadTopWinnersAsync(from, until, RankingMostRows, ct)).Select(winner => new TamHoaTopRow(winner.DisplayName, winner.Net))]);
 }
 
 /// <summary>Tam Hoa's ranking reply: <see cref="TopReply"/>'s envelope, its rows <see cref="TamHoaTopRow"/> (DBX:31-32 reads <c>code</c>, <c>data</c>).</summary>

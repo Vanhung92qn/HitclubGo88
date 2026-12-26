@@ -1,0 +1,130 @@
+using Games.Aviator.Classic;
+using Games.BatMon;
+using Games.BauCua.Bonus;
+using Games.Slots;
+using Games.Slots.MiniPoker;
+using Games.TamHoa;
+using Games.XocDia;
+using Platform.Core.Time;
+using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Ranking;
+using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.TrenDuoi;
+
+namespace Platform.Api.Dialects.SimmsJson;
+
+/// <summary>
+/// The games the two rankings serve and how a board is made (chat 13, the owner 2026-12-26: every game's ranking has its people): the real
+/// players' rows, read at most every <see cref="RankingReads.Keep"/>, ranked together with the game's virtual top (<see cref="CrowdTop"/>) BEFORE
+/// the cut to twenty, so a real player keeps its real number at its real place. A game whose bot settings give it no racers shows its real
+/// players alone. 🔴 The invented amounts are in the reply and nowhere else.
+/// </summary>
+internal static partial class SimmsJsonRest
+{
+    /// <summary>Real net winners of a period, the most first.</summary>
+    private delegate Task<IReadOnlyList<RankedRow>> RankingRead(IServiceProvider services, DateTimeOffset from, DateTimeOffset until, CancellationToken ct);
+
+    /// <summary>A game a ranking serves: its canonical id, and who really won.</summary>
+    private sealed record RankedGame(short GameId, RankingRead Read);
+
+    /// <summary>
+    /// The games of <c>GET {urlRanking}top/{gid}/…</c> besides both Tài Xỉu (<see cref="TaiXiuRankingWeek"/>), by the gid their popups ask with: the
+    /// day and the week from Monday.
+    /// </summary>
+    private static readonly Dictionary<string, RankedGame> WinsTabGames = new(StringComparer.Ordinal)
+    {
+        // "Xóc Đĩa" and "Bầu Cua" ask from their menus (T611/PopupXepHangGame.ts:237-238, 416-425).
+        [XocDiaRanking] = new(XocDiaVariants.SevenGatesGameId, async (services, from, until, ct) =>
+            Rows(await services.GetRequiredService<NetWinnersStore>().ReadXocDiaAsync(XocDiaVariants.SevenGatesGameId, from, until, RankingMostRows, ct))),
+        [BauCuaRanking] = new(BauCuaFourReelsGameId, (services, from, until, ct) => BauCuaRowsAsync(services, BauCuaFourReelsGameId, from, until, ct)),
+        [BauCuaBonusHistory] = new(BauCuaBonusGame.GameId, (services, from, until, ct) => BauCuaRowsAsync(services, BauCuaBonusGame.GameId, from, until, ct)),
+        [BatMonHistory] = new(BatMonGame.GameId, async (services, from, until, ct) =>
+            [.. (await services.GetRequiredService<BatMonHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
+        [TamHoaHistory] = new(TamHoaGame.GameId, async (services, from, until, ct) =>
+            [.. (await services.GetRequiredService<TamHoaHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
+    };
+
+    /// <summary>
+    /// The games of <c>POST {dua_top_tx}?…&amp;gid=</c> (T611/PopupXepHangGame.ts:461-463), by the gid their popups ask with: the business day. The
+    /// card tables open it from their back popup (InGameBackPopup, RoomController), each under its own vgcg number (MessageCardGameHandler GAMEID).
+    /// </summary>
+    private static readonly Dictionary<string, RankedGame> DayTopGames = new(StringComparer.Ordinal)
+    {
+        [MiniPokerHistory] = new(MiniPokerMachine.Gid, (services, from, until, ct) => SlotRowsAsync(services, MiniPokerMachine.Gid, from, until, ct)),
+        [KimCuongHistory] = new(SlotMachines.KimCuongAnyTwoGid, (services, from, until, ct) => SlotRowsAsync(services, SlotMachines.KimCuongAnyTwoGid, from, until, ct)),
+        [TrenDuoiHistory] = new(TrenDuoiOptions.GameId, async (services, from, until, ct) =>
+            [.. (await services.GetRequiredService<TrenDuoiHistoryStore>().ReadDayWinnersAsync(from, until, TopMostRows, ct))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
+        ["vgcg_1"] = CardGame(2001),
+        ["vgcg_2"] = CardGame(2002),
+        ["vgcg_4"] = CardGame(2004),
+        ["vgcg_5"] = CardGame(2005),
+        ["vgcg_6"] = CardGame(6),
+        ["vgcg_7"] = CardGame(2007),
+        ["vgcg_8"] = CardGame(2008),
+        ["vgcg_11"] = CardGame(3001),
+        ["vgcg_15"] = CardGame(604),
+        ["vgcg_18"] = CardGame(603),
+    };
+
+    /// <summary>Xóc Đĩa 2009's gid in its ranking popup (GAMEID, T642/MessageCardGameHandler.ts:135).</summary>
+    private const string XocDiaRanking = "vgcg_9";
+
+    /// <summary>Bầu Cua 2012's gid in its ranking popup (GAMEID, T642/MessageCardGameHandler.ts:155).</summary>
+    private const string BauCuaRanking = "vgcg_14";
+
+    /// <summary>The generation-B Bầu Cua (docs/cong/go88/HOP-DONG-BAU-CUA.md).</summary>
+    private const short BauCuaFourReelsGameId = 2012;
+
+    /// <summary>Every game with a board, by its canonical id: what <see cref="RankingWarmup"/> works the racers out for.</summary>
+    internal static IReadOnlyList<short> RankedGameIds { get; } =
+        [100, 2100, ClassicRules.GameId, .. WinsTabGames.Values.Concat(DayTopGames.Values).Select(game => game.GameId)];
+
+    private static RankedGame CardGame(short gameId) => new(gameId, async (services, from, until, ct) =>
+        Rows(await services.GetRequiredService<NetWinnersStore>().ReadCardsAsync(gameId, from, until, TopMostRows, ct)));
+
+    private static async Task<IReadOnlyList<RankedRow>> BauCuaRowsAsync(IServiceProvider services, short gameId, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
+        [.. (await services.GetRequiredKeyedService<BauCuaHistoryStore>(gameId).ReadTopWinnersAsync(from, until, RankingMostRows, ct))
+            .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))];
+
+    private static async Task<IReadOnlyList<RankedRow>> SlotRowsAsync(IServiceProvider services, short gameId, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
+        [.. (await services.GetRequiredService<SlotHistoryStore>().ReadDayWinnersAsync(gameId, from, until, TopMostRows, ct))
+            .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))];
+
+    private static IReadOnlyList<RankedRow> Rows(IReadOnlyList<NetWinner> winners) =>
+        [.. winners.Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))];
+
+    /// <summary>A game's board over business days <paramref name="first"/> to <paramref name="last"/>: its real winners among its racers.</summary>
+    private static async Task<IReadOnlyList<RankedRow>> WinsBoardAsync(IServiceProvider services, RankedGame game, DateOnly first, DateOnly last, CancellationToken ct)
+    {
+        var calendar = services.GetRequiredService<BusinessCalendar>();
+        var (from, until) = (calendar.StartOf(first), calendar.StartOf(last.AddDays(1)));
+        var real = await services.GetRequiredService<RankingReads>().ReadAsync(
+            FormattableString.Invariant($"wins {game.GameId} {last.DayNumber - first.DayNumber}"), from, token => game.Read(services, from, until, token), ct);
+        return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(game.GameId, CrowdTopBoard.Wins, first, last, ct));
+    }
+
+    /// <summary>
+    /// A board of the real rows and the racers, the most first, ties by the lower id, <see cref="RankingMostRows"/> at most. A name with a real
+    /// row (one of the crowd's in a jackpot's shares) keeps it.
+    /// </summary>
+    private static List<RankedRow> Mixed(IReadOnlyList<RankedRow> real, IReadOnlyList<CrowdTopWinner> racers)
+    {
+        var known = real.Select(row => row.PlayerId).ToHashSet();
+        return [.. real
+            .Concat(racers.Where(racer => !known.Contains(racer.PlayerId)).Select(racer => new RankedRow(racer.PlayerId, racer.DisplayName, racer.Won)))
+            .Where(row => row.Amount > 0)
+            .OrderByDescending(row => row.Amount)
+            .ThenBy(row => row.PlayerId)
+            .Take(RankingMostRows)];
+    }
+
+    private static TopReply Ranked(IEnumerable<RankedRow> rows) =>
+        new(Ok, OkCode, "", [.. rows.Select(row => TopRowOf(row.PlayerId, row.DisplayName, row.Amount))]);
+}

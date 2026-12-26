@@ -5,8 +5,9 @@ Microsoft.Extensions.Options.IConfigureOptions<Microsoft.AspNetCore.RateLimiting
 Microsoft.Extensions.Options.IConfigureOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> #0: Singleton instance Microsoft.Extensions.Options.ConfigureNamedOptions<Microsoft.Extensions.Logging.Console.JsonConsoleFormatterOptions> configured by Platform.Infrastructure.Hosting.PlatformHostingExtensions
 Npgsql.NpgsqlDataSource #0: Singleton factory Platform.Infrastructure.Persistence.DatabaseServiceCollectionExtensions -> Npgsql.NpgsqlDataSource
 Platform.Api.Dialects.SimmsJson.C5HistoryWarnings #0: Singleton type Platform.Api.Dialects.SimmsJson.C5HistoryWarnings
+Platform.Api.Dialects.SimmsJson.RankingRacers #0: Singleton type Platform.Api.Dialects.SimmsJson.RankingRacers
+Platform.Api.Dialects.SimmsJson.RankingReads #0: Singleton type Platform.Api.Dialects.SimmsJson.RankingReads
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
-Platform.Api.Dialects.SimmsJson.TaiXiuMd5RankingRacers #0: Singleton type Platform.Api.Dialects.SimmsJson.TaiXiuMd5RankingRacers
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
@@ -22,11 +23,13 @@ Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.Bu
 Platform.Infrastructure.Cluster.PostgresClusterBus #0: Singleton type Platform.Infrastructure.Cluster.PostgresClusterBus
 Platform.Infrastructure.Games.Aviator.AviatorHistoryStore [key 2506] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Aviator.AviatorHistoryStore
 Platform.Infrastructure.Games.BatMon.BatMonHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BatMon.BatMonHistoryStore
+Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 2012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
 Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
 Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
 Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
+Platform.Infrastructure.Games.Ranking.NetWinnersStore #0: Singleton type Platform.Infrastructure.Games.Ranking.NetWinnersStore
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking

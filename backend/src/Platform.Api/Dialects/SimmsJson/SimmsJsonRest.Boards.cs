@@ -1,25 +1,23 @@
 using System.Globalization;
-using Games.Aviator.Classic;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TrenDuoi;
-using Games.Aviator;
-using Platform.Infrastructure.Games.Aviator;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// The generation-B mini games' boards (Pha 3 step 7, C7b; docs/cong/go88/THIET-KE-SOCKET-MINI.md §3.5): the jackpot history and the
-/// ranking of Mini Poker, Kim Cương and Trên Dưới. Both are the same for every player, and name a player by its display name alone: the
+/// ranking of Mini Poker, Kim Cương and Trên Dưới, and of the card games. Both are the same for every player, and name a player by its display name alone: the
 /// login name never leaves here.
 /// <list type="bullet">
 /// <item>Jackpot history. T074/SlotLSHView.showData: <c>GET {jackpot_history_url}?game_id=N&amp;offset=&amp;limit=</c>, N the client's number
 /// (199, 202, 206), no session (T606/GameHTTPManager.sendGetHttpRequest, <c>n = false</c>). The pops, the newest first; real ones only.</item>
 /// <item>Ranking. T611/PopupXepHangGame.requestRanking: <c>POST {dua_top_tx}?type=turnover&amp;from=0&amp;size=20&amp;gid=vgmn_N</c>, the
-/// session in <c>X-TOKEN</c>, the body <c>"{}"</c>. Each player's net winnings of the business day, the most first, above 0 only.</item>
+/// session in <c>X-TOKEN</c>, the body <c>"{}"</c>. Each player's net winnings of the business day, the most first, above 0 only, among the
+/// game's virtual top (<see cref="DayTopGames"/>, SimmsJsonRest.RankingGames.cs).</item>
 /// <item>A game these do not serve is an empty list: the client shows "no data".</item>
 /// </list>
 /// Contracts: HOP-DONG-MINI-SLOT.md §7.2-7.3, HOP-DONG-TREN-DUOI.md §7.
@@ -94,26 +92,16 @@ internal static partial class SimmsJsonRest
         var query = http.Request.Query;
         var take = int.TryParse(query["size"].ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var size) ? Math.Clamp(size, 1, TopMostRows) : TopMostRows;
         var services = http.RequestServices;
-        var calendar = services.GetRequiredService<BusinessCalendar>();
-        var today = calendar.BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
-        var (from, until) = (calendar.StartOf(today), calendar.StartOf(today.AddDays(1)));
-        return query["gid"].ToString() switch
+        var today = services.GetRequiredService<BusinessCalendar>().BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
+        var gid = query["gid"].ToString();
+        if (gid == AviatorClassicHistory)
         {
-            MiniPokerHistory => Ranked(await services.GetRequiredService<SlotHistoryStore>().ReadDayWinnersAsync(MiniPokerMachine.Gid, from, until, take, ct)),
-            KimCuongHistory => Ranked(await services.GetRequiredService<SlotHistoryStore>().ReadDayWinnersAsync(SlotMachines.KimCuongAnyTwoGid, from, until, take, ct)),
-            TrenDuoiHistory => Ranked(await services.GetRequiredService<TrenDuoiHistoryStore>().ReadDayWinnersAsync(from, until, take, ct)),
             // Aviator Classic's popup has the date picker: the day it asks, in range, not today's alone (SimmsJsonRest.AviatorClassicHistory.cs).
-            AviatorClassicHistory => await AviatorClassicWinnersAsync(
-                services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), calendar, today, query["date"].ToString(), take, ct),
-            _ => new TopReply(Ok, OkCode, "", []),
-        };
+            return await AviatorClassicWinnersAsync(services, today, query["date"].ToString(), take, ct);
+        }
+
+        return Ranked(DayTopGames.TryGetValue(gid, out var game) ? (await WinsBoardAsync(services, game, today, today, ct)).Take(take) : []);
     }
-
-    private static TopReply Ranked(IReadOnlyList<SlotDayWinner> winners) =>
-        new(Ok, OkCode, "", [.. winners.Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Net))]);
-
-    private static TopReply Ranked(IReadOnlyList<TrenDuoiDayWinner> winners) =>
-        new(Ok, OkCode, "", [.. winners.Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Net))]);
 
     private static TopRow TopRowOf(long playerId, string displayName, long net) =>
         new(playerId.ToString(CultureInfo.InvariantCulture), displayName, displayName, net);

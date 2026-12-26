@@ -79,8 +79,4 @@ internal static partial class SimmsJsonRest
         services.AddKeyedSingleton(
             BauCuaBonusGame.GameId, (provider, _) => new BauCuaHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), BauCuaBonusGame.GameId));
     }
-
-    /// <summary>The "Tổng thắng" tab of 97: the real players' net winnings of the rounds of 3012 settled in [<paramref name="from"/>, <paramref name="until"/>).</summary>
-    private static async Task<TopReply> BauCuaBonusWinnersAsync(BauCuaHistoryStore store, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
-        new(Ok, OkCode, "", [.. (await store.ReadTopWinnersAsync(from, until, RankingMostRows, ct)).Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Net))]);
 }

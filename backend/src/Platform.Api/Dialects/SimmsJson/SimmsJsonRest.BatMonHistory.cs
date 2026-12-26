@@ -61,10 +61,6 @@ internal static partial class SimmsJsonRest
 
     private static void AddBatMonHistory(IServiceCollection services) =>
         services.AddSingleton(provider => new BatMonHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>()));
-
-    /// <summary>The "Tổng thắng" board of 99: the real players' net winnings of the rounds of 601 settled in [<paramref name="from"/>, <paramref name="until"/>).</summary>
-    private static async Task<BatMonTopReply> BatMonWinnersAsync(BatMonHistoryStore store, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
-        new(Ok, OkCode, "", [.. (await store.ReadTopWinnersAsync(from, until, RankingMostRows, ct)).Select(winner => new BatMonTopRow(winner.DisplayName, winner.Net))]);
 }
 
 /// <summary>Bát Môn's ranking reply: <see cref="TopReply"/>'s envelope, its rows <see cref="BatMonTopRow"/> (PR8:32-36 reads <c>data</c>).</summary>
