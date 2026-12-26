@@ -62,6 +62,11 @@
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
 //                       before the hosts start, the game's row of game.card_bot_settings is the one the migrator left (V764, V765:
 //                       on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
+//                       baucuabonus-flow is genb-baucuabonus-flow.mjs (a browser: Bầu Cua Bonus 3012 through the client's own scene —
+//                       the lobby tile vgmn_97, the guests at the table, a round bet gate by gate, the two cells lit at the close, the
+//                       bowl, a win through a cell and a loss, the chat, the menu's popups, and the table whole on coming back):
+//                       its switch opened by the script and closed again, its master on, and E2E_CROWD_NAMES names (default 800) made by
+//                       the worker's create-crowd before the hosts start, the table 3012's own (V955: 14 seats, 120 guests at the peak);
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
 //                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
@@ -131,6 +136,7 @@ const SCRIPTS = {
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs',
+  'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -180,6 +186,16 @@ const BATMON = phases.includes('batmon-wire');
 const BATMON_FLOW = phases.includes('batmon-flow');
 // Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
 const TAMHOA = phases.includes('tamhoa-wire');
+// Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
+// closed again, its master on here, and the guests themselves the bot settings' own row (V955) on the run's database — as production has
+// them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
+const BAUCUABONUS_FLOW = phases.includes('baucuabonus-flow');
+// The run's crowd: its reserve and the names made for it, one number (a place then shows about its Size). E2E_CROWD_NAMES to change it.
+const BAUCUABONUS_NAMES = Number(process.env.E2E_CROWD_NAMES ?? '800');
+if (BAUCUABONUS_FLOW && (!Number.isInteger(BAUCUABONUS_NAMES) || BAUCUABONUS_NAMES < 1 || BAUCUABONUS_NAMES > 50_000)) {
+  console.error(`E2E_CROWD_NAMES is 1 to 50000 (got ${process.env.E2E_CROWD_NAMES})`);
+  process.exit(2);
+}
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
 const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
 if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -358,9 +374,20 @@ const common = {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
+  ...(BAUCUABONUS_FLOW ? {
+    BauCua__Bonus__Bots__Enabled: 'true', BauCua__Bonus__Bots__ChatEnabled: 'true',
+    // 300 an hour in the settings (V955): a run watches for minutes, not hours, so its guests talk as much in a minute.
+    BauCua__Bonus__Bots__ChatPerHour: '1200',
+    // 3012's table as the owner set it (V955), read from the configuration: in a database just migrated every bot settings version
+    // begins now, and a name is judged by the version in force when ITS stint began (CrowdNames, up to 20 minutes back) — so a run of
+    // minutes would see almost nobody. A configured timeline is the same at every instant, so the table is full from the first round.
+    Crowd__Reserve: String(BAUCUABONUS_NAMES), Crowd__Uses__3012__Seats__Size: '14', Crowd__Uses__3012__Seats__StayMinutes: '14',
+    Crowd__Uses__3012__Guests__Size: '120', Crowd__Uses__3012__Guests__StayMinutes: '10',
+  } : {}),
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
-  // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd).
-  BotSettings__Source: 'Database',
+  // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
+  // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
@@ -480,6 +507,14 @@ if (BATMON_FLOW) {
   // Every name of Crowd__Reserve above: the game's guests are drawn from them, read by the game host as it starts.
   const names = worker('create-crowd', '800');
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd 800 ${(names.stdout ?? '').trim().slice(0, 200)}`);
+  if (names.status !== 0) process.exit(1);
+}
+
+if (BAUCUABONUS_FLOW) {
+  // As many names as the reserve above: with the two equal a place shows about its Size — 3012's 14 seats and, by the hour its day
+  // gives, up to 120 standing guests. Read by the game host as it starts.
+  const names = worker('create-crowd', String(BAUCUABONUS_NAMES));
+  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${BAUCUABONUS_NAMES} ${(names.stdout ?? '').trim().slice(0, 200)}`);
   if (names.status !== 0) process.exit(1);
 }
 
@@ -719,6 +754,7 @@ for (const phase of code === 0 ? phases : []) {
       'xocdia-measure': `---- ${portal}: Xóc Đĩa 2009 measured in a browser (tile → list → room), Bầu Cua 2012 beside it`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
       'batmon-flow': `---- ${portal}: Bát Môn 601 through the page, its guests on`,
+      'baucuabonus-flow': `---- ${portal}: Bầu Cua Bonus 3012 through the page, its table's guests on`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
     }[phase]
