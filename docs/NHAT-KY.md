@@ -195,6 +195,22 @@ Mục mới nhất ở trên cùng.
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
 
+## 2026-12-27 — Két sắt đời B: nạp vào két và rút khỏi két (chat 03, gói 2)
+
+- **Việc**: popup Két Sắt chạy thật. Hai đường mới `POST /api/pay/safe-transfer` và `POST /api/pay/verify-device-withdraw`
+  (`pay.urls`, `T606/GameConfigManager.ts:894-897`); `safe-load` nay trả thêm `main_balance` vì popup tài khoản đọc nó
+  (`T627/PopupUserInfo.ts:367-368`). Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Safe.cs`. Dây: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.9.
+- **Tiền**: không có lớp tiền mới — dùng lại **đúng** `PlayerSafe`, loại tham chiếu `SafeTransfer` và hai tài khoản `PlayerMain` ↔
+  `PlayerSafe` của cổng Sunwin (một giao dịch hai bút toán). Không có mốc EF nào trong gói này. Không đọc số dư rồi mới quyết: ràng buộc
+  không âm của sổ cái phân xử, nên hai lần bấm rút cùng lúc chỉ một lần đi qua (bài `Two_withdrawals_of_the_same_coins…`).
+- **Cạm bẫy**: client coi `status == "OK"` **và** `data[0]` có mặt là đã chuyển (`T609/PopUpKetSat.ts:226-230`) ⇒ mọi lời từ chối
+  tuyệt đối không được mang `data`. `verify-device-withdraw` trả `code: 1` (thiết bị quen, không cần OTP) chừng nào sandbox chưa gửi
+  được OTP; `otp_code` chưa ai đọc. Giới hạn 30 lượt một người một phút dùng chung `PaygateEndpoints.MoveLimiter`.
+- **Cửa cổng**: hai đường mới phải có tên trong `deploy/portal/Caddyfile` (`@genbRest`), nếu không thì nút Chuyển 404 ở production dù
+  test xanh. `DeployConsistencyTests` đếm số hằng `…Path` của mọi tệp `SimmsJsonRest*.cs`: 23 → **26** (gói 1 thêm một, gói 2 thêm hai).
+- **Đột biến**: bỏ chặn `amount < 1` ⇒ hai ca `{"amount":0}` và `{"amount":-5}` của `GenBSafeTests` ĐỎ; khôi phục, dựng lại
+  `--no-incremental` ⇒ 10/10 xanh.
+
 ## 2026-12-27 — Hộp thông tin tài khoản đời B: đổi avatar và đổi mật khẩu (chat 03, gói 1)
 
 - **Việc**: hai mục đầu của hộp "Thông Tin Tài Khoản" chạy thật. Một lệnh phục vụ cả hai — `POST /api/user/update-info`

@@ -236,7 +236,7 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 mục 2.1):
 - Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
   `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
-- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load`, (Pha 3 C7a) `/api/history/*`, (TX MD5 M6) `/faq/*` và (mục 4.3) `/loyalty/ext/v1/profile` tới api; `/ws/card`, `/ws/mini` tới
+- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load` + `/api/pay/safe-transfer` + `/api/pay/verify-device-withdraw` (chat 03 đợt 4; mục 2.9), (Pha 3 C7a) `/api/history/*`, (TX MD5 M6) `/faq/*` và (mục 4.3) `/loyalty/ext/v1/profile` tới api; `/ws/card`, `/ws/mini` tới
   màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
@@ -261,6 +261,10 @@ mục 2.1):
 | `inbox` | không có | `{list, system, read, delete, count}` → `https://<host>/api/inbox/{user,system,read,delete,count}` | hộp thư + chuông (phiếu C, C1; mục 4.7). Client (Go88 GCM:918, Hitclub GCM:932) lấy từng khoá làm URL một lời gọi POST. Thiếu thì URL `""` = chính trang ⇒ chuông không đếm, thư không hiện |
 | `quest` | không có | `{list, reward, count}` → `https://<host>/api/quest/{list,reward,count}` | nhiệm vụ (phiếu C, C3a; mục 4.8). Client đọc như `inbox` (cùng dòng GCM). Thiếu thì popup "Nhiệm vụ" POST vào chính trang ⇒ "Không thể kết nối đến máy chủ !" (`T586/EventController.ts`:182-186) |
 | `popupEventConfig` | không có | `{lsEvents: []}` | tab "Sự kiện" của cùng popup (phiếu C, C3a; mục 4.8): `getEventPopupConfig` chép khoá này (`T607/RMCPopupEventConfig.ts`:14-16), `TabEventController.initData` đọc `lsEvents.length` không chặn (`T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là tab ném lỗi; mảng rỗng hiện nút "không có sự kiện" |
+| `user.update_info_url` | không có | `https://<host>/api/user/update-info` | hộp thông tin tài khoản: đổi avatar, đổi mật khẩu (chat 03 đợt 4; mục 2.8). Thiếu thì bốn tên của client (`changePassURL`, `changeUserName`, `activatePhoneURL`, `updateUserIDURL`) POST vào chính trang |
+| `user.auth_changepw_url2` | không có | `https://<host>/api/user/auth` | ảnh captcha của popup đổi mật khẩu (mục 2.8). Thiếu thì popup xin captcha ở chính trang ⇒ không bao giờ có ảnh |
+| `pay.urls.postSafeTransfer` | không có | `https://<host>/api/pay/safe-transfer` | két sắt: nạp vào két, rút khỏi két (chat 03 đợt 4; mục 2.9). Thiếu thì nút Chuyển POST vào chính trang |
+| `pay.urls.postVerifyDeviceWithdraw` | không có | `https://<host>/api/pay/verify-device-withdraw` | kiểm thiết bị trước khi rút khỏi két, chỉ gọi khi người chơi đã có số điện thoại (mục 2.9) |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`.
@@ -505,7 +509,7 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
 | `POST /api/user/register` | [H] PDK | công tắc đăng ký, captcha, rồi `SignUpAsync` | như đăng nhập |
 | `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết hay bị khoá: `{status: "FAIL", code: 401, message, data: []}`; không rõ: HTTP 503 (dưới đây) |
 | `POST /api/user/logout` (`X-TOKEN`) | đăng xuất | `SignOutAsync` với `session_id` | `{status: "OK", code: 200, message: ""}` |
-| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, message: "", data: [{extra_balance}]}`; phiên hết: `{status: "FAIL", code: 401, message}` |
+| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư chính và số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, message: "", data: [{main_balance, extra_balance}]}`; phiên hết: `{status: "FAIL", code: 401, message}` (mục 2.9) |
 
 - Mọi trả lời là HTTP 200 kèm `{status, code, message, …}`, kể cả khi vượt giới hạn tần suất (KHÔNG 429): client chỉ đọc thân và bật lại
   nút khi HTTP 200–399 ([H] PDN:492-493, PDK:159). `code` trong thân: 200 thành công; 400 kèm `auth: 1` thiếu captcha; 203 captcha sai;
@@ -643,6 +647,33 @@ bằng 400 chứ không phải 401 như các lệnh khác: 401 sẽ để ngư�
 
 **Chưa phục vụ ở lệnh này** (trả 400 "Chức năng này chưa được hỗ trợ."): đổi tên hiển thị (`{fullname}` một mình), kích hoạt số điện
 thoại. Xoá lịch sử giao dịch (`deleteLSCConfig`) là việc của chat 06.
+
+### 2.9 Két sắt — nạp vào két, rút khỏi két (chat 03 đợt 4, 27/12)
+
+Hai đường mới, cùng `pay.urls` với `postSafeLoad` ([H] `T606/GameConfigManager.ts:894-897`), phiên đi ở header `X-TOKEN`:
+`POST /api/pay/safe-transfer` và `POST /api/pay/verify-device-withdraw`. Popup: [H] `T609/PopUpKetSat.ts` (PKS).
+
+**Chuyển** (PKS:208-255):
+- Thân client gửi: `{amount, type, otp_code, isverifydevicewithdraw, os, device, fg, browser}`. Server **chỉ đọc** `amount` (số JSON
+  nguyên, client đã làm tròn ở PKS:56, 73) và `type` (`"DEPOSIT"` nạp vào két, `"WITHDRAW"` rút ra). `fg` không lưu, không log (mục 2.7).
+- Thành công: `{status:"OK", code:200, message:"", data:[{main_balance, extra_balance}]}` — hai số dư SAU khi chuyển, popup hiện thẳng.
+- Từ chối: `{status:"FAIL", code, message}` **và KHÔNG có `data`** — client coi `status == "OK"` **và** `data[0]` có mặt là xong
+  (PKS:226-230), nên một `data` kèm lời từ chối sẽ thành "đã chuyển". Mã: 1 lỗi nghiệp vụ, 401 phiên hết, 403 Origin lạ, 429 quá nhanh.
+- Câu chữ (dùng lại của cổng Sunwin, `SafeMessages`): "Vui lòng nhập số tiền hợp lệ." (thiếu/0/âm/lẻ/chuỗi/quá 2^53−1) · "Vượt quá số
+  tiền bạn có." · "Vượt quá số tiền bạn có trong két." · `type` lạ ⇒ "Chức năng này chưa được hỗ trợ."
+- Tiền: **một giao dịch sổ cái hai bút toán** qua `PlayerSafe` — cùng lớp, cùng loại tham chiếu (`LedgerReferenceKind.SafeTransfer`) và
+  cùng hai tài khoản (`AccountKind.PlayerMain` ↔ `AccountKind.PlayerSafe`) mà cổng Sunwin dùng (`docs/HOP-DONG-TAI-KHOAN-SANH.md` mục 1).
+  Không đọc số dư rồi mới quyết: ràng buộc không âm của sổ cái phân xử mọi cuộc đua, nên hai lần bấm rút cùng lúc chỉ một lần đi qua.
+- Kết quả **không rõ** (sổ cái có thể đã ghi) không bao giờ là "thất bại" (CLAUDE.md §3 luật 10): trả câu riêng mời người chơi xem lại số
+  dư, không tự bù trừ bằng khoá mới.
+- Giới hạn: 30 lượt chuyển một người một phút (`PaygateEndpoints.MoveLimiter`, dùng chung với cổng Sunwin) ⇒ 429 "Thao tác quá nhanh…".
+
+**Kiểm thiết bị trước khi rút** (PKS:102-133): popup chỉ gọi khi người chơi ĐÃ có số điện thoại. Thân `{fg}`. Trả
+`{status:"OK", code:1, message:""}` = thiết bị quen, rút thẳng không cần OTP; `code:0` = phải nhập OTP. Phiên hết ⇒ 401 kèm câu chữ
+(popup toast `message`, PKS:123-125). Chừng nào sandbox chưa gửi được OTP (gói 3) thì luôn là 1.
+
+**Chưa đọc**: `otp_code` — popup chỉ điền khi `OTPInfo.allow_withdraw_safe` bật, mà chưa người chơi nào bật được trước khi tab bảo mật
+lên sóng (gói 1b).
 
 ## 3. Socket card
 
