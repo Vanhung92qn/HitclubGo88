@@ -9,6 +9,9 @@ Ngày: 2026-12-14 · Trạng thái: lead cổng soát **ĐẠT mức nháp** 202
 Phụng đứng đầu danh sách, sáu bàn thành bàn 9 ghế, tiền vào 10 × mức (§2.1); MD5 ở Hổ, Sư, Phụng (§4.1); ô cầu sảnh đọc phòng Long
 (§2.3). Khách ảo ở phòng nhà cái: gói 2 (§4.2). **Hũ Phụng** (gói 3, lead duyệt 18/12): §19.
 
+**Sửa 2026-12-26** (chủ, đợt 4 chat 08): Hũ Phụng **chỉ nổ khi admin đặt**, hết tự nổ (§19.1); mọi `202` mang `cH`, chat cũ còn nguyên khi
+vào lại (§4); khách ảo chat như người gõ thật, không nói câu mẫu nào của client (§11).
+
 Xóc Đĩa là **phòng nhà cái** (trên Sunwin là `IHouseRoomGame`, `../../HOP-DONG-PHONG-NHA.md`), không phải bàn ngồi ghế. Phần riêng của
 phòng nhà cái đời B viết ở đây: dòng sảnh, chơi nhanh, các khung trong phòng. Những khung dùng y hệt bàn bài thì dẫn sang hợp đồng khung
 bàn đời B `HOP-DONG-BAN-CHOI` của làn Bàn game bài (cùng thư mục; nhánh `portal/card-table`, `5f38f499`): đường vào §2.2–§2.5, trả lời
@@ -222,6 +225,7 @@ xử lý khung (`HOP-DONG-BAN-CHOI` §1): ô đọc không kiểm mà thiếu th
 | `tTU` | :404-406 → :1019-1026 | tổng người trong phòng; bàn chung hiện `tTU − 8` | gửi: người thật + khách ảo |
 | `tr` | :409 → :1328-1332 `t.length` **không kiểm** | soi cầu: **boolean**, `true` = Chẵn; cũ → mới; client vẽ 32 ô cuối (:268-277, :1340-1360) | **luôn**, ≤ 32 [ĐỊNH NGHĨA] |
 | `trd` | :409 → :1333-1337 → :1363 | đuôi rồng: `rt` 0…4, cùng ván với `tr` (XDT:8-28) | gửi, cùng danh sách |
+| `cH` | Hitclub `T606/GameController.ts:352-359`, Go88 `:354-361` → `T097/ChatController.ts:201-307` | lịch sử chat `{uid, tst, mgs, fu}`; client **xoá sạch khung chat ở mỗi `202`** rồi đổ lại từ đây | 50 câu cuối của phòng, cũ trước (khung chat của Xóc Đĩa giữ 50 dòng, `ChatInGamePopupBauCua` `totalChatItem`); ít hơn nếu núm `history_lines` đặt. Phòng chưa có câu nào ⇒ không gửi ô. `fu` là tên (chuỗi); câu không có tên người nói bị bỏ |
 | `rmT` | :415-417 | ms còn lại của pha cược; client đếm `rmT / 1000` trên thanh 20 s | như Sunwin |
 | `ets[]` | :424-430 | `{eid, v}` tổng cửa; chỉ đặt khi `v > 0` | đủ 7 cửa |
 | `rsB` | :434-436 | ngoài pha cược: `rt` của ván vừa mở bát ⇒ client vẽ bát mở, không ghi soi cầu (`showResult(…, true)`, :1216) | chỉ khi ván cuối ĐÃ mở bát (§12) |
@@ -368,13 +372,18 @@ ra), `206` gộp vào/ra (+ `tTU`, GC:239-254), `205` tiền, `310` / `317` số
 - Chat: client nâng ngưỡng chặn số trong chat lên 99 chữ số cho Xóc Đĩa (XDC:193-198); bàn chung chặn chat khi `gold < minGoldToChat`
   (mặc định 20.000, GCM:261) (XDC:1567-1569). Câu nhanh có sẵn ở client (XDC:1463-1465).
 - Đời B không có nhánh `1105` (XDC:199-238) ⇒ không gửi `ruc` / `1105`.
-- Chat của khách ảo (gói 2, chỉ ở bốn phòng nhà cái, §4.2; `XocDiaSevenGatesBotChatter`): người nói là khách đang ngồi ghế; nhịp và
-  công tắc theo dòng 2009 của bản cài đặt bot (600 câu/giờ mỗi phòng, 20 ‰ biểu cảm, nói cả khi không ai xem). Câu của khách không ghi
-  DB. Núm `history_lines` để trống: chỉ bàn cc30 đọc nó (`Cc30ChatKept.cs:62`). Lời: 17 trong 18 câu nhanh của client (XDC:1463-1465;
-  trừ "Chẵn ơi, em ở đâu!") + lời gọi cửa vừa cược ("Chẵn đi ae", "Lẻ đi ae", "4 đỏ!", "Sấp đôi!", "3 trắng 1 đỏ"…). Biểu cảm là `":1"` … `":12"` — đúng chuỗi nút biểu cảm trong phòng gửi (prefab
-  `ChatInGamePopup` → `ChatEmoItem.onClickThis`; `checkAndShowEmo` chạy hoạt cảnh N của spine `Emotion`): thắng 6, 8, 9, 11, 12 (cười,
-  kính râm); thua 1, 5, 10 (năn nỉ, kéo khoá miệng, khóc); đang nghĩ 3, 4, 7; vu vơ 2, 6, 7, 12. Hai câu hũ của client (khi `nodeHu`
-  bật, XDC:1463-1464): khách ở Phụng nói thêm khi Hũ Phụng chạy (§19).
+- **Lịch sử chat**: phòng giữ 50 câu cuối, của người thật lẫn khách, cả mười phòng, qua cả lần deploy (`game.bot_chat_tail`,
+  `BotChatTails`); mọi `202` gửi lại trong `cH` (§4). Mỗi câu tới một socket đúng một lần: trong `cH`, hoặc bằng `102` nếu nói sau ảnh chụp
+  (`XocDiaSnapshot.Said`). Hàm dựng `cH` dùng chung cho mọi phòng đời B: `TableFrames.ChatHistory`.
+- Chat của khách ảo (chỉ ở bốn phòng nhà cái, §4.2; `XocDiaBotChatter`, lời ở `XocDiaSevenGatesChatComposer`): người nói là khách đang
+  ngồi ghế; nhịp và công tắc theo dòng 2009 của bản cài đặt bot (600 câu/giờ mỗi phòng, 20 ‰ biểu cảm, nói cả khi không ai xem).
+  Lời ghép như người gõ thật (chủ 26/12): ngắn (≤ 45 ký tự), có dấu hay không dấu, viết tắt, thỉnh thoảng gõ sai hay kéo dài chữ; mỗi khách
+  một kiểu gõ cố định theo id. Câu theo đúng việc vừa xảy ra: cửa khách vừa cược (theo cầu hay bẻ cầu), cửa vừa ăn, cửa vừa thua, cầu bệt
+  / gãy / 1-1 / vừa ra bốn đỏ, bốn trắng trên soi cầu phòng đang hiện, hũ (chỉ ở Phụng, khi Hũ Phụng chạy). Không câu nào lặp trong 50 câu
+  gần nhất của phòng. **Không bao giờ** là một trong 20 câu nhanh của client (XDC:1463-1465, gồm hai câu hũ), kể cả khi khác dấu, khác hoa
+  thường (`IsClientLine`). Biểu cảm là `":1"` … `":12"` — đúng chuỗi nút biểu cảm trong phòng gửi (prefab `ChatInGamePopup` →
+  `ChatEmoItem.onClickThis`; `checkAndShowEmo` chạy hoạt cảnh N của spine `Emotion`): thắng 6, 8, 9, 11, 12 (cười, kính râm); thua 1, 5, 10
+  (năn nỉ, kéo khoá miệng, khóc); đang nghĩ 3, 4, 7; vu vơ 2, 6, 7, 12.
 
 ## 12. Không lộ
 
@@ -553,21 +562,23 @@ Hũ của phòng Phụng (room 9) — LAB ONLY, bản 2 của khung hũ (`../../
 
 - **Bát hũ**: 4 ô dưới bát — đúng 4 cột của mini slot client (`listXocDiaSlotCot`, mỗi cột 5 hình 0…4 = số xu trắng). Ô không thuộc MD5
   (chuỗi gốc chỉ gồm xu và khoá, §4.1).
-- **Nổ**: ≥ 3 ô bằng hình của bát (`rt`) ⇒ hũ nổ trên **cửa của hình**: 0 trắng → 4 Đỏ (`eid` 0), 1 → 3 Đỏ (1), 2 → Sấp Đôi (6),
-  3 → 3 Trắng (3), 4 → 4 Trắng (4). Không bao giờ Chẵn, Lẻ (`XocDiaSevenGatesSlot.GateOf`).
+- **Nổ**: **chỉ khi admin đặt lệnh** cho ván đó (chủ 26/12; tới gói đó bát hũ còn tự nổ ≈ 1 ván trong 927). Bát của ván nổ hiện ≥ 3 ô bằng
+  hình của bát (`rt`), hũ nổ trên **cửa của hình**: 0 trắng → 4 Đỏ (`eid` 0), 1 → 3 Đỏ (1), 2 → Sấp Đôi (6), 3 → 3 Trắng (3),
+  4 → 4 Trắng (4). Không bao giờ Chẵn, Lẻ (`XocDiaSevenGatesSlot.GateOf`). Bát của ván không nổ không bao giờ hiện ≥ 3 ô như thế.
 - **Rút** lúc đóng ván (khoá cược, 1 → 2), trong CÙNG giao dịch, SAU set cầu / auto thua, bằng RNG mật mã (`IRandomSource` →
   `RandomNumberGenerator`). Mỗi ô: rút 0…39.999; < 2.628 ⇒ hình của bát (p = 2.628 / 40.000 = 0,0657), còn lại chia đều 9.343 số cho
   mỗi hình khác. p là hằng của luật, không phải núm (lead 18/12, mô hình C).
-- Ba cách rút (`SlotDraw`):
-  - `Free`: có người trên cửa của hình, không lệnh nổ ⇒ mỗi ô rút riêng như trên; ván tự nổ với q = 4p³(1−p) + p⁴ ≈ 1/927.
-  - `Popping`: có lệnh nổ của admin và có người trên cửa ⇒ 4 ô cùng hình với xác suất 2.628 / 152.116 (đúng tỉ lệ 4-trong-4 của
-    `Free` khi đã nổ), còn lại 3 ô cùng hình, một ô (vị trí đều) là một hình khác (đều).
-  - `NotPopping`: **không ai** (ví lẫn khách ảo) trên cửa của hình ⇒ rút `Free` lại tới khi < 3 ô cùng hình (tối đa 32 lần; quá thì từ
-    chối, không bao giờ đặt một bát nổ mà không ai nhận). Lệnh nổ (nếu có) bị huỷ, lý do `NobodyOnTheGate`.
+- Hai cách rút (`SlotDraw`):
+  - `Popping`: có lệnh nổ của admin **và** có người (ví hay khách ảo) trên cửa của hình ⇒ 4 ô cùng hình với xác suất 2.628 / 152.116 (tỉ lệ
+    4-trong-4 giữa các lần rút riêng ra ≥ 3 ô), còn lại 3 ô cùng hình, một ô (vị trí đều) là một hình khác (đều).
+  - `NotPopping`: mọi ván khác ⇒ mỗi ô rút riêng như trên, rút lại cả bốn tới khi < 3 ô cùng hình (tối đa 32 lần; quá thì từ chối, không bao
+    giờ đặt một bát nổ mà hũ không nổ). Lệnh nổ mà **không ai** trên cửa của hình ⇒ lệnh bị huỷ, lý do `NobodyOnTheGate`.
 - **Lệnh nổ của admin** ghi ở **cửa 7 "cửa bát"** (`XocDiaSevenGatesJackpotRoom.BowlGate`): người vận hành không chọn cửa; câu `UPDATE`
   có điều kiện 1 → 2 quyết lệnh đổi 7 thành cửa của bát lúc đóng (rule 18). Set cầu đi trước: bát theo set cầu, ô rút theo bát đó.
+- **Lần tự nổ cũ** (`origin` 2, trước 26/12: 29 lần ở Hitclub, 17 ở Go88) còn trong DB: ràng buộc và trigger của V803, hai phép đối soát
+  (§19.4) và chữ "Tự nổ (luật)" ở lịch sử trang admin giữ nguyên vì chúng.
 - **Quỹ**: mầm 50.000.000 (V803 tạo dòng `game.jackpot_pool` 2009); mỗi ván Phụng nạp ⌊(cược ví + cược khách ảo) × 50 / 10.000⌋
-  (0,5 %), không trần; nổ thì về mầm. Quỹ là **số**, không phải tài khoản sổ cái.
+  (0,5 %), không trần; nổ thì về mầm. Hết tự nổ thì quỹ chỉ tăng tới lần admin đặt (đo 26/12: 5–6 tỷ mỗi ngày). Quỹ là **số**, không phải tài khoản sổ cái.
 - **Chia**: cho mọi người trên cửa nổ theo tiền cược (`JackpotShares.Split`) — ví thật và tên khách ảo (khách ngồi ghế theo click; tiền
   đám đông trên cửa chia cho ≤ 20 khách đứng, bội 1.000; `XocDiaSevenGatesJackpotNames`). Phần ví: một giao dịch sổ cái `HouseCapital` →
   ví, tham chiếu `JackpotPop` (24), khoá `jackpot:pop:<id>`, TRƯỚC giao dịch quyết toán `xd:settle:<id>` — host chết giữa chừng, host
@@ -595,7 +606,7 @@ Hũ của phòng Phụng (room 9) — LAB ONLY, bản 2 của khung hũ (`../../
 - Người chơi thấy ở Phụng khi hũ chạy (hành vi sẵn của client, §15): nhãn hũ và mini slot; nút "Đặt lại" / "x2" thay bằng nút tự cược
   (`nodeAutoCuoc.active = nodeHu.active`, XDC:543-556), bật thì client tự gửi `909` mỗi ván (§6.2); popup lịch sử hũ
   (`resources/TX/popupXocDiaLichSuHu`, có ở cả hai client); hai câu chat nhanh "Hũ ơi em ở đâu ?", "Mày chạy đâu cho thoát Hũ ơi"
-  (XDC:1463-1464) — khách ảo ở Phụng cũng nói (§11).
+  (XDC:1463-1464) — khách ảo không nói hai câu này, chúng nói về hũ bằng lời khác (§11).
 - Long, Hổ, Sư, sáu bàn, hay công tắc hũ tắt: không ô nào ở trên.
 
 ### 19.3 Không lộ (thêm vào §12)
@@ -626,7 +637,11 @@ Hũ của phòng Phụng (room 9) — LAB ONLY, bản 2 của khung hũ (`../../
   trả kịp, chia theo cược) do các phép hũ dùng chung lo.
 - Kiểm trước deploy, chỉ đọc, trên từng cổng: `deploy/scripts/xocdia2009-jackpot-before.sql` (`../../VAN-HANH.md` §20).
 
-### 19.5 Chọn p: bảng và cách tính (lab của làn, lead chốt 3 lần/ngày)
+### 19.5 Chọn p: bảng và cách tính (lab của làn 18/12, khi hũ còn tự nổ)
+
+🔴 **Từ 26/12 hũ không tự nổ** (§19.1): nhịp nổ, hũ lúc nổ và EV dưới đây không còn áp dụng. p chỉ còn quyết bát hũ của ván không nổ trông thế
+nào (2 ô cùng hình ≈ 2,3 % số ván) và tỉ lệ 4 ô giống nhau khi admin cho nổ. Người cược: mọi cửa EV 0,99, trừ ván admin cho nổ. Giữ bảng để tra
+lại các lần tự nổ cũ.
 
 Cách tính: Phụng lúc đông 567 người (§4.2), độ đầy trung bình trong ngày 0,64 ⇒ ~116 ván/giờ, **2.787 ván/ngày**. Cược của khách một ván
 lúc đông ~583 tr (Chẵn/Lẻ 153 tr mỗi cửa, cửa khác ~55 tr) ⇒ quỹ tăng ~2,91 tr/ván lúc đông, **trung bình ngày 1,86 tr/ván**
@@ -655,8 +670,8 @@ lúc đông ~583 tr (Chẵn/Lẻ 153 tr mỗi cửa, cửa khác ~55 tr) ⇒ qu�
 - Nổ tay: trang admin Xóc Đĩa, phòng Phụng, nút "Nổ hũ ván này"; hoặc `jackpot-pop 2009 --gate 7` (`../../VAN-HANH.md` §20). Cửa khác 7:
   từ chối kèm lời.
 - Mã Tứ Linh 14 cũ (`XocDiaJackpotRoom`, V091 `game.admin_ask_xocdia_jackpot`) đã chết từ dọn 2F: gói này không đụng.
-- Bài: `XocDiaSevenGatesSlotTests` (thuần, mọi số của một ô), `XocDiaSevenGatesJackpotTests` (PG: nổ theo luật, lệnh admin + set cầu, không
-  ai trên cửa, host chết, lệnh đua với đóng ván, DB từ chối, đối soát, bảng admin), `XocDiaSevenGatesJackpotMigrationTests` (V803/V804 trên
+- Bài: `XocDiaSevenGatesSlotTests` (thuần, mọi số của một ô), `XocDiaSevenGatesJackpotTests` (PG: không lệnh thì không bao giờ nổ, lệnh admin +
+  set cầu, không ai trên cửa, host chết, lệnh đua với đóng ván, DB từ chối, đối soát, bảng admin), `XocDiaSevenGatesJackpotMigrationTests` (V803/V804 trên
   DB có ván mọi trạng thái, kịch bản trước deploy), `XocDiaSevenGatesGatewayTests.Phoenix` (JSON đầu–cuối), `XocDiaSevenGatesFramesTests`,
   `XocDiaSevenGatesBotChatterTests`, `JackpotPopAdminSwitchTests`, `JackpotEndpointContractTests`, `WorkerJackpotPopTests`,
-  `DeployConsistencyTests`. Đột biến M1–M13: `../../NHAT-KY.md` 2026-12-18.
+  `DeployConsistencyTests`. Đột biến M1–M13: `../../NHAT-KY.md` 2026-12-18; bỏ điều kiện "có lệnh" ⇒ đỏ: 2026-12-26.
