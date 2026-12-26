@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Deploy lượt 1 của đợt 4: sáu gói lên hai cổng (lead)
+
+- **LIVE** Hitclub 15:06, `345b32de4`: popup Thông tin cá nhân; `app_info.brandCode` (chat 10); nút NỔ NGAY của Aviator (chat 11); hũ Tài Xỉu chỉ nổ khi admin đặt (chat 07); bảng xếp hạng Tài Xỉu và MD5 giữ trong RAM (chat 13);
+  hũ Bầu Cua 2012 bật, mầm 50 triệu, V980 (chat 09). `game-probe` PASS 47; gamehost cũ chạy 5 giờ, dừng với mã 0.
+- **Bảng xếp hạng Tài Xỉu** (chat 13, `TaiXiuRankingWeek.cs`, `RankingWarmup.cs`): Api giữ tiền thắng thua từng ngày của tuần, mỗi lần bấm chỉ đọc ván mới; đọc nền lúc khởi động và mỗi phút.
+- **Chưa thử trên cổng**: lệnh nổ hũ Tài Xỉu của admin (chưa ai dùng lần nào), nút NỔ NGAY. Nhờ chủ bấm.
+- **Cách làm đổi giữa chừng**: chủ hỏi vì sao chat nào cũng lâu. 9 chat chung một máy, CPU chạm 100%; mỗi chat build trọn solution và chạy Architecture trước khi nộp, lead lại làm lần nữa. Từ 15:00 chat chỉ build phần mình, lead build trọn một
+  lần lúc gộp.
+
 ## 2026-12-26 — Popup Thông tin cá nhân hết báo lỗi; các bảng của Bát Môn mở được (lead; chat 10 gói 1)
 
 - **Popup Thông tin cá nhân**: server có thêm `GET /loyalty/ext/v1/profile` (`SimmsJsonRest.Loyalty.cs`), cửa cổng mở đường này. Lớp VIP bật sẵn trong prefab của popup nên client gọi tuyến ở mỗi lần mở; không có thì
