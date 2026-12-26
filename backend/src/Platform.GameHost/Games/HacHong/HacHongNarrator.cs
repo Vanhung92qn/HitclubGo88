@@ -106,6 +106,12 @@ internal sealed partial class HacHongNarrator(
     /// <summary>A watcher disposed: the zone left, logged out, or watches through another.</summary>
     public void Leave(HacHongWatcher watcher) => _watchers.TryRemove(watcher, out _);
 
+    /// <summary>The settled rounds the table shows, oldest first (<c>htr</c>) — its newest from its 5006 on; none before the first telling.</summary>
+    public IReadOnlyList<HacHongPast> Road => Volatile.Read(ref _told)?.History ?? [];
+
+    /// <summary>The jackpot's pool as last told (<c>tJpV</c>), the jackpot off too — as the table shows it; null before the first telling.</summary>
+    public long? Pool => Volatile.Read(ref _told)?.Pool;
+
     /// <summary>
     /// The table as it stands, for one zone (5000), in <paramref name="codec"/>. Null when nothing can be shown yet: the first telling
     /// brings the zone its turn. A round in play shows its hash and the zone's own stakes; its cards only once it is settled (§7).
@@ -208,7 +214,7 @@ internal sealed partial class HacHongNarrator(
     }
 
     /// <summary>
-    /// A chat line of the table (<see cref="HacHongChatCommand"/>), told under its writer's id and name to every zone watching here — its
+    /// A chat line of the table (<see cref="HacHongChatCommand"/>, <see cref="HacHongGuestChatter"/>), told under its writer's id and name to every zone watching here — its
     /// writer's too: the client shows a line only when it comes back (CHD:265-281). Kept for a joiner's table and across a deploy; told
     /// nowhere else.
     /// </summary>
