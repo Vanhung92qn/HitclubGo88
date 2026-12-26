@@ -286,9 +286,19 @@ Client có sẵn chữ cho vài tình huống và tự hiện, không cần serv
   `8007` không bao giờ có.
 - `md5` công bố **lúc mở ván** (`8005`), chuỗi gốc `rs.t` chỉ ra ở `8006` / `8000` gS 3. Client hiện `md5` ngay từ pha cược
   (MD5:50-65, UI:118) ⇒ **kết quả rút và cam kết lúc mở ván**, như Tam Hoa 602 (`HOP-DONG-TAM-HOA.md` §7), không như Bát Môn.
-- Chuỗi kết quả `t` = `#<sid>{<starter>,<winner>,<bullet>}<key>`; `key` 32 ký tự `0-9A-Za-z` rút bằng RNG mật mã lúc mở.
-  `md5` = **SHA-256**(`t`), 64 hex chữ thường (CSV:7 "Copy chuỗi SHA256 thành công!"; client không tự băm, chỉ hiện và chép).
-  DB giữ `CHECK`: cam kết luôn khớp chính nó, như Tam Hoa.
+- 🔴 **Client TỰ TÁCH `rs.t`** [ĐỌC: `scripts/T666/RRUtil.ts:32-44` `parseMD5Result`] — khác Tam Hoa, định dạng **không tự do**:
+  `/^#(\d+):___\[([^\]]+)\](?:___\[([^\]]+)\])?/`. Khớp thì nhóm 2 được tô màu và **cả đoạn khớp bị thay**, phần đuôi giữ
+  nguyên; nhóm 3 (nếu có) nằm trong đoạn khớp nên **không hiện**. Màu: `#ff0000` nếu nhóm 2 (hạ chữ) chứa `"red"`, còn lại
+  **luôn** `#00ff00` — nhánh `green` là biểu thức dấu phẩy, không phải điều kiện. Không khớp ⇒ chỉ cắt 20 ký tự + `"..."`.
+- ⇒ Chuỗi kết quả `t` = **`#<sid>:___[<RED|GREEN> - Viên đạn <bullet>]___[<key>]`**, ví dụ
+  `#1201:___[RED - Viên đạn 3]___[aZ09…]`. Màu phải là chữ **tiếng Anh** `RED` / `GREEN` (hàm chỉ biết hai chuỗi ASCII đó);
+  `bullet` 1..6; `starter` suy ra từ bất biến (mục 1) nên không cần trong chuỗi. Người chơi thấy ô kết quả tô màu, `key` ẩn
+  nhưng nút chép lấy **cả chuỗi** (`contentValue`, RRMD5:69-76) để tự băm lại.
+- `key` 32 ký tự `0-9A-Za-z` rút bằng RNG mật mã lúc mở. `md5` = **SHA-256**(`t`), 64 hex chữ thường (CSV:7 "Copy chuỗi SHA256
+  thành công!"; client không tự băm, chỉ hiện 20 ký tự đầu và chép). DB giữ `CHECK`: cam kết luôn khớp chính nó, như Tam Hoa.
+- **Hai ô khác nhau trên cùng một khung hiện chữ**: `md5` (tiêu đề `SHA256`, suốt pha cược) và `rs.t` (tiêu đề `MD5 Result`, từ
+  phát đạn cuối) — RRMD5:50-62 `n = i ? t.md5 : t.md5Result`, UI:84 và UI:118 truyền `i = true`, END:131/150/260 phát
+  `LAST_BULLET_FIRE` nên `i` về mặc định `false`. Lịch sử cược cũng hiện cả hai (BHD:86-89).
 - 🔴 **Cần gạt của admin áp cho ván ĐANG chạy, lúc đóng cược** [lead chốt 2026-12-27, câu 5], đúng như Tam Hoa 602 §8.3.
   Ván bị lái thì `rs.t` mang kết quả **hiện** nên băm ra không khớp `md5` đã công bố — chủ đã nhận cách này (14/12, tiền lệ
   Tài Xỉu MD5 2100). Phương án không chọn: admin chỉ đặt kết quả cho ván **chưa mở** (như Lô Đề 2303).
