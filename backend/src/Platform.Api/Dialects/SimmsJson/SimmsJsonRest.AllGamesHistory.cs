@@ -63,6 +63,7 @@ internal static partial class SimmsJsonRest
             [602] = new("vgmn_89", "Tam Hoa"),                            // :197; gameNameConvert :156; not in allowShowGameYourBet
             [610] = new("vgmn_88"),                                       // :178; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [611] = new("vgmn_98"),                                       // :196; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [612] = new("vgmn_203"),                                      // :195; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2303] = new("mn_1005", Cell: AllGamesCell.LoDe),             // V680:1, the lobby's tile; named by its line (gameNameConvert :153-155); a ticket's text (LSCAllItem.ts:144-154)
             [302] = new("vgld_1005", "Lotte", AllGamesCell.Text),       // :166; gameNameConvert Lotte (:154); no case of its own, so plain text (LSCAllItem.ts:201-203)
             [2415] = new("vgkn_1003"),                                    // :169; not in allowShowGameYourBet

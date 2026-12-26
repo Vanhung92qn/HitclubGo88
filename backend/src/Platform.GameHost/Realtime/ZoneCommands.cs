@@ -22,6 +22,7 @@ using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BatMon;
 using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.RussianRoulette;
+using Platform.GameHost.Games.LongTu;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
@@ -292,6 +293,10 @@ internal sealed class ZoneCommands
     /// Cò Quay Nga's (611) requests, "roulettePlugin" (<see cref="RussianRouletteCommands"/>, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §5), on
     /// a portal that serves the game. Null: none of them.
     /// </param>
+    /// <param name="longTu">
+    /// Long Tu's (612) requests, "longTuPlugin" (<see cref="LongTuCommands"/>, docs/cong/go88/HOP-DONG-LONG-TU.md §5), on a portal that
+    /// serves the game. Null: none of them.
+    /// </param>
     /// <param name="loDeMd5Chat">
     /// Siêu Tốc MD5's (2303) chat, "numberGameChatPlugin" (<see cref="LoDeMd5Chat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that
     /// serves the game: its page never asks to listen, so it is the zones' <see cref="Follower"/> too. Null: none of it.
@@ -321,6 +326,7 @@ internal sealed class ZoneCommands
         TamHoaCommands? tamHoa = null,
         HacHongCommands? hacHong = null,
         RussianRouletteCommands? russianRoulette = null,
+        LongTuCommands? longTu = null,
         LoDeMd5Chat? loDeMd5Chat = null,
         NumberGameChat? numberGameChat = null)
     {
@@ -368,6 +374,7 @@ internal sealed class ZoneCommands
             .. tamHoa is null ? [] : tamHoa.Declared,
             .. hacHong is null ? [] : hacHong.Declared,
             .. russianRoulette is null ? [] : russianRoulette.Declared,
+            .. longTu is null ? [] : longTu.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
             .. numberGameChat is null ? [] : numberGameChat.Declared,
             .. aviator.Declared,

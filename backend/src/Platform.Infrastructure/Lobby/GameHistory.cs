@@ -823,6 +823,7 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.TamHoaRound
         or LedgerReferenceKind.HacHongRound
         or LedgerReferenceKind.RussianRouletteRound
+        or LedgerReferenceKind.LongTuRound
         or LedgerReferenceKind.LoDeDraw
         or LedgerReferenceKind.KenoTwentyOfEightyRound
         or LedgerReferenceKind.NumberGameRound

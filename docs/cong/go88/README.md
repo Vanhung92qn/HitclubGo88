@@ -143,7 +143,7 @@ Cột **Vào được**:
 | 47 | Bầu Cua Bonus | BAUCUA_BONUS=97 (:120) · vgmn_97 (:193) | baucuabonus (GBC:8) · BauCuaBonus | Có\* | BauCua, bản Bonus — Mới |
 | 48 | Russian Roulette | RUSSIAN_ROULETTE=98 (:123) · vgmn_98 (:196) | russianroulette (GBC:61) · RussianRoulette | Có\* | `RussianRoulette` — Cò Quay Nga 611, [hợp đồng](HOP-DONG-CO-QUAY-NGA.md) |
 | 49 | Bát Môn | — · vgmn_99 (:174) | eightgates (GBC:26) · EightGate | Có\* | Mới |
-| 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | Mới |
+| 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | `LongTu` 612, [hợp đồng](HOP-DONG-LONG-TU.md) |
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
 | 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe, bản MD5 đời B (2303; rút và cam kết lúc mở kỳ, khác máy với `SieuToc` 303) |
 | 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno `TwentyOfEighty` (2415; Keno của Sunwin là 415, cc30) — đã làm 16/12 |

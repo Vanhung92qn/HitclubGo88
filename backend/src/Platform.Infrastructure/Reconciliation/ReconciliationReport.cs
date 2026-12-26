@@ -723,6 +723,52 @@ public readonly record struct ReconciliationCheck
     /// the round showed: the other checks compare the money with the stored returns; only this one says whether those returns are the cards'.
     /// </summary>
     public static readonly ReconciliationCheck HacHongRoundGotWhatItsCardsSay = new(nameof(HacHongRoundGotWhatItsCardsSay));
+    /// <summary>A Long Tu round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-LONG-TU.md §8.2).</summary>
+    public static readonly ReconciliationCheck LongTuEndedRoundEscrowIsEmpty = new(nameof(LongTuEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Long Tu round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck LongTuLiveRoundEscrowHoldsItsBets = new(nameof(LongTuLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Long Tu position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck LongTuPositionsEqualTheirBets = new(nameof(LongTuPositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Long Tu round as its rows say: debited all they staked; credited what the round stored for them (a
+    /// settled round its return, a refunded one the stake). And the other way: a round's transaction moves no account but its players' main
+    /// accounts, its own escrow and the house's capital, and names a round.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundPaidEachPlayerItsReturn = new(nameof(LongTuRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// 🔴 A settled Long Tu round of the deal (result_source 1) shows the cards its hash was made of:
+    /// '#&lt;counter&gt;{&lt;blue codes&gt;|&lt;red codes&gt;}&lt;key&gt;' hashes to the md5 its open published
+    /// (docs/cong/go88/HOP-DONG-LONG-TU.md §7). A round a lever chose is skipped by its mark alone (result_source 2, 3), never by the cards
+    /// it shows: a steered round without its mark is reported.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundOfTheDrawKeepsItsCommitment = new(nameof(LongTuRoundOfTheDrawKeepsItsCommitment));
+
+    /// <summary>
+    /// 🔴 A settled Long Tu round shows eight cards of one deck, KEEPS THE THREE A SIDE IT DEALT — a lever may swap the fourth alone,
+    /// because the first three were face up and the turns were priced off them — and calls the winner its cards give.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundShowsTheCardsItWasDealt = new(nameof(LongTuRoundShowsTheCardsItWasDealt));
+
+    /// <summary>No Long Tu round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck LongTuGameKeepsItsSchedule = new(nameof(LongTuGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Long Tu round settled lately stores as its return is what the game's rules give for its bets, the quote each
+    /// was taken at and the winner the round showed: the other checks compare the money with the stored returns; only this one says whether
+    /// those returns are the result's.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundGotWhatItsResultSays = new(nameof(LongTuRoundGotWhatItsResultSays));
+
+    /// <summary>
+    /// 🔴 Every cell of a Long Tu round settled lately is quoted at what the board in front of it is worth — the quotes counted again from
+    /// the cards the round shows (Games.LongTu.Odds) — and every bet of it was taken at its cell's quote. Long Tu prices each cell off its
+    /// board instead of paying a fixed table, so this is what holds the price a bet was paid at to something nobody chose.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuCellsArePricedOffTheirBoard = new(nameof(LongTuCellsArePricedOffTheirBoard));
 
     /// <summary>A Russian Roulette round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §8.2).</summary>
     public static readonly ReconciliationCheck RussianRouletteEndedRoundEscrowIsEmpty = new(nameof(RussianRouletteEndedRoundEscrowIsEmpty));

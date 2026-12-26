@@ -36,6 +36,7 @@
     <ProjectReference Include="..\Games.HacHong\Games.HacHong.csproj" />
     <ProjectReference Include="..\Games.NumberGame\Games.NumberGame.csproj" />
     <ProjectReference Include="..\Games.RussianRoulette\Games.RussianRoulette.csproj" />
+    <ProjectReference Include="..\Games.LongTu\Games.LongTu.csproj" />
   </ItemGroup>
 
   <ItemGroup>
