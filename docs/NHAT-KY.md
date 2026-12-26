@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Khảo sát nhóm Ktek: 14 slot + 4 game bàn, một cửa, ba biến thể dây (chat 35, bước 1)
+
+- **Việc**: 18 ô sảnh của nhà cung cấp Ktek còn trống server. Đọc mã client hai cổng, trả lời bốn câu của phiếu, ra
+  `docs/cong/go88/KHAO-SAT-KTEK.md`. Chưa viết mã: bước 2–3 (dựng cửa chung + slot đầu tiên) chờ lead duyệt.
+- **Một cửa, không phải mỗi game một server**: cả ba ngăn xếp (slot đời cũ, slot v3, game bàn) đều lấy `globalNetwork` rồi gọi
+  `MessageManager.initSocket` một lần — đúng cửa cc30 mà Xì Dách 7994 đang chạy (`T241/globalNetworkV3.js:9, 22-23, 37`). Vận
+  chuyển, đăng nhập token, ví, chat đã có sẵn. Riêng Bắn Cá 1999 **không** qua cửa này (`new WebSocket` thô).
+- **Ba biến thể dây slot, không phải một**: bảy slot đời cũ không bật `USE_SHORT_PARAM` dùng tham số **dài** và thân tin nhắn
+  **lồng** dưới `data[serviceId].data` (`T321/gameStateSlot.js:1182`) — Sunwin chưa bao giờ có dạng này, phải viết mới. Ba slot
+  đời cũ còn lại và cả bốn slot v3 dùng tham số ngắn, trùng dây "mitek" của cc30 Sunwin.
+- **Chép được tới đâu**: Sicbo Dragon 3998 và Sicbo Super 3932 trùng **cả bảng 52 cửa** của Sicbo Tài Phú 3979 ⇒ chép
+  `Games.Sicbo`; Baccarat 3997 cùng 5 cửa nhưng đánh số khác ⇒ chép `Games.Baccarat`, viết lại `Gate.cs`; Rồng Hổ 3919 có 19 cửa
+  xếp khác ⇒ cửa và bảng trả viết mới. Ngăn xếp slot cc30 mà gói dọn 2C xoá (~3.300 dòng) lấy lại được ở `17a58ee9b~1`, và bảng
+  DB của nó vẫn còn trong cây ⇒ đã có sẵn trên production.
+- **Hai chỗ nhầm trong tài liệu cũ đã sửa**: `HOP-DONG-SLOT-LON.md` §7 đếm sáu game Ktek và nói "mỗi game một máy chủ";
+  `DOI-CHIEU-NHA-CUNG-CAP.md` §8 để ngỏ câu "có thể trùng cc30 Sunwin" từ 16/12.
+- **Cạm bẫy**: `PAY_LINE_LENGTH` **không** phải số hướng thắng, chỉ là số đường cược dùng làm số chia mệnh giá
+  (`T322/Bet.js:171-172`) — đọc nhầm thì sai bảng trả. `MsgKeyMapping` gộp **cả hai chiều** vào một bảng, nên tra ngược phải lọc.
+  Ba ô sảnh khai `sceneName` trỏ cảnh không có trong `GameBundleConfig.ts` (9987 → `g9994`, 9999 → `g9999`, 1999 →
+  `DTGameScene_sd`): sửa được ở bản sảnh của server, không cần vá client.
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
