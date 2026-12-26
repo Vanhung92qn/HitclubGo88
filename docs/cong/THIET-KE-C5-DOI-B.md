@@ -927,6 +927,28 @@ trong trang họ: không làm.
 `DeployConsistencyTests.PortalDoor`. Trên client thật cục bộ (`e2e/genb-local.mjs`, ván giả, trang nguồn giả ở origin khác): NHAT-KY 26/12.
 Chính lần chạy đó bắt được tuyến vé 404 ở api đời B, thứ mà bốn bài trên đều xanh.
 
+### 2.15 Ảnh luật tám bàn C5 và Tài Xỉu Live — đã làm, còn TẮT (đợt 4 phiếu 05, 26/12)
+
+Chữ và số ở `tools/faq-images/live.json`, mỗi dòng ghi nguồn trong mã luật; vẽ bằng `render.mjs`, khai ở `SimmsJsonRest.Faq.cs`. Client chưa hỏi tới khi
+`ReleaseLoadsRemoteImages` còn `false`, bật cùng lúc với các ảnh luật khác.
+
+| Bàn | Khoá client hỏi (`faqKey` rỗng) | Ảnh |
+|---|---|---|
+| 328 | `c5BaccaratLongBao` | `live-baccarat-long-bao-landscape` |
+| 324 | `c5BaccaratBigWin` | `live-baccarat-landscape` |
+| 320 | `c5RongHo` | `live-rongho-landscape` |
+| 323 | `c5BauCua` | `live-baucua-landscape` |
+| 321 | `C5XocDiaLiveBigWin` (chữ C hoa) | `live-xocdia-landscape` |
+| 322 | `c5SicboBigWin` | `live-sicbo-landscape` |
+| 435 | `c5Roulette` | `live-roulette-landscape` |
+| 327 | `c5TaiXiuJp` | `live-taixiu-jackpot-landscape` |
+| 2305 | `taixiuLive` (TXLiveController.ts, Go88 :604, Hitclub :602) | `live-taixiu-landscape`, `live-taixiu-portrait` |
+
+- Tám bàn C5 chỉ mở popup ngang (`C5GameAdapter.showGuide`), nên không có ảnh dọc.
+- Ảnh ghi tiền nhận về, gồm tiền cược (x1,96); bàn XD, BAC, BAC2, RLT in phần lời (1:0.96). Ảnh 321 có một câu nói rõ chỗ khác này.
+- 2306 không cần ảnh: nút "?" mở popup có sẵn của client (`XDLiveController.ts:1658`). Khoá `xdstLive` chỉ có ở bản V2, sảnh không mở.
+- Ảnh 2305 không nói về hũ vì server chưa có hũ của bàn này. Làm xong hũ thì thêm mục đó vào `live.json` rồi vẽ lại.
+
 ## 3. Luật: theo ảnh hay đề xuất
 
 Luật chủ 14/12 (`H:\giao-viec\hitgo-CHUNG.md` §9): ảnh luật có thì bắt buộc theo, không tự sửa; ảnh không có thì lead chốt.
@@ -1071,6 +1093,7 @@ trên hai nhánh client (Go88 `fd806d6ac`, Hitclub `3af144a63`), Preview đạt 
     ảnh luật ta tự làm theo luật đang chạy. Không đổi luật. Khoá ảnh của một bàn (`showGuide`, AD:397-411): `faqKey` của `c5Config` nếu
     khác rỗng (AD:399), không thì `FAQ_KEY` (5 bàn, AD:136-142), không thì `faqKeyOf` (AD:389-396: `c5BauCua`, `c5Roulette`; TXJ
     `c5TaiXiuJp` từ V-C8-1 — trước vá TXJ rơi xuống `gameId` `lctp_sicbo_77782`; làn Client đo trên Preview 15/12).
+    - Ảnh đã vẽ 26/12, còn tắt: §2.15.
     - Chốt 15/12 (làn Live đời B, trả lời làn Client): dùng khoá mặc định của client cho cả 8 bàn, `faqKey` để rỗng như C7a. 327 chỉ mở
       khi bản mang V-C8-1 phát hành, nên khoá trước vá không tới người chơi.
 11. **Siêu thắng lớn** (DOI-CHIEU §7.1 câu 6, trước ghi là câu cho chủ): client không có ảnh luật nó ⇒ theo luật chủ 14/12 thành câu của lead.
