@@ -1207,7 +1207,7 @@ kho rỗng trước khi mở editor. Hồ sơ KHÔNG có `app_info`. Trước: b
 
 #### Kết quả build và kiểm (bản build `5ae4efb7b`, 26/12)
 
-**Trạng thái: ĐÃ BUILD (`hitclub-2612`), ĐÃ KIỂM, đã giao lead; chủ duyệt phát hành 26/12, lead phát hành.** Build bằng dòng lệnh như bản 17/12, 14:53–17:01,
+**Trạng thái: ĐÃ PHÁT HÀNH 26/12 17:07 (`hitclub-2612`, bản phát hành `9e1b976fa12a99d5`).** Build bằng dòng lệnh như bản 17/12, 14:53–17:01,
 exit 0, ra `Client/_build/hitclub-2612/web-mobile` (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về nhật ký editor và bản build (12 325 tệp, 0 dấu `RB_INIT`, 8 `script src`, không profile). Hai dòng FAIL đã biết: thư mục
   `builtin-extensions` của các bản editor KHÁC có gói `runtime-bridge`; kho của 2.4.15 rỗng trước và sau build.
