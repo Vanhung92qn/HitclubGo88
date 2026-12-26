@@ -35,6 +35,7 @@ import BatMonPage from './BatMon'
 import TamHoaPage from './TamHoa'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
+import LoDeMd5Page from './LoDeMd5'
 
 /* ---------------------------------------------------------------------------
    The games' pages of the admin panel, block by block (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each game block says its
@@ -236,6 +237,11 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     name: 'LoDe',
     pages: [
       { view: 'lode', control: { label: 'Lô Đề', icon: 'chart' }, render: (page) => <LoDeClassicPage onExpired={page.onExpired} /> },
+      {
+        view: 'lodemd5',
+        control: { label: 'Lô Đề Siêu Tốc MD5', icon: 'chart', portalGame: 2303 },
+        render: (page) => <LoDeMd5Page onExpired={page.onExpired} />,
+      },
     ],
   },
 ]
