@@ -24,8 +24,10 @@ namespace Platform.GameHost.Games.BatMon;
 /// they change (6007); its X2 cells (6026) once the close that drew them has COMMITTED; and to each zone its own 6006 once the settlement
 /// has committed — never an X2 cell before the close, never an outcome before the payment (§7). A round refunded tells each of its bettors
 /// here, kept through any table.</para>
-/// <para>The table is the players watching here (the lead: no virtual table, no bot chat): its count, its chat — a line told to every zone
-/// here, kept for a joiner (its last <see cref="ChatShown"/>) and across a deploy with the bot settings in the database.</para>
+/// <para>The table is the players watching here and, while its virtual table is on, that table's guests (<see cref="BatMonVirtualTable"/>;
+/// contract §8.5): their money in the gates' totals, themselves in the count and the players' list — display only, no bet, no row. Its chat is a
+/// line told to every zone here, a guest's (<see cref="BatMonGuestChatter"/>) as a player's, kept for a joiner (its last
+/// <see cref="ChatShown"/>) and across a deploy with the bot settings in the database.</para>
 /// <para>The jackpot's pool is read as a round opens and once it is paid — never at its close: a pool back at its seed between the close
 /// and the 6006 would tell a pop before the wheels do. And read as the table shows it (<see cref="IBatMonRoundStore.ReadShownPoolAsync"/>):
 /// a narrator that starts between a pop's close and its payment — a host started mid-round — tells the amount popped, never the seed the
@@ -44,7 +46,8 @@ internal sealed partial class BatMonNarrator(
     TimeProvider time,
     BatMonMetrics metrics,
     ILogger<BatMonNarrator> logger,
-    BotChatTails tails) : BackgroundService, IAsyncDisposable
+    BotChatTails tails,
+    BatMonVirtualTable table) : BackgroundService, IAsyncDisposable
 {
     /// <summary>The chat lines a table carries (<c>cH</c>).</summary>
     public const int ChatShown = 20;
@@ -108,6 +111,12 @@ internal sealed partial class BatMonNarrator(
     /// <summary>The table's totals of round <paramref name="roundId"/> as last told; zeros for another round.</summary>
     public IReadOnlyList<long> TotalsOf(long roundId) => Volatile.Read(ref _told) is { } told && told.RoundId == roundId ? told.Totals : NoBets;
 
+    /// <summary>The paid rounds the table shows, oldest first — its newest from its 6006 on, before the wheels have stopped; none before the first telling.</summary>
+    public IReadOnlyList<BatMonPast> Road => Volatile.Read(ref _told)?.History ?? [];
+
+    /// <summary>The jackpot's pool as last told; null while the jackpot is off.</summary>
+    public long? Pool => _jackpotOn ? Volatile.Read(ref _told)?.Pool : null;
+
     /// <summary>
     /// The table as it stands, for one zone (6000), in <paramref name="codec"/>. Null when nothing can be shown yet: the first telling
     /// brings the zone its turn. The X2 cells of a round are shown only once its row holds them — its close committed —, its outcome only
@@ -148,19 +157,19 @@ internal sealed partial class BatMonNarrator(
 
         var inPlay = phase != BatMonPhase.Waiting;
         var own = inPlay ? await database.BoundedAsync(token => store.ReadHoldingAsync(round!.Id, watcher.PlayerId, token), cancellationToken) : NoBets;
-        var totals = inPlay ? (await database.BoundedAsync(token => store.ReadTableAsync(round!.Id, token), cancellationToken)).Gates : NoBets;
+        var totals = inPlay ? WithGuests((await database.BoundedAsync(token => store.ReadTableAsync(round!.Id, token), cancellationToken)).Gates, round!, now) : NoBets;
         var gold = (await balances.AskAsync(watcher.PlayerId, cancellationToken)).Gold;
         // The road as told, the round shown in its result phase included: the client adds a round to its road at the next 6005 only from
         // the 6006 that brought it (EGC:335, 739) — a table's rs is drawn, never kept (EGC:436-440) —, so a zone joining after the 6006
         // would never have it otherwise.
         var history = told.History;
-        var table = new BatMonSnapshot(
+        var snapshot = new BatMonSnapshot(
             round?.Counter ?? 0,
             phase,
             remaining,
             own,
             totals,
-            AtTable(),
+            AtTable(round, now),
             gold,
             history,
             phase == BatMonPhase.Result ? round!.Outcome!.Cells : null,
@@ -169,10 +178,13 @@ internal sealed partial class BatMonNarrator(
             _jackpotOn ? told.Pool : null,
             chat);
         watcher.Shown(version);
-        return Encode(codec, BatMonFrames.Snapshot(table));
+        return Encode(codec, BatMonFrames.Snapshot(snapshot));
     }
 
-    /// <summary>A page of the players at the table — every one watching here, once, the asker among them —, the richest first (6016, §6.7).</summary>
+    /// <summary>
+    /// A page of the players at the table — every one watching here, once, the asker among them, and the virtual table's guests with the gold they
+    /// seem to hold —, the richest first (6016, §6.7).
+    /// </summary>
     public async Task<(int Count, IReadOnlyList<BatMonPlayer> Page)> PlayersAsync(
         long askerId, string askerName, int page, CancellationToken cancellationToken)
     {
@@ -184,8 +196,10 @@ internal sealed partial class BatMonNarrator(
 
         long[] ids = [.. players.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));
-        BatMonPlayer[] all = [.. ids.Select((playerId, i) => (Player: new BatMonPlayer(players[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)), playerId))
-            .OrderByDescending(entry => entry.Player.Gold).ThenBy(entry => entry.playerId).Select(entry => entry.Player)];
+        var guests = view.DatabaseNow is { } now ? table.PlayersAt(view.Current, now) : [];
+        BatMonPlayer[] all = [.. ids.Select((playerId, i) => (PlayerId: playerId, Player: new BatMonPlayer(players[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId))))
+            .Concat(guests)
+            .OrderByDescending(entry => entry.Player.Gold).ThenBy(entry => entry.PlayerId).Select(entry => entry.Player)];
         return (all.Length, [.. all.Skip(page * BatMonWire.PageSize).Take(BatMonWire.PageSize)]);
     }
 
@@ -206,7 +220,7 @@ internal sealed partial class BatMonNarrator(
     }
 
     /// <summary>
-    /// A chat line of the table (<see cref="BatMonChatCommand"/>), told under its writer's id and name to every zone watching here — its
+    /// A chat line of the table (<see cref="BatMonChatCommand"/>, <see cref="BatMonGuestChatter"/>), told under its writer's id and name to every zone watching here — its
     /// writer's too: the client shows a line only when it comes back (EGC:366-368). Any thread. Kept for a joiner's table and across a
     /// deploy; told nowhere else.
     /// </summary>
@@ -370,7 +384,7 @@ internal sealed partial class BatMonNarrator(
 
                 if (_moment == Moment.Started && now < round.ClosesAt && time.GetElapsedTime(_betsToldAt) >= BetsTold)
                 {
-                    await TellBetsAsync(round, stop);
+                    await TellBetsAsync(round, now, stop);
                 }
 
                 break;
@@ -381,7 +395,7 @@ internal sealed partial class BatMonNarrator(
                     if (_moment == Moment.Started)
                     {
                         // The bets of its last moments, told before its X2: the totals the table shows hold every bet.
-                        await TellBetsAsync(round, stop);
+                        await TellBetsAsync(round, now, stop);
                     }
 
                     TellBonus(round, now);
@@ -447,7 +461,7 @@ internal sealed partial class BatMonNarrator(
     {
         _moment = Moment.Started;
         _betsToldAt = time.GetTimestamp();
-        _atTableTold = AtTable();
+        _atTableTold = AtTable(round, now);
         var late = Late(now, round.OpensAt);
         if (late > ToldLateAfter || now >= round.ClosesAt)
         {
@@ -459,15 +473,15 @@ internal sealed partial class BatMonNarrator(
     }
 
     /// <summary>6007, the table's totals and its count — when either changed since the last telling (§6.3). Nothing otherwise.</summary>
-    private async Task TellBetsAsync(BatMonRoundRecord round, CancellationToken stop)
+    private async Task TellBetsAsync(BatMonRoundRecord round, DateTimeOffset now, CancellationToken stop)
     {
         _betsToldAt = time.GetTimestamp();
         var read = await database.BackgroundAsync(token => store.ReadTableAsync(round.Id, token), stop);
 
         // Nothing awaited from here.
         var told = Volatile.Read(ref _told)!;
-        ImmutableArray<long> totals = [.. read.Gates];
-        var atTable = AtTable();
+        var totals = WithGuests(read.Gates, round, now);
+        var atTable = AtTable(round, now);
         if (totals.SequenceEqual(told.Totals) && atTable == _atTableTold)
         {
             return;
@@ -546,8 +560,13 @@ internal sealed partial class BatMonNarrator(
         }
     }
 
-    /// <summary>How many are at the table: every player watching here, once.</summary>
-    private int AtTable() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().Count();
+    /// <summary>How many are at the table: every player watching here, once, and the virtual table's guests.</summary>
+    private int AtTable(BatMonRoundRecord? round, DateTimeOffset now) =>
+        _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().Count() + table.GuestsAt(round, now).Count;
+
+    /// <summary>The gates' totals of <paramref name="round"/>: its bets, and what the virtual table shows on each by <paramref name="now"/>.</summary>
+    private ImmutableArray<long> WithGuests(IReadOnlyList<long> bets, BatMonRoundRecord round, DateTimeOffset now) =>
+        [.. bets.Zip(table.ShownAt(round, now), (own, shown) => checked(own + shown))];
 
     /// <summary>The paid rounds shown, oldest first, as the database has them: none before its settlement.</summary>
     private async Task<ImmutableArray<BatMonPast>> ReadHistoryAsync(CancellationToken stop)

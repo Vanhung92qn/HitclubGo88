@@ -13,7 +13,7 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class AviatorClassicBotSettingsMigrationTests(PostgresFixture fixture)
 {
-    private const string JustBefore = "20261227200100_BauCuaFourReelsBotSettings";
+    private const string JustBefore = "20261227210000_BatMonBotSettings";
     private const string V990 = "20261227220000_AviatorClassicBotSettings";
     private const string Script = "V990_aviator_classic_bot_settings.sql";
     private static readonly long[] Emptied = [303, 506, 507, 508];

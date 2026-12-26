@@ -22,6 +22,17 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: tiền đám đông đứng không có tên, nên "số khách" của một cửa chỉ đếm khách ngồi ghế.
 - **Kiểm**: `VirtualTablesShownTests` 2, `XocDiaAdminTableTests` 1, `AdminDefinerTests`, bài socket bàn ảo 1 (số ghi ra bằng số bàn hiện trừ cược thật), `LiveMigrationTests`, `*Composition*` (golden thêm ba dòng).
 
+## 2026-12-26 — Bát Môn 601: bật hũ, bật người chơi ảo và chat ảo, nhãn hũ trên ô sảnh (chat 10, gói 2)
+
+- **Việc**: hai cổng bật hũ 601; bàn có khoảng 170–600 khách ảo tuỳ giờ, đặt cược thấy trên tám cửa, có trong số người và danh sách; chat khoảng 12 câu một phút. Ô sảnh Bát Môn hiện số hũ thật.
+- **Tệp chính**: `Games/BatMon/BatMon{Guests,VirtualTable,ChatComposer,GuestChatter}.cs`, `BatMonRoundStore.CloseAsync` (nhận `JackpotClose`), V985, `Lobby/jackpotConfig.json`, `deploy/compose.portal.yml`.
+- **Nghiệp vụ đổi**: hũ góp 1 % của cả tiền ảo đã hiện (khoảng 1–2 tỷ một ngày); lúc nổ, suất của khách ảo chỉ ghi để hiện, chỉ ví thật được trả. Không có đường tiền mới. Hũ vẫn chỉ nổ khi admin đặt.
+- **Host vừa khởi động** chưa đọc xong tên khách: ván đó không góp hũ, lệnh nổ bị huỷ chứ không nổ sai người; admin đặt lại. Đọc xong mà cổng không có tên nào thì hũ vẫn chạy theo người thật.
+- **Kho tên**: V985 đưa ghế và khách của 404, 415, 501 (Sunwin, không chạy ở đây) về 0, thêm 601. Tổng quá 0,5 thì migration tự dừng; kiểm trước deploy: `deploy/scripts/batmon601-bots-before.sql`.
+- **Cạm bẫy**: dòng ván giữ kết quả từ lúc đóng cược, nên chat chỉ nói thắng thua khi bánh đã dừng ở client. `jackpotConfig` bị client gộp nông: phải gửi đủ mọi game, thiếu là mất nhãn.
+- **Đột biến**: cho kho ván bỏ qua tiền ảo lúc đóng ⇒ `Names_the_virtual_table_showed_grow_the_pool_and_share_a_pop_and_the_ledger_pays_the_player_alone` đỏ.
+- **Kiểm trên client Hitclub** (cục bộ, `e2e/genb-batmon-flow.mjs`): nhãn ô sảnh, bàn, chat, hũ tăng, đặt cửa nào nổ đúng cửa đó, bảy bảng.
+
 ## 2026-12-26 — Ảnh luật Xóc Đĩa: ba trang, vẽ theo luật thật của server (chat 08, gói 3)
 
 - **Việc**: khoá `xocDia` có ba ảnh: bảy cửa và tiền nhận, cách kiểm MD5, Hũ Phụng. Vẫn TẮT (`ReleaseLoadsRemoteImages`), lead bật khi gói X lên. Chi tiết: `cong/go88/HOP-DONG-XOC-DIA.md` §20.

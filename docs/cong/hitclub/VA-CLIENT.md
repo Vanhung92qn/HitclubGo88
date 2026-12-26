@@ -740,7 +740,7 @@ Mỗi vá một commit trên nhánh `portal/hitclub-m1`, sau `7c84fc633` (lead c
 - **Vá C-3 — `taiApp` mặc định không còn trỏ tên miền Go88 của chủ cũ** (Pha 3 lượt 2; lead cổng chốt 15/12). Commit `d5574792a`. Tệp
   `T606/GameConfigManager.ts`.
   - Lỗi: mặc định `taiApp = "https://gamego88.club/"` (trước vá `:140`; mục "Ghi nhận, không sửa" ở trên). Profile chỉ ghi đè khi có
-    `app_info.download_url` (`:798-800`); cổng không gửi `app_info` (`git grep` trong `backend/src`: 0 dòng). Các chỗ đọc `taiApp`:
+    `app_info.download_url` (`:798-800`); cổng không gửi `download_url` (từ 26/12 `app_info` chỉ có `brandCode`). Các chỗ đọc `taiApp`:
     `T592/LoadingScene.ts:989`, `T592/LoadingSceneWebcc.ts:578`, `T615/PopupDownloadApp.ts:51`, `T615/PopupDownloadAppLoyalty.ts:23`, `:40`.
   - Vá: `taiApp = ""` (`:142`, chú thích `:140-141`), như Go88 từ gốc.
   - **Người chơi thấy gì khác:** nút tải app (nếu tới được) không còn mở `gamego88.club`; xử như Go88.

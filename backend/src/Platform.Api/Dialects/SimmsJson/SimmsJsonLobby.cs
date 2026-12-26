@@ -168,6 +168,20 @@ internal static class SimmsJsonLobby
             : new JsonObject();
     }
 
+    /// <summary>
+    /// The profile's <c>jackpotConfig</c>: which jackpot the lobby's frame 10000 names writes which tile's label. The clients' own defaults
+    /// (T588/JackpotConfigManager.ts:6-163, <c>gameIdMapping</c> and <c>jackpots</c>, the same in Hitclub a6d492da4 and Go88 d7536dbc5) and one
+    /// game more, Bát Môn (<c>vgmn_99</c>, the frame's game 99): without it the tile's label stays the prefab's number. Both objects are sent
+    /// whole because the client lays this key over its defaults one level deep (<c>__assign({}, defaults, config)</c>, :171-175): a game left
+    /// out here would lose its label. <c>sorts</c> is not sent: the client keeps its own.
+    /// </summary>
+    public static JsonObject JackpotConfig()
+    {
+        using var stream = typeof(SimmsJsonLobby).Assembly.GetManifestResourceStream("SimmsJsonLobby.jackpotConfig.json")
+            ?? throw new InvalidOperationException("The lobby's jackpot labels are not embedded.");
+        return JsonNode.Parse(stream)!.AsObject();
+    }
+
     private static JsonObject Build(ClientLobby client)
     {
         var lobby = JsonNode.Parse(Read($"{client.Name}.capturedLobby.json", client.CapturedSha256))!.AsObject();

@@ -93,7 +93,7 @@ public sealed class BatMonRoundStoreTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, Ct);
 
-        Assert.False((await world.Store.CloseAsync(lease, round.Id, Ct)).Closed);
+        Assert.False((await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Closed);
         var open = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
         Assert.Null(open.Outcome);
         Assert.Null(open.Bonus);
@@ -110,7 +110,7 @@ public sealed class BatMonRoundStoreTests(PostgresFixture fixture)
         Assert.Null(close.Jackpot);
         Assert.False(closed.Steered || closed.Jackpot);
         Assert.Equal(TimeSpan.FromSeconds(43), closed.EndsAt - closed.OpensAt);
-        Assert.False((await world.Store.CloseAsync(lease, round.Id, Ct)).Closed);
+        Assert.False((await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Closed);
     }
 
     /// <summary>
@@ -339,7 +339,7 @@ public sealed class BatMonRoundStoreTests(PostgresFixture fixture)
         var next = await world.Store.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
         Assert.NotNull(next);
 
-        Assert.False((await world.Store.CloseAsync(next, round.Id, Ct)).Closed);
+        Assert.False((await world.Store.CloseAsync(next, round.Id, JackpotClose.Nothing, Ct)).Closed);
         Assert.True(await world.Store.FreezeMissedCloseAsync(next, round.Id, Ct));
         Assert.True(await world.Store.VoidAsync(next, round.Id, Ct));
 
@@ -438,7 +438,7 @@ public sealed class BatMonRoundStoreTests(PostgresFixture fixture)
 
         async Task CloseAsync()
         {
-            while (!(await world.Store.CloseAsync(lease, round.Id, Ct)).Closed)
+            while (!(await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Closed)
             {
                 await Task.Delay(10, Ct);
             }
@@ -595,7 +595,7 @@ public sealed class BatMonRoundStoreTests(PostgresFixture fixture)
         var logger = new RecordingLogger<BatMonRoundStore>();
         var store = new BatMonRoundStore(db.App, db.Ledger, TimeProvider.System, BatMonWorld.SignUpClosed, logger);
         await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(23), Ct);
-        var close = await store.CloseAsync(lease, round.Id, Ct);
+        var close = await store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct);
 
         Assert.True(close.Closed);
         Assert.Null(close.Lever);
@@ -662,6 +662,80 @@ public sealed class BatMonRoundStoreTests(PostgresFixture fixture)
             SELECT (SELECT t.id FROM ledger.transaction AS t WHERE t.reference_kind = {LedgerReferenceKind.JackpotPop} AND t.reference_id = {close.Jackpot.Id})
                  < (SELECT t.id FROM ledger.transaction AS t WHERE t.reference_kind = {LedgerReferenceKind.BatMonRound} AND t.reference_id = {round.Id} AND t.kind = {(short)TransactionKind.Settle})
             """));
+    }
+
+    /// <summary>
+    /// What the virtual table showed goes into the pool and its names share a pop — shown, never paid (contract §8.5; docs/THIET-KE-HU.md model A).
+    /// A wallet stakes 30,000 on gate 3 where two names show 60,000 and 10,000, and names show 900,000 elsewhere: the pool pops at 50,000,000
+    /// + 1 % of 1,000,000 = 50,010,000, by 30 : 60 : 10 — 15,003,000 to the player, 30,006,000 and 5,001,000 to the names. The ledger moves for
+    /// the player alone, once although the settlement is asked twice; the names have no account, no bet, no position.
+    /// </summary>
+    [Fact]
+    public async Task Names_the_virtual_table_showed_grow_the_pool_and_share_a_pop_and_the_ledger_pays_the_player_alone()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BatMonWorld.CreateAsync(db, Ct, BatMonWorld.JackpotOn);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.TakeAsync(round.Id, player, Ct, (3, 30_000));
+        Assert.True((await world.AskAsync(3, Ct)).Stands);
+        const long first = 9_000_001, second = 9_000_002;
+        var shown = new JackpotClose(970_000, new Dictionary<int, IReadOnlyList<JackpotStake>>
+        {
+            [3] = [new JackpotStake(first, "guest one", 60_000), new JackpotStake(second, "guest two", 10_000)],
+            [5] = [new JackpotStake(first, "guest one", 900_000)],
+        });
+
+        var close = await world.CloseAsync(lease, round.Id, shown, Ct);
+
+        Assert.True(close.Popped);
+        Assert.Equal(50_010_000, close.Jackpot!.Amount);
+        Assert.Equal(
+            $"{first}:60000:30006000:false,{player.Id}:30000:15003000:true,{second}:10000:5001000:false",
+            await db.ScalarAsync<string>($"SELECT string_agg(player_id || ':' || stake || ':' || won || ':' || wallet, ',' ORDER BY won DESC) FROM game.jackpot_share WHERE pop_id = {close.Jackpot.Id}"));
+
+        await world.LayAsync(round.Id, [3, 3, 3, 3], [0, 0, 0, 0], Ct);
+        await world.SettleAsync(lease, round.Id, Ct);
+        // Sent again it meets its own keys: "already applied", and nothing moves (the balances below).
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+
+        Assert.Equal(Funds - 30_000 + (5 * 30_000) + 15_003_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(15_003_000L, await db.ScalarAsync<long>(
+            $"SELECT sum(e.amount)::bigint FROM ledger.transaction AS t JOIN ledger.entry AS e ON e.transaction_id = t.id WHERE t.reference_kind = {LedgerReferenceKind.JackpotPop} AND t.reference_id = {close.Jackpot.Id} AND e.amount > 0"));
+        Assert.Equal(0L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM ledger.account WHERE owner_id IN ({first}, {second}) AND kind IN ({(short)AccountKind.PlayerMain}, {(short)AccountKind.PlayerSafe}, {(short)AccountKind.PlayerTableStack})"));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.batmon_round_player WHERE round_id = {round.Id}"));
+        Assert.Equal((5 * 30_000L) + 15_003_000, Assert.Single(await world.Store.ReadReturnsAsync(round.Id, Ct)).Value);
+    }
+
+    /// <summary>
+    /// A host that cannot say who the virtual table showed (its first seconds) decides no ask: shared then, the whole pool would be the wallets'.
+    /// The round closes on a fair result, the pool stands, and the next close cancels the ask.
+    /// </summary>
+    [Fact]
+    public async Task A_close_that_cannot_say_who_was_shown_pops_nothing_and_the_next_one_cancels_the_ask()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BatMonWorld.CreateAsync(db, Ct, BatMonWorld.JackpotOn);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.TakeAsync(round.Id, player, Ct, (3, 30_000));
+        Assert.True((await world.AskAsync(3, Ct)).Stands);
+
+        var close = await world.CloseAsync(lease, round.Id, shown: null, Ct);
+
+        Assert.Null(close.Jackpot);
+        Assert.False(close.Popped);
+        Assert.Equal(50_000_000L, await db.ScalarAsync<long>($"SELECT amount FROM game.jackpot_pool WHERE game_id = {BatMonGame.GameId}"));
+        await world.SettleAsync(lease, round.Id, Ct);
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.JackpotPop}"));
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(60), Ct);
+        var next = await world.OpenAsync(lease, Ct);
+        await world.CloseAsync(lease, next.Id, Ct);
+        Assert.Equal((short)JackpotPopStatus.Cancelled, await db.ScalarAsync<short>($"SELECT status FROM game.jackpot_pop WHERE round_id = {round.Id}"));
     }
 
     /// <summary>The set result comes first (contract §8.3): a pop asked of a round a result was then set for is cancelled at its close.</summary>

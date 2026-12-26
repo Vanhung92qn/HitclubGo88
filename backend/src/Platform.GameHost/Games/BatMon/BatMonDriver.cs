@@ -4,6 +4,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BatMon;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.GameHost.Games.BatMon;
@@ -19,7 +20,8 @@ namespace Platform.GameHost.Games.BatMon;
 /// <list type="bullet">
 /// <item><b>Open</b>: the schedule alone (22 s of bets, settled at 25 s, the next round at 43 s): the X2 cells and the outcome do not exist yet.</item>
 /// <item><b>Close</b>: at the round's close time, in the close's own transaction, the X2 cells and the outcome — the admin's set result, a
-///   jackpot popped, auto-lose, or a fair draw (<see cref="IBatMonRoundStore.CloseAsync"/>) —, said in a line here when a lever chose it. A
+///   jackpot popped, auto-lose, or a fair draw (<see cref="IBatMonRoundStore.CloseAsync"/>) —, said in a line here when a lever chose it; what
+///   the virtual table showed goes with it, for the jackpot alone (<see cref="BatMonVirtualTable.ShownToTheClose"/>). A
 ///   round that popped ends 5 s later; its end is the round's own, so the next round waits for it.</item>
 /// <item><b>Settle</b>: at the round's settlement time, held to the database's clock by the statement — a popped round's shares first; the
 ///   narrator tells the outcome once it reads the round settled — after the COMMIT.</item>
@@ -45,6 +47,7 @@ internal sealed partial class BatMonDriver : BackgroundService, IDrainParticipan
 
     private readonly IBatMonRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly BatMonVirtualTable? _table;
     private readonly TimeProvider _time;
     private readonly BatMonMetrics _metrics;
     private readonly ILogger _logger;
@@ -68,7 +71,7 @@ internal sealed partial class BatMonDriver : BackgroundService, IDrainParticipan
     private int _disposed;
 
     public BatMonDriver(
-        IBatMonRoundStore store, IGameSwitches switches, TimeProvider time, BatMonMetrics metrics, ILogger<BatMonDriver> logger)
+        IBatMonRoundStore store, IGameSwitches switches, TimeProvider time, BatMonMetrics metrics, ILogger<BatMonDriver> logger, BatMonVirtualTable table)
         : this(
             store,
             time,
@@ -76,11 +79,13 @@ internal sealed partial class BatMonDriver : BackgroundService, IDrainParticipan
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            table ?? throw new ArgumentNullException(nameof(table)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="table">The virtual table, whose shown stakes a close puts into the jackpot; null in tests.</param>
     internal BatMonDriver(
         IBatMonRoundStore store,
         TimeProvider time,
@@ -88,10 +93,12 @@ internal sealed partial class BatMonDriver : BackgroundService, IDrainParticipan
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        BatMonVirtualTable? table = null)
     {
         _store = store;
         _switches = switches;
+        _table = table;
         _time = time;
         _metrics = metrics;
         _logger = logger;
@@ -524,7 +531,7 @@ internal sealed partial class BatMonDriver : BackgroundService, IDrainParticipan
             return true;
         }
 
-        var close = await _store.CloseAsync(lease, round.Id, cancellationToken);
+        var close = await _store.CloseAsync(lease, round.Id, _table is { } table ? table.ShownToTheClose(round) : JackpotClose.Nothing, cancellationToken);
         if (close.Closed)
         {
             Log.Closed(_logger, round.Counter);
