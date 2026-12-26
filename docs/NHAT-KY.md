@@ -72,10 +72,18 @@ Mục mới nhất ở trên cùng.
   (tự động, hoặc hòn đầu là bom) là MỘT giao dịch: hai bút toán ký quỹ triệt tiêu nhau. Mọi nước đi là `UPDATE` có điều kiện trên đúng
   số hòn đã đập, đếm 1 dòng, cùng giao dịch với tiền (luật 18). Trigger của bảng chỉ khẳng định bất biến: một hòn không đập hai lần, bom
   là hòn cuối, phiên đã kết thúc không đổi nữa. Năm phép đối soát đã vào `ReconciliationCatalog`.
+- **Lỗ tiền đã bịt** (lead soi ra 27/12): lượt mở-và-kết-thúc trong một nhịp ghi bút toán **ròng** `trả − cược` lên tài khoản chính, nên
+  trước đó không phép nào kiểm số dư ≥ tiền cược — ví 0 xu đặt 100 triệu ở chế độ tự động: bàn thắng ra số dương, CHECK không âm cho qua
+  (tiền từ hư không); bàn thua bị từ chối và không ghi gì (đào miễn phí, chỉ ăn không thua). `OpenAsync` nay tạo ký quỹ (và quỹ nhà, khi
+  lượt kết thúc ngay) **trước** giao dịch, khoá tài khoản chính cùng chúng, rồi đọc số dư **trong** giao dịch (luật 11) — thiếu tiền thì
+  `InsufficientFunds`, không dòng phiên, không bút toán, ở **mọi** nhánh kể cả nhánh mở thường.
 - **Bảng trả**: `hệ số = 97 % × C(20,k) / C(20−m,k)`, cắt xuống phần trăm nguyên. Tính MỘT lần (`Paytable.Rows`): `al` của 1502 gửi đi và
   tiền trả ra đọc cùng một bảng — chủ thấy số nào thì được trả số đó. Cao nhất ×179.213,32 (10 bom, dọn 10 hòn vàng).
 - **Hết giờ 30 phút**: `DaoVangSweeper` ở mọi host quét 5 giây một lần, nên host khởi động lại không bỏ sót phiên nào; câu `UPDATE` của
   nó vẫn đòi phiên đang mở, đúng số hòn, và đã quá hạn — NHẬN của người chơi xen vào thì nó không ghi gì.
+- **Lịch sử cược**: phiên đã kết thúc là một ván của cửa sổ lịch sử (`DaoVangSession` vào `RoundRef.IsRound`); phiên đang mở không hiện
+  dòng nào. Ô của lịch sử "tất cả game" gửi `vgmn_230` kèm `{sessionId, currOdd, aco}` đúng như `showDetailDaoVang` đọc
+  (`T626/LSCAllItem.ts:256-273`); tên game lấy chữ của chính client (`T091/MineSweeperController.ts:642`, cả hai cổng).
 - **Cạm bẫy**:
   - `GameDefine.ts:41` ghi `MINE_SWEEPER = 230` còn ô sảnh mở cảnh `DaoVang`: hai tên, một game. `DaoVangController` giữ
     `@property(MineSweeperController)` và chuyển mọi khung minigame cho nó.
@@ -84,12 +92,16 @@ Mục mới nhất ở trên cùng.
   - Không bao giờ gửi ô chưa mở: bom chỉ ra dây trong khung kết thúc phiên.
   - `dotnet test --no-build` đọc golden ở `bin/.../Composition`, nên chép tệp golden mới vào `tests/` xong mà không build lại thì lần
     chạy sau vẫn đỏ với bản cũ.
-- **Kiểm**: `Games.DaoVang.Tests` 20/20 (có đo tỉ lệ trả 100.000 phiên); `DaoVangSessionStoreTests` 13/13 trên PostgreSQL thật (V880 chạy
-  thật); `Platform.Api.Tests` 180/180; `*Composition*` của gamehost 4/4 và của api 7/7 sau khi ghi lại golden. **Đột biến**: bỏ
-  `AND s.status = 1 AND cardinality(s.opened) = $2` khỏi câu `UPDATE` ⇒ bài "quét và NHẬN cùng lúc" ĐỎ (`23514`, trigger bắt "phiên đã
-  kết thúc không đổi nữa"); khôi phục (ghi tệp mới) + build `--no-incremental` ⇒ xanh lại.
-- **Chưa làm** (gói sau): người chơi ảo và số người đang chơi (1504, `tP` còn `null`), trang chỉnh cầu, ảnh luật ở `SimmsJsonFaq`. Chưa
-  chơi trên client thật.
+- **Kiểm**: `Games.DaoVang.Tests` 20/20 (có đo tỉ lệ trả 100.000 phiên); `DaoVangSessionStoreTests` 15/15 trên PostgreSQL thật (V880 chạy
+  thật); `Platform.Api.Tests` 185/185; `*Composition*` của gamehost 4/4 và của api 7/7 sau khi ghi lại golden; `*Reconcil*` 350/350;
+  `Platform.Architecture.Tests` 120/120; `*GenBAllGamesGuard*`, `*AllGames*` 10/10, `*GameHistoryTests*` 54/54. **Hai phép đột biến**:
+  (1) bỏ `AND s.status = 1 AND cardinality(s.opened) = $2` khỏi câu `UPDATE` ⇒ bài "quét và NHẬN cùng lúc" ĐỎ (`23514`, trigger bắt
+  "phiên đã kết thúc không đổi nữa"); (2) bỏ `if (balances[main] < stake)` ⇒ cả hai ca của bài "lượt tự động thắng bị từ chối khi ví
+  thiếu" ĐỎ. Khôi phục cả hai lần bằng cách ghi tệp mới (mtime mới) + build `--no-incremental` ⇒ xanh lại.
+- **Client thật**: `node genb-local.mjs daovang-flow` chạy XANH ở cả hai cổng — vào từ ô sảnh, thắng một ván và NHẬN, 15 bom tới khi nổ,
+  rớt socket giữa phiên rồi vào lại thấy đúng phiên cũ, ra sảnh và vào lại. Mỗi bước đối chiếu `game.daovang_session` và `ledger.account`
+  bằng psql; đối soát của worker sạch.
+- **Chưa làm** (gói sau): người chơi ảo và số người đang chơi (1504, `tP` còn `null`), trang chỉnh cầu, ảnh luật ở `SimmsJsonFaq`.
 
 ## 2026-12-27 — Bầu Cua Bonus 3012: bàn ảo, khách đặt cược, trả thưởng theo ô và chat (chat 28, gói 1)
 
