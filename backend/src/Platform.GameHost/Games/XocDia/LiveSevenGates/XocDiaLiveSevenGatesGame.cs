@@ -59,6 +59,17 @@ internal sealed class XocDiaLiveSevenGatesGame : ILiveGenerationBGame
     /// </summary>
     public (long Code, string Words) Refusal(LiveBetRefusal refusal) => LiveGenerationBWords.For(refusal, LiveGenerationBWire.Refused, exclusiveWords: null);
 
+    /// <summary>Most on Chẵn and Lẻ, never both; the face gates light, as the C5 table's guests (XocDiaC5VirtualPlan).</summary>
+    public LiveGenerationBGuestHabits Guests { get; } = new(
+        "XocDia:LiveSevenGates:Bots",
+        [
+            ((short)Gate.Even, 34), ((short)Gate.Odd, 34), ((short)Gate.DoublePair, 12), ((short)Gate.ThreeRed, 7), ((short)Gate.ThreeWhite, 7),
+            ((short)Gate.FourRed, 3), ((short)Gate.FourWhite, 3),
+        ],
+        MostGates: 2,
+        Opposites: ((short)Gate.Even, (short)Gate.Odd),
+        XocDiaLiveSevenGatesVoice.Instance);
+
     private static int IndexOf(short gate)
     {
         for (var eid = 0; eid < GatesByEid.Count; eid++)

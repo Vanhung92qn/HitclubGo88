@@ -70,6 +70,8 @@ public static class CrowdDay
         2012 => 100,
         // Aviator Classic's virtual table (2506, V990; the owner's of 2026-12-26): standing guests beside its regulars.
         2506 => 100,
+        // Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 (V810): standing guests, as the C5 pages'.
+        2305 or 2306 => 100,
         _ => 0,
     };
 
