@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Hosting;
@@ -257,12 +258,13 @@ internal static class SimmsJsonProfile
     /// <summary>
     /// Each table's entry, every field its bundle's <c>C5Config</c> takes from it (XD:7084-7138, the same class in all eight), spelled as it
     /// reads them. The game socket's URL gets the token and the table's number in place of its two marks, then <c>&amp;gameId=</c> and the
-    /// table's id (XD:7251-7261); the chat's gets the token, its room named whole (XD:1667-1671). The three video fields are empty: no
-    /// video in this first round (§8.1 question 4), and an empty URL loads none (C5Config.getLiveUrl, XD:7162-7165; C5LiveStream.loadUrl,
-    /// BC:7842-7843). The stakes are the rules' (LiveRulesCatalog): the least bet is every bundle's smallest chip, 10 000 (CHIP_VALUES,
-    /// XD:1545-1575), and Bầu Cua, Rồng Hổ and Sicbo send nothing under it (BC:10299). Nothing else is sent: the other fields the
-    /// bundles read (delayShowScore, liveScoreEdge, liveZoom, liveShiftY, liveMiniGameCorner, urlWsTip…) set the video, and totalTimeBet
-    /// is left to the bundles' own 20, 20 and 30 seconds, what the upstream's configuration gives too.
+    /// table's id (XD:7251-7261); the chat's gets the token, its room named whole (XD:1667-1671). The video is our own page
+    /// (<see cref="SimmsJsonC5Player"/>, §2.14): the bundle loads <c>urlLive + urlLivePath</c> in an iframe with <c>groupId</c> and
+    /// <c>streamName</c> in its query (C5Config.getLiveUrl, XD:7162-7213), the two names the page asks the table's ticket by;
+    /// <c>urlApiAuthLive</c> stays empty, our page knowing its own. The stakes are the rules' (LiveRulesCatalog): the least bet is every
+    /// bundle's smallest chip, 10 000 (CHIP_VALUES, XD:1545-1575), and Bầu Cua, Rồng Hổ and Sicbo send nothing under it (BC:10299). Nothing
+    /// else is sent: the other fields the bundles read (delayShowScore, liveScoreEdge, liveZoom, liveShiftY, liveMiniGameCorner, urlWsTip…)
+    /// keep their defaults, and totalTimeBet is left to the bundles' own 20, 20 and 30 seconds, what the upstream's configuration gives too.
     /// </summary>
     private static JsonObject C5Config(PublicOrigin origin)
     {
@@ -271,20 +273,23 @@ internal static class SimmsJsonProfile
         foreach (var table in C5GenerationBTables.All)
         {
             var limits = (rules.RulesOf(table.GameId) ?? throw new InvalidOperationException($"No rules for the C5 table {table.GameId}.")).Limits;
+            var video = C5GameOptions.All.Single(game => game.GameId == table.GameId);
             config[table.ConfigKey] = new JsonObject
             {
                 ["gameId"] = table.PageId,
                 ["tableId"] = table.TableId,
                 ["wsGame"] = origin.Wss(C5Paths.GameSocket) + "?token={{token}}&tableId={{tableId}}",
                 ["urlSocketChat"] = origin.Wss(C5Paths.ChatSocket) + "?access_token={{token}}&room_id=" + table.ChatRoom,
-                ["urlLive"] = "",
-                ["urlLivePath"] = "",
+                ["urlLive"] = origin.Https(SimmsJsonRest.C5PlayerPath),
+                ["urlLivePath"] = SimmsJsonC5Player.Page,
                 ["urlApiAuthLive"] = "",
                 ["minBet"] = limits.LeastBet,
                 ["maxBet"] = limits.MostPerGate,
                 ["limitSessionIdle"] = LimitSessionIdle,
                 ["balanceRequiredToChat"] = C5GenerationBTables.BalanceToChat,
                 ["remainTimeLockBet"] = RemainTimeLockBet,
+                ["groupId"] = video.GroupId,
+                ["streamName"] = video.StreamName,
             };
         }
 

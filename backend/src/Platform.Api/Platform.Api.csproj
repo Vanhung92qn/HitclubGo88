@@ -23,6 +23,8 @@
     <!-- The remote FAQ's images, as tools/faq-images drew them (Tai Xiu MD5 step M6): SimmsJsonFaq. Their lock is the tests' alone. -->
     <Content Remove="Dialects/SimmsJson/Faq/*.json" />
     <EmbeddedResource Include="Dialects/SimmsJson/Faq/*.png" LogicalName="SimmsJsonFaq.%(Filename)%(Extension)" />
+    <!-- The C5 tables' video page (docs/cong/THIET-KE-C5-DOI-B.md §2.14): SimmsJsonC5Player. -->
+    <EmbeddedResource Include="Dialects/SimmsJson/C5Player/player.*" LogicalName="SimmsJsonC5Player.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

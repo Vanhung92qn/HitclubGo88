@@ -2,8 +2,10 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Platform.Api.Identity;
+using Platform.Api.Live;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 
@@ -91,6 +93,7 @@ internal static partial class SimmsJsonRest
         AddAviatorClassicHistory(builder.Services);
         AddInbox(builder.Services);
         AddQuests(builder.Services);
+        builder.Services.AddLiveTokenVault();
         builder.Services.AddRateLimiter(options =>
         {
             // Per client address, as Sunwin's /id: generous, many players share an address behind a carrier's NAT. The client itself
@@ -174,6 +177,8 @@ internal static partial class SimmsJsonRest
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
         app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImage(http, name));
+        app.MapGet(C5PlayerPath + "{name}", (HttpContext http, string name) => C5PlayerFile(http, name));
+        LiveEndpoints.MapLiveVideo(app, logger);
         return app;
     }
 

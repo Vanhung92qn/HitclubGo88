@@ -1,0 +1,40 @@
+/* The C5 tables' video page (player.js). #box is the page the bundles lay their chrome out on: 713 x 405, fitted and centred as they fit
+   their own hit area for the speaker (C5LiveStream._syncSoundHit); player.js scales it. Nothing here takes a touch: the game does. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d14; }
+body { position: relative; color: #fff; font-family: "Helvetica Neue", Arial, sans-serif; pointer-events: none; user-select: none; -webkit-user-select: none; }
+
+#stage iframe { position: absolute; border: 0; opacity: 0; transition: opacity .4s linear; }
+#stage iframe.on { opacity: 1; }
+
+#wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.4vw; font-size: 3vw; color: #cfd6e6; background: #0b0d14; transition: opacity .4s linear; }
+#wait.off { opacity: 0; }
+#wait i { width: 7vw; height: 7vw; border: .7vw solid rgba(255, 255, 255, .18); border-top-color: #f3c969; border-radius: 50%; animation: turn 1s linear infinite; }
+#wait.off i { animation: none; }
+
+#points { position: absolute; inset: 0; }
+.point { position: absolute; transform: translate(-50%, -50%); }
+.point b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #ffe9b0; text-shadow: 0 1px 3px #000; }
+
+#box { position: absolute; left: 50%; top: 50%; width: 713px; height: 405px; margin: -202.5px 0 0 -356.5px; }
+.sprite { background-image: url(player.png); background-repeat: no-repeat; }
+
+#plaque { position: absolute; visibility: hidden; }
+#plaque p { margin: 0; width: 100%; text-align: center; font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px #000; }
+#session { padding-top: 17px; }
+#dealer { color: #ff69cf; }
+
+#sound { position: absolute; width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(0, 0, 0, .35); }
+#sound.muted::after { content: ""; position: absolute; left: 4px; top: 16px; width: 27px; height: 3px; border-radius: 2px; background: #ff5a4f; transform: rotate(45deg); }
+
+#dots { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 4px; }
+#dice { position: absolute; left: 21px; top: 21px; display: flex; gap: 6px; }
+#dots > div, #dice > div { animation: land .5s cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.still > div { animation: none !important; }
+
+#tip { position: absolute; left: 313px; top: 250px; }
+#tip > div { animation: gift 2.4s ease-out forwards; }
+
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes land { from { transform: translateY(-60px) scale(1.5); opacity: 0; } }
+@keyframes gift { 0% { transform: translateY(60px) scale(.4); opacity: 0; } 20% { transform: translateY(0) scale(1.25); opacity: 1; } 70% { transform: translateY(-20px) scale(1.15); opacity: 1; } 100% { transform: translateY(-70px) scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #dots > div, #dice > div { animation: none; } #wait i { animation-duration: 3s; } }
