@@ -895,12 +895,14 @@ function MailTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
   const [audience, setAudience] = useState<1 | 2>(1)
   const [names, setNames] = useState('')
   const [busy, setBusy] = useState(false)
+  const [recalling, setRecalling] = useState<number | null>(null)
   const [orders, setOrders] = useState<NewsPostOrder[]>([])
+  const body = useRef<HTMLTextAreaElement>(null)
   const poll = usePoll(onExpired)
 
   const refresh = useCallback(async () => {
-    const o = await api.listNewsOrders({ limit: 30 })
-    if (o.ok) setOrders(o.value.filter((x) => x.kind === 3))
+    const o = await api.listNewsOrders({ limit: 60 })
+    if (o.ok) setOrders(o.value.filter((x) => x.kind === 3 || x.kind === 4))
     else if (o.status === 401) onExpired()
   }, [onExpired])
 
@@ -914,6 +916,40 @@ function MailTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
   const validText = trimTitle.length >= 1 && trimTitle.length <= MAX_TITLE && trimContent.length >= 1 && trimContent.length <= MAX_CONTENT
   const validAudience = audience === 2 || (usernames.length >= 1 && usernames.length <= 5000)
   const canSend = validText && validAudience && !busy
+  const sends = orders.filter((o) => o.kind === 3)
+  // A send's recall order, if one was given: the row shows it instead of the button (one recall of a send is enough).
+  const recallOf = new Map(orders.filter((o) => o.kind === 4 && o.targetOrderId !== null).map((o) => [o.targetOrderId!, o]))
+
+  // <gc>MÃ</gc>: the client colours it green and copies it on a tap (T621/PopupMail.ts:259-263). The code itself is made at
+  // Giftcode — this only wraps it, and checks nothing.
+  function insertGiftcode(): void {
+    const el = body.current
+    const start = el?.selectionStart ?? content.length
+    const end = el?.selectionEnd ?? content.length
+    const picked = content.slice(start, end).trim()
+    const wrapped = `<gc>${picked === '' ? 'MÃ' : picked}</gc>`
+    setContent(content.slice(0, start) + wrapped + content.slice(end))
+    window.requestAnimationFrame(() => {
+      el?.focus()
+      // The code itself selected, ready to be typed over.
+      el?.setSelectionRange(start + 4, start + wrapped.length - 5)
+    })
+  }
+
+  async function recall(send: NewsPostOrder): Promise<void> {
+    setRecalling(send.id)
+    try {
+      const order = await poll(() => api.recallMail(crypto.randomUUID(), send.id))
+      if (order === 'conflict' || order === 'error') {
+        say('fail', errorText(order))
+        return
+      }
+      say('ok', order === null ? 'Đang thu hồi…' : `Đã thu hồi thư của lệnh #${send.id}.`)
+    } finally {
+      setRecalling(null)
+      await refresh()
+    }
+  }
 
   async function submit(): Promise<void> {
     setBusy(true)
@@ -951,8 +987,20 @@ function MailTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
         </label>
         <label className="nm-field">
           <span>Nội dung <Meter used={trimContent.length} most={MAX_CONTENT} /></span>
-          <textarea value={content} maxLength={MAX_CONTENT} rows={7} onChange={(e) => setContent(e.target.value)} placeholder="Nội dung thư…" />
+          <textarea
+            ref={body}
+            value={content}
+            maxLength={MAX_CONTENT}
+            rows={7}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder="Nội dung thư…"
+          />
         </label>
+
+        <div className="nm-tools">
+          <button type="button" className="nm-chip token" onClick={insertGiftcode}>+ Chèn giftcode</button>
+          <span className="nm-hint">Mã hiện màu xanh, người chơi chạm vào là chép được. Tạo mã ở mục <strong>Giftcode</strong>.</span>
+        </div>
 
         <div className="nm-seg">
           <button type="button" className={audience === 1 ? 'active' : ''} onClick={() => setAudience(1)}>Một người / danh sách</button>
@@ -975,10 +1023,10 @@ function MailTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
 
       <section className="nm-card">
         <div className="nm-ctitle">
-          <span className="nm-kicker">30 lệnh gần nhất</span>
+          <span className="nm-kicker">Thu hồi là ẩn thư khỏi hộp thư người nhận</span>
           <h2>Thư đã gửi</h2>
         </div>
-        <OrderTable orders={orders} />
+        <OrderTable orders={sends} recallOf={recallOf} recalling={recalling} onRecall={(o) => void recall(o)} />
       </section>
     </div>
   )
@@ -991,6 +1039,7 @@ function MailTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
 function kindText(o: NewsPostOrder): string {
   if (o.kind === 1) return 'Đăng tin'
   if (o.kind === 2) return 'Thu hồi tin'
+  if (o.kind === 4) return `Thu hồi thư #${o.targetOrderId}`
   return o.audience === 2 ? 'Thư · tất cả' : `Thư · ${o.usernames?.length ?? 0} tên`
 }
 
@@ -1008,7 +1057,12 @@ function statusBadge(o: NewsPostOrder): ReactNode {
   return <span className="nm-badge ok">Xong</span>
 }
 
-function OrderTable({ orders }: { orders: NewsPostOrder[] }): ReactNode {
+function OrderTable({ orders, recallOf, recalling, onRecall }: {
+  orders: NewsPostOrder[]
+  recallOf?: Map<number, NewsPostOrder>
+  recalling?: number | null
+  onRecall?: (order: NewsPostOrder) => void
+}): ReactNode {
   if (orders.length === 0) {
     return <p className="nm-empty">Chưa có lệnh nào.</p>
   }
@@ -1017,7 +1071,10 @@ function OrderTable({ orders }: { orders: NewsPostOrder[] }): ReactNode {
     <div className="nm-tablewrap">
       <table className="nm-table">
         <thead>
-          <tr><th>Loại</th><th>Tiêu đề</th><th>Kết quả</th><th>Trạng thái</th><th>Lúc</th></tr>
+          <tr>
+            <th>Loại</th><th>Tiêu đề</th><th>Kết quả</th><th>Trạng thái</th><th>Lúc</th>
+            {onRecall ? <th>Thu hồi</th> : null}
+          </tr>
         </thead>
         <tbody>
           {orders.map((o) => (
@@ -1029,10 +1086,32 @@ function OrderTable({ orders }: { orders: NewsPostOrder[] }): ReactNode {
               </td>
               <td>{statusBadge(o)}</td>
               <td>{when(o.doneAt ?? o.createdAt)}</td>
+              {onRecall ? <td>{recallCell(o, recallOf?.get(o.id), recalling === o.id, onRecall)}</td> : null}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  )
+}
+
+/** A send's recall: what came of one already given, or the button that gives it. A send with no mail out has nothing to take back. */
+function recallCell(send: NewsPostOrder, given: NewsPostOrder | undefined, busy: boolean, onRecall: (order: NewsPostOrder) => void): ReactNode {
+  if (send.recalledCount > 0) {
+    return <span className="nm-badge ok">Đã thu hồi {send.recalledCount}</span>
+  }
+
+  if (given) {
+    return <span className="nm-badge wait">{given.status === 1 ? 'Đang thu hồi…' : given.note ?? 'Không có thư nào'}</span>
+  }
+
+  if (send.status === 1 || send.sentCount === 0) {
+    return <span className="nm-none">—</span>
+  }
+
+  return (
+    <button type="button" className="nm-ghost danger nm-recall" disabled={busy} onClick={() => onRecall(send)}>
+      {busy ? <span className="nm-spin" aria-hidden="true" /> : null} Thu hồi
+    </button>
   )
 }

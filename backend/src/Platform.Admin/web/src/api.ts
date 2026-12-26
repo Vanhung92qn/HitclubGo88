@@ -396,13 +396,16 @@ export async function listMoneyAdjustments(query: {
 // ---- News & mail (V480; the admin host writes an order, the worker carries it out, the page polls the order) ----
 
 /** A posting order: kind 1 publish news · 2 retract news · 3 send mail. status 1 to carry out · 2 done · 3 refused. */
+/** One posting order (V480, V832). kind: 1 publish news · 2 retract news · 3 send mail · 4 recall a mail send. */
 export interface NewsPostOrder {
   id: number
-  kind: 1 | 2 | 3
+  kind: 1 | 2 | 3 | 4
   title: string | null
   content: string | null
   url: string | null
   targetNewsId: number | null
+  /** kind 4: the send this takes back. */
+  targetOrderId: number | null
   audience: number | null
   usernames: string[] | null
   status: number
@@ -413,6 +416,8 @@ export interface NewsPostOrder {
   createdAt: string
   doneAt: string | null
   sentCount: number
+  /** Of a send's mails, how many are hidden again (a recall carried out). */
+  recalledCount: number
 }
 
 export interface NewsScheduleFire {
@@ -492,6 +497,15 @@ export async function sendMail(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ requestId, title, content, audience, usernames }),
+  }))
+}
+
+/** Takes a mail send back: the worker hides every mail it wrote, and each bell falls. 404 `no_such_send` when the order is not a send. */
+export async function recallMail(requestId: string, orderId: number): Promise<Result<{ orderId: number }>> {
+  return orderResult(await fetch('/api/admin/mail/recall', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, orderId }),
   }))
 }
 

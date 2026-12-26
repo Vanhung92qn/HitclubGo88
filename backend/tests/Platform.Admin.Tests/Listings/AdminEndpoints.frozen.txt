@@ -46,6 +46,7 @@ POST /api/admin/giftcode-codes/{codeId:long}/revoke | SuperadminWrite/Never | ra
 POST /api/admin/news/publish | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.PublishAsync | order 0
 POST /api/admin/news/retract | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.RetractAsync | order 0
 POST /api/admin/mail/send | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.SendMailAsync | order 0
+POST /api/admin/mail/recall | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.RecallMailAsync | order 0
 POST /api/admin/news/schedules | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.CreateScheduleAsync | order 0
 POST /api/admin/news/schedules/{id:long}/cancel | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.CancelScheduleAsync | order 0
 GET /api/admin/news/orders | Read/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.OrdersAsync | order 0
