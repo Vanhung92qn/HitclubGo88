@@ -195,6 +195,25 @@ Mục mới nhất ở trên cùng.
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
 
+## 2026-12-27 — Hộp thông tin tài khoản đời B: đổi avatar và đổi mật khẩu (chat 03, gói 1)
+
+- **Việc**: hai mục đầu của hộp "Thông Tin Tài Khoản" chạy thật. Một lệnh phục vụ cả hai — `POST /api/user/update-info`
+  (`user.update_info_url`), vì client trỏ bốn tên của nó vào cùng một URL (`T606/GameConfigManager.ts:775-779`); thân gửi lên nói việc nào.
+  Mã: `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Account.cs`, `Platform.Core/Identity/AvatarNames.cs`. Dây: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.8.
+- **Avatar**: bảng ảnh của client có 60 khung (`T627/PopupUserAvarta.ts:16-23`), `ck_player_avatar` của V432 chỉ cho 1..20 (bảng URL của
+  Sunwin) nên ảnh 21..60 không có chỗ lưu — **V820** nới thành 1..60. Chọn xong hiện ngay (popup tự vẽ), tải lại trang vẫn đúng: thêm
+  `avatar` vào trả lời đăng nhập và kiểm phiên, và cmd 100 `a` thôi ghi cứng `""`.
+- **Đổi mật khẩu**: captcha của popup lấy ở `auth_changepw_url2` = chính `auth_url` (một loại ảnh cho cả ba chỗ), tiêu trước khi thử mật
+  khẩu. Một giao dịch dưới khoá dòng người chơi, đối chiếu mật khẩu hiện tại với đúng mã băm mà mật khẩu mới ghi đè; băm chậm tính ngoài
+  khoá, băm đổi giữa chừng thì đọc và thử lại một lần (y như `SignInAsync`). **Mọi login bị thu hồi, kể cả trang vừa đổi** —
+  `revoke_reason = 10` (`LoginEnd.PasswordChanged`, V820): dây này không xoay `session_id`, nên bản sao của phiên là cùng một login.
+  Đếm sai bằng chung `SignInThrottle` với đăng nhập.
+- **Cạm bẫy**: hai popup chỉ toast `message` ở **mã 400** (và 500); mã khác 200/203/400/500 làm popup đổi mật khẩu **không làm gì cả**
+  (`T615/PopupChangePassword.ts:166-193`) — nên phiên hết hạn ở lệnh này trả 400 chứ không phải 401 như các lệnh khác. `password_level`
+  phải là 2: 1 là giá trị duy nhất khiến popup không cho đóng. Popup avatar coi MỌI mã khác 400/500 là thành công, nên ảnh lạ cũng trả 400.
+- **Chưa làm ở gói này**: bảo mật/xác thực (TOTP), két sắt, số điện thoại, captcha màu — gói 1b, 2, 3. Ghế bàn game đời B vẫn lấy avatar
+  mặc định theo id người chơi (`BatMonNarrator.cs:200`, `BauCuaBonusNarrator.cs:631`, `TamHoaTableFigures.cs:37`), chưa đọc ảnh người chơi chọn.
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini

@@ -600,6 +600,50 @@ Mở lại trang bằng `session_id` đã lưu: đi qua xác thực phiên, khô
 - Cùng bộ giới hạn đăng ký theo địa chỉ với `/id` của Sunwin (`SignupLimiter`, 30 lần/giờ mỗi địa chỉ), cộng giới hạn chung 120 lần/phút.
 - Lỗi ⇒ client toast `message` và tự xin captcha mới.
 
+### 2.8 Hộp thông tin tài khoản — avatar và đổi mật khẩu (chat 03 đợt 4, 27/12)
+
+Một lệnh duy nhất phục vụ cả hai: `user.update_info_url` = `POST /api/user/update-info`. Client trỏ bốn tên của nó vào đó cùng lúc
+(`changePassURL`, `changeUserName`, `activatePhoneURL`, `updateUserIDURL` — [H] `T606/GameConfigManager.ts:775-779`), nên phần thân gửi
+lên nói rõ việc nào: có `avatar` ⇒ đổi ảnh; có `password` ⇒ đổi mật khẩu. Phiên đi ở header `X-TOKEN`.
+
+| Mã | Client làm gì | Server dùng khi nào |
+|---|---|---|
+| 200 | thành công; đọc `data[0]` **không chắn** | đổi xong |
+| 400 | toast `message` (mã DUY NHẤT hai popup toast: IconAvarta:30, PCP:166, 194-196) | mọi từ chối: phiên hết, sai mật khẩu hiện tại, mật khẩu mới yếu/trùng, ảnh lạ, chưa nhập captcha (kèm `auth: 1`) |
+| 203 | xin ảnh captcha mới, xoá ô, toast `message` | captcha sai / đã tiêu / hết hạn |
+
+Mã nào khác 400/500/200/203 ⇒ popup đổi mật khẩu **không làm gì cả** (PCP:166-193), nên không bao giờ gửi. Phiên hết hạn ở lệnh này đi
+bằng 400 chứ không phải 401 như các lệnh khác: 401 sẽ để người chơi nhìn một popup không trả lời gì.
+
+**Đổi avatar** ([H] `T627/PopupUserAvarta.ts:16-23`, `T626/IconAvarta.ts:23-34`):
+- Bảng ảnh của client có **60** khung, `"Avatar0"`..`"Avatar59"`; popup dựng đúng 60 ô và gửi lại **tên khung**.
+- Thân: `{"avatar":"AvatarN"}`. Trả lời: `{status:"OK", code:200, message:"", data:[{avatar:"AvatarN"}]}`.
+- Lưu thành id 1..60 ở `identity.player.avatar_id` (V820 nới `ck_player_avatar` từ 1..20 của V432 — 20 là bảng URL của Sunwin,
+  `AvatarUrls`). Tên khung ↔ id: `AvatarNames` (`Platform.Core/Identity/AvatarNames.cs`), id = số khung + 1.
+- Hiện ngay: popup tự vẽ lại theo `data[0].avatar`; trang tải lại thì đọc `avatar` của trả lời đăng nhập / kiểm phiên, và `a` của cmd 100.
+  Người chưa chọn ⇒ **không gửi khoá `avatar`** và `a` = `""`, để trang giữ ảnh nó nhớ trong localStorage, nếu không thì `"Avatar0"`
+  (BS:319-328).
+
+**Đổi mật khẩu** ([H] `T615/PopupChangePassword.ts`):
+- Captcha lấy ở `user.auth_changepw_url2` — chính là `auth_url`: một loại ảnh phục vụ cả đăng nhập, đăng ký và đổi mật khẩu (PCP:115 gửi
+  phiên trong `"x-token"`, phần thân server không đọc).
+- Thân: `{fullname, password, old_password, token, captcha}`. `fullname` là tên hiển thị sẵn có, **không đọc**. Captcha bị tiêu TRƯỚC khi
+  thử mật khẩu, như ở đăng nhập.
+- Trả lời thành công: `{status:"OK", code:200, message:"", data:[{password_level:2}]}`. `password_level` = 1 là giá trị duy nhất khiến
+  popup không cho đóng (PCP:216-220), nên luôn gửi 2 — luật mật khẩu của server (6–30, có chữ và số) đã mạnh hơn luật client (≥ 6).
+- Câu chữ từ chối: "Mật khẩu hiện tại không đúng." · "Mật khẩu mới phải khác mật khẩu hiện tại." · câu của `IdentityRules.CheckPassword`
+  cho mật khẩu mới yếu · "Tài khoản của bạn đã bị khoá…" (V541) · "Bạn đã nhập sai quá nhiều lần…" (cùng bộ đếm với đăng nhập:
+  `SignInThrottle`, để một phiên bị lấy cắp không thành máy dò mật khẩu).
+- **Mọi login của người đó bị thu hồi**, kể cả trang vừa đổi: `revoke_reason = 10` (`LoginEnd.PasswordChanged`, V820). Dây này không bao
+  giờ xoay `session_id`, nên một bản sao của phiên là CÙNG một login và phải chết theo. Socket bị đá với mã 0 ("tài khoản đã đăng xuất",
+  `KickCodeOf`); popup đã tự lưu mật khẩu mới (PCP:182-186) nên trang đăng nhập lại được ngay.
+- Một giao dịch dưới khoá dòng người chơi (`FOR NO KEY UPDATE`, như `CreateLoginAsync`): mật khẩu hiện tại được đối chiếu với **đúng** mã
+  băm mà mật khẩu mới ghi đè; băm chậm (~66 ms) tính ngoài khoá. Băm đổi giữa chừng (admin đặt lại, hoặc một lần đăng nhập khác làm mới
+  băm) ⇒ đọc và thử lại một lần, rồi mới trả "hệ thống bận" — y như `SignInAsync`.
+
+**Chưa phục vụ ở lệnh này** (trả 400 "Chức năng này chưa được hỗ trợ."): đổi tên hiển thị (`{fullname}` một mình), kích hoạt số điện
+thoại. Xoá lịch sử giao dịch (`deleteLSCConfig`) là việc của chat 06.
+
 ## 3. Socket card
 
 **Kết nối** [AGENT trừ chỗ ghi]:
@@ -684,12 +728,12 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
 
 **Cổng gửi** (bước 2.2, làm ở B4; lead cổng trả lời Q1–Q3 ngày 13/12, `../KE-HOACH-HITCLUB-GO88.md` mục 2.2; mã:
 `SimmsJsonSocketDialect`):
-- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a: "", pvr, bcm}]`,
+- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a, pvr, bcm}]`,
   `[5, {cmd: 104, ur: 0, bcm, na: 0}]`, rồi `[5, {cmd: 317, As}]` cùng số dư với cmd 100 (từ C2, xem dòng 317 dưới đây). Không `lr` (cổng chưa có bàn), không `gC`, không thông báo người chơi (chúng đi cùng bàn bài —
   host đời B chưa có bàn). `bcm` luôn là mảng, kể cả rỗng: chữ chạy chọn dòng theo `.length` (BC:94-96). Socket mini: chỉ `[1, true]`.
   - `vip`, `chip` = 0: cả hai client chỉ ghi, không chỗ nào đọc; cấp VIP ở sảnh lấy từ mục 4.3.
   - `id` = id người chơi (số); `uid` = `u` = id dạng chữ, như Sunwin (khung chat, bàn của Pha 3 phải dùng đúng giá trị này); `pvr` = có số
-    điện thoại đã xác minh; `a` = `""`.
+    điện thoại đã xác minh; `a` = tên khung avatar người chơi đã chọn (`AvatarNames`, mục 2.8), `""` khi chưa chọn.
   - `gold` / `safe` = số dư sổ cái đọc lúc đăng nhập.
 - 104 đẩy lại mỗi khi chữ chạy đổi, và thêm một lần sau đăng nhập nếu có thư chưa đọc hay tin mới; `ur` / `na` mang đúng số như Sunwin
   (client đọc rồi bỏ, mục 4.6).
