@@ -7,6 +7,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Hosting;
@@ -119,6 +120,25 @@ internal sealed partial class BauCuaFourReelsNarrator(
 
     /// <summary>Who is in the room on this host, its guests among them: the lobby row's <c>uC</c>.</summary>
     public long PlayersHere => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + (Volatile.Read(ref _told)?.Guests.Length ?? 0);
+
+    /// <summary>
+    /// What the virtual table shows now, for the admin page (<see cref="VirtualTablesShown"/>): its guests, and by gate the money they
+    /// hold and how many of them hold some, as last told. Null before the first round told.
+    /// </summary>
+    public VirtualTableShown? VirtualShown()
+    {
+        if (Volatile.Read(ref _told) is not { } told)
+        {
+            return null;
+        }
+
+        var gates = told.Guests
+            .SelectMany(guest => guest.Bets)
+            .GroupBy(bet => bet.Gate)
+            .OrderBy(gate => gate.Key)
+            .Select(gate => new VirtualGateShown(gate.Key, gate.Sum(bet => bet.Amount), gate.Count()));
+        return new VirtualTableShown(told.RoundId, told.Guests.Length, [.. gates]);
+    }
 
     /// <summary>
     /// A socket joined the room (<see cref="BauCuaFourReelsGame"/>): a watcher for its binding, told everything from now on. Its first

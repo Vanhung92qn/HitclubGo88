@@ -567,8 +567,9 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
 
     /// <summary>
     /// The close, deciding the version's jackpot ask in its transaction when the jackpot runs (docs/THIET-KE-HU.md "Bầu Cua
-    /// theo Mô hình A"): what the virtual table showed staked on each gate goes with it. A failing jackpot part never stops the
-    /// close: the plain close follows, and the next close's sweep cancels the ask.
+    /// theo Mô hình A"): what the virtual table showed staked on each gate goes with it. The table cannot say yet — this host has not
+    /// told the round —, or a failing jackpot part: never stops the close. The plain close follows, and the next close's sweep cancels
+    /// the ask.
     /// </summary>
     private async Task<bool> CloseAsync(BauCuaLease lease, BauCuaRoundRecord round, CancellationToken cancellationToken)
     {
@@ -577,10 +578,16 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
             return await _store.CloseAsync(lease, round.Id, cancellationToken);
         }
 
+        if (jackpot.ShownToTheClose(round.Id) is not { } shown)
+        {
+            Log.JackpotUnknown(_logger, _options.GameId, round.Gn);
+            return await _store.CloseAsync(lease, round.Id, cancellationToken);
+        }
+
         BauCuaClose closed;
         try
         {
-            closed = await _store.CloseAsync(lease, round.Id, jackpot.ShownToTheClose(round.Id), cancellationToken);
+            closed = await _store.CloseAsync(lease, round.Id, shown, cancellationToken);
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {
@@ -883,6 +890,9 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
 
         [LoggerMessage(Level = LogLevel.Information, Message = "BauCua {GameId}: round #{Gn}'s jackpot ask #{PopId} {Status} ({Amount}) {Reason}")]
         public static partial void JackpotDecided(ILogger logger, short gameId, long gn, long popId, JackpotPopStatus status, long amount, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "BauCua {GameId}: round #{Gn} closes without its jackpot: this host has not told the round, so it cannot say who the virtual table shows on a gate; the next close cancels its ask")]
+        public static partial void JackpotUnknown(ILogger logger, short gameId, long gn);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "BauCua {GameId}: round #{Gn}'s close could not decide its jackpot; it closes plainly, and the next close cancels the ask")]
         public static partial void JackpotFailed(ILogger logger, Exception exception, short gameId, long gn);

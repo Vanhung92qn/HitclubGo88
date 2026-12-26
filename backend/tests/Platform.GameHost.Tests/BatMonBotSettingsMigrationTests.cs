@@ -14,7 +14,7 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class BatMonBotSettingsMigrationTests(PostgresFixture fixture)
 {
-    private const string JustBefore = "20261227200100_BauCuaFourReelsBotSettings";
+    private const string JustBefore = "20261227200200_BauCuaAdminBoard";
     private const string V985 = "20261227210000_BatMonBotSettings";
 
     private const string Knobs =

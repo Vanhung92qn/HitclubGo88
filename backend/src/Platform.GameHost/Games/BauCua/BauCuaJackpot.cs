@@ -66,9 +66,10 @@ internal sealed partial class BauCuaJackpot
     /// <summary>
     /// What the virtual table showed staked in round <paramref name="roundId"/> by its close — exactly what it shows, the
     /// frames still to come counted as it will count them (<see cref="BauCuaVirtualTable.ShownToTheClose"/>) — or nothing when
-    /// the table is off or has not begun the round: nobody on any gate, and an ask is cancelled.
+    /// the table is off: nobody but the players on any gate. 🔴 Null when the table is on and has not begun the round: a pop shared
+    /// then would give the players the guests' part of real coins; the round closes plainly and decides no ask instead.
     /// </summary>
-    public JackpotClose ShownToTheClose(long roundId) => _table.Enabled ? _table.ShownToTheClose(roundId) : JackpotClose.Nothing;
+    public JackpotClose? ShownToTheClose(long roundId) => _table.Enabled ? _table.ShownToTheClose(roundId) : JackpotClose.Nothing;
 
     /// <summary>
     /// The pool as it stands — or, when it could not be read within <see cref="ReadBudget"/>, <paramref name="lastShown"/>, the

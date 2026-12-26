@@ -1,8 +1,14 @@
 using Games.BauCua;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Platform.Core.Time;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -153,11 +159,42 @@ public sealed class BauCuaDriverTests(PostgresFixture fixture)
         Assert.Single(log.Records, record => record.Message.Contains("drain done", StringComparison.Ordinal));
     }
 
-    private static async Task<BauCuaDriver> StartedAsync(BauCuaWorld world, string host, BauCuaOptions? options = null, RoundDriverHarness.DriverLog? log = null)
+    /// <summary>
+    /// A virtual table that is on and has not begun the round — this host has not told it — cannot say who holds the gate: the round closes
+    /// plainly, its ask left for a close that can say, and the player on the gate alone is not given the whole pool.
+    /// </summary>
+    [Fact]
+    public async Task A_close_whose_virtual_table_cannot_say_decides_no_ask_and_the_round_goes_on()
+    {
+        const short game = BauCuaFourReelsOptions.GameId;
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BauCuaWorld.CreateAsync(db, Ct, game, ReelLayout.Four);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        using var gate = new DatabaseGate(RealtimeMetrics.Unread, TimeProvider.System);
+        var bots = new ConfigurationBuilder().AddInMemoryCollection([new("Bots:Enabled", "true")]).Build();
+        var crowd = new BauCuaCrowd(Short, BauCuaBotOptions.FromConfiguration(bots, "Bots"), CrowdUses.None, BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId));
+        var jackpot = new BauCuaJackpot(
+            game, asked: true, (On: true, Off: null), new JackpotStore(db.App), new DatabaseWork(db.Ledger, TimeProvider.System, gate),
+            new BauCuaVirtualTable(crowd), TimeProvider.System, NullLogger<BauCuaJackpot>.Instance);
+        var log = new RoundDriverHarness.DriverLog("host-a");
+        await using var driver = await StartedAsync(world, "host-a", log: log, jackpot: jackpot);
+
+        var round = await BettingAsync(world);
+        await world.BetAsync(round.Id, Ct, BauCuaWorld.Request(player, 1, ((int)Animal.Crab, 10_000)));
+        Assert.True((await new BauCuaJackpotAsker(db.App, [game], [game]).AskAsync(game, (int)Animal.Crab, "owner", null, Ct)).Stands);
+
+        var settled = await RoundAsync(world, round.Id, r => r.Status == BauCuaRoundStatus.Settled);
+        Assert.Equal(100_000 - 10_000 + (10_000 * Paytable.ReturnMultiple(Animal.Crab, settled.Dice)), await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal("1", await db.ScalarAsync<string>($"SELECT string_agg(status::text, ',') FROM game.jackpot_pop WHERE round_id = {round.Id}"));
+        Assert.Contains(log.Records, record => record.Message.Contains("closes without its jackpot", StringComparison.Ordinal));
+    }
+
+    private static async Task<BauCuaDriver> StartedAsync(
+        BauCuaWorld world, string host, BauCuaOptions? options = null, RoundDriverHarness.DriverLog? log = null, BauCuaJackpot? jackpot = null)
     {
         var driver = new BauCuaDriver(
             world.Store, options ?? Short, new CryptoRandomSource(), TimeProvider.System, BauCuaMetrics.Unread, log ?? new RoundDriverHarness.DriverLog(host), host,
-            RoundDriverHarness.Fast, new GameSwitchStore(world.Db.App));
+            RoundDriverHarness.Fast, new GameSwitchStore(world.Db.App), jackpot);
         await driver.StartAsync(Ct);
         return driver;
     }

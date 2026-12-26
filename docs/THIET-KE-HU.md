@@ -237,7 +237,8 @@ Mỗi lần nổ có người thật được chia: **một giao dịch sổ cá
   ván 2012 luôn đủ bốn ô, ván đang mở không bao giờ có bốn ô trùng. Lệnh nổ chỉ đặt bốn ô ở bước khoá (1 → 2), không đụng xí ngầu ⇒
   chỉnh cầu, auto thua và nổ hũ là các cần gạt độc lập: nổ cùng ván xí ngầu ép không huỷ (L-B4). Bản 2: cược thật không huỷ lệnh nổ;
   lệnh chỉ huỷ khi không ai cược cửa nổ. Từ 26/12 bàn ảo của 2012 bật (`BauCua:FourReels:Bots`): cược của khách ảo góp vào hũ theo cùng tỉ
-  lệ và khách ảo trên cửa nổ được chia một phần (`BauCuaJackpot.ShownToTheClose`), không qua sổ cái. Suất người thật trả ở quyết toán, trước khi đóng ván (`JackpotStore.PayWalletSharesAsync`, khoá
+  lệ và khách ảo trên cửa nổ được chia một phần (`BauCuaJackpot.ShownToTheClose`), không qua sổ cái. Bàn ảo bật mà chưa mở ván (gamehost vừa
+  lên giữa ván) thì không trả lời được: ván chốt không có hũ, lệnh nổ của ván đó bị lượt chốt sau huỷ, log `closes without its jackpot`. Suất người thật trả ở quyết toán, trước khi đóng ván (`JackpotStore.PayWalletSharesAsync`, khoá
   `jackpot:pop:{popId}`). Lần nổ ghi 7 số (3 xí ngầu + 4 ô) ở `game.jackpot_pop.results` (`BauCuaJackpotPattern.ResultsOf`). Trigger GAM02
   (V640 thêm `reel3`, `reel4`): như hai bản kia. Dây: `1407.jpl`, `202.jpa`, `1415` — không 206 / 207.
 - Trigger GAM02 (`V021_baucua.sql`, nới ở V046): kết quả (xí ngầu, cuộn) chỉ đổi được ở bước khoá ván (1 → 2), nơi RNG, chỉnh
