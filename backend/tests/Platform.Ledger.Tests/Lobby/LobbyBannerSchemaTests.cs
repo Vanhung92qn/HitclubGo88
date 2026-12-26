@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Lobby;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.Lobby;
@@ -232,6 +233,17 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
             Assert.Equal((short)2, only.GetInt16(0));
             Assert.Equal("vgmn_100", only.GetString(1));
         }
+
+        // And it reads them through its own query, the one the generation-B profile is built from (a column renamed under the store, or a
+        // grant it does not have, turns this RED where a hand-written SELECT above would not).
+        var shown = Assert.Single(await new LobbyBannerStore(db.App).ReadShownAsync(Ct));
+        Assert.Equal(id, shown.Id);
+        Assert.Equal(BannerTap.Tile, shown.Tap);
+        Assert.Equal("vgmn_100", shown.TapArgument);
+        Assert.Equal("vgmn_100", shown.GameIdCommand);
+        Assert.Equal("admin" + id, shown.Name);
+        var hash = Convert.FromHexString(await db.ScalarAsync<string>($"SELECT encode(image_hash, 'hex') FROM game.lobby_banner WHERE id = {id}"));
+        Assert.Equal(BannerCommands.FileNameOf(id, hash, BannerImageType.Png, BannerAction.Nothing), shown.FileName);
 
         await DeniedAsync(db.App, "UPDATE game.lobby_banner SET tap = 0");
         await DeniedAsync(db.App, "SELECT game.admin_set_lobby_banner_tap(1, 0::smallint, NULL, false, NULL, NULL, 'x')");

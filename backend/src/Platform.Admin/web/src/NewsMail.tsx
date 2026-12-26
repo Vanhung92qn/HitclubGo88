@@ -333,11 +333,17 @@ function NotifyTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; 
       <section className="nm-card nm-lines-card">
         <div className="nm-ctitle row">
           <div>
-            <span className="nm-kicker">Lần lượt từng câu, mỗi câu ~5 giây</span>
+            <span className="nm-kicker">Lần lượt từng câu, mỗi câu ~10 giây</span>
             <h2>Các câu đang có ({board.lines.length}/{board.mostLines})</h2>
           </div>
           <div className="nm-meterbar" aria-hidden="true"><i style={{ ['--w' as string]: `${(board.lines.length / board.mostLines) * 100}%` }} /></div>
         </div>
+
+        <p className="nm-hint">
+          Chữ chạy hiện ở sảnh và khi mở mini game; trong bàn game bài không có thanh này. Người đang ngồi ở sảnh thấy danh sách mới
+          trong vài giây, ở thanh chạy lớn. Thanh thông báo cố định dưới tiêu đề sảnh đọc danh sách một lần lúc tải trang, nên thêm,
+          tắt, sửa hay đổi thứ tự chỉ đổi thanh đó từ lần tải trang sau.
+        </p>
 
         {board.lines.length === 0 ? (
           <div className="nm-void">

@@ -126,7 +126,7 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The nineteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The twenty others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
         // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's three, the
         // REST roots of Lô Đề 302 and of Siêu Tốc MD5 and its socket (its token written after it), and listCSKHLoDe, the operator's name in
@@ -140,10 +140,14 @@ public sealed class GenerationBRestTests
         // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
         // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).
         // app_info's brandCode, one of the clients' G0 group, since the owner's Bát Môn popups (26/12): without it each threw.
+        // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
+        // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
         Assert.Equal(
             [
                 "app_info.brandCode: (absent) -> \"bc114102\"",
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
+                "broadCastConfig.config.isSequence: (absent) -> false",
+                "broadCastConfig.listBroadCast: (absent) -> []",
                 "cfWeb.isEnabled: (absent) -> false",
                 "cfWeb.isEnabledForLogin: (absent) -> false",
                 "cfWeb.isEnabledForRegister: (absent) -> false",

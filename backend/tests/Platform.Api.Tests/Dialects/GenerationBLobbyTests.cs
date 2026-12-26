@@ -602,12 +602,33 @@ public sealed class GenerationBLobbyTests
             Assert.Null(SimmsJsonLobby.ClientOf(configPath));
         }
 
-        var profile = JsonNode.Parse(SimmsJsonProfile.Build(PublicOrigin.Parse(ApiHost.Origin), "/swebv363.json", LobbyLook.Default))!;
+        var profile = JsonNode.Parse(SimmsJsonProfile.Build(PublicOrigin.Parse(ApiHost.Origin), "/swebv363.json", LobbyLook.Default, [], []))!;
         Assert.Equal("{}", profile["configLobby"]!.ToJsonString());
         Assert.Null(profile["bannerInfo"]);
         string[] configNames = ["/8go88", "/8go88demo", "/ahit", "/ahitdemo"];
         Assert.Equal(configNames, SimmsJsonProfile.Paths);
         Assert.Equal(["go88", "go88", "hitclub", "hitclub"], configNames.Select(SimmsJsonLobby.ClientOf));
+    }
+
+    /// <summary>
+    /// The lobby's announcements bar at page load (T602/BroadCast.ts onLoad :44-55, the node HeaderUi holds as nodeBroadCast): the ticker
+    /// lines the admin set, in their order, ten seconds each, cycled in order. With none: an empty list and isSequence false — true there
+    /// would make the client read listBroadCast[0].time at the first pushed message and fall over (setString :103-111).
+    /// </summary>
+    [Fact]
+    public void The_announcements_bar_is_given_the_tickers_lines_at_page_load()
+    {
+        var origin = PublicOrigin.Parse(ApiHost.Origin);
+        foreach (var path in SimmsJsonProfile.Paths.Append("/swebv363.json"))
+        {
+            Assert.Equal(
+                """{"config":{"isSequence":false},"listBroadCast":[]}""",
+                JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], []))!["broadCastConfig"]!.ToJsonString());
+
+            Assert.Equal(
+                """{"config":{"isSequence":true},"listBroadCast":[{"text":"Maintenance at 22:00","time":10},{"text":"Welcome to LAB.EXAMPLE","time":10}]}""",
+                JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], ["Maintenance at 22:00", "Welcome to LAB.EXAMPLE"]))!["broadCastConfig"]!.ToJsonString());
+        }
     }
 
     /// <summary>

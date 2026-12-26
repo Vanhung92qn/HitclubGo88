@@ -124,7 +124,8 @@
 .nm-field { display: flex; flex-direction: column; gap: .35rem; font-size: .84rem; min-width: 0; }
 .nm-field > span { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-weight: 650; color: var(--text); }
 .nm-field input, .nm-field textarea, .nm-field select, .nm-line-edit input {
-  font: inherit; font-size: .9rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  /* 16 px at the least: a smaller field makes Safari on an iPhone zoom the page the moment it is tapped. */
+  font: inherit; font-size: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
   padding: .6rem .75rem; min-height: 44px; transition: border-color .2s, box-shadow .2s;
 }
 .nm-field textarea { resize: vertical; min-height: 6rem; line-height: 1.5; }
@@ -164,7 +165,7 @@
 .nm-icon-btn.danger:hover:not(:disabled) { color: var(--danger); border-color: rgba(var(--danger-rgb), .45); }
 .nm-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
 .nm-spin { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: nm-spin .7s linear infinite; }
-.nm-chip { display: inline-flex; align-items: center; min-height: 32px; padding: .25rem .7rem; border-radius: var(--pill); border: 1px solid var(--border);
+.nm-chip { display: inline-flex; align-items: center; min-height: 44px; padding: .25rem .7rem; border-radius: var(--pill); border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text); font: inherit; font-size: .76rem; font-weight: 650; cursor: pointer; text-align: left;
   transition: border-color .18s, background-color .18s, transform .18s var(--expo); }
 .nm-chip:hover { border-color: rgba(var(--accent-rgb), .5); transform: translateY(-1px); }
@@ -184,7 +185,7 @@
 .nm-switch:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .nm-toggle { display: inline-flex; align-items: center; gap: .6rem; font-size: .88rem; font-weight: 650; cursor: pointer; }
 .nm-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .25rem; padding: .25rem; border-radius: var(--radius); background: var(--surface-2); }
-.nm-seg button { min-height: 40px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: inherit; font-size: .82rem;
+.nm-seg button { min-height: 44px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-muted); font: inherit; font-size: .82rem;
   font-weight: 700; cursor: pointer; transition: background-color .25s, color .25s, box-shadow .25s; }
 .nm-seg button.active { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-1); }
 .nm-schedule { display: flex; flex-direction: column; gap: .75rem; padding: .85rem; border-radius: var(--radius); background: rgba(var(--accent-rgb), .05);

@@ -1,6 +1,9 @@
 using System.Collections.Frozen;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using Platform.Api.Lobby;
+using Platform.Infrastructure.Lobby;
+using Platform.Infrastructure.Persistence;
 
 namespace Platform.Api.Dialects.SimmsJson;
 
@@ -13,6 +16,10 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <list type="bullet">
 /// <item>Served: <c>GET /banner/&lt;image&gt;-&lt;sha8&gt;.&lt;png|jpg&gt;</c>, <c>sha8</c> the first 8 hex digits of the sha256 of its own
 /// bytes. A changed image is a new name, so each is cached for good.</item>
+/// <item>Served too, since the admin may set the lobby's banners (V530, V831): a stored banner's picture, under the name
+/// <see cref="BannerCommands.FileNameOf"/> builds, <c>&lt;id&gt;-&lt;hash16&gt;.&lt;png|jpg&gt;</c>. No embedded image's name is shaped
+/// like one (theirs begin with a letter), so the two never meet. Read as Sunwin's are (<see cref="BannerPictureReader"/>): the name is checked
+/// against the table each time, so a picture replaced or removed is a 404 at once.</item>
 /// <item>Those names only: any other path under <c>/banner/</c> is a 404, and nothing lists them. GET only.</item>
 /// <item>On this wire alone (<see cref="RestDialects"/>): Sunwin's api has no such path.</item>
 /// </list>
@@ -22,23 +29,70 @@ internal static partial class SimmsJsonRest
     /// <summary>The images' folder; an image's whole path is this, then its served name.</summary>
     public const string BannerPath = "/banner/";
 
-    private static IResult BannerImage(HttpContext http, string name)
+    private static async Task BannerImageAsync(HttpContext http, BannerPictureReader pictures, string name, ILogger logger)
     {
-        if (!SimmsJsonBanner.Images.TryGetValue(name, out var image))
+        if (SimmsJsonBanner.Images.TryGetValue(name, out var embedded))
         {
-            return Results.NotFound();
+            // As the FAQ's: an image's bytes never change under its name.
+            http.Response.Headers.CacheControl = FaqCacheControl;
+            await WriteBannerAsync(http, embedded.Bytes, embedded.ContentType, null);
+            return;
         }
 
-        // As the FAQ's: an image's bytes never change under its name.
+        if (BannerCommands.ReadFileName(name) is not { } named)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        BannerImage? image;
+        try
+        {
+            image = await pictures.ImageAsync(named.Id, named.Hash, http.RequestAborted);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !http.RequestAborted.IsCancellationRequested)
+        {
+            // Never cached: the lobby leaves the frame as it was and the next page asks again.
+            BannerUnread(logger, DatabaseErrors.IsTransient(ex) ? DatabaseErrors.Describe(ex) : ex.GetType().Name);
+            http.Response.Headers.CacheControl = "no-store";
+            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+
+        // The kind in the name is the kind of the bytes, as FileNameOf wrote it: any other spelling of the name is no name.
+        if (image is null || image.Type != named.Type)
+        {
+            http.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
         http.Response.Headers.CacheControl = FaqCacheControl;
-        return Results.Bytes(image.Bytes, image.ContentType);
+        await WriteBannerAsync(http, image.Bytes, image.MediaType, "\"" + Convert.ToHexStringLower(image.Hash) + "\"");
     }
+
+    private static Task WriteBannerAsync(HttpContext http, byte[] bytes, string mediaType, string? tag)
+    {
+        var response = http.Response;
+        response.StatusCode = StatusCodes.Status200OK;
+        response.ContentType = mediaType;
+        response.ContentLength = bytes.Length;
+        if (tag is not null)
+        {
+            response.Headers.ETag = tag;
+        }
+
+        return response.Body.WriteAsync(bytes, http.RequestAborted).AsTask();
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A banner's picture could not be read ({Error}): the lobby is answered 503, nothing cached")]
+    private static partial void BannerUnread(ILogger logger, string error);
 }
 
 /// <summary>
 /// The lobby's remote images, embedded (Banner/*), and the profile's <c>bannerInfo</c> that points at them. An image one client alone shows
 /// is embedded as <c>&lt;client&gt;.&lt;image&gt;</c> (the two sites draw their own brand on it), one both show as <c>&lt;image&gt;</c>; either is
-/// served under the image's own name and hash.
+/// served under the image's own name and hash. Once the admin turns a banner on, those embedded four give way to the stored ones
+/// (<see cref="InfoOf"/>).
 /// </summary>
 internal static class SimmsJsonBanner
 {
@@ -86,20 +140,47 @@ internal static class SimmsJsonBanner
             : throw new InvalidOperationException($"No banner image {image} is embedded for {client}."));
 
     /// <summary>
-    /// The <paramref name="client"/>'s <c>bannerInfo</c>: both keys sent, or the client falls back to its packed banner, which has no action and
-    /// so is never shown (BannerController.ts resolveData :64-73, initData :80-91).
+    /// The <paramref name="client"/>'s <c>bannerInfo</c>: the banners the admin shows now (<paramref name="shown"/>, in their order), or
+    /// while none can be shown the four embedded above, so a portal whose table is empty looks like the real site. Both keys are sent either way,
+    /// or the client falls back to its packed banner, which has no action and so is never shown (BannerController.ts resolveData :64-73,
+    /// initData :80-91). Every banner shown is sent: the lobby draws the first five and drops the rest without a word (:81-93), which the
+    /// admin page warns about (LobbyBannerAdmin.MostShown).
     /// </summary>
-    public static JsonObject InfoOf(string client)
+    public static JsonObject InfoOf(string client, IReadOnlyList<ShownBanner> shown)
     {
+        ArgumentNullException.ThrowIfNull(shown);
         var banners = new JsonArray();
-        foreach (var (name, image, web, mobile) in Banners)
+        foreach (var banner in shown)
         {
+            // A tap no client of ours knows is left out, picture and all, rather than thrown: the table's CHECK allows none such today, and
+            // one day it might — a profile every page reads must not fall over on one row (as a ticker line that cannot be shown is left
+            // out, LobbyTickerLines.Build).
+            if (BannerTapTargets.Refusal(banner.Tap, banner.TapArgument) is not null)
+            {
+                continue;
+            }
+
+            // The same action on both platforms: the admin sets one tap, and only the web build runs here (a phone's browser is the web
+            // build too; cc.sys.isNative is false in both).
             banners.Add(new JsonObject
             {
-                ["action"] = new JsonObject { ["mobile"] = mobile.DeepClone(), ["web"] = web.DeepClone() },
-                ["namebanner"] = name,
-                ["urlBannerRemote"] = PathOf(client, image),
+                ["action"] = new JsonObject { ["mobile"] = ActionOf(banner), ["web"] = ActionOf(banner) },
+                ["namebanner"] = banner.Name,
+                ["urlBannerRemote"] = SimmsJsonRest.BannerPath + banner.FileName,
             });
+        }
+
+        if (banners.Count == 0)
+        {
+            foreach (var (name, image, web, mobile) in Banners)
+            {
+                banners.Add(new JsonObject
+                {
+                    ["action"] = new JsonObject { ["mobile"] = mobile.DeepClone(), ["web"] = web.DeepClone() },
+                    ["namebanner"] = name,
+                    ["urlBannerRemote"] = PathOf(client, image),
+                });
+            }
         }
 
         return new JsonObject
@@ -107,6 +188,29 @@ internal static class SimmsJsonBanner
             ["config"] = new JsonObject { ["defineMoneyOfUserVip"] = VipMoney },
             ["configBanner"] = banners,
         };
+    }
+
+    /// <summary>
+    /// What a touch does: <c>gameid</c> the case of the client's switch (<see cref="BannerTapTargets.GameIdOf"/>), with the one key that
+    /// case reads — <c>settingKey</c> for the settings popup (BannerActionHandler.ts :111-114), <c>url</c> for a link (:21-28, read off the
+    /// action before the banner).
+    /// </summary>
+    private static JsonObject ActionOf(ShownBanner banner)
+    {
+        var action = new JsonObject { ["enable"] = true, ["gameid"] = banner.GameIdCommand };
+        switch (banner.Tap)
+        {
+            case BannerTap.Setting:
+                action["settingKey"] = banner.TapArgument;
+                break;
+            case BannerTap.Link:
+                action["url"] = banner.TapArgument;
+                break;
+            default:
+                break;
+        }
+
+        return action;
     }
 
     private static JsonObject Nothing() => new() { ["enable"] = true, ["gameid"] = "none" };

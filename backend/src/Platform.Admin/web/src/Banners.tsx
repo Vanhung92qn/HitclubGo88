@@ -287,7 +287,7 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
           </div>
         </div>
         <ul className="bn-notes">
-          <li>Chưa bật banner nào thì sảnh dùng <strong>bốn banner mặc định của bản phát hành</strong> (ảnh nhúng sẵn trong server).</li>
+          <li>Không banner nào đang hiện thì sảnh quay về <strong>bốn banner mặc định của bản phát hành</strong> (ảnh nhúng sẵn trong server).</li>
           <li>Sảnh tự chuyển banner mỗi 7 giây; người chơi vuốt để xem banner kế.</li>
           <li>Ảnh luôn bị <strong>kéo giãn</strong> cho vừa khung {board.rules.frameWidth} × {board.rules.frameHeight} của sảnh.</li>
         </ul>
@@ -366,7 +366,7 @@ function Stage({ banners, rules, empty }: { banners: LobbyBanner[]; rules: Lobby
           {count === 0 ? (
             <div className="bn-phone-void">
               <Icon name="image" />
-              <span>{empty ? 'Bốn banner mặc định của bản phát hành' : 'Không có banner nào đang hiện'}</span>
+              <span>{empty ? 'Bốn banner mặc định của bản phát hành' : 'Không banner nào đang hiện — sảnh quay về bốn banner mặc định'}</span>
             </div>
           ) : (
             <div className="bn-track" style={{ transform: `translateX(${at * -100}%)` }}>
