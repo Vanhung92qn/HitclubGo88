@@ -210,14 +210,11 @@ Platform.GameHost.Games.Live.LiveBettingOptions #0: Singleton instance Platform.
 Platform.GameHost.Games.Live.LiveRoundDrivers #0: Singleton type Platform.GameHost.Games.Live.LiveRoundDrivers
 Platform.GameHost.Games.Live.Shell.ILiveBetDesk #0: Singleton type Platform.GameHost.Games.Live.Shell.LiveBetDesk
 Platform.GameHost.Games.Live.Shell.LiveTables #0: Singleton type Platform.GameHost.Games.Live.Shell.LiveTables
-Platform.GameHost.Games.LoDe.Classic.ILoDeLiveFeeds #0: Singleton type Platform.GameHost.Games.LoDe.Classic.LoDeLiveFeeds
 Platform.GameHost.Games.LoDe.Classic.ILoDeSheetSources #0: Singleton type Platform.GameHost.Games.LoDe.Classic.LoDeSheetSources
 Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatter #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatter
 Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotOptions #0: Singleton instance Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotOptions
 Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
 Platform.GameHost.Games.LoDe.Classic.LoDeClassicOptions #0: Singleton instance Platform.GameHost.Games.LoDe.Classic.LoDeClassicOptions
-Platform.GameHost.Games.LoDe.Classic.LoDeClassicVirtualTop #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicVirtualTop
-Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing #0: Singleton type Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
 Platform.GameHost.Games.LoDe.LoDeChatRoom [key 302] #0: Singleton factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.LoDeChatRoom
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5BotOptions #0: Singleton instance Platform.GameHost.Games.LoDe.Md5.LoDeMd5BotOptions
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Chat #0: Singleton type Platform.GameHost.Games.LoDe.Md5.LoDeMd5Chat
@@ -574,23 +571,21 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 #97: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
 #98: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowdRoster
 #99: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
-#100: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeLiveDrawing
-#101: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
-#102: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
-#103: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
-#104: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
-#105: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
-#106: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
-#107: type Platform.GameHost.Games.BanCa.BanCaBus
-#108: type Platform.GameHost.Games.BanCa.BanCaSweeper
-#109: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
-#110: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
-#111: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
-#112: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#100: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#101: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
+#102: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
+#103: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
+#104: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
+#105: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
+#106: type Platform.GameHost.Games.BanCa.BanCaBus
+#107: type Platform.GameHost.Games.BanCa.BanCaSweeper
+#108: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
+#109: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
+#110: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
+#111: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
-* /lode/live order 0 rate lode-address handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting.ServeLiveAsync
 * /lode/ws order 0 rate lode-address handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting.ServeChatAsync
 * /socket.io/ order 0 rate cc30-address handler Platform.GameHost.Games.Cc30.Cc30Hosting.ServeAsync
 * /ws/banca order 0 rate banca-address handler Platform.GameHost.Games.BanCa.BanCaHosting.ServeAsync
@@ -613,16 +608,13 @@ GET /cc30/history/getStatisticBaccarat order 0 rate - handler Platform.GameHost.
 GET /cc30/history/getUserHistory order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
 GET /jackpothistory/fish order 0 rate banca-address handler Platform.GameHost.Games.BanCa.BanCaRest.JackpotsAsync
-GET /lode/categories/{region} order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/cities order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/config order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.ConfigAsync
-GET /lode/history order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/lastdate order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/live-schedule order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/results order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/startdate order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/all-provinces order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/categories/{region} order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/cities order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/results order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/stats order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/user order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
-GET /lode/winner-list order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/user/history order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lodestmd5/categories order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
 GET /lodestmd5/games order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
 GET /lodestmd5/games/{id}/results order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
@@ -653,7 +645,7 @@ POST /keno/odds order 0 rate c5-live-address handler Platform.GameHost.Games.Ken
 POST /keno/result order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.ResultsAsync
 POST /keno/result/get order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.ResultAsync
 POST /keno/user/auth order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.AuthAsync
-POST /lode/order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+POST /lode/lotte/order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /lodestmd5/user/bet order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
 POST /lodestmd5/user/pre-bets order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
 POST /volta/volta/place-bet order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.PlaceBetAsync
