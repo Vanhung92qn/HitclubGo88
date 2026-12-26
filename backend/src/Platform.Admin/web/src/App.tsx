@@ -11,6 +11,7 @@ import NewsMail from './NewsMail'
 import Banners from './Banners'
 import LobbyLook from './LobbyLook'
 import Quests from './Quests'
+import PromoBudget from './PromoBudget'
 import Games from './Games'
 import AutoLosePage from './AutoLose'
 import BotsPage from './Bots'
@@ -319,6 +320,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'banners', icon: 'image', label: 'Banner sảnh', group: 'Quản lý' },
   { view: 'lobbylook', icon: 'palette', label: 'Mùa & link sảnh', group: 'Quản lý' },
   { view: 'quests', icon: 'target', label: 'Nhiệm vụ', group: 'Quản lý' },
+  { view: 'promobudget', icon: 'coins', label: 'Quỹ khuyến mãi', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   // The games' own sections (Game bài, Slot, Bắn Cá), from their blocks (gamePages.tsx).
   ...GAME_BLOCKS.flatMap((block) =>
@@ -616,6 +618,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <LobbyLook onExpired={onSignedOut} />
           ) : view === 'quests' ? (
             <Quests onExpired={onSignedOut} />
+          ) : view === 'promobudget' ? (
+            <PromoBudget onExpired={onSignedOut} />
           ) : page ? (
             page.render(context)
           ) : (
