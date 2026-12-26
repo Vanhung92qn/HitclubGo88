@@ -623,7 +623,21 @@ mức đó —, không in `mX` (AVG:671-686); gửi 1304 chữa lại là không
 
 **REST**: `vgs_218` (LSC) và `218` (LSH) ⇒ 606 (`SimmsJsonRest.History.cs`, `.Boards.cs`, hằng ở `.BigSlotHistory.cs`).
 
-**e2e**: `e2e/genb-tayduky-flow.mjs`, pha `tayduky-flow` của `genb-local.mjs` — xem mục 4.2.
+**e2e**: `e2e/genb-tayduky-flow.mjs`, pha `tayduky-flow` của `genb-local.mjs` — xem mục 4.2; trang admin: pha `minislot-admin`
+(`e2e/minislot-admin.mjs`).
+
+**Trang admin (27/12)**: 606 là game thứ tư của mục Slot → "Chỉnh cầu & cài đặt" (`MiniSlot.tsx`), cùng `SlotParts.tsx` (RTP 94,567 %,
+nguồn `TayDuKyRtpTests`), `AutoLose.tsx` (mục Auto thua, nhãn "Slot lớn (cả lượt miễn phí)") và `gameNames.ts`. **Không có X2** ⇒ cờ mới
+`Game.gamble` của trang tắt ô X2, ba số X2 và câu ghi chú X2 cho 606 (2204 vẫn đủ). Lưới ép có bộ kiểm riêng theo cuộn
+(`REEL_SYMBOLS`/`COVERS`/`painted`/`gridOk`): ô chỉ nhận ký hiệu cuộn đó có, Wild phủ cả cuộn ⇒ lưới trang gửi luôn qua được
+`TayDuKyMachine.Accepts`. Bảy lưới mẫu, 15 ký hiệu cắt từ atlas client (`web/public/minislot/tayduky/`, nguồn ở `SOURCES.md` mục 7, dựng lại
+bằng `python -B tools/minislot_admin_art.py <repo client Hitclub>`).
+
+**Nổ hũ ảo**: `V871_tayduky_virtual_board.sql` bật `game.slot_virtual_board` cho 606 (như V996 làm cho 2202/2204, chủ chốt 26/12). Không cần
+tham số riêng: `SlotVirtualBoard` đọc thẳng `ISlotMachine` và ba dòng `game.slot_pool` — `SlotVirtualBoardTests` chạy cả 606 (418 / 160 / 57
+lần nổ trong 600 ngày ở ba mức, 82 lần thắng lớn trong 30 ngày). **Tin sảnh thì KHÔNG**: `LobbyAutoNewsService` chỉ đăng game mà
+`SlotGameNames.NameOf` có tên, mà bảng đó chỉ còn 199 từ gói dọn 2C (`SlotGameNames.cs:12`) — 2202 và 2204 cũng không lên tin. 606 giống 2204,
+không thêm gì.
 
 ### 4.2 e2e trên client thật (27/12)
 
@@ -640,6 +654,50 @@ Mỗi bước đòi: không vi phạm CSP, không lỗi trang, không gọi orig
   khung hũ sảnh **không có dòng Thần Tài** làm nó ném lỗi và vòng cập nhật nhãn hũ sảnh không chạy. Đây là tật **có sẵn**, không thuộc game
   này: **Vá JP** (`7aa7b1547`, Hitclub `6121d0047`) đã nằm trong mã nguồn client nhưng **chưa có trong bản build nào**; bản build nào mang
   nó thì bỏ luôn miễn trừ này.
+- **Lead báo 27/12**: Vá JP ĐÃ nằm trong **gói client Y** của cả hai cổng (Hitclub `fa790affa`, Go88 `e0ac4b3df`), chưa có trong gói X đang
+  chạy. Trên production JP1 không nổ vì 2204 đang mở nên khung hũ sảnh có dòng 204. Bản Y phát hành ⇒ chạy lại `tayduky-flow` một lượt trên
+  `Client/_build/<cổng>-2712` rồi **bỏ khối miễn trừ JP1** (nó khoá theo commit nên tự hết hiệu lực).
+- Lead chạy lại `tayduky-flow` Hitclub trên cây đã gộp (27/12): 21/21 PASS, đối soát sạch. 606 LIVE và mở ở hai cổng 27/12 05:13–05:17.
+
+### 4.3 e2e trang admin (27/12)
+
+`E2E_PHASES=minislot-admin node e2e/genb-local.mjs` (cần `npm run build` trong `backend/src/Platform.Admin/web` trước). Tám bước, bấm bằng
+chính nút của trang: công tắc 606 mở ⇒ đăng nhập admin (mật khẩu + TOTP) ⇒ "Slot → Chỉnh cầu & cài đặt" ⇒ ô Tây Du Ký (ba hũ = ba dòng
+`game.slot_pool`, 15 ký hiệu của atlas, lưới 15 ô, bảy lưới mẫu, cờ "Game đang mở") ⇒ **không có X2** ở 606 còn Thần Tài thì có ⇒ một lưới
+mẫu "5 K dòng 1" đặt lệnh (dòng chờ trong `game.slot_force` đúng 15 ký hiệu, đúng người chơi, `created_by = admin:<tên>`) ⇒ một lệnh nổ hũ
+rồi huỷ (dòng chờ không ký hiệu, huỷ xong không còn dòng chờ) ⇒ bot quay hũ bật/tắt (`game.slot_bots`) và nổ hũ ảo tắt/bật
+(`game.slot_virtual_board`, đang bật từ V871) ⇒ Auto thua 5 % rồi 0 % cho 606 (`game.slot_lever`, nhãn "Slot lớn (cả lượt miễn phí)")
+⇒ trang ở 400 px không rộng hơn màn hình. Mỗi bước đòi: không lỗi trang, không 5xx.
+
+- **Kết quả 27/12**: Hitclub 28/28 PASS, Go88 28/28 PASS; `reconcile` của worker sạch cả hai lượt (không bước nào chạm tiền).
+
+### 4.4 Luật theo ảnh ↔ mã (27/12)
+
+Ảnh trợ giúp của client: prefab `assets/resources/Help/PopupHelpTayDuKy.prefab`, năm trang `page1…page5`, mỗi trang một `cc.Sprite` lấy
+khung của `assets/_atlas/huongdan.plist` (ảnh `huongdan.png`, 1970×1219). **Thứ tự trang không theo tên khung**: `page1`→`trang2`,
+`page2`→`trang1`, `page3`→`' trang3'` (tên khung có **một dấu cách ở đầu**), `page4`→`trang4`, `page5`→`trang5`. `trang1` và `trang2` bị
+**xoay** trong atlas (`rotated: true`, dựng lại bằng xoay 90° ngược chiều kim đồng hồ). Cả năm trang đã cắt ra và đọc 27/12; dưới đây là
+từng câu của ảnh và chỗ mã làm đúng câu đó.
+
+| Trang (khung) | Ảnh nói | Mã |
+|---|---|---|
+| 1 (`trang2`) | "Biểu tượng WILD JACKPOT có thể thay thế tất cả các biểu tượng khác để kết hợp thành tổ hợp thắng điểm" | `TayDuKyMachine.Pays` dựng với `wild: WildMonkeyKing`, `wildStandsForJackpot: true`; `ReadLine` đọc Đường Tăng như Ngộ Không ⇒ **Wild** thay mọi ký hiệu, Jackpot và Free trong đó. Riêng **Jackpot KHÔNG thay** ký hiệu khác — xem câu hỏi mở dưới bảng |
+| 1 (`trang2`) | Wild (Ngộ Không) "chỉ xuất hiện ở luồng quay 2, khi xuất hiện sẽ bao phủ toàn vị trí của luồng quay 2" | `Reels[1] = ReelOf(WildMonkeyKing, 45)`; `Cover` phủ cả cuộn, `Accepts` đòi `IsWhole(symbols, 1)` |
+| 1 (`trang2`) | Wild (Đường Tăng) "chỉ xuất hiện ở luồng quay 4 … bao phủ toàn vị trí của luồng quay 4" | `Reels[3] = ReelOf(WildTangMonk, 45)`; `IsWhole(symbols, 3)` |
+| 1 (`trang2`) | JACKPOT "chỉ xuất hiện ở luồng quay 1 , 3 , 5" · "Xuất hiện các biểu tượng này cùng lúc trên một line sẽ trúng JACKPOT" | `Reels[0]`, `Reels[2]`, `Reels[4] = ReelOf(Jackpot, 72)`; `Evaluate` cho dòng đầu theo thứ tự lid có mẫu Jackpot **nổ**, dòng sau mang mẫu đó trả 0 |
+| 2 (`trang1`) | Bảng trả: Vòng Kim Cô 2X 2 · 3X 40 · 4X 200 · 5X 1000; FREE 3X 40 · 4X 100 · 5X 200; Bát Giới và Sa Tăng 30 / 100 / 400; Đào và Sen 20 / 100 / 250; A 10 / 35 / 200; K và Q 5 / 30 / 150; J và 10 5 / 20 / 50 | `TayDuKyMachine.Pays` — **khớp từng số**, `TayDuKyMachineTests` ghim cả bảng |
+| 2 (`trang1`) | "Tiền thắng sẽ được nhân với giá trị mức cược ( khác với tổng cược )" | `PayRates.Pay(stake, read.RateBp)` với `stake` = cược MỘT dòng, không phải tổng cược |
+| 3 (`' trang3'`) | "Khi biểu tượng BONUS xuất hiện nhiều hơn 3 con trên màn hình trong lượt quay đó, không cần theo tổ hợp thắng, sẽ kích hoạt trò chơi bonus" | `Gifts = new StoneBonus(…, leastSymbols: 4, …)`; `Evaluate` đếm `LineGrid.Count(symbols, BonusSymbol)` trên **cả lưới**, không theo dòng |
+| 3 (`' trang3'`) | "Với tổng giải thưởng có thể lên gấp 5 lần tổng tiền cược" | 3 vật × tối đa 32 = 96 lần cược dòng = **4,8 lần tổng cược** (20 dòng) ⇒ không bao giờ quá 5 |
+| 4 (`trang4`) | "Các biểu tượng FREE xuất hiện từ 3 con trở lên **không tính WILD và JACKPOT** sẽ được tặng lượt quay tương ứng": x3 → 5 lượt, x4 → 6 lượt, x5 → 7 lượt | `FreeSpins = FreeSpinsFor(LineGrid.Count(symbols, Free))` — đếm Free **thật** sau khi phủ, Wild dưới lớp phủ là Wild chứ không phải Free; `FreeSpinsFor`: 3→5, 4→6, ≥5→7 |
+| 4 (`trang4`) | "Các lượt chơi miễn phí được tăng sẽ được tính dựa trên mức cược gần nhất trước đó. Tất cả tiền ăn được trong lượt chơi miễn phí sẽ được cộng dồn" | 1302 mang `b` = cược dòng của lượt trả tiền ⇒ lượt miễn phí về đúng phòng; `game.slot_free_spin` giữ mức cược của lượt mở |
+| 5 (`trang5`) | 20 ảnh dòng | `TayDuKyMachine.ClientLines` — **đối chiếu từng ô với ảnh 27/12, khớp cả 20 dòng**; nguồn mã là `AVGLinesBgController.ts:10` |
+
+**Câu hỏi mở (một câu của ảnh đọc được hai cách)**: trang 1 gộp "WILD JACKPOT" trong một câu "có thể thay thế tất cả các biểu tượng khác".
+Ta đọc là "**Wild** thay mọi ký hiệu" và Jackpot thì không (`Pays[Jackpot] = [0,…]`, không nằm trong vai wild). Lý do: Jackpot chỉ có trên
+cuộn 1/3/5, nếu nó cũng thay mọi ký hiệu thì mỗi lần ba Jackpot nằm trên một dòng vừa nổ hũ vừa trả thêm một tổ hợp, và RTP vọt khỏi dải
+94–95 % lead giao; Avenger của Sunwin — cùng khung, cùng ảnh — cũng đọc như vậy. **Chưa có mã client nào quyết được** (client chỉ vẽ; mọi
+tính toán ở server). Chờ lead chốt; đang chạy theo cách đọc này.
 
 ## 5. Bóng Đá (205)
 
