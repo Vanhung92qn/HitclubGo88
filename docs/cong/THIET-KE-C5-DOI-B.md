@@ -906,7 +906,7 @@ không hiểu tin của bundle. Khi có trang video, bundle giấu bảng tên, 
 3. Trang của nguồn nạp trong khung con: `sandbox="allow-scripts allow-same-origin"` (họ gọi `alert()` khi lỗi: bị chặn), tham số
    `stream-name, jwtoken, groupID, muted, isMuted, platform=browser`. Địa chỉ lấy từ `url` của vé, không ghi cứng.
 4. Vé mới = khung mới nạp phía sau, câm, 3,5 giây sau mới tráo: mỗi 10 phút, khi có mạng lại, khi trở lại sau hơn 20 giây ẩn, và khi trang
-   của Baccarat báo dừng (`video_paused_signal`, cách nhau ít nhất 15 giây).
+   của Baccarat báo dừng (`video_paused_signal`): 6 giây sau khung trước, lần nào cũng dừng sớm thì giãn dần tới 60 giây.
 
 **Lệnh.** Bundle → trang phát: `{type: …}` cùng origin, kiểm `source` và `origin`. Trang phát → trang nguồn: chuỗi `messagetogame://<lệnh>(…)`
 với origin đích ghi rõ, chỉ năm lệnh có sẵn của họ: `soundOn`, `soundOff`, `setDealerName`, `setSessionId`, `setCountDown`. Họ `eval` phần sau
