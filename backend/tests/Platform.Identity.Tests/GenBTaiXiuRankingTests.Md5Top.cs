@@ -180,7 +180,8 @@ public sealed partial class GenBTaiXiuRankingTests
     /// holding every rule.
     /// </summary>
     private static async Task<IReadOnlyList<CrowdTopWinner>> RacersAsync(
-        TestDatabase db, DateTimeOffset now, DateOnly first, short gameId = Md5, DateOnly? last = null)
+        TestDatabase db, DateTimeOffset now, DateOnly first, short gameId = Md5, DateOnly? last = null,
+        CrowdTopBoard board = CrowdTopBoard.Wins)
     {
         var names = await new CrowdNameStore(db.App).ReadAsync(Ct);
         Assert.Equal(CrowdSize, names.Count);
@@ -188,7 +189,7 @@ public sealed partial class GenBTaiXiuRankingTests
         var settings = new BotSettingsHistory(read.Versions
             .Where(version => !read.Cancelled.Contains(version.Version) && version.Problems().Count == 0));
         return CrowdTop.Over(
-            gameId, first, last ?? Calendar.BusinessDayOf(now), now, day => CrowdTop.DayOf(gameId, CrowdTopBoard.Wins, day, names, settings, Calendar),
+            gameId, first, last ?? Calendar.BusinessDayOf(now), now, day => CrowdTop.DayOf(gameId, board, day, names, settings, Calendar),
             settings, Calendar);
     }
 

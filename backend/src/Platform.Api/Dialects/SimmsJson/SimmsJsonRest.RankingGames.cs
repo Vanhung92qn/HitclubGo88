@@ -10,6 +10,7 @@ using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Ranking;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TamHoa;
@@ -80,6 +81,17 @@ internal static partial class SimmsJsonRest
         ["vgcg_18"] = CardGame(603),
     };
 
+    /// <summary>
+    /// The games of <c>GET {urlRanking}top-jp/{gid}/…</c>, the popup's jackpot tab: those with a jackpot among the ones that open it (Bát Môn and
+    /// Tam Hoa have popups of their own, without the tab).
+    /// </summary>
+    private static readonly Dictionary<string, short> JackpotTabGames = new(StringComparer.Ordinal)
+    {
+        [TaiXiuHistory] = 100,
+        [XocDiaRanking] = XocDiaVariants.SevenGatesGameId,
+        [BauCuaRanking] = BauCuaFourReelsGameId,
+    };
+
     /// <summary>Xóc Đĩa 2009's gid in its ranking popup (GAMEID, T642/MessageCardGameHandler.ts:135).</summary>
     private const string XocDiaRanking = "vgcg_9";
 
@@ -89,9 +101,13 @@ internal static partial class SimmsJsonRest
     /// <summary>The generation-B Bầu Cua (docs/cong/go88/HOP-DONG-BAU-CUA.md).</summary>
     private const short BauCuaFourReelsGameId = 2012;
 
-    /// <summary>Every game with a board, by its canonical id: what <see cref="RankingWarmup"/> works the racers out for.</summary>
-    internal static IReadOnlyList<short> RankedGameIds { get; } =
-        [100, 2100, ClassicRules.GameId, .. WinsTabGames.Values.Concat(DayTopGames.Values).Select(game => game.GameId)];
+    /// <summary>Every board, by its game's canonical id: what <see cref="RankingWarmup"/> works the racers out for.</summary>
+    internal static IReadOnlyList<(short GameId, CrowdTopBoard Board)> RankedBoards { get; } =
+    [
+        (100, CrowdTopBoard.Wins), (2100, CrowdTopBoard.Wins), (ClassicRules.GameId, CrowdTopBoard.Wins),
+        .. WinsTabGames.Values.Concat(DayTopGames.Values).Select(game => (game.GameId, CrowdTopBoard.Wins)),
+        .. JackpotTabGames.Values.Select(gameId => (gameId, CrowdTopBoard.Jackpots)),
+    ];
 
     private static RankedGame CardGame(short gameId) => new(gameId, async (services, from, until, ct) =>
         Rows(await services.GetRequiredService<NetWinnersStore>().ReadCardsAsync(gameId, from, until, TopMostRows, ct)));
@@ -127,6 +143,23 @@ internal static partial class SimmsJsonRest
 
         return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(
             game.GameId, CrowdTopBoard.Wins, first, last, ct, day => pops.GetValueOrDefault(day, [])));
+    }
+
+    /// <summary>
+    /// A game's jackpot tab over business days <paramref name="first"/> to <paramref name="last"/>: what its pops shared to each name, among its
+    /// virtual top of jackpots — which goes by the day, not by the pops, so it stands on a day the jackpot does not pop.
+    /// </summary>
+    private static async Task<IReadOnlyList<RankedRow>> JackpotsBoardAsync(IServiceProvider services, short gameId, DateOnly first, DateOnly last, CancellationToken ct)
+    {
+        var calendar = services.GetRequiredService<BusinessCalendar>();
+        var (from, until) = (calendar.StartOf(first), calendar.StartOf(last.AddDays(1)));
+        var real = await services.GetRequiredService<RankingReads>().ReadAsync(
+            FormattableString.Invariant($"jackpots {gameId} {last.DayNumber - first.DayNumber}"),
+            from,
+            async token => [.. (await services.GetRequiredService<JackpotStore>().ReadTopWinnersAsync(gameId, from, until, RankingMostRows, token))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Won))],
+            ct);
+        return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(gameId, CrowdTopBoard.Jackpots, first, last, ct));
     }
 
     /// <summary>

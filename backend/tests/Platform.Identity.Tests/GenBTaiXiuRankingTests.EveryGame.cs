@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Games.Slots;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -107,6 +108,37 @@ public sealed partial class GenBTaiXiuRankingTests
         Assert.Equal(before.Keys.Order(), after.Keys.Order());
         Assert.All(after, row => Assert.True(row.Value >= before[row.Key]));
         Assert.True(after.Values.Sum() > before.Values.Sum());
+    }
+
+    [Fact]
+    public async Task The_jackpot_tab_of_the_three_games_that_have_it_is_their_real_shares_among_their_racers()
+    {
+        var now = EveningOfToday();
+        var bounds = Bounds.Of(now);
+        var today = Calendar.BusinessDayOf(now);
+        var monday = BusinessCalendar.WeekStartOf(today);
+        await using var api = await ApiAsync(new MovableClock(now));
+        var client = api.CreateClient();
+        await LayCrowdAsync(api.Db);
+        await LayRowsForAsync(api.Db, [Classic, 2009, 2012]);
+        await LayVersionAsync(api.Db, topOn: true, guests: 100, "100, 2009, 2012");
+        var a = await SignUpAsync(api, "rankev31", "rankshowh1");
+
+        // A's share of a pop of Xóc Đĩa today, just under the second racer; one of Bầu Cua's below every racer; none at Tài Xỉu.
+        var third = (await RacersAsync(api.Db, now, today, 2009, board: CrowdTopBoard.Jackpots))[1].Won - 1;
+        await LayPopsAsync(api.Db, [new(2009, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", third)]), new(2012, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", 1)])]);
+
+        foreach (var (gid, gameId) in new[] { ("vgmn_100", Classic), ("vgcg_9", (short)2009), ("vgcg_14", (short)2012) })
+        {
+            (long, string, long)[] real = gameId == 2009 ? [(a.PlayerId, "rankshowh1", third)] : [];
+            var (day, _) = await RankingAsync(client, a.Session, $"top-jp/{gid}/daily");
+            var (week, _) = await RankingAsync(client, a.Session, $"top-jp/{gid}/weekly");
+            var expectedDay = Mixed(real, await RacersAsync(api.Db, now, today, gameId, board: CrowdTopBoard.Jackpots));
+            Assert.Equal(20, expectedDay.Length);
+            Assert.Equal(gameId == 2009 ? 2 : -1, Array.FindIndex(expectedDay, row => row.PlayerId == a.PlayerId));
+            AssertRanking(day, expectedDay);
+            AssertRanking(week, Mixed(real, await RacersAsync(api.Db, now, monday, gameId, board: CrowdTopBoard.Jackpots)));
+        }
     }
 
     [Fact]

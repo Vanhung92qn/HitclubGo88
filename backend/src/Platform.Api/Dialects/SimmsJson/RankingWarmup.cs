@@ -44,9 +44,9 @@ internal sealed partial class RankingWarmup(IServiceProvider services, TimeProvi
             async () =>
             {
                 var today = calendar.BusinessDayOf(time.GetUtcNow());
-                foreach (var gameId in SimmsJsonRest.RankedGameIds)
+                foreach (var (gameId, board) in SimmsJsonRest.RankedBoards)
                 {
-                    await services.GetRequiredService<RankingRacers>().OverAsync(gameId, CrowdTopBoard.Wins, BusinessCalendar.WeekStartOf(today), today, stoppingToken);
+                    await services.GetRequiredService<RankingRacers>().OverAsync(gameId, board, BusinessCalendar.WeekStartOf(today), today, stoppingToken);
                 }
             },
         })

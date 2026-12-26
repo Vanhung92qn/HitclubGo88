@@ -21,7 +21,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>Tổng thắng: Sunwin's day top, over the business day or week — each player's net winnings of the rounds settled in it, the big
 /// names of the crowd among them (ITaiXiuRanking), above 0 only — kept in memory and added to as rounds settle
 /// (<see cref="TaiXiuRankingWeek"/>), never read whole for an ask.</item>
-/// <item>Jackpot: each name's shares of the pops decided in it (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists.</item>
+/// <item>Jackpot, of Tài Xỉu, Xóc Đĩa and Bầu Cua (<see cref="JackpotTabGames"/>): each name's shares of the pops decided in it
+/// (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists, among the game's virtual top of jackpots.</item>
 /// <item>The day and the week are the business ones (CLAUDE.md rule 14): BusinessCalendar's day, and its week from Monday 00:00 in
 /// Vietnam (the portal lead, 2026-12-14).</item>
 /// <item>Tài Xỉu MD5 (<c>vgmn_101</c>, GameReplace.TaiXiuMD5Variant.gameID: PXH:181; the lane's M3c, HOP-DONG-TAI-XIU-MD5.md §8): "Tổng
@@ -121,14 +122,7 @@ internal static partial class SimmsJsonRest
             return Ranked([]);
         }
 
-        var calendar = services.GetRequiredService<BusinessCalendar>();
-        return gid switch
-        {
-            TaiXiuHistory => new TopReply(Ok, OkCode, "", [.. (await services.GetRequiredService<JackpotStore>()
-                .ReadTopWinnersAsync(TaiXiuClassicGame.GameId, calendar.StartOf(first), calendar.StartOf(today.AddDays(1)), RankingMostRows, ct))
-                .Select(winner => TopRowOf(winner.PlayerId, winner.DisplayName, winner.Won))]),
-            _ => Ranked([]),
-        };
+        return Ranked(JackpotTabGames.TryGetValue(gid, out var gameId) ? await JackpotsBoardAsync(services, gameId, first, today, ct) : []);
     }
 
     /// <summary>
