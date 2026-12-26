@@ -1,5 +1,8 @@
 # Nhật ký dự án
 
+Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
+Mục mới nhất ở trên cùng.
+
 ## 2026-12-27 — Hai lượt deploy trong đêm của đợt 4, và bỏ danh sách migration gõ tay trong bài kiểm (lead)
 
 - **Lượt 9**, `2edf1d563`, LIVE Hitclub 03:06, Go88 03:09: mùa và link của sảnh (V830), bấm banner thì đi đâu (V831, chat 01), chi tiết ván trong lịch sử mọi game (chat 06), ba dòng bảng hũ mở
@@ -9,9 +12,48 @@
 - **Cạm bẫy**: trang admin có tuyến hay dịch vụ mới thì hai tệp `Listings/Admin*.frozen.txt` của `Platform.Admin.Tests` phải đổi theo (`AdminHostListingTests`); lớp này trước đây không nằm trong lượt
   kiểm của lead nên hai bài ghim số cũ (cỡ banner 516, hũ 2012 khởi điểm 5.000.000) đỏ mà không ai thấy. Đã sửa cả hai và thêm lớp vào lượt kiểm.
 
-Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
-Mục mới nhất ở trên cùng.
+## 2026-12-27 — Banner của admin lên sảnh đời B, ảnh phục vụ ở `/banner/`; chưa bật thì quay về bốn banner gốc (chat 01, gói 2)
 
+- **Việc**: gói 1 cho admin đặt *bấm vào banner thì đi đâu*; gói này đưa banner ra sảnh thật. Hồ sơ (`/ahit`, `/8go88`, hai bản demo) nay mang
+  `bannerInfo` của các banner đang hiện: tên `admin<id>` (không atlas nào của hai client có, không danh sách nào giấu), ảnh ở
+  `/banner/<id>-<băm16>.<png|jpg>`, hành động giống nhau cho cả `web` lẫn `mobile` (bản web chạy ở cả hai, `cc.sys.isNative` luôn false) kèm đúng
+  khoá mà nhánh đó đọc — `settingKey` cho popup cài đặt, `url` cho link.
+- **Quay về bốn banner gốc**: không banner nào đang hiện (chưa có, tắt hết, hoặc ngoài cửa sổ) ⇒ `bannerInfo` lại là bốn banner nhúng của bản
+  phát hành, nên cổng mới trông như site thật. Banner nào mang `tap` mà client không biết thì bỏ riêng nó, không ném — một dòng lạ không được
+  làm hỏng hồ sơ mà mọi trang đều đọc (cùng cách `LobbyTickerLines.Build` bỏ câu không hiện được).
+- **Ảnh**: `GET /banner/<tên>` nay phục vụ cả ảnh nhúng (tên `<ảnh>-<sha8>`) lẫn ảnh admin (`<id>-<băm16>`) — hai dạng tên không bao giờ đụng
+  nhau (tên nhúng bắt đầu bằng chữ cái). Phần đọc ảnh admin dùng chung với Sunwin: `Platform.Api/Lobby/BannerPictureReader.cs` (tách ra từ
+  `LobbyEndpoints.Banners.cs`) — tra tên ở bảng mỗi lần (đọc nhỏ, không lấy byte) nên ảnh bị thay hay xoá là 404 ngay, byte lấy từ RAM, DB chập
+  chờn mà ảnh đã có trong bộ nhớ thì vẫn trả. DB không trả lời ⇒ 503 `no-store`, không bao giờ cache.
+- **Hồ sơ đọc kho**: `SimmsJsonProfiles` nay đọc *mùa + link*, *banner* và *chữ chạy* trong **một** cửa sổ (`Fresh` 5 s, `Budget` 1 s cho cả ba);
+  đọc nào hỏng thì giữ bản đọc trước của riêng nó, nên **DB hỏng vẫn trả hồ sơ mặc định** (mùa mặc định + bốn banner nhúng + không câu chạy).
+- **Đã kiểm**: `Platform.Api.Tests` trọn bộ **189/189** (gồm `GenerationBRestTests` golden — hai khoá `broadCastConfig` mới — và
+  `ApiCompositionTests` sau khi ghi lại hai tệp golden); `LobbyBannerSchemaTests` 7/7 trên PostgreSQL thật, nay đọc qua chính
+  `LobbyBannerStore.ReadShownAsync` chứ không bằng câu SQL viết tay.
+- **Cạm bẫy**: golden của `ApiCompositionTests` nằm trong `bin/` lúc chạy — ghi lại bằng `HOST_COMPOSITION_RECORD` rồi **phải build lại** mới
+  xanh (`--no-build` chạy trên bản chép cũ).
+
+## 2026-12-27 — Chữ chạy: người đang ngồi thấy ngay (cmd 10), người mới tải trang thấy danh sách; thu hồi thư đã gửi (chat 01, gói 3)
+
+- **Chữ chạy cho người đang ngồi**: `bcm` của cmd 104 là mã chết ở hai client đời B (gán rồi không ai đọc: Hitclub `T070/BaseScene.ts:330`,
+  `T643/WSCardGameHandle.ts:352`; Go88 `T070/BaseScene.ts:319`, `T642/WSCardGameHandle.ts:353`), nên tới hôm nay hai cổng **không có chữ chạy
+  nào**. Đường duy nhất tới người đang ngồi là **cmd 10** (`BroadCastBigWin.registryBroadCast` :29-32 nối nó vào thanh chạy lớn):
+  `ISocketDialect.TickerShown` mới, Sunwin trả rỗng; sảnh nhận một lần mỗi lần **bộ câu đổi** (so theo tham chiếu `TickerBoard.Snapshot`, song
+  song với `_unreadTold` của chuông), không bao giờ kèm sự kiện chuông hay tin.
+- **Chữ chạy lúc tải trang**: hồ sơ thêm `broadCastConfig` — `{config:{isSequence}, listBroadCast:[{text,time}]}` (`T602/BroadCast.ts` onLoad
+  :44-55), mỗi câu 10 giây, chạy lần lượt theo thứ tự admin xếp. `isSequence` chỉ bật khi **có** câu: rỗng mà bật thì client đọc
+  `listBroadCast[0].time` ở thư đẩy đầu tiên và ngã (`setString` :103-111). Hai thanh khác nhau: thanh thông báo cố định đọc danh sách một lần
+  lúc tải trang, thanh chạy lớn nhận đẩy — trang admin nói rõ điều này.
+- **Thu hồi thư** (V832): `lobby.mail_delivery.recalled_at`, đơn loại 4 trỏ về đơn gửi (`target_order_id`), hàm
+  `game.admin_order_recall_mail` (NWS02 nếu đơn không phải lệnh gửi thư). Worker ẩn từng thư đã gửi (`deleted_at`) và báo lại chuông trong
+  **cùng giao dịch**; gửi lại cùng `requestId` không thu hồi hai lần. Trang "Tin tức & Thư" có cột "Thu hồi" và nút "Chèn giftcode" (bọc
+  `<gc>MÃ</gc>`; không sinh mã, không kiểm mã — lead chốt bỏ "thư kèm thưởng").
+- **Ô nhập trên trang**: `.nm-field` từ 14,4 px lên **16 px** (Safari trên iPhone phóng to trang khi chạm ô nhỏ hơn), `.nm-chip` 32 → 44 px,
+  `.nm-seg button` 40 → 44 px.
+- **Đã kiểm**: `SocketProtocolTests` 284/284 (MessagePack + JSON), `LobbyPostingTests` 14/14 và `LiveMigrationTests` 16/16 trên PostgreSQL thật,
+  `AdminHostListingTests` 2/2; trang đo ở 390 px: không tràn ngang, không ô nhập < 16 px, không nút < 44 px trên tab Thư.
+- **Cạm bẫy**: `db.ScalarAsync<DateTimeOffset>` ném `InvalidCastException` (Npgsql trả `System.DateTime`) — đọc `to_char(... AT TIME ZONE 'UTC')`.
+  Bảng "Thư đã gửi" ở 390 px rộng hơn màn hình nhưng nằm trong `.nm-tablewrap` (`overflow-x: auto`), trang không trôi ngang.
 ## 2026-12-27 — Lô Đề truyền thống 302 lên dây đời B: REST, profile, cửa Caddy, lịch sử (chat 27, gói 1)
 
 - **Việc**: 302 có đủ luật, bảng, người lái, đối soát và trang admin từ tháng 10, nhưng dây là dây Sunwin (`Authorization`, `/lode/live`,
