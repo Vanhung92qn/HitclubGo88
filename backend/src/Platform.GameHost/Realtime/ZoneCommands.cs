@@ -24,6 +24,7 @@ using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
+using Platform.GameHost.Games.Plinko;
 
 namespace Platform.GameHost.Realtime;
 
@@ -309,7 +310,8 @@ internal sealed class ZoneCommands
         BatMonCommands? batMon = null,
         TamHoaCommands? tamHoa = null,
         HacHongCommands? hacHong = null,
-        LoDeMd5Chat? loDeMd5Chat = null)
+        LoDeMd5Chat? loDeMd5Chat = null,
+        PlinkoCommands? plinko = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -355,6 +357,7 @@ internal sealed class ZoneCommands
             .. tamHoa is null ? [] : tamHoa.Declared,
             .. hacHong is null ? [] : hacHong.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
+            .. plinko is null ? [] : plinko.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,

@@ -122,6 +122,16 @@ public sealed class PlinkoSpinStore(NpgsqlDataSource dataSource, PostgresLedger 
         return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
+    /// <summary>Whether this player has ever spun this game: what decides the tutorial's three cards (<c>iF</c>, PlinkoController.ts:267).</summary>
+    public async Task<bool> HasPlayedAsync(long playerId, short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT 1 FROM game.plinko_spin AS s WHERE s.player_id = $1 AND s.game_id = $2 LIMIT 1", QuickStatement);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint(gameId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
+    }
+
     /// <summary>The player's meter at every bet level of the game, by ascending stake: what 1902 tells the client.</summary>
     public async Task<IReadOnlyList<PlinkoMeter>> ReadMetersAsync(long playerId, short gameId, CancellationToken cancellationToken)
     {
@@ -461,7 +471,12 @@ public sealed class PlinkoSpinStore(NpgsqlDataSource dataSource, PostgresLedger 
     private static async Task GuardAsync(LedgerTransactionContext context, long loginId, long playerId, short gameId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using (var login = context.CreateCommand(
-            $"SELECT 1 FROM identity.login AS l WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}"))
+            $"""
+            SELECT 1
+              FROM identity.login AS l
+              JOIN identity.player AS p ON p.id = l.player_id
+             WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}
+            """))
         {
             login.Parameters.Add(Bigint(loginId));
             login.Parameters.Add(Bigint(playerId));
@@ -738,7 +753,12 @@ public sealed class PlinkoSpinStore(NpgsqlDataSource dataSource, PostgresLedger 
     private static async Task<bool> IsLiveAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long loginId, long playerId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var login = new NpgsqlCommand(
-            $"SELECT 1 FROM identity.login AS l WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}", connection, transaction);
+            $"""
+            SELECT 1
+              FROM identity.login AS l
+              JOIN identity.player AS p ON p.id = l.player_id
+             WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}
+            """, connection, transaction);
         login.Parameters.Add(Bigint(loginId));
         login.Parameters.Add(Bigint(playerId));
         login.Parameters.Add(Timestamp(now));

@@ -256,6 +256,10 @@ Platform.GameHost.Games.LoDe.Md5.LoDeMd5Crowd #0: Singleton type Platform.GameHo
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Driver #0: Singleton factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Games.LoDe.Md5.LoDeMd5Driver
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Narrator #0: Singleton type Platform.GameHost.Games.LoDe.Md5.LoDeMd5Narrator
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Options #0: Singleton instance Platform.GameHost.Games.LoDe.Md5.LoDeMd5Options
+Platform.GameHost.Games.Plinko.PlinkoCommands #0: Singleton type Platform.GameHost.Games.Plinko.PlinkoCommands
+Platform.GameHost.Games.Plinko.PlinkoSpinCommand #0: Singleton type Platform.GameHost.Games.Plinko.PlinkoSpinCommand
+Platform.GameHost.Games.Plinko.PlinkoSubscribeCommand #0: Singleton type Platform.GameHost.Games.Plinko.PlinkoSubscribeCommand
+Platform.GameHost.Games.Plinko.PlinkoTryCommand #0: Singleton type Platform.GameHost.Games.Plinko.PlinkoTryCommand
 Platform.GameHost.Games.RongHo.Live.RongHoLiveBotOptions #0: Singleton factory Platform.GameHost.Games.RongHo.Live.RongHoLiveHosting -> Platform.GameHost.Games.RongHo.Live.RongHoLiveBotOptions
 Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowd #0: Singleton type Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowd
 Platform.GameHost.Games.RongHo.Live.RongHoLiveVirtualTable #0: Singleton type Platform.GameHost.Games.RongHo.Live.RongHoLiveVirtualTable
@@ -502,6 +506,8 @@ Platform.Infrastructure.Games.LoDe.LoDeClassicStore #0: Singleton type Platform.
 Platform.Infrastructure.Games.LoDe.LoDeDrawStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeDrawStore
 Platform.Infrastructure.Games.LoDe.LoDeHistoryStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeHistoryStore
 Platform.Infrastructure.Games.LoDe.Md5.LoDeMd5Store #0: Singleton type Platform.Infrastructure.Games.LoDe.Md5.LoDeMd5Store
+Platform.Infrastructure.Games.Plinko.PlinkoPoolReader #0: Singleton factory Platform.GameHost.Games.Plinko.PlinkoHosting -> Platform.Infrastructure.Games.Plinko.PlinkoPoolReader
+Platform.Infrastructure.Games.Plinko.PlinkoSpinStore #0: Singleton factory Platform.GameHost.Games.Plinko.PlinkoHosting -> Platform.Infrastructure.Games.Plinko.PlinkoSpinStore
 Platform.Infrastructure.Games.Sicbo.ISicboRoundStore #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.Infrastructure.Games.Sicbo.ISicboRoundStore
 Platform.Infrastructure.Games.Sicbo.SicboHistoryStore #0: Singleton type Platform.Infrastructure.Games.Sicbo.SicboHistoryStore
 Platform.Infrastructure.Games.Slots.SlotGambleStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotGambleStore
@@ -818,6 +824,9 @@ zone MiniGame/redBlackPlugin/5008 queue Droppable budget hachong chat:3/00:00:01
 zone MiniGame/redBlackPlugin/5011 queue Ordered budget hachong queries:5/00:00:01/player login True handler Platform.GameHost.Games.HacHong.HacHongJackpotHistoryCommand stake - chat -
 zone MiniGame/redBlackPlugin/5016 queue Ordered budget hachong queries:5/00:00:01/player login True handler Platform.GameHost.Games.HacHong.HacHongPlayersCommand stake - chat -
 zone MiniGame/numberGameChatPlugin/1311 queue Droppable budget lode 2303 chat lines:3/00:00:02/player login True handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Chat.SayCommand stake - chat -
+zone MiniGame/plinkoPlugin/1902 queue Ordered budget plinko subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Plinko.PlinkoSubscribeCommand stake - chat -
+zone MiniGame/plinkoPlugin/1901 queue Ordered budget plinko spins:3/00:00:00.5000000/player login True handler Platform.GameHost.Games.Plinko.PlinkoSpinCommand stake yes chat -
+zone MiniGame/plinkoPlugin/1903 queue Ordered budget plinko tries:2/00:00:01/player login True handler Platform.GameHost.Games.Plinko.PlinkoTryCommand stake yes chat -
 zone MiniGame/aviatorPlugin/100000 queue Foldable budget aviator classic subscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Aviator.Classic.AviatorClassicSubscribeCommand stake - chat -
 zone MiniGame/aviatorPlugin/100001 queue Ordered budget aviator classic unsubscriptions:3/00:00:02 login True handler Platform.GameHost.Games.Aviator.Classic.AviatorClassicUnsubscribeCommand stake - chat -
 zone MiniGame/aviatorPlugin/100002 queue Ordered budget aviator classic bets:10/00:00:00.2000000/player login True handler Platform.GameHost.Games.Aviator.Classic.AviatorClassicBetCommand stake yes chat -
