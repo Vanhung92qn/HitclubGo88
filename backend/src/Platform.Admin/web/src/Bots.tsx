@@ -17,6 +17,8 @@ const NAMES: Record<number, string> = {
 
 // 2100 (Tài Xỉu MD5's virtual table, V771) reads its knobs as the live pages do (LiveBotKnobs): its lines an hour in steps of 60.
 const LIVE = new Set([305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435, 2100])
+// The games whose guests chat by LiveBotKnobs.LinesPerMinute: the live pages, and Aviator Classic (V990).
+const BY_THE_MINUTE = new Set([...LIVE, 2506])
 const REGULARS = new Set([305, 501, 506, 508, 2506])
 type Family = 'live' | 'cc30' | 'lode' | 'desk' | 'seat'
 const FAMILIES: Record<Family, string> = { live: 'Live / C5', seat: 'Bàn ghế + khách', cc30: 'Bàn cc30', lode: 'Lô Đề', desk: 'Khách theo bàn' }
@@ -609,7 +611,7 @@ function Tune({ games, base, selected, onSelect, onEdit, reserve, onReserve, nam
   const game = games.find(item => item.gameId === selected) ?? games[0]
   if (!game) return <p className="bm-dim">Chưa có game nào trong bản cài đặt.</p>
   const was = base.get(game.gameId)
-  const live = LIVE.has(game.gameId)
+  const byTheMinute = BY_THE_MINUTE.has(game.gameId)
   const basis = game.guestsSize > 0 ? game.guestsSize : game.perDeskMost ?? 3
   const unit = game.guestsSize > 0 ? 'khách đứng' : 'khách mỗi bàn'
   const capacity = unlocked.has(game.gameId)
@@ -710,8 +712,8 @@ function Tune({ games, base, selected, onSelect, onEdit, reserve, onReserve, nam
             <div className="bm-sect">
               <h3>Chat <Switch on={game.chatOn} label="Chat" onChange={on => set({ chatOn: on })} /></h3>
               <div className="bm-fields">
-                <Num label={live ? 'Câu mỗi giờ (bước 60)' : 'Câu mỗi giờ'} value={game.chatPerHour ?? 0} min={live ? 60 : 0} max={3600} step={live ? 60 : 1}
-                  onChange={v => set({ chatPerHour: live ? Math.max(60, Math.round(v / 60) * 60) : v })} />
+                <Num label={byTheMinute ? 'Câu mỗi giờ (bước 60)' : 'Câu mỗi giờ'} value={game.chatPerHour ?? 0} min={byTheMinute ? 60 : 0} max={3600} step={byTheMinute ? 60 : 1}
+                  onChange={v => set({ chatPerHour: byTheMinute ? Math.max(60, Math.round(v / 60) * 60) : v })} />
                 <Num label="Câu có icon (‰)" value={game.iconPermille ?? 0} min={0} max={1000} onChange={v => set({ iconPermille: v })} />
                 <Num label="Dòng cũ cho người mới" value={game.historyLines ?? 0} min={0} max={50} onChange={v => set({ historyLines: v })} />
                 {game.tipEverySeconds !== null && <Num label="Tip ảo mỗi (giây)" value={game.tipEverySeconds} min={1} max={3600} onChange={v => set({ tipEverySeconds: v })} />}
