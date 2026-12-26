@@ -246,7 +246,7 @@ Mọi thao tác dưới đây:
   `player.locked` / `login.ended` SAU COMMIT; báo hỏng không làm hỏng lần ghi. Mật khẩu do host sinh (12 ký tự, RNG mật mã, bỏ ký tự dễ
   nhầm), băm ngoài giao dịch, chỉ nằm trong câu trả lời `no-store`, không vào log hay kiểm toán.
 - **Worker** `PlayerLockExpiry` (30 s): gỡ khoá tới hạn, trả trạng thái 1 khi không còn khoá nào.
-- **Lượt quét 30 s** của game host kiểm thêm bốn sổ socket (`ISweptSocketBook`: Bắn Cá, cc30, trang C5/Volta, chat Lô Đề). Không gửi
+- **Lượt quét 30 s** của game host kiểm thêm các sổ socket (`ISweptSocketBook`: Bắn Cá, cc30, trang C5/Volta, chat Lô Đề, trang Lô Đề Siêu Tốc MD5). Không gửi
   phiên 0 (socket chat chưa đăng nhập).
 - **Bắn Cá:** lô bắn kiểm phiên sống trong chính giao dịch của nó (bước 1b của `ApplyAsync`). Câu riêng, sau khoá dòng phiên và sau
   bước đọc lại lô đã ghi. Phiên hết thì lô bị từ chối trọn (`BanCaWriteFailure.LoginEnded`), ghế bị đá mã 2, và lượt quét đóng phiên

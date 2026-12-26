@@ -37,7 +37,10 @@ Mục mới nhất ở trên cùng.
 - **Nghiệp vụ đổi**: không. Đặt kết quả vẫn đi qua hàm của V680. Kỳ đang bán chỉ xem vì MD5 đã công bố; game này không có auto thua.
 - **Cạm bẫy**: ô bỏ trống được sinh lúc admin bấm đặt, không phải lúc kỳ mở. Vì thế admin thấy đủ 27 số của kỳ kế ngay sau khi đặt.
 - **Đã kiểm**: đặt qua endpoint rồi mở kỳ, ra đúng 27 số và MD5 khớp; huỷ thì kỳ kế ngẫu nhiên (`LoDeMd5LeverEndpointTests`). Chưa thử trên production.
-- **Còn**: ảnh luật cho nút "?" (khoá `lodeST`) ở gói sau; nút chỉ chạy khi gói client X có FAQ-1.
+- **Gói 1b, ảnh luật** cho nút "?" (khoá `lodeST`): `tools/faq-images/lodest.json`, hai ảnh, thêm vào `SimmsJsonRest.Faq.cs`. Mọi con số ghim vào bảng trả thưởng (`LoDeMd5RulesImageTests`).
+  Vẫn tắt bằng `ReleaseLoadsRemoteImages` tới khi bản client có FAQ-1.
+- **Gói 1b, phiên hết hạn**: socket của game vào lượt quét phiên (`ISweptSocketBook` ở `LoDeMd5Narrator`). Trước đây người đã đăng xuất hay bị khoá vẫn nhận khung kỳ mới trên socket cũ;
+  không mất tiền vì đặt vé đi REST và hỏi lại phiên mỗi lần.
 
 ## 2026-12-26 — Tám bàn live C5 có video dealer trên hai cổng (chat 05, gói 1)
 
