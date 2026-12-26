@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 đọc ván từ trang livestream, có khách; hình bàn 324 tự nối lại (chat 05, gói 2)
+
+- **Nguồn ván**: worker mỗi cổng đọc bảng của trang livestream mỗi giây (`Games/Live/Board/LiveBoardClient.cs`), thẻ 1310 và 1311 thành ván 2305 và 2306. Không mở kết nối nào tới
+  nhà cung cấp, không sửa repo Sunwin. Tắt: `LIVE_BOARD_URL=` rỗng trong `.env`. Thay cho bước L3 cũ của `docs/cong/THIET-KE-LIVE-DOI-B.md`.
+- **Bàn ảo, chat ảo, tip ảo** cho cả hai (`LiveGenerationBGuests.cs`, `LiveGenerationBGuestChat.cs`, V810): chỉ hiển thị, không cược, không dòng DB. Lấy chỗ kho tên của 305 và 306.
+- **Trang "Đóng / mở game"** ghi "Nguồn không có ván mới từ …" khi một game Live đang mở mà nguồn im quá 10 phút.
+- **Video 324 đứng hình**: trang nguồn báo "đã dừng" ở giây 2,7 và không tự chạy lại; trang phát của ta bỏ lời báo đến trước 15 giây. Giờ tải lại khung sau 6 giây, dừng mãi thì giãn
+  tới 60 giây (`C5Player/player.js`). Kiểm bằng trang nguồn giả: bản cũ đứng luôn, bản mới tự về.
+- **Đường tiền**: không đổi, dùng lớp tiền Live chung. Đột biến: bỏ điều kiện "bảng còn mới" ⇒ `LiveBoardClientTests` đỏ.
+- **Cạm bẫy**: phiên HITCLUB hết hạn sau khoảng hai ngày, chỉ chủ đăng nhập lại được (có captcha). Hết phiên thì hai bàn vẫn vào được nhưng không có ván.
+- **Thử trên cổng cục bộ Go88** (ván giả): vào từ sảnh, 50.000 Tài ra 4-5-6 nhận 98.500; 1.000 Chẵn ra 2 đỏ nhận 1.980; khách cược, chat, tip chạy ở cả hai bàn. Bản client Hitclub chưa thử.
+- **Cạm bẫy khi thử**: cổng cục bộ thiếu `BotSettings__Source=Database` thì không bàn nào có khách, dù công tắc đã bật. `e2e/genb-local.mjs` giờ đặt sẵn.
+- **Chưa có**: hũ (L5) và video của hai bàn, chờ chủ quyết.
 ## 2026-12-26 — Deploy lượt 3 của đợt 4; commit thôi làm cả 68 project biên dịch lại (lead)
 
 - **LIVE** Hitclub 16:12, Go88 16:15, `3297cf77f`: Bầu Cua 2012 có người ảo, cược ảo, chat và hũ chạy V981 (chat 09); trang chỉnh cầu Tài Xỉu mới V970 (chat 07); ảnh luật

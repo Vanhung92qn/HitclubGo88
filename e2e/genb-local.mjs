@@ -356,6 +356,9 @@ const common = {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
+  // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
+  // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd).
+  BotSettings__Source: 'Database',
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
