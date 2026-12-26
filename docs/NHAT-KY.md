@@ -27,7 +27,7 @@ Mục mới nhất ở trên cùng.
 - **Còn mở, chờ chủ**: các nút tự xoá lịch sử vẫn hiện dù server chưa có chức năng.
 - **27/12, lead duyệt thêm**: bấm "Kết quả" của vé hoàn 2303 thì báo "Phiên này đã huỷ, không có kết quả" (hai cổng); lịch sử cược của Hitclub ghi "Trang: 1" thay cho ": 1". Gốc của lỗi
   thứ hai: Hitclub không có bảng chữ chung mà Go88 có, nên mọi chữ tra bảng đó ra rỗng. Quét ra thêm bảng xếp
-  hạng của Bát Môn 601 (trống khi ngày chưa ai thắng, cả hai cổng), chưa vá.
+  hạng của Bát Môn 601 trống khi ngày chưa ai thắng và một câu tiếng Anh ở popup hũ, cả hai cổng: đã vá luôn (BM-1).
 
 ## 2026-12-26 — Gói Y: chín vá client đã commit ở hai cổng, chưa build (chat 04)
 
