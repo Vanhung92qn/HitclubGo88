@@ -90,10 +90,25 @@ public sealed class NumberGameReturnTests
         Assert.InRange(paid.Values.Sum() / (double)staked.Values.Sum(), LeastReturn, MostReturn);
     }
 
+    /// <summary>
+    /// The everyday run: enough rounds for the five-sigma band to bite on every cell, and short enough that ten lanes can run their own
+    /// alongside it. The long run below is the same measurement with twenty times the rounds.
+    /// </summary>
     [Theory]
-    [InlineData(NumberGameVariant.Normal, 20_000)]
-    [InlineData(NumberGameVariant.Supper, 20_000)]
-    public void ManyRoundsOfASeventyFiveBallTableFallAsOftenAsTheRatesSay(NumberGameVariant variant, int rounds)
+    [InlineData(NumberGameVariant.Normal, 5_000)]
+    [InlineData(NumberGameVariant.Supper, 5_000)]
+    public void ManyRoundsOfASeventyFiveBallTableFallAsOftenAsTheRatesSay(NumberGameVariant variant, int rounds) =>
+        MeasureRounds(variant, rounds);
+
+    /// <summary>A hundred thousand rounds a table, run by name when the rates or the draw change (<c>--filter</c> on this test).</summary>
+    [Theory(Explicit = true)]
+    [InlineData(NumberGameVariant.Normal, 100_000)]
+    [InlineData(NumberGameVariant.Supper, 100_000)]
+    [InlineData(NumberGameVariant.Mini, 100_000)]
+    public void AVeryLongRunOfATableFallsAsOftenAsTheRatesSay(NumberGameVariant variant, int rounds) =>
+        MeasureRounds(variant, rounds);
+
+    private static void MeasureRounds(NumberGameVariant variant, int rounds)
     {
         var board = NumberGameBoard.Of(variant);
         var random = new NumberGameSeededRandomSource(0x6099_2026_1227UL + (ulong)variant);

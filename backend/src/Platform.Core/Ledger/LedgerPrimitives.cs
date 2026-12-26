@@ -87,6 +87,8 @@ public enum AccountKind : short
     BatMonRoundEscrow = 77,
     /// <summary>A Tam Hoa round's escrow (gid 602, a family of its own: the Hitclub and Go88 vgmn_89): owned by its <c>game.tamhoa_round.id</c> (V790). Holds the round's bets until it settles or is voided (the lead, 2026-12-17).</summary>
     TamHoaRoundEscrow = 78,
+    /// <summary>A Number Game round's escrow (gid 609, a family of its own: the Hitclub and Go88 vgnb_1002): owned by its <c>game.number_game_round.id</c> (V900). Holds the round's bets until they settle or are voided — one a round, not one a segment, because a segment's settlement pays its own positions and leaves the rest of the round's stakes where they are (the lead, 2026-12-27; 79 and 80 are other lanes').</summary>
+    NumberGameRoundEscrow = 81,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -306,6 +308,9 @@ public static class LedgerReferenceKind
     /// A standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short PromoBudgetMove = 42;
+
+    /// <summary>A Number Game round (<c>game.number_game_round.id</c>, V900): each of its bet requests, each of its three segments' settlements, or its void. The round, not the segment, so a round's money is all under one reference (the lead, 2026-12-27; 43–48 are other lanes').</summary>
+    public const short NumberGameRound = 49;
 }
 
 public static class MoneyLimits
