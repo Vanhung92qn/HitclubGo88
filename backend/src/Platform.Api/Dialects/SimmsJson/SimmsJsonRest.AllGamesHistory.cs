@@ -65,6 +65,7 @@ internal static partial class SimmsJsonRest
             [2303] = new("mn_1005", Cell: AllGamesCell.LoDe),             // V680:1, the lobby's tile; named by its line (gameNameConvert :153-155); a ticket's text (LSCAllItem.ts:144-154)
             [302] = new("vgld_1005", "Lotte", AllGamesCell.Text),       // :166; gameNameConvert Lotte (:154); no case of its own, so plain text (LSCAllItem.ts:201-203)
             [2415] = new("vgkn_1003"),                                    // :169; not in allowShowGameYourBet
+            [609] = new("vgnb_1002", Cell: AllGamesCell.Text),            // :170; in allowShowGameYourBet (RMCGameYourBetOK.ts:16); the default: text
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").

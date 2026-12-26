@@ -24,6 +24,7 @@ using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
+using Platform.GameHost.Games.NumberGame;
 
 namespace Platform.GameHost.Realtime;
 
@@ -290,6 +291,11 @@ internal sealed class ZoneCommands
     /// Siêu Tốc MD5's (2303) chat, "numberGameChatPlugin" (<see cref="LoDeMd5Chat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that
     /// serves the game: its page never asks to listen, so it is the zones' <see cref="Follower"/> too. Null: none of it.
     /// </param>
+    /// <param name="numberGameChat">
+    /// Number Game 609's chat, on Lô Đề Siêu Tốc MD5's very plugin (<see cref="NumberGameChat"/>, docs/cong/go88/HOP-DONG-NUMBER-GAME.md
+    /// §6), on a portal that serves the game: its 1305, 1306 and 1312 — never 1311, which Lô Đề declares for both and splits by the page
+    /// the login has open. Null: none of it.
+    /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
         RealtimeMetrics metrics,
@@ -309,7 +315,8 @@ internal sealed class ZoneCommands
         BatMonCommands? batMon = null,
         TamHoaCommands? tamHoa = null,
         HacHongCommands? hacHong = null,
-        LoDeMd5Chat? loDeMd5Chat = null)
+        LoDeMd5Chat? loDeMd5Chat = null,
+        NumberGameChat? numberGameChat = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -355,6 +362,7 @@ internal sealed class ZoneCommands
             .. tamHoa is null ? [] : tamHoa.Declared,
             .. hacHong is null ? [] : hacHong.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
+            .. numberGameChat is null ? [] : numberGameChat.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,

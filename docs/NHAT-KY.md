@@ -245,6 +245,38 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: test socket đầu–cuối mới (`SocketGatewayTests.GenerationBBauCuaBonus.Virtual.cs`) soi đúng số tiền `wm` của khách theo ô ván đó; **đột biến** đổi `shown.Paid(round,
   drawn)` thành `shown.Paid(round, [])` ⇒ đỏ (mong 200.000, nhận 40.000), khôi phục ⇒ xanh. Thêm `BauCuaBonusBotSettingsMigrationTests` (chạy trên PostgreSQL thật) và trọn bộ
   `Platform.Architecture.Tests`.
+## 2026-12-27 — Number Game 609: dây và host (chat 21 đợt 4, gói 1)
+
+- **Việc**: game mới 609 (ô sảnh `vgnb_1002`, client gọi gid 129874) lên dây đời B ở hai cổng — REST và socket riêng, người lái ván, chat
+  trong bàn. Hợp đồng dây: [`docs/cong/go88/HOP-DONG-NUMBER-GAME.md`](cong/go88/HOP-DONG-NUMBER-GAME.md) (đọc từ mã cả hai client,
+  Go88 `T644`, Hitclub `T645`).
+- **Nghiệp vụ**: một ván rút **ba** bóng trong 75 (bản Mini: 35), **mỗi bóng một cửa sổ cược riêng** với bảng tỉ lệ của riêng nó, tính lại
+  từ số bóng còn lại (`floor(9700 × còn lại / (100 × thắng))`, RTP 97 %). Đóng cửa sổ và quyết toán là **hai giao dịch** (như Keno): đóng
+  xong thì bóng đã cố định, nên quyết toán hỏng chỉ việc gửi lại trên đúng bóng đó. **Một ký quỹ cho cả ván** (AK 81, tham chiếu RK 49);
+  vị thế khoá theo cửa sổ **trả tiền**, nên cược Warrior đặt ở cửa sổ 1 nằm trong vị thế của cửa sổ 3 và được hoàn đúng khi huỷ ván.
+- **Tệp chính**: `Games.NumberGame/**` (luật thuần), `Persistence/Sql/V900_number_game.sql`, `Games/NumberGame/**` ở Infrastructure (kho
+  ván, kho lịch sử) và ở GameHost (`NumberGameDriver` — một khế ước cho cả sáu bàn —, `NumberGameRoutes`, `NumberGameSocket`,
+  `NumberGameSocketSession`, `NumberGameChat`, `NumberGameHosting`), `Reconciliation/LedgerReconciler.NumberGame.cs` (6 phép đối soát).
+- **Chat dùng chung plugin**: trang 609 và trang Lô Đề Siêu Tốc MD5 (2303) cùng gọi plugin `numberGameChatPlugin`, mà một lệnh zone chỉ khai
+  được một lần. Lệnh 1311 vẫn do Lô Đề khai (nó có trước); nó hỏi các phòng khác của plugin xem **trang nào của login đang mở** và giao câu
+  cho phòng ấy — khuôn mới `ISharedChatPluginRoom` (`Owns`, `SayAsync`, `Refused`). Trước đây 1311 của một login không mở trang 2303 bị bỏ
+  im lặng.
+- **Cắm vào cổng**: 609 vào `WireDialects.GamesOf`, `SocketDialects.AddPortalGames`, `ZoneCommands.ForGenerationB`; profile thêm khoá
+  `numbergame` (`api`, `socket`) — **không** gửi `broadCastNumbergame` (một dòng làm client lặp vô hạn) và **không** gửi
+  `server_vg.number_game.url` (nút "PlayWeb" đưa token vào đường dẫn); `deploy/portal/Caddyfile` thêm `@genbNumberGame`;
+  `backend/Dockerfile` chép `Games.NumberGame`. Lịch sử mọi game: `[609] = new("vgnb_1002", Cell: Text)` (`vgnb_1002` **có** trong
+  `allowShowGameYourBet`, nên dòng in "Đặt …, Kết quả : 40-60-10").
+- **Chốt kiểm**: `DeployConsistencyTests.PortalNumberGame` (mọi URL trang viết là tuyến của host, cửa gửi đúng chỗ, hai khoá profile khớp
+  hằng của host). Đột biến: bỏ `/ws/numbergame` khỏi `@genbNumberGame` ⇒ **ĐỎ**; khôi phục bằng cách ghi lại tệp ⇒ xanh.
+- **Cạm bẫy**:
+  - Bản Mini: hai nút Warrior "2nd" và "3rd" **cùng** gửi `bet_type = "next_l"` (lỗi client N4). Server phân biệt bằng nhãn ở phần [1] của
+    `bet_desc` — chỗ **DUY NHẤT** `bet_desc` quyết định gì đó; nhãn lạ thì **từ chối**, không đoán.
+  - `ball.time` (giây còn lại) làm tròn **xuống**, sàn 1: client tự đếm ngược từ số này, làm tròn lên thì đồng hồ nó về 0 sau giờ đóng thật
+    và người chơi bấm cược vào khoảng đã đóng. Bản hợp đồng đầu ghi "làm tròn lên", ngược với chính lý do đi kèm — đã sửa.
+  - `session_id` của game này là **chính chuỗi session token**: socket không mang token trên URL và không có header, mà mọi lệnh cược đi qua
+    socket đó. Nên khung socket chỉ được ghi log theo tên lệnh, mã ván và mã lệnh — **không bao giờ ghi thân khung**.
+  - Người chơi đọc tỉ lệ của mình; server **chỉ so sánh** nó với tỉ lệ của mình dưới khoá cửa sổ (`RateMoved`), tiền luôn trả theo tỉ lệ của
+    server.
 
 ## 2026-12-27 — Mùa của sảnh và các link hỗ trợ đặt trong admin, không build lại client (lead, V830)
 
