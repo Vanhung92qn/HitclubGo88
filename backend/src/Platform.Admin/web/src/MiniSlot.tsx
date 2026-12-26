@@ -13,11 +13,11 @@ import './minislot.css'
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
 //
 // Symbols are the server's codes: a Mini Poker card is 4 × rank + suit (rank 0 = A … 12 = K; suit 0 ♠ · 1 ♣ · 2 ♦ · 3 ♥), as the
-// client's decodeCard(BINH). Kim Cương (2202) and Thần Tài (2204, free spins, a bonus round and X2) stop a grid: row by row as a spin's
-// sbs, row 0 at the BOTTOM of the screen (ThanTaiWildPopsMachine.TheLines), so its rows are drawn 2, 1, 0; their pictures are the client's
-// own (public/minislot/SOURCES.md §5, §6).
+// client's decodeCard(BINH). Kim Cương (2202), Thần Tài (2204, free spins, a bonus round and X2) and Tây Du Ký (606, free spins and a
+// bonus round, no X2) stop a grid: row by row as a spin's sbs, row 0 at the BOTTOM of the screen (the machine's TheLines), so its rows
+// are drawn 2, 1, 0; their pictures are the client's own (public/minislot/SOURCES.md §5, §6, §7).
 
-export type GameKey = 'minipoker' | 'kimcuong' | 'thantai'
+export type GameKey = 'minipoker' | 'kimcuong' | 'thantai' | 'tayduky'
 
 export interface Game {
   id: number
@@ -30,32 +30,86 @@ export interface Game {
   // The art of a pool's stake chip and of an order's pop.
   chip: string
   popArt: string
-  // Free spins, a bonus round and X2 with its lose lever (Thần Tài).
+  // Free spins and a bonus round (Thần Tài, Tây Du Ký): the panel that counts them.
   big: boolean
+  // X2 and its lose lever. Tây Du Ký has no gamble at all (TayDuKyWire: the scene holds no X2 component), so the lever is not offered;
+  // the server refuses it too (SlotAdmin.SetGambleLoseAsync wants a machine with Gamble).
+  gamble: boolean
 }
 
 export const GAMES: readonly Game[] = [
   {
     id: 199, key: 'minipoker', name: 'Mini Poker', count: 5, reels: 5, logo: '/minislot/minipoker/title.png',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false,
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, gamble: false,
   },
   {
     id: 2202, key: 'kimcuong', name: 'Kim Cương', count: 9, reels: 3, logo: '',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false,
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, gamble: false,
   },
   {
     id: 2204, key: 'thantai', name: 'Thần Tài', count: 15, reels: 5, logo: '',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true,
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, gamble: true,
+  },
+  {
+    id: 606, key: 'tayduky', name: 'Tây Du Ký', count: 15, reels: 5, logo: '',
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, gamble: false,
   },
 ]
 
-// The symbols of the grid games by the server's code (KimCuongAnyTwoMachine, ThanTaiGrid): every one is on every reel.
+// The symbols of the grid games by the server's code (KimCuongAnyTwoMachine, ThanTaiGrid, TayDuKyMachine). Every symbol is on every
+// reel but Tây Du Ký's, which has reels of its own (REEL_SYMBOLS).
 const GRID_SYMBOLS: Record<Exclude<GameKey, 'minipoker'>, readonly string[]> = {
   kimcuong: ['Wild (3 trên một dòng: nổ hũ)', 'Xu vàng', 'Xanh dương', 'Xanh lá', 'Tím', 'Đỏ'],
   thantai: [
     'Wild (thỏi vàng)', 'Jackpot (Thần Tài)', 'Chữ Tài', 'Bao lì xì', 'Đào tiên', 'A', 'K', 'Q', 'J', 'Scatter (lân, lượt miễn phí)',
     'Bonus (em bé, vòng thưởng)',
   ],
+  tayduky: [
+    'Wild Ngộ Không (chỉ cuộn 2, phủ cả cuộn)', 'Wild Đường Tăng (chỉ cuộn 4, phủ cả cuộn)', 'Jackpot (chỉ cuộn 1, 3, 5)',
+    'Vòng Kim Cô', 'Bát Giới', 'Sa Tăng', 'Đào', 'Sen', 'A', 'K', 'Q', 'J', '10', 'Bonus (≥4: vòng thưởng)',
+    'Free (3/4/5: 5/6/7 lượt miễn phí, cũng trả dòng)',
+  ],
+}
+
+// Tây Du Ký's reels (TayDuKyMachine.Reels): the Jackpot lives only on reels 1, 3 and 5 of the screen, each Wild only on its own reel,
+// and nothing else is kept off a reel. A Wild must cover its reel WHOLE (TayDuKyMachine.Accepts), so painting one lays all three cells
+// and painting anything else over a covered reel clears the cover by laying all three.
+const WILD_MONKEY_KING = 0
+const WILD_TANG_MONK = 1
+const JACKPOT = 2
+const REEL_SYMBOLS: Partial<Record<GameKey, ReadonlyArray<ReadonlySet<number>>>> = {
+  tayduky: [0, 1, 2, 3, 4].map((reel) => {
+    const codes = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    if (reel === 1) codes.push(WILD_MONKEY_KING)
+    else if (reel === 3) codes.push(WILD_TANG_MONK)
+    else codes.push(JACKPOT)
+    return new Set(codes)
+  }),
+}
+// The codes that must cover their whole reel.
+const COVERS: Partial<Record<GameKey, ReadonlySet<number>>> = { tayduky: new Set([WILD_MONKEY_KING, WILD_TANG_MONK]) }
+
+/// One cell painted: refused where the reel cannot hold the code, and laid across the whole reel where a cover is put on or taken off.
+function painted(game: Game, grid: readonly number[], cell: number, code: number): number[] {
+  const reels = REEL_SYMBOLS[game.key]
+  if (!reels) return grid.map((v, i) => (i === cell ? code : v))
+  const reel = cell % game.reels
+  if (!reels[reel].has(code)) return [...grid]
+  const covers = COVERS[game.key] ?? new Set<number>()
+  const whole = covers.has(code) || grid.some((v, i) => i % game.reels === reel && covers.has(v))
+  return grid.map((v, i) => (i === cell || (whole && i % game.reels === reel) ? code : v))
+}
+
+/// A grid the machine would take: every cell on a reel that holds it, every cover across its whole reel.
+function gridOk(game: Game, grid: readonly number[]): boolean {
+  const reels = REEL_SYMBOLS[game.key]
+  if (!reels) return true
+  const covers = COVERS[game.key] ?? new Set<number>()
+  return grid.every((code, i) => reels[i % game.reels].has(code))
+    && [...Array(game.reels).keys()].every((reel) => {
+      const column = grid.filter((_, i) => i % game.reels === reel)
+      return !column.some((code) => covers.has(code)) || new Set(column).size === 1
+    })
 }
 
 // Grids an operator reaches for most, paying what their names say, in line stakes, with every line played (AdminPresetGridTests).
@@ -71,6 +125,16 @@ const GRID_PRESETS: Record<Exclude<GameKey, 'minipoker'>, ReadonlyArray<{ name: 
     { name: '5 A hàng giữa (×150)', grid: [7, 6, 8, 8, 8, 5, 5, 5, 5, 5, 7, 6, 8, 8, 8] },
     { name: '3 Scatter (3 lượt miễn phí)', grid: [7, 6, 8, 9, 8, 7, 6, 8, 8, 8, 7, 6, 9, 8, 9] },
     { name: '3 Bonus (vòng thưởng)', grid: [7, 6, 8, 10, 8, 7, 6, 8, 8, 8, 7, 6, 10, 8, 10] },
+  ],
+  // Tây Du Ký: line 1 is the MIDDLE row, so the middle row pays by itself (SocketGatewayTests.TayDuKy.cs's own grids).
+  tayduky: [
+    { name: 'Không trúng', grid: [6, 7, 8, 6, 7, 6, 7, 8, 6, 7, 6, 7, 8, 6, 7] },
+    { name: '5 K dòng 1 (×150)', grid: [6, 7, 8, 6, 7, 9, 9, 9, 9, 9, 6, 7, 8, 6, 7] },
+    { name: '5 Vòng Kim Cô dòng 1 (×1.000)', grid: [6, 7, 8, 6, 7, 3, 3, 3, 3, 3, 6, 7, 8, 6, 7] },
+    { name: 'Wild Ngộ Không phủ cuộn 2', grid: [8, 0, 8, 6, 7, 8, 0, 8, 6, 7, 8, 0, 8, 6, 7] },
+    { name: '3 Free (5 lượt miễn phí)', grid: [6, 7, 8, 14, 7, 6, 7, 14, 6, 7, 6, 7, 8, 6, 14] },
+    { name: '4 Bonus (vòng thưởng)', grid: [13, 7, 8, 13, 7, 6, 7, 13, 6, 7, 6, 7, 8, 6, 13] },
+    { name: 'Nổ hũ (Jackpot dòng 1)', grid: [6, 0, 8, 1, 7, 2, 0, 2, 1, 2, 6, 0, 8, 1, 7] },
   ],
 }
 
@@ -232,6 +296,7 @@ const BADGE_ART: Record<GameKey, readonly string[]> = {
   minipoker: ['/minislot/minipoker/cards/51.png', '/minislot/minipoker/cards/0.png'],
   kimcuong: ['/minislot/kimcuong/symbol-2.png'],
   thantai: ['/minislot/thantai/symbol-1.png'],
+  tayduky: ['/minislot/tayduky/symbol-0.png'],
 }
 
 export function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
@@ -960,23 +1025,27 @@ function BigSlotPanel({ game, board, busy, write }: {
   return (
     <section className="ms-panel bots">
       <div className="ms-panel-head">
-        <h2>🃏 X2 · lượt miễn phí · vòng thưởng</h2>
-        <small>{board ? (board.gambleLoseBp > 0 ? `X2 thua ${board.gambleLoseBp / 100}%` : 'X2 không can thiệp') : '…'}</small>
+        <h2>{game.gamble ? '🃏 X2 · lượt miễn phí · vòng thưởng' : '🎁 Lượt miễn phí · vòng thưởng'}</h2>
+        <small>
+          {game.gamble ? (board ? (board.gambleLoseBp > 0 ? `X2 thua ${board.gambleLoseBp / 100}%` : 'X2 không can thiệp') : '…') : 'Game này không có X2'}
+        </small>
       </div>
-      <div className="ms-row">
-        <input className="input" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="X2 thua % (0–100)" aria-label="Phần trăm lần lật X2 bị ép thua" />
-        <button
-          type="button"
-          className="btn primary"
-          disabled={busy || !valid}
-          onClick={() => void write(api.setSlotGambleLose(game.id, Math.round(percent * 100)), percent > 0 ? `Đã đặt X2 thua ${percent}%.` : 'Đã tắt X2 thua.')}
-        >
-          Đặt
-        </button>
-        <button type="button" className="btn" disabled={busy || !board || board.gambleLoseBp === 0} onClick={() => void write(api.setSlotGambleLose(game.id, 0), 'Đã tắt X2 thua.')}>
-          Tắt
-        </button>
-      </div>
+      {game.gamble && (
+        <div className="ms-row">
+          <input className="input" inputMode="decimal" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="X2 thua % (0–100)" aria-label="Phần trăm lần lật X2 bị ép thua" />
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy || !valid}
+            onClick={() => void write(api.setSlotGambleLose(game.id, Math.round(percent * 100)), percent > 0 ? `Đã đặt X2 thua ${percent}%.` : 'Đã tắt X2 thua.')}
+          >
+            Đặt
+          </button>
+          <button type="button" className="btn" disabled={busy || !board || board.gambleLoseBp === 0} onClick={() => void write(api.setSlotGambleLose(game.id, 0), 'Đã tắt X2 thua.')}>
+            Tắt
+          </button>
+        </div>
+      )}
       <div className="ms-kpis small pairs">
         <div className="ms-kpi">
           <span>Lượt miễn phí: đã quay · trúng thêm</span>
@@ -984,10 +1053,12 @@ function BigSlotPanel({ game, board, busy, write }: {
             {fmt(sum((r) => r.freeSpins ?? 0))} · {fmt(sum((r) => r.freeSpinsWon ?? 0))}
           </b>
         </div>
-        <div className="ms-kpi">
-          <span>X2: bắt đầu · nhận · thua · bị ép</span>
-          <b>{x2 ? `${fmt(x2.started)} · ${fmt(x2.collected)} · ${fmt(x2.lost)} · ${fmt(x2.steered)}` : '…'}</b>
-        </div>
+        {game.gamble && (
+          <div className="ms-kpi">
+            <span>X2: bắt đầu · nhận · thua · bị ép</span>
+            <b>{x2 ? `${fmt(x2.started)} · ${fmt(x2.collected)} · ${fmt(x2.lost)} · ${fmt(x2.steered)}` : '…'}</b>
+          </div>
+        )}
         <div className="ms-kpi">
           <span>Vòng thưởng: số lần</span>
           <b>{fmt(sum((r) => r.bonusRounds ?? 0))}</b>
@@ -996,16 +1067,23 @@ function BigSlotPanel({ game, board, busy, write }: {
           <span>Vòng thưởng: đã trả</span>
           <b>{fmt(sum((r) => r.bonusWon ?? 0))}</b>
         </div>
-        <div className="ms-kpi">
-          <span>X2: cược vào</span>
-          <b>{x2 ? fmt(x2.gambled) : '…'}</b>
-        </div>
-        <div className="ms-kpi">
-          <span>X2: trả ra</span>
-          <b>{x2 ? fmt(x2.paidBack) : '…'}</b>
-        </div>
+        {game.gamble && (
+          <div className="ms-kpi">
+            <span>X2: cược vào</span>
+            <b>{x2 ? fmt(x2.gambled) : '…'}</b>
+          </div>
+        )}
+        {game.gamble && (
+          <div className="ms-kpi">
+            <span>X2: trả ra</span>
+            <b>{x2 ? fmt(x2.paidBack) : '…'}</b>
+          </div>
+        )}
       </div>
-      <p className="ms-note after">X2 thua % chỉ đổi lần lật đáng ra thắng, và ghi dấu lần lật đó. Lệnh ép lượt và auto thua áp cả lượt miễn phí.</p>
+      <p className="ms-note after">
+        {game.gamble && 'X2 thua % chỉ đổi lần lật đáng ra thắng, và ghi dấu lần lật đó. '}
+        Lệnh ép lượt và auto thua áp cả lượt miễn phí.
+      </p>
     </section>
   )
 }
@@ -1048,7 +1126,8 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write }
   }, [board])
 
   const symbols: number[] | null = mode === 'pop' ? null : game.key === 'minipoker' ? hand : grid
-  const symbolsOk = symbols === null || (symbols.length === game.count && (game.key !== 'minipoker' || new Set(symbols).size === game.count))
+  const symbolsOk = symbols === null
+    || (symbols.length === game.count && (game.key === 'minipoker' ? new Set(symbols).size === game.count : gridOk(game, symbols)))
   const name = username.trim()
   // The bots spin only an open game (the driver reads both switches): on but closed says so.
   const botsWord = !board ? '…' : !board.botsOn ? 'Bot tắt' : board.open ? 'Bot đang quay' : 'Bot bật · game đóng'
@@ -1061,7 +1140,7 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write }
     <section className="ms-control">
       <div className="ms-section-title">
         <h2>🎛️ Chỉnh cầu · {game.name}</h2>
-        <small>hũ, lệnh cho lượt kế tiếp, bot quay hũ{game.big ? ', X2 thua %' : ''} · auto thua ở mục Auto thua</small>
+        <small>hũ, lệnh cho lượt kế tiếp, bot quay hũ{game.gamble ? ', X2 thua %' : ''} · auto thua ở mục Auto thua</small>
       </div>
       <div className="ms-stage">
         <div className="ms-stage-top">
@@ -1159,12 +1238,15 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write }
                 </>
               ) : (
                 <>
-                  <p className="ms-editor-hint">Chọn ký hiệu bên dưới rồi bấm vào ô.</p>
+                  <p className="ms-editor-hint">
+                    Chọn ký hiệu bên dưới rồi bấm vào ô.
+                    {REEL_SYMBOLS[game.key] && ' Cuộn nào không nhận ký hiệu đó thì ô không đổi; Wild phủ cả cuộn.'}
+                  </p>
                   <div className={`ms-grid r${game.reels}`}>
                     {screenOrder(game.reels).map((cell) => {
                       const s = symbolOf(game.key, grid[cell])
                       return (
-                        <button key={cell} type="button" className="ms-cell" onClick={() => setGrid((g) => g.map((v, i) => (i === cell ? paint : v)))} aria-label={`Ô ${cell}: ${s.name}`}>
+                        <button key={cell} type="button" className="ms-cell" onClick={() => setGrid((g) => painted(game, g, cell, paint))} aria-label={`Ô ${cell}: ${s.name}`}>
                           <img src={s.src} alt="" />
                         </button>
                       )

@@ -80,6 +80,7 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         Assert.True(tiles[199].GetProperty("open").GetBoolean());
         Assert.True(tiles[2202].GetProperty("open").GetBoolean());
         Assert.False(tiles[2204].GetProperty("open").GetBoolean());
+        Assert.False(tiles[606].GetProperty("open").GetBoolean());
         Assert.False(tiles[421].GetProperty("open").GetBoolean());
         Assert.False(tiles[202].GetProperty("open").GetBoolean());
 
