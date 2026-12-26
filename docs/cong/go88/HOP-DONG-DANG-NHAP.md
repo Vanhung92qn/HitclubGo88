@@ -241,7 +241,7 @@ mục 2.1):
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
   vì client gọi `…/bets/?from=…` (có gạch chéo cuối), mà matcher `path` của Caddy so đúng từng ký tự.
-- So từng khoá với profile tạm, CHỈ khác mười chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b, `rankingConfig.urlRanking` từ C7c (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
+- So từng khoá với profile tạm, CHỈ khác mười một chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b, `rankingConfig.urlRanking` từ C7c, `deleteLSCConfig.url` từ phiếu 06 mục 5 (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
   `configLobby`; profile chỉ đi bằng JSON nên chỉ có một mã hoá). Hai chỗ `cfWeb`, `configLobby` thêm ở B6 (lead cổng duyệt S2, S3 ngày
   14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `C:\Hitclubgo88\Client\hitclub`
   a4589828e, Go88 `C:\Hitclubgo88\Client\go88-m1` 41bdc9a8):
@@ -258,6 +258,7 @@ mục 2.1):
 | `jackpot_history_url` | không có | `https://<host>/api/history/jackpots` | nút lịch sử nổ hũ của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.2). Client (GCM:754) nối `?game_id=<số>&offset=…&limit=…`, không token |
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
 | `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
+| `deleteLSCConfig` | không có | `{url: "https://<host>/api/history/settings"}` | nút "tự xoá lịch sử cược" và hai ô chọn thời gian của popup cài đặt (phiếu 06 mục 5; mục 4.10). Chỉ khoá `url`: client gộp đối tượng này lên mặc định của nó (`T607/RMCDeleteLSCConfig.ts`:11-13), vốn có đủ mười mốc nhưng không có địa chỉ nào |
 | `inbox` | không có | `{list, system, read, delete, count}` → `https://<host>/api/inbox/{user,system,read,delete,count}` | hộp thư + chuông (phiếu C, C1; mục 4.7). Client (Go88 GCM:918, Hitclub GCM:932) lấy từng khoá làm URL một lời gọi POST. Thiếu thì URL `""` = chính trang ⇒ chuông không đếm, thư không hiện |
 | `quest` | không có | `{list, reward, count}` → `https://<host>/api/quest/{list,reward,count}` | nhiệm vụ (phiếu C, C3a; mục 4.8). Client đọc như `inbox` (cùng dòng GCM). Thiếu thì popup "Nhiệm vụ" POST vào chính trang ⇒ "Không thể kết nối đến máy chủ !" (`T586/EventController.ts`:182-186) |
 | `popupEventConfig` | không có | `{lsEvents: []}` | tab "Sự kiện" của cùng popup (phiếu C, C3a; mục 4.8): `getEventPopupConfig` chép khoá này (`T607/RMCPopupEventConfig.ts`:14-16), `TabEventController.initData` đọc `lsEvents.length` không chặn (`T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là tab ném lỗi; mảng rỗng hiện nút "không có sự kiện" |
@@ -272,10 +273,11 @@ mục 2.1):
   (`SimmsJsonFaq`). Trước đó là `{}`: bản client chưa có vá FAQ-1 không vẽ được ảnh FAQ từ xa nào (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3). Ảnh luật
   có sẵn trong client không phục vụ: bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
-  `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
-  `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Thiếu `deleteLSCConfig`
-  thì mặc định của client (`T607/RMCDeleteLSCConfig.ts:4-11`) không có `url`, và cả hai cổng gọi `GET /undefined` ở lần vào sảnh đầu
-  (`T589/LobbyViewController.ts:974`) ⇒ 404, nhánh lỗi. Vá U-1 (26/12, gói Y): địa chỉ thiếu thì client không gửi gì, chỉ chạy nhánh lỗi. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
+  `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top)
+  giữ như hôm nay, không gửi. `deleteLSCConfig` cũng từng để trống như thế — thiếu nó thì mặc định của client
+  (`T607/RMCDeleteLSCConfig.ts:4-11`) không có `url`, và cả hai cổng gọi `GET /undefined` ở lần vào sảnh đầu
+  (`T589/LobbyViewController.ts:974`) ⇒ 404, nhánh lỗi; vá U-1 (26/12, gói Y) làm client không gửi gì khi địa chỉ thiếu. Từ phiếu 06 mục 5
+  (lead chốt 27/12) cổng gửi `deleteLSCConfig.url` và phục vụ thật (mục 4.10). REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 
 Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
 `voltaConfig`, `urlTXLive*`, `urlXDLive*`, `socketTechPlay`, `urlSocketXD`, `urlKeno`, `urlApiAuthLive`… — chỉ thêm khi game đó có
@@ -1008,6 +1010,45 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
   không client nào của dòng này chơi (bài `GenBAllGamesGuardTests`): thêm game mà quên chữ ⇒ bài đỏ. Cùng bài đó chặn lệch giữa ô `Cell` của
   một game và danh sách mã mà client đọc: gửi chi tiết cho mã ô không đọc (phí công), hay quên gửi cho mã ô có đọc ("-"), đều đỏ.
 - Kiểm sau deploy: `curl -s 'https://<cổng>/api/history/bets/?from=0&size=5'` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
+
+### 4.10 Tự xoá lịch sử cược — cổng phục vụ (phiếu 06 mục 5; lead cổng chốt cách C, 27/12)
+
+Nút "xoá lịch sử cược" trong popup lịch sử cược và hai ô chọn thời gian trong popup cài đặt tài khoản — hai client cùng hợp đồng
+(Hitclub `T628/AutoDeleteHistory.ts` + `T628/PopupUserInfoSetting.ts`, Go88 `T627/…`; cấu hình `T607/RMCDeleteLSCConfig.ts`). Mã server:
+`SimmsJsonRest.HistorySetting.cs` (dây), `HistoryWindowStore` (bảng `lobby.history_setting`, V843), chỗ cắt duy nhất ở
+`SimmsJsonRest.History.cs` (`HideOldAsync`).
+
+**Profile**: `deleteLSCConfig: {url: "https://<cổng>/api/history/settings"}` — **chỉ** khoá `url` (bảng khoá ở mục 1.5). Mười mốc thời gian
+(`lsTimeSec`, **giây**: 86400, 43200, 21600, 10800, 3600, 1800, 900, 300, 60, 0 — 0 là "Không lưu lịch sử"), chữ của chúng, mốc mặc định của
+máy mới và danh sách game ẩn nút là của client, không gửi.
+
+**Gọi** (một URL cho cả đọc lẫn ghi, `X-TOKEN`):
+- `GET /api/history/settings` ⇒ `{status: "OK", code: 200, message: "", data: [{bet_retention_time, inv_retention_time}]}`, **giây**. Client đọc
+  `data[0].bet_retention_time` không chặn khi `code === 200` (AutoDeleteHistory.ts:48, PopupUserInfoSetting.ts:56-67) ⇒ mã 200 luôn có đủ hai ô.
+  Người chơi chưa chọn mốc nào ⇒ trả 86400 (mốc dài nhất client vẽ được) và **không ẩn gì** của họ.
+- `POST {"bet_retention_time": N}`, kèm `"inv_retention_time": N` khi popup cài đặt lưu cả hai ⇒ lưu mốc. Mốc ngoài mười giá trị của client ⇒
+  `{status: "FAIL", code: 400, message: "Cài đặt không hợp lệ"}`, **không ghi gì** (CHECK của bảng là chốt chặn).
+- `POST {"clear_bet_history": true}` ⇒ từ lúc này lịch sử cược của chính người đó bắt đầu sau mốc vừa ghi. Client cần `code === 200` **và**
+  `status === "OK"` mới báo "Xóa lịch sử cược thành công".
+- `POST {"clear_inv_history": true, …}` (popup xoá lịch sử giao dịch, `T637/PopupConfirmDeleteLSGD.ts`:20-26) ⇒ `code: 400`,
+  `message: "Lịch sử giao dịch chưa có trên máy chủ này"`: dây này không phục vụ lịch sử giao dịch, nên từ chối thẳng chứ không trả "OK" rỗng.
+- Phiên lạ, hoặc không gửi `X-TOKEN` (sảnh mồi bộ nhớ bằng chính lời gọi GET này: `T589/LobbyViewController.ts`:854 Hitclub, :974 Go88, qua
+  `AutoDeleteHistory.ts`:201 — nhánh **không** gửi token) ⇒ `{status: "FAIL", code: 401, message}` không có `data`: popup giữ nguyên thứ đang
+  có, nhãn cạnh nút tự ẩn (AutoDeleteHistory.ts:58-60). Không bao giờ trả mốc của người khác. `Origin` lạ ⇒ 403 (chỉ POST).
+
+**Cắt ở MỘT chỗ**: `BetHistoryAsync` dựng trang như cũ rồi bỏ các dòng của chính người chơi đó đặt **tại hoặc trước** mốc cắt =
+muộn hơn giữa (a) mốc "đã xoá" và (b) `hiện tại − mốc thời gian đã chọn`. Áp cho mọi game và cho cả tab "Lịch sử cược" mọi game.
+- 🔴 **Không xoá dòng nào**: ván, vé, ký quỹ, sổ cái, trang quản trị, nhiệm vụ, bảng xếp hạng đều nguyên vẹn; chỉ trang lịch sử của chính
+  người chơi bớt dòng. Người chơi khác không bị ảnh hưởng, kể cả ở ván họ cùng chơi.
+- Trang nào mất dòng vì cắt thì `total` thành `from + số dòng còn lại` ⇒ nút "trang sau" tắt (`totalPage = ceil(total / numItemPerPage)`,
+  `T075/SlotLSCView.ts`:101-104, :127-134). Mọi trang của lịch sử này đều mới-nhất-trước nên dòng bị bỏ luôn nằm ở cuối. Người chơi bấm sang
+  trang sau **trước** khi chọn mốc có thể gặp một trang rỗng (trang cũ đã nạp trước khi cắt): đó là cái giá của việc cắt ở một chỗ, client tự
+  tính lại số trang ngay sau đó.
+- Người chơi chưa chọn gì thì **không có dòng nào** trong `lobby.history_setting` ⇒ lịch sử nguyên vẹn (lead chốt: ẩn theo mốc người chơi
+  chọn). Riêng tab mọi game vẫn có trần 24 giờ / 100 dòng của chính nó (mục 4.9).
+- `inv_retention_time` được lưu và trả lại cho ô thứ hai của popup, nhưng chưa ẩn gì: dây này không phục vụ lịch sử giao dịch.
+- Bài: `GenBBetHistoryTests.Window` (năm bài, API thật trên PostgreSQL thật).
+- Kiểm sau deploy: `curl -s https://<cổng>/api/history/settings` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ## 5. Các socket khác [AGENT]
 

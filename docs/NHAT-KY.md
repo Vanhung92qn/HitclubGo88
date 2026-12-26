@@ -133,6 +133,37 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: `db.ScalarAsync<DateTimeOffset>` ném `InvalidCastException` (Npgsql trả `System.DateTime`) — đọc `to_char(... AT TIME ZONE 'UTC')`.
   Bảng "Thư đã gửi" ở 390 px rộng hơn màn hình nhưng nằm trong `.nm-tablewrap` (`overflow-x: auto`), trang không trôi ngang.
 
+## 2026-12-27 — Tự xoá lịch sử cược: client bấm thật, server ẩn dòng, không xoá dòng nào (phiếu 06, mục 5)
+
+- **Việc gì:** nút "xoá lịch sử cược" trong popup lịch sử và hai ô chọn thời gian trong popup cài đặt của cả hai client đời B trước nay gọi
+  vào địa chỉ rỗng (profile không gửi `deleteLSCConfig`). Nay profile gửi `deleteLSCConfig.url` và cổng phục vụ **một** URL
+  `/api/history/settings`: GET trả hai mốc (giây), POST nhận `{bet_retention_time[, inv_retention_time]}` hoặc `{clear_bet_history: true}`.
+  Hợp đồng đầy đủ: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 4.10.
+- **Cắt ở MỘT chỗ** (lead chốt cách C): `HideOldAsync` ngay sau switch của `BetHistoryAsync` bỏ các dòng của chính người chơi đặt **tại hoặc
+  trước** mốc cắt = muộn hơn giữa mốc "đã xoá" và `hiện tại − mốc đã chọn`. Áp cho mọi game và cho tab "Lịch sử cược" mọi game; **không sửa
+  từng game**, không đụng kho ván nào.
+- 🔴 **Không xoá dòng nào**: ván, vé, ký quỹ, sổ cái, nhiệm vụ, xếp hạng, trang admin đều nguyên vẹn — chỉ trang lịch sử của chính người chơi
+  bớt dòng, và chỉ của họ (bài kiểm đếm lại `game.round_player` và `ledger.entry` sau khi xoá, và đọc lịch sử của người cùng ván).
+- **Chưa chọn thì không ẩn gì:** người chơi chưa bấm gì thì **không có dòng** trong `lobby.history_setting` ⇒ lịch sử nguyên vẹn (đúng chữ của
+  lead: "ẩn theo mốc người chơi chọn"). GET khi đó trả 86400 — mốc dài nhất client vẽ được; client không có mốc "giữ mãi" nên đó là chỗ duy
+  nhất server rộng hơn ô đang hiện. Muốn đổi thì sửa một hằng (`HistoryWindowStore.UnchosenSeconds`).
+- **Từ chối rõ ràng, không "OK" rỗng:** mốc ngoài mười giá trị của client ⇒ 400 "Cài đặt không hợp lệ", **không ghi gì** (CHECK của bảng là
+  chốt chặn); `clear_inv_history` (popup xoá lịch sử giao dịch) ⇒ 400 "Lịch sử giao dịch chưa có trên máy chủ này", vì dây này không phục vụ
+  lịch sử giao dịch. `inv_retention_time` vẫn lưu và trả lại cho ô thứ hai của popup, chưa ẩn gì.
+- **Tệp chính:** `V843_history_window.sql` + `20261228020300_HistoryWindow`; `Lobby/HistoryWindowStore.cs`;
+  `SimmsJsonRest.HistorySetting.cs` (2 tuyến) + `SimmsJsonRest.History.cs`; `SimmsJsonProfile.cs`; `GenBBetHistoryTests.Window.cs` (5 bài,
+  API thật trên PostgreSQL thật).
+- **Cạm bẫy:**
+  - Lời gọi GET lúc vào sảnh (`LobbyViewController` → `AutoDeleteHistory.ts:201`) **không gửi `X-TOKEN`** ⇒ phải trả 401 và không bao giờ đoán
+    người chơi; client giữ nguyên thứ đang có.
+  - Hễ `code === 200` là client đọc `data[0].bet_retention_time` **không chặn** ⇒ mọi lời đáp 200 phải đủ hai ô.
+  - Trang bị cắt phải trả `total = from + số dòng còn lại`, nếu không nút "trang sau" vẫn sáng (`totalPage = ceil(total / numItemPerPage)`).
+  - Test: `ck_round_closes_at` đòi `closes_at = opens_at + bet_ms` đúng từng mili giây, mà `clock_timestamp()` gọi hai lần trong **một** INSERT
+    cho hai giá trị khác nhau ⇒ gieo ván bằng `now()` (cố định suốt giao dịch). Ván gieo theo mốc tương đối phải có **id tăng theo thời gian**:
+    các kho đọc mới-nhất-trước theo `round_id DESC`, không theo giờ.
+  - Các lớp bài lịch sử cũ gieo ván vào ngày cố định (2026-12-14): nếu mặc định mà ẩn theo 24 giờ thì cả lớp đỏ — thêm một lý do cho "chưa chọn
+    thì không ẩn".
+
 ## 2026-12-27 — Trang admin "Quỹ khuyến mãi": xem quỹ, nạp, rút — trang ghi lệnh, worker chuyển xu (phiếu 06, mục 3)
 
 - **Việc gì:** quỹ trả thưởng nhiệm vụ trước giờ chỉ đầy/vơi bằng lệnh worker `promo-budget-fund`. Nay có trang admin `Quỹ khuyến mãi`:
