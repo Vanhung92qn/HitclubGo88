@@ -142,6 +142,15 @@ HacHongPoppedRoundShowsItsSuitsStraightFlush
 HacHongRoundOfTheDrawKeepsItsCommitment
 HacHongGameKeepsItsSchedule
 HacHongRoundGotWhatItsCardsSay
+LongTuEndedRoundEscrowIsEmpty
+LongTuLiveRoundEscrowHoldsItsBets
+LongTuPositionsEqualTheirBets
+LongTuRoundPaidEachPlayerItsReturn
+LongTuRoundOfTheDrawKeepsItsCommitment
+LongTuRoundShowsTheCardsItWasDealt
+LongTuGameKeepsItsSchedule
+LongTuRoundGotWhatItsResultSays
+LongTuCellsArePricedOffTheirBoard
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -354,6 +363,15 @@ a07921d6995d WITH recent AS (SELECT r.id
 311bf64b08d8 WITH recent AS (SELECT r.id
 e56f2eae4b15 SELECT r.id,
 89b5d2e5ad70 SELECT r.id, r.result, p.player_id, coalesce(p.returned, -1)
+c8b04d6ef433 SELECT r.id,
+acfe23150019 SELECT r.id,
+83f10cad4b04 WITH recent AS (SELECT r.id
+5dfeb0fb3f59 WITH recent AS (SELECT r.id
+2e6e628ba07b WITH recent AS (SELECT r.id
+7ad46da87dfc WITH recent AS (SELECT r.id
+56433256fd0d SELECT r.id,
+313100b07804 SELECT r.id, r.counter, coalesce(r.result, 0), r.shown_blue, r.shown_red, r.odds_blue, r.o
+313100b07804 SELECT r.id, r.counter, coalesce(r.result, 0), r.shown_blue, r.shown_red, r.odds_blue, r.o
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -416,7 +434,7 @@ d417653ced3d SELECT a.owner_id,
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
 7cae2eb7a957 SELECT k.code::bigint,
-c19c1bd10e28 SELECT s.game_id::bigint,
+dcf0bd244aa6 SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 4adc82e4231b WITH horizon AS (
 4c1197473b5f SELECT s.id,
@@ -542,6 +560,15 @@ LoDeGameKeepsItsSchedule operational
 LoDeHouseTookWhatTheDrawLeft books
 LoDeLiveDrawEscrowHoldsItsTickets books
 LoDeTicketsGotWhatTheirSheetSays books
+LongTuCellsArePricedOffTheirBoard books
+LongTuEndedRoundEscrowIsEmpty books
+LongTuGameKeepsItsSchedule operational
+LongTuLiveRoundEscrowHoldsItsBets books
+LongTuPositionsEqualTheirBets books
+LongTuRoundGotWhatItsResultSays books
+LongTuRoundOfTheDrawKeepsItsCommitment books
+LongTuRoundPaidEachPlayerItsReturn books
+LongTuRoundShowsTheCardsItWasDealt books
 Md5BookIsItsBets books
 Md5PayoutFollowsItsDice books
 Md5RoundHasItsCommitment books

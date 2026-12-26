@@ -86,12 +86,16 @@ public static class Paytable
     }
 }
 
-/// <summary>One bet as the settlement reads it: its player, the cell it went on and its stake in coins.</summary>
+/// <summary>One bet as the settlement reads it: its player, the cell it went on, its stake in coins and the quote it was TAKEN at.</summary>
 /// <param name="PlayerId">Whose it is.</param>
 /// <param name="Turn">The betting turn whose cell it went on, 0..2.</param>
 /// <param name="Side">The side it backs.</param>
 /// <param name="Amount">The stake, in coins.</param>
-public readonly record struct PlacedBet(long PlayerId, int Turn, BetSide Side, long Amount);
+/// <param name="OddsHundredths">
+/// What the cell was quoted at when the bet was taken, in hundredths — the price is part of the bet (the lead, 2026-12-27), so the
+/// settlement reads it from here and never counts it again.
+/// </param>
+public readonly record struct PlacedBet(long PlayerId, int Turn, BetSide Side, long Amount, int OddsHundredths);
 
 /// <summary>A round settled: what each player gets back, and the totals (coins). A draw's refunds are part of what is paid.</summary>
 public sealed record Settlement(IReadOnlyDictionary<long, long> ReturnedByPlayer, long Staked, long Paid)
@@ -101,8 +105,8 @@ public sealed record Settlement(IReadOnlyDictionary<long, long> ReturnedByPlayer
 }
 
 /// <summary>
-/// Long Tu's money rules: every return is a stake times the cell's published quote, exact (contract §2). Pure — the quotes come from the
-/// round, which fixed them when it opened, so a lever that swaps the last cards does not move them.
+/// Long Tu's money rules: every return is a stake times the quote the bet was TAKEN at, exact (contract §2). Pure — the quote is carried
+/// by the bet, written with it when the round took it, so neither a lever that swaps the last cards nor anything else can move it after.
 /// </summary>
 public static class RoundRules
 {
@@ -112,15 +116,9 @@ public static class RoundRules
     /// </summary>
     public const int Turns = 3;
 
-    /// <summary>What <paramref name="bet"/> gets back when the round ends in <paramref name="outcome"/>, priced at <paramref name="quotes"/>.</summary>
-    public static long ReturnOf(PlacedBet bet, RoundOutcome outcome, IReadOnlyList<TurnOdds> quotes)
+    /// <summary>What <paramref name="bet"/> gets back when the round ends in <paramref name="outcome"/>, at the quote it was taken at.</summary>
+    public static long ReturnOf(PlacedBet bet, RoundOutcome outcome)
     {
-        ArgumentNullException.ThrowIfNull(quotes);
-        if (quotes.Count != Turns)
-        {
-            throw new ArgumentException($"A round is quoted {Turns} turns.", nameof(quotes));
-        }
-
         if (bet.Turn is < 0 or >= Turns)
         {
             throw new ArgumentOutOfRangeException(nameof(bet), bet.Turn, $"A betting turn is 0..{Turns - 1}.");
@@ -131,13 +129,13 @@ public static class RoundRules
             throw new ArgumentOutOfRangeException(nameof(bet), bet.Amount, "A bet's stake is 1 to the cell's limit.");
         }
 
-        return Paytable.ReturnOf(bet.Side, bet.Amount, quotes[bet.Turn].Of(bet.Side), outcome);
+        return Paytable.ReturnOf(bet.Side, bet.Amount, bet.OddsHundredths, outcome);
     }
 
     /// <summary>
     /// The round's settlement: each player's return (every bettor has an entry, 0 when all their bets lost), the stakes and the payout.
     /// </summary>
-    public static Settlement Settle(RoundOutcome outcome, IReadOnlyList<PlacedBet> bets, IReadOnlyList<TurnOdds> quotes)
+    public static Settlement Settle(RoundOutcome outcome, IReadOnlyList<PlacedBet> bets)
     {
         ArgumentNullException.ThrowIfNull(bets);
 
@@ -146,7 +144,7 @@ public static class RoundRules
         long paid = 0;
         foreach (var bet in bets)
         {
-            var back = ReturnOf(bet, outcome, quotes);
+            var back = ReturnOf(bet, outcome);
             staked = checked(staked + bet.Amount);
             paid = checked(paid + back);
             returned[bet.PlayerId] = checked(returned.GetValueOrDefault(bet.PlayerId) + back);
@@ -159,8 +157,7 @@ public static class RoundRules
     /// What the house pays out of a round that ends in <paramref name="outcome"/> — the whole payout, refunds included. Used to weigh the
     /// levers' candidates (<see cref="AutoLose"/>): the payout is linear in the stakes, so nothing but the totals matters.
     /// </summary>
-    public static long PaidOn(RoundOutcome outcome, IReadOnlyList<PlacedBet> bets, IReadOnlyList<TurnOdds> quotes) =>
-        Settle(outcome, bets, quotes).Paid;
+    public static long PaidOn(RoundOutcome outcome, IReadOnlyList<PlacedBet> bets) => Settle(outcome, bets).Paid;
 
     /// <summary>
     /// The most one player gets back in a round: only one side wins, so their three cells of that side, each at the limit and the highest
@@ -267,8 +264,7 @@ public static class AutoLose
     /// The <paramref name="reachable"/> outcomes the house keeps most on, in the order they were handed in. Keeping most is paying least:
     /// the stakes are the same whichever way the round ends.
     /// </summary>
-    public static IReadOnlyList<RoundOutcome> Worst(
-        IReadOnlyList<PlacedBet> bets, IReadOnlyList<TurnOdds> quotes, IReadOnlyList<RoundOutcome> reachable)
+    public static IReadOnlyList<RoundOutcome> Worst(IReadOnlyList<PlacedBet> bets, IReadOnlyList<RoundOutcome> reachable)
     {
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(reachable);
@@ -281,7 +277,7 @@ public static class AutoLose
         var least = long.MaxValue;
         foreach (var outcome in reachable)
         {
-            var paid = RoundRules.PaidOn(outcome, bets, quotes);
+            var paid = RoundRules.PaidOn(outcome, bets);
             if (paid < least)
             {
                 least = paid;
@@ -297,12 +293,11 @@ public static class AutoLose
         return worst;
     }
 
-    /// <summary>One of <see cref="Worst(IReadOnlyList{PlacedBet}, IReadOnlyList{TurnOdds}, IReadOnlyList{RoundOutcome})"/>, drawn evenly.</summary>
-    public static RoundOutcome Worst(
-        IReadOnlyList<PlacedBet> bets, IReadOnlyList<TurnOdds> quotes, IReadOnlyList<RoundOutcome> reachable, IRandomSource random)
+    /// <summary>One of <see cref="Worst(IReadOnlyList{PlacedBet}, IReadOnlyList{RoundOutcome})"/>, drawn evenly.</summary>
+    public static RoundOutcome Worst(IReadOnlyList<PlacedBet> bets, IReadOnlyList<RoundOutcome> reachable, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(random);
-        var worst = Worst(bets, quotes, reachable);
+        var worst = Worst(bets, reachable);
         return worst[random.NextBelow(worst.Count)];
     }
 }

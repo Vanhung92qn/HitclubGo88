@@ -270,12 +270,16 @@ CREATE TABLE game.longtu_bet (
     turn          smallint    NOT NULL,
     side          smallint    NOT NULL,
     amount        bigint      NOT NULL,
+    -- The quote the cell was taken at, in hundredths (×1.93 is 193). Settled from HERE, never counted again: the price a bet was taken at
+    -- is part of the bet. The trigger below holds it to the round's own published quote for that cell.
+    odds          smallint    NOT NULL,
     placed_at     timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_longtu_bet_request UNIQUE (request_id),
     CONSTRAINT fk_longtu_bet_position FOREIGN KEY (round_id, player_id) REFERENCES game.longtu_round_player (round_id, player_id),
     CONSTRAINT ck_longtu_bet_turn CHECK (turn BETWEEN 0 AND 2),
     CONSTRAINT ck_longtu_bet_side CHECK (side IN (1, 2)),
-    CONSTRAINT ck_longtu_bet_amount CHECK (amount BETWEEN 500 AND 100000000 AND amount % 500 = 0)
+    CONSTRAINT ck_longtu_bet_amount CHECK (amount BETWEEN 500 AND 100000000 AND amount % 500 = 0),
+    CONSTRAINT ck_longtu_bet_odds CHECK (odds > 100 AND odds <= 10000)
 );
 
 -- A round's bets by player and cell: the settlement, and what a player holds on a cell when a request comes.
@@ -315,9 +319,10 @@ CREATE TRIGGER trg_longtu_round_player_assert_insert_open
     REFERENCING NEW TABLE AS written
     FOR EACH STATEMENT EXECUTE FUNCTION game.longtu_assert_written_while_round_open();
 
--- Every statement that inserts bets: all their rounds are open, AND every cell written was quoted by its round. A cell of quote 0 takes
--- nothing — its side cannot win, or the quote would have been ×1.00 or less, or over the cap (contract §2) — and the client already drops
--- the tap on it, so only a hand-made frame reaches here.
+-- Every statement that inserts bets: all their rounds are open, AND every bet carries THE ROUND'S OWN published quote for the cell it
+-- went on. A cell of quote 0 takes nothing — its side cannot win, or the quote would have been ×1.00 or less, or over the cap (contract
+-- §2) — and the client already drops the tap on it, so only a hand-made frame reaches here; a bet's own odds column, which the settlement
+-- pays from, can hold nothing but what the round published at its open (the lead, 2026-12-27).
 CREATE FUNCTION game.longtu_bet_assert_cell_open() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path = pg_catalog, pg_temp
@@ -339,7 +344,7 @@ BEGIN
     END LOOP;
 
     FOR seen IN
-        SELECT w.round_id, w.turn, w.side,
+        SELECT w.round_id, w.turn, w.side, w.odds,
                (CASE WHEN w.side = 1 THEN r.odds_blue[w.turn + 1] ELSE r.odds_red[w.turn + 1] END) AS quote
           FROM written AS w
           JOIN game.longtu_round AS r ON r.id = w.round_id
@@ -347,6 +352,12 @@ BEGIN
         IF coalesce(seen.quote, 0) = 0 THEN
             RAISE EXCEPTION 'longtu round % takes no bet on turn % of side %: that cell was never quoted',
                             seen.round_id, seen.turn, seen.side
+                USING ERRCODE = 'GAM03';
+        END IF;
+
+        IF seen.odds <> seen.quote THEN
+            RAISE EXCEPTION 'longtu round % quotes turn % of side % at %, not %: a bet is paid at the round''s own quote',
+                            seen.round_id, seen.turn, seen.side, seen.quote, seen.odds
                 USING ERRCODE = 'GAM03';
         END IF;
     END LOOP;
@@ -463,7 +474,7 @@ GRANT INSERT (round_id, player_id, stake) ON game.longtu_round_player TO platfor
 GRANT UPDATE (stake, returned) ON game.longtu_round_player TO platform_app;
 
 -- A bet is inserted whole and never changed.
-GRANT INSERT (request_id, round_id, player_id, login_id, turn, side, amount) ON game.longtu_bet TO platform_app;
+GRANT INSERT (request_id, round_id, player_id, login_id, turn, side, amount, odds) ON game.longtu_bet TO platform_app;
 
 -- The admin host writes (and reads) the pending result; a new row is always pending, the game host stamps it applied or counts a miss.
 GRANT SELECT ON game.longtu_result_override TO backoffice_app;

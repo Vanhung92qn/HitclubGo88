@@ -128,12 +128,12 @@ public sealed class ReturnTests
                 {
                     if (quotes[turn].Takes(side))
                     {
-                        bets.Add(new PlacedBet(1, turn, side, BetAdmission.LeastStake));
+                        bets.Add(new PlacedBet(1, turn, side, BetAdmission.LeastStake, quotes[turn].Of(side)));
                     }
                 }
             }
 
-            var settled = RoundRules.Settle(deal.Outcome, bets, quotes);
+            var settled = RoundRules.Settle(deal.Outcome, bets);
 
             Assert.Equal(bets.Sum(bet => bet.Amount), settled.Staked);
             Assert.Equal(settled.Staked - settled.Paid, settled.HouseNet);

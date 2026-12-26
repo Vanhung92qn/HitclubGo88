@@ -88,19 +88,17 @@ public sealed class PaytableTests
 /// <summary>Settling a round (docs/cong/go88/HOP-DONG-LONG-TU.md §8.1).</summary>
 public sealed class SettlementTests
 {
-    private static readonly TurnOdds[] Quotes = [new(193, 193), new(250, 160), new(500, 110)];
-
     [Fact]
     public void Each_bettor_gets_one_entry_even_when_every_bet_of_theirs_lost()
     {
         List<PlacedBet> bets =
         [
-            new(1, 0, BetSide.Blue, 1_000),
-            new(1, 2, BetSide.Blue, 500),
-            new(2, 1, BetSide.Red, 2_000),
+            new(1, 0, BetSide.Blue, 1_000, 193),
+            new(1, 2, BetSide.Blue, 500, 500),
+            new(2, 1, BetSide.Red, 2_000, 160),
         ];
 
-        var settled = RoundRules.Settle(RoundOutcome.Blue, bets, Quotes);
+        var settled = RoundRules.Settle(RoundOutcome.Blue, bets);
 
         // Player 1: 1,000 × 1.93 + 500 × 5.00 = 1,930 + 2,500. Player 2 backed red and gets nothing, but is still named.
         Assert.Equal(4_430, settled.ReturnedByPlayer[1]);
@@ -113,9 +111,9 @@ public sealed class SettlementTests
     [Fact]
     public void A_draw_gives_both_sides_their_stakes_back_and_the_house_keeps_nothing()
     {
-        List<PlacedBet> bets = [new(1, 0, BetSide.Blue, 1_000), new(2, 0, BetSide.Red, 4_000)];
+        List<PlacedBet> bets = [new(1, 0, BetSide.Blue, 1_000, 193), new(2, 0, BetSide.Red, 4_000, 193)];
 
-        var settled = RoundRules.Settle(RoundOutcome.Draw, bets, Quotes);
+        var settled = RoundRules.Settle(RoundOutcome.Draw, bets);
 
         Assert.Equal(1_000, settled.ReturnedByPlayer[1]);
         Assert.Equal(4_000, settled.ReturnedByPlayer[2]);
@@ -125,7 +123,7 @@ public sealed class SettlementTests
     [Fact]
     public void A_round_nobody_bet_on_settles_to_nothing()
     {
-        var settled = RoundRules.Settle(RoundOutcome.Red, [], Quotes);
+        var settled = RoundRules.Settle(RoundOutcome.Red, []);
 
         Assert.Empty(settled.ReturnedByPlayer);
         Assert.Equal(0, settled.Staked);
@@ -134,15 +132,16 @@ public sealed class SettlementTests
     }
 
     [Fact]
-    public void A_bet_on_a_turn_the_round_does_not_have_is_refused()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => RoundRules.Settle(RoundOutcome.Blue, [new(1, 3, BetSide.Blue, 500)], Quotes));
-        Assert.Throws<ArgumentException>(() => RoundRules.Settle(RoundOutcome.Blue, [new(1, 0, BetSide.Blue, 500)], [new(193, 193)]));
-    }
+    public void A_bet_on_a_turn_the_round_does_not_have_is_refused() => Assert.Throws<ArgumentOutOfRangeException>(
+        () => RoundRules.Settle(RoundOutcome.Blue, [new(1, 3, BetSide.Blue, 500, 193)]));
+
+    [Fact]
+    public void A_bet_carrying_the_quote_of_a_closed_cell_is_refused() => Assert.Throws<ArgumentOutOfRangeException>(
+        () => RoundRules.Settle(RoundOutcome.Blue, [new(1, 0, BetSide.Blue, 500, Odds.Closed)]));
 
     [Fact]
     public void A_stake_over_the_cell_limit_is_refused() => Assert.Throws<ArgumentOutOfRangeException>(
-        () => RoundRules.Settle(RoundOutcome.Blue, [new(1, 0, BetSide.Blue, BetAdmission.MostPerCell + 500)], Quotes));
+        () => RoundRules.Settle(RoundOutcome.Blue, [new(1, 0, BetSide.Blue, BetAdmission.MostPerCell + 500, 193)]));
 
     [Fact]
     public void The_largest_a_round_can_pay_one_player_stays_inside_what_the_client_can_hold()
@@ -153,13 +152,12 @@ public sealed class SettlementTests
 
         List<PlacedBet> bets =
         [
-            new(1, 0, BetSide.Blue, BetAdmission.MostPerCell),
-            new(1, 1, BetSide.Blue, BetAdmission.MostPerCell),
-            new(1, 2, BetSide.Blue, BetAdmission.MostPerCell),
+            new(1, 0, BetSide.Blue, BetAdmission.MostPerCell, Odds.MaxHundredths),
+            new(1, 1, BetSide.Blue, BetAdmission.MostPerCell, Odds.MaxHundredths),
+            new(1, 2, BetSide.Blue, BetAdmission.MostPerCell, Odds.MaxHundredths),
         ];
-        TurnOdds[] capped = [new(Odds.MaxHundredths, 0), new(Odds.MaxHundredths, 0), new(Odds.MaxHundredths, 0)];
 
-        Assert.Equal(RoundRules.MostReturnedInARound, RoundRules.Settle(RoundOutcome.Blue, bets, capped).Paid);
+        Assert.Equal(RoundRules.MostReturnedInARound, RoundRules.Settle(RoundOutcome.Blue, bets).Paid);
     }
 }
 
@@ -222,8 +220,6 @@ public sealed class BetAdmissionTests
 /// <summary>The auto-lose lever (docs/THIET-KE-ADMIN-CAN-THIEP.md §3.2; contract §8.3).</summary>
 public sealed class AutoLoseTests
 {
-    private static readonly TurnOdds[] Quotes = [new(193, 193), new(250, 160), new(500, 110)];
-
     private static readonly RoundOutcome[] Anything = [RoundOutcome.Blue, RoundOutcome.Red, RoundOutcome.Draw];
 
     [Theory]
@@ -240,44 +236,43 @@ public sealed class AutoLoseTests
     public void The_house_keeps_most_on_the_side_it_owes_least()
     {
         // Everything is on blue, so red pays nothing at all; a draw would hand all of it back.
-        List<PlacedBet> bets = [new(1, 0, BetSide.Blue, 10_000), new(2, 1, BetSide.Blue, 10_000)];
+        List<PlacedBet> bets = [new(1, 0, BetSide.Blue, 10_000, 193), new(2, 1, BetSide.Blue, 10_000, 250)];
 
-        Assert.Equal([RoundOutcome.Red], AutoLose.Worst(bets, Quotes, Anything));
+        Assert.Equal([RoundOutcome.Red], AutoLose.Worst(bets, Anything));
     }
 
     [Fact]
     public void A_draw_can_be_the_worst_of_the_three()
     {
         // Even money both ways: a draw hands back 20,000, while either side costs more than that.
-        List<PlacedBet> bets = [new(1, 2, BetSide.Blue, 10_000), new(2, 2, BetSide.Red, 10_000)];
-        TurnOdds[] quotes = [new(193, 193), new(193, 193), new(300, 300)];
+        List<PlacedBet> bets = [new(1, 2, BetSide.Blue, 10_000, 300), new(2, 2, BetSide.Red, 10_000, 300)];
 
-        Assert.Equal([RoundOutcome.Draw], AutoLose.Worst(bets, quotes, Anything));
+        Assert.Equal([RoundOutcome.Draw], AutoLose.Worst(bets, Anything));
     }
 
     [Fact]
     public void Outcomes_the_round_cannot_reach_are_never_chosen()
     {
         // Red pays least, but the last cards cannot make red win: the lever takes the best of what is left.
-        List<PlacedBet> bets = [new(1, 0, BetSide.Blue, 10_000)];
+        List<PlacedBet> bets = [new(1, 0, BetSide.Blue, 10_000, 193)];
 
-        Assert.Equal([RoundOutcome.Draw], AutoLose.Worst(bets, Quotes, [RoundOutcome.Blue, RoundOutcome.Draw]));
+        Assert.Equal([RoundOutcome.Draw], AutoLose.Worst(bets, [RoundOutcome.Blue, RoundOutcome.Draw]));
     }
 
     [Fact]
     public void A_round_with_no_bets_leaves_every_reachable_outcome_tied_and_draws_one_evenly()
     {
-        Assert.Equal(Anything, AutoLose.Worst([], Quotes, Anything));
+        Assert.Equal(Anything, AutoLose.Worst([], Anything));
 
         var source = new ScriptedSource(2);
 
-        Assert.Equal(RoundOutcome.Draw, AutoLose.Worst([], Quotes, Anything, source));
+        Assert.Equal(RoundOutcome.Draw, AutoLose.Worst([], Anything, source));
         Assert.Equal([3], source.Bounds);
     }
 
     [Fact]
     public void A_round_that_can_end_no_way_at_all_is_a_bug() =>
-        Assert.Throws<ArgumentException>(() => AutoLose.Worst([], Quotes, []));
+        Assert.Throws<ArgumentException>(() => AutoLose.Worst([], []));
 }
 
 /// <summary>A round's rhythm (docs/cong/go88/HOP-DONG-LONG-TU.md §4).</summary>
