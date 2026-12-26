@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Ba dòng bảng hũ mở cảnh không có trong bản build (chat 35, gói 0)
+
+- **Việc**: bản thật của cả hai trang gửi ba dòng bảng hũ trỏ cảnh không tồn tại — `ktf_1999` `DTGameScene_sd` (4 dòng, Bắn Cá **đang
+  mở**), `kts_9987` `g9994` (2), `kts_9999` `g9999` (3). Không tên nào có trong `SCENE_BUNDLE` và không tên nào có `.fire` ở client nào.
+- **Hại ở đâu**: trong sảnh, dòng hũ mở game **theo ô** nên không lộ; nhưng mở bảng hũ **trong một game** thì dòng mở thẳng `sceneName`
+  của nó (`T588/JackpotItem.ts:108` → `T070/BaseScene.ts:486`) ⇒ `cc.director.loadScene` hụt, màn chờ đứng, và tên kẹt trong
+  `listSceneLoading` nên bấm lại chỉ báo "Đang tải game xin vui lòng chờ".
+- **Sửa**: `SimmsJsonLobby.Build` cho mỗi dòng hũ mượn `sceneName` của chính ô game ấy — bản chụp giữ nguyên từng byte, bản chụp sau này
+  cũng được sửa theo. Dòng không có `sceneName` để nguyên (client mở theo `gameIdJackpot`); dòng có mà ô không có thì ném lỗi lúc khởi động.
+- **Quét cả sảnh** (bài mới `Every_jackpot_line_and_every_tile_of_a_tab_opens_a_scene_the_clients_have`, ghim danh sách `SCENE_BUNDLE`
+  của cả hai client): ngoài ba chỗ trên, 90 dòng ở Go88 / 95 ở Hitclub và 70 ô trong tab đều trỏ cảnh có thật. Hai ô có cảnh không tồn
+  tại (`kts_9967` `g9967`, `chan` `ChanScene`) không nằm trong tab nào nên vô hại — bài test chặn việc thêm chúng vào tab.
+- **Kiểm**: `Platform.Api.Tests` 184 xanh. Đột biến bỏ phép mượn ⇒ hai bài đỏ 4/4 trường hợp, 33 bài còn lại xanh; khôi phục bằng ghi tệp
+  mới rồi build `--no-incremental`.
+
 ## 2026-12-27 — Khảo sát nhóm Ktek: 14 slot + 4 game bàn, một cửa, ba biến thể dây (chat 35, bước 1)
 
 - **Việc**: 18 ô sảnh của nhà cung cấp Ktek còn trống server. Đọc mã client hai cổng, trả lời bốn câu của phiếu, ra
