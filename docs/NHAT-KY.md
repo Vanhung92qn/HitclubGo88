@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Chủ test xong, gửi 11 mục: tìm nguyên nhân, viết lại phiếu đợt 4 (lead)
+
+- **Việc**: chủ chơi thử hai cổng, báo 11 mục và log F12. Lead tìm nguyên nhân từng mục trong mã và trên production (chỉ đọc), viết lại bộ phiếu: 13 chat sửa lỗi / nâng cấp
+  (01–13), 11 chat game mới và dọn dẹp mở sau (21–26, 31–35). Chưa sửa mã. Phiếu ngoài repo; số phiếu 11–16 của mục dưới bỏ, thay bằng 31–35 và 12.
+- **Nguyên nhân**:
+  - **Video dealer không hiện**: `SimmsJsonProfile.cs:270-272` cố ý gửi địa chỉ video rỗng từ 15/12 (`cong/THIET-KE-C5-DOI-B.md` §8.1 câu 4, đợt đầu tắt), bước nối video sau đó chưa ai làm.
+    Vé video vẫn sống ở cả hai cổng cho tám bàn C5.
+  - **`Cannot read properties of null (reading 'brandCode')`**: bảy bảng của Bát Môn đọc `app_info` mà profile không gửi.
+  - **Hũ Bầu Cua, Bát Môn, Aviator đứng yên**: công tắc hũ của ba game chưa bật ở `deploy/compose.portal.yml`; hũ Bầu Cua còn thiếu hàng ở sảnh. Ba game cũng chưa có người chơi ảo.
+  - **Bảng xếp hạng Tài Xỉu chậm**: mỗi lần bấm cộng lại mọi ván của cả tuần (6.800 ván, 7 lượt đọc nối nhau).
+  - **Kim Cương, Trên Dưới, Mini Poker, Thần Tài không có lịch sử nổ hũ**: lõi sinh lần nổ ảo có sẵn (`Games.Slots/SlotVirtualBoard.cs`) nhưng dây của hai cổng chưa đọc nó.
+  - **Nút DỪNG của Aviator đứng im ở mức cược**: client chỉ ghi mức cược vào nhãn; vá vào gói X, cùng nhãn 1K, giật Xóc Đĩa và ảnh luật Tài Xỉu đã vá từ trước.
+- **Chủ chốt**: hũ Tài Xỉu chỉ nổ khi admin đặt, bỏ luật tự nổ ở 1-1-1 và 6-6-6; Bầu Cua, Bát Môn, Aviator có người chơi ảo, chat ảo và hũ; bot chat như người gõ thật, không dùng câu nhanh có sẵn của
+  client; năm trang chỉnh cầu làm lại và thêm trang Lô Đề siêu tốc, tốt trên Safari iPhone. Cách làm: chủ yếu viết mã, test ít và nhanh, chủ tự test.
+- **Kho tên khách ảo**: đang dùng 0,453 trên trần 0,5, trong đó 0,238 là chỗ của 17 game Sunwin không chạy ở đây. Đã chia chỗ đó cho Live, Bầu Cua, Bát Môn, Aviator; còn 407, 420, 325, 329 chưa chia.
+- **Dải số cấp thêm**: V970–V999, mốc EF 20261227180000–20261228000000.
+
 ## 2026-12-26 — Chia đợt 4: 18 phiếu cho các chat; bản sửa gamehost đã lên hai cổng (lead)
 
 - **Deploy**: bản sửa của mục dưới LIVE 10:20 (Hitclub) và 10:23 (Go88). Chỉ gamehost đổi mã nên chỉ gamehost dựng lại (`e37a9bb66`); api, worker, admin
