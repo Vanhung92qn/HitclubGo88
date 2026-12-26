@@ -530,7 +530,9 @@ Nguồn: lượt trinh sát [AGENT] trên `T682/AVGController.ts` (AVG), `AVGCho
 Cờ trong mã tên là `isInGameAvenger` ⇒ đây là bản vẽ lại [SUY: bảng trả chưa đọc, ảnh trợ giúp `trang1`…`trang5`].
 
 **Vào game**
-- Ô sảnh `{id:"vgs_218", sceneName:"SlotTayDuKy", type:"Mini"}` (CL:286 [ĐỌC]). Hitclub để kiểu `"Ktek"` (mục 8).
+- Ô sảnh `{id:"vgs_218", sceneName:"SlotTayDuKy", type:"Mini"}` (CL:286 [ĐỌC]). Bản bắt của Hitclub để kiểu `"Ktek"`; **ta gửi `"Mini"` ở
+  cả hai cổng** (27/12, lead chốt — `THIET-KE-SANH-DOI-B.md` §2, bảng "Ô sửa cho hợp game của ta"), vì chỉ `"Mini"` mới đợi socket mini mở
+  rồi mới vào cảnh (`LobbyGameLaunchHandler.ts:107-160`); `cayHu` giữ `false`.
 - Bundle `slottayduky` (GBC:76).
 - Bộ lọc `t.gid == GAME.TAYDUKY || cmd == 310` (AVG:374 [ĐỌC]).
 - Ba phòng `"100"`, `"1K"`, `"10K"`, và một phòng chơi thử. Vào phòng ⇒ `b = Js[chỉ số].b` (AVG:507-526).
@@ -567,6 +569,77 @@ Cờ trong mã tên là `isInGameAvenger` ⇒ đây là bản vẽ lại [SUY: b
 **REST**: như Thần Tài, với `game_id=vgs_218` (LSC) và `game_id=218` (LSH; `content.gameId === 218`, TCLH:52 [ĐỌC]).
 
 **Tật**: như Thần Tài mục 3.10 (1302 gửi lại sau 1300, cả khi lượt đang bay là lượt chơi thử).
+
+### 4.1 Bản của ta: **606** (27/12)
+
+Không dùng lại 218 của Avenger bên Sunwin: cùng khung và cùng bảng trả cho ký hiệu 3–12, nhưng **ba chỗ khác** ⇒ máy riêng, mã canon 606
+(lead chốt 27/12):
+
+1. **FREE trả dòng** (40 / 100 / 200 cho 3 / 4 / 5), Avenger thì không;
+2. **số lượt miễn phí 5 / 6 / 7** cho 3 / 4 / ≥5 ký hiệu Free (Avenger 5 / 10 / 20);
+3. **dòng 1 là hàng GIỮA** (lid 0 ↔ 1 đổi chỗ so với Avenger), theo đúng bảng `AVGLinesBgController.ts:10`.
+
+Mã: `Games.Slots/TayDuKy/TayDuKyMachine.cs` (luật thuần), `Platform.GameHost/Games/Slots/TayDuKy/TayDuKyWire.cs` (dây).
+
+**Bảng trả** (nhân với cược MỘT dòng; ký hiệu 0 Wild Ngộ Không, 1 Wild Đường Tăng, 2 Jackpot, 3 Vòng Kim Cô, 4 Bát Giới, 5 Sa Tăng,
+6 Đào, 7 Sen, 8 A, 9 K, 10 Q, 11 J, 12 10, 13 Bonus, 14 Free) — **lấy y ảnh trợ giúp của client**, chỉ trọng số cuộn là của ta:
+
+| 3 / 4 / 5 | Ký hiệu |
+|---|---|
+| 2 / 40 / 200 | 3 Vòng Kim Cô |
+| 0 / 30 / 100 → 400 | 4 Bát Giới, 5 Sa Tăng (3 không trả) |
+| 0 / 20 / 100 → 250 | 6 Đào, 7 Sen |
+| 0 / 10 / 35 → 200 | 8 A |
+| 0 / 5 / 30 → 150 | 9 K, 10 Q |
+| 0 / 5 / 20 → 50 | 11 J, 12 10 |
+| 0 / 40 / 100 → 200 | 14 Free |
+
+- **Wild thay MỌI ký hiệu**, kể cả Jackpot và Free. Hai cuộn Wild là cuộn 1 (Ngộ Không) và cuộn 3 (Đường Tăng): Wild lên là **phủ cả cuộn**.
+- **Lượt miễn phí đếm Free THẬT**, sau khi phủ: Wild đứng thay Free để trả dòng nhưng không làm nổ thêm lượt.
+- **Nổ hũ**: Jackpot trên cuộn 0, 2 và 4 của một dòng đã chơi (cuộn 1 và 3 do Wild phủ).
+
+**Vòng thưởng ba vật** (`MG`): mở từ **≥ 4 ký hiệu Bonus**; gửi **đúng 3 vật**, `rate: 1` (vòng này không bao giờ nhân đôi), mỗi vật
+`b2 ∈ {2, 4, 8, 16, 32}`, trần Σ b2 ≤ 96 lần cược dòng. Client bày 6 giỏ, người chơi chạm ba giỏ và mỗi giỏ in `b2 × cược dòng`
+(`AVGMinigameController.ts:52-84`); **tiền đã nằm trong `mX` của 1302** — vòng thưởng chỉ là hình. Không gửi vật kết thúc `-1`.
+
+**Hũ**: mầm 1.000.000 / 10.000.000 / 100.000.000 = 10.000 × cược dòng, đúng `jackPotDefault` của ô sảnh; góp 1 % (`contribution_bp = 100`).
+Ba dòng `game.slot_pool` của 606 do `V870_tayduky.sql` chèn, cùng một dòng `game.game_switch` **ĐÓNG**.
+
+**Không có X2**: máy không mở cửa đánh đôi (`Gamble` luôn null) ⇒ client không bao giờ bật nút X2, không gửi 1306/1309. Đo ở e2e.
+
+**1300 phải mang `Js`** ba dòng (`SimmsJsonBigSlotFrames.Subscribed(…, jackpots)`): màn chọn phòng đọc `t[0..2].J` không kiểm
+(`AVGChooseRooms.ts:52-58`). `lss` luôn là mảng (`[]` khi không có lượt treo). 1302 **mang thêm `b`** (cược dòng).
+
+**Ra khỏi game là HAI nút** (scene `SlotTayDuKy.fire`): nút back trên thanh đầu gọi `AVGChooseRooms.onclickBack` ⇒ hiện lại màn chọn
+phòng; nút back của chính màn chọn phòng gọi `AVGController.onClickBack` ⇒ huỷ đăng ký và nạp sảnh.
+
+**RTP** (tính đúng từ luật, `TayDuKyRtpTests`): **94,567 %** cả phần góp hũ — dòng 91,855 %, vòng thưởng 0,956 % (mở 1 lần / 111,3 lượt),
+hũ 1,756 % (nổ 1 lần / 86.300 lượt); mở lượt miễn phí 1 / 50,9, trung bình 0,100739 lượt miễn phí một lượt trả tiền. Mô phỏng 1.000.000
+lượt có mầm: 94,157 % (± 0,584 %). Trong dải 94–95 % lead giao.
+
+**Chỗ client làm chưa đúng, không sửa được từ server** (chỉ là hình): màn nổ hũ in `jackpotInfor[mức].J` — con số client **đang giữ** cho
+mức đó —, không in `mX` (AVG:671-686); gửi 1304 chữa lại là không làm được từ `SpunFrames` (nó chỉ mang một mức, còn `setJackpotRoom`
+đọc ba dòng không kiểm). Tiền thì đúng: `mX` và sổ cái là số thật.
+
+**REST**: `vgs_218` (LSC) và `218` (LSH) ⇒ 606 (`SimmsJsonRest.History.cs`, `.Boards.cs`, hằng ở `.BigSlotHistory.cs`).
+
+**e2e**: `e2e/genb-tayduky-flow.mjs`, pha `tayduky-flow` của `genb-local.mjs` — xem mục 4.2.
+
+### 4.2 e2e trên client thật (27/12)
+
+`E2E_PHASES=tayduky-flow node e2e/genb-local.mjs`, một lượt mỗi cổng, công tắc 606 mở trên DB của chính lượt chạy. Tám bước, bấm bằng
+chính nút của trang: đăng nhập ⇒ ô sảnh `vgs_218` ⇒ màn chọn phòng (1300 mang `Js` ba dòng) ⇒ phòng 100 (nhãn hũ = quỹ trong sổ) ⇒ một
+lượt thắng năm K đặt bằng admin (1302 `{aid:1,b:100,gid:218,ls:0..19}`, `mX` = `won` của sổ, nhãn ví = sổ, **nút X2 không bật**) ⇒ một
+lượt thua (`mX` 0, sổ − 2.000) ⇒ vòng thưởng ba vật (ba giỏ chạm, tổng client in = `bonus_won` của sổ) ⇒ ra bằng hai nút back rồi vào
+lại ⇒ lịch sử cược `vgs_218` (dòng thắng: 20 dòng, dòng 1 trả 15.000, không nhãn; dòng vòng thưởng: "Kích Hoạt Bonus Game") + chi tiết.
+Mỗi bước đòi: không vi phạm CSP, không lỗi trang, không gọi origin khác, không 5xx, mọi REST 200, mọi socket trên site.
+
+- **Kết quả 27/12**: Go88 (`b29a73f3`) 21/21 PASS, Hitclub (`d92db989`) 21/21 PASS; `reconcile` của worker sạch ở cả hai lượt.
+- Hai lỗi của chính client được miễn **hẹp**, cùng khuôn LD1 của `genb-bigslot-flow.mjs` (khoá theo cổng + commit + bảng sha256 của bản
+  build, và chỉ khi lỗi tới **đủ bộ**): LD1 (chỉ Go88) và **JP1** — `JackpotsNode.onUpdateJackPotMini` đọc `t[204].length` không kiểm, nên
+  khung hũ sảnh **không có dòng Thần Tài** làm nó ném lỗi và vòng cập nhật nhãn hũ sảnh không chạy. Đây là tật **có sẵn**, không thuộc game
+  này: **Vá JP** (`7aa7b1547`, Hitclub `6121d0047`) đã nằm trong mã nguồn client nhưng **chưa có trong bản build nào**; bản build nào mang
+  nó thì bỏ luôn miễn trừ này.
 
 ## 5. Bóng Đá (205)
 
@@ -704,7 +777,7 @@ Các tệp Thần Tài được so từng dòng sau khi chuẩn hoá `../T###/` 
 | `TableCellLSH.ts` | — | Thêm tiếng bấm nút ở `clickButtonDetail` (khác 3 dòng) | không |
 | JN:87 | comment trỏ `docs/cong/go88/VA-CLIENT.md` | trỏ `docs/cong/hitclub/VA-CLIENT.md` | không |
 | Ô sảnh `vgs_204` | CL:444-469, `cayHu: true` | CL:464, `cayHu: false` | không (hình ô sảnh) |
-| Ô sảnh `vgs_218` | kiểu `"Mini"` | kiểu `"Ktek"` (CL:291-294 [ĐỌC]) ⇒ vào cảnh không kiểm socket mini, nên 1300 đầu có thể bị bỏ tới vòng nối lại | có, chỉ về nhịp |
+| Ô sảnh `vgs_218` | kiểu `"Mini"` | bản bắt để `"Ktek"` (CL:291-294 [ĐỌC]) ⇒ vào cảnh không kiểm socket mini, nên 1300 đầu có thể bị bỏ tới vòng nối lại. **Ta gửi `"Mini"`** từ 27/12 (mục 4) | không còn (một kiểu cho cả hai cổng) |
 | `vgmn_224` | CL:908, `new: true` | CL:941, `new: false`, thêm `posY` | không |
 | `REFRESH_MONEY` 310 | `As.{vip,gold,chip,safe}` | `As.{vip,gold,safe}` (BS:300-311) [AGENT] | không (đời B dùng 317) |
 | cmd 10000 | — | Phát thêm `GetJackpotData` (`T643/WSMiniGamesHandle.ts:151`) [AGENT] | không |

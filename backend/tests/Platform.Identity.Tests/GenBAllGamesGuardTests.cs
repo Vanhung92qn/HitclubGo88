@@ -25,6 +25,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [199] = LedgerReferenceKind.SlotSpin,
         [2202] = LedgerReferenceKind.SlotSpin,
         [2204] = LedgerReferenceKind.SlotSpin,
+        [606] = LedgerReferenceKind.SlotSpin,
         [206] = LedgerReferenceKind.TrenDuoiSession,
         [2305] = LedgerReferenceKind.LiveRound,
         [2306] = LedgerReferenceKind.LiveRound,

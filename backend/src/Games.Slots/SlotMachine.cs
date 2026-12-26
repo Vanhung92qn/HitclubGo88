@@ -144,6 +144,7 @@ public static class SlotMachines
         new MiniPoker.MiniPokerMachine(),
         new KimCuong.AnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
         new ThanTai.WildPops.ThanTaiWildPopsMachine(ThanTaiWildPopsGid),
+        new TayDuKy.TayDuKyMachine(TayDuKyGid),
     ];
 
     /// <summary>
@@ -157,6 +158,13 @@ public static class SlotMachines
     /// §5). No wire serves it yet: the generation-B big slots are the dialect's to wire; the Sunwin wire serves no such game.
     /// </summary>
     public const short ThanTaiWildPopsGid = 2204;
+
+    /// <summary>
+    /// Tây Du Ký as the Hitclub and Go88 clients play it (docs/cong/go88/HOP-DONG-SLOT-LON.md §4): the canonical id the lead registered
+    /// (docs/cong/README.md §5). Their clients send 218, which their wire maps to this id. It is not Sunwin's Avenger, whose gid is
+    /// also 218 and whose free spins, Free pays and line order differ (Games.Slots/Avenger): its own version, its own id.
+    /// </summary>
+    public const short TayDuKyGid = 606;
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>
     public static ISlotMachine? Of(long gameId) => All.FirstOrDefault(machine => machine.GameId == gameId);

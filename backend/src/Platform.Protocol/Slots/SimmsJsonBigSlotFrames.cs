@@ -28,14 +28,23 @@ public sealed record SimmsJsonBigSlotSpin(
     bool FreeSpinsWon,
     BigSlotBonusShown? Bonus,
     long? Gamble,
-    long? SpinId);
+    long? SpinId)
+{
+    /// <summary>
+    /// <c>b</c>, the line stake the spin was made at: told back for a client that keeps its own count of free spins per stake and picks the
+    /// row by it (Tay Du Ky's AVGController.ts:407, which compares it to 100 and 1000 and takes the third row otherwise). Null for a client
+    /// that reads no <c>b</c> in a spin (Than Tai's), whose frame then carries none.
+    /// </summary>
+    public long? Stake { get; init; }
+}
 
 /// <summary>
 /// The big slots' frames on the generation-B wire (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.3, §3.7), each spelled exactly as the client
 /// reads it, no naming policy: <c>mX</c>, <c>iJ</c>, <c>hFS</c>, <c>hMG</c>, <c>MG</c>, <c>lss</c>, <c>fss</c> are case-exact. Only what
 /// the client reads: it draws its lines from its own table and reads no <c>ls</c>, <c>Js</c> or <c>taxes</c> in 1300. 🔴 A spin's own
 /// frame never carries the key <c>mgs</c>: the client reads its presence, whatever its value, as a refusal (ThanTaiController.ts:416).
-/// Its 1304 is the mini slots' (<see cref="SlotFrames.Jackpots"/>); its refusals and X2's pick are <see cref="BigSlotFrames"/>.
+/// Its 1304 is the mini slots' (<see cref="SlotFrames.Jackpots"/>); its refusals and X2's pick are <see cref="BigSlotFrames"/>. What one
+/// client reads and another does not - <c>Js</c> in 1300, <c>b</c> in a spin - is told only where it is asked for.
 /// </summary>
 public static class SimmsJsonBigSlotFrames
 {
@@ -63,7 +72,7 @@ public static class SimmsJsonBigSlotFrames
     /// a stake, every stake in order, for the client names the stake by the row's place (<c>betTexts[i]</c>, ThanTaiController.ts:391-398):
     /// a stake with none left says <c>fs: 0</c>.
     /// </summary>
-    public static JsonArray Subscribed(short gameId, IReadOnlyList<BigSlotFreeSpinsShown> freeSpins, long? gambling)
+    public static JsonArray Subscribed(short gameId, IReadOnlyList<BigSlotFreeSpinsShown> freeSpins, long? gambling, IReadOnlyList<SlotJackpotShown>? jackpots)
     {
         ArgumentNullException.ThrowIfNull(freeSpins);
         var lss = new JsonArray();
@@ -78,13 +87,20 @@ public static class SimmsJsonBigSlotFrames
             fss.Add(new JsonObject { ["b"] = Int(free.Stake), ["fs"] = Int(free.Left), ["ls"] = Ints(free.Lines) });
         }
 
-        return Extension(new JsonObject
+        var body = new JsonObject
         {
             ["cmd"] = Int(SlotWire.Subscribe),
             ["gid"] = Int(gameId),
             ["lss"] = lss,
             ["fss"] = fss,
-        });
+        };
+        if (jackpots is not null)
+        {
+            // A client that draws its jackpots from 1300 as well as 1304, and reads three rows unchecked (Tay Du Ky).
+            body["Js"] = SlotFrames.JackpotRows(jackpots);
+        }
+
+        return Extension(body);
     }
 
     /// <summary>
@@ -114,6 +130,11 @@ public static class SimmsJsonBigSlotFrames
             ["hFS"] = JsonValue.Create(spin.FreeSpinsWon),
             ["hMG"] = JsonValue.Create(spin.Bonus is not null),
         };
+        if (spin.Stake is { } stake)
+        {
+            body["b"] = Int(stake);
+        }
+
         if (spin.Bonus is { } bonus)
         {
             var stg = new JsonArray();
