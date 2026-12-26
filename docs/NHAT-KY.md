@@ -24,7 +24,10 @@ Mục mới nhất ở trên cùng.
 - **Thứ tự phát hành**: server chỉ đổi Keno sang `status` `"4"` SAU khi client gói Y lên; đổi trước thì client cũ giữ chữ của ô vẽ lần trước, vé hoàn có thể hiện "THẮNG".
 - **Kiểm**: cùng kịch bản trên bản đang phát hành (ra đúng các lỗi cũ) và trên Preview đã vá, hai cổng cùng số. Vé hoàn là dòng giả đẩy vào màn thật; chưa có kỳ huỷ thật nào.
 - **Cạm bẫy**: một bài đối chứng ra 0 hàng mà vẫn exit 0; phải chạy lại mới tính, vì "không thấy gì" không phải là đối chứng.
-- **Còn mở, chờ chủ**: các nút tự xoá lịch sử vẫn hiện dù server chưa có chức năng; nút "Kết quả" của vé hoàn 2303 bấm không có gì; Hitclub ghi ": 1" thay cho "Trang: 1" ở lịch sử cược.
+- **Còn mở, chờ chủ**: các nút tự xoá lịch sử vẫn hiện dù server chưa có chức năng.
+- **27/12, lead duyệt thêm**: bấm "Kết quả" của vé hoàn 2303 thì báo "Phiên này đã huỷ, không có kết quả" (hai cổng); lịch sử cược của Hitclub ghi "Trang: 1" thay cho ": 1". Gốc của lỗi
+  thứ hai: Hitclub không có bảng chữ chung mà Go88 có, nên mọi chữ tra bảng đó ra rỗng. Quét ra thêm bảng xếp
+  hạng của Bát Môn 601 (trống khi ngày chưa ai thắng, cả hai cổng), chưa vá.
 
 ## 2026-12-26 — Gói Y: chín vá client đã commit ở hai cổng, chưa build (chat 04)
 
