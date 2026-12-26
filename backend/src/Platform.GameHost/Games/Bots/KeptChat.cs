@@ -76,7 +76,10 @@ internal sealed class KeptChat<T>
     }
 
     /// <summary>The room's last <paramref name="count"/> lines, oldest first; none for a count of 0 or less.</summary>
-    public IReadOnlyList<T> Last(int count)
+    public IReadOnlyList<T> Last(int count) => [.. LastSaid(count).Select(said => said.Line)];
+
+    /// <summary><see cref="Last"/>, each line with the moment it was said.</summary>
+    public IReadOnlyList<(DateTimeOffset At, T Line)> LastSaid(int count)
     {
         if (count <= 0)
         {
@@ -86,7 +89,7 @@ internal sealed class KeptChat<T>
         lock (_gate)
         {
             var from = Math.Max(0, _lines.Count - count);
-            return [.. _lines.Skip(from).Select(kept => kept.Line)];
+            return [.. _lines.Skip(from).Select(kept => (kept.At, kept.Line))];
         }
     }
 

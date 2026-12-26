@@ -34,7 +34,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 50.000.000 · 100 phần vạn · không trần (V577, quyết định chủ 2026-12-14; trước đó V576 mang đề xuất của làn: 1.000.000.000 · 100 phần vạn · trần 50.000.000.000) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin; **Bật** ở cả hai cổng từ 2026-12-17 (chủ duyệt; §13.8; số quỹ chủ đã chốt 2026-12-14). Dây Sunwin không hiện hũ |
-| Xóc Đĩa 2009 (cổng đời B), chỉ phòng Phụng (room 9): "Hũ Phụng" | 50.000.000 · 50 phần vạn · không trần (V803) | bản 2; tự nổ theo bát hũ + admin nổ (§13.9). Khoá `Jackpot:Games:2009:Enabled` **Bật** ở `&portal-env` (lead 18/12); gói 3 làn Xóc Đĩa 2009, nhánh `game/xocdia2009-jackpot`, chờ lead gộp |
+| Xóc Đĩa 2009 (cổng đời B), chỉ phòng Phụng (room 9): "Hũ Phụng" | 50.000.000 · 50 phần vạn · không trần (V803) | bản 2; chỉ nổ khi admin đặt (chủ 26/12; trước đó còn tự nổ theo bát hũ, §13.9). Khoá `Jackpot:Games:2009:Enabled` **Bật** ở `&portal-env` (lead 18/12) |
 | Tài Xỉu trên Sunwin, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề, Xóc Đĩa 2009 ngoài Phụng | — | không hũ |
 
 Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
@@ -378,10 +378,12 @@ cược cửa Tài chẵn ⇒ nổ Tài. Production có 43 lần nổ như vậy
 
 ### 13.9 Xóc Đĩa 2009 (cổng đời B, phòng Phụng): "Hũ Phụng"
 
-Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009). Luật, dây, DB, bảng chọn p: `cong/go88/HOP-DONG-XOC-DIA.md` §19. Tóm tắt:
+Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009); chủ bỏ phần tự nổ 26/12: **chỉ nổ khi admin đặt lệnh**. Luật, dây, DB:
+`cong/go88/HOP-DONG-XOC-DIA.md` §19. Tóm tắt:
 - Bát hũ 4 ô (mini slot của client), mỗi ô một hình 0…4 (số xu trắng), ngoài MD5. Rút lúc khoá ván (1 → 2), cùng giao dịch, sau set cầu /
-  auto thua, RNG mật mã; mỗi ô = hình của bát với p = 2.628 / 40.000 = 0,0657 (hằng của luật). ≥ 3 ô cùng hình ⇒ nổ trên cửa của hình:
-  4 Đỏ, 3 Đỏ, Sấp Đôi, 3 Trắng, 4 Trắng — không bao giờ Chẵn, Lẻ. Lần nổ theo luật mang `origin` 2 như Tài Xỉu 100 (V803 nới V774).
+  auto thua, RNG mật mã. Ván admin cho nổ: ≥ 3 ô bằng hình của bát, nổ trên cửa của hình: 4 Đỏ, 3 Đỏ, Sấp Đôi, 3 Trắng, 4 Trắng — không bao
+  giờ Chẵn, Lẻ. Mọi ván khác: < 3 ô bằng hình, không nổ. Lần tự nổ cũ (`origin` 2, trước 26/12) còn trong DB nên ràng buộc V803 và hai phép
+  đối soát dưới giữ nguyên.
 - Lệnh admin ghi ở cửa 7 "cửa bát", đổi thành cửa của bát trong câu `UPDATE` 1 → 2 quyết lệnh (§4 thứ tự; rule 18). Có người trên cửa
   ⇒ ô rút để nổ; không ai ⇒ lệnh huỷ, ô rút để không nổ.
 - Quỹ: mầm 50.000.000, góp 50 phần vạn của cược ví + cược khách ảo, không trần. Chia theo cược ở cửa nổ (§5): khách ngồi ghế theo
@@ -389,8 +391,7 @@ Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009). Luật, dây, DB, bảng 
 - Không lộ: ô, cửa nổ chỉ trong `907`; đồng hồ đổi bằng `917` sau `907`; danh sách hũ REST và route lịch sử không có 2009
   (`PublicJackpots.ToldAtTheTableAlone`).
 - Đối soát (§9): `XocDiaPopSharedEveryWalletOnItsGate`, `XocDiaSlotShowsItsPop`; `TaiXiuRulePopMatchesItsRound` bỏ qua 2009.
-- EV lab của người cược (ví nhỏ so với khách): 4 Đỏ / 4 Trắng 0,9933 · 3 Đỏ / 3 Trắng 1,0032 · Sấp Đôi 1,0097 · Chẵn / Lẻ 0,99 —
-  lead chấp nhận.
+- EV của người cược: 0,99 ở mọi cửa, trừ ván admin cho nổ. Hết tự nổ thì quỹ tăng 5–6 tỷ mỗi ngày (đo 26/12) tới lần admin đặt.
 
 ## 14. Lịch sử quyết định
 

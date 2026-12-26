@@ -7,47 +7,51 @@ using Platform.Protocol.XocDia.SevenGates;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// A joiner of a 2009 table is told the table's last lines (docs/THIET-KE-QUAN-LY-BOT.md §7.2): the client keeps no chat and asks for
-/// none — a line is a bubble over its writer's seat — so the lines come right after the table's snapshot as the chat lines (102) they
-/// were, as many as the bot settings give, each once.
+/// A 2009 table's 202 lists the table's last lines (<c>cH</c>): the client empties its chat box at every 202 and fills it with them
+/// (GameController.ts:352-359), so a player who leaves the room and comes back — or whose socket is new — finds the chat it left.
 /// </summary>
 public sealed partial class XocDiaSevenGatesGatewayTests
 {
     [Fact]
-    public async Task A_joiner_is_told_the_tables_last_lines_after_its_snapshot_each_once()
+    public async Task Every_202_lists_the_tables_last_lines_in_order_and_a_line_since_comes_once()
     {
-        var knobs = new TestKnobs(BotKnobsChatTests.Settings(Short.GameId) with { HistoryLines = 2 });
-        await using var host = await HostAsync(open: true, knobs: knobs);
+        await using var host = await HostAsync(open: true);
         var writer = await host.SignUpAsync("xdseven21", "xdsevenshw21");
-        var joiner = await host.SignUpAsync("xdseven22", "xdsevenshw22");
-        await using var a = await host.CardAsync(writer);
         var room = Room(1);
-        await a.JoinAsync(room);
-        await a.NextAsync(XocDiaSevenGatesWire.StartGame, within: TimeSpan.FromSeconds(20));
-        foreach (var line in new[] { "một", "hai", "ba" })
+        var before = DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeMilliseconds();
+        await using (var a = await host.CardAsync(writer))
         {
-            // Within the chat's budget: two lines at once, then one every 3 s (XocDiaSevenGatesGame.Chat).
-            if (line == "ba")
+            Assert.Null((await a.JoinAsync(room))["cH"]);
+            await a.NextAsync(XocDiaSevenGatesWire.StartGame, within: TimeSpan.FromSeconds(20));
+            foreach (var line in new[] { "một", "hai", "ba" })
             {
-                await Task.Delay(XocDiaSevenGatesGame.Chat.Interval + TimeSpan.FromMilliseconds(200), Ct);
+                // Within the chat's budget: two lines at once, then one every 3 s (XocDiaSevenGatesGame.Chat).
+                if (line == "ba")
+                {
+                    await Task.Delay(XocDiaSevenGatesGame.Chat.Interval + TimeSpan.FromMilliseconds(200), Ct);
+                }
+
+                await a.SendAsync(ClientFrames.Room(room, TableWire.Chat, new JsonObject { ["mgs"] = line }));
+                Assert.Equal(line, (string)(await a.NextAsync(TableWire.Chat))["mgs"]!);
             }
-
-            await a.SendAsync(ClientFrames.Room(room, TableWire.Chat, new JsonObject { ["mgs"] = line }));
-            Assert.Equal(line, (string)(await a.NextAsync(TableWire.Chat))["mgs"]!);
         }
 
-        await using var b = await host.CardAsync(joiner);
-        await b.JoinAsync(room);
-        foreach (var line in new[] { "hai", "ba" })
+        // The writer again, on a new socket, and somebody new: the same three lines, oldest first, none of them told as a line.
+        foreach (var player in new[] { writer, await host.SignUpAsync("xdseven22", "xdsevenshw22") })
         {
-            var told = await b.NextAsync(TableWire.Chat);
-            Assert.Equal((Uid(writer), line), ((string)told["uid"]!, (string)told["mgs"]!));
+            await using var b = await host.CardAsync(player);
+            var kept = (await b.JoinAsync(room))["cH"]!.AsArray();
+            Assert.Equal(["một", "hai", "ba"], kept.Select(line => (string)line!["mgs"]!));
+            Assert.All(kept, line => Assert.Equal((Uid(writer), "xdsevenshw21"), ((string)line!["uid"]!, (string)line["fu"]!)));
+            Assert.Equal(kept.Select(line => (long)line!["tst"]!).Order(), kept.Select(line => (long)line!["tst"]!));
+            Assert.All(kept, line => Assert.True((long)line!["tst"]! > before));
+            if (player != writer)
+            {
+                await b.SendAsync(ClientFrames.Room(room, TableWire.Chat, new JsonObject { ["mgs"] = "bốn" }));
+                var next = await b.NextAsync(TableWire.Chat);
+                Assert.Equal((Uid(player), "bốn"), ((string)next["uid"]!, (string)next["mgs"]!));
+                Assert.Equal(["bốn"], b.Of(TableWire.Chat).Select(told => (string)told["mgs"]!));
+            }
         }
-
-        // Each once: the next line the joiner is told is the next one written — its own, within its own chat budget.
-        await b.SendAsync(ClientFrames.Room(room, TableWire.Chat, new JsonObject { ["mgs"] = "bốn" }));
-        var next = await b.NextAsync(TableWire.Chat);
-        Assert.Equal((Uid(joiner), "bốn"), ((string)next["uid"]!, (string)next["mgs"]!));
-        Assert.Equal(["hai", "ba", "bốn"], b.Of(TableWire.Chat).Select(told => (string)told["mgs"]!));
     }
 }

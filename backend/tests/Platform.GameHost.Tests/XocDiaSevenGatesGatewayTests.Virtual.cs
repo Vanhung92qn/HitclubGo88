@@ -177,7 +177,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests
 
     /// <summary>
     /// The seated guests of a house room talk (the bot settings' chat, here the host's own without them): a guest's line comes under its uid
-    /// in the client's words or emotions — and nothing of it is written.
+    /// in words of its own, never the client's sample lines — and nothing of it is written.
     /// </summary>
     [Fact]
     public async Task The_virtual_tables_guests_talk_in_a_house_room_and_nothing_of_it_is_written()
@@ -191,11 +191,16 @@ public sealed partial class XocDiaSevenGatesGatewayTests
 
         var line = await client.NextAsync(TableWire.Chat, body => guestUids.Contains((string)body["uid"]!), within: TimeSpan.FromSeconds(30));
 
-        string[] calls = ["Chẵn đi ae", "Chẵn", "Lẻ đi ae", "Lẻ", "4 đỏ!", "Đỏ hết đi", "4 trắng!", "Trắng hết đi", "3 đỏ 1 trắng", "3 trắng 1 đỏ", "Sấp đôi!", "2 đỏ 2 trắng"];
-        var words = XocDiaSevenGatesChatComposer.IdleLines.Concat(XocDiaSevenGatesChatComposer.WonLines).Concat(XocDiaSevenGatesChatComposer.LostLines).Concat(calls)
-            .Append(XocDiaSevenGatesChatComposer.LostOnOdd)
-            .Concat(Enumerable.Range(1, XocDiaSevenGatesChatComposer.EmotionCount).Select(n => $":{n}"));
-        Assert.Contains((string)line["mgs"]!, words);
+        Assert.InRange(((string)line["mgs"]!).Length, 1, XocDiaSevenGatesChatComposer.MostLength);
+        Assert.False(XocDiaSevenGatesChatComposer.IsClientLine((string)line["mgs"]!));
+        Assert.NotEmpty((string)line["dn"]!);
+
+        // Somebody who comes after it: the line is in the chat box its 202 fills, under the guest's name.
+        var later = await host.SignUpAsync("xdseven33", "xdsevenshw33");
+        await using var joiner = await host.CardAsync(later);
+        var shown = await joiner.JoinAsync(Room(XocDiaSevenGatesWire.RoomOf(XocDiaSevenGatesHouse.Phoenix)));
+        var kept = shown["cH"]!.AsArray().Single(said => (string)said!["mgs"]! == (string)line["mgs"]! && (string)said["uid"]! == (string)line["uid"]!)!;
+        Assert.Equal((string)line["dn"]!, (string)kept["fu"]!);
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.xocdia_chat"));
         Assert.Empty(host.Guard.AskedForGuests);
     }

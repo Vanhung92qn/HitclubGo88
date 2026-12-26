@@ -3,13 +3,10 @@ namespace Games.XocDia.SevenGates;
 /// <summary>How a round's slot cells are drawn (<see cref="XocDiaSevenGatesSlot.Draw"/>): what the round's jackpot needs them to say.</summary>
 public enum SlotDraw
 {
-    /// <summary>Every cell on its own: the round pops by its own result when three or four show the bowl's figure.</summary>
-    Free = 0,
-
     /// <summary>An operator's ask pops the round, someone standing on its gate: three or four cells show the bowl's figure.</summary>
     Popping = 1,
 
-    /// <summary>Nobody stands on the pop's gate: fewer than three cells show the bowl's figure — never a pattern that pays nobody.</summary>
+    /// <summary>No ask, or nobody on the pop's gate: fewer than three cells show the bowl's figure — the jackpot never pops on its own.</summary>
     NotPopping = 2,
 }
 
@@ -18,10 +15,10 @@ public enum SlotDraw
 /// of the bowl — its white coins, 0 to 4, the five frames each column of the client's slot shows (XocDiaSlotCot.ts:43,
 /// <c>listItemSpriteFrame[this.result]</c>). The client's rule (PopupBauCuaLSHu.ts:52): three cells alike and alike the bowl's result
 /// pop the jackpot, on the bowl's own gate (<see cref="GateOf"/>). The cells are drawn at the round's close, after the bowl is
-/// final, outside its MD5 commitment. Each cell shows the bowl's figure with chance <see cref="MatchWeight"/> / <see cref="Weights"/>
-/// (0.0657), otherwise one of the four other figures, each <see cref="OtherWeight"/> / <see cref="Weights"/>: a round pops on its
-/// own about once in 927 (the lead chose about three pops a day). Pure: the random source is handed in — the cryptographic one in
-/// production (CLAUDE.md rule 15).
+/// final, outside its MD5 commitment: popping only for an operator's ask (the owner, 2026-12-26: the jackpot never pops on its own).
+/// Each cell shows the bowl's figure with chance <see cref="MatchWeight"/> / <see cref="Weights"/> (0.0657), otherwise one of the four
+/// other figures, each <see cref="OtherWeight"/> / <see cref="Weights"/>. Pure: the random source is handed in — the cryptographic one
+/// in production (CLAUDE.md rule 15).
 /// </summary>
 public static class XocDiaSevenGatesSlot
 {
@@ -80,21 +77,19 @@ public static class XocDiaSevenGatesSlot
         _ = GateOf(figure);
         switch (draw)
         {
-            case SlotDraw.Free:
-                return DrawFree(figure, random);
             case SlotDraw.Popping:
                 return DrawPopping(figure, random);
             case SlotDraw.NotPopping:
                 for (var tries = 0; tries < MostDraws; tries++)
                 {
-                    var cells = DrawFree(figure, random);
+                    var cells = DrawEach(figure, random);
                     if (!Pops(cells, figure))
                     {
                         return cells;
                     }
                 }
 
-                // Never in practice (one in 927 to the power 32): refused, never laid as a pattern that pays nobody (rule 16).
+                // Never in practice (one in 927 to the power 32): refused, never laid as a pop nobody asked for (rule 16).
                 throw new InvalidOperationException($"No slot below {PopsAt} alike after {MostDraws} draws.");
             default:
                 throw new ArgumentOutOfRangeException(nameof(draw), draw, "Not a way to draw the slot.");
@@ -104,7 +99,8 @@ public static class XocDiaSevenGatesSlot
     // One figure other than `figure`, each of the four alike: `index` 0 to 3.
     private static int Other(int figure, int index) => index < figure ? index : index + 1;
 
-    private static int[] DrawFree(int figure, IRandomSource random)
+    // Every cell on its own.
+    private static int[] DrawEach(int figure, IRandomSource random)
     {
         var cells = new int[Cells];
         for (var k = 0; k < Cells; k++)
@@ -116,7 +112,7 @@ public static class XocDiaSevenGatesSlot
         return cells;
     }
 
-    // Three or four alike, as the free draw has them given that it pops: four with chance p / (p + 4 (1 − p)); otherwise one cell,
+    // Three or four alike, as cells drawn each on its own have them given that they pop: four with chance p / (p + 4 (1 − p)); otherwise one cell,
     // any of the four alike, shows one of the four other figures alike.
     private static int[] DrawPopping(int figure, IRandomSource random)
     {

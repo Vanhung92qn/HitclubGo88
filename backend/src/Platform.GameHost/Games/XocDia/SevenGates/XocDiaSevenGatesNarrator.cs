@@ -10,6 +10,7 @@ using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Infrastructure.Games.XocDia.SevenGates;
 using Platform.Infrastructure.Hosting;
+using Platform.Protocol.Tables;
 using Platform.Protocol.XocDia.SevenGates;
 
 namespace Platform.GameHost.Games.XocDia.SevenGates;
@@ -35,7 +36,7 @@ namespace Platform.GameHost.Games.XocDia.SevenGates;
 ///   cells in the 907 and, while the bowl is open, in a 202 (<c>jSRs</c>); a pop's gate and its shares in the 907, the guests' shares
 ///   added to their money; what the round's virtual table stakes offered to the driver's close (<see cref="XocDiaSevenGatesJackpot.Offer"/>).</item>
 /// <item>the chat: 102 for each line written at the table, as <see cref="XocDiaLiveChat"/> lets it be told — as a line
-///   (<see cref="XocDiaWatcher.OfferLine"/>): no snapshot shows chat.</item>
+///   (<see cref="XocDiaWatcher.OfferLine"/>) — and the room's last lines in every 202 (<c>cH</c>, <see cref="XocDiaRoomChat"/>).</item>
 /// <item>the virtual table (<see cref="XocDiaSevenGatesVirtualTable"/>, OFF for this version — XocDiaSevenGatesHosting): its guests listed and seated with
 ///   the players, their clicks and the crowd's money told in the 901s and merged into the gates' totals, their payouts in the
 ///   907, what the seated ones say (<see cref="XocDiaSevenGatesBotChatter"/>) — told, never written: no guest id reaches a store, a
@@ -202,10 +203,6 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         lock (_gate)
         {
             RememberLocked(session.PlayerId, session.DisplayName);
-
-            // The table's last lines after its first snapshot — those kept up to now: a line told from now on reaches it as any line.
-            watcher.Recall([.. state.Chat.Last(_knobs.Now(_options.GameId)?.HistoryLines ?? 0)
-                .Select(line => new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text, NameOfLocked(line.PlayerId))))]);
             state.Watchers.Add(watcher);
             state.PeopleChanged = true;
         }
@@ -338,7 +335,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// The round's result is in the soi cầu once its 907 was told, never before: the client opens the bowl on the 907 — and the bowl
     /// shows open (<c>rsB</c>) only while the round of that 907 is the table's newest and settled (docs/cong/go88/HOP-DONG-XOC-DIA.md §12).
     /// At the Phoenix room while "Hũ Phụng" runs: the meter as last told — read now, the first time, before the table knew it — and, with the
-    /// bowl open, the slot's cells of that round.
+    /// bowl open, the slot's cells of that round. And the room's last lines (<c>cH</c>), at every snapshot: the client empties its chat box by it.
     /// </summary>
     public async Task<XocDiaSnapshot> SnapshotAsync(XocDiaSevenGatesWatcher watcher, CancellationToken cancellationToken)
     {
@@ -356,6 +353,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         IReadOnlyList<int>? openedCells;
         long? jackpot;
         Dictionary<long, long> guestMoney;
+        IReadOnlyList<TableChatLine> chat;
+        long said;
         bool closing;
         var jackpotShown = _jackpot.ShownAt(watcher.Table);
         lock (_gate)
@@ -373,6 +372,9 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             openedCells = opened is not null && jackpotShown ? table.Opened?.Cells : null;
             jackpot = jackpotShown ? table.Jackpot : null;
             guestMoney = new Dictionary<long, long>(table.GuestMoney);
+            // The lines kept up to now, and the newest one's number: those told since follow the snapshot.
+            chat = XocDiaRoomChat.History(table.Chat, _knobs.Now(_options.GameId)?.HistoryLines ?? BotChatTails.Keep);
+            said = table.Said;
             // The table is closing for its current round: re-offer the closing as a line below, so a socket that
             // overflowed and dropped the Tell-line still leaves after its snapshot (server-39's review).
             closing = round is { } closingRound && table.ClosingToldFor == closingRound.Id;
@@ -436,7 +438,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             table.Options.Md5Shown ? round?.Draw.Md5 : null,
             table.Options.Md5Shown && openBowl is not null ? round!.Draw.Reveal : null,
             jackpot,
-            openBowl is not null ? openedCells : null);
+            openBowl is not null ? openedCells : null,
+            chat);
         if (closing)
         {
             // Offered while the snapshot is read: it survives TakeAsync's RemoveAll (lines are kept) and is taken right
@@ -444,7 +447,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             watcher.OfferLine(new XocDiaTold(XocDiaSevenGatesFrames.TableClosed()));
         }
 
-        return new XocDiaSnapshot(new XocDiaTold(XocDiaSevenGatesFrames.JoinTableInfo(info)), version);
+        return new XocDiaSnapshot(new XocDiaTold(XocDiaSevenGatesFrames.JoinTableInfo(info)), version, said);
     }
 
     /// <summary>What a player holds on each gate, as the frames list it: by gate, only what is held.</summary>
@@ -636,7 +639,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         var turn = _liveChat.Take(read);
         foreach (var line in turn.Live)
         {
-            TellChat(_tables[line.Room], new XocDiaRoomLine(line.PlayerId, line.Body), XocDiaRoomChat.OriginOf(line.Id));
+            TellChat(_tables[line.Room], line.PlayerId, line.Body, XocDiaRoomChat.OriginOf(line.Id));
         }
 
         foreach (var line in turn.Held)
@@ -1050,7 +1053,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             watched = table.Watchers.Count > 0;
         }
 
-        foreach (var line in _chatter.Tick(table.Index, roundId, listed, watched, plays))
+        foreach (var line in _chatter.Tick(table.Index, roundId, listed, watched, plays, table.History))
         {
             // A guest is named by the virtual table, never read from the players.
             if (_virtual.Guests(table.Index).FirstOrDefault(guest => guest.Guest.PlayerId == line.GuestId) is { } guest)
@@ -1061,7 +1064,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
                 }
             }
 
-            TellChat(table, new XocDiaRoomLine(line.GuestId, line.Text), origin: null);
+            TellChat(table, line.GuestId, line.Text, origin: null);
         }
     }
 
@@ -1079,11 +1082,9 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     {
         lock (_gate)
         {
-            return NameOfLocked(playerId);
+            return _known.GetValueOrDefault(playerId, "");
         }
     }
-
-    private string NameOfLocked(long playerId) => _known.GetValueOrDefault(playerId, "");
 
     private void RememberLocked(long playerId, string name)
     {
@@ -1272,16 +1273,19 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     }
 
     /// <summary>
-    /// Tells the table a chat line — what no snapshot shows: kept for a joiner (under <paramref name="origin"/>, or a new one of this
-    /// host's) and offered to every socket of the table as a line, the table's version untouched. Kept and offered under one lock: a
-    /// joiner is given each line once, after its snapshot or as a line.
+    /// Tells the table a chat line: kept for its snapshots' <c>cH</c> (under <paramref name="origin"/>, or a new one of this host's) with
+    /// the name it is told under, numbered, and offered to every socket of the table as a line, the table's version untouched. Kept and
+    /// numbered under one lock: a socket is given each line once, in a snapshot or as a line.
     /// </summary>
-    private void TellChat(Table table, XocDiaRoomLine line, string? origin)
+    private void TellChat(Table table, long writerId, string text, string? origin)
     {
-        var told = new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text, NameOf(line.PlayerId)));
+        var line = new XocDiaRoomLine(writerId, NameOf(writerId), text);
+        var told = new XocDiaTold(XocDiaSevenGatesFrames.Chat(line.PlayerId, line.Text, line.DisplayName));
         XocDiaSevenGatesWatcher[] watchers;
+        long said;
         lock (_gate)
         {
+            said = ++table.Said;
             if (origin is null)
             {
                 table.Chat.Say(line);
@@ -1296,7 +1300,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         foreach (var watcher in watchers)
         {
-            watcher.OfferLine(told);
+            watcher.OfferLine(told, said);
         }
     }
 
@@ -1364,6 +1368,9 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         /// <summary>The table's last lines, kept for a joiner and across a deploy.</summary>
         public KeptChat<XocDiaRoomLine> Chat { get; } = chat;
+
+        /// <summary>The lines told at the table since this host began: the newest one's number.</summary>
+        public long Said { get; set; }
 
         public XocDiaSevenGatesTableOptions Options { get; } = options;
 

@@ -431,11 +431,11 @@ public sealed class XocDiaRoundStore(
     /// then auto-thua —; on that bowl, its figure (the white coins) and the figure's gate; everyone on that gate — the names the virtual
     /// table showed there (<paramref name="jackpot"/>) and every account's bets there, read after the lock —; the round's ask, if any;
     /// then the four cells (<see cref="XocDiaSevenGatesSlot.Draw"/>, from the store's random source): three or four alike the bowl when
-    /// the ask makes the round pop and someone stands on the gate, fewer than three when nobody does, free otherwise. The cells are laid
-    /// with the close; the jackpot core then adds the round to the pool and decides the ask on the bowl's gate — popped there, it takes
-    /// that gate in the same UPDATE —, or the cells pop it by the game's rule (origin 2); shared to everyone on the gate by stake. A pop
-    /// that is not the cells' — or cells that pop without one — is refused here and at COMMIT (V803). The real players' shares are
-    /// paid at the settlement (<see cref="JackpotStore.PayWalletSharesAsync"/>).
+    /// an operator asked for the pop and someone stands on the gate, fewer than three in every other round — the jackpot never pops on its
+    /// own (the owner, 2026-12-26). The cells are laid with the close; the jackpot core then adds the round to the pool and decides the ask
+    /// on the bowl's gate — popped there, it takes that gate in the same UPDATE, shared to everyone on the gate by stake —. A pop that is
+    /// not the cells' — or cells that pop without one — is refused here and at COMMIT (V803). The real players' shares are paid at the
+    /// settlement (<see cref="JackpotStore.PayWalletSharesAsync"/>).
     /// </summary>
     public async Task<XocDiaSevenGatesClose> CloseWithJackpotAsync(XocDiaLease lease, long roundId, JackpotClose jackpot, CancellationToken cancellationToken)
     {
@@ -470,10 +470,8 @@ public sealed class XocDiaRoundStore(
                     wallets = await ReadWalletsByGateAsync(connection, transaction, roundId, token).ConfigureAwait(false);
                     var standing = (jackpot.NamesByGate.GetValueOrDefault(gate) ?? []).Concat(wallets.GetValueOrDefault(gate) ?? []);
                     var ask = await JackpotStore.ReadAskedWithinAsync(connection, transaction, GameId, roundId, token).ConfigureAwait(false);
-                    var draw = !standing.Any(stake => stake.Amount > 0) ? SlotDraw.NotPopping
-                        : ask is not null ? SlotDraw.Popping
-                        : SlotDraw.Free;
-                    cells = XocDiaSevenGatesSlot.Draw(figure, draw, _slotRandom);
+                    var pops = ask is not null && standing.Any(stake => stake.Amount > 0);
+                    cells = XocDiaSevenGatesSlot.Draw(figure, pops ? SlotDraw.Popping : SlotDraw.NotPopping, _slotRandom);
                     return cells;
                 })
             .ConfigureAwait(false);
@@ -482,7 +480,7 @@ public sealed class XocDiaRoundStore(
             return XocDiaSevenGatesClose.NotClosed;
         }
 
-        var pops = XocDiaSevenGatesSlot.Pops(cells, figure);
+        var popping = XocDiaSevenGatesSlot.Pops(cells, figure);
         var decided = await JackpotStore.CloseRoundWithinAsync(
                 connection,
                 transaction,
@@ -494,14 +492,14 @@ public sealed class XocDiaRoundStore(
                 forced: false,
                 jackpot,
                 _ => cells,
-                pops ? new JackpotByRule(gate, cells) : null,
+                byRule: null,
                 askGate: gate,
                 cancellationToken)
             .ConfigureAwait(false);
-        if ((decided is { Status: JackpotPopStatus.Popped }) != pops)
+        if ((decided is { Status: JackpotPopStatus.Popped }) != popping)
         {
             throw new InvalidOperationException(
-                $"Xóc Đĩa round {roundId}: its cells {string.Join(",", cells)} on a bowl of {figure} {(pops ? "pop" : "do not pop")}, and the jackpot {(pops ? "did not pop" : "popped")}.");
+                $"Xóc Đĩa round {roundId}: its cells {string.Join(",", cells)} on a bowl of {figure} {(popping ? "pop" : "do not pop")}, and the jackpot {(popping ? "did not pop" : "popped")}.");
         }
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);

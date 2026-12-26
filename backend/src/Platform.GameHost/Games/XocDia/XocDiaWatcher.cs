@@ -43,11 +43,11 @@ internal sealed class XocDiaTold(JsonArray frame)
 /// </summary>
 /// <remarks>
 /// Versions are the room's: a snapshot read at version V shows everything told up to V, so what waits up to V is dropped
-/// when it is shown, and what was told after it follows it. A chat line is no part of the room a snapshot shows — the client
-/// keeps no chat — so it waits as a LINE (<see cref="OfferLine"/>), in order with the frames: no snapshot's version cuts it,
-/// a refresh (<see cref="Stale"/>) keeps it, and it follows the snapshot. Only a watch that is behind — too much waiting, its
-/// turn not queued — drops its lines with its frames (2026-10-16: a line told just before a refresh was lost, its writer's
-/// own among them).
+/// when it is shown, and what was told after it follows it. A chat line waits as a LINE (<see cref="OfferLine"/>), in order with the
+/// frames, by its own number: a snapshot lists the room's last lines up to one (<see cref="XocDiaSnapshot.Said"/>) — those waiting up
+/// to it are dropped, shown already, and the later ones follow it. A line without a number is no part of a snapshot: a refresh
+/// (<see cref="Stale"/>) keeps it, and it follows. Only a watch that is behind — too much waiting, its turn not queued — drops its
+/// lines with its frames.
 /// </remarks>
 internal abstract class XocDiaWatcher : IZoneWatch
 {
@@ -59,7 +59,7 @@ internal abstract class XocDiaWatcher : IZoneWatch
 
     private readonly Func<IZoneWatch, bool> _turn;
     private readonly Lock _gate = new();
-    // A line's version is never read: no snapshot shows it.
+    // A line's version is its number among the room's chat lines; 0, no snapshot shows it.
     private readonly List<(long Version, XocDiaTold Told, bool Line)> _waiting = [];
 
     // Under _gate. The zone starts stale: its first turn is the room's snapshot.
@@ -72,9 +72,6 @@ internal abstract class XocDiaWatcher : IZoneWatch
 
     // 1 while a retry of the snapshot waits out its pause.
     private int _retrying;
-
-    // Under _gate: the room's last chat lines, for right after the socket's first snapshot — once (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
-    private XocDiaTold[]? _recalled;
 
     /// <param name="codec">The frame type the socket's zone logged in with.</param>
     /// <param name="turn">Asks the socket for a turn of its work loop for this watch (<see cref="IZoneWatches.Waiting"/>); false when it could not be queued.</param>
@@ -134,11 +131,11 @@ internal abstract class XocDiaWatcher : IZoneWatch
     }
 
     /// <summary>
-    /// The narrator: a chat line for the zone — what no snapshot shows. It waits in order with the frames, is kept through a
-    /// refresh and follows the snapshot; only a zone that is behind (more than <see cref="MaxWaitingFrames"/> waiting, a turn
-    /// that could not be queued) drops it.
+    /// The narrator: a chat line for the zone, the room's line number <paramref name="said"/> — or 0, one no snapshot shows. It waits in
+    /// order with the frames, is kept through a refresh and follows the snapshot unless the snapshot lists it; only a zone that is
+    /// behind (more than <see cref="MaxWaitingFrames"/> waiting, a turn that could not be queued) drops it.
     /// </summary>
-    public void OfferLine(XocDiaTold told)
+    public void OfferLine(XocDiaTold told, long said = 0)
     {
         lock (_gate)
         {
@@ -154,25 +151,11 @@ internal abstract class XocDiaWatcher : IZoneWatch
             }
             else
             {
-                _waiting.Add((0, told, Line: true));
+                _waiting.Add((said, told, Line: true));
             }
         }
 
         Queue();
-    }
-
-    /// <summary>
-    /// The narrator, at the join, before the zone is told anything: the room's last chat <paramref name="lines"/>, sent right after the
-    /// zone's first snapshot — once, before whatever was told since. The client keeps no chat and asks for none: this is how a joiner
-    /// sees what the room was saying.
-    /// </summary>
-    public void Recall(IReadOnlyList<XocDiaTold> lines)
-    {
-        ArgumentNullException.ThrowIfNull(lines);
-        lock (_gate)
-        {
-            _recalled = lines.Count == 0 ? null : [.. lines];
-        }
     }
 
     /// <summary>
@@ -233,16 +216,9 @@ internal abstract class XocDiaWatcher : IZoneWatch
 
             _stale = false;
             _shown = Math.Max(_shown, snapshot.Version);
-            _waiting.RemoveAll(waiting => !waiting.Line && waiting.Version <= _shown);
+            _waiting.RemoveAll(waiting => waiting.Line ? waiting.Version > 0 && waiting.Version <= snapshot.Said : waiting.Version <= _shown);
             var after = TakeWaiting();
             var shown = snapshot.Told.In(Codec);
-            if (_recalled is { } recalled)
-            {
-                // The first snapshot: the room's last lines right after it, before what was told since.
-                _recalled = null;
-                return [.. shown, .. recalled.SelectMany(line => line.In(Codec)), .. after];
-            }
-
             return after.Length == 0 ? shown : [.. shown, .. after];
         }
     }
@@ -396,5 +372,5 @@ internal abstract class XocDiaWatcher : IZoneWatch
     }
 }
 
-/// <summary>A room's snapshot for one watch: the 202 frame, and the room's version it shows everything up to.</summary>
-internal sealed record XocDiaSnapshot(XocDiaTold Told, long Version);
+/// <summary>A room's snapshot for one watch: the 202 frame, the room's version it shows everything up to, and the number of the last chat line it lists.</summary>
+internal sealed record XocDiaSnapshot(XocDiaTold Told, long Version, long Said = 0);

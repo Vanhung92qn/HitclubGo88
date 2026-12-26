@@ -8,8 +8,8 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// The family's watch of one room (<see cref="XocDiaWatcher"/>): frames by the room's version — cut by the snapshot that shows
-/// them — and chat lines, which no snapshot shows (the client keeps no chat). A line waits in order with the frames, is kept
-/// through a refresh and follows the snapshot, whatever the snapshot's version; only a watch that is behind drops it.
+/// them — and chat lines by their own number, cut by the snapshot that lists them (its <c>cH</c>). A line waits in order with the
+/// frames, is kept through a refresh and follows the snapshot, whatever the snapshot's version; only a watch that is behind drops it.
 /// </summary>
 public sealed class XocDiaWatcherTests
 {
@@ -46,6 +46,22 @@ public sealed class XocDiaWatcherTests
         // Told after the snapshot's version: it follows.
         watch.Offer(4, Frame("bet@4"));
         Assert.Equal(["bet@4"], await TakeAsync(watch));
+    }
+
+    [Fact]
+    public async Task A_snapshot_cuts_the_lines_it_lists_and_the_later_ones_follow_it()
+    {
+        var watch = new Watch();
+        // Two lines and a notice said before the first snapshot, which lists the room's chat up to the first.
+        watch.OfferLine(Line("listed"), said: 7);
+        watch.OfferLine(Line("notice"));
+        watch.OfferLine(Line("later"), said: 8);
+        watch.SnapshotSaid = 7;
+        Assert.Equal(["snapshot@0", "line:notice", "line:later"], await TakeAsync(watch));
+
+        // No refresh: a line's number cuts nothing.
+        watch.OfferLine(Line("next"), said: 9);
+        Assert.Equal(["line:next"], await TakeAsync(watch));
     }
 
     [Fact]
@@ -113,6 +129,9 @@ public sealed class XocDiaWatcherTests
 
         public long SnapshotVersion { get; set; }
 
+        /// <summary>The number of the last chat line its snapshot lists.</summary>
+        public long SnapshotSaid { get; set; }
+
         public List<string> Fell { get; } = [];
 
         /// <summary>Whether the socket queues the watch's turns.</summary>
@@ -123,7 +142,7 @@ public sealed class XocDiaWatcherTests
         }
 
         protected override Task<XocDiaSnapshot> SnapshotAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new XocDiaSnapshot(Frame($"snapshot@{SnapshotVersion}"), SnapshotVersion));
+            Task.FromResult(new XocDiaSnapshot(Frame($"snapshot@{SnapshotVersion}"), SnapshotVersion, SnapshotSaid));
 
         protected override void FellBehind(string reason) => Fell.Add(reason);
 

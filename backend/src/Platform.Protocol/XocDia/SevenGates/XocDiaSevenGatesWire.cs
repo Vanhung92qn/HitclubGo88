@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Platform.Protocol.Tables;
 
 namespace Platform.Protocol.XocDia.SevenGates;
 
@@ -173,6 +174,7 @@ public sealed record XocDiaSevenGatesPlayer(XocDiaSevenGatesPerson Person, IRead
 /// The mini slot's cells of the round whose bowl is open (<see cref="Opened"/>) at the room that shows a jackpot: <c>jSRs</c>. Null otherwise —
 /// never while a round takes bets.
 /// </param>
+/// <param name="Chat">The room's last lines, oldest first: <c>cH</c>. Null or empty, none is sent.</param>
 public sealed record XocDiaSevenGatesTable(
     XocDiaSevenGatesPhase Phase,
     long RemainingMilliseconds,
@@ -187,7 +189,8 @@ public sealed record XocDiaSevenGatesTable(
     string? Md5 = null,
     string? Reveal = null,
     long? Jackpot = null,
-    IReadOnlyList<int>? Cells = null);
+    IReadOnlyList<int>? Cells = null,
+    IReadOnlyList<TableChatLine>? Chat = null);
 
 /// <summary>
 /// A player whose bets OTHERS_BET tells (XDC:1036-1060), with its gold after them. 🔴 <see cref="Totals"/> lists the gates the player

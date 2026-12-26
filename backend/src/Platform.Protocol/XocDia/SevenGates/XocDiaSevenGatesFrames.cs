@@ -48,6 +48,7 @@ public static class XocDiaSevenGatesFrames
     /// <item><c>rsB</c> only while the last round's bowl is open (XDC:434-436): never while a round takes bets (§12).</item>
     /// <item><c>iJPG</c> <c>true</c> and <c>jpa</c> the meter at the room that shows a jackpot — the client shows its jackpot by them, from
     ///   this frame alone (XDC:377) —; <c>jSRs</c> the mini slot's cells there, only with the bowl open (XDC:437-446).</item>
+    /// <item><c>cH</c> the room's last lines (<see cref="TableFrames.ChatHistory"/>): the client empties its chat box at this frame.</item>
     /// </list>
     /// </summary>
     public static JsonArray JoinTableInfo(XocDiaSevenGatesTable table)
@@ -125,6 +126,11 @@ public static class XocDiaSevenGatesFrames
         if (table.Cells is { } cells)
         {
             payload["jSRs"] = Cells(cells);
+        }
+
+        if (table.Chat is { Count: > 0 } chat)
+        {
+            payload["cH"] = TableFrames.ChatHistory(chat);
         }
 
         return Extension(payload);
