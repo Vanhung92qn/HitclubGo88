@@ -19,8 +19,8 @@ public sealed class StoneBonus : ISlotBonus
     /// <param name="counts">How many items a round has, each count weighted: 2 to <see cref="Stones"/>.</param>
     /// <param name="prices">What an item holds, in line stakes, each weighted; an item's id is its price.</param>
     /// <param name="leastSymbols">The bonus symbols that open a round, at the least: its rate is 1.</param>
-    /// <param name="doubleFrom">The bonus symbols from which its rate is 2.</param>
-    public StoneBonus(WeightedSymbols counts, WeightedSymbols prices, int leastSymbols, int doubleFrom)
+    /// <param name="doubleFrom">The bonus symbols from which its rate is 2; none, where a round never doubles.</param>
+    public StoneBonus(WeightedSymbols counts, WeightedSymbols prices, int leastSymbols, int? doubleFrom)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(prices);
@@ -35,9 +35,14 @@ public sealed class StoneBonus : ISlotBonus
             throw new ArgumentException("Every item holds a line stake or more.", nameof(prices));
         }
 
-        if (leastSymbols < 1 || doubleFrom <= leastSymbols)
+        if (leastSymbols < 1)
         {
-            throw new ArgumentOutOfRangeException(nameof(doubleFrom), doubleFrom, "A round opens on one bonus symbol or more, and doubles on more than that.");
+            throw new ArgumentOutOfRangeException(nameof(leastSymbols), leastSymbols, "A round opens on one bonus symbol or more.");
+        }
+
+        if (doubleFrom <= leastSymbols)
+        {
+            throw new ArgumentOutOfRangeException(nameof(doubleFrom), doubleFrom, "A round doubles on more bonus symbols than open it.");
         }
 
         _counts = counts;
@@ -53,7 +58,8 @@ public sealed class StoneBonus : ISlotBonus
 
     public int LeastSymbols { get; }
 
-    public int DoubleFrom { get; }
+    /// <summary>The bonus symbols from which a round's rate is 2; none, where it never doubles (every round pays its items once).</summary>
+    public int? DoubleFrom { get; }
 
     /// <summary>Every item and what it holds: its own id (<c>stg</c>).</summary>
     public IReadOnlyList<(short Item, int Prize)> Table => _table;
