@@ -61,6 +61,7 @@ internal static partial class SimmsJsonRest
                 .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
         [HacHongHistory] = new(HacHongGame.GameId, async (services, from, until, ct) =>
             [.. (await services.GetRequiredService<HacHongHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
         [RussianRouletteHistory] = new(RussianRouletteGame.GameId, async (services, from, until, ct) =>
             [.. (await services.GetRequiredService<RussianRouletteHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
                 .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),

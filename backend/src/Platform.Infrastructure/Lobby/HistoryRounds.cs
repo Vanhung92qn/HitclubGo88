@@ -185,6 +185,7 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.HacHongRound:
                     played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, HacHongRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.RussianRouletteRound:
                     played.AddRange(await StakedRoundsAsync(
                         connection, transaction, playerId, family.Key, RussianRouletteRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));

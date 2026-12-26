@@ -363,7 +363,7 @@ trang Cò Quay Nga không có ô auto thua.
   câu 6): **chỉ nổ khi admin đặt lệnh**, không tỉ lệ ngẫu nhiên, không nổ theo điều kiện game. Ván thường rút ba cuộn đều 1..12
   **lúc đóng** và rút lại khi ba số bằng nhau ⇒ ván thường **không bao giờ** ra ba hình giống nhau.
 - Hũ ảo, ngoài sổ cái. Dòng `game.jackpot_pool` gid 611: mầm **50.000.000**, góp **100 phần vạn** tổng cược, không trần
-  (như 601, 602) [lead chốt]. Công tắc `Jackpot:Games:611:Enabled` tạo **Tắt**; lead bật cùng lúc mở game. 🔴 Bài kiểm hũ chạy
+  (như 601, 602) [lead chốt]. Công tắc `Jackpot:Games:611:Enabled` **ĐÃ BẬT** ở cả hai cổng từ 27/12/2026 (lead đặt trong `compose.portal.yml` lúc gộp, cùng 602 và 610). 🔴 Bài kiểm hũ chạy
   với công tắc **BẬT** (tắt thì hũ không góp, không nổ: bài xanh mà không chứng minh gì).
 - **Cửa nổ và chia suất** [lead chốt, câu 7]: admin chọn **số viên 1..6** làm cửa nổ; `starter` giữ số đã rút nên **màu theo tay
   bắn trước**, `winner` suy ra. Chia cho ví **thật** đã cược đúng cửa viên đó (`eid = bullet`), theo tỉ lệ tiền cược cửa đó trên
