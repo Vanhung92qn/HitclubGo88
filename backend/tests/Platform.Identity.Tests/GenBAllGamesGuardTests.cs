@@ -9,7 +9,8 @@ namespace Platform.Identity.Tests;
 /// The all-games history knows every game this wire plays (ticket C, C2a; the lead, 2026-12-18): against the games a migrated database holds,
 /// each game of game.game_switch is either a game of this line — with the client's id of it and the name the cell shows (SimmsJsonRest.
 /// AllGamesGames), and a round kind the history reads — or a Sunwin-era game no client of this line plays. A game added without its words
-/// or its kind turns this red, before a player sees a row with no name, or no row.
+/// or its kind turns this red, before a player sees a row with no name, or no row. And each game's cell (<see cref="AllGamesCell"/>, C2b-2) is
+/// one the client has for that id: a detail is sent to exactly the cells that read one.
 /// </summary>
 public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
 {
@@ -75,6 +76,25 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         "Baccarat live Bigwin",
     ];
 
+    /// <summary>
+    /// The client ids whose cell reads <c>game_your_bet</c> at all (allowShowGameYourBet's own table, G T607/RMCGameYourBetOK.ts:4-33, H T607
+    /// the same with <c>vgmn_108</c> as well): for any other id it prints "-", whatever the row carries. No <c>gameyourbetokConfig</c> is sent
+    /// (the lead, plan C2b Q6 A), so this table is the whole of it.
+    /// </summary>
+    private static readonly HashSet<string> ReadsYourBet =
+    [
+        "sbt_1004", "sb_gs", "ktmn_5998", "vgmn_100", "vgmn_101", "vgs_204", "vgs_205", "vgmn_202", "kts_9988", "ktmn_5999", "vgld_1005",
+        "vgnb_1002", "vgmn_206", "vgcg_9", "qs_txgo-101", "qs_xocdia-102", "vgcg_14", "vgmn_221", "mn_1005", "mn_1006", "mn_1007", "vgmn_224",
+        "vgmn_109", "vgmn_110", "sb_volta", "vgmn_230", "vgmn_111", "vgs_270", "vgmn_97", "vgmn_108",
+    ];
+
+    /// <summary>The C5 tables, whose cell reads the row before it asks allowShowGameYourBet at all (G T625/LSCAllItem.ts:83, 201-203).</summary>
+    private static readonly HashSet<string> C5Tables =
+    [
+        "lctp_dragontiger_314", "lctp_xocdia_77786", "lctp_sicbo_77783", "lctp_baucua_77784", "lctp_baccarat_77778", "lctp_sicbo_77782",
+        "lctp_baccarat_77779", "lctp_roulette_77886",
+    ];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -107,7 +127,22 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
             // The name it shows when gameNameConvert has none: the game's own, never the history's fallback.
             Assert.True(words.NameKey is not null || HistoryWords.ServiceOf(game) != "Game bài", $"game {game} has no name of its own");
             Assert.True(RoundRef.Of(kind, 1) is not null, $"game {game}: the history reads no round of kind {kind}");
+            // A detail is sent to exactly the cells that read one (ticket C, C2b-2): a game whose id the cell does not read must send none
+            // (it would print "-" and the read would be wasted), and one it does read must have the shape its branch parses.
+            var reads = ReadsYourBet.Contains(words.ClientId) || C5Tables.Contains(words.ClientId);
+            Assert.True(
+                reads == (words.Cell != AllGamesCell.None),
+                $"game {game} ({words.ClientId}): cell {words.Cell}, but the client {(reads ? "reads" : "does not read")} its game_your_bet");
+            Assert.True(
+                C5Tables.Contains(words.ClientId) == (words.Cell == AllGamesCell.C5),
+                $"game {game} ({words.ClientId}): only a C5 table's cell reads a C5 round");
         }
+
+        // It saw the cells: the games whose id the client reads are the ones with a detail, and there are both kinds.
+        Assert.Equal(
+            KindOf.Keys.Count(game => SimmsJsonRest.AllGamesGames[game].Cell != AllGamesCell.None),
+            KindOf.Keys.Count(game => ReadsYourBet.Contains(SimmsJsonRest.AllGamesGames[game].ClientId) || C5Tables.Contains(SimmsJsonRest.AllGamesGames[game].ClientId)));
+        Assert.Contains(KindOf.Keys, game => SimmsJsonRest.AllGamesGames[game].Cell == AllGamesCell.None);
 
         // And the table names no game outside the switch's.
         Assert.Empty(SimmsJsonRest.AllGamesGames.Keys.Where(game => !KindOf.ContainsKey(game)));

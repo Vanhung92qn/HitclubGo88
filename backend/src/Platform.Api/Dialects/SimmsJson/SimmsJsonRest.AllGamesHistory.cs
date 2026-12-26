@@ -15,8 +15,9 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// (getNameGame returns what it does not know, :975-977).</item>
 /// <item><c>game_id</c> is the client's id of the game (GAMEID, G T642/MessageCardGameHandler.ts:127-205): the cell decides by it whether it
 /// shows <c>game_your_bet</c> (allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33) and how it reads it.</item>
-/// <item><c>game_your_bet</c> only where the cell prints text (<see cref="AllGamesGame.Text"/>); a game whose case reads JSON or a ticket's
-/// own text gets none, and the cell says "-" (the lead, plan C Q6: C2b).</item>
+/// <item><c>game_your_bet</c> as the game's cell reads it (<see cref="AllGamesCell"/>, ticket C, C2b-2): text, a JSON of its own, a Lô Đề
+/// draw's tickets; with <c>current_result</c> for a C5 table. A game whose id the cell does not read gets none, and the cell says "-" (the
+/// lead, plan C2b Q6 A).</item>
 /// <item><c>amount_after</c>: the main balance right after the round; none for a table-stack card round, which moves none (the cell says
 /// "-"; the lead, C2a Q-A).</item>
 /// <item><c>game_ticket_status</c> Win, Lose or Draw by the net ("Hoà" at 0: a round that netted to nothing is a row — the lead, plan C Q5);
@@ -44,39 +45,39 @@ internal static partial class SimmsJsonRest
         internal static readonly FrozenDictionary<short, AllGamesGame> Games = new Dictionary<short, AllGamesGame>
         {
             // The minis and the jackpot games of the socket mini. GAMEID lines: G T642/MessageCardGameHandler.ts (Hitclub T643, the same).
-            [100] = new("vgmn_100", Text: true),                         // :146; the cell breaks the text at "Tổng đặt", "Nhận " (LSCAllItem.ts:126-128)
-            [2100] = new("vgmn_101", "Tài Xỉu KCB", Text: true),         // :147; gameNameConvert :144; String(text) (LSCAllItem.ts:129-131)
-            [199] = new("vgmn_199"),                                     // :143; JSON {betlines, paylines} (LSCAllItem.ts:99-104)
-            [2202] = new("vgmn_202"),                                    // :144; the same JSON
-            [2204] = new("vgs_204"),                                     // :160; the same JSON
-            [206] = new("vgmn_206", Text: true),                         // :154; the default: text (LSCAllItem.ts:194-195, TableCell.getNewValueGYB)
-            [2305] = new("vgmn_110", "Tài Xỉu Live", Text: true),        // :172; gameNameConvert :150; the default: text
-            [2306] = new("vgmn_109", "Xóc Đĩa Live", Text: true),        // :173; gameNameConvert :149; the default: text
-            [313] = new("sb_volta", Text: true),                         // :185; String(text) (LSCAllItem.ts:161-165)
-            [2506] = new("vgmn_221"),                                    // :175; JSON (showDetailAviator)
-            [2009] = new("vgcg_9"),                                      // :135; JSON (convertDataXD)
-            [2012] = new("vgcg_14"),                                     // :155; JSON (convertDataBC)
-            [3012] = new("vgmn_97"),                                     // :193; its own format (BauCuaBonusFormatHistory)
-            [601] = new("vgmn_99"),                                      // :174; not in allowShowGameYourBet
-            [602] = new("vgmn_89", "Tam Hoa"),                           // :197; gameNameConvert :156; not in allowShowGameYourBet
-            [2303] = new("mn_1005"),                                     // V680:1, the lobby's tile; named by its line (gameNameConvert :153-155); a ticket's text (LSCAllItem.ts:144-154)
-            [2415] = new("vgkn_1003"),                                   // :169; not in allowShowGameYourBet
-            [2422] = new("ktc_7994", "Xi Dach"),                         // :167; gameNameConvert :151; not in allowShowGameYourBet
-            [2400] = new("ktf_1999", "TiPhuDaiDuong"),                   // :159; gameNameConvert :132; not in allowShowGameYourBet
+            [100] = new("vgmn_100", Cell: AllGamesCell.Text),             // :146; the cell breaks the text at "Tổng đặt", "Nhận " (LSCAllItem.ts:126-128)
+            [2100] = new("vgmn_101", "Tài Xỉu KCB", AllGamesCell.Text),   // :147; gameNameConvert :144; String(text) (LSCAllItem.ts:129-131)
+            [199] = new("vgmn_199"),                                      // :143; JSON {betlines, paylines} (:99-104), not in allowShowGameYourBet
+            [2202] = new("vgmn_202", Cell: AllGamesCell.SpinLines),       // :144; JSON {betlines, paylines} (LSCAllItem.ts:99-105)
+            [2204] = new("vgs_204", Cell: AllGamesCell.SpinLines),        // :160; the same JSON
+            [206] = new("vgmn_206", Cell: AllGamesCell.Text),             // :154; the default: text (LSCAllItem.ts:194-195, TableCell.getNewValueGYB)
+            [2305] = new("vgmn_110", "Tài Xỉu Live", AllGamesCell.Text),  // :172; gameNameConvert :150; the default: text
+            [2306] = new("vgmn_109", "Xóc Đĩa Live", AllGamesCell.Text),  // :173; gameNameConvert :149; the default: text
+            [313] = new("sb_volta", Cell: AllGamesCell.Text),             // :185; String(text) (LSCAllItem.ts:161-165)
+            [2506] = new("vgmn_221", Cell: AllGamesCell.Aviator),         // :175; JSON (showDetailAviator, LSCAllItem.ts:248-263)
+            [2009] = new("vgcg_9", Cell: AllGamesCell.XocDia),            // :135; JSON (convertDataXD, T625/LSCAllItemXD.ts:5-36)
+            [2012] = new("vgcg_14", Cell: AllGamesCell.BauCua),           // :155; JSON (convertDataBC, T625/LSCAllItemBC.ts:5-39)
+            [3012] = new("vgmn_97", Cell: AllGamesCell.BauCuaBonus),      // :193; its own format (BauCuaBonusFormatHistory)
+            [601] = new("vgmn_99"),                                       // :174; not in allowShowGameYourBet
+            [602] = new("vgmn_89", "Tam Hoa"),                            // :197; gameNameConvert :156; not in allowShowGameYourBet
+            [2303] = new("mn_1005", Cell: AllGamesCell.LoDe),             // V680:1, the lobby's tile; named by its line (gameNameConvert :153-155); a ticket's text (LSCAllItem.ts:144-154)
+            [2415] = new("vgkn_1003"),                                    // :169; not in allowShowGameYourBet
+            [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
+            [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
-            [2001] = new("vgcg_1"),                                      // :131
-            [3001] = new("vgcg_11"),                                     // :137
-            [2002] = new("vgcg_2"),                                      // :134
-            [2004] = new("vgcg_4"),                                      // :130
-            [2005] = new("vgcg_5"),                                      // :133 (table stack)
-            [6] = new("vgcg_6"),                                         // :132 (table stack)
-            [2007] = new("vgcg_7"),                                      // :129 (table stack)
-            [2008] = new("vgcg_8"),                                      // :136
-            [603] = new("vgcg_18"),                                      // :128
-            [604] = new("vgcg_15"),                                      // :127
+            [2001] = new("vgcg_1"),                                       // :131
+            [3001] = new("vgcg_11"),                                      // :137
+            [2002] = new("vgcg_2"),                                       // :134
+            [2004] = new("vgcg_4"),                                       // :130
+            [2005] = new("vgcg_5"),                                       // :133 (table stack)
+            [6] = new("vgcg_6"),                                          // :132 (table stack)
+            [2007] = new("vgcg_7"),                                       // :129 (table stack)
+            [2008] = new("vgcg_8"),                                       // :136
+            [603] = new("vgcg_18"),                                       // :128
+            [604] = new("vgcg_15"),                                       // :127
         }
             // The C5 tables, by the page their own history answers for (SimmsJsonRest.C5History.cs); their cells read JSON (showDetailGameC5).
-            .Concat(C5Histories.Select(page => KeyValuePair.Create(page.Value.Game, new AllGamesGame(page.Key))))
+            .Concat(C5Histories.Select(page => KeyValuePair.Create(page.Value.Game, new AllGamesGame(page.Key, Cell: AllGamesCell.C5))))
             .ToFrozenDictionary();
     }
 
@@ -95,6 +96,7 @@ internal static partial class SimmsJsonRest
         var name = line.Game == LoDeMd5Game && line.Line is { } minutes
             ? $"Lô đề {minutes} phút"
             : game?.NameKey ?? line.Service;
+        var (yourBet, current) = AllGamesDetailOf(line, game?.Cell ?? AllGamesCell.None);
         return new AllGamesHistorySource(
             line.Number,
             line.At.ToUnixTimeMilliseconds(),
@@ -104,7 +106,8 @@ internal static partial class SimmsJsonRest
             line.Net,
             line.BalanceAfter,
             TicketOf(line),
-            game is { Text: true } ? AllGamesYourBet(line) : null);
+            yourBet,
+            current);
     }
 
     /// <summary>A round's <c>game_ticket_status</c> (LSCAllItem.ts:71-79): "Cancel" voided, "REFUND" wholly refunded, else by its net.</summary>
@@ -121,5 +124,5 @@ internal static partial class SimmsJsonRest
 
 /// <param name="ClientId">The client's id of the game (GAMEID): what the cell decides by.</param>
 /// <param name="NameKey">The key gameNameConvert turns into the game's name; null where it has none (the server's name is sent).</param>
-/// <param name="Text">The cell prints <c>game_your_bet</c> as text for this id: it is sent.</param>
-internal sealed record AllGamesGame(string ClientId, string? NameKey = null, bool Text = false);
+/// <param name="Cell">How the cell reads <c>game_your_bet</c> (and <c>current_result</c>) for this id: what is sent (<see cref="AllGamesCell"/>).</param>
+internal sealed record AllGamesGame(string ClientId, string? NameKey = null, AllGamesCell Cell = AllGamesCell.None);

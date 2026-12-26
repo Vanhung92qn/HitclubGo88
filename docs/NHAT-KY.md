@@ -14,6 +14,32 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: link chứa `[SESSION]` thì client thay bằng mã phiên của người chơi, tức trao phiên đăng nhập cho bên giữ link: trang và `CHECK` của bảng đều từ chối. Mùa EURO gần như không có
   hình. Chưa đặt link live chat thì nút đó mở lại trang game (hành vi gốc của client).
 
+## 2026-12-27 — Lịch sử mọi game, phần C2b-2: chi tiết ván theo đúng ô của từng game, và "Cược" trừ phần hoàn
+
+- **Việc gì:** phiếu 06 đợt 4 mục 1, nối tiếp C2b-1. Nhánh `feat/genb-history-c2b`. Chat 06 tiếp quản mã C2b-2 chat cũ viết dở.
+- **Chi tiết ván** (`SimmsJsonRest.AllGamesDetail.cs` mới, bảng `AllGamesCell`): `game_your_bet` của mỗi game đúng hình dạng nhánh ô của
+  game đó (`T625/LSCAllItem.ts`:98-203) — slot `{betlines, paylines}`; Aviator `{pEOd, sessionId}` (không rút ⇒ `pEOd` 0; dòng nổ hũ chỉ
+  `sessionId`); Xóc Đĩa / Bầu Cua `{r, pBS:[{bE, v}], tR}` (dòng nổ hũ `{jpE, jpR, tR}`); Bầu Cua Bonus JSON riêng của chính nó; Lô Đề Siêu
+  Tốc mọi vé nối bằng "; "; bàn C5 chữ "Cược: …; Kết quả: …" kèm `current_result`. Mã ô không đọc ⇒ không gửi gì (ô in "-").
+  Chi tiết lấy từ bảng ván của chính game: ván Lô Đề đọc thêm vé (`LoDeHistoryStore.ReadDrawTicketsAsync`), ván 3012 đọc theo đúng lịch sử
+  của chính nó (`BauCuaBonusHistoryStore.ReadPlayerRoundsAsync`) — mỗi chunk một lần đọc, và chỉ khi chunk có ván loại đó.
+- **"Cược" trừ phần hoàn** (`GameHistory`, `PlayedRound.Refund`): phần quay lại **trong chính ván đó mà không được chơi** bị trừ khỏi tổng
+  khoản trừ — cân cửa Tài Xỉu (`round_player.refund`) và cược Aviator còn mở khi ván huỷ giữa chuyến mà một cược khác đã rút. Đặt Tài 6.000,
+  hoàn 3.000, thắng 2.940 ⇒ "Cược 3.000" (đúng tỉ lệ trả); ván hoàn trọn ⇒ 0. Dòng **huỷ** giữ nguyên tiền đã đặt (ván bị gọi về, không có
+  phần "không được chơi"). Đánh đổi: cách tính của **nhiệm vụ** (`ReadEndedRoundsAsync`) GIỮ nguyên tổng khoản trừ, vì hạ xuống 0 sẽ làm ván
+  hoàn trọn rớt khỏi mọi nhiệm vụ (chốt chặn `stake > 0`) — đã hỏi lead.
+- **Cạm bẫy:**
+  - `s` của `RMCGameYourBetOK.ts` là danh sách **mặc định**, client trộn `gameyourbetokConfig` của server đè lên. Lead chốt KHÔNG gửi khoá đó
+    (Q6 A), nên các game bài (603, 604, 2001, 3001), 601, 602, 2415, 2422, 2400 vẫn in "-" dù dòng của chúng vẫn hiện đủ tiền.
+  - Ô Lô Đề **cắt** vé đầu tiên ở `"đánh "` và `", rate"` rồi bỏ mọi `".0"`: tỉ lệ hay tên hạng mục nào chứa `.0` sẽ bị đọc sai ("10.05" ⇒
+    "105"). Bài `No_lo_de_sieu_toc_rate_or_name_holds_what_the_cell_cuts_or_strips` đọc cả danh mục V680 để chặn.
+  - `Price.RateText` chuyển từ `LoDeRateConverter` sang `Games.LoDe` để chữ tỉ lệ của mọi trang là một chỗ (số nguyên phần vạn, không double).
+- **Chốt kiểm:** `GenBAllGamesGuardTests` nay giữ thêm ô `Cell` của mỗi game đúng với danh sách mã client đọc.
+- **Đột biến (3/3 đỏ, đã khôi phục):** m5 `bE` → `be` ⇒ 3 bài đỏ đúng khoá; m7 bỏ `current_result` ⇒ 2 bài đỏ (một bài đỏ ở danh sách khoá của
+  hàng); m8 bỏ `- round.Refund` ⇒ 3 bài đỏ (hoàn trọn 3.000 thay vì 0, Aviator 15.000 thay vì 10.000). Lần xanh sau đột biến chạy trên build
+  `--no-incremental`.
+- **Đã chạy:** Ledger `*AllGames*` 10; Identity `*GenBBetHistoryTests*` 50, `*GenBAllGamesGuardTests*` 1; Api.Tests trọn 164.
+
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 
 - **Việc**: client gửi 1311 nhưng không bao giờ xin nghe, nên trước giờ khung chat trống và câu gõ ra mất hút. Server nghe thay: ai đang mở socket Siêu Tốc thì phiên mini
@@ -543,7 +569,6 @@ Mục mới nhất ở trên cùng.
   - tools (WSL Ubuntu, Python 3.12): test_game_probe 68, test_rollout 8, test_switch_drill_verdict 28, test_worker_commands 6; trước
     rebase thêm test_migrator_drill 11, test_switch_drill 16, test_stage 32;
   - chưa chạy trên VPS (lần deploy sau là phép thử thật).
-
 ## 2026-12-18 — Sảnh đời B, phiếu C, phần C2b-1: lịch sử mọi game có dòng "Huỷ" (ván huỷ-hoàn `Cancel`, Tài Xỉu hoàn trọn `REFUND`)
 
 - **Việc gì:** plan C2b được lead duyệt ngày 18/12. Các câu chốt áp vào gói này: Q1 A, Q2 B, Q3 A, Q8 A. Nhánh `feat/genb-history-c2b`.

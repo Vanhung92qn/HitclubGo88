@@ -63,6 +63,21 @@ internal sealed record PlayedRound(RoundRef Ref, short Game, string Code, string
     /// </summary>
     public HistoryEnd End { get; init; }
 
+    /// <summary>
+    /// What the round tells beyond its words, for the generation-B all-games cells that read it (ticket C, C2b-2): filled in by the readers
+    /// that have it in their own row; null for the others.
+    /// </summary>
+    public RoundDetail? Detail { get; init; }
+
+    /// <summary>
+    /// What of the stake came back inside the round, never played: Tài Xỉu's balancing (round_player.refund, paid in the settlement), an
+    /// Aviator bet still open when its round was voided while another cashed out. The debits of such a round are everything placed, so what the
+    /// player staked is the debits less this (<see cref="GameHistory.ReadAllGamesAsync"/>; the quests' reckoning keeps it in, see there);
+    /// 0 for every other round, and for a <see cref="HistoryEnd.Voided"/> line, which keeps the stake it was placed with (what the round that
+    /// was called off held). A round whose stake came back whole this way is <see cref="HistoryEnd.WhollyRefunded"/> and staked nothing.
+    /// </summary>
+    public long Refund { get; init; }
+
     public string Describe()
     {
         var text = new StringBuilder();
@@ -227,6 +242,7 @@ internal static class HistoryRounds
                 0)
             {
                 End = voided ? HistoryEnd.Voided : refund == stake ? HistoryEnd.WhollyRefunded : HistoryEnd.Settled,
+                Refund = voided ? 0 : refund,
             });
         }
 
@@ -287,7 +303,7 @@ internal static class HistoryRounds
             Played(round, HistoryWords.BauCuaAnimal),
             // BauCuaController.ts:674-678: the three animals, joined by a comma, no space.
             round.Voided ? null : string.Join(',', round.Faces.Select(HistoryWords.BauCuaAnimal)),
-            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled, Detail = new GateStakesDetail(round.Bets, round.Voided ? [] : round.Faces) })];
     }
 
     // Xóc Đĩa (game.xocdia_round, every version — 14, 9, 2009; V023: 3 settled, 4 voided).
@@ -319,7 +335,7 @@ internal static class HistoryRounds
                 : HistoryWords.XocDiaResult(
                     whiteCount: round.Faces.Count(face => face == 1),
                     doublePairOffered: round.Game == TuLinhGame && TuLinhRoomsWithDoublePair.Contains(round.Room)),
-            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled, Detail = new GateStakesDetail(round.Bets, round.Voided ? [] : round.Faces) })];
     }
 
     // Rồng Hổ (game.rongho_round: 507): the gates bet, and the gates the two cards won.
@@ -361,7 +377,8 @@ internal static class HistoryRounds
     {
         await using var command = new NpgsqlCommand(
             $"""
-            SELECT r.id, r.game_id, r.gn, sum(b.stake)::bigint, r.crash_rate, r.status = 4, bool_or(b.status = 2)
+            SELECT r.id, r.game_id, r.gn, sum(b.stake)::bigint, r.crash_rate, r.status = 4, bool_or(b.status = 2),
+                   max(b.cash_rate) FILTER (WHERE b.status = 2), coalesce(sum(b.stake) FILTER (WHERE b.status = 4), 0)::bigint
               FROM game.aviator_round AS r
               JOIN game.aviator_bet AS b ON b.round_id = r.id AND b.player_id = $2
              WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
@@ -378,6 +395,9 @@ internal static class HistoryRounds
         {
             var voided = reader.GetBoolean(5);
             var rate = voided ? 0 : reader.GetInt32(4);
+            // A round voided with no bet of the player's cashed out is a voided line, which keeps the stake it was placed with; one with a
+            // cash-out is told by its net, and the bets the void gave back were never played.
+            var voidedLine = voided && !reader.GetBoolean(6);
             played.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.AviatorRound, reader.GetInt64(0)),
                 reader.GetInt16(1),
@@ -385,7 +405,12 @@ internal static class HistoryRounds
                 Number(reader.GetInt64(2)),
                 "Cược " + HistoryWords.Money(reader.GetInt64(3)),
                 voided ? null : string.Create(CultureInfo.InvariantCulture, $"x{rate / 100}.{rate % 100:00}"),
-                0) { End = voided && !reader.GetBoolean(6) ? HistoryEnd.Voided : HistoryEnd.Settled });
+                0)
+            {
+                End = voidedLine ? HistoryEnd.Voided : HistoryEnd.Settled,
+                Detail = new CashOutDetail(reader.GetInt64(2), reader.IsDBNull(7) ? null : reader.GetInt32(7)),
+                Refund = voidedLine ? 0 : reader.GetInt64(8),
+            });
         }
 
         return played;
@@ -437,7 +462,7 @@ internal static class HistoryRounds
             transaction,
             """
             SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0,
-                   s.free_spin, s.bonus_multiplier IS NOT NULL, s.free_spins_won, s.multiplier, s.stake, s.lines
+                   s.free_spin, s.bonus_multiplier IS NOT NULL, s.free_spins_won, s.multiplier, s.stake, s.lines, s.paid_lines
               FROM game.slot_spin AS s
              WHERE s.id = ANY($1) AND s.player_id = $2
             """,
@@ -464,6 +489,7 @@ internal static class HistoryRounds
                 0)
             {
                 SpinStake = free ? 0 : reader.GetInt64(2),
+                Detail = new SpinLinesDetail(reader.GetFieldValue<short[]>(11), reader.GetFieldValue<short[]>(12)),
             });
         }
 
@@ -705,7 +731,11 @@ internal static class HistoryRounds
                 "Đặt " + string.Join(", ", round.Bets.Select(bet =>
                     (rules?.GateWords(bet.Gate) ?? "Cửa " + Number(bet.Gate)) + "(" + HistoryWords.Money(bet.Amount) + ")")),
                 round.Result is null ? null : rules?.ResultWords(round.Result) ?? round.Result,
-                0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled };
+                0)
+            {
+                End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled,
+                Detail = new LiveGatesDetail([.. round.Bets.Select(bet => bet.Gate)], round.Result),
+            };
         })];
     }
 
@@ -777,7 +807,8 @@ internal static class HistoryRounds
     /// mail) and the generation-B all-games history read them — each with its game and its round's number, and nothing of the popup's
     /// words: a pop's round code and gate are named only for the games the history popup shows (<see cref="HistoryWords.RoundCode"/>,
     /// <see cref="HistoryWords.JackpotGate"/>), and they throw for any other — Tài Xỉu's own pop (100) among them. The same pops as
-    /// <see cref="JackpotPopsAsync"/> reads; its line says "Nổ hũ" and no gate.
+    /// <see cref="JackpotPopsAsync"/> reads; its line says "Nổ hũ" and no gate: its gate and its round's number are in its
+    /// <see cref="PopDetail"/>, which the all-games cells name in their own words (ticket C, C2b-2).
     /// </summary>
     public static async Task<List<PlayedRound>> PopRoundsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
@@ -787,7 +818,7 @@ internal static class HistoryRounds
             connection,
             transaction,
             """
-            SELECT p.id, p.game_id, p.gn
+            SELECT p.id, p.game_id, p.gn, p.gate
               FROM game.jackpot_pop AS p
               JOIN game.jackpot_share AS s ON s.pop_id = p.id AND s.player_id = $2 AND s.wallet
              WHERE p.id = ANY($1) AND p.status = 2
@@ -798,7 +829,10 @@ internal static class HistoryRounds
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             var number = Number(reader.GetInt64(2));
-            pops.Add(new PlayedRound(new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Nổ hũ", null, 0));
+            pops.Add(new PlayedRound(new RoundRef(LedgerReferenceKind.JackpotPop, reader.GetInt64(0)), reader.GetInt16(1), number, number, "Nổ hũ", null, 0)
+            {
+                Detail = new PopDetail(reader.GetInt64(2), reader.GetInt16(3)),
+            });
         }
 
         return pops;

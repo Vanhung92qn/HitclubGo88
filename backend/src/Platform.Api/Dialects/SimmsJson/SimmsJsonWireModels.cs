@@ -136,8 +136,10 @@ internal sealed record AllGamesHistoryRow([property: JsonPropertyName("_source")
 /// <param name="GameStake">What the player staked (:51).</param>
 /// <param name="GameWinlost">The net: green above 0, red below, "Hoà" at 0 (:52-62).</param>
 /// <param name="AmountAfter">The main balance after the round (:64-69); none where it moved none: the cell says "-".</param>
-/// <param name="GameTicketStatus">Win, Lose or Draw (:70-79).</param>
-/// <param name="GameYourBet">The round's text, only for a game whose case prints text (:84-195).</param>
+/// <param name="GameTicketStatus">Win, Lose or Draw; Cancel or REFUND, the cell's "Huỷ" (:70-79).</param>
+/// <param name="GameYourBet">The round's detail as the game's case reads it — text, or a JSON of its own (:84-195); none for a game whose
+/// id the cell does not read.</param>
+/// <param name="CurrentResult">A C5 table's result as its cell reads it, a JSON string (showDetailGameC5, :449-488); none elsewhere.</param>
 internal sealed record AllGamesHistorySource(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("created_time_ts")] long CreatedTimeTs,
@@ -147,7 +149,8 @@ internal sealed record AllGamesHistorySource(
     [property: JsonPropertyName("game_winlost")] long GameWinlost,
     [property: JsonPropertyName("amount_after"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? AmountAfter,
     [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus,
-    [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet);
+    [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet,
+    [property: JsonPropertyName("current_result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CurrentResult);
 
 /// <summary>[H] T097/LSCTXItem.ts:46-70: three numbers 1-6; the client adds them up for Tài or Xỉu.</summary>
 internal sealed record BetHistoryDice(

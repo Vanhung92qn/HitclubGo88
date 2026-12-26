@@ -93,32 +93,79 @@ public sealed class BauCuaBonusHistoryStore(NpgsqlDataSource dataSource, short g
                     continue;
                 }
 
-                var roundId = reader.GetInt64(1);
-                if (read.Count == 0 || read[^1].Id != roundId)
-                {
-                    var settled = reader.GetInt16(3) == (short)BauCuaRoundStatus.Settled;
-                    read.Add(new Read(
-                        roundId,
-                        reader.GetInt64(2),
-                        settled,
-                        reader.GetFieldValue<DateTimeOffset>(4),
-                        new Dice((Animal)reader.GetInt16(5), (Animal)reader.GetInt16(6), (Animal)reader.GetInt16(7)),
-                        BauCuaRoundStore.CellsOf(reader, 8),
-                        reader.GetInt64(11),
-                        reader.IsDBNull(12) ? null : reader.GetInt64(12),
-                        []));
-                }
-
-                if (reader.IsDBNull(13))
-                {
-                    throw new InvalidOperationException($"Player {playerId} has a position in Bau Cua round {roundId} without a bet.");
-                }
-
-                read[^1].Bets.Add(new PlacedBet(reader.GetInt64(13), playerId, reader.GetInt16(14), reader.GetInt64(15)));
+                ReadRow(reader, 1, playerId, read);
             }
         }
 
         return new BauCuaBonusPlayerHistoryPage(total, [.. read.Select(round => round.Settled ? Settled(round, playerId) : Refunded(round, playerId))]);
+    }
+
+    /// <summary>
+    /// The player's rounds of game <paramref name="gameId"/> among <paramref name="roundIds"/> that are settled or refunded, by round id, read
+    /// in the caller's transaction: the generation-B all-games history's (ticket C, C2b-2), whose <c>vgmn_97</c> cell reads a round as this
+    /// history writes it. The same reading as <see cref="ReadPlayerHistoryAsync"/>: a settled round's gates are computed again under its
+    /// cells, or the read fails.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<long, BauCuaBonusPlayerRound>> ReadPlayerRoundsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long playerId, long[] roundIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(roundIds);
+        await using var command = new NpgsqlCommand(
+            $"""
+            SELECT r.id, r.gn, r.status, p.first_bet_at, r.die1, r.die2, r.die3, r.bonus_gates, r.bonus_dice, r.bonus_payouts,
+                   p.stake, p.returned, b.id, b.gate, b.amount
+              FROM game.baucua_round AS r
+              JOIN game.baucua_round_player AS p ON p.round_id = r.id AND p.player_id = $2
+              LEFT JOIN game.baucua_bet AS b ON b.round_id = r.id AND b.player_id = $2
+             WHERE r.id = ANY($1) AND r.game_id = $3
+               AND r.status IN ({(short)BauCuaRoundStatus.Settled}, {(short)BauCuaRoundStatus.Voided})
+             ORDER BY r.id, b.id
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = roundIds });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        var read = new List<Read>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                ReadRow(reader, 0, playerId, read);
+            }
+        }
+
+        return read.ToDictionary(round => round.Id, round => round.Settled ? Settled(round, playerId) : Refunded(round, playerId));
+    }
+
+    /// <summary>
+    /// A row of a round and one of its bets, from column <paramref name="at"/> on — id, gn, status, first bet, three dice, three cell columns,
+    /// stake, returned, and the bet's id, gate and amount —, into <paramref name="read"/>: a new round, or the next bet of the last one.
+    /// </summary>
+    private static void ReadRow(NpgsqlDataReader reader, int at, long playerId, List<Read> read)
+    {
+        var roundId = reader.GetInt64(at);
+        if (read.Count == 0 || read[^1].Id != roundId)
+        {
+            var settled = reader.GetInt16(at + 2) == (short)BauCuaRoundStatus.Settled;
+            read.Add(new Read(
+                roundId,
+                reader.GetInt64(at + 1),
+                settled,
+                reader.GetFieldValue<DateTimeOffset>(at + 3),
+                new Dice((Animal)reader.GetInt16(at + 4), (Animal)reader.GetInt16(at + 5), (Animal)reader.GetInt16(at + 6)),
+                BauCuaRoundStore.CellsOf(reader, at + 7),
+                reader.GetInt64(at + 10),
+                reader.IsDBNull(at + 11) ? null : reader.GetInt64(at + 11),
+                []));
+        }
+
+        if (reader.IsDBNull(at + 12))
+        {
+            throw new InvalidOperationException($"Player {playerId} has a position in Bau Cua round {roundId} without a bet.");
+        }
+
+        read[^1].Bets.Add(new PlacedBet(reader.GetInt64(at + 12), playerId, reader.GetInt16(at + 13), reader.GetInt64(at + 14)));
     }
 
     /// <summary>A settled round, each gate's return computed again under its cells: what the settlement wrote, or the read fails.</summary>

@@ -1,6 +1,9 @@
 using Npgsql;
 using NpgsqlTypes;
+using Games.BauCua.Bonus;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.BauCua.Bonus;
+using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.Infrastructure.Lobby;
@@ -32,13 +35,16 @@ public sealed record DayRound(DateTimeOffset At, short Kind, long Id, string Ser
 /// <param name="Line">The line of its game the client names apart (Lô Đề Siêu Tốc's stream minutes); null for any other game.</param>
 /// <param name="Stake">
 /// What the player staked: the table's stake at a card table, a slot spin's own (its row's: the ledger nets its stake and its win), else every
-/// movement out of its main account in the round.
+/// movement out of its main account in the round less what came back in it unplayed (<see cref="PlayedRound.Refund"/>) — Tài Xỉu's balancing
+/// leaves "Cược 3,000, Thắng 2,940" of a 6,000 bet half of which was unmatched, never the 6,000 placed.
 /// </param>
 /// <param name="Net">What the round moved on the player's money, all of it: its main account; its table stack for a table-stack card round.</param>
 /// <param name="BalanceAfter">The main balance right after the round's last movement; null for a table-stack card round, which moves none.</param>
 /// <param name="Played">What the player put in, in the history's words.</param>
 /// <param name="Result">The round's result in its game's words; null when none is told (a voided round never has one).</param>
 /// <param name="End">How the round ended: settled, voided (every stake given back), or settled with the whole stake given back unmatched.</param>
+/// <param name="Detail">What the round's line tells beyond its words, for the cells that read more (<see cref="RoundDetail"/>); null for
+/// the others.</param>
 public sealed record AllGamesLine(
     DateTimeOffset At,
     short Kind,
@@ -52,7 +58,8 @@ public sealed record AllGamesLine(
     long? BalanceAfter,
     string Played,
     string? Result,
-    HistoryEnd End);
+    HistoryEnd End,
+    RoundDetail? Detail);
 
 /// <summary>How a round a history shows ended (ticket C, C2b; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.9).</summary>
 public enum HistoryEnd
@@ -71,6 +78,36 @@ public enum HistoryEnd
 }
 
 /// <summary>
+/// What a round of a history tells beyond its words, by its family, for the generation-B all-games cells that read it (ticket C, C2b-2;
+/// docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.9): the game's own facts, never wire words — the dialect writes those.
+/// </summary>
+public abstract record RoundDetail;
+
+/// <summary>A slot spin's lines: the ones played (game.slot_spin.lines) and the ones that paid (paid_lines).</summary>
+public sealed record SpinLinesDetail(IReadOnlyList<short> Lines, IReadOnlyList<short> PaidLines) : RoundDetail;
+
+/// <summary>An Aviator round: its number, and the highest rate in hundredths a bet of the player's cashed out at — null when none did.</summary>
+public sealed record CashOutDetail(long Gn, int? BestRate) : RoundDetail;
+
+/// <summary>
+/// A round of a gated game (Bầu Cua, Xóc Đĩa): the player's stake on each gate, ascending, and the round's faces — Bầu Cua's three animals,
+/// Xóc Đĩa's four coins (1 white) —, none when it was voided.
+/// </summary>
+public sealed record GateStakesDetail(IReadOnlyList<(short Gate, long Amount)> Bets, IReadOnlyList<short> Faces) : RoundDetail;
+
+/// <summary>A live round: the gates the player bet on, ascending, and its result as its source told it — null when it was voided.</summary>
+public sealed record LiveGatesDetail(IReadOnlyList<short> Gates, string? ResultRaw) : RoundDetail;
+
+/// <summary>A Lô Đề draw: the player's tickets in it, as they were placed (each with its sub-mode's name).</summary>
+public sealed record LoDeTicketsDetail(IReadOnlyList<LoDeTicketLine> Tickets) : RoundDetail;
+
+/// <summary>A Bầu Cua Bonus round, as its own history reads it (<see cref="BauCuaBonusHistoryStore"/>).</summary>
+public sealed record BauCuaBonusDetail(BauCuaBonusPlayerRound Round) : RoundDetail;
+
+/// <summary>A jackpot pop: its round's number and the gate it popped on.</summary>
+public sealed record PopDetail(long Gn, short Gate) : RoundDetail;
+
+/// <summary>
 /// One round of a player's that has ended, as the generation-B quests count it (<see cref="GameHistory.ReadEndedRoundsAsync"/>; V775's
 /// lobby.quest_round).
 /// </summary>
@@ -80,7 +117,8 @@ public enum HistoryEnd
 /// <param name="EndedAt">Its last ledger transaction's time, whoever's money it moved: the round's end.</param>
 /// <param name="Stake">
 /// What the player staked: the table's stake at a card table, a slot spin's own (its row's: the ledger nets its stake and its win), else every
-/// movement out of its account in the round.
+/// movement out of its account in the round — what the balancing gave back unplayed is in it, unlike the history's "Cược"
+/// (<see cref="PlayedRound.Refund"/>), so that a round given back whole is still a round played.
 /// </param>
 /// <param name="Net">What the round moved on the player's money: its main account; its table stack for a table-stack card round.</param>
 public sealed record EndedRound(short Kind, long Id, short Game, DateTimeOffset EndedAt, long Stake, long Net);
@@ -329,6 +367,8 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                 played[round.Ref] = round;
             }
 
+            await AllGamesDetailsAsync(connection, transaction, playerId, played, cancellationToken).ConfigureAwait(false);
+
             // A pop without the popup's words (they name the popup's games alone, and throw for any other).
             var pops = chunk.Where(c => c.Candidate.Round.Kind == LedgerReferenceKind.JackpotPop).Select(c => c.Candidate.Round.Id).ToArray();
             if (pops.Length > 0)
@@ -370,17 +410,60 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     round.Service,
                     round.Number,
                     round.Line,
-                    round.TableStake ?? round.SpinStake ?? sums.Out,
+                    round.TableStake ?? round.SpinStake ?? (sums.Out - round.Refund),
                     sums.Net,
                     onMain ? candidate.BalanceAfter : null,
                     round.Played,
                     round.Result,
-                    round.End));
+                    round.End,
+                    round.Detail));
             }
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new AllGamesPage([.. lines.Skip(skip).Take(take)], lines.Count);
+    }
+
+    /// <summary>
+    /// The details the all-games cells read that a round's own reader has not in its row (ticket C, C2b-2): a Lô Đề draw's tickets, and a Bầu
+    /// Cua Bonus round as its own history writes it — one read each, only for a chunk that holds such a round. A round read without its
+    /// detail is a fault (CLAUDE.md rule 20), never a line without it.
+    /// </summary>
+    private static async Task AllGamesDetailsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, Dictionary<RoundRef, PlayedRound> played, CancellationToken cancellationToken)
+    {
+        var draws = played.Keys.Where(round => round.Kind == LedgerReferenceKind.LoDeDraw).ToList();
+        if (draws.Count > 0)
+        {
+            var tickets = await LoDeHistoryStore.ReadDrawTicketsAsync(connection, transaction, playerId, [.. draws.Select(draw => draw.Id)], cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var draw in draws)
+            {
+                played[draw] = played[draw] with
+                {
+                    Detail = new LoDeTicketsDetail(tickets.GetValueOrDefault(draw.Id)
+                        ?? throw new InvalidOperationException($"Lô Đề draw {draw.Id} has a line of player {playerId}'s without a ticket.")),
+                };
+            }
+        }
+
+        var bonus = played.Values.Where(round => round.Ref.Kind == LedgerReferenceKind.BauCuaRound && round.Game == BauCuaBonusGame.GameId)
+            .Select(round => round.Ref)
+            .ToList();
+        if (bonus.Count > 0)
+        {
+            var rounds = await BauCuaBonusHistoryStore.ReadPlayerRoundsAsync(
+                    connection, transaction, BauCuaBonusGame.GameId, playerId, [.. bonus.Select(round => round.Id)], cancellationToken)
+                .ConfigureAwait(false);
+            foreach (var round in bonus)
+            {
+                played[round] = played[round] with
+                {
+                    Detail = new BauCuaBonusDetail(rounds.GetValueOrDefault(round.Id)
+                        ?? throw new InvalidOperationException($"Bầu Cua Bonus round {round.Id} was read without player {playerId}'s bets.")),
+                };
+            }
+        }
     }
 
     /// <summary>
@@ -441,6 +524,8 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     continue;
                 }
 
+                // What left the account, the balancing's refund NOT taken off (unlike the history's "Cược"): a round the balancing gave back
+                // whole is still a round played, and dropping its stake to 0 would drop the round itself from every quest (the guard below).
                 var stake = round.TableStake ?? round.SpinStake ?? sums.Out;
                 if (stake > 0)
                 {

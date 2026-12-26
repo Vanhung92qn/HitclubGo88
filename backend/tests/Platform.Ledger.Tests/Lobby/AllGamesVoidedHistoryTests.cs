@@ -164,16 +164,17 @@ public sealed class AllGamesVoidedHistoryTests(PostgresFixture fixture)
         Assert.Equal(voided.Count + 1, page.Total);
         var wholly = page.Lines[0];
         Assert.Equal(
-            (LedgerReferenceKind.GameRound, alone.Id, HistoryEnd.WhollyRefunded, 3_000L, 0L, (long?)Funds, "Đặt Tài(3,000), Hoàn 3,000", (string?)"2-5-6(Tài)"),
+            (LedgerReferenceKind.GameRound, alone.Id, HistoryEnd.WhollyRefunded, 0L, 0L, (long?)Funds, "Đặt Tài(3,000), Hoàn 3,000", (string?)"2-5-6(Tài)"),
             (wholly.Kind, wholly.Id, wholly.End, wholly.Stake, wholly.Net, wholly.BalanceAfter, wholly.Played, wholly.Result));
         Assert.Equal(
             Enumerable.Reverse(voided).Select(round => (round.Kind, round.Id, round.Game, HistoryEnd.Voided, round.Stake, 0L, (long?)Funds, (string?)null)),
             page.Lines.Skip(1).Select(line => (line.Kind, line.Id, line.Game, line.End, line.Stake, line.Net, line.BalanceAfter, line.Result)));
         Assert.All(page.Lines.Skip(1), line => Assert.StartsWith("Đặt ", line.Played, StringComparison.Ordinal));
 
-        // The quests (C3b): the settled round alone — a voided one is no round played.
+        // The quests (C3b): the settled round alone — a voided one is no round played; the balancing's refund is still a round, and still
+        // its whole stake there (ticket 06, item 1: only the history's "Cược" takes it off).
         var ended = await history.ReadEndedRoundsAsync(me.Id, from, new HashSet<(short, long)>(), Ct);
-        Assert.Equal([(LedgerReferenceKind.GameRound, alone.Id)], ended.Select(round => (round.Kind, round.Id)));
+        Assert.Equal([(LedgerReferenceKind.GameRound, alone.Id, 3_000L)], ended.Select(round => (round.Kind, round.Id, round.Stake)));
         // The popup: none (every one netted to nothing).
         Assert.Empty(await history.ReadPageAsync(me.Id, 0, 50, Ct));
     }
@@ -216,7 +217,8 @@ public sealed class AllGamesVoidedHistoryTests(PostgresFixture fixture)
         Assert.Equal(
             [
                 (drained.Id, HistoryEnd.Voided, 3_000L, 0L, (long?)afterFlown, (string?)null),
-                (flown.Id, HistoryEnd.Settled, 15_000L, won - 10_000, (long?)afterFlown, null),
+                // The staked column is the bet that played; the 5,000 the void gave back is off it (ticket 06, item 1).
+                (flown.Id, HistoryEnd.Settled, 10_000L, won - 10_000, (long?)afterFlown, null),
             ],
             (await history.ReadAllGamesAsync(me.Id, from, 0, 50, Ct)).Lines.Select(line => (line.Id, line.End, line.Stake, line.Net, line.BalanceAfter, line.Result)));
 

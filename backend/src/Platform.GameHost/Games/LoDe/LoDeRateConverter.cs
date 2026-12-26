@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Games.LoDe;
@@ -20,11 +19,5 @@ internal sealed class LoDeRateConverter : JsonConverter<long>
         writer.WriteRawValue(TextOf(value), skipInputValidation: true);
     }
 
-    internal static string TextOf(long rateBp)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(rateBp);
-        var whole = (rateBp / Price.RateScale).ToString(CultureInfo.InvariantCulture);
-        var part = rateBp % Price.RateScale;
-        return part == 0 ? whole : whole + "." + part.ToString("D4", CultureInfo.InvariantCulture).TrimEnd('0');
-    }
+    internal static string TextOf(long rateBp) => Price.RateText(rateBp);
 }
