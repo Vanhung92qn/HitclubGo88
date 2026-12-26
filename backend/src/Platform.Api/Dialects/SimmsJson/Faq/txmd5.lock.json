@@ -3,8 +3,8 @@
   "browser": "159.0.8154.113",
   "sources": {
     "tools/faq-images/txmd5.json": "884e0c6e3eb82f0ac8bcb86e07db8394237a9bf11c50cef646ae50e299755f41",
-    "tools/faq-images/template.html": "d87e25b62e4f52a1350e8717d89bebd5183334f953be71794097a1d7b4a8fb4a",
-    "tools/faq-images/render.mjs": "5c8626048f7de9423f29b25be3d14f7052b98ce41c8062e0a41c0a48a0705e57",
+    "tools/faq-images/template.html": "537561e5b60aacb0c4e4538b036dda77798a9363c2140ea61bd4d8b57b931b43",
+    "tools/faq-images/render.mjs": "790103e2f084aeaf0fb86f5fde9983466ef00514c9e3857aab828ed98b623a8f",
     "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
     "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
     "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",

@@ -63,13 +63,22 @@ const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').repla
 const markup = (manifest, text) => escape(fill(manifest, text))
   .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
 
-// A line by its kind: "lead" (orange, no dot), "centre" (no dot), "fraction" (what is over the bar, a new line, what is under it), or a
-// dotted line — with three dice of one face before its text when it names one ("dice").
+// A card of a "cards" line: its coins ("DDDT": D red, T white), then its lines, each after " | ".
+function drawCard(manifest, text) {
+  const [coins, ...lines] = text.split(' | ');
+  if (!/^[DT]+$/.test(coins) || lines.length === 0) throw new Error(`no card in "${text}"`);
+  const row = [...coins].map((coin) => `<i class="${coin === 'D' ? 'red' : 'white'}"></i>`).join('');
+  return `<div class="card"><div class="coins">${row}</div>${lines.map((line) => `<div>${markup(manifest, line)}</div>`).join('')}</div>`;
+}
+
+// A line by its kind: "lead" (orange, no dot), "centre" (no dot), "fraction" (what is over the bar, a new line, what is under it), "cards"
+// (a row of cards, one a line), or a dotted line — with three dice of one face before its text when it names one ("dice").
 function drawLine(manifest, line) {
   if (line.kind === 'fraction') {
     const [over, under] = line.text.split('\n').map((part) => markup(manifest, part));
     return `<div class="line fraction"><span>${over}</span><span>${under}</span></div>`;
   }
+  if (line.kind === 'cards') return `<div class="line cards">${line.text.split('\n').map((card) => drawCard(manifest, card)).join('')}</div>`;
   if (line.kind && !['lead', 'centre'].includes(line.kind)) throw new Error(`no line of kind "${line.kind}"`);
   if (line.dice && !diceUrl[line.dice]) throw new Error(`no dice of face ${line.dice}`);
   const dice = line.dice ? `<span class="dice">${`<img src="${diceUrl[line.dice]}" alt="">`.repeat(3)}</span>` : '';
@@ -180,6 +189,8 @@ let failed = false;
 const names = manifests.flatMap((m) => m.images.map((i) => i.name));
 if (new Set(names).size !== names.length) throw new Error(`an image name is drawn by two manifests: ${names.join(', ')}`);
 try {
+  // Thrown away: the browser's first page scales the dice another way than every page after it.
+  await draw(browser, manifests[0], manifests[0].images[0]);
   for (const manifest of manifests) for (const image of manifest.images) {
     const first = await draw(browser, manifest, image);
     const second = await draw(browser, manifest, image);

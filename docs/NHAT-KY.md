@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-26 — Ảnh luật Xóc Đĩa: ba trang, vẽ theo luật thật của server (chat 08, gói 3)
+
+- **Việc**: khoá `xocDia` có ba ảnh: bảy cửa và tiền nhận, cách kiểm MD5, Hũ Phụng. Vẫn TẮT (`ReleaseLoadsRemoteImages`), lead bật khi gói X lên. Chi tiết: `cong/go88/HOP-DONG-XOC-DIA.md` §20.
+- **Tệp**: `tools/faq-images/xocdia.json`, `render.mjs`, `template.html`, `SimmsJsonRest.Faq.cs` (một mục giờ nhận nhiều trang), `XocDiaRulesImageTests.cs`.
+- **Cạm bẫy**: sửa `render.mjs` hay `template.html` là khoá của MỌI bộ ảnh đổi. Chat nào gộp sau phải chạy lại `node tools/faq-images/render.mjs` rồi commit khoá. Sáu ảnh cũ giữ đúng từng byte.
+- **Kiểm**: `GenerationBFaqTests`, `FaqImagesTests`, ba bài số của từng bộ ảnh.
+
 ## 2026-12-26 — Ô sảnh Xóc Đĩa hiện Hũ Phụng và cầu phòng Phụng (chat 08, gói 2)
 
 - **Việc**: ô Xóc Đĩa có lại nhãn hũ và 4 dòng trong bảng hũ như trang thật; số hũ và chấm cầu đều của phòng Phụng (trước là cầu Long, không hũ).

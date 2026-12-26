@@ -1,0 +1,38 @@
+{
+  "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
+  "browser": "159.0.8154.113",
+  "sources": {
+    "tools/faq-images/xocdia.json": "6f9d15bdbe9c79a51a972356c7a9f9469ef749d8754ad98951d463de6d7d33a1",
+    "tools/faq-images/template.html": "537561e5b60aacb0c4e4538b036dda77798a9363c2140ea61bd4d8b57b931b43",
+    "tools/faq-images/render.mjs": "790103e2f084aeaf0fb86f5fde9983466ef00514c9e3857aab828ed98b623a8f",
+    "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+    "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
+    "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+    "tools/faq-images/fonts/OFL.txt": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328",
+    "tools/faq-images/dice/dice-1.png": "e6865340f31c4d9439c7bf99b964bc9acd39708e08cc8cdb98fafba106df5957",
+    "tools/faq-images/dice/dice-6.png": "f65387121b144c92ecab7f06492c7288e1358385ace82bfe0281d34d7ff6a9e4"
+  },
+  "images": {
+    "xocdia-rules-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/xocdia-rules-landscape.png",
+      "key": "xocDia",
+      "width": 1200,
+      "height": 520,
+      "sha256": "86d5c7014102fc4d5c3de53f778a38c2c734c532e06a01161e92e296fe39eddd"
+    },
+    "xocdia-md5-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/xocdia-md5-landscape.png",
+      "key": "xocDia",
+      "width": 1200,
+      "height": 520,
+      "sha256": "e748f60a9200eaf44c0f1d247962c182659cb32ef6f459e1516ca5c37c7815f5"
+    },
+    "xocdia-hu-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/xocdia-hu-landscape.png",
+      "key": "xocDia",
+      "width": 1200,
+      "height": 520,
+      "sha256": "6080ddb2e1444f13271617347ef18af40b2e2fc6ebbf826f4e170e7303dce384"
+    }
+  }
+}

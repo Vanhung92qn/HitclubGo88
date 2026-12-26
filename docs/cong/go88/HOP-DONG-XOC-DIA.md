@@ -20,7 +20,7 @@ vào lại §4.
 
 Mục lục: 0 Tóm tắt, nguồn luật · 1 Vận chuyển, gid, mã chuẩn · 2 Sảnh và vào phòng · 3 Cửa, kết quả · 4 `202` · 5 `904` · 6 Lệnh cược
 `900`, `909` · 7 `901` · 8 `907` · 9 `915` · 10 Đóng bàn `910` · 11 Khung chung · 12 Không lộ · 13 Tiền, phỉnh · 14 Thời gian ·
-15 Hành vi sẵn của client · 16 So với Sunwin · 17 Hitclub · 18 Việc phải làm · 19 Hũ Phụng
+15 Hành vi sẵn của client · 16 So với Sunwin · 17 Hitclub · 18 Việc phải làm · 19 Hũ Phụng · 20 Ảnh luật
 
 **Nguồn:** mã client Go88 `H:\out\go88_moi_PROJECT` (HEAD `e50fabe2a`) và Hitclub `H:\out\hitclub_PROJECT` (HEAD `a2227eca9`), gốc
 `assets/`; phía ta: main `88fdc610`. Ký hiệu: **[ĐỌC]** người lập mở dòng đó 2026-12-14; **[ĐO]** đo bằng lệnh (diff, sha256, đọc prefab);
@@ -676,3 +676,22 @@ lúc đông ~583 tr (Chẵn/Lẻ 153 tr mỗi cửa, cửa khác ~55 tr) ⇒ qu�
   DB có ván mọi trạng thái, kịch bản trước deploy), `XocDiaSevenGatesGatewayTests.Phoenix` (JSON đầu–cuối), `XocDiaSevenGatesFramesTests`,
   `XocDiaSevenGatesBotChatterTests`, `JackpotPopAdminSwitchTests`, `JackpotEndpointContractTests`, `WorkerJackpotPopTests`,
   `DeployConsistencyTests`. Đột biến M1–M13: `../../NHAT-KY.md` 2026-12-18; bỏ điều kiện "có lệnh" ⇒ đỏ: 2026-12-26.
+
+## 20. Ảnh luật (26/12, phiếu 08 gói 3; để TẮT tới khi phát hành gói X)
+
+Client hỏi khoá `xocDia` của `popupFAQRemoteConfig`, mỗi nút một **trang** (chỉ số từ 0, `PopupFAQRemote.setGameID`; Hitclub, Go88 cùng số trang):
+
+| Trang | Mở từ | Ảnh | Nội dung |
+|---|---|---|---|
+| 0 | nút "?" của phòng (`gameIdFAQRemote`, `T606/GameConfigManager.ts:318`) | `xocdia-rules-landscape` | bảy cửa, tiền nhận về, luật tính tiền; thay ảnh có sẵn `resources/Help/luatCHoiXocDia.png`, cùng bố cục |
+| 1 | `onClickHelpMd5` (XDC:1700) | `xocdia-md5-landscape` | cách kiểm chuỗi MD5 (§4.1), ví dụ minh hoạ |
+| 2 | `onClickHelpHu` (XDC:1709), nút luật của lịch sử hũ (`T008/PopupBauCuaLSHu.ts:136`) | `xocdia-hu-landscape` | hũ góp thế nào, khi nào nổ, chia thế nào (§19.1) |
+
+- Mục có 3 ảnh ⇒ popup hiện hai mũi tên lật trang và số trang (`isShowPage: true`; số trang nằm dưới vùng ảnh). Không ảnh dọc: game chỉ chơi
+  ngang, và `fetchImg` lấy `URLs` khi `URLsPortrait` rỗng.
+- Chữ và số ở `tools/faq-images/xocdia.json`, là **luật của server**; `XocDiaRulesImageTests` so từng số, từng thẻ cửa với mã, ví dụ với `Commitment`.
+  Đổi tỉ lệ trả, mức góp hũ hay số ô hũ ⇒ bài đỏ tới khi sửa manifest và chạy lại `render.mjs`.
+- Trang 2 không nói hũ chỉ nổ khi admin đặt. Điều nó nói (từ 3 ô giống bát trở lên thì nổ) đúng với mọi ván: ván không nổ không bao giờ ra ≥ 3 ô.
+- `render.mjs` có thêm kiểu dòng `cards` (thẻ: hàng đồng xu, tên, ghi chú, tiền nhận), và vẽ bỏ một trang trước khi vẽ thật: trang đầu tiên của trình
+  duyệt thu nhỏ xúc xắc khác mọi trang sau, làm phép so "vẽ hai lần phải giống nhau" đỏ.
+- Chưa đo trên bản build có vá FAQ-1: cỡ 1200×520 là cỡ ảnh kiểm MD5 đã đo hiện trọn trong cùng popup.
