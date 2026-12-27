@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 22: kích hoạt số điện thoại, ảnh luật Cò Quay Nga, trang admin của họ slot cc30 (lead)
+
+- `bb2b6e955`, Hitclub 11:52, Go88 11:55, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V823 (kích hoạt số điện thoại, sandbox), V962 (cần gạt của họ slot cc30 đọc một lần).
+- **PostgreSQL thử của lead chậm vì ổ đĩa, không phải vì test nặng**: nhóm test sổ cái chạy gần 8 phút trên cụm cài thẳng ở Windows (cổng 55433) và bốn bài quá hạn 30 giây ngay lúc `CREATE DATABASE … TEMPLATE`; đúng các bài đó
+  xanh trong 16 giây và 68 giây trên container `postgres:18` với `fsync=off` (cổng 55480). Lượt kiểm của lead chuyển hẳn sang container này. Thấy test quá hạn hàng loạt lúc tạo DB thì nghi cụm PostgreSQL trước, đừng nghi mã.
+- Nhóm Ktek chuẩn bị xong: 15 phiếu (slot, Sicbo, Baccarat, Rồng Hổ), dải số V từ 1000, mốc EF từ `20261228200000`; hướng dẫn thêm một slot ở `docs/cong/go88/THEM-SLOT-KTEK.md`.
+
 ## 2026-12-27 — Lượt deploy 21: trang chỉnh cầu Hắc Hồng, Cò Quay Nga và Number Game, bảng xếp hạng Plinko (lead)
 
 - `54dd4b70b` (HEAD `753d3d746`), Hitclub 11:07, Go88 11:10, game-probe PASS 56 game ngay lần dò đầu ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V847 (bảng xếp hạng ngày 608), V852 (tiền theo từng số 302), V901 và V902
