@@ -41,19 +41,40 @@ public sealed partial class LiveBetStore
     public async Task<int> CloseDueAsync(LiveLease lease, ILiveShownStakes? shown, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
-        if (shown is null || shown.GameId != lease.GameId)
-        {
-            return await CloseDueAsync(lease, cancellationToken).ConfigureAwait(false);
-        }
+        return shown is null || shown.GameId != lease.GameId
+            ? await CloseDueAsync(lease, cancellationToken).ConfigureAwait(false)
+            : await CloseDueAsync(lease, round => shown.AtClose(round.SessionId), betAlone: false, cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// <see cref="CloseDueAsync(LiveLease, CancellationToken)"/> of a table whose source's jackpot is shared (docs/THIET-KE-HU.md §13.10): what it
+    /// showed of its guests is kept with each round a player bet on — on any other nobody has a part of a pop to be paid —, for a pop whose
+    /// amount the source tells minutes after the round (<see cref="ShareLateSourcePopAsync"/>).
+    /// </summary>
+    public Task<int> CloseDueKeepingTableAsync(LiveLease lease, ILivePortalJackpot jackpot, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        ArgumentNullException.ThrowIfNull(jackpot);
+        return CloseDueAsync(
+            lease,
+            round => jackpot.AtClose(round) is { } shown
+                ? [.. shown.NamesByGate.SelectMany(gate => gate.Value.Select(name => new LiveShownStake(name.PlayerId, name.DisplayName, checked((short)gate.Key), name.Amount)))]
+                : null,
+            betAlone: true,
+            cancellationToken);
+    }
+
+    private async Task<int> CloseDueAsync(
+        LiveLease lease, Func<LiveBetRoundRecord, IReadOnlyList<LiveShownStake>?> shown, bool betAlone, CancellationToken cancellationToken)
+    {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         // With each round: whether the Dealer's jackpot or result is already known (a late close) — its guests are then "not known":
         // what a table shows after the jackpot is out is not what it showed before it (V389 refuses them; review of live-core-4, L5b).
-        var due = new List<(long Id, long SessionId, bool DealerKnown)>();
+        var due = new List<(LiveBetRoundRecord Round, bool DealerKnown)>();
         await using (var select = new NpgsqlCommand(
             $"""
-            SELECT r.id, r.session_id,
+            SELECT {RoundColumns},
                    EXISTS (SELECT 1 FROM game.live_round AS l
                             WHERE l.game_id = r.game_id AND l.session_id = r.session_id AND (l.jackpot_raw IS NOT NULL OR l.result_raw IS NOT NULL))
               FROM game.live_bet_round AS r
@@ -69,14 +90,20 @@ public sealed partial class LiveBetStore
             await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                due.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetBoolean(2)));
+                due.Add((RoundOf(reader), reader.GetBoolean(12)));
             }
         }
 
-        foreach (var (id, sessionId, dealerKnown) in due)
+        foreach (var (round, dealerKnown) in due)
         {
-            var guests = dealerKnown ? null : Sound(AskSafely(shown, sessionId));
-            await WriteGuestsAsync(connection, transaction, lease.GameId, id, sessionId, guests, cancellationToken).ConfigureAwait(false);
+            // Read once the round is locked: every bet of it is in, and none comes any more.
+            if (betAlone && (await ReadWalletStakesAsync(connection, transaction, round.Id, cancellationToken).ConfigureAwait(false)).Staked == 0)
+            {
+                continue;
+            }
+
+            var guests = dealerKnown ? null : Sound(AskSafely(shown, round));
+            await WriteGuestsAsync(connection, transaction, lease.GameId, round.Id, round.SessionId, guests, cancellationToken).ConfigureAwait(false);
         }
 
         var closed = 0;
@@ -92,7 +119,7 @@ public sealed partial class LiveBetStore
                 connection,
                 transaction);
             AddLease(close, lease);
-            close.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = due.Select(round => round.Id).ToArray() });
+            close.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = due.Select(item => item.Round.Id).ToArray() });
             closed = await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -108,11 +135,11 @@ public sealed partial class LiveBetStore
         return closed;
     }
 
-    private static IReadOnlyList<LiveShownStake>? AskSafely(ILiveShownStakes shown, long sessionId)
+    private static IReadOnlyList<LiveShownStake>? AskSafely(Func<LiveBetRoundRecord, IReadOnlyList<LiveShownStake>?> shown, LiveBetRoundRecord round)
     {
         try
         {
-            return shown.AtClose(sessionId);
+            return shown(round);
         }
 #pragma warning disable CA1031 // A lane's fault is read as "not known" (Q-J6): the close never fails on it.
         catch (Exception)

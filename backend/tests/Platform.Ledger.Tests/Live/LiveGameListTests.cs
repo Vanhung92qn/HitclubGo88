@@ -91,7 +91,8 @@ public sealed class LiveGameListTests(PostgresFixture fixture)
         // It sees what it should: the two paying games, and the two checks.
         Assert.Equal(PayingGames, paying);
         Assert.All(RetiredJackpotGames, game => Assert.Null(catalog.RulesOf(game)));
-        Assert.Equal($"ck_live_guest_close_game={list}|ck_live_jackpot_pop_game={list}", await db.ScalarAsync<string>(ListsOfTheJackpotGames));
+        // The guests of a close are kept for two games more: 2305 and 2306 share the pops of their source's jackpot on the shared one (V813).
+        Assert.Equal($"ck_live_guest_close_game={list},2305,2306|ck_live_jackpot_pop_game={list}", await db.ScalarAsync<string>(ListsOfTheJackpotGames));
 
         // Each has its jackpot's start (V434, V435): the C5 tables not yet until a host that pays them decides; the three V736 took keep theirs.
         Assert.Equal(

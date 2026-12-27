@@ -29,6 +29,15 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     /// <summary>The longest a turn waits for the next when nothing was due.</summary>
     internal static readonly TimeSpan Sweep = TimeSpan.FromSeconds(1);
 
+    /// <summary>How often the pops the source told of rounds already ended are looked for, and the payments that failed tried again.</summary>
+    internal static readonly TimeSpan SourcePopsEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>How often what the table showed of its guests long ago is let go (<see cref="LiveBetStore.GuestsKept"/>).</summary>
+    internal static readonly TimeSpan ForgetEvery = TimeSpan.FromMinutes(10);
+
+    /// <summary>The most late pops one turn decides: the others wait for the next.</summary>
+    private const int MostLatePops = 20;
+
     internal static readonly TimeSpan DisposalWait = RoundDriver.DisposalWait;
     private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan AfterFailure = TimeSpan.FromSeconds(1);
@@ -52,6 +61,8 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     private LiveLease? _lease;
     private long _renewedAt;
     private int _fenced;
+    private long _sourcePopsAt;
+    private long _forgotAt;
     private Task? _drive;
     private Task? _keep;
     private int _steppingStopped;
@@ -61,7 +72,10 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     /// <param name="jackpot">The Sunwin pops (§5.14): decided before each settlement and each refund; null, none (a game without a jackpot).</param>
     /// <param name="shown">What the table showed of its guests, kept at each close for a pop to share on; null, none.</param>
     /// <param name="diagnosis">Why the game's rules cannot read a result, logged when a round is frozen for it (live-core-12); null, none.</param>
-    /// <param name="portalJackpot">The portal's own jackpot of the game (docs/THIET-KE-HU.md §13.10): decided before each settlement; null, none.</param>
+    /// <param name="portalJackpot">
+    /// The game's jackpot (docs/THIET-KE-HU.md §13.10), its source's while the source tells one: decided before each settlement, the pops the
+    /// source tells later once theirs has ended; null, none.
+    /// </param>
     internal LiveRoundDriver(
         LiveBetStore store, short gameId, LiveRoundTiming rounds, TimeProvider time, ILogger logger, string host, LeaseTiming timing,
         LiveJackpotStore? jackpot = null, ILiveShownStakes? shown = null, ILiveResultDiagnosis? diagnosis = null, ILivePortalJackpot? portalJackpot = null)
@@ -282,7 +296,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
             {
                 moved |= step.Due switch
                 {
-                    LiveRoundDue.Close => await _store.CloseDueAsync(lease, _shown, stop) > 0,
+                    LiveRoundDue.Close => await CloseAsync(lease, stop) > 0,
                     LiveRoundDue.Settle => await SettleAsync(lease, step.RoundId, stop),
                     LiveRoundDue.FreezeResultBeforeClose => await FreezeAsync(lease, step, LiveVoidReason.ResultBeforeClose, stop),
                     LiveRoundDue.FreezeNoResult => await FreezeAsync(lease, step, LiveVoidReason.NoResultInTime, stop),
@@ -306,8 +320,12 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
             moved = true;
         }
 
+        await ShareLateSourcePopsAsync(lease, stop);
         return moved ? TimeSpan.Zero : Sweep;
     }
+
+    private Task<int> CloseAsync(LiveLease lease, CancellationToken stop) =>
+        _portalJackpot is { Runs: true } jackpot ? _store.CloseDueKeepingTableAsync(lease, jackpot, stop) : _store.CloseDueAsync(lease, _shown, stop);
 
     private async Task<bool> SettleAsync(LiveLease lease, long roundId, CancellationToken stop)
     {
@@ -317,6 +335,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
             // decided now throws, and the round waits for the next turn, decided again under the same key.
             await DecideJackpotAsync(lease, roundId, stop);
             await DecidePortalJackpotAsync(lease, roundId, stop);
+            await ShareSourcePopAsync(lease, roundId, stop);
             if (!await _store.SettleAsync(lease, roundId, stop))
             {
                 return false;
@@ -441,6 +460,119 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The pop of the source's jackpot told with the result of a round about to settle (docs/THIET-KE-HU.md §13.10): shared, its players paid, so
+    /// the table shows it with the result. It never holds the round's own money up: what fails is said, and the round settles — a pop decided is
+    /// paid later under the same key, one not decided comes again with the source's history (<see cref="ShareLateSourcePopsAsync"/>).
+    /// </summary>
+    private async Task ShareSourcePopAsync(LiveLease lease, long roundId, CancellationToken stop)
+    {
+        if (_portalJackpot is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_portalJackpot.Runs && await _store.ShareSourcePopAsync(lease, roundId, _portalJackpot, stop) is { } decision)
+            {
+                Say(decision);
+            }
+
+            Say(await _store.PaySourcePopsAsync(_gameId, roundId, stop));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            SourcePopFailed(ex);
+        }
+    }
+
+    /// <summary>
+    /// Every <see cref="SourcePopsEvery"/>: the pops the source told of rounds of ours that ended without them, decided one by one, and every
+    /// player owed a share paid — the jackpot switched off since or not: a pop decided is a pop paid. Beside the rounds: it holds none up.
+    /// </summary>
+    private async Task ShareLateSourcePopsAsync(LiveLease lease, CancellationToken stop)
+    {
+        if (_portalJackpot is null || !IsDue(ref _sourcePopsAt, SourcePopsEvery))
+        {
+            return;
+        }
+
+        try
+        {
+            for (var pops = 0; pops < MostLatePops && _portalJackpot.Runs && await _store.ShareLateSourcePopAsync(lease, _portalJackpot, stop) is { } decision; pops++)
+            {
+                Say(decision);
+            }
+
+            Say(await _store.PaySourcePopsAsync(_gameId, roundId: null, stop));
+            if (IsDue(ref _forgotAt, ForgetEvery))
+            {
+                await _store.ForgetOldGuestsAsync(_gameId, stop);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            SourcePopFailed(ex);
+        }
+    }
+
+    /// <summary>Whether <paramref name="every"/> went by since <paramref name="last"/>, which is then now; the first time, at once.</summary>
+    private bool IsDue(ref long last, TimeSpan every)
+    {
+        if (last != 0 && _time.GetElapsedTime(last) < every)
+        {
+            return false;
+        }
+
+        last = _time.GetTimestamp();
+        return true;
+    }
+
+    private void Say(LiveSourcePopDecision decision)
+    {
+        if (decision.Pop is { } pop)
+        {
+            Log.SourcePopShared(_logger, _gameId, decision.RoundId, decision.SessionId, pop.Id, pop.Gate, pop.Amount ?? 0, decision.Late);
+        }
+        else if (decision.Reason is LiveSourcePopUnshared.GuestsUnknown)
+        {
+            Log.SourcePopGuestsUnknown(_logger, _gameId, decision.RoundId, decision.SessionId);
+        }
+        else
+        {
+            Log.SourcePopNotShared(_logger, _gameId, decision.RoundId, decision.SessionId, decision.Reason);
+        }
+    }
+
+    private void Say(IReadOnlyList<LiveSourcePopPayment> payments)
+    {
+        foreach (var payment in payments)
+        {
+            if (payment.Failure is { } failure)
+            {
+                Log.SourcePopUnpaid(_logger, failure, _gameId, payment.RoundId, payment.SessionId);
+            }
+            else if (payment.Paid is { } paid)
+            {
+                var sum = paid.Players.Sum(player => player.Won);
+                Log.SourcePopPaid(_logger, _gameId, paid.RoundId, paid.SessionId, paid.Players.Count, sum);
+                if (paid.Late)
+                {
+                    _portalJackpot!.PaidLate(paid);
+                }
+            }
+        }
+    }
+
+    private void SourcePopFailed(Exception exception)
+    {
+        if (_failures.TryWrite(out var heldBack))
+        {
+            Log.SourcePopFailed(_logger, exception, _gameId, heldBack);
+        }
+    }
+
     /// <summary>Keeps the lease alive every renewal period, whatever the steps are doing (as Tài Xỉu's keeper).</summary>
     private async Task KeepAsync(CancellationToken stop)
     {
@@ -525,6 +657,24 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — ask {PopId} of the portal's jackpot on gate {Gate} did not pop: {Reason}")]
         public static partial void PortalJackpotNotPopped(ILogger logger, short gameId, long roundId, long sessionId, long popId, int gate, string reason);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — its source's jackpot popped, shared here as pop {PopId} on gate {Gate}: {Amount} (after the round had settled: {Late})")]
+        public static partial void SourcePopShared(ILogger logger, short gameId, long roundId, long sessionId, long popId, int gate, long amount, bool late);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — its source's jackpot popped, not shared here: {Reason}")]
+        public static partial void SourcePopNotShared(ILogger logger, short gameId, long roundId, long sessionId, LiveSourcePopUnshared? reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — its source's jackpot popped on a gate of our players', but what the table showed of its guests there is not known: nothing is paid; an operator decides")]
+        public static partial void SourcePopGuestsUnknown(ILogger logger, short gameId, long roundId, long sessionId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — the pop of its source's jackpot paid {Players} player(s) {Paid}")]
+        public static partial void SourcePopPaid(ILogger logger, short gameId, long roundId, long sessionId, int players, long paid);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — the players of its source's pop could not be paid; tried again under the same key, the round goes on")]
+        public static partial void SourcePopUnpaid(ILogger logger, Exception exception, short gameId, long roundId, long sessionId);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: a pop of its source's jackpot could not be decided or paid just now; the rounds go on, it is tried again ({HeldBack} more held back)")]
+        public static partial void SourcePopFailed(ILogger logger, Exception exception, short gameId, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: lease acquired (epoch {Epoch}) by {Host}")]
         public static partial void Acquired(ILogger logger, short gameId, long epoch, string host);

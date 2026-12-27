@@ -1,4 +1,5 @@
 using Platform.Core.Time;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
@@ -14,7 +15,9 @@ namespace Platform.GameHost.Games.Live.GenerationB;
 /// the round's decision answers, in the database, before the round is settled.
 /// <para>
 /// While the source its rounds come from tells its own jackpot (<see cref="LiveSourceJackpotStore"/>, V812), that one is told in every place
-/// instead — the pool, the lobby's row, the history —, and the portal's own rests.
+/// instead — the pool, the lobby's row, the history —, and the portal's own rests. A pop of that source is shared at the table by the round
+/// driver too (V813): with the round's result when it is known whole then, as any pop; else once the source tells it, and the room is told
+/// who was paid (<see cref="PaidLate"/>).
 /// </para>
 /// </summary>
 /// <remarks>
@@ -36,6 +39,8 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
     private readonly LiveGenerationBGuests<TGame> _guests;
     private readonly JackpotStore _store;
     private readonly LiveSourceJackpotStore _source;
+    private readonly ILivestreamChat _chat;
+    private readonly ILiveRulesCatalog _rules;
     private readonly DatabaseWork _database;
     private readonly BusinessCalendar _calendar;
     private readonly TimeProvider _time;
@@ -48,6 +53,8 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
         LiveGenerationBGuests<TGame> guests,
         JackpotStore store,
         LiveSourceJackpotStore source,
+        ILivestreamChat chat,
+        ILiveRulesCatalog rules,
         DatabaseWork database,
         BusinessCalendar calendar,
         TimeProvider time,
@@ -58,6 +65,8 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
         _guests = guests;
         _store = store;
         _source = source;
+        _chat = chat;
+        _rules = rules;
         _database = database;
         _calendar = calendar;
         _time = time;
@@ -109,6 +118,25 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
                 ]));
     }
 
+    /// <summary>A line of the room's own a player paid, the largest share first: the round's result showed no pop, and its money came by itself.</summary>
+    public void PaidLate(LiveSourcePopPaid paid)
+    {
+        ArgumentNullException.ThrowIfNull(paid);
+        try
+        {
+            var gate = _rules.RulesOf(GameId)?.GateWords(paid.Gate) ?? paid.Gate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var player in paid.Players)
+            {
+                _chat.TellNotice(GameId, LiveGenerationBWords.PaidLate(paid.SessionId, gate, player.DisplayName, player.Won));
+            }
+        }
+        catch (Exception ex)
+        {
+            // The money is paid whatever the room is told.
+            LiveGenerationBLog.ChatNotTold(_logger, ex, _game.Name, 0);
+        }
+    }
+
     /// <summary>
     /// The pool now, the source's own while it tells one; null when the jackpot is off or it could not be read within <see cref="ReadBudget"/>.
     /// </summary>
@@ -134,8 +162,8 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
 
     /// <summary>
     /// The newest pops, each with its largest shares, players' and guests' alike: none while the jackpot is off; <paramref name="untoldSession"/>'s
-    /// left out — a round whose result the pages are not told yet pops nothing for them yet. The source's own, while it tells a jackpot, with
-    /// nobody's share: who it paid is not ours to know.
+    /// left out — a round whose result the pages are not told yet pops nothing for them yet. The source's own, while it tells a jackpot, each with
+    /// the shares our table gave of it, none for one it did not share: who the source paid is not ours to know.
     /// </summary>
     public async Task<IReadOnlyList<LiveGenerationBPop>> HistoryAsync(long untoldSession, CancellationToken cancellationToken)
     {
@@ -147,10 +175,16 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
         if (await _database.BoundedAsync(token => _source.ReadPoolAsync(GameId, token), cancellationToken) is not null)
         {
             var told = await _database.BoundedAsync(token => _source.ReadPopsAsync(GameId, PopsListed, token), cancellationToken);
+            var (shared, _) = await _database.BoundedAsync(token => _store.ReadHistoryAsync(GameId, PopsListed, 0, token), cancellationToken);
+            var winners = shared.ToDictionary(item => item.Pop.Gn, item => item.Winners);
             return
             [
                 .. told.Where(pop => pop.SessionId != untoldSession).Select(pop => new LiveGenerationBPop(
-                    pop.SessionId, _game.EidOf(pop.Gate!.Value), pop.Amount!.Value, pop.ToldAt ?? TimeOf(pop.RecordedAt!.Value), [])),
+                    pop.SessionId,
+                    _game.EidOf(pop.Gate!.Value),
+                    pop.Amount!.Value,
+                    pop.ToldAt ?? TimeOf(pop.RecordedAt!.Value),
+                    SharesOf(winners.GetValueOrDefault(pop.SessionId) ?? []))),
             ];
         }
 
@@ -162,9 +196,12 @@ internal sealed class LiveGenerationBJackpot<TGame> : ILivePortalJackpot
                 _game.EidOf(checked((short)item.Pop.Gate)),
                 item.Pop.Amount ?? 0,
                 TimeOf(item.Pop.DecidedAt ?? item.Pop.AskedAt),
-                [.. item.Winners.Select(share => new LiveGenerationBPopShare(share.DisplayName, share.Won, share.Stake))])),
+                SharesOf(item.Winners))),
         ];
     }
+
+    private static IReadOnlyList<LiveGenerationBPopShare> SharesOf(IReadOnlyList<JackpotShare> winners) =>
+        [.. winners.Select(share => new LiveGenerationBPopShare(share.DisplayName, share.Won, share.Stake))];
 
     private string TimeOf(DateTimeOffset at) => LiveGenerationBFrame.PopTimeOf(_calendar.LocalTimeOf(at).DateTime);
 

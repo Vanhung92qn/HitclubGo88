@@ -8,8 +8,8 @@ import './livejackpot.css'
 // dealer's, so there is nothing to set: the page shows the pot, the round on the table with its real money, and asks a pop on a gate of the
 // round taking bets. The round decides it once the dealer's result is in, just before it is settled; the gate is chosen here, apart from the
 // result, as the clients' rules pictures say. Shared by what each name staked on the gate, the guests' names too; the real players' shares
-// come from the house's capital. While the table shows HITCLUB's own jackpot (V812) there is nothing to ask: the page shows that pot and its
-// pops. The shared parts and their shape: taixiuParts (txp-…); this page's own: livejackpot.css (lj-…).
+// come from the house's capital. While the table shows HITCLUB's own jackpot (V812) there is nothing to ask: the page shows that pot, its
+// pops, and what our table shared of each (V813). The shared parts and their shape: taixiuParts (txp-…); this page's own: livejackpot.css (lj-…).
 
 const POLL_MS = 2000
 const TICK_MS = 250
@@ -30,7 +30,34 @@ const REFUSED: Record<string, string> = {
   source: 'Bàn đang hiện hũ của HITCLUB, trang này không cho nổ được.',
 }
 
+// Why a pop of HITCLUB's was not shared at our table.
+const UNSHARED: Record<number, string> = {
+  1: 'Không chia: ván bên mình đã huỷ và hoàn cược',
+  2: 'Không chia: cửa này không có ở bàn mình',
+  3: 'Không có người thật ở cửa nổ',
+  4: 'Chưa trả: không biết khách trên cửa đã cược bao nhiêu',
+  5: 'Không chia: ván đã nổ hũ tự góp',
+}
+
+// What came of HITCLUB's pop at our table; bad: money a player is still owed, or an amount told otherwise.
+function cameOf(p: api.LiveSourcePop): { text: string; bad?: boolean } | null {
+  if (p.shared !== null) {
+    if (p.players === 0) return { text: UNSHARED[3] }
+    const who = `${p.players} người thật`
+    if (p.paidAt === null) return { text: `Chưa trả ${fmt(p.won)} cho ${who}${p.payError ? `, đang thử lại. Lỗi: ${p.payError}` : ''}`, bad: true }
+    return { text: `Đã trả ${who} ${fmt(p.won)}` }
+  }
+  if (p.reason !== null) return { text: UNSHARED[p.reason] ?? 'Không chia', bad: p.reason === 4 }
+  return p.due && p.amount !== null ? { text: 'Đang chia' } : null
+}
+
 type Gate = { gate: number; name: string; figure: ReactNode; cls: string }
+
+// A moment of another day than today's, perhaps.
+function dayTimeText(at: string): string {
+  return new Date(at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+}
+
 type Game = { title: string; eyebrow: string; gates: ReadonlyArray<Gate>; result: (raw: string) => ReactNode }
 
 function Dice({ faces }: { faces: ReadonlyArray<number> }): ReactNode {
@@ -170,8 +197,9 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
           <h1 className="page-title">{game.title} <span className="txp-dim">#{gid}</span></h1>
           {source ? (
             <p className="page-sub">
-              Bàn đang hiện <b>hũ thật của HITCLUB</b>, nổ khi bên đó nổ. Trang này chỉ để xem. Bàn mới hiện số hũ, chưa nổ và chưa trả hũ này cho
-              người chơi.
+              Bàn đang hiện <b>hũ thật của HITCLUB</b>, nổ khi bên đó nổ. Trang này chỉ để xem.{' '}
+              {source.paidSince === null ? 'Bàn mới hiện số hũ, chưa trả hũ này cho người chơi.'
+                : <>Người thật ở cửa nổ được chia theo phần cược của mình trên cửa, vốn nhà cái trả, tính từ ván mở lúc <b className="num">{dayTimeText(source.paidSince)}</b>.</>}
             </p>
           ) : (
             <p className="page-sub">
@@ -225,14 +253,17 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
           <CardHead title="HITCLUB nổ hũ" sub="mới nhất trước" />
           {source.pops.length === 0 ? <p className="txp-empty">Chưa ghi được lần nổ nào.</p> : (
             <ul className="lj-list pops">
-              {source.pops.map((p) => (
-                <li key={p.gn}>
+              {source.pops.map((p) => {
+                const came = cameOf(p)
+                return <li key={p.gn}>
                   <span className="lj-who"><b className="num">#{p.gn}</b><small>{p.eid === null ? 'chưa rõ cửa' : p.gate === null ? `cửa lạ (số ${p.eid})` : gateName(p.gate)}</small></span>
-                  <span className="lj-came">{p.amount === null ? <small>Vừa nổ, chờ HITCLUB báo số tiền</small> : <b className="num">{fmt(p.amount)}</b>}
+                  <span className="lj-came">{p.amount ?? p.shared ? <b className="num">{fmt((p.amount ?? p.shared)!)}</b> : <small>Vừa nổ, chờ HITCLUB báo số tiền</small>}
+                    {came ? <small className={came.bad ? 'bad' : undefined}>{came.text}</small> : null}
+                    {p.shared !== null && p.amount !== null && p.shared !== p.amount ? <small className="bad">Bàn mình đã chia {fmt(p.shared)}, HITCLUB báo {fmt(p.amount)}</small> : null}
                     {p.otherEid !== null || p.otherAmount !== null ? <small>HITCLUB báo lại khác: {p.otherEid === null ? '' : `cửa số ${p.otherEid}`}{p.otherEid !== null && p.otherAmount !== null ? ', ' : ''}{p.otherAmount === null ? '' : fmt(p.otherAmount)}. Đang giữ lần báo đầu.</small> : null}</span>
                   <small className="lj-by">{p.at ?? timeText(p.recordedAt)}</small>
                 </li>
-              ))}
+              })}
             </ul>
           )}
         </section> : <section className="txp-card" aria-label="Nổ hũ">

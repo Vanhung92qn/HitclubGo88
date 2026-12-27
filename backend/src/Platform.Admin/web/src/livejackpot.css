@@ -79,6 +79,8 @@
 .s1 .lj-state { color: var(--accent); }
 .s2 .lj-state { color: var(--success); }
 .lj-came { display: grid; min-width: 0; }
+.lj-came small { overflow-wrap: anywhere; }
+.lj-came .bad { font-weight: 600; color: var(--danger); }
 .lj-by { text-align: right; overflow-wrap: anywhere; }
 
 @media (max-width: 860px) {

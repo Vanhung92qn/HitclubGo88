@@ -99,9 +99,9 @@ public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
                 Assert.Equal(rowsBefore, await RowsAsync(db, origin: false));
                 Assert.Equal("1:3", await db.ScalarAsync<string>("SELECT string_agg(DISTINCT origin::text, ',') || ':' || count(*) FROM game.jackpot_pop"));
 
-                // The two CHECKs, validated; the trigger.
+                // The two CHECKs, validated — the third origin is V813's, a live table's source —; the trigger.
                 Assert.Equal(
-                    "ck_jackpot_pop_origin:t:CHECK ((origin = ANY (ARRAY[1, 2])))|ck_jackpot_pop_rule_popped:t:CHECK (((origin = 1) OR (status = 2)))",
+                    "ck_jackpot_pop_origin:t:CHECK ((origin = ANY (ARRAY[1, 2, 3])))|ck_jackpot_pop_rule_popped:t:CHECK (((origin = 1) OR (status = 2)))",
                     await db.ScalarAsync<string>(
                         """
                         SELECT string_agg(conname || ':' || CASE WHEN convalidated THEN 't' ELSE 'f' END || ':' || pg_get_constraintdef(oid), '|' ORDER BY conname)
@@ -111,11 +111,12 @@ public sealed class TaiXiuJackpotByRuleMigrationTests(PostgresFixture fixture)
                     "SELECT count(*) FROM pg_trigger WHERE tgrelid = 'game.jackpot_pop'::regclass AND tgname = 'trg_jackpot_pop_born_popped' AND tgenabled = 'O'"));
 
                 // As the runtime role (platform_app), the one that writes pops: a row written popped as an operator's is refused (GAM02); a
-                // rule's row asked, and a third origin, by the CHECKs; origin is nobody's to change.
+                // rule's row asked, and a fourth origin, by the CHECKs; a source's pop on a game without one (V813); origin is nobody's to change.
                 var round = await db.ScalarAsync<long>($"SELECT max(round_id) FROM game.jackpot_pop WHERE status = 2");
                 await RefusedAsync(db, "GAM02", Insert(round, status: 2, origin: 1, amount: "1000", results: "'{6,6,6}'"));
                 await RefusedAsync(db, PostgresErrorCodes.CheckViolation, Insert(round + 100_000, status: 1, origin: 2, amount: "NULL", results: "NULL"));
-                await RefusedAsync(db, PostgresErrorCodes.CheckViolation, Insert(round + 100_000, status: 3, origin: 3, amount: "NULL", results: "NULL", reason: "'test'"));
+                await RefusedAsync(db, PostgresErrorCodes.CheckViolation, Insert(round + 100_000, status: 3, origin: 4, amount: "NULL", results: "NULL", reason: "'test'"));
+                await RefusedAsync(db, "GAM02", Insert(round + 100_000, status: 2, origin: 3, amount: "1000", results: "'{6,6,6}'"));
                 await RefusedAsync(db, PostgresErrorCodes.InsufficientPrivilege, "UPDATE game.jackpot_pop SET origin = 2");
 
                 // The table's owner is let be (it may drop the trigger as well): a fixture writes a pop whole. Rolled back.
