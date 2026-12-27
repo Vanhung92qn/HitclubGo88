@@ -488,6 +488,17 @@ internal sealed partial class Cc30Session : ICc30Protocol
         }
     }
 
+    /// <summary>
+    /// The player's gold as the ledger now holds it, in the amount the client reads: what a join must carry for a client that
+    /// shows the wallet from its join alone (Director.js:306). Zero only when the ledger holds no account of theirs, which is
+    /// truly nothing; a read that FAILS throws from here (CLAUDE.md §3.2 rule 20) — the join is refused, no number made up.
+    /// </summary>
+    public async Task<long> GoldAsync(CancellationToken stop)
+    {
+        var balances = await _services.Database.BoundedAsync(token => _services.Ledger.ReadPlayerBalancesAsync([PlayerId], token), stop);
+        return Own(balances) is { } balance ? Cc30Wallet.Amount(balance.Gold) : 0;
+    }
+
     /// <summary>The player's own among <paramref name="balances"/>; none when it is not there.</summary>
     public PlayerBalances? Own(IReadOnlyList<PlayerBalances> balances)
     {

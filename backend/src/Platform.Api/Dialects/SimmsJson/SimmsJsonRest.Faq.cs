@@ -72,6 +72,9 @@ internal static class SimmsJsonFaq
     /// played in landscape alone.</item>
     /// <item><c>aviator</c>: the "Luật chơi" of Aviator's side menu (PopupBackAviator.ts:59-65), in the popup of <c>taixiuBalance</c>,
     /// which it opens in landscape alone (<c>showPopupFAQRemote</c>'s default).</item>
+    /// <item><c>bauCuaBonus</c>: Bầu Cua Bonus 3012's one page, the "?" of its back menu (Hitclub T015/BauCuaBonusMainMenu.ts:18, Go88
+    /// T016/BauCuaBonusMainMenu.ts:18), asked for with no orientation, so the popup of <c>taixiuBalance</c> in landscape. The game is
+    /// played in landscape alone.</item>
     /// <item><c>8Gates</c>: Bát Môn's two pages, the rules and the jackpot, in a popup of its own (8Gates/PopupFAQ, the same prefab on both
     /// portals; the "?", T058/EightGateController.ts), which shows an image 1140 wide as it is. In landscape alone.</item>
     /// <item><c>hacHong</c>: Hắc Hồng 610's two pages, the rules and the jackpot, in a popup of its own: HHPopupManager.showHelpPopup holds
@@ -80,6 +83,10 @@ internal static class SimmsJsonFaq
     /// nothing reads. In landscape alone, 1040 wide as the prefab shows it.</item>
     /// <item><c>taixiuLive</c>: Live Tài Xỉu 2305's "?" (TXLiveController.ts, Go88 T099 :604, Hitclub :602), in the popup of <c>taixiuBalance</c>.
     /// Live Xóc Đĩa 2306 opens the client's own popup and asks for no key.</item>
+    /// <item><c>vgmn_203</c>: Long Tu 612's "Luật chơi" (LongTuFunction.onRulesClick, both clients), which asks under the client's own
+    /// <c>GAMEID.LONG_TU</c> and in landscape alone. Its <c>path</c> and <c>pathPortrait</c> go unread: the game instantiates its own
+    /// prefab (<c>longtu/_frompack/PopupFAQLongTu.prefab</c>, the same in both clients) and only sets the id on it. That prefab's scroll
+    /// view shows 1255x535 with the sprite in RAW size, so the image is shown whole and unscaled.</item>
     /// <item>The eight C5 tables' "LUẬT CHƠI" (T067/C5GameAdapter.ts showGuide :320-334, both clients), in landscape alone, each under the key
     /// the client falls back to while its <c>c5Config</c> entry sends an empty <c>faqKey</c>: its FAQ_KEY table (:59-65, note the capital C of
     /// <c>C5XocDiaLiveBigWin</c>), or "c5" and the table's name in C5Game (:20-31, :311-318).</item>
@@ -93,9 +100,11 @@ internal static class SimmsJsonFaq
         ("lodeST", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["lodest-rules-landscape"], ["lodest-rules-portrait"]),
         ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["xocdia-rules-landscape", "xocdia-md5-landscape", "xocdia-hu-landscape"], []),
         ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["aviator-rules-landscape"], []),
+        ("bauCuaBonus", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["baucuabonus-rules-landscape"], []),
         ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", ["batmon-rules-landscape", "batmon-hu-landscape"], []),
         ("hacHong", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote", ["hachong-rules-landscape", "hachong-hu-landscape"], []),
         ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-landscape"], ["live-taixiu-portrait"]),
+        ("vgmn_203", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["longtu-rules-landscape"], []),
         ("c5BaccaratLongBao", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-long-bao-landscape"], []),
         ("c5BaccaratBigWin", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-landscape"], []),
         ("c5RongHo", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-rongho-landscape"], []),

@@ -275,13 +275,106 @@ Cảnh Plinko **không có** nút lịch sử của riêng nó (không tệp nà
 - Chốt: `GenBAllGamesGuardTests` (608 ⇒ `PlinkoSpin`, ô phải khác `None`) · `AllGamesDetailHistoryTests` (ván ép 150×: "Cược" = cả tiền cược
   dù ví chỉ đổi phần ròng).
 
-🔴 Còn thiếu (gói sau): lần **nổ hũ** không ghi `game.jackpot_pop` (hũ Plinko nổ trong chính giao dịch lần quay, `plinko_spin.jackpot_won`),
-nên bảng vàng và tin nổ hũ ở sảnh chưa thấy nó. Chỉ là trình bày, không chạm tiền.
+---
+
+## 13. Bảng hũ của chính cảnh Plinko
+
+Nút lịch sử hũ trong cảnh (`PlinkoController.onClickedLSHBtn`, go88 T649:462-479; hitclub T650 cùng chỗ) nạp prefab
+`Slots/LSHView_Plinko` (thành phần `LSHPlinko` ⊂ `SlotLSHView`) rồi gọi `showData(GAME.PLINKO)` với `GAME.PLINKO = 270`
+(`T642/MessageCardGameHandler.ts:116`). `SlotLSHView.showData` (`T074/SlotLSHView.ts:43`) gửi **không kèm phiên**:
+
+```
+GET {jackpot_history_url}?game_id=270&offset=<trang × 9>&limit=9
+```
+
+tức `/api/history/jackpots`, đúng tuyến mọi game đời B dùng chung (`SimmsJsonRest.Boards.cs`).
+
+- **Nguồn**: `game.plinko_spin` có `jackpot_won > 0`, mới nhất trước (`ix_plinko_spin_pops`, V890) — đọc thẳng bảng ván của mình,
+  **y như các mini slot**. Hũ Plinko là tiền của tài khoản riêng (`AccountKind.PlinkoJackpot`), không phải hũ dùng chung
+  `game.jackpot_pop`, thứ mà V031 ghi rõ "là con số bên cạnh game, không bao giờ là tiền" — hai mô hình không trộn.
+- **Cả hai loại ván**: mini game của một "Thử Vận May" thắng (kind 2) cũng nổ hũ được và cược 0; dòng của nó mang `totalBet` 0, và
+  chính ô của client đọc số 0 đó để in chữ "Thử vận may" (`T648/LSHPlinkoItem.ts:29-33`, hitclub `T649` cùng dòng).
+- **Ô một dòng** (`LSHPlinkoItem.initValue`): `timestamp` (mili giây) · `content.displayName` · `content.betting` (mức cược) ·
+  `content.sessionId` (in "#…") · `content.totalBet` · tiền thắng đọc `content.jackpotWin` → `content.jackpot` → `content.jackpotCredit`
+  → "-". Dòng mang `jackpot`, ô mà mọi bảng khác cũng mang; không mang `symbols` (Plinko không có cuộn hình).
+- Chốt: `GenBBoardsTests.The_jackpot_history_of_plinko_…` — API thật, PostgreSQL thật, ghim đúng bộ khoá
+  `displayName, betting, jackpot, gameId, sessionId, totalBet`, ván không nổ không có mặt, hỏi bằng 608 thì rỗng.
+  Đột biến: đổi tên ô `totalBet` → `totalbet` ⇒ bài ĐỎ ("Expected: totalBet / Actual: totalbet").
+
+Tin nổ hũ ở sảnh thì **không** đụng tới: `LobbyAutoNewsStore` chỉ đọc `game.jackpot_pop`, và tin tự động (`source <> 0`) client đời B
+không đọc ở đâu cả (chủ dự án qua lead, 2026-12-27) — mọi hũ-là-tiền, kể cả các mini slot, đều không lên tin.
 
 ---
 
-## 13. Câu hỏi mở
+## 14. Lệnh của nhà vận hành: đặt bước rơi và ép nổ hũ
+
+Bảng `game.plinko_force` (V890) giữ **một** lệnh đang chờ cho mỗi (game, người chơi) — `uq_plinko_force_waiting`. V891 thêm
+hai cột và ba ràng buộc để lệnh nói đủ cho một lần **nổ hũ**:
+
+| Cột | Nghĩa |
+|---|---|
+| `steps smallint[]` | Ô rơi của từng bi: **khoảng cách từ ô giữa**, `0` = ô giữa … `7` = ô ngoài cùng (§4, bảng hệ số).
+  Số phần tử = số bi của lần thả. Khoảng hợp lệ do `ck_plinko_force_bins` (V892) giữ. |
+| `pop boolean` | Lệnh này là lệnh **ép nổ hũ**. |
+| `stake bigint` | Mức cược lệnh áp cho; `NULL` = hợp mọi mức. Lệnh nổ hũ **bắt buộc** nêu mức. |
+
+- 🔴 **Hũ nằm trong mini game**, mà chỉ lát BONUS của vòng quay mở ra, mà chỉ **thanh Lượt Quay đầy** mới quay được (§4–§6).
+  Nên một lệnh nổ hũ **đồng thời là lệnh về bi**: mọi bi vào ô giữa. Hai đầu cùng nói một điều — DB từ chối bằng
+  `ck_plinko_force_pop` (`steps <@ ARRAY[0]`), và `PlinkoRules.Spin` **ném lỗi** nếu cần lát BONUS mà bi không làm đầy thanh.
+  Phanh hỏng thì đóng, không bao giờ mở (CLAUDE.md quy tắc 16).
+- 🔴 **Một hũ cho mỗi mức cược** (`game.plinko_pool`: 100/500/1000/5000/10000). Lệnh nổ hũ phải nêu `stake`
+  (`ck_plinko_force_pop_names_its_pool`), và `PlinkoSpinStore.ReadLeversAsync` **bỏ qua** lệnh mà mức cược hoặc số bi không
+  khớp lần thả này — lệnh của mức 100 không bao giờ moi hũ của mức 500.
+- Lệnh **vẫn rút đúng số ngẫu nhiên** mà một ván tự nhiên rút (`MiniGame.DrawRound` quay rồi mới `|| pop`): lệnh của nhà vận
+  hành không đổi dòng ngẫu nhiên, nên ván sau vẫn như ván sau của một ván thường.
+- Tiền thì **không có gì riêng**: một lần thả vẫn là MỘT giao dịch (§9), hũ trả từ `AccountKind.PlinkoJackpot`, nhà cái nạp lại
+  hạt giống trong cùng giao dịch đó. Lệnh chỉ đổi **kết quả**, không đổi đường tiền. `outcome_from = Forced`.
+- Quyền: V890 không cho `backoffice_app` gì cả; V891 cho **đọc** sáu bảng Plinko, **ghi** một lệnh
+  (`INSERT (game_id, player_id, steps, pop, stake, created_by)`), **huỷ** lệnh (`UPDATE (status)`), và núm auto thua
+  (`game.plinko_lever.auto_lose_bp`, phần vạn — hình dạng của mini slot, không phải `game.result_control`). Nó **không** được
+  ghi `game.plinko_spin`: ván là của runtime, trong đúng giao dịch chuyển tiền.
+- Chốt: `PlinkoSpinStoreTests.An_ordered_pop_pays_the_pool_of_its_bet_level_…` (PostgreSQL thật: hũ trả bằng quỹ + phần góp của
+  chính lần thả, quỹ về hạt giống, quỹ mức 500 không suy suyển, ví đổi đúng phần ròng, sổ cân, một giao dịch, lệnh bị tiêu) và
+  `An_order_of_one_bet_level_is_not_an_order_for_a_spin_of_another`. `PlinkoAdminMigrationTests` chạy V891 trên DB **đã có dòng**
+  (ba lệnh cũ mọi trạng thái) — không phải template rỗng — rồi dò từng ràng buộc mới theo tên.
+  Đột biến: bỏ phép so mức cược trong `ReadLeversAsync` ⇒ bài thứ hai ĐỎ (`Assert.False() Failure`).
+
+---
+
+## 15. Trang quản trị — "Chỉnh cầu → Plinko"
+
+Một trang cho cả hai cổng (`Plinko.tsx` + `plinko.css`, mục `control` của `gamePages.tsx` mang `portalGame: 608` nên chỉ hiện ở
+cổng có 608). Thanh thống kê, bộ chọn kỳ và màu tiền dùng chung với mục Slot (`SlotParts`); `Hero` của Slot thì **không** (nó
+viết "Slot ·" trước tiêu đề), trang giữ `page-head` của khung.
+
+| Endpoint (`AdminPlinkoEndpoints`) | Quyền | Việc |
+|---|---|---|
+| `GET /api/admin/games/608/plinko-board?from=&to=` | Read | công tắc, núm auto thua, năm hũ, thống kê kỳ + từng ngày, lượt thả gần nhất, lệnh đang chờ, người chơi trong kỳ |
+| `POST …/plinko-order` `{username, steps[], stake?}` | SuperadminWrite | đặt ô rơi cho **lần thả kế tiếp** của một người chơi |
+| `DELETE …/plinko-order?username=` | SuperadminWrite | huỷ lệnh đang chờ |
+| `POST …/plinko-pop` `{username, stake, balls}` | SuperadminWrite | hẹn nổ hũ một mức cược: mọi bi vào ô giữa |
+| `POST …/plinko-auto-lose` `{bp}` | SuperadminWrite | núm auto thua (phần vạn) — trang **Auto thua** gọi, không phải trang này |
+
+- Game id khác 608 ⇒ **404**: trang này là của riêng Plinko. Khoảng ngày qua `AdminDays.Answers`; mọi ghi đều audit trong cùng
+  giao dịch (`PlinkoAdmin`), và ghi đổi kết quả bị từ chối **409 `disabled`** khi đăng ký công khai đang mở (chế độ lab).
+- 🔴 **Ô rơi là khoảng cách từ ô giữa, 0–7** — trang đếm bi theo từng ô, endpoint kiểm `IsBin`, DB kiểm `ck_plinko_force_bins`
+  (V892). Hai đầu cùng nói một điều, như `ck_plinko_force_pop` ở §14.
+- 🔴 Nút **"Hẹn nổ hũ" không nổ ngay**: trang nói thẳng rằng lần thả bi kế tiếp *của đúng người chơi đó, ở đúng mức cược đó,
+  với đúng số bi đó* mới nổ; thả khác thì lệnh vẫn nằm chờ. Mỗi mức cược một hũ riêng nên ô chọn hũ là ô chọn **mức cược**.
+- "Nhà cái giữ" = `total_bet − contribution − bins_won − wheel_won − mini_won − top_up` — đúng phần ròng mà
+  `PlinkoSpinStore` ghi cho tài khoản nhà cái, không phải hiệu cược trừ trả.
+- Công tắc game dùng endpoint chung `/api/admin/games/608/switch` (bước xác thực lại — step-up — cho lần ghi nguy hiểm đầu,
+  rồi 5 phút sau mới hỏi lại). Mở được vì 608 có dòng `game.session_game` (V846): thiếu dòng đó, endpoint chung từ chối
+  **409 `not_openable` / `no_driver`**.
+- Auto thua **không** nằm trên trang này: nó ở trang `Auto thua` cùng các game khác, nhóm slot (phần vạn), ghi
+  `game.plinko_lever.auto_lose_bp` — hạ về 0 thì luôn được, còn bật > 0 thì chỉ trong chế độ lab (phanh mở thì từ chối).
+- Chốt: `PlinkoLeverEndpointTests` (2 bài, PostgreSQL thật), `AdminHostListingTests` (hai bảng đông cứng có đủ 5 endpoint +
+  dịch vụ `PlinkoAdmin`), và màn e2e `plinko-admin` (`e2e/genb-local.mjs`): năm hũ đúng hạt giống, một lệnh 10 bi, huỷ, một
+  lệnh nổ hũ mức 500, công tắc đóng–mở qua step-up, auto thua 5% → 0%, trang ở 390 px, không lỗi trang, không 5xx.
+
+---
+
+## 16. Câu hỏi mở
 
 1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
-2. Bảng xếp hạng `vgs_270`: gói 3.
-3. Trang quản trị (đặt kết quả, chỉnh tỉ lệ, ép nổ hũ, auto thua): gói 4.
+2. Bảng xếp hạng `vgs_270`: chưa có mục 608 trong `SimmsJsonRest.RankingGames.cs`.

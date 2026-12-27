@@ -256,7 +256,7 @@ chụp (`CardOperationsAdmin`):
 | Nhật ký thao tác `card.*` (50) | `audit.event` |
 
 **V212** (`20261105020000_ReconcileRuns`): bảng `report.reconcile_run`.
-- Sau mỗi lượt đối soát (5 phút), `ReconciliationService` ghi một dòng qua `ReconcileRunStore`: số đếm, vi phạm, ghi chú.
+- Sau mỗi lượt đối soát (nghỉ 30 phút giữa hai lượt), `ReconciliationService` ghi một dòng qua `ReconcileRunStore`: số đếm, vi phạm, ghi chú.
   Lượt không chạy được cũng được ghi, chỉ kèm **loại** lỗi, không kèm nội dung lỗi.
 - Cùng câu lệnh đó xoá các dòng cũ hơn 7 ngày.
 - Ghi không được thì chỉ có một dòng log Warning; lượt đối soát đó không bị ảnh hưởng.
@@ -284,7 +284,7 @@ soát). Mỗi lần deploy `--without-ci` cần chủ dự án duyệt. Sau đó
    Đóng khung xem; khoảng 15 s sau, `game.card_table_live` không còn dòng của bàn đó.
 3. **Lịch sử ván**: mở một ván của mỗi game → "Tự chạy"; dòng "luật chơi lại đủ N bước" phải có.
 4. **Thống kê / Người chơi**: 7 ngày; tìm `admingame`.
-5. **Vận hành**: sau 5 phút có lượt đối soát đầu tiên ("Sạch").
+5. **Vận hành**: vài phút sau khi worker lên có lượt đối soát đầu tiên ("Sạch").
 6. **Đóng bàn**: đóng thử một bàn chỉ có bot. Bàn biến mất khỏi danh sách trong vài giây, và "Nhật ký thao tác" có
    `card.table.close`.
 

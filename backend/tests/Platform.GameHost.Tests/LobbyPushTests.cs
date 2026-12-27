@@ -269,6 +269,10 @@ public sealed class LobbyPushTests
         }
 
         public void TickerChanged() => TickerCalls++;
+
+        public void NewsPublished()
+        {
+        }
     }
 
     /// <summary>How the second batch's read goes.</summary>

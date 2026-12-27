@@ -66,6 +66,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [2415] = LedgerReferenceKind.KenoTwentyOfEightyRound,
         [609] = LedgerReferenceKind.NumberGameRound,
         [607] = LedgerReferenceKind.DaoVangSession,
+        [620] = LedgerReferenceKind.Cc30SlotSession,
     };
 
     /// <summary>

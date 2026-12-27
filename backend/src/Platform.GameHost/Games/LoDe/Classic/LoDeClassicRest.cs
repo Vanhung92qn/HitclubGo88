@@ -32,7 +32,7 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 ///   known (<see cref="LoDeSales.SellAsync"/>); the client is told it succeeded only after the COMMIT (CLAUDE.md rule 19).</item>
 /// </list>
 /// </remarks>
-internal static class LoDeClassicRest
+internal static partial class LoDeClassicRest
 {
     /// <summary>Where <c>lodeConfig.urlLode</c> points: the client appends "/user?token=", "/lotte/cities?date="… (LRH:37-52).</summary>
     public const string Prefix = "/lode";
@@ -65,6 +65,9 @@ internal static class LoDeClassicRest
     /// <summary>The most numbers one order may name, before the rules weigh them.</summary>
     internal const int MostNumbers = 100;
 
+    /// <summary>The most stations one Nuôi số order may name: more than the South, the widest region, has (§4).</summary>
+    internal const int MostStations = 64;
+
     // ---------------------------------------------------------------------------------------------------------------------
     // The words: the order's refusal is shown as it is (GHM:193-211)
     // ---------------------------------------------------------------------------------------------------------------------
@@ -91,6 +94,18 @@ internal static class LoDeClassicRest
 
     internal const string DayWords = "Ngày không hợp lệ!";
 
+    /// <summary>Nuôi số: the money of one session does not divide by what one session buys, so no stake would be exact (§4).</summary>
+    internal const string UnevenAmountWords = "Tiền cược mỗi kỳ không chia đều cho số con đã ghi, vui lòng đặt lại!";
+
+    /// <summary>
+    /// Nuôi số, when tickets were already sold and the next one's outcome is not known: the count is named so the player knows
+    /// some stand before they look (the lead, 2026-12-27, condition (b) — without it the client's own "Có lỗi xảy ra" would
+    /// invite a second order that buys those again).
+    /// </summary>
+    internal static string PartlySoldUnknownWords(int sold) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"Đã đặt được {sold} vé, vé tiếp theo chưa rõ kết quả. Vui lòng xem lịch sử cược trước khi đặt lại!");
+
     private static readonly string[] RegionNames = ["", "bac", "trung", "nam"];
 
     public static WebApplication MapLoDeClassicRest(this WebApplication app)
@@ -106,14 +121,18 @@ internal static class LoDeClassicRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeClassicOptions>(),
-            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)));
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)),
+            // Null in a test host that serves the REST alone: a sale is then told to nobody, and nothing else changes.
+            app.Services.GetService<LoDeClassicChat>());
 
         // The answers are built outside the route handlers (the ASP0016 analyzer reads a nested lambda's Task as the handler's).
         app.MapGet(Prefix + "/user", (HttpContext http) => UserAsync(http, rest));
         app.MapGet(Prefix + "/lotte/categories/{region}", (HttpContext http, string region) => CategoriesAsync(http, rest, region));
         app.MapGet(Prefix + "/lotte/all-provinces", (HttpContext http) => ProvincesAsync(http, rest));
         app.MapGet(Prefix + "/lotte/cities", (HttpContext http) => CitiesAsync(http, rest));
+        app.MapGet(Prefix + "/lotte/draw-schedule", (HttpContext http) => ScheduleAsync(http, rest));
         app.MapPost(Prefix + "/lotte/order", (HttpContext http) => OrderAsync(http, rest));
+        app.MapPost(Prefix + "/lotte/auto-order", (HttpContext http) => AutoOrderAsync(http, rest));
         app.MapGet(Prefix + "/lotte/results", (HttpContext http) => ResultsAsync(http, rest));
         app.MapGet(Prefix + "/lotte/stats", (HttpContext http) => StatsAsync(http, rest));
         app.MapGet(Prefix + "/user/history", (HttpContext http) => HistoryAsync(http, rest));
@@ -223,6 +242,12 @@ internal static class LoDeClassicRest
             return LoDeAnswer.Refused(StatusCodes.Status403Forbidden, banned);
         }
 
+        // The game's brake, on both steps of the order: the step that only weighs the ticket is told the same thing as the step that buys it.
+        if (await PausedAsync(rest, cancellationToken))
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, PausedWords);
+        }
+
         if (await ReadBodyAsync(http.Request, cancellationToken) is not { } body || AskedOrder.Read(body) is not { } asked)
         {
             return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, BadRequestWords);
@@ -271,12 +296,18 @@ internal static class LoDeClassicRest
         var order = new LoDeTicketOrder(
             Guid.NewGuid(), LoDeClassicOptions.GameId, draw.Id, session.PlayerId, session.LoginId, ticket.CategoryId, ticket.Numbers,
             ticket.UnitStake, ticket.Total);
-        var sale = await LoDeSales.SellAsync(
-            (placed, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(placed, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger);
+        var sale = await SellAsync(rest, order);
+
+        LoDeAnswer Sold()
+        {
+            TellSold(rest, session, at, catalog.First(category => category.Id == ticket.CategoryId).Name, ticket.Total, ticket.Numbers);
+            return LoDeAnswer.Ok(new Empty());
+        }
+
         return sale switch
         {
             null => LoDeAnswer.Refused(StatusCodes.Status503ServiceUnavailable, UnknownWords),
-            { IsSold: true } => LoDeAnswer.Ok(new Empty()),
+            { IsSold: true } => Sold(),
             { Refusal: LoDeSaleRefusal.InsufficientFunds } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, FundsWords),
             { Refusal: LoDeSaleRefusal.SessionEnded } => LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
             { Refusal: LoDeSaleRefusal.Ticket } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
@@ -458,11 +489,38 @@ internal static class LoDeClassicRest
             ? Math.Clamp(value, least, most)
             : fallback;
 
-    /// <summary>A draw that took no ticket: the game paused by its switch, or a draw past its cutoff (or none of that day).</summary>
-    private static async Task<string> ClosedWordsAsync(Rest rest, CancellationToken cancellationToken)
+    /// <summary>
+    /// A ticket sold: its chat line (1112, §9) to every page listening, then the page's own answer. Told after the COMMIT and never
+    /// before (CLAUDE.md rule 19); a chat that cannot take it loses a line, never the sale (<see cref="LoDeClassicChat.Tell"/>).
+    /// </summary>
+    internal static void TellSold(Rest rest, Session session, LoDeStation at, string category, long cost, IReadOnlyList<string> numbers)
     {
-        var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeClassicOptions.GameId, ct), cancellationToken);
-        return state is { Open: true } ? ClosedWords : PausedWords;
+        rest.Chat?.Tell(new LoDeChatTicket(session.DisplayName, at.Name, category, cost, numbers, rest.Time.GetUtcNow()));
+    }
+
+    /// <summary>A draw that took no ticket: the game paused by its switch, or a draw past its cutoff (or none of that day).</summary>
+    private static async Task<string> ClosedWordsAsync(Rest rest, CancellationToken cancellationToken) =>
+        await PausedAsync(rest, cancellationToken) ? PausedWords : ClosedWords;
+
+    /// <summary>
+    /// The game's brake, read at the door of both orders: a game the admin has paused sells nothing, not even on a draw left open from
+    /// before the pause — 302 opens a week of them at a time, so "let the open ones run out" would mean selling for days after the admin
+    /// closed the game (the lead, 2026-12-27). A switch that cannot be READ is a broken brake, and a broken brake is closed (CLAUDE.md
+    /// rule 16): no money moves on a refusal, so this is the safe side, not a swallowed error.
+    /// </summary>
+    internal static async Task<bool> PausedAsync(Rest rest, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rest);
+        try
+        {
+            var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeClassicOptions.GameId, ct), cancellationToken);
+            return state is not { Open: true };
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            Log.SwitchUnread(rest.Logger, error);
+            return true;
+        }
     }
 
     /// <summary>The body as a JSON object; null when it is none, or longer than <see cref="BodyLimit"/>.</summary>
@@ -533,7 +591,8 @@ internal static class LoDeClassicRest
         BusinessCalendar Calendar,
         TimeProvider Time,
         LoDeClassicOptions Options,
-        ILogger Logger);
+        ILogger Logger,
+        LoDeClassicChat? Chat);
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The wire (every name as the client reads it — CLAUDE.md §2)
@@ -638,6 +697,12 @@ internal static class LoDeClassicRest
         [property: JsonPropertyName("number")] string Number,
         [property: JsonPropertyName("count")] int Count,
         [property: JsonPropertyName("change")] int Change);
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề 302's game switch could not be read: the game is held paused until it can be")]
+        public static partial void SwitchUnread(ILogger logger, Exception exception);
+    }
 }
 
 /// <summary>An order as the client wrote it (§3.5), read but not yet weighed against the catalog.</summary>
@@ -717,7 +782,7 @@ internal sealed record AskedOrder(
     /// is not a whole number of coins — more than three digits after the point that are not zeros (L2) — so that the order is
     /// refused with the words for it. A whole JSON number is read the same way.
     /// </summary>
-    private static bool Thousands(JsonNode? node, out long? coins)
+    internal static bool Thousands(JsonNode? node, out long? coins)
     {
         coins = null;
         if (node is not JsonValue value)
@@ -758,7 +823,7 @@ internal sealed record AskedOrder(
         return true;
     }
 
-    private static bool Whole(JsonNode? node, out short value)
+    internal static bool Whole(JsonNode? node, out short value)
     {
         value = 0;
         if (node is not JsonValue json || !json.TryGetValue(out int number) || number is < 1 or > short.MaxValue)

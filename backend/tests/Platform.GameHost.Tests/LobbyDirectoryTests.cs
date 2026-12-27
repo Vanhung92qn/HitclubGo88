@@ -97,6 +97,26 @@ public sealed class LobbyDirectoryTests
     }
 
     [Fact]
+    public void Every_news_publish_tells_a_lobby_once_the_first_through_its_badge_and_the_rest_as_the_event()
+    {
+        // The news mark lights once and never falls, so from the second item on the badge no longer moves. One telling per item either
+        // way, never two: making OfferNewNews tell both turns the socket's "[104, 7] then [104, 7]" into a 104 too many.
+        var directory = new LobbyDirectory();
+        var tab = new Listener();
+        using var lobby = directory.Join(42, tab);
+
+        Assert.Equal(1, directory.NewsPublished());
+        Assert.Equal((1, 0, 1L), (tab.Tickers, tab.Publishes, lobby.NewsPublishes));
+
+        Assert.Equal(1, directory.NewsPublished());
+        Assert.Equal((1, 1, 2L), (tab.Tickers, tab.Publishes, lobby.NewsPublishes));
+
+        Assert.Equal(1, directory.NewsPublished());
+        Assert.Equal((1, 2, 3L), (tab.Tickers, tab.Publishes, lobby.NewsPublishes));
+        Assert.True(lobby.Badge.NewNews);
+    }
+
+    [Fact]
     public void A_lobby_shows_balances_only_when_none_are_shown_or_they_are_newer()
     {
         using var lobby = new LobbyDirectory().Join(42, new Listener());
@@ -128,6 +148,9 @@ public sealed class LobbyDirectoryTests
 
         public int Tickers { get; private set; }
 
+        /// <summary>The news publishes told, whether or not they changed what the lobby shows.</summary>
+        public int Publishes { get; private set; }
+
         /// <summary>False: a socket whose work queue is full.</summary>
         public bool Accepts { get; set; } = true;
 
@@ -142,5 +165,7 @@ public sealed class LobbyDirectoryTests
         }
 
         public void TickerChanged() => Tickers++;
+
+        public void NewsPublished() => Publishes++;
     }
 }

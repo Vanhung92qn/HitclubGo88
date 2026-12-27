@@ -188,6 +188,73 @@ public sealed class BauCuaBonusStoreTests(PostgresFixture fixture)
         Assert.Equal(100_000 - 1_000 + 101_000, await world.BalanceAsync(player.Main, Ct));
     }
 
+    [Fact]
+    public async Task A_set_result_that_lights_its_own_cells_lays_them_in_place_of_the_draw_and_pays_by_them()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        // The draw would light Crab and Deer (indexes 4 and 0), both 2 dice x10; the set lights Gourd and Shrimp instead.
+        var draws = new ScriptedDraws(4, 1, 0, 1);
+        var world = await BonusWorldAsync(db, new BonusSetting(TwoCells), draws, SignUpClosed);
+        await OwnerAsync(
+            db,
+            "INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, bonus_gates, bonus_dice, bonus_payouts)"
+            + $" VALUES ({BonusGameId}, {Gourd}, {Gourd}, {Rooster}, 'admin:tester',"
+            + $" ARRAY[{Gourd}, {Shrimp}]::smallint[], ARRAY[2, 1]::smallint[], ARRAY[10, 5]::integer[])");
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, new Dice(Animal.Deer, Animal.Deer, Animal.Deer), Ct);
+        var a = await world.Players.PlayerAsync(100_000, Ct);
+        var b = await world.Players.PlayerAsync(100_000, Ct);
+        var c = await world.Players.PlayerAsync(100_000, Ct);
+        await world.BetAsync(
+            round.Id,
+            Ct,
+            BauCuaWorld.Request(a, 1, (Gourd, 10_000)),
+            BauCuaWorld.Request(b, 1, (Rooster, 5_000)),
+            BauCuaWorld.Request(c, 1, (Shrimp, 1_000)));
+        var houseBefore = await world.HouseCapitalAsync();
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(10), Ct);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+
+        Assert.Equal(new Dice(Animal.Gourd, Animal.Gourd, Animal.Rooster), (await world.Store.ReadRoundAsync(round.Id, Ct))!.Dice);
+        Assert.Equal([new BonusCell(Animal.Gourd, 2, 10), new BonusCell(Animal.Shrimp, 1, 5)], await world.Store.ReadBonusAsync(round.Id, Ct));
+        Assert.Equal(round.Id, await db.ScalarAsync<long>($"SELECT applied_round_id FROM game.baucua_result_override WHERE game_id = {BonusGameId} AND status = 2"));
+
+        // A won on the set's cell: Gourd on exactly 2 dice, 10,000 x (10 + 1).
+        Assert.Equal(100_000 - 10_000 + 110_000, await world.BalanceAsync(a.Main, Ct));
+        // B won the classic way: Rooster shows once and has no cell of its own, 5,000 x 2.
+        Assert.Equal(100_000 - 5_000 + 10_000, await world.BalanceAsync(b.Main, Ct));
+        // C lost: Shrimp has a cell, but no die shows it - a cell pays nothing of its own.
+        Assert.Equal(99_000, await world.BalanceAsync(c.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        // Staked 16,000, paid 120,000.
+        Assert.Equal(houseBefore - 104_000, await world.HouseCapitalAsync());
+    }
+
+    [Fact]
+    public async Task A_cell_a_set_leaves_blank_takes_its_payout_from_the_version_table()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        // Four numbers for the draw the set replaces, then one for each blank payout: this table has one line for each number of dice.
+        var draws = new ScriptedDraws(4, 1, 0, 1, 0, 0);
+        var world = await BonusWorldAsync(db, new BonusSetting(TwoCells), draws, SignUpClosed);
+        await OwnerAsync(
+            db,
+            "INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, bonus_gates, bonus_dice, bonus_payouts)"
+            + $" VALUES ({BonusGameId}, {Gourd}, {Gourd}, {Rooster}, 'admin:tester',"
+            + $" ARRAY[{Gourd}, {Shrimp}]::smallint[], ARRAY[2, 1]::smallint[], ARRAY[NULL, NULL]::integer[])");
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.BettingAsync(lease, new Dice(Animal.Deer, Animal.Deer, Animal.Deer), Ct);
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromSeconds(22), Ct);
+        Assert.True(await world.Store.CloseAsync(lease, round.Id, Ct));
+
+        Assert.Equal([new BonusCell(Animal.Gourd, 2, 10), new BonusCell(Animal.Shrimp, 1, 5)], await world.Store.ReadBonusAsync(round.Id, Ct));
+        Assert.Equal(6, draws.Taken);
+    }
+
     internal static Task<BauCuaWorld> BonusWorldAsync(TestDatabase db, BonusSetting setting, ScriptedDraws draws, IConfiguration? configuration = null) =>
         BauCuaWorld.CreateAsync(
             db,

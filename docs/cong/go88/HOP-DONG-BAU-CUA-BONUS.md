@@ -396,13 +396,26 @@ Phế 0. Lợi thế nhà cái nằm trong bảng: RTP **97/100** đúng tới p
 ### 8.3 Cần gạt của admin (`THIET-KE-ADMIN-CAN-THIEP.md` §3.2)
 
 Trong giao dịch đóng, theo thứ tự:
-1. rút ô thưởng (hoặc ô admin đặt, nếu lead duyệt câu 9);
-2. đặt kết quả (chỉnh cầu) nếu có lệnh;
+1. rút ô thưởng;
+2. đặt kết quả (chỉnh cầu) nếu có lệnh — lệnh mang kèm **hai ô admin tự chọn** (V956, mục 8.4): có thì chúng thay hẳn ô vừa rút;
 3. không thì "auto thua": `AutoLose.Worst` chọn xúc xắc giữ cho nhà cái nhiều nhất **khi đã biết ô thưởng** — `HouseNet` tính bằng bảng
    trả có ô (`backend/src/Platform.Infrastructure/Games/BauCua/BauCuaRoundStore.cs`, đoạn đóng cược).
 
 Bàn ảo (nếu bật, câu 8): tiền khách ảo chỉ để nhìn, không dòng DB (thiết kế §4.11). Tiền thắng của họ tính bằng cùng bảng trả có ô, để
 màn hình khớp.
+
+### 8.4 Đặt ô thưởng từ trang chỉnh cầu (V956)
+
+Lệnh chỉnh cầu của họ `BauCua` (`game.baucua_result_override`) nay mang thêm ba cột mảng: `bonus_gates`, `bonus_dice`, `bonus_payouts` —
+cả ba cùng NULL (lệnh chỉ đặt xúc xắc, như trước), hoặc cùng dài đúng `CellsPerRound` ô. `CHECK ck_bcro_cells` giữ: cửa 0..5 và khác nhau,
+số viên 1..3, hệ số NULL hoặc 2..1.000.000. Hệ số để trống ⇒ lúc đóng rút theo bảng của bản (`BonusDraw.PayoutFor`), đúng trọng số dòng
+`mc` ấy; ô vẫn là `BonusCell` nên mọi ràng buộc của ô giữ nguyên. Ô đặt được ghi vào dòng ván cùng giao dịch đóng, nên `23026` và `23006`
+nói đúng ô đó và quyết toán trả theo nó.
+
+Trang: **Chỉnh cầu › Bầu Cua › tab "Bầu Cua Bonus"** (`backend/src/Platform.Admin/web/src/BauCua.tsx`). Trang cho thấy ô thưởng của ván đang
+chạy với hệ số, "nhà cái nếu ra 3 con này" tính **có ô**, 60 ván gần nhất kèm ô của từng ván, và bảng ô của bản (mỗi dòng `mc` · `pm` kèm
+xác suất). Ô "Đặt kết quả" chọn ba viên, rồi hai ô: con, số viên, hệ số (hoặc "Rút theo bảng"). Mọi lệnh ghi một dòng kiểm toán có ô đã đặt.
+Trang không có hũ cho 3012 (bản này không hũ) — chỗ hũ là bảng ô thưởng.
 
 ## 9. Số dư
 
@@ -418,8 +431,8 @@ Như Tài Xỉu (`HOP-DONG-TAI-XIU.md` §5): server đẩy `[5,{cmd:317, As:{vip
 |---|---|---|
 | Lịch sử cược (menu → LSC) | BMM:21-25 → `showData("vgmn_97")` (BPM:29-34; BLSC:8 kế thừa SLC) ⇒ `GET {bet_history_url}/?from=&size=5&game_id=vgmn_97`, có token (SLC:57-76) [ĐO: `numItemPerPage: 5` ở `subgames/baucuabonus/_frompack/BauCuaBonus_PopupLSC.prefab:1320`] | Tuyến C7a (`HOP-DONG-MINI-SLOT.md` §7.1) thêm nhánh `vgmn_97`, dòng ở bảng dưới |
 | Xếp hạng (menu → BXH) | `showPopupXepHangGame(97)` (BMM:52-56) ⇒ `vgmn_97` (PXH:237-238) thuộc `isEnableChooseType` (PXH:361-362), không thuộc `isEnableChooseDate` (PXH:358-360) ⇒ `GET {rankingConfig.urlRanking}top/vgmn_97/{weekly\|daily}/win` (PXH:416-427). Bảng trái (Tổng thắng / hũ) bị ẩn cho 97 (PXH:428-441) ⇒ chỉ tab Tổng thắng; tiêu đề "CAO THỦ BẦU CUA BONUS" (PXH:354-355) | Tuyến C7c (`HOP-DONG-TAI-XIU.md` §6) thêm nhánh `vgmn_97`: ròng của người thật trên các ván của bản đã quyết toán, trong ngày / tuần nghiệp vụ. Không gửi `date`, `next`, `prev` [ĐỊNH NGHĨA]. Từ 26/12 bảng có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4) |
-| FAQ (menu → FAQ) | `showPopupFAQRemote("bauCuaBonus")` (BMM:16-19) | Profile giữ `popupFAQRemoteConfig: {}` (C7b) ⇒ popup "Không thể kết nối đến máy chủ. Xin Thử lại!" (CPM:2019-2021). Câu 10 |
-| Danh sách người chơi | `23016` (mục 6.7) | — |
+| FAQ (menu → FAQ) | `showPopupFAQRemote("bauCuaBonus")` (BMM:16-19), không truyền hướng ⇒ prefab ngang, đọc `URLs` | Profile gửi khoá `bauCuaBonus` trong `popupFAQRemoteConfig`: một trang ngang 1200×520 `/faq/baucuabonus-rules-landscape-<sha8>.png` (`SimmsJsonRest.Faq.cs`), vẽ từ `tools/faq-images/baucuabonus.json`. Nội dung: cách chơi, trả thường (x2 · x3 · x4, gồm vốn), hai ô thưởng mỗi ván và cách ăn 1 + hệ số, bảng hệ số, mức cược 1.000 – 100.000.000 mỗi con. `BauCuaBonusRulesImageTests` ghim từng số vào mã |
+| Danh sách người chơi | `23016` (mục 6.7). Trả lời mở popup dùng chung của prefab `TX/popupUserXDLiveV2` (BCC:207-209 → `CommonPrefabsManager.showPopupAllUserXDLiveV2`); `ps` từ 1 dòng trở xuống thì chỉ hiện "Không có người chơi trong danh sách này.". Lớp của popup khác tên ở hai cổng: Hitclub `PopupPlayerListXDLiveV2` (`assets/scripts/T642/CommonPrefabsManager.ts:1142-1156`), Go88 `PopupUserBauCuaMoreNew` (`…/T641/…:2126-2138`) — `BauCuaBonusPopupPlayerList` của chính game là mã chết, không ai gọi | — |
 
 **Dòng lịch sử cược** (`_source`; SLC:111-125 thêm `sessionId = _source.id`) [ĐỊNH NGHĨA, theo C7a]: một dòng mỗi **ván** của người
 đó (đã quyết toán, hoặc đã huỷ-hoàn), mới trước.
@@ -475,6 +488,7 @@ Hai cách:
 | BCB3 | `_allowPlaceBet` mặc định `true` (BCC:92) và không bị tắt khi đăng ký vào lúc `gS` 1 hay pha thưởng (BCC:258-283): bấm cửa vẫn gửi `23002` | BCC:92, 258-283 | Server từ chối "Đã hết thời gian đặt cược." Vá: tắt khi không ở pha cược: V-BCB-3, đã phát hành 26/12 (gói X) |
 | BCB4 | Thiếu `app_info` ⇒ TypeError | RAI:5-7 | Mục 11, câu 3: V-BCB-4, đã phát hành 26/12 (gói X) |
 | — | Nhãn số dư: `317` của cược cuối tới sau lúc client tự ngừng cược thì nhãn chưa vẽ lại, tới `317` kế | BCC:153, 620-625 | Không vá: số `gold` vẫn đúng (`HOP-DONG-TAI-XIU.md` §5) |
+| BCB5 | Rời bàn trong vòng 1 giây sau khi header bật: `delayActiveButtonBack` đợi 1 s rồi đặt `interactable` trên nút đã huỷ ⇒ `TypeError: Cannot read properties of null (reading 'color')` ở console. Của **mọi game** (header dùng chung), không phải riêng 3012 | Hitclub `assets/scripts/T639/HeaderUi.ts:327-339`; Go88 `assets/scripts/T638/HeaderUi.ts:375-387` | Người chơi không thấy gì (nút vẫn bật lại ở lần vào sau). **Chờ gói client**: `case 1` kiểm `cc.isValid(t)` trước khi đặt. `e2e/genb-baucuabonus-flow.mjs` tạm bỏ qua đúng lỗi này (`KNOWN`) |
 
 ## 13. So với Bầu Cua Sunwin ([`../../HOP-DONG-BAU-CUA.md`](../../HOP-DONG-BAU-CUA.md))
 

@@ -408,6 +408,7 @@ sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp tho�
 | C4 | phòng nhà: `SocketSession.HouseCommandInTurnAsync` cmd 102 (`SocketSession.Houses.cs:216`) | Xóc Đĩa 9, Bầu Cua 12, Blackjack 13 | Xóc Đĩa 9: toast; còn lại im lặng |
 | C5 | lệnh zone: cờ "là chat" trên `ZoneCommand` / `DualCommand` (`SocketSession.cs:774-815`) | Tài Xỉu 1011, Tứ Linh 102, Aviator 102 + 103, Kỳ Lân, Sun Rồng 1958, Rồng Hổ, Lộc Thú | Tài Xỉu: toast `[5,{cmd:1,mgs}]`; Dual: chỉ khi game có khung riêng. ERROR_MESSAGE của Dual hiện ở mọi game đang mở trên socket (`DualFrames.cs:33-35`), nên tránh |
 | C6 | `LoDeChatSocket.ChatAsync` (`GH/Games/LoDe/LoDeChatSocket.cs:333`) | Lô Đề 302, 303 | im lặng |
+| C6 (từ 27/12) | cổng C1: `LoDeClassicChat.SayCommand` gọi `LivestreamChat.SayAsync` | Lô Đề 302 (2303 có chat riêng, `LoDeMd5Chat`) | popup lỗi của host `[5,{cmd:1,c:1111,mgs}]`, chỉ người gửi |
 
 - Không có chat: Bắn Cá (client bỏ 2027), sảnh, slot, Trên Dưới. Chắn không có lệnh gửi chat (`ChanSession.cs:91`).
 - Phương án khác Q6b, "chặn kín": người bị cấm vẫn thấy dòng của mình, người khác không thấy. Muốn vậy phải sửa từng phòng, vì dòng phải đi
@@ -441,6 +442,7 @@ sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp tho�
 | C4 | `HouseRoomCommand.Chat` | Xóc Đĩa 9, Bầu Cua 12, Blackjack 13 | lỗi riêng của game (`XocDiaClassicFrames.Error`, `BauCuaClassicFrames.Error`, `BlackjackFrames.Error`) |
 | C5 | `ZoneCommand.Chat` (`DualCommand.Chats`) | Tài Xỉu; Tứ Linh, Lộc Thú, Rồng Hổ, Aviator (chat + khoe), Sun Rồng, Kỳ Lân | Tài Xỉu: toast; Dual: `ERROR_MESSAGE` |
 | C6 | `LoDeChatSocket.ChatAsync` | Lô Đề 302, 303 (mỗi game một phòng) | dòng cảnh báo của chính trang, chỉ người gửi nhận (đợt B3b, dưới đây) |
+| C6 (từ 27/12) | cổng C1 (`ILivestreamChat.BannedWords`) qua `LoDeClassicChat.SayCommand` | Lô Đề 302 trên socket mini đời B | popup lỗi của host, chỉ người gửi |
 
 - Bài vét cạn: mọi lệnh zone và lệnh phòng nhà tiêu ngân sách "… chat" phải khai cổng chat. Chat Live xét ở C1.
 - Không có đường gửi chat: Bắn Cá, slot, Trên Dưới, sảnh, Chắn. Tip đi lệnh tip: không bị chặn (Q6d).
@@ -464,6 +466,9 @@ Chip: "Khoá chat mọi game tới …" / "Khoá chat {game} tới …".
 - Cổng xét trên ảnh chụp của host: độ trễ ≤ 2 s khi mất sự kiện (như B2). Bot không đi qua sáu chỗ này.
 
 **Đợt B3b — Lô Đề báo bằng dòng cảnh báo của trang (chủ duyệt 28/11; không migration)**
+> 🔴 **Hết hiệu lực cho 302 từ 27/12** (chat 27 gói 3): dây chat Sunwin của 302 (`/lode/ws`, `LoDeChatSocket`, `LoDeChatRoom`) đã xoá;
+> 302 chat trên socket mini đời B, trong phòng của chat live lõi, nên câu §8 đi bằng **popup lỗi của host** (`cmd` 1, `c` 1111), chỉ
+> người gửi nhận — cùng cổng với C1. Phần dưới giữ lại làm lịch sử của dây cũ; 303 không còn ở dòng này (dọn 2F).
 - **Việc:** người bị khoá gửi một dòng ở 302 hoặc 303 thì dòng không được kể cho ai (như C6), và chỉ socket vừa gửi nhận câu §8 (hoặc
   "Hệ thống đang bận, vui lòng thử lại." khi host chưa đọc được lệnh khoá). Câu đi bằng khung `chat` thường của phòng
   (`LoDeChatRoom.WarningFrame`), dưới tên mà trang tự vẽ thành cảnh báo. Người khác trong phòng không nhận gì. Câu không vào lịch sử

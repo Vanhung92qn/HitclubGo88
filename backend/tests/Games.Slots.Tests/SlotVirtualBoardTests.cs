@@ -18,7 +18,7 @@ public sealed class SlotVirtualBoardTests(ITestOutputHelper output)
     /// <summary>Mini Poker's hands that pay 100 stakes at the least.</summary>
     private static readonly string[] MiniPokerBigHands = ["Tứ Quý", "Thùng Phá Sảnh"];
 
-    public static TheoryData<short> Games => [MiniPokerMachine.Gid, SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid, SlotMachines.TayDuKyGid];
+    public static TheoryData<short> Games => [MiniPokerMachine.Gid, SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid, SlotMachines.TayDuKyGid, SlotMachines.MeoTaiLocGid];
 
     private static DateTimeOffset DayStart(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
 

@@ -694,11 +694,11 @@ từng câu của ảnh và chỗ mã làm đúng câu đó.
 | 4 (`trang4`) | "Các lượt chơi miễn phí được tăng sẽ được tính dựa trên mức cược gần nhất trước đó. Tất cả tiền ăn được trong lượt chơi miễn phí sẽ được cộng dồn" | 1302 mang `b` = cược dòng của lượt trả tiền ⇒ lượt miễn phí về đúng phòng; `game.slot_free_spin` giữ mức cược của lượt mở |
 | 5 (`trang5`) | 20 ảnh dòng | `TayDuKyMachine.ClientLines` — **đối chiếu từng ô với ảnh 27/12, khớp cả 20 dòng**; nguồn mã là `AVGLinesBgController.ts:10` |
 
-**Câu hỏi mở (một câu của ảnh đọc được hai cách)**: trang 1 gộp "WILD JACKPOT" trong một câu "có thể thay thế tất cả các biểu tượng khác".
-Ta đọc là "**Wild** thay mọi ký hiệu" và Jackpot thì không (`Pays[Jackpot] = [0,…]`, không nằm trong vai wild). Lý do: Jackpot chỉ có trên
-cuộn 1/3/5, nếu nó cũng thay mọi ký hiệu thì mỗi lần ba Jackpot nằm trên một dòng vừa nổ hũ vừa trả thêm một tổ hợp, và RTP vọt khỏi dải
-94–95 % lead giao; Avenger của Sunwin — cùng khung, cùng ảnh — cũng đọc như vậy. **Chưa có mã client nào quyết được** (client chỉ vẽ; mọi
-tính toán ở server). Chờ lead chốt; đang chạy theo cách đọc này.
+**Một câu của ảnh đọc được hai cách — LEAD CHỐT 27/12: giữ như đang chạy, Wild thay mọi ký hiệu, Jackpot không thay.** Trang 1 gộp
+"WILD JACKPOT" trong một câu "có thể thay thế tất cả các biểu tượng khác". Ta đọc là "**Wild** thay mọi ký hiệu" và Jackpot thì không
+(`Pays[Jackpot] = [0,…]`, không nằm trong vai wild). Lý do: Jackpot chỉ có trên cuộn 1/3/5, nếu nó cũng thay mọi ký hiệu thì mỗi lần ba
+Jackpot nằm trên một dòng vừa nổ hũ vừa trả thêm một tổ hợp, và RTP vọt khỏi dải 94–95 % lead giao; Avenger của Sunwin — cùng khung, cùng
+ảnh — cũng đọc như vậy. **Không có mã client nào quyết được** (client chỉ vẽ; mọi tính toán ở server).
 
 ## 5. Bóng Đá (205)
 
@@ -928,6 +928,71 @@ và không bẻ cong RTP.
 
 Lead chốt đích 95 %, nhận 94–96 % tính cả quay miễn phí và phần hũ. Bài test ghim khoảng `[94 %, 96 %]` trên 400.000 lượt mặc định
 (± 0,655 %) để chạy nhanh; con số 5.000.000 lượt ở trên là lần đo dài, chạy tay.
+
+### 6.10 Cảnh 224 không có người chơi khác, không có khung chat
+
+[ĐO 27/12] Scene `assets/subgames/slotcandy/SlotCandy/MeoTaiLoc.fire` có **179 `cc.Node`**, **không node nào** tên chứa
+`chat`/`player`/`user`/`avatar`/`rank`, và cả tệp **0 lần** xuất hiện chuỗi `chat` (không phân biệt hoa thường); `SlotCandyController.ts`
+(Hitclub `T677`, Go88 `T676`) cũng không nhắc `chat` dòng nào — mọi kết quả khớp `Player` chỉ là `MusicPlayer` (SCC:9). Một người chơi
+một máy: **không làm khách ảo, không làm chat ảo** cho 605 (phiếu 31 bước 4). Chỗ duy nhất hiện tên người khác là bảng nổ hũ /
+top thắng của LSH, và đó là "nổ hũ ảo" chung của họ slot — bật cho 605 bằng V862 (mục 6.11).
+
+### 6.11 Trang quản trị (27/12)
+
+"Slot → Chỉnh cầu & cài đặt" (`Platform.Admin/web/src/MiniSlot.tsx`, `docs/THIET-KE-ADMIN-SLOT.md`) nay có **năm** game; 605 là game
+thứ năm, sau Mini Poker, Kim Cương, Thần Tài, Tây Du Ký.
+
+| Thứ | Ở 605 |
+|---|---|
+| Hũ | **năm** hũ (`game.slot_pool`), nhãn mức `100 · 500 · 1K · 5K · 10K` |
+| Lưới ép | **6×5 = 30 ô**; `Game.rows` mới (3 ở mọi game, 5 ở 605), `screenOrder` đọc `rows`, CSS `.ms-grid.r6` |
+| Ký hiệu | 11 ảnh cắt từ **Spine** `Cat_Symbol` của client (`minislot/SOURCES.md` mục 8) |
+| Lưới mẫu | 6 lưới: không trúng · 8 J · 8 Ngọc · 12 Ngọc · 4 Scatter · 4 Jackpot |
+| Nổ hũ (ép) | như mọi slot: lệnh không ký hiệu ⇒ `DrawJackpot` rải 4 JACKPOT lên lưới đầu |
+| X2 | **không có** (`Game.gamble = false`, khung X2 không dựng) |
+| Vòng thưởng | **không có** (`Game.bonus = false` — cờ mới; hai số "Vòng thưởng" không dựng, tiêu đề còn "🎁 Lượt miễn phí") |
+| Bot quay hũ | `game.slot_bots`, như mọi slot |
+| Nổ hũ ảo | `game.slot_virtual_board`, **bật sẵn bằng V862** (2202/2204 từ V996, 606 từ V871) |
+| Auto thua | dòng `605 · Slot lớn (cả lượt miễn phí)` ở **trang Auto thua**, không ở trang này |
+| RTP thiết kế | 94,904 % (`SlotParts.tsx`, nguồn `MeoTaiLocRtpTests`) |
+
+🔴 **Lưới ép của 605 là lưới MỞ ĐẦU.** Một lượt là `[lưới | lưới lấp từng tầng | hệ số]`, mà lưới lấp phải khớp **đúng** số ô tầng đó
+xoá (mục 6.4) — người vận hành không viết được, và để trang tự rải thì ngẫu nhiên quyết định tiền lại nằm ở trình duyệt. Nên:
+
+- `ISlotMachine` thêm hai thành viên **mặc định**: `AcceptsOrder(laid)` (mặc định `Accepts`) và `Complete(random, laid, free)`
+  (mặc định trả nguyên). Mọi game khác không đổi một dòng hành vi.
+- `SlotAdmin.OrderAsync` nhận lệnh bằng `AcceptsOrder`; `game.slot_force.symbols` của 605 giữ **30 số**.
+- `SpinChooser.Choose` gọi `Complete` **trong giao dịch của lượt quay**, rồi vẫn kiểm `Accepts` trên kết quả như trước.
+- `MeoTaiLocMachine.AcceptsOrder`: đúng 30 ô, mỗi ô là ký hiệu của họ (vẫn nhận cả một lượt đầy đủ).
+  `MeoTaiLocMachine.Complete`: tumble từ lưới đó bằng RNG của lượt quay; lượt miễn phí rút luôn hệ số ⇒ lượt ép đọc lại y như lượt rút.
+- Hệ quả người vận hành thấy: đặt 8 J thì tầng đầu chắc chắn là 8 J, **còn rơi tiếp bao nhiêu tầng nữa là của máy** — đúng luật game.
+
+### 6.12 Ảnh luật ↔ mã (27/12)
+
+Bốn trang `_atlas/popupFAQ.png` (`Page_1`…`Page_4`, `Page_2`/`Page_4` xoay — mục 6.5) đã cắt và đọc lại 27/12. Dưới đây là từng câu
+của ảnh và chỗ mã giữ câu đó.
+
+| Trang | Ảnh nói | Mã |
+|---|---|---|
+| 1 | "Thu thập từ **4** vật phẩm [JACKPOT] trở lên ở bất kì vị trí nào trên **30 ô** sẽ thắng NỔ HŨ" | `MeoTaiLocGrid.SpecialCount = 4`, `Cells = 30`; `MeoTaiLocRead.Pops => JackpotCount >= SpecialCount`, đếm trên **lưới cuối** (mã 0 không bao giờ bị xoá nên bằng mọi ô từng hiện) |
+| 1 | "Có từ **4** vật phẩm SCATTER trở lên ở bất kì vị trí nào sẽ nhận được **10** lượt quay miễn phí" | `AwardsFreeSpins => ScatterCount >= SpecialCount`; `FreeSpinsAwarded = 10` |
+| 1 | "Bất kì vật phẩm nào có số lượng từ **8** trở lên thì thắng" | `WinningCount = 8`; `TryRead` gom `counts[symbol] >= WinningCount` |
+| 1 | "Các vật phẩm thắng sẽ bị hủy, phần còn lại rơi xuống, và sinh ra các vật phẩm khác từ trên rơi xuống lấp đầy 30 ô" | `MeoTaiLocTumble.Fall`: xoá **theo mã**, ô sống sót giữ thứ tự ở đáy cột, lưới lấp đổ từ trên |
+| 1 | "Tumble có khả năng diễn ra **vô tận**" · "kết thúc khi không còn vật phẩm nào thỏa điều kiện đạt 8" | Vòng lặp dừng đúng khi không ký hiệu nào đạt 8. "Vô tận" thì **ta đặt trần `MaxTiers = 16`** và rút lại cả lượt nếu chạm — lý do và số đo ở mục 6.9 |
+| 2 | Bảng trả 9 ký hiệu × 5 cột (8/9/10/11/12+): Ngọc 20·20·50·50·100 · Hoa đào 5·5·20·20·50 · Quạt 4·4·10·10·30 · Đèn lồng 3·3·4·4·24 · Pháo 2·2·3·3·20 · A 1,6·1,6·2,4·2,4·16 · K 1·1·2·2·10 · Q 0,8·0,8·1,8·1,8·8 · J 0,5·0,5·1,5·1,5·4 | `MeoTaiLocMachine.Rates` — **khớp từng số** (phần vạn: ×20 = 200 000); `MeoTaiLocMachineTests` ghim cả bảng |
+| 2 | SCATTER 4 vật ×6 · 5 vật ×10 · 6+ ×200 | `ScatterRates = [60 000, 100 000, 2 000 000]`, `Pays.PayScatter` |
+| 2 | "Kết quả tính theo nguyên tắc **đếm số vật phẩm giống nhau trên 30 ô**, từ 8 trở lên là thắng" | Không có dòng: `Lines => TheLine` là **một** dòng rỗng, `Evaluate` đếm trên cả lưới |
+| 2 | "Hệ số trên bảng được nhân với **TỔNG CƯỢC** đã chọn" | `Pays.Pay(totalBet, …)` với `totalBet = MeoTaiLocGrid.TotalBet(stake, lines) = 30 × stake` — **khác** Thần Tài và Tây Du Ký, vốn nhân mức cược một dòng |
+| 3 | "Trong vòng quay miễn phí vẫn xảy ra Tumble" | Lượt miễn phí dùng chung `Draw`/`Read`: `Draw(random, free: true)` chỉ khác ở hệ số |
+| 3 | "Trúng thêm 4, 5, 6 vật phẩm SCATTER sẽ nhận **thêm 10** lượt quay miễn phí" | `Evaluate` trả `FreeSpins = 10` cả khi lượt đó là lượt miễn phí; `SlotSpinStore` cộng dồn: `left = còn lại − 1 + outcome.FreeSpins` |
+| 3 | "Mỗi vòng quay miễn phí có cơ hội nhân tổng thắng lên **X2 – X3 – X4**" | `FreeMultipliers` (×2 50 % · ×3 35 % · ×4 15 %, **số của ta** — ảnh không in tỉ lệ, mục 6.9); hệ số nằm ở ô cuối `symbols` |
+| 3 | "Hệ số trả thưởng của vòng quay miễn phí sẽ nhân với **tổng cược của vòng quay đã kích hoạt nó**" | `game.slot_free_spin` khoá theo `(player, game, stake)`; lượt miễn phí lấy `lines` của lượt mở và tính `TotalBet` ở **mức cược ấy** |
+| 4 | "Là phần thưởng lớn nhất trò chơi" · "Có từ 4 vật phẩm JACKPOT trở lên ở bất kì vị trí nào sẽ thắng NỔ HŨ" | như trang 1 |
+| 4 | "NỔ HŨ xảy ra ở **cả vòng quay thường lẫn trong vòng quay miễn phí**" | `Evaluate` không hỏi lượt đó có miễn phí hay không; `SlotSpinStore` quyết toán hũ như nhau cho cả hai |
+| 4 | Bảng mức cược / tổng cược / hũ khởi điểm (100→500.000 … 10.000→50.000.000) | `MeoTaiLocGrid.Stakes`, `TotalBet = 30 × stake`, V860 gieo `seed = 5000 × stake` — **khớp cả năm dòng** |
+
+**Không câu nào của ảnh trái với mã.** Hai chỗ ảnh **không nói** và ta tự chốt (trọng số ô, tỉ lệ ×2/×3/×4, trần tumble) đã ghi ở
+mục 6.8 và 6.9.
 
 ## 7. Slot Ktek: điểm vào
 

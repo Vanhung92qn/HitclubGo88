@@ -8,11 +8,15 @@ public static class IdentityServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="IIdentityService"/>. Requires <c>AddPlatformDatabase</c> and <c>AddPlatformLedger</c>.
-    /// Reads <see cref="IdentityOptions"/> NOW: a host without a valid sign-up grant dies at startup.
+    /// Reads <see cref="IdentityOptions"/> NOW: a host without a valid sign-up grant, or with a colour-captcha share outside 0 to 100,
+    /// dies at startup. <see cref="CaptchaKinds"/> is registered on its own so the captcha's code takes that one number and no setting
+    /// (Platform.Architecture.Tests, GenerationBCaptchaTests).
     /// </summary>
     public static IServiceCollection AddPlatformIdentity(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton(IdentityOptions.FromConfiguration(configuration));
+        var options = IdentityOptions.FromConfiguration(configuration);
+        services.AddSingleton(options);
+        services.AddSingleton(options.CaptchaKinds);
         services.AddSingleton<PasswordHashing>();
         services.AddSingleton<SignInThrottle>();
         services.AddSingleton<IIdentityService, PostgresIdentityService>();

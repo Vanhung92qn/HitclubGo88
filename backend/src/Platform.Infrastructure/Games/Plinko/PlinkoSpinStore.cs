@@ -612,7 +612,7 @@ public sealed class PlinkoSpinStore(NpgsqlDataSource dataSource, PostgresLedger 
         }
 
         await using var force = context.CreateCommand(
-            "SELECT f.id, f.steps FROM game.plinko_force AS f WHERE f.game_id = $1 AND f.player_id = $2 AND f.status = 1 FOR UPDATE");
+            "SELECT f.id, f.steps, f.pop, f.stake FROM game.plinko_force AS f WHERE f.game_id = $1 AND f.player_id = $2 AND f.status = 1 FOR UPDATE");
         force.Parameters.Add(Smallint(order.GameId));
         force.Parameters.Add(Bigint(order.PlayerId));
         await using var reader = await force.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -622,10 +622,12 @@ public sealed class PlinkoSpinStore(NpgsqlDataSource dataSource, PostgresLedger 
         }
 
         int[] steps = [.. reader.GetFieldValue<short[]>(1).Select(step => (int)step)];
+        var stake = await reader.IsDBNullAsync(3, cancellationToken).ConfigureAwait(false) ? (long?)null : reader.GetInt64(3);
 
-        // An order of another ball count is not an order for this spin: it waits for one it fits, and the spin is drawn.
-        return steps.Length == order.Balls
-            ? (new SpinLevers(steps, autoLoseBp), reader.GetInt64(0))
+        // An order of another ball count - or of another bet level, where it names one - is not an order for this spin: it
+        // waits for one it fits, and the spin is drawn. A pop always names its level, for one pool pays per level.
+        return steps.Length == order.Balls && (stake is null || stake == order.Stake)
+            ? (new SpinLevers(steps, autoLoseBp, reader.GetBoolean(2)), reader.GetInt64(0))
             : (new SpinLevers(null, autoLoseBp), null);
     }
 

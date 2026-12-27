@@ -11,12 +11,14 @@ Platform.Api.Dialects.SimmsJson.SimmsJsonProfiles #0: Singleton type Platform.Ap
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
+Platform.Api.Identity.LoginOtpChallenges #0: Singleton type Platform.Api.Identity.LoginOtpChallenges
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
 Platform.Api.Lobby.BannerPictureReader #0: Singleton type Platform.Api.Lobby.BannerPictureReader
 Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
 Platform.Api.Paygate.PaygateEndpoints.MoveLimiter #0: Singleton type Platform.Api.Paygate.PaygateEndpoints.MoveLimiter
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Identity.CaptchaKinds #0: Singleton instance Platform.Core.Identity.CaptchaKinds
 Platform.Core.Identity.ICaptchaRandom #0: Singleton type Platform.Core.Identity.SecureCaptchaRandom
 Platform.Core.Identity.ICaptchaStore #0: Singleton type Platform.Infrastructure.Identity.CaptchaStore
 Platform.Core.Identity.IDisplayNameSource #0: Singleton type Platform.Core.Identity.RandomDisplayNames
@@ -36,6 +38,7 @@ Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.I
 Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
 Platform.Infrastructure.Games.LongTu.LongTuHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.LongTu.LongTuHistoryStore
+Platform.Infrastructure.Games.Plinko.PlinkoHistoryStore #0: Singleton type Platform.Infrastructure.Games.Plinko.PlinkoHistoryStore
 Platform.Infrastructure.Games.Ranking.NetWinnersStore #0: Singleton type Platform.Infrastructure.Games.Ranking.NetWinnersStore
 Platform.Infrastructure.Games.RussianRoulette.RussianRouletteHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.RussianRoulette.RussianRouletteHistoryStore
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
@@ -60,6 +63,7 @@ Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Inf
 Platform.Infrastructure.Lobby.LobbyBannerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyBannerStore
 Platform.Infrastructure.Lobby.LobbyLookStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyLookStore
 Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
+Platform.Infrastructure.Lobby.LobbyNews #0: Singleton type Platform.Infrastructure.Lobby.LobbyNews
 Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
 Platform.Infrastructure.Lobby.PlayerSafe #0: Singleton type Platform.Infrastructure.Lobby.PlayerSafe
 Platform.Infrastructure.Lobby.QuestStore #0: Singleton type Platform.Infrastructure.Lobby.QuestStore

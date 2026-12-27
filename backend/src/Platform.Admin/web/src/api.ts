@@ -653,12 +653,15 @@ export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => pos
 export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
 
 /**
- * One lobby banner ("Banner sảnh", V530, V831) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
+ * One row of "Banner sảnh" (V530, V831, V834) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
  * 0 nothing · 1 link · 2 a lobby tile · 3..17 a popup) and `tapArg` its one argument; `action`, `link` and `gameId` are Sunwin's, which no
- * portal of this line serves.
+ * portal of this line serves. `spot` says which list the row is in — 0 the lobby's banner strip, 1 the event popup's news, which alone
+ * carries a `title`.
  */
 export interface LobbyBanner {
   id: number
+  spot: 0 | 1
+  title: string | null
   imageType: 1 | 2
   imageHash: string
   bytes: number
@@ -700,6 +703,14 @@ export interface LobbyBannerRules {
   settingKeys: string[]
   /** Sunwin's full-screen games: no page of this line reads it. */
   lobbyGames: number[]
+  /** News the event popup holds, and how long one line may be (V834). */
+  mostEvents: number
+  mostTitleLength: number
+  /** The popup's frame: a picture is drawn there at its own pixels, so one bigger is refused. */
+  eventWidth: number
+  eventHeight: number
+  /** The taps the popup's button knows, a subset of a banner's. */
+  eventTaps: number[]
 }
 
 /** The live-chat button's links (V531); null = unset. */
@@ -735,6 +746,24 @@ async function postBannerPicture(path: string, file: File): Promise<Result<{ id:
 
 export const addLobbyBanner = (file: File): Promise<Result<{ id: number }>> => postBannerPicture('/api/admin/lobby/banners', file)
 export const setLobbyBannerImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/banners/${id}/image`, file)
+
+/** A news item of the event popup: the picture is the body, the line comes in the query (V834). */
+export const addLobbyEvent = (file: File, title: string): Promise<Result<{ id: number }>> =>
+  postBannerPicture(`/api/admin/lobby/events?title=${encodeURIComponent(title)}`, file)
+export const setLobbyEventImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/events/${id}/image`, file)
+
+/** The line, what the button opens, the switch and the window — what the event popup's rows save. */
+export interface LobbyEventSettings {
+  title: string
+  tap: number
+  argument: string | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+}
+
+export const setLobbyEvent = (id: number, settings: LobbyEventSettings): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/lobby/events/${id}/update`, settings)
 
 export interface LobbyBannerSettings {
   action: number
@@ -1275,6 +1304,14 @@ export async function setAutoLose(id: number, percent: number): Promise<Result<n
 }
 
 // Bầu Cua set-result (chỉnh cầu): three animals, eid 0..5 (0 nai, 1 bầu, 2 gà, 3 cá, 4 cua, 5 tôm).
+// A bonus cell of Bầu Cua Bonus (3012, V956): the gate it lights, how many of the round's dice it names, and what it pays in profit —
+// null only in a set that left it to the close to draw from the version's table.
+export interface BauCuaCell {
+  gate: number
+  dice: number
+  payout: number | null
+}
+
 export interface BauCuaResult {
   die1: number
   die2: number
@@ -1282,6 +1319,7 @@ export interface BauCuaResult {
   createdBy: string
   createdAt: string
   note: string | null
+  cells: BauCuaCell[]
 }
 
 export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult | null>> {
@@ -1291,11 +1329,18 @@ export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult |
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function setBauCuaResult(id: number, die1: number, die2: number, die3: number, note: string | null): Promise<Result<BauCuaResult>> {
+export async function setBauCuaResult(
+  id: number,
+  die1: number,
+  die2: number,
+  die3: number,
+  note: string | null,
+  cells?: readonly BauCuaCell[],
+): Promise<Result<BauCuaResult>> {
   const res = await fetch(`/api/admin/games/${id}/baucua-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ die1, die2, die3, note }),
+    body: JSON.stringify({ die1, die2, die3, note, cells: cells && cells.length > 0 ? cells : null }),
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { result: BauCuaResult }).result }
@@ -1719,6 +1764,135 @@ export async function askTamHoaJackpot(id: number, gate: number, note: string | 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Long Tu 612's board (the gen-B portals' two sides of four cards, 1 xanh · 2 đỏ · 3 hoà; game.longtu_admin_table, V941, with what
+// LongTuResultAdmin adds by the game's rules): the newest round (or the one asked by number) — the cards TURNED OVER on each side (three
+// at the most while it runs: the fourth of each side is the one a lever may still swap, and the board never holds it), the six quotes it
+// published at its open, its result and the result's source (1 the deal · 2 chỉnh cầu · 3 auto thua) once its bets are closed (status 2
+// closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, the real money on each of its six cells, its real bettors, the newest 100 settled
+// rounds, the set result waiting with how many closes have passed it by, and the newest ten set results.
+export interface LongTuTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    /** The betting turn the database's clock is in, 0 first; null once the round takes no more bets. */
+    turn: number | null
+    /** The cards turned over, in order (0..51: suit = code % 4 + 1, rank = ⌊code / 4⌋ + 1); all four once they are shown. */
+    blue: number[]
+    red: number[]
+    /** The three quotes of each side in hundredths, turn 1 first; 0 for a cell the round takes no bets on. */
+    oddsBlue: number[]
+    oddsRed: number[]
+    result: number | null
+    source: number | null
+    players: number
+    /** What the cards on the table score (the ace one, the king thirteen) — the rules', counted by the server. */
+    blueScore: number
+    redScore: number
+    staked: number
+    paid?: number
+    houseNet?: number
+    /**
+     * What each result would leave the house on the money in the round, and whether a lever can still lay it: null until all three cards
+     * of each side are up, because only then is it known which pairs are left to deal (contract §8.3).
+     */
+    weighed: Array<{ result: number; reachable: boolean | null; paid: number; houseNet: number }>
+  } | null
+  cells: Array<{ turn: number; side: number; odds: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    cells: Array<{ turn: number; side: number; stake: number; odds: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{
+    counter: number
+    result: number
+    source: number
+    blue: number[]
+    red: number[]
+    settledAt: string
+    players: number
+    stake: number
+    returned: number
+  }>
+  pending: { result: number; createdBy: string; createdAt: string; note: string | null; missed: number } | null
+  sets: Array<{
+    id: number
+    result: number
+    status: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    missed: number
+    appliedAt: string | null
+    appliedCounter: number | null
+  }>
+}
+
+// What a result would do to Long Tu 612's newest round (LongTuResultAdmin, by RoundRules.Settle), and whether a lever can still reach it.
+export interface LongTuPreview {
+  result: number
+  reachable: boolean | null
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export interface LongTuSetResult {
+  result: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+  missed: number
+}
+
+export async function getLongTuTable(id: number, counter: number | null = null): Promise<Result<LongTuTable>> {
+  const query = counter === null ? '' : `?counter=${counter}`
+  const res = await fetch(`/api/admin/games/${id}/longtu-table${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LongTuTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewLongTu(id: number, result: number): Promise<Result<LongTuPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/longtu-preview?result=${result}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LongTuPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setLongTuResult(id: number, result: number, note: string | null): Promise<Result<LongTuSetResult>> {
+  const res = await fetch(`/api/admin/games/${id}/longtu-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ result, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: LongTuSetResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearLongTuResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/longtu-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Hắc Hồng 610's board (the gen-B portals' three cards on nine entries, 0 Đỏ · 1 Đen · 2 Sảnh · 3 Đôi · 4 Thùng · 5 Bích · 6 Nhép · 7 Rô ·
 // 8 Cơ; game.hachong_admin_table, V922, with what HacHongResultAdmin adds by the game's rules): the newest round (or the one asked by number)
 // — its cards (0..51: rank × 4 + suit, suits 0 bích · 1 nhép · 2 rô · 3 cơ) only once its bets are closed (status 2 closed, 3 settled; 1 open,
@@ -1953,6 +2127,7 @@ export interface BauCuaTable {
     die2: number | null
     die3: number | null
     reels: number[] | null
+    cells: BauCuaCell[] | null
     set: boolean
     stake: number
     returned: number | null
@@ -1967,6 +2142,7 @@ export interface BauCuaTable {
     die2: number
     die3: number
     reels: number[] | null
+    cells: BauCuaCell[] | null
     set: boolean
     popped: boolean
     endedAt: string
@@ -1974,8 +2150,18 @@ export interface BauCuaTable {
     returned: number
     players: number
   }>
-  pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
+  pending: {
+    die1: number
+    die2: number
+    die3: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    cells: BauCuaCell[] | null
+  } | null
   jackpot: { pot: number; seed: number; cap: number | null; contributionBps: number; on: boolean; asks: BauCuaAsk[] } | null
+  // The version's bonus table (3012 alone): the lines a cell is drawn from. Absent where the version lights no cell.
+  bonus?: { cellsPerRound: number; totalWeight: number; rows: Array<{ dice: number; payout: number; weight: number }> }
 }
 
 export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
@@ -2032,6 +2218,7 @@ export interface BauCuaRoundDetail {
     die2: number | null
     die3: number | null
     reels: number[] | null
+    cells: BauCuaCell[] | null
   }
   bettors: BauCuaBettor[]
   pop: (BauCuaPop & { askedBy: string; askedAt: string }) | null
@@ -5782,3 +5969,297 @@ export const addMaintenancePass = (username: string, note: string | null) =>
 /** A person taken off the list: outcome removed | unchanged. */
 export const removeMaintenancePass = (playerId: number) =>
   postMaintenance<{ playerId: number; outcome: 'removed' | 'unchanged' }>(`/passes/${playerId}/remove`, {})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Đào Vàng 607 (the gen-B portals' vgmn_230; docs/cong/go88/HOP-DONG-DAO-VANG.md §11)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// The day's board (game.daovang_admin_board, V882; DaoVangAdmin adds each session's factor by the game's own paytable). Đào Vàng has
+// no round: a session is one player's alone, from the first rock to the bomb or the NHẬN. status 1 open · 2 the money was taken
+// (by the player, by the clock, or because the board was cleared) · 3 a bomb. source 1 nobody set it · 2 an admin's order ·
+// 3 the auto-lose dial.
+export interface DaoVangSessionRow {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  stake: number
+  mines: number
+  gold: number
+  status: number
+  paid: number
+  factor: number
+  auto: boolean
+  autoTaken: boolean
+  source: number
+  rigGold: number | null
+  rigId: number | null
+  startedAt: string
+  endedAt: string
+}
+
+export interface DaoVangOpenRow {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  stake: number
+  mines: number
+  gold: number
+  held: number
+  factor: number
+  auto: boolean
+  source: number
+  rigGold: number | null
+  opened: number[]
+  startedAt: string
+  deadlineAt: string
+}
+
+export interface DaoVangOrderRow {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  mines: number | null
+  stake: number | null
+  gold: number | null
+  status: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+  appliedSessionId: number | null
+  appliedAt: string | null
+}
+
+export interface DaoVangBoard {
+  now: string
+  day: string
+  switchOpen: boolean
+  autoLosePercent: number
+  totals: {
+    sessions: number
+    players: number
+    staked: number
+    paid: number
+    houseNet: number
+    blown: number
+    taken: number
+    auto: number
+    autoTaken: number
+    ordered: number
+    autoLost: number
+    riggedNet: number
+  }
+  mines: Array<{ mines: number; sessions: number; staked: number; paid: number; blown: number }>
+  open: DaoVangOpenRow[]
+  sessions: DaoVangSessionRow[]
+  orders: DaoVangOrderRow[]
+  players: Array<{
+    id: number
+    name: string
+    username: string
+    balance: number
+    sessions: number
+    staked: number
+    paid: number
+    waiting: boolean
+  }>
+}
+
+// One session whole (game.daovang_admin_session, V882): the rocks broken in the order they were broken, the board's bombs, and the
+// ladder of factors the paytable gives that board — what the page walks the dig with.
+export interface DaoVangSessionDetail {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  kind: number
+  stake: number
+  mines: number
+  opened: number[]
+  bombs: number[]
+  gold: number
+  status: number
+  paid: number
+  factor: number
+  auto: boolean
+  autoTaken: boolean
+  source: number
+  rigGold: number | null
+  businessDay: string
+  startedAt: string
+  lastBreakAt: string
+  deadlineAt: string
+  endedAt: string | null
+  balance: number
+  ladder: Array<{ gold: number; factor: number; paid: number }>
+  order: {
+    id: number
+    mines: number | null
+    stake: number | null
+    gold: number | null
+    createdBy: string
+    createdAt: string
+    note: string | null
+    appliedAt: string | null
+  } | null
+}
+
+export async function getDaoVangBoard(id: number, day: string | null = null): Promise<Result<DaoVangBoard>> {
+  const query = day === null ? '' : `?day=${day}`
+  const res = await fetch(`/api/admin/games/${id}/daovang-board${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as DaoVangBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getDaoVangSession(id: number, sessionId: number): Promise<Result<DaoVangSessionDetail>> {
+  const res = await fetch(`/api/admin/games/${id}/daovang-session/${sessionId}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as DaoVangSessionDetail } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The order waiting for that player's next session, replacing the one that waits. mines/stake null: whatever they pick.
+ *  gold null: the whole board (no bomb at all); 0: the very first rock blows up. 409 'disabled' while public sign-up is open. */
+export async function setDaoVangOrder(
+  id: number,
+  body: { playerId: number; mines: number | null; stake: number | null; gold: number | null; note: string | null },
+): Promise<Result<number>> {
+  const res = await fetch(`/api/admin/games/${id}/daovang-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { id: number }).id }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Cancels the order waiting for a player: a brake, never refused. */
+export async function clearDaoVangOrder(id: number, playerId: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/daovang-order?playerId=${playerId}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// ---- Plinko 608 (the Hitclub and Go88 vgs_270, docs/cong/go88/HOP-DONG-PLINKO.md §14): its page's board and its two levers. ----
+
+export interface PlinkoPoolLine {
+  stake: number
+  /** What the pool holds now; never below its seed. */
+  amount: number
+  seed: number
+  contributionBp: number
+  pops: number
+  lastPopWon: number
+  lastPopAt: string | null
+  lastPopName: string | null
+}
+
+/** day: a business day "yyyy-MM-dd", null for the whole span. houseNet: what the house account kept, the pools' money apart. */
+export interface PlinkoFigures {
+  day: string | null
+  spins: number
+  minis: number
+  players: number
+  totalBet: number
+  paid: number
+  jackpotWon: number
+  houseNet: number
+}
+
+/** kind: 1 a paid drop · 2 the mini game a won "Thử Vận May" opened. outcomeFrom: 1 drawn · 2 an order · 3 auto thua. */
+export interface PlinkoSpinLine {
+  id: number
+  kind: number
+  username: string
+  displayName: string
+  test: boolean
+  stake: number
+  balls: number
+  totalBet: number
+  paid: number
+  jackpotWon: number
+  wheelBp: number | null
+  outcomeFrom: number
+  at: string
+}
+
+/** steps: where every ball falls, as distances from the middle bin. pop: the order makes that drop pop stake's jackpot. */
+export interface PlinkoOrderLine {
+  id: number
+  username: string
+  displayName: string
+  steps: number[]
+  pop: boolean
+  stake: number | null
+  createdBy: string
+  createdAt: string
+}
+
+export interface PlinkoPlayerLine {
+  username: string
+  displayName: string
+  test: boolean
+  spins: number
+  totalBet: number
+  paid: number
+  houseNet: number
+}
+
+/** betLevels, ballCounts, bins and multipliers come from the game's own rules: the page cannot offer an order the rules refuse. */
+export interface PlinkoBoard {
+  open: boolean
+  autoLoseBp: number
+  betLevels: number[]
+  ballCounts: number[]
+  /** How many middle-bin balls fill the Spin Bonus bar, one for each of ballCounts. */
+  bars: number[]
+  bins: number
+  multipliers: number[]
+  pools: PlinkoPoolLine[]
+  period: PlinkoFigures
+  days: PlinkoFigures[]
+  spins: PlinkoSpinLine[]
+  orders: PlinkoOrderLine[]
+  players: PlinkoPlayerLine[]
+}
+
+// from, to: yyyy-MM-dd business days, from the oldest day the compaction leaves whole (AdminDays).
+export async function getPlinkoBoard(id: number, from: string, to: string): Promise<Result<PlinkoBoard>> {
+  const res = await fetch(`/api/admin/games/${id}/plinko-board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as PlinkoBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function plinkoWrite(path: string, method: string, body: unknown): Promise<Result<null>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Where every ball of that player's next drop falls, as distances from the middle bin (0..7); stake null fits any bet level.
+ *  404 'no_such_player'; 400 'bad_request' for a ball count, a bin or a bet level the game has none of; 409 'disabled' while
+ *  public sign-up is open. */
+export function orderPlinkoDrop(id: number, username: string, steps: number[], stake: number | null): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-order`, 'POST', { username, steps, stake })
+}
+
+/** The same order, made to pop that bet level's jackpot: every ball in the middle bin, which fills the Spin Bonus bar. */
+export function popPlinkoJackpot(id: number, username: string, stake: number, balls: number): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-pop`, 'POST', { username, stake, balls })
+}
+
+export function cancelPlinkoOrder(id: number, username: string): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-order?username=${encodeURIComponent(username)}`, 'DELETE', null)
+}
+
+/** bp: parts of ten thousand of the drops drawn only from the losing bins. Turning it up is refused with 409 'disabled' while
+ *  public sign-up is open; turning it off (0) never is. */
+export function setPlinkoAutoLose(id: number, bp: number): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-auto-lose`, 'POST', { bp })
+}

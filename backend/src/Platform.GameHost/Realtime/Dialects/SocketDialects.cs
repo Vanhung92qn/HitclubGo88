@@ -14,6 +14,7 @@ using Platform.GameHost.Games.Slots.ThanTai.WildPops;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.TaiXiu.Md5;
+using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
 using Games.LoDe.Md5;
 using Games.NumberGame;
@@ -61,6 +62,9 @@ using XiToVariants = Games.XiTo.XiToVariants;
 using Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Games.Slots.Witcher;
+using Platform.Infrastructure.Games.Slots.Cc30;
+using Platform.GameHost.Games.Slots.Cc30;
 using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
@@ -129,7 +133,8 @@ internal static class SocketDialects
                 RussianRouletteGame.GameId => services.AddRussianRoulette(configuration),
                 LongTuGame.GameId => services.AddLongTu(configuration),
                 PlinkoGame.GameId => services.AddPlinko(),
-                DaoVangGame.GameId => services.AddDaoVang(),
+                DaoVangGame.GameId => services.AddDaoVang(configuration),
+                WitcherGame.Gid => services.AddCc30Slots(),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -339,7 +344,11 @@ internal static class SocketDialects
                 // ... and "Hũ Phụng" on that tile while it runs (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.3).
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On,
                 // Tài Xỉu Live's and Xóc Đĩa Live's rows, as their narrators told them (docs/cong/go88/HOP-DONG-LIVE.md §4).
-                [.. provider.GetServices<ILiveGenerationBLobbyRow>()]))
+                [.. provider.GetServices<ILiveGenerationBLobbyRow>()],
+                // The Witcher's tile, on a portal that serves the game; its switch is read with its pools (HOP-DONG-WITCHER.md §7).
+                provider.GetRequiredService<PortalGames>().Serves(WitcherGame.Gid)
+                    ? provider.GetRequiredService<Cc30SlotPoolReader>()
+                    : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.
             .AddSingleton<ITaiXiuRoundWinners>(provider => new TaiXiuRoundWinners(
@@ -368,6 +377,7 @@ internal static class SocketDialects
                 provider.GetService<LobbyTables>(),
                 Houses(provider),
                 provider.GetService<KenoTwentyOfEightyChat>(),
+                provider.GetService<LoDeClassicChat>(),
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
                 provider.GetService<HacHongCommands>(),

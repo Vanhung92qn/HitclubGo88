@@ -43,7 +43,7 @@ public sealed class CatchUpReconciliationTests(PostgresFixture fixture)
         var runBy = CatchUpReconciliation.RunByNotice(LedgerReconciler.CatchUpLimit);
         Assert.Contains($"Reconciliation notice (subject ): {runBy}", said);
         Assert.Equal(
-            "run by the worker's reconcile-catch-up, an operator's one run: it, and each of its statements, allowed 01:40:00 (a run every 5 minutes allows each statement 00:02:00)",
+            "run by the worker's reconcile-catch-up, an operator's one run: it, and each of its statements, allowed 01:40:00 (a run of the job allows each statement 00:02:00)",
             runBy);
         // Its notice is no window notice (the lead counts those after a deploy), and the slot page does not show it.
         Assert.DoesNotContain(WindowNotice, runBy, StringComparison.Ordinal);

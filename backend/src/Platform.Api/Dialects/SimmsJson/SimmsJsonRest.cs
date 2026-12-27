@@ -58,6 +58,13 @@ internal static partial class SimmsJsonRest
 
     public const string CaptchaWrong = "Mã xác thực không đúng";
 
+    /// <summary>[H] PopupDangNhap:562-583: 271 asks the player for six digits and sends the whole login again (§2.11).</summary>
+    public const int OtpRequiredCode = 271;
+
+    public const string OtpAsked = "Vui lòng nhập mã Authenticator OTP.";
+
+    public const string OtpWrong = "Mã OTP không đúng.";
+
     private const string Ok = "OK";
     private const string Fail = "FAIL";
     private const int OkCode = 200;
@@ -98,6 +105,7 @@ internal static partial class SimmsJsonRest
         builder.Services.AddSingleton<Paygate.PaygateEndpoints.MoveLimiter>();
         // The players' authenticators (V821). Its sealing key is optional: with none the security tab says so and the host starts all the same.
         builder.Services.AddSingleton<PlayerTotpStore>();
+        builder.Services.AddSingleton<LoginOtpChallenges>();
         AddBetHistory(builder.Services);
         AddRanking(builder.Services);
         AddBauCuaBonusHistory(builder.Services);
@@ -223,7 +231,9 @@ internal static partial class SimmsJsonRest
     /// per node and hands the kind back to login when it closes). Always a new image: the captcha shows at every login (the owner, 13/12).
     /// The body — <c>{fg_id}</c>, or the session in <c>token</c> or <c>"x-token"</c> ([H] CaptchaManager.requestNewCaptcha) — is not
     /// read. Reply: [H] CaptchaManager reads <c>auth</c> and <c>c.{color, token, b64, message}</c>; T024/Captcha.ts shows
-    /// <c>"data:image/jpg;base64," + b64</c>, which a browser decodes as the PNG it is.
+    /// <c>"data:image/jpg;base64," + b64</c>, which a browser decodes as the PNG it is, and puts <c>message</c> in the label above it
+    /// — the puzzle's own words, which say whether all the symbols are wanted or only those of one colour
+    /// (<see cref="CaptchaPuzzle"/>).
     /// </summary>
     private static async Task<object> IssueCaptchaAsync(HttpContext http, SimmsJsonSite site, CancellationToken ct)
     {
@@ -234,15 +244,18 @@ internal static partial class SimmsJsonRest
 
         var services = http.RequestServices;
         var issued = await services.GetRequiredService<ICaptchaStore>().IssueAsync(ct);
-        var image = CaptchaPainter.Png(issued.Answer, services.GetRequiredService<ICaptchaRandom>());
-        return new CaptchaReply(1, new CaptchaImage(0, issued.Token, Convert.ToBase64String(image), ""));
+        var image = CaptchaPainter.Png(issued.Puzzle, services.GetRequiredService<ICaptchaRandom>());
+        return new CaptchaReply(1, new CaptchaImage(0, issued.Token, Convert.ToBase64String(image), issued.Puzzle.Message));
     }
 
     /// <summary>
     /// [H] PopupDangNhap.requestLogin: in this order — no captcha in the body (an automatic login with a saved password, before any image)
     /// ⇒ 400 + <c>auth: 1</c>; the captcha spent and wrong, or unknown, expired, spent ⇒ 203; then the password sign-in, whose refusal
     /// (wrong password, locked, maintenance…) is code 1 with its words. The captcha is spent before the password is tried: one image is one
-    /// guess.
+    /// guess. An account whose authenticator asks at login answers 271 instead (§2.11, <see cref="OtpGate"/>), on which the client sends the
+    /// whole login again with six digits — and with a NEW image it has not answered, having thrown the first one away on that reply
+    /// (PopupDangNhap:516-523). A call carrying a code for an account that owes one is the one case where no image is demanded
+    /// (<see cref="LoginOtpChallenges"/>).
     /// </summary>
     private static async Task<object> LoginAsync(HttpContext http, SimmsJsonSite site, IIdentityService identity, CancellationToken ct)
     {
@@ -256,22 +269,73 @@ internal static partial class SimmsJsonRest
             return Error(FailedCode, IdentityMessages.Unsupported);
         }
 
-        if (await CaptchaRefusalAsync(http, form, ct) is { } refused)
+        var challenges = http.RequestServices.GetRequiredService<LoginOtpChallenges>();
+        var carriesCode = !string.IsNullOrEmpty(form.OtpCode);
+        if (!(carriesCode && challenges.Stands(form.Username))
+            && await CaptchaRefusalAsync(http, form, ct) is { } refused)
         {
             return refused;
         }
 
-        var signedIn = await identity.SignInAsync(form.Username ?? "", form.Password ?? "", ClientOf(http), ct);
+        var store = http.RequestServices.GetRequiredService<PlayerTotpStore>();
+        var signedIn = await identity.SignInAsync(form.Username ?? "", form.Password ?? "", ClientOf(http), OtpGate(store, challenges, form), ct);
         if (!signedIn.Succeeded)
         {
-            return Error(FailedCode, signedIn.Error!.Message);
+            if (signedIn.Error!.Failure is IdentityFailure.OtpRequired)
+            {
+                return new OtpChallengeReply(Fail, OtpRequiredCode, signedIn.Error.Message, TotpType);
+            }
+
+            // Any other refusal ends what this account was owed — a wrong password among them, so a challenge is worth exactly one
+            // password guess, as a fresh image is.
+            challenges.Close(form.Username);
+            return Error(FailedCode, signedIn.Error.Message);
         }
+
+        // The login opened: this account owes nothing any more.
+        challenges.Close(form.Username);
 
         // The security tab lives on this: a page that loads reads the tab's state from the login reply, nowhere else. A read that fails
         // throws on, and the player is told the system is busy — never a login that quietly says "no authenticator".
-        var otp = await http.RequestServices.GetRequiredService<PlayerTotpStore>().ReadAsync(signedIn.Value!.PlayerId, ct);
+        var otp = await store.ReadAsync(signedIn.Value!.PlayerId, ct);
         return SignedInReply(signedIn.Value!, otp);
     }
+
+    /// <summary>
+    /// The second factor of this login attempt, asked once the password is proved right and before any login opens (§2.11). Null for an
+    /// account with no authenticator, or one whose radio button is "never at login" — the code still guards whatever the other two
+    /// switches guard. <c>ALLOW_LOGIN_OTHER_DEVICE</c> asks EVERY time: this wire stores no fingerprint of a device (§2.7), so "a device
+    /// seen before" is not a thing this server can know, and a switch it cannot honour it honours the strict way.
+    /// </summary>
+    private static LoginOtpGate OtpGate(PlayerTotpStore store, LoginOtpChallenges challenges, SimmsJsonForm form) =>
+        async (playerId, ct) =>
+        {
+            if (await store.ReadAsync(playerId, ct) is not { } state || state.LoginAsk is OtpLoginAsk.Never)
+            {
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(form.OtpCode))
+            {
+                challenges.Open(form.Username);
+                return new IdentityError(IdentityFailure.OtpRequired, OtpAsked);
+            }
+
+            // Counted before the code is read, and whether or not it turns out right: a flood of guesses is a flood either way.
+            if (!await challenges.TryGuessAsync(playerId, ct))
+            {
+                return new IdentityError(IdentityFailure.Throttled, IdentityMessages.Throttled);
+            }
+
+            if (await store.SpendLoginCodeAsync(playerId, form.OtpCode, ct))
+            {
+                return null;
+            }
+
+            // Another try: the popup asks again, and this account goes on owing a code rather than an image.
+            challenges.Open(form.Username);
+            return new IdentityError(IdentityFailure.OtpRequired, OtpWrong);
+        };
 
     /// <summary>
     /// [H] PopupDangKy.requestLogin, a JSON body without a Content-Type. The captcha as at login, spent first even while sign-up is closed

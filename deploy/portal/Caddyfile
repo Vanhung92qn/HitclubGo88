@@ -166,8 +166,8 @@ http://:8080 {
 	}
 
 	# Lô Đề 302 (docs/cong/go88/HOP-DONG-LO-DE.md §3): its REST alone (/lode/*, the profile's lodeConfig.urlLode), the game host's, to
-	# whichever game host colour runs, as @genbLoDeMd5. The client opens no socket here; the chat socket still under /lode/ws is the bots'
-	# own until 302's chat moves to the minigame socket (@genbSockets, /ws/mini).
+	# whichever game host colour runs, as @genbLoDeMd5. The client opens no socket here: 302's chat is on the minigame socket
+	# (@genbSockets, /ws/mini) since 27 December, and the old /lode/ws is gone.
 	# 🔴 Its URLs carry ?token= (§2.3) — this site writes NO access log at all, which is what keeps them out of one.
 	@genbLoDe path /lode/*
 	handle @genbLoDe {
@@ -249,8 +249,9 @@ http://:8080 {
 
 	# Its REST (the lead's B2, 2026-12-16: no client patch): API_URL "" makes its three calls relative to the page — the token login, the
 	# history popup, the top winners popup —, which the cc30 door serves under /cc30/ (Cc30Rest.Prefix): rewritten there, the query kept, to
-	# whichever game host colour runs. These paths alone; another Ktek game brings its own. Plain REST: no socket settings.
-	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/*
+	# whichever game host colour runs. These paths alone; another Ktek game brings its own — The Witcher 9985 brings the cc30 slot family's
+	# four (Cc30SlotRest: its spins, their summary and detail, and its jackpot history). Plain REST: no socket settings.
+	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot
 	handle @genbKtekRest {
 		rewrite * /cc30{uri}
 		reverse_proxy {

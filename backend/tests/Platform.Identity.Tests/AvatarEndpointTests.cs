@@ -91,7 +91,8 @@ public sealed class AvatarEndpointTests(PostgresFixture fixture)
 
         var refused = await Assert.ThrowsAsync<PostgresException>(async () =>
         {
-            await using var bad = api.Db.Admin.CreateCommand("UPDATE identity.player SET avatar_id = 21 WHERE username = 'avatar0004'");
+            // 61: one past the atlas the generation-B clients hold (V820 widened ck_player_avatar to 1..60).
+            await using var bad = api.Db.Admin.CreateCommand("UPDATE identity.player SET avatar_id = 61 WHERE username = 'avatar0004'");
             await bad.ExecuteNonQueryAsync(Ct);
         });
         Assert.Equal(("23514", "ck_player_avatar"), (refused.SqlState, refused.ConstraintName));

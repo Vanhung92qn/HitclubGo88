@@ -1679,6 +1679,10 @@ public sealed class BalanceReaderTests(PostgresFixture fixture)
         public void TickerChanged()
         {
         }
+
+        public void NewsPublished()
+        {
+        }
     }
 
     /// <summary>A clock whose timers are counted, made and disposed: one left behind for each ask is 10,000 a herd.</summary>

@@ -213,6 +213,8 @@ trả `rows.rates`, LRH:117-119) ⇒ không phục vụ.
 - `confirm: true` = **đặt**: một vé, một giao dịch `Bet` (A21). Client không đọc thân, hiện "Đặt cược thành công!" (LC:1209-1221).
 - ⇒ Mọi từ chối là **HTTP ≥ 400 + `{msg}`**, ở cả hai bước. Chữ qua `getMsgBetErrorConvent` (LRH:146, 240-249); profile không gửi bảng
   đổi ⇒ hiện nguyên văn.
+- **Công tắc game 302 đóng ⇒ 400 "Trò chơi đang bảo trì" ở CẢ HAI bước**, trước khi cân vé, kể cả khi kỳ vẫn đang mở (lead chốt
+  27/12; quy tắc 16). Không đọc được công tắc cũng là đóng. Cùng cửa với Nuôi số, mục 4 [ĐỊNH NGHĨA].
 - Server kiểm lại mọi điều client kiểm (LC:717-741), như 302 ([`../../THIET-KE-LO-DE.md`](../../THIET-KE-LO-DE.md) §4.4):
   - đài thuộc miền `region`, có xổ ngày `date`, chưa qua giờ chốt (đồng hồ DB);
   - `date` trong cửa sổ 6 ngày như 302 (A21);
@@ -259,6 +261,17 @@ Một lệnh đặt cùng một bộ số cho nhiều đài × nhiều ngày. Th
   - Client cộng dồn qua các miền, rồi hiện "Nuôi số thành công!" / "Đặt được a/b vé, có c vé lỗi." / `total` = 0 ⇒ "Có lỗi xảy ra,
     vui lòng thử lại".
   - Vé lỗi riêng lẻ (hết số dư giữa chừng, đài đã chốt) ⇒ đếm vào `failed`, HTTP 200 [ĐỊNH NGHĨA].
+  - 🔴 **Hai đơn vị "vé"**: ba con số này đếm như **trang** đếm (NS:749-752) — một kỳ của kiểu nhận 1–10 con (Lô, Đề, Đầu Đuôi…)
+    là **n vé** theo n con đã ghi; một kỳ của kiểu cố định số con (Xiên, Đá, 3 Càng) là **1 vé**. Sổ cái thì chỉ có **một dòng
+    `Bet` cho mỗi (đài, ngày)** dù trang đếm ra bao nhiêu vé. Đừng lấy ba con số này để đối soát số giao dịch [ĐỊNH NGHĨA].
+  - `amount` phải chia hết cho `pay_number × số vé một kỳ`; không chia hết ⇒ 400 "Tiền cược mỗi kỳ không chia đều cho số con đã
+    ghi, vui lòng đặt lại!" — không bao giờ làm tròn cho vừa (CLAUDE.md §3.2 quy tắc 8) [ĐỊNH NGHĨA].
+  - Một vé **không rõ kết quả** (quy tắc 10) ⇒ dừng cả lệnh: HTTP 503 + `{msg}` nói rõ đã đặt được mấy vé ("Đã đặt được N vé, vé
+    tiếp theo chưa rõ kết quả. Vui lòng xem lịch sử cược trước khi đặt lại!"); client hiện đúng `msg` đó cả khi 5xx
+    (GHM:219-258). Vé đã bán vẫn đứng, và không bao giờ bị bù trừ bằng khoá mới [ĐỊNH NGHĨA].
+  - Công tắc game 302 đóng ⇒ 400 "Trò chơi đang bảo trì", **trước khi** cân lệnh (quy tắc 16) [ĐỊNH NGHĨA]. Cùng một cửa với
+    `/lotte/order` (`PausedAsync`; lead chốt 27/12): 302 mở sẵn kỳ của cả tuần nên "cho kỳ đang mở chạy nốt" là bán tiếp nhiều
+    ngày sau khi admin đã đóng. **Không đọc được công tắc cũng là đóng.** Vé đã bán và việc trả thưởng không đụng.
   - Cả lệnh sai (tham số, quá 6 ngày): HTTP ≥ 400 + `{msg}` — nhưng client dừng chuỗi và khoá nút (mục 11, L3).
 - Client gửi các miền **nối tiếp**, cách 0,5 s (NSX:78-87). Không có mã lệnh ⇒ khoá chống trùng của từng vé do server sinh từ lệnh
   [ĐỊNH NGHĨA]; bấm hai lần là hai lệnh (SO-LUAT §24).
@@ -454,9 +467,19 @@ socket chat riêng như Sunwin.
 - 1105 / 1305: `{cH: [{fu, mgs, iB?, uid?}]}` lịch sử; `iB` khác 0 ⇒ `mgs` là **chuỗi JSON** của một vé (`{money, dai, type, number}`,
   CLC:124-176).
 - 1112 (Lô Đề): `{fu, mgs: {money, dai, type, number[]}}` — vé của người khác hiện trong chat (LC:1260-1261, 1267-1299). `money` là chuỗi
-  đã định dạng kiểu "30,000" (LC:1309). Client không bao giờ gửi 1112 (`sendRequestDatCuoc` không ai gọi) ⇒ server tự phát khi có vé
-  [ĐỊNH NGHĨA, tuỳ chọn].
+  đã định dạng kiểu "30,000" (LC:1309); trang cắt ba ký tự cuối rồi viết "K", nên 18.000 xu đọc ra "18K". Client không bao giờ gửi 1112
+  (`sendRequestDatCuoc` không ai gọi) ⇒ **server tự phát**, sau `COMMIT` của mỗi vé thật và cho vé của khách ảo (phiếu 27, quyết định 6).
 - `sendTKP` (1007 / 1307) không ai gọi.
+- **Server của 302 (27/12)**: `Platform.GameHost/Games/LoDe/Classic/LoDeClassicChat.cs`, phòng của chat live lõi (`game.live_chat`, gid 302).
+  1105 trả `cH` = 30 mục mới nhất của phòng — dòng chat và vé, xếp **theo thời gian**, cũ trước; 1106 không trả gì (trang chỉ đọc 1111, 1105,
+  1112: LC:1251-1269). Dòng quá 40 ký tự (ô nhập của trang) hoặc rỗng thì bỏ, không báo; số dư dưới 20.000 xu, chat quá nhanh, bị admin khoá
+  chat hay không đọc được DB ⇒ popup `[5,{cmd:1,c:1111,mgs}]`. Một vé bán xong (REST mục 3.5 và Nuôi số mục 4) đi tới mọi trang đang nghe
+  **sau `COMMIT`**, không bao giờ trước (CLAUDE.md quy tắc 19): vé treo không kể được thì mất dòng chat, không mất vé.
+  Dây cũ của Sunwin (`/lode/ws`, `LoDeChatSocket`, `LoDeChatRoom`) đã **xoá hẳn** cùng gói này — không client nào ở đây mở nó.
+- **Khách ảo 302 (27/12)**: `LoDeClassicBotChatter` nói trong chính phòng này. Phần lớn lần "hô số" (70%) kèm **vé của chính nó** như 1112
+  — đài đang bán, một kiểu danh mục mà miền đó bán cho con vừa hô, giá tính bằng `TicketAdmission.CostOf` như vé thật, không quá 1.000.000 xu.
+  Vé khách ảo **không có dòng nào trong bảng** (không xu, không sổ cái): host giữ 30 vé gần nhất trong bộ nhớ để lịch sử 1105 vẫn thấy chúng.
+  Mức chat, số khách: trang cài đặt bot, dòng 302.
 - **Server của 2303 (27/12)**: client không đăng ký nên server nghe thay. Ai đang mở socket Siêu Tốc (mục 6) thì phiên mini của họ nhận 1305 một
   lần (30 dòng gần nhất) rồi từng 1311; đóng socket là thôi. Mỗi 1311 mang một `tst` riêng vì client bỏ dòng trùng `tst` với dòng trước. Dòng quá
   40 ký tự (ô nhập của client) thì bỏ, không báo, như mọi phòng chat; số dư dưới 20.000 xu thì trả popup `[5,{cmd:1,c:1311,mgs}]`.

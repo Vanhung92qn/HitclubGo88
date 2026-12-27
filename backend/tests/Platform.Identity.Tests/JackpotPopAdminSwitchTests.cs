@@ -36,6 +36,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         (2009, 9, 7),
         (2305, null, 1),
         (2306, null, 7),
+        (610, null, 5),
     ];
 
     /// <summary>The one game of <see cref="Popped"/> production's compose writes OFF: Tài Xỉu, whose Sunwin client shows no pool.</summary>
@@ -44,10 +45,10 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     /// <summary>
     /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Tam Hoa (602), whose jackpot
     /// waits for the owner; Tứ Linh (14), whose host is gone and whose room ask stays until step 4 of docs/KE-HOACH-DON-SUNWIN.md drops it;
-    /// Bát Môn (601), Xóc Đĩa 2009, Bầu Cua 2012, Aviator Classic 2506 and the Live tables 2305 and 2306, whose switches the portals' own file writes
-    /// (deploy/compose.portal.yml, held by DeployConsistencyTests).
+    /// Bát Môn (601), Hắc Hồng (610), Xóc Đĩa 2009, Bầu Cua 2012, Aviator Classic 2506 and the Live tables 2305 and 2306, whose switches the
+    /// portals' own file writes (deploy/compose.portal.yml, held by DeployConsistencyTests).
     /// </summary>
-    private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 2009, 2305, 2306];
+    private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 2009, 2305, 2306, 610];
 
     /// <summary>
     /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Roulette 3D 427, Sun Rồng 501, Aviator Sun Phụng 506, Rồng
@@ -55,6 +56,12 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     /// the database until its cleanup step drops them (docs/KE-HOACH-DON-SUNWIN.md, step 4), and then leave this list.
     /// </summary>
     private static readonly short[] RetiredPools = [12, 16, 427, 501, 506, 507, 508, 4156, 4158];
+
+    /// <summary>
+    /// The pools of games whose admin page is not written yet — Cò Quay Nga 611, popped meanwhile by the worker's <c>jackpot-pop</c> alone.
+    /// A page that pops one takes it off this list and adds it to <see cref="Popped"/>: the test below fails until then.
+    /// </summary>
+    private static readonly short[] WaitingForTheirPage = [611];
 
     public static TheoryData<short, int?, int> Games
     {
@@ -186,8 +193,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// Bầu Cua's versions with a jackpot, pinned: a new one is added to <see cref="JackpotPopAdmin.BauCuaGameIds"/> on purpose. Every
-    /// pool of the migrated database is popped by this panel or is a retired game's, and every Bầu Cua version it pops has
-    /// one; Bầu Cua Bonus (3012) has none, and is not popped.
+    /// pool of the migrated database is popped by this panel, is a retired game's or waits for its page, and every Bầu Cua version it
+    /// pops has one; Bầu Cua Bonus (3012) has none, and is not popped.
     /// </summary>
     [Fact]
     public async Task Bau_Cua_versions_with_a_jackpot_are_pinned_and_every_pool_is_popped_somewhere()
@@ -206,16 +213,17 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         }
 
         // The read saw the pools: those of the games named here among them.
-        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 2009, 2012, 2305, 2306, 2506 });
-        Assert.Subset(pools.ToHashSet(), RetiredPools.ToHashSet());
+        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 610, 2009, 2012, 2305, 2306, 2506 });
+        short[] unpopped = [.. RetiredPools, .. WaitingForTheirPage];
+        Assert.Subset(pools.ToHashSet(), unpopped.ToHashSet());
         foreach (var gameId in pools)
         {
             Assert.True(
-                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || RetiredPools.Contains(gameId),
+                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || unpopped.Contains(gameId),
                 $"game.jackpot_pool has game {gameId}, which no admin page pops.");
         }
 
-        Assert.All(RetiredPools, gameId => Assert.False(JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true)));
+        Assert.All(unpopped, gameId => Assert.False(JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true)));
 
         Assert.All(JackpotPopAdmin.BauCuaGameIds, gameId => Assert.Contains(gameId, pools));
         Assert.DoesNotContain((short)3012, pools);
@@ -401,6 +409,13 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                 """
                 INSERT INTO game.batmon_round (game_id, counter, opens_at, closes_at, settles_at, ends_at)
                 VALUES (601, 7, now() - interval '2 seconds', now() + interval '20 seconds', now() + interval '23 seconds', now() + interval '41 seconds')
+                """,
+            610 =>
+                """
+                INSERT INTO game.hachong_round (game_id, counter, opens_at, closes_at, settles_at, ends_at, drawn, result_key, md5)
+                VALUES (610, 7, now() - interval '2 seconds', now() + interval '20 seconds', now() + interval '25 seconds', now() + interval '55 seconds',
+                        ARRAY[0, 5, 14]::smallint[], repeat('A', 32),
+                        encode(sha256(convert_to('#7{0,5,14}' || repeat('A', 32), 'UTF8')), 'hex'))
                 """,
             // Its Phoenix room (9), whose jackpot it is.
             2009 =>

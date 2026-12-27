@@ -65,6 +65,43 @@ internal sealed class DaoVangWorld
         Assert.Equal(1, await update.ExecuteNonQueryAsync(cancellationToken));
     }
 
+    /// <summary>An admin's order waiting for a player's next session (V882), written as the admin host writes it. Returns its id.</summary>
+    public async Task<long> OrderAsync(long playerId, int? mines, long? stake, int? gold, CancellationToken cancellationToken)
+    {
+        await using var insert = Db.Admin.CreateCommand(
+            """
+            INSERT INTO game.daovang_force (game_id, player_id, mines, stake, gold, created_by, note)
+            VALUES (607, $1, $2, $3, $4, 'admin:tester', NULL)
+            RETURNING id
+            """);
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = mines is { } m ? (short)m : DBNull.Value });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = stake is { } s ? s : DBNull.Value });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gold is { } g ? (short)g : DBNull.Value });
+        return (long)(await insert.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    /// <summary>The shared auto-lose dial for the game (game.result_control, 0–100): what the Auto thua page sets.</summary>
+    public async Task AutoLoseAsync(int percent, CancellationToken cancellationToken)
+    {
+        await using var upsert = Db.Admin.CreateCommand(
+            """
+            INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by) VALUES (607, $1, $2, 'admin:tester')
+            ON CONFLICT (game_id) DO UPDATE SET auto_lose = EXCLUDED.auto_lose, auto_lose_percent = EXCLUDED.auto_lose_percent
+            """);
+        upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = percent > 0 });
+        upsert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)percent });
+        Assert.Equal(1, await upsert.ExecuteNonQueryAsync(cancellationToken));
+    }
+
+    /// <summary>One column of an order row.</summary>
+    public async Task<T> OrderRowAsync<T>(long orderId, string column)
+    {
+        await using var command = Db.Admin.CreateCommand($"SELECT {column} FROM game.daovang_force WHERE id = $1");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = orderId });
+        return (T)(await command.ExecuteScalarAsync())!;
+    }
+
     public Task<long> MainAsync(TestPlayer player, CancellationToken cancellationToken) => Db.Ledger.GetBalanceAsync(player.Main, cancellationToken);
 
     public async Task<long> EscrowAsync(long sessionId, CancellationToken cancellationToken) =>

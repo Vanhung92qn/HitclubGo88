@@ -419,6 +419,8 @@ Như Bát Môn §9: `[5,{cmd:317, As:{…}}]` trên socket card mỗi khi số d
 | `game_ticket_status` | `Win` / `Lose` / `Draw` theo dấu của `game_winlost`; huỷ-hoàn: `REFUND` | BHI:71-90 |
 | `game_your_bet` | **chuỗi** JSON `{"sid", "md5", "rs": {"d": […], "t"}, "bs": [{"eid","b","wm"}], "jpV", "tB"}`. Huỷ-hoàn: `{"sid", "pBS": [{"eid","v"}]}`, không `rs` | BHI:92, 100-108; chi tiết BHD:86-138 |
 
+- 🔴 `created_time` là **bắt buộc**, và chỉ game này cần: BHI:53 cắt nó **TRƯỚC** khối `try` của chính nó, nên dòng thiếu ô này làm cả ô hàng ném
+  `TypeError` và **không vẽ gì** (bắt được bằng lượt chạy trên màn hình thật 27/12; `BetHistorySource.CreatedTime`, bỏ qua khi null nên không game nào khác đổi).
 - BHD:93 tính lời mỗi cửa bằng `wm − b` ⇒ `bs[].wm` là **tiền về ví của cửa đó, gồm vốn** (0 khi thua).
 - 🔴 Khác `8006`: `wm` ở đây là của **từng cửa** nên **không** gồm suất hũ (cộng vào thì `wm − b` của cửa đó sai); suất hũ ở `jpV` của ván.
 - `jpV` = suất hũ của ván (BHD:137), `tB` = tổng cược (BHD:138).
@@ -472,6 +474,24 @@ Mã chuẩn 611; migration **V930–V939**; mốc EF **[20261228130000, 20261228
 
 **Chia gói** [lead chốt 2026-12-27]: **gói 1 = bước 1 + 2 + 3 + 4 + 5 + đối soát** — chơi được trên client thật rồi mới gửi gộp.
 Gói 2 = bước 6 (người chơi ảo + chat ảo). Gói 3 = bước 7 (admin). Gói 4 = e2e + tài liệu.
+
+**Gói 1 — đã làm** [2026-12-27]: bước 1–5 + đối soát đã vào main (lead gộp `5404dd764`), hũ 611 **bật** ở cả hai cổng. Một lượt đi thật trên
+client thật ở **cả hai cổng**: `e2e/genb-russianroulette-wire.mjs`, pha `russianroulette-wire` của `e2e/genb-local.mjs` — 20/20 PASS mỗi cổng,
+đối soát của worker sạch. Và một lượt **trên màn hình thật** (pha `russianroulette-flow`, `e2e/genb-russianroulette-flow.mjs`): từ ô sảnh vào cảnh,
+chạm một cửa màu và một cửa buồng bằng chính phép dò điểm của bàn, xem hết màn bắn, đối số dư trên màn với sổ, ra sảnh rồi vào lại, mở lịch
+sử cược trong game — **9/9 bước PASS mỗi cổng**, không lỗi chưa bắt, không yêu cầu ra ngoài gốc, không HTTP 5xx.
+
+**Gói 2 — đã làm** [2026-12-27]: bước 6, bàn ảo + chat ảo (mục 8.5). Công tắc cứng `RussianRoulette__Bots__Enabled` (bật ở
+`deploy/compose.portal.yml`, một dòng khẳng định ở `DeployConsistencyTests`); **V931** thêm dòng 611 vào bộ chỉnh bot
+(120 khách 10 phút, 80 % đặt mỗi ván, chat 600 câu/giờ), mọi dòng khác chép nguyên; `CrowdDay.SeedPeak` có 611.
+Mã: `Games/RussianRoulette/RussianRouletteGuests.cs` (công tắc, đám đông, danh sách đọc lại mỗi 5 phút),
+`…VirtualTable.cs` (kế hoạch ván gieo từ mã ván + id khách ⇒ mọi host ra cùng một bàn; ví tiền giả của khách;
+`ShownToTheClose` đưa tiền khách vào hũ, **null** khi host chưa đọc xong đám đông ⇒ ván bỏ qua hũ),
+`…VirtualTableFigures.cs` (CHỖ DUY NHẤT đám đông vào số của bàn: `bs[].v`, `bs[].bc`, `tTU`, danh sách `8016`),
+`…ChatComposer.cs` + `…GuestChatter.cs`. 🔴 Chat **không nói kết quả trước khi khẩu súng nổ**: mốc là
+`12,5 s + TIME_BULLET_WIN_LIST[viên − 1]` kể từ `8006` (+7 s nếu nổ hũ), đúng dàn bài của client ở mục 4.
+Kiểm: `RussianRouletteVirtualTableTests` 12/12, `RussianRouletteBotSettingsMigrationTests` trên PostgreSQL thật,
+`DeployConsistencyTests` 40/40, bộ 611 của host 48/48 + 6/6 gateway, sổ cái 611 74/74.
 
 ## 16. Lead đã chốt (2026-12-27)
 

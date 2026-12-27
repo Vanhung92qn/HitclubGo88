@@ -5,7 +5,7 @@ namespace Platform.Infrastructure.Reconciliation;
 
 /// <summary>
 /// The worker's reconcile-catch-up (step M5c; docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 6, docs/VAN-HANH.md): the operator's way
-/// out when the round checks' windows reach back further than a run every 5 minutes reads in its 2 minutes a statement — a worker stopped
+/// out when the round checks' windows reach back further than a run of the job reads in its 2 minutes a statement — a worker stopped
 /// for hours or days, or its runs failing that long — so that every such run fails and none moves them (LedgerReconciler.Window.cs). One
 /// run of the same reconciler, the same checks and the same windows, given <see cref="LedgerReconciler.CatchUpLimit"/> for the whole run
 /// and for each statement; then kept in report.reconcile_run as the periodic job keeps its runs (<see cref="ReconcileRunStore"/>): a run
@@ -35,7 +35,7 @@ public static class CatchUpReconciliation
     /// </summary>
     public static string RunByNotice(TimeSpan limit) => string.Create(
         CultureInfo.InvariantCulture,
-        $"run by the worker's {Name}, an operator's one run: it, and each of its statements, allowed {limit:c} (a run every 5 minutes allows each statement {LedgerReconciler.StatementTimeout:c})");
+        $"run by the worker's {Name}, an operator's one run: it, and each of its statements, allowed {limit:c} (a run of the job allows each statement {LedgerReconciler.StatementTimeout:c})");
 
     /// <summary>
     /// Runs <paramref name="reconciler"/> once — given its own <see cref="LedgerReconciler.StatementLimit"/> for the whole run, as for each

@@ -25,6 +25,7 @@ using Platform.GameHost.Games.RussianRoulette;
 using Platform.GameHost.Games.LongTu;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
+using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.NumberGame;
 using Platform.GameHost.Games.Plinko;
@@ -279,6 +280,10 @@ internal sealed class ZoneCommands
     /// Keno 2415's chat, "kenoChatPlugin" (<see cref="KenoTwentyOfEightyChat"/>, docs/cong/go88/HOP-DONG-KENO.md §6), on a portal that
     /// serves the game. Null: none of it.
     /// </param>
+    /// <param name="loDeChat">
+    /// Lô Đề 302's chat, "lodeChatPlugin" (<see cref="LoDeClassicChat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that serves
+    /// the game. Null: none of it.
+    /// </param>
     /// <param name="batMon">
     /// Bát Môn's (601) requests, "eightGatesPlugin" (<see cref="BatMonCommands"/>, docs/cong/go88/HOP-DONG-BAT-MON.md §5), on a portal that
     /// serves the game. Null: none of them.
@@ -332,6 +337,7 @@ internal sealed class ZoneCommands
         LobbyTables? tables = null,
         HouseRooms? houses = null,
         KenoTwentyOfEightyChat? kenoChat = null,
+        LoDeClassicChat? loDeChat = null,
         BatMonCommands? batMon = null,
         TamHoaCommands? tamHoa = null,
         HacHongCommands? hacHong = null,
@@ -382,6 +388,7 @@ internal sealed class ZoneCommands
             .. taiXiuLive.Declared, .. xocDiaLive.Declared, .. taiXiuMd5.Declared, .. voltaChat.Declared,
             .. bauCuaBonus.Declared,
             .. kenoChat is null ? [] : kenoChat.Declared,
+            .. loDeChat is null ? [] : loDeChat.Declared,
             .. batMon is null ? [] : batMon.Declared,
             .. tamHoa is null ? [] : tamHoa.Declared,
             .. hacHong is null ? [] : hacHong.Declared,

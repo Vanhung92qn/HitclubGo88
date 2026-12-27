@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.Json;
 using Games.Aviator;
 using Games.BatMon;
+using Games.BauCua;
+using Games.BauCua.Bonus;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
 using Games.TamHoa;
@@ -537,13 +539,14 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request is null || !IsAnimal(request.Die1) || !IsAnimal(request.Die2) || !IsAnimal(request.Die3) || request.Note is { Length: > MaxNoteLength })
+        if (request is null || !IsAnimal(request.Die1) || !IsAnimal(request.Die2) || !IsAnimal(request.Die3) || request.Note is { Length: > MaxNoteLength }
+            || !TryBauCuaCells((short)id, request.Cells, out var cells))
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
         var outcome = await baucua.SetAsync(
-            (short)id, request.Die1!.Value, request.Die2!.Value, request.Die3!.Value,
+            (short)id, request.Die1!.Value, request.Die2!.Value, request.Die3!.Value, cells,
             session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
 
         return outcome.Result switch
@@ -1098,7 +1101,50 @@ public static class AdminGameEndpoints
     private static bool IsAnimal(int? value) => value is >= 0 and <= 5;
 
     private static BauCuaResultDto? ToBauCuaDto(BauCuaResultOverrideRow? row) =>
-        row is null ? null : new BauCuaResultDto(row.Die1, row.Die2, row.Die3, row.CreatedBy, row.CreatedAt, row.Note);
+        row is null
+            ? null
+            : new BauCuaResultDto(
+                row.Die1, row.Die2, row.Die3, row.CreatedBy, row.CreatedAt, row.Note,
+                [.. row.Cells.Select(cell => new BauCuaCellDto(cell.Gate, cell.Dice, cell.Payout))]);
+
+    /// <summary>
+    /// The bonus cells a set carries (V956): as many as the version's table lights a round, each on its own gate, naming 1 to 3 dice,
+    /// paying what the version allows — or nothing, to be drawn from the table at the close. A version without cells takes none.
+    /// </summary>
+    private static bool TryBauCuaCells(short gameId, IReadOnlyList<BauCuaCellDto>? sent, out IReadOnlyList<BauCuaOverrideCell> cells)
+    {
+        cells = [];
+        if (sent is null || sent.Count == 0)
+        {
+            return true;
+        }
+
+        if (gameId != BauCuaBonusGame.GameId)
+        {
+            return false;
+        }
+
+        var table = BauCuaBonusGame.Table;
+        if (sent.Count != table.CellsPerRound || sent.Select(cell => cell.Gate).Distinct().Count() != sent.Count)
+        {
+            return false;
+        }
+
+        foreach (var cell in sent)
+        {
+            // A payout must be one the version's table gives for that many dice; left out, the table must have a line to draw from.
+            // Not a number of its own: the version's gate limits were admitted at the table's own highest return
+            // (GateLimits(limits, highestReturn)), so a cell paying beyond the table would pay what no bet was taken under.
+            if (!Gates.IsValid(cell.Gate) || cell.Dice is < 1 or > 3
+                || !table.Rows.Any(row => row.Dice == cell.Dice && (cell.Payout is not { } payout || row.Payout == payout)))
+            {
+                return false;
+            }
+        }
+
+        cells = [.. sent.Select(cell => new BauCuaOverrideCell(cell.Gate, cell.Dice, cell.Payout))];
+        return true;
+    }
 
     private static bool IsCoin(int? value) => value is 0 or 1;
 
@@ -1130,9 +1176,13 @@ public static class AdminGameEndpoints
 
     public sealed record AutoLoseResponse(int Percent);
 
-    public sealed record SetBauCuaResultRequest(int? Die1, int? Die2, int? Die3, string? Note);
+    public sealed record SetBauCuaResultRequest(int? Die1, int? Die2, int? Die3, string? Note, IReadOnlyList<BauCuaCellDto>? Cells);
 
-    public sealed record BauCuaResultDto(int Die1, int Die2, int Die3, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+    /// <summary>A bonus cell of a set: the gate it lights, the dice it names, what it pays — null to let the close draw it (V956).</summary>
+    public sealed record BauCuaCellDto(int Gate, int Dice, int? Payout);
+
+    public sealed record BauCuaResultDto(
+        int Die1, int Die2, int Die3, string CreatedBy, DateTimeOffset CreatedAt, string? Note, IReadOnlyList<BauCuaCellDto> Cells);
 
     public sealed record BauCuaResultResponse(BauCuaResultDto? Result);
 

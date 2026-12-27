@@ -22,6 +22,9 @@ public sealed class GenBInboxTests(PostgresFixture fixture)
 
     private const string ListBody = """{"from":0,"size":1000}""";
 
+    /// <summary>What a news item's id is raised by in the mailbox (SimmsJsonRest.Inbox.cs): no mail id reaches it.</summary>
+    private const long NewsId = 1_000_000_000_000_000;
+
     private static readonly string[] MailKeys = ["id", "type", "title", "description", "content", "status", "created_time"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -87,6 +90,111 @@ public sealed class GenBInboxTests(PostgresFixture fixture)
         // The other player's list is its own.
         using var theirList = await PostAsync(client, "/api/inbox/user", other.Session, ListBody);
         Assert.Equal([theirs], AssertMails(theirList).Select(mail => mail.GetProperty("id").GetInt64()));
+    }
+
+    /// <summary>
+    /// The system list: the admin's news (ticket 01 of batch 4, item 5), every item a SYSTEM mail whose id is the news id raised past
+    /// any mail's, newest first — a retracted item gone, an automatic one (a jackpot pop) never there, a link a line of its own. A read
+    /// and a delete reach one through the same two calls as a mail, and touch this player alone; <c>inbox_system</c> follows, which the
+    /// lobby's bell adds to the mails ([H] T589/LobbyViewController.ts:1433).
+    /// </summary>
+    [Fact]
+    public async Task The_system_list_is_the_admins_news_and_a_read_or_a_delete_reaches_one_for_that_player_alone()
+    {
+        await using var api = await ApiAsync();
+        var client = api.CreateClient();
+        var me = await SignUpAsync(api, "inboxnews01", "inboxshownw1");
+        var other = await SignUpAsync(api, "inboxnews02", "inboxshownw2");
+        var mine = await SendAsync(api.Services.GetRequiredService<LobbyMailbox>(), "inboxnews01", "Thư riêng", "Của riêng bạn.");
+        var news = api.Services.GetRequiredService<LobbyNews>();
+        var plain = await news.PublishAsync("BẢO TRÌ", "Máy chủ nghỉ 30 phút.", null, "the tests", Ct);
+        var linked = await news.PublishAsync("SỰ KIỆN", "Nạp đầu nhận quà.", "https://lab.example/su-kien", "the tests", Ct);
+        var retracted = await news.PublishAsync("ĐÃ THU HỒI", "Không còn hiện.", null, "the tests", Ct);
+        Assert.True(await news.RetractAsync(retracted, "the tests", Ct));
+        var automatic = await api.Db.ScalarAsync<long>(
+            """
+            INSERT INTO lobby.news (title, content, published_by, auto_retract_at, source)
+            VALUES ('NỔ HŨ', 'Vừa nổ hũ 100 triệu.', 'the tests', clock_timestamp() + interval '1 hour', 1) RETURNING id
+            """);
+
+        // The admin's items alone, newest first, each with its link on a line of its own.
+        using (var system = await PostAsync(client, "/api/inbox/system", me.Session, ListBody))
+        {
+            var items = AssertMails(system);
+            Assert.Equal([NewsId + linked, NewsId + plain], items.Select(item => item.GetProperty("id").GetInt64()));
+            await AssertNewsAsync(api.Db, items[0], linked, "SỰ KIỆN", "Nạp đầu nhận quà.\n[link]https://lab.example/su-kien[/link]", "UNREAD");
+            await AssertNewsAsync(api.Db, items[1], plain, "BẢO TRÌ", "Máy chủ nghỉ 30 phút.", "UNREAD");
+            Assert.DoesNotContain(NewsId + retracted, items.Select(item => item.GetProperty("id").GetInt64()));
+            Assert.DoesNotContain(NewsId + automatic, items.Select(item => item.GetProperty("id").GetInt64()));
+        }
+
+        // The mail list is untouched by any of it, and the bell counts the two halves apart.
+        using (var list = await PostAsync(client, "/api/inbox/user", me.Session, ListBody))
+        {
+            Assert.Equal([mine], AssertMails(list).Select(mail => mail.GetProperty("id").GetInt64()));
+        }
+
+        using (var count = await PostAsync(client, "/api/inbox/count", me.Session, ""))
+        {
+            Assert.Equal((1, 2), AssertCount(count));
+        }
+
+        // A read marks the item for this player, and again is no failure.
+        foreach (var _ in new[] { 1, 2 })
+        {
+            using var read = await PostAsync(client, "/api/inbox/read", me.Session, $$"""{"id":{{NewsId + linked}}}""");
+            AssertDone(read);
+        }
+
+        Assert.Equal(
+            1,
+            await api.Db.ScalarAsync<long>(
+                $"SELECT count(*) FROM lobby.news_state WHERE news_id = {linked} AND player_id = {me.PlayerId} AND read_at IS NOT NULL AND hidden_at IS NULL"));
+        using (var count = await PostAsync(client, "/api/inbox/count", me.Session, ""))
+        {
+            Assert.Equal((1, 1), AssertCount(count));
+        }
+
+        // A delete hides it from this player; the row itself stays in view for everybody else.
+        using (var delete = await PostAsync(client, "/api/inbox/delete", me.Session, $$"""{"id":{{NewsId + plain}}}"""))
+        {
+            AssertDone(delete);
+        }
+
+        Assert.Equal(1, await api.Db.ScalarAsync<long>($"SELECT count(*) FROM lobby.news WHERE id = {plain} AND retracted_at IS NULL"));
+        using (var system = await PostAsync(client, "/api/inbox/system", me.Session, ListBody))
+        {
+            var items = AssertMails(system);
+            Assert.Equal([NewsId + linked], items.Select(item => item.GetProperty("id").GetInt64()));
+            Assert.Equal("READ", items[0].GetProperty("status").GetString());
+        }
+
+        using (var count = await PostAsync(client, "/api/inbox/count", me.Session, ""))
+        {
+            Assert.Equal((1, 0), AssertCount(count));
+        }
+
+        // The other player read and hid nothing: both items, both unread.
+        using (var theirs = await PostAsync(client, "/api/inbox/system", other.Session, ListBody))
+        {
+            var items = AssertMails(theirs);
+            Assert.Equal([NewsId + linked, NewsId + plain], items.Select(item => item.GetProperty("id").GetInt64()));
+            Assert.Equal(["UNREAD", "UNREAD"], items.Select(item => item.GetProperty("status").GetString()));
+        }
+
+        using (var theirCount = await PostAsync(client, "/api/inbox/count", other.Session, ""))
+        {
+            Assert.Equal((0, 2), AssertCount(theirCount));
+        }
+
+        // An id in the news band that is no admin item of ours — none at all, a retracted one read, an automatic one: refused, nothing written.
+        foreach (var id in new[] { NewsId + 999_999, NewsId + retracted, NewsId + automatic })
+        {
+            using var refused = await PostAsync(client, "/api/inbox/read", me.Session, $$"""{"id":{{id}}}""");
+            AssertNoSuchMail(refused);
+        }
+
+        Assert.Equal(2, await api.Db.ScalarAsync<long>($"SELECT count(*) FROM lobby.news_state WHERE player_id = {me.PlayerId}"));
     }
 
     /// <summary>
@@ -207,6 +315,22 @@ public sealed class GenBInboxTests(PostgresFixture fixture)
         Assert.Equal(
             await db.ScalarAsync<string>($"SELECT to_char(sent_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI:SS') FROM lobby.mail WHERE id = {id}"),
             mail.GetProperty("created_time").GetString());
+    }
+
+    /// <summary>A news item against its row: the client's same seven keys, SYSTEM, and its published instant in Vietnam's zone.</summary>
+    private static async Task AssertNewsAsync(TestDatabase db, JsonElement item, long id, string title, string content, string status)
+    {
+        AssertKeys(item, MailKeys);
+        Assert.Equal(NewsId + id, item.GetProperty("id").GetInt64());
+        Assert.Equal("SYSTEM", item.GetProperty("type").GetString());
+        Assert.Equal(title, item.GetProperty("title").GetString());
+        Assert.Equal(title, item.GetProperty("description").GetString());
+        Assert.Equal(content, item.GetProperty("content").GetString());
+        Assert.Equal(status, item.GetProperty("status").GetString());
+        Assert.Equal(
+            await db.ScalarAsync<string>(
+                $"SELECT to_char(published_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI:SS') FROM lobby.news WHERE id = {id}"),
+            item.GetProperty("created_time").GetString());
     }
 
     /// <summary>A list's reply: <c>data</c> an array, besides the status every reply has.</summary>
