@@ -127,6 +127,10 @@ GET /api/admin/games/{id:int}/tamhoa-table | Read/Never | rate admin-address | P
 GET /api/admin/games/{id:int}/tamhoa-preview | Read/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.PreviewAsync | order 0
 POST /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.SetAsync | order 0
 DELETE /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.ClearAsync | order 0
+GET /api/admin/games/{id:int}/russianroulette-table | Read/Never | rate admin-address | Platform.Admin.AdminRussianRouletteEndpoints.TableAsync | order 0
+GET /api/admin/games/{id:int}/russianroulette-preview | Read/Never | rate admin-address | Platform.Admin.AdminRussianRouletteEndpoints.PreviewAsync | order 0
+POST /api/admin/games/{id:int}/russianroulette-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminRussianRouletteEndpoints.SetAsync | order 0
+DELETE /api/admin/games/{id:int}/russianroulette-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminRussianRouletteEndpoints.ClearAsync | order 0
 GET /api/admin/games/{id:int}/aviator-table | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorTableAsync | order 0
 POST /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetAviatorCrashAsync | order 0
 DELETE /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearAviatorCrashAsync | order 0

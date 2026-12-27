@@ -34,6 +34,7 @@ import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import BatMonPage from './BatMon'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
+import RussianRoulettePage from './RussianRoulette'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
@@ -236,6 +237,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'tamhoa',
         control: { label: 'Tam Hoa (Hitclub/Go88)', icon: 'target', portalGame: 602 },
         render: (page) => <TamHoaPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'RussianRoulette',
+    pages: [
+      // The gen-B portals' six-chamber cylinder (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md): only where their hosts serve it.
+      {
+        view: 'russianroulette',
+        control: { label: 'Cò Quay Nga (Hitclub/Go88)', icon: 'target', portalGame: 611 },
+        render: (page) => <RussianRoulettePage onExpired={page.onExpired} />,
       },
     ],
   },
