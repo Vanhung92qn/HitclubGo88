@@ -29,6 +29,11 @@ public enum GuardianLionsPhase : short
 /// <param name="FreeWonCoins">What the free spins have paid so far, without the jackpot: the client's <c>fa</c>.</param>
 /// <param name="Popped">The lion has poured the GRAND out; it collects no more Scatters and the round plays its remaining spins.</param>
 /// <param name="Forced">An operator ordered the jackpot: every free spin of this round draws Scatters until the lion is full.</param>
+/// <param name="Silent">
+/// Auto-lose took this bought spin (<see cref="GuardianLionsGame.BoughtLevel"/>): the round it paid for opens and plays, but
+/// every free spin of it shows nothing — no pay, no Scatter, so no spin added and no GRAND. 🔴 Server-side only: it is written
+/// in the session's state, and no frame of the client carries it, because the client must see an ordinary round.
+/// </param>
 public sealed record GuardianLionsSession(
     int BetLevel,
     int ExtraLevel,
@@ -41,7 +46,8 @@ public sealed record GuardianLionsSession(
     int FreeTotal,
     long FreeWonCoins,
     bool Popped,
-    bool Forced);
+    bool Forced,
+    bool Silent = false);
 
 /// <summary>What one step shows: the spin it played and the session after it. The frame is built from this alone.</summary>
 public sealed record GuardianLionsShown(PlayCommand Command, GuardianLionsSpin Spin, GuardianLionsSession After);
@@ -80,7 +86,24 @@ public sealed class GuardianLionsGame : ICc30Slot
     /// which is 100 lines × 200 coins × ×10 at a coin of 125 (_frompack/TutorialData9775_VND.json, frame 15).
     /// </summary>
     public static readonly BetLadder Ladder = new(
-        [25, 50, 75, 125, 250, 500, 750, 1_250, 2_500, 5_000, 7_500, 12_500, 25_000], [CoinsASpin], firstExtraKey: 0);
+        [25, 50, 75, 125, 250, 500, 750, 1_250, 2_500, 5_000, 7_500, 12_500, 25_000], [CoinsASpin, BoughtCoins], firstExtraKey: 0);
+
+    /// <summary>
+    /// The extra level of a BOUGHT spin, the one the Buy Feature button stakes: the client keys the ordinary spin "0"
+    /// (GameConfig9775.ts:573 DEFAULT_EXTRA_BET) and the purchase "1" (T259/BuyFeatureConfig.ts PREFIX_EXTRA_BET), and sends an
+    /// ordinary spin command whose <c>bId</c> joins the two keys - "41" at the fourth bet level (L:5375-5393
+    /// makeScriptBuyFeatureSpin, :9838 sendBuyFeatureSpin is triggerSpinRequest). There is no command of its own.
+    /// </summary>
+    public const int BoughtLevel = 1;
+
+    /// <summary>
+    /// What a bought spin costs: 360 coins, nine ordinary spins. A bought spin opens the free round the game opens by itself
+    /// (<see cref="GuardianLionsSpin.DrawBought"/>), and that round, with the paid spin's own lines and the respins it earns,
+    /// returns 333.5 coins and pops the GRAND once in 8,300 purchases; at 360 coins staked, of which a hundredth feeds the
+    /// pool, the purchase returns 95.0 % (docs/cong/go88/THIET-KE-SLOT-SU-TU-HO-VE.md section 5,
+    /// GuardianLionsRtpTests.A_bought_round_returns_94_5_to_95_5_percent).
+    /// </summary>
+    public const int BoughtCoins = 9 * CoinsASpin;
 
     /// <summary>
     /// One GRAND a bet level, each seeded at a thousand spins of its own level and fed one per cent of what is staked at it.
@@ -119,7 +142,11 @@ public sealed class GuardianLionsGame : ICc30Slot
         return Ladder.At(bet.BetLevel, bet.ExtraLevel) == bet && order.Kind switch
         {
             GuardianLionsOrders.Jackpot => order.Tier == JackpotTier.Grand,
-            GuardianLionsOrders.FreeGame or GuardianLionsOrders.Nothing => order.Tier is null,
+            GuardianLionsOrders.FreeGame => order.Tier is null,
+
+            // A bought spin has paid for the round before it is drawn, so an order that would take it away does not fit one.
+            // It waits for an ordinary spin instead of being spent on a spin that cannot carry it out (ICc30Slot.Fits).
+            GuardianLionsOrders.Nothing => order.Tier is null && bet.ExtraLevel != BoughtLevel,
             _ => false,
         };
     }
@@ -162,6 +189,8 @@ public sealed class GuardianLionsGame : ICc30Slot
         GuardianLionsSpin spin;
         OutcomeSource source;
         var forced = false;
+        var silent = false;
+        var bought = bet.ExtraLevel == BoughtLevel;
         if (levers.Order is { } order)
         {
             if (!Fits(order, bet))
@@ -179,20 +208,23 @@ public sealed class GuardianLionsGame : ICc30Slot
         }
         else if (levers.AutoLoseBp > 0 && random.NextBelow(PayRates.Scale) < levers.AutoLoseBp)
         {
-            spin = GuardianLionsSpin.DrawBlank(random);
+            // Auto-lose reads a bought spin too, but it cannot take away the round the spin has already paid for: the round
+            // opens and the session is SILENT, so every free spin of it shows nothing. An ordinary spin is simply blank.
+            spin = bought ? GuardianLionsSpin.DrawBought(random) : GuardianLionsSpin.DrawBlank(random);
+            silent = bought;
             source = OutcomeSource.AutoLose;
         }
         else
         {
-            spin = GuardianLionsSpin.Draw(random, ShortBoard);
+            spin = bought ? GuardianLionsSpin.DrawBought(random) : GuardianLionsSpin.Draw(random, ShortBoard);
             source = OutcomeSource.Drawn;
         }
 
-        return Opened(bet, spin, forced, source);
+        return Opened(bet, spin, forced, source, silent);
     }
 
     /// <summary>The session a paid spin opens. Public for the tests of recorded sessions.</summary>
-    public static Cc30SlotStep Opened(CoinBet bet, GuardianLionsSpin spin, bool forced, OutcomeSource source)
+    public static Cc30SlotStep Opened(CoinBet bet, GuardianLionsSpin spin, bool forced, OutcomeSource source, bool silent = false)
     {
         ArgumentNullException.ThrowIfNull(spin);
         if (spin.Free || spin.RowSize != ShortBoard)
@@ -201,7 +233,7 @@ public sealed class GuardianLionsGame : ICc30Slot
         }
 
         var session = Chained(
-            new GuardianLionsSession(bet.BetLevel, bet.ExtraLevel, GuardianLionsPhase.Finished, spin, ShortBoard, 0, false, 0, 0, 0, false, forced),
+            new GuardianLionsSession(bet.BetLevel, bet.ExtraLevel, GuardianLionsPhase.Finished, spin, ShortBoard, 0, false, 0, 0, 0, false, forced, silent),
             spin);
         return Step(bet.Pay(spin.WonCoins), null, new GuardianLionsShown(PlayCommand.NormalSpin, spin, session), source, forced && session.Phase == GuardianLionsPhase.Finished);
     }
@@ -213,7 +245,11 @@ public sealed class GuardianLionsGame : ICc30Slot
         var bet = Ladder.At(session.BetLevel, session.ExtraLevel) ?? throw new InvalidOperationException("A session of no bet of Sư Tử Hộ Vệ.");
         if (session.Phase == GuardianLionsPhase.Respin && command == PlayCommand.Respin)
         {
-            var spin = GuardianLionsSpin.Draw(random, session.RowSize);
+            // A silent round is silent throughout: its respin shows nothing, which ends the chain, and the free round it
+            // bought then plays its spins out showing nothing either.
+            var spin = session.Silent
+                ? GuardianLionsSpin.DrawBlank(random, session.RowSize)
+                : GuardianLionsSpin.Draw(random, session.RowSize);
             var after = Chained(session, spin);
             return Step(bet.Pay(spin.WonCoins), null, new GuardianLionsShown(PlayCommand.Respin, spin, after), OutcomeSource.Drawn);
         }
@@ -234,6 +270,11 @@ public sealed class GuardianLionsGame : ICc30Slot
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(random);
+        if (session.Silent)
+        {
+            return GuardianLionsSpin.DrawFreeBlank(random, session.Collected);
+        }
+
         if (!session.Forced || session.Popped)
         {
             return GuardianLionsSpin.DrawFree(random, session.Collected);

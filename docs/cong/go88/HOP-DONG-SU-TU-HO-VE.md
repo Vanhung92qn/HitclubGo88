@@ -42,15 +42,19 @@ Cửa **cc30** (`Platform.GameHost/Games/Cc30/**`): socket.io v2 ở `/socket.io
 
 Khung vào bàn (`Cc30SlotGame`, tên ô ngắn): `cId`, `exD`, `jp`, `gCN`.
 
-- `exD` mang **hai ô** (`GuardianLionsFrames.Extend`):
+- `exD` mang **ba ô** (`GuardianLionsFrames.Extend`):
   - `mb` = `"1;1000,2;2000,3;3000,4;5000,5;10000,6;20000,7;30000,8;50000,9;100000,a;200000,b;300000,c;500000,d;1000000"` —
     **mười ba** bậc cược, một lượt quay là 40 xu đường (`Cc30SlotFrame.Ladder`; client lấy **ký tự đầu** mỗi khoá nên bậc
     thứ mười trở đi là `a`…`d`, L:9397-9410).
   - `ed` = `"bw:10;50;100"` — ba ngưỡng thắng lớn, tính theo **tổng cược** (L:3916-3938 `parseExtendData`). Đây là bộ duy
     nhất khớp cả mười một bước có thưởng của REC: 9,25 tổng cược không có biểu ngữ, 92,95 → `MEGA`, 453,125 và 5.000 →
     `SUPER`.
-  - Không có `eb`: bản này chỉ có một bậc phụ, khoá `0`, nên client không mời chọn (L:2280-2296 `parseBetConfig` để
-    `extraBets` rỗng, :2327 chỉ hiện nút khi nó không rỗng — nhờ đó `bId` `"40"` đọc ra bậc cược 4 và bậc phụ 0).
+  - `eb` = `"0;1,1;9"` — **hai bậc phụ**: lượt thường `0` và lượt **mua vòng miễn phí** `1`, giá bằng 9 lượt thường
+    (360 xu). Giá trị là **hệ số nhân**, không phải số xu: client tính tiền của nút Mua bằng
+    `extraBets["1"] × mainBets[betKey]` (L:2496-2498 `getTotalExtraBet`), và bội số nguyên giữ ví client khớp sổ.
+    🔴 Thiếu `eb` thì `extraBets["1"] || 1` ⇒ popup báo giá bằng một lượt thường, client trừ ví theo giá đó rồi server từ
+    chối lệnh. `mb` và `eb` đều được khoá bằng **ký tự đầu** của mỗi mục (L:2280-2296 `parseBetConfig`), nên `mb` chỉ được
+    có một mục mỗi **bậc cược**.
 - Phiên đang mở gửi kèm dưới khoá `<userId>` (`GuardianLionsFrames.Resume`), §4.3.
 - Hũ trong game: mười ba khoá `9775_1_GRAND` … `9775_d_GRAND` (§7).
 
@@ -58,13 +62,20 @@ Khung vào bàn (`Cc30SlotGame`, tên ô ngắn): `cId`, `exD`, `jp`, `gCN`.
 
 | `cmd` | Nghĩa | Thân |
 |---|---|---|
-| `ng` | lượt quay trả tiền | `bId` (khoá mức cược + khoá bậc phụ, vd. `"40"`), `cId` |
+| `ng` | lượt quay trả tiền | `bId` (khoá mức cược + khoá bậc phụ, vd. `"40"`; `"41"` là lượt **mua**), `cId` |
 | `rg` | một lượt quay lại | `cId` |
 | `fg` | một lượt quay miễn phí | `cId` |
 | `glt` | xin khung mới nhất (bắt kịp sau mất mạng) | `cId` |
 | `…-trial-request` | các lệnh chơi thử | như trên, không chạm tiền |
 
 `PlayCommand.Respin` của tầng họ là lệnh `rg` — bản này là **bản đầu của dòng dùng nó**.
+
+🔴 **Nút "Mua vòng miễn phí" KHÔNG có lệnh riêng.** `HAS_BUY_FEATURE = true` (`CFG:572`; cảnh chơi `g9775L.fire` cắm
+`BuyFeatureModule` 7 chỗ). Bấm xác nhận ⇒ `C/T259/BuyFeatureModule.ts onBtnConfirm` ⇒ `L:5375-5393 makeScriptBuyFeatureSpin`
+dựng đúng một `_sendBuyFeatureSpinToNetwork` với `"" + betKey + extraBet`, và `L:9838 sendBuyFeatureSpin` gọi thẳng
+`triggerSpinRequest` — tức một lệnh `ng` bình thường, chỉ khác `bId`. Server đọc bậc phụ 1 là "mua" và trả một lượt mở
+vòng miễn phí (§5 thiết kế). Client tự trừ ví theo giá nó tính từ `eb` **trước khi** lệnh đi (`L:5701-5703`), nên giá hai
+bên phải bằng nhau đến từng xu.
 
 ## 4. Khung xuống
 

@@ -150,6 +150,27 @@ public sealed record GuardianLionsSpin(
         return Read(cells, blocks, badges, TallBoard, MultiplierAt(checked(collected + SeenScatters(cells, TallBoard))), free: true, plain);
     }
 
+    /// <summary>
+    /// The paid spin a BOUGHT round opens on (<see cref="GuardianLionsGame.BoughtLevel"/>): an ordinary paid spin, drawn again
+    /// until it shows the five Scatters that open the round. The round a purchase opens is then the round the game opens by
+    /// itself - the same reels, the same board, the same draw - which is what its price is measured against. About one paid
+    /// spin in seventy-two shows the five (GuardianLionsRtpTests), and the worst run of 100,000 purchases took 831 draws.
+    /// </summary>
+    public static GuardianLionsSpin DrawBought(IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        for (var attempt = 0; attempt < SpinChooser.LosingDraws; attempt++)
+        {
+            var spin = Draw(random, ShortBoard);
+            if (spin.Scatters >= ScattersForFreeGame)
+            {
+                return spin;
+            }
+        }
+
+        throw new InvalidOperationException($"No paid spin of Sư Tử Hộ Vệ that shows {ScattersForFreeGame} Scatters in {SpinChooser.LosingDraws} draws.");
+    }
+
     /// <summary>An operator's paid spin that opens the free round: Scatters wherever the draw allows them, until the window holds five.</summary>
     public static GuardianLionsSpin DrawFreeGame(IRandomSource random)
     {
@@ -166,13 +187,39 @@ public sealed record GuardianLionsSpin(
         throw new InvalidOperationException($"No paid spin of Sư Tử Hộ Vệ that shows {ScattersForFreeGame} Scatters in {SpinChooser.LosingDraws} draws.");
     }
 
-    /// <summary>An operator's spin, and an auto-lose's, that pays nothing and shows no Scatter.</summary>
-    public static GuardianLionsSpin DrawBlank(IRandomSource random)
+    /// <summary>
+    /// A free spin of a SILENT round (<see cref="GuardianLionsSession.Silent"/>): the whole board, paying nothing and showing
+    /// no Scatter, so the round neither pays nor grows. It is drawn like any other free spin and then drawn again until it
+    /// shows nothing, which is how an auto-lost spin of the paid chain is drawn (<see cref="DrawBlank"/>).
+    /// </summary>
+    public static GuardianLionsSpin DrawFreeBlank(IRandomSource random, int collected)
     {
         ArgumentNullException.ThrowIfNull(random);
         for (var attempt = 0; attempt < SpinChooser.LosingDraws; attempt++)
         {
-            var spin = Draw(random, ShortBoard, blank: true);
+            var blocks = GuardianLionsReels.DrawBlocks(random);
+            var (plain, cells) = GuardianLionsReels.Fill(blocks, TallBoard, free: true, random, blank: true);
+            var badges = GuardianLionsReels.DrawBadges(blocks, random);
+            var spin = Read(cells, blocks, badges, TallBoard, MultiplierAt(collected), free: true, plain);
+            if (spin.IsBlank)
+            {
+                return spin;
+            }
+        }
+
+        throw new InvalidOperationException($"No free spin of Sư Tử Hộ Vệ that pays nothing in {SpinChooser.LosingDraws} draws.");
+    }
+
+    /// <summary>
+    /// An operator's spin, and an auto-lose's, that pays nothing and shows no Scatter: the short board of a paid spin, or the
+    /// taller board of a respin in a silent round (<see cref="GuardianLionsSession.Silent"/>).
+    /// </summary>
+    public static GuardianLionsSpin DrawBlank(IRandomSource random, int rowSize = ShortBoard)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        for (var attempt = 0; attempt < SpinChooser.LosingDraws; attempt++)
+        {
+            var spin = Draw(random, rowSize, blank: true);
             if (spin.IsBlank)
             {
                 return spin;

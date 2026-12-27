@@ -73,19 +73,29 @@ internal sealed class GuardianLionsFrames : ICc30SlotFrames
     /// <summary>
     /// The lines a row of the history shows (GameConfig9775.ts:568 LINE_NUMBER 40, PAY_SYSTEM LINES): the forty of the board the
     /// player is dealt, not the hundred a board grown to eight rows reads. A step of the detail tells its own board's count.
+    /// A number, as every version but Linh Chau At Ty sends: this game's cell is the slotlib's own, which reads it with
+    /// <c>Number(e)</c> (C/T481/BetCellHistoryModule9775.ts:12 extends T307/BetCellHistoryModule.ts:92-97, no updateBetLines of its own).
     /// </summary>
-    int? ICc30SlotFrames.BettingLines => LinesOnShortBoard;
+    JsonNode? ICc30SlotFrames.BettingLines => JsonValue.Create(LinesOnShortBoard);
 
     /// <summary>
-    /// The join's <c>exD</c>: the bet levels (<c>mb</c>, keyed by the first character of each entry, L:9397-9410 reading
-    /// <c>mBet</c> after the renaming) and the big win's rates (<c>ed</c>). No <c>eb</c> goes out: this version's extra bet is
-    /// the one level 0, so the client's own default stands and it offers no extra-bet button at all (L:2280-2296 parseBetConfig
-    /// leaves <c>extraBets</c> empty, :2327 checks the button only when it is not — which is how <c>bId</c> "40" is read as the
-    /// fourth level and the extra 0).
+    /// The join's <c>exD</c>: the bet levels (<c>mb</c>, each level's spin at the ordinary extra level), the two extra levels
+    /// (<c>eb</c>) and the big win's rates (<c>ed</c>). The client keys every entry of both ladders by the FIRST character of
+    /// its key and reads the value with <c>Number()</c> (L:2280-2296 parseBetConfig, :9400 reading <c>mBet</c> and <c>eBet</c>
+    /// after the renaming), and prices a bought spin as <c>extraBets["1"] × mainBets[betKey]</c> (:2496-2498
+    /// getTotalExtraBet) — so an extra level is written as its multiple of the ordinary spin, 1 and 9, and the client's own
+    /// price is the same 360 coins the server charges. 🔴 <c>eb</c> is not optional for this version: without it the panel of
+    /// the Buy Feature button prices the purchase at one ordinary spin (<c>extraBets["1"] || 1</c>), takes that from the
+    /// wallet it draws, and the spin it then sends is refused.
     /// </summary>
     JsonObject ICc30SlotFrames.Extend(Cc30SlotCarries carries) => new()
     {
-        ["mb"] = Cc30SlotFrame.Ladder([.. GuardianLionsGame.Ladder.All.Select(bet => bet.TotalBet)]),
+        ["mb"] = Cc30SlotFrame.Ladder([.. GuardianLionsGame.Ladder.Coins.Select(coin => checked(coin * CoinsASpin))]),
+        ["eb"] = string.Join(
+            ',',
+            GuardianLionsGame.Ladder.ExtraKeys.Select(key => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{key};{(decimal)GuardianLionsGame.Ladder.ExtraCoins[key - GuardianLionsGame.Ladder.FirstExtraKey] / CoinsASpin}"))),
         ["ed"] = ExtendData,
     };
 

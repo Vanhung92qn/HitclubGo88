@@ -153,6 +153,26 @@ Scatter nào rơi nữa và vòng chơi nốt số lượt còn lại (`Info_6.p
 ⇒ một lượt 1.000 … 1.000.000. Mức 4 (`bId` "40", xu 125, lượt 5.000) là mức của bản ghi, và được chứng minh bằng khung
 15: bàn biến thành Wild toàn bộ trả 25.000.000 = 100 đường × 200 xu × ×10 × 125.
 
+**Nút Mua vòng miễn phí (Buy Feature): 360 xu, bằng 9 lượt thường.** Client có nút này
+(`GameConfig9775.ts:572 HAS_BUY_FEATURE = true`; cảnh chơi `g9775L.fire` có 7 chỗ cắm `BuyFeatureModule` và một
+`9775_Btn_Buy`). Không có lệnh riêng: nút gửi **một lệnh quay bình thường** với `bId` = khoá mức cược + khoá phụ
+`"1"` — "41" ở mức 4 (`T259/BuyFeatureConfig.ts` PREFIX_EXTRA_BET, `slotlib.js:5375-5393` makeScriptBuyFeatureSpin,
+`:9838` sendBuyFeatureSpin chính là triggerSpinRequest) — nên bậc phụ **1** của thang cược là lượt mua: 360 xu thay vì 40.
+
+- **Mua được cái gì**: đúng vòng miễn phí mà game vẫn tự mở. Lượt trả tiền của nó được rút **như mọi lượt khác** rồi
+  rút lại tới khi hiện đủ 5 Scatter (`GuardianLionsSpin.DrawBought`) — không phải bàn riêng, không trọng số riêng. Khoảng
+  **1 lượt trả tiền trong 72** họt điều kiện đó; 100.000 lần mua, lần tốn nhất rút 831 bàn (trần `SpinChooser.LosingDraws`
+  10.000).
+- **Giá đo ra**: chuỗi mua trả trung bình **333,5 xu** (đường của chính lượt đó 3,2 · lượt quay lại 9,4 · vòng miễn phí
+  321,0), nổ GRAND **1 lần trong 8.300 lần mua**. Với 360 xu cược thì hũ thêm 3,6 xu tiền góp + 4,8 xu phần mầm
+  ⇒ **(333,5 + 8,4) / 360 = 95,0 %**. Số này đo trên chính 28.000 chuỗi của lượt đo 2 triệu lượt ở trên mà lượt trả tiền
+  của chúng đã mở vòng — đúng phân phối mà `DrawBought` rút (`GuardianLionsRtpTests`).
+- **Dây**: `exD.eb` = `"0;1,1;9"` — **hệ số nhân** của cược thường, không phải số xu, vì client tính giá bằng
+  `extraBets["1"] × mainBets[betKey]` (`slotlib.js:2496-2498`). Bội số **nguyên** (9) để ví client và sổ không bao giờ
+  lệch. 🔴 Thiếu `eb` thì popup lấy giá bằng **một lượt thường** (`extraBets["1"] || 1`), trừ ví rồi lệnh bị từ chối.
+  `exD.mb` chỉ một dòng một **bậc cược** (13 khoá), không phải một dòng mỗi cặp (bậc × bậc phụ).
+- **Sổ và lịch sử**: tiền cược của lượt mua là xu × 360, tự nhiên từ `CoinBet.TotalBet`; hũ cũng góp 1 % của số đó.
+
 **Mầm hũ = 1.000 lần tiền cược của chính mức đó** (40.000 xu). Đúng trong **cả hai** bản ghi: VND `bId` "40" mầm
 5.000.000 trên lượt 5.000; USD cùng mức mầm 2.000 trên lượt 2.00.
 
@@ -230,12 +250,23 @@ Di trú của game: **V1081** — 13 dòng pool, một dòng `game.session_game`
 |---|---|
 | Hũ | lượt trả tiền mở vòng quay miễn phí, và mọi lượt miễn phí của vòng đó rút tới khi sư tử đủ 20 Scatter rồi đổ GRAND |
 | Vòng quay miễn phí | 5 Scatter, vòng mở |
-| Không gì | lượt không trả gì, không gom gì |
+| Không gì | lượt không trả gì, không gom gì — **không hợp với lượt mua**, nằm chờ lượt thường |
 
 Lệnh hũ **chắc chắn nổ**: mỗi lượt miễn phí bị ép rút lại tới khi có ít nhất một Scatter, mà mỗi Scatter cũng cộng một
 lượt — nên vòng không thể tắt trước khi sư tử đầy.
 
 Tỉ lệ thua tự động (`AutoLoseBp`) rút lượt "không gì" như mọi bản cc30 khác.
+
+**Lượt mua (bậc phụ 1) và hai cần gạt này:**
+
+- Lệnh **"không gì"** không **hợp** với lượt mua (`Fits` trả false) — nó **nằm chờ** lượt thường kế tiếp chứ không bị
+  tiêu mất trên một lượt đã trả tiền cho vòng miễn phí. Hai lệnh kia (hũ, vòng miễn phí) hợp với cả hai bậc phụ.
+- 🔴 **Thua tự động VẪN đọc lượt mua**, nhưng không lấy đi vòng đã mua: vòng **vẫn mở và vẫn chạy**, còn phiên mang cờ
+  **yên lặng** (`GuardianLionsSession.Silent`) — mọi lượt quay lại và mọi lượt miễn phí của nó không trả gì, không
+  Scatter nào ⇒ không thêm lượt, không nổ hũ. Cờ nằm trong **trạng thái phiên**, không khung nào của client mang nó — người
+  chơi thấy một vòng miễn phí bình thường đen đủi. Chỉ còn đường của chính lượt mở (phải hiện 5 Scatter) là trả tiền,
+  nên phiên mua luôn trả dưới giá (`GuardianLionsRulesTests.Auto_lose_leaves_a_bought_round_open_and_silent`: 2.000
+  phiên, `AutoLoseBp` = 10.000, tổng trả dưới 5 % tiền cược).
 
 ## 8. Sảnh, hũ công khai, lịch sử
 

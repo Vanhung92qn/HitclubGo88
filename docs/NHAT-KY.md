@@ -403,6 +403,22 @@ Mục mới nhất ở trên cùng.
   thì không — bài học chung cho mọi tệp `Tutorial*.json`.
 - 🔴 **`HistoryRounds.Cc30CodeOf` ném lỗi với game lạ**, nên mỗi bản mới của họ cc30 phải thêm mã hai chữ của mình cùng commit —
   thiếu là hỏng cả trang lịch sử. 634 là `SH`.
+- **Nút "Mua vòng miễn phí"** (lead báo giữa gói, sau khi chat 49 vấp ở 9809): client có nút này (`GameConfig9775.ts:572`
+  `HAS_BUY_FEATURE = true`; cảnh chơi `g9775L.fire` cắm `BuyFeatureModule` 7 chỗ — `g9775H.fire` 4,8 KB là cảnh rỗng, `g9775-VI`
+  là cảnh nạp). **Không có lệnh riêng**: nút gửi lệnh quay bình thường với `bId` = khoá mức cược + `"1"`, nên bậc phụ 1 của
+  thang cược **chính là** lượt mua. Buộc phải gửi `exD.eb`: thiếu thì client báo giá bằng một lượt thường, trừ ví theo giá đó
+  rồi lệnh bị từ chối.
+  - **Giá 360 xu = 9 lượt thường**, `eb` = `"0;1,1;9"` (hệ số nhân, bội số nguyên để ví client khớp sổ). Mua đúng vòng game vẫn
+    tự mở: lượt trả tiền được rút như mọi lượt khác rồi rút lại tới khi đủ 5 Scatter (1 trong 72; tốn nhất 831 bàn trên
+    100.000 lần). Đo trên 28.000 chuỗi của chính lượt đo 2 triệu lượt: trả 333,5 xu + 8,4 xu hũ = **95,0 %**.
+  - 🔴 **`exD.mb` chỉ một dòng mỗi bậc cược.** `Ladder.All` giờ là 13 × 2 = 26 cặp; đổ nó vào `Cc30SlotFrame.Ladder` là vượt 13
+    khoá và ném. Mọi chỗ đếm "một mục mỗi mức cược" phải lọc `ExtraLevel == FirstExtraKey` (cả bài kiểm quỹ thử).
+  - **Hai cần gạt của admin trên lượt mua**: lệnh "không gì" **không hợp** với lượt mua nên nằm chờ lượt thường (không bị ăn
+    mất); thua tự động **vẫn đọc** lượt mua nhưng không lấy đi vòng đã mua — vòng mở và chạy, phiên mang cờ **yên lặng**
+    (`GuardianLionsSession.Silent`) nên mọi lượt quay lại và mọi lượt miễn phí không trả gì, không Scatter, không nổ hũ. Cờ
+    nằm trong trạng thái phiên, **không khung nào của client mang nó**.
+- 🔴 **`ICc30SlotFrames.BettingLines` nay là `JsonNode?`** (main đổi cho 623): 634 vẫn gửi **số** 40, vì ô lịch sử của nó là ô
+  của slotlib (`BetCellHistoryModule9775.ts:12` kế `T307`, không ghi đè `updateBetLines`), đọc bằng `Number(e)`.
 
 ## 2026-12-28 — Sư Tử Hộ Vệ (634): luật thuần + phép đo tỉ lệ trả (chat 51, gói 1)
 

@@ -20,10 +20,13 @@ public sealed class GuardianLionsRtpTests
     /// <summary>Any level measures the same: the odds do not read the bet, and the pool's seed is in coins of its own level.</summary>
     private const int BetLevel = 4;
 
+    /// <summary>The one run both facts read: two million paid spins are four minutes, and the price of a purchase is measured on the same chains.</summary>
+    private static readonly Lazy<Measured> Run = new(() => Measure(new Xoshiro(97_75_634), Spins));
+
     [Fact]
     public void The_return_is_94_to_96_percent_with_the_jackpot()
     {
-        var measured = Measure(new Xoshiro(97_75_634), Spins);
+        var measured = Run.Value;
         Assert.InRange(measured.Rtp, 0.94, 0.96);
 
         // What the return is made of, so a change that moves one part is seen for what it is, and not only in the sum. The
@@ -39,6 +42,33 @@ public sealed class GuardianLionsRtpTests
         Assert.InRange(measured.FreeSpins / (double)measured.FreeRounds, 6.0, 10.0);
         Assert.InRange(measured.Respins / (double)Spins, 0.65, 0.95);
         Assert.InRange(measured.Pops, 4, Spins / 50_000);
+    }
+
+    /// <summary>
+    /// What the Buy Feature returns for its 360 coins: the round a purchase opens is the round the game opens by itself, so
+    /// it is measured on the chains of the run above whose paid spin showed the five Scatters - 28,000 or so of two million -
+    /// and the price was chosen from that mean (docs/cong/go88/THIET-KE-SLOT-SU-TU-HO-VE.md section 5). The pool is counted as
+    /// the store keeps it: a hundredth of the price staked, and the seed of each pop.
+    /// </summary>
+    [Fact]
+    public void A_bought_round_returns_about_95_percent_for_its_nine_spins()
+    {
+        var measured = Run.Value;
+        var bought = GuardianLionsGame.Ladder.At(BetLevel, GuardianLionsGame.BoughtLevel)!.Value;
+        Assert.Equal(9 * Bet().TotalBet, bought.TotalBet);
+
+        // Enough chains for the mean to mean something: about one paid spin in seventy-two opens the round.
+        Assert.InRange(measured.BoughtChains, 20_000, 40_000);
+
+        var mean = measured.BoughtCoins / (double)measured.BoughtChains;
+        var seed = GuardianLionsGame.Pools.Seed(JackpotTier.Grand, bought) / (double)bought.Coin;
+        var pool = (GuardianLionsGame.Pools.Contribution(JackpotTier.Grand, bought) / (double)bought.Coin)
+            + (measured.BoughtPops / (double)measured.BoughtChains * seed);
+
+        // 333.5 coins of lines, respins and free spins, and 8.4 of the pool, against the 360 the purchase costs: 0.9497 on
+        // this seed. The band is wider than the measure because a purchase is one heavy-tailed draw, not two million.
+        Assert.InRange(mean, 300.0, 370.0);
+        Assert.InRange((mean + pool) / GuardianLionsGame.BoughtCoins, 0.93, 0.97);
     }
 
     internal static CoinBet Bet() => GuardianLionsGame.Ladder.At(BetLevel, GuardianLionsGame.Ladder.FirstExtraKey)!.Value;
@@ -64,6 +94,9 @@ public sealed class GuardianLionsRtpTests
         var freeRounds = 0;
         var freeSpins = 0L;
         var pops = 0;
+        var boughtChains = 0;
+        var boughtCoins = 0L;
+        var boughtPops = 0;
         for (var at = 0; at < spins; at++)
         {
             staked = checked(staked + bet.TotalBet);
@@ -74,6 +107,11 @@ public sealed class GuardianLionsRtpTests
             basePaid += bet.Pay(spin.WonCoins);
             var collected = spin.Scatters;
             var owed = spin.Scatters >= GuardianLionsSpin.ScattersForFreeGame;
+
+            // A chain whose paid spin opened the round is exactly what a purchase draws
+            // (GuardianLionsSpin.DrawBought), so the price is measured on these without a run of its own.
+            var bought = owed;
+            var chainCoins = spin.WonCoins;
             while (spin.EarnsRespin)
             {
                 respins++;
@@ -81,6 +119,7 @@ public sealed class GuardianLionsRtpTests
                 paid = checked(paid + bet.Pay(spin.WonCoins));
                 respinPaid += bet.Pay(spin.WonCoins);
                 collected += spin.Scatters;
+                chainCoins += spin.WonCoins;
                 owed |= spin.Scatters >= GuardianLionsSpin.ScattersForFreeGame;
             }
 
@@ -102,6 +141,7 @@ public sealed class GuardianLionsRtpTests
                 left += free.Scatters;
                 paid = checked(paid + bet.Pay(free.WonCoins));
                 freePaid += bet.Pay(free.WonCoins);
+                chainCoins += free.WonCoins;
                 if (popped || held < GuardianLionsSpin.ScattersForJackpot)
                 {
                     continue;
@@ -113,6 +153,13 @@ public sealed class GuardianLionsRtpTests
                 poolPaid += pool;
                 pool = pools.Seed(JackpotTier.Grand, bet);
             }
+
+            if (bought)
+            {
+                boughtChains++;
+                boughtCoins = checked(boughtCoins + chainCoins);
+                boughtPops += popped ? 1 : 0;
+            }
         }
 
         return new Measured((double)paid / staked, freeRounds, pops, respins)
@@ -122,6 +169,9 @@ public sealed class GuardianLionsRtpTests
             Free = freePaid / (double)staked,
             Pool = poolPaid / (double)staked,
             FreeSpins = freeSpins,
+            BoughtChains = boughtChains,
+            BoughtCoins = boughtCoins,
+            BoughtPops = boughtPops,
         };
     }
 
@@ -136,5 +186,14 @@ public sealed class GuardianLionsRtpTests
         public double Pool { get; init; }
 
         public long FreeSpins { get; init; }
+
+        /// <summary>The chains whose paid spin opened the free round: what a bought spin draws.</summary>
+        public int BoughtChains { get; init; }
+
+        /// <summary>What those chains paid in coins, the pool left out.</summary>
+        public long BoughtCoins { get; init; }
+
+        /// <summary>How many of them poured the GRAND out.</summary>
+        public int BoughtPops { get; init; }
     }
 }

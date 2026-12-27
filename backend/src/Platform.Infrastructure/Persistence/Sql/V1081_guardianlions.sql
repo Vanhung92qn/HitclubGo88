@@ -15,9 +15,10 @@
 --     spin of 2.00 in USD, which is 40,000 coins either way. Games.Slots.GuardianLions.GuardianLionsGame.Pools says the
 --     same; GuardianLionsSchemaTests holds the two together;
 --   * its switch, CLOSED: an operator opens it (game-switch 634 open). No lease: nothing drives a session, each player's own
---     spin does, so game.session_game carries it for the deploy's probe and the admin (GameStatusCoverageTests).
+--     spin does, so game.session_game carries it for the deploy's probe and the admin (GameStatusCoverageTests), and
+--     game.cc30_slot_version (V1071) carries it for the admin panel's list of the family (Cc30SlotVersionTests).
 --
--- Live: rows of three reference tables, no lock a running session holds past its transaction.
+-- Live: rows of four reference tables, no lock a running session holds past its transaction.
 
 -- ---------------------------------------------------------------------------------------------------
 -- Its jackpots: GRAND (tier 4) of each of the thirteen bet levels, seeded 40,000 coins of the level, fed 100 parts of ten
@@ -44,3 +45,7 @@ INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
 VALUES (634, false, now(), 'migration V1081', 'Su Tu Ho Ve is brought in closed: it opens with game-switch 634 open');
 
 INSERT INTO game.session_game (game_id) VALUES (634);
+
+-- The family's own list of its versions (V1071): the admin panel reads it, never the pool table, because a version need not keep
+-- a pool. Cc30SlotVersionTests holds it against Games.Slots.Cc30.Cc30Slots.All.
+INSERT INTO game.cc30_slot_version (game_id) VALUES (634);

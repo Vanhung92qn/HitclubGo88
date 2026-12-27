@@ -91,7 +91,7 @@ public sealed class GuardianLionsFramesTests
     [Fact]
     public void The_recorded_trial_pools_name_one_grand_a_bet_level_seeded_at_a_thousand_spins()
     {
-        var keys = GuardianLionsGame.Ladder.All.Select(level => ((ICc30SlotFrames)Frames).PoolKeyOf(level.BetLevel, JackpotTier.Grand)).ToList();
+        var keys = Levels.Select(level => ((ICc30SlotFrames)Frames).PoolKeyOf(level.BetLevel, JackpotTier.Grand)).ToList();
         Assert.Equal(
             [
                 "9775_1_GRAND", "9775_2_GRAND", "9775_3_GRAND", "9775_4_GRAND", "9775_5_GRAND", "9775_6_GRAND", "9775_7_GRAND",
@@ -104,21 +104,36 @@ public sealed class GuardianLionsFramesTests
         var seeds = Pools(Recorded[0]);
         var bet = GuardianLionsGame.Ladder.Of("40")!.Value;
         Assert.Equal(
-            [.. GuardianLionsGame.Ladder.All.Select(level => GuardianLionsGame.Pools.Seed(JackpotTier.Grand, level))],
+            [.. Levels.Select(level => GuardianLionsGame.Pools.Seed(JackpotTier.Grand, level))],
             [.. keys.Select((key, at) => at == bet.BetLevel - 1 ? seeds[key] - GuardianLionsGame.Pools.Contribution(JackpotTier.Grand, bet) : seeds[key])]);
     }
 
-    /// <summary>The join: the thirteen bets keyed 1 to d, and the big win's three rates in total bets — nothing else, this version carrying nothing between sessions.</summary>
+    /// <summary>
+    /// The join: the thirteen bets keyed 1 to d, the two extra levels - the ordinary spin "0" and the bought one "1", nine
+    /// times it - and the big win's three rates in total bets; nothing else, this version carrying nothing between sessions.
+    /// The client prices the Buy Feature button itself as <c>eb["1"] × mb[betKey]</c> (L:2496-2498), which is 45,000 at the
+    /// fourth level: the 360 coins of 125 the server charges for the same spin.
+    /// </summary>
     [Fact]
-    public void The_join_tells_the_thirteen_bets_and_the_big_wins_rates()
+    public void The_join_tells_the_thirteen_bets_the_two_extra_levels_and_the_big_wins_rates()
     {
         var extend = ((ICc30SlotFrames)Frames).Extend(Cc30SlotCarries.None);
-        Assert.Equal(["mb", "ed"], extend.Select(entry => entry.Key));
+        Assert.Equal(["mb", "eb", "ed"], extend.Select(entry => entry.Key));
         Assert.Equal(
             "1;1000,2;2000,3;3000,4;5000,5;10000,6;20000,7;30000,8;50000,9;100000,a;200000,b;300000,c;500000,d;1000000",
             extend["mb"]!.GetValue<string>());
+        Assert.Equal("0;1,1;9", extend["eb"]!.GetValue<string>());
         Assert.Equal("bw:10;50;100", extend["ed"]!.GetValue<string>());
+
+        var bought = GuardianLionsGame.Ladder.Of("41")!.Value;
+        var ordinary = GuardianLionsGame.Ladder.Of("40")!.Value;
+        Assert.Equal(9 * ordinary.TotalBet, bought.TotalBet);
+        Assert.Equal(45_000, bought.TotalBet);
     }
+
+    /// <summary>The thirteen bet levels, each at the ordinary extra level: one pool apiece, whichever level a spin is bought at.</summary>
+    private static IEnumerable<CoinBet> Levels =>
+        GuardianLionsGame.Ladder.All.Where(bet => bet.ExtraLevel == GuardianLionsGame.Ladder.FirstExtraKey);
 
     /// <summary>
     /// The big win the server names, read against the eleven steps of the recording that paid: 9.25 total bets no banner at all,

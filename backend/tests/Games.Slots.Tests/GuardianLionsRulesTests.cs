@@ -255,6 +255,104 @@ public sealed class GuardianLionsRulesTests
         }
     }
 
+    /// <summary>
+    /// A bought spin (the Buy Feature button: an ordinary spin command whose <c>bId</c> carries the extra level 1,
+    /// C/T259/BuyFeatureModule.ts onBtnConfirm and L:5375-5393) always opens the free round - that is what its 360 coins
+    /// paid for - and auto-lose never takes it away, however hard the lever is pulled.
+    /// </summary>
+    [Fact]
+    public void A_bought_spin_always_opens_the_free_round()
+    {
+        var game = new GuardianLionsGame();
+        var random = new Xoshiro(634_9);
+        var bought = GuardianLionsGame.Ladder.At(GuardianLionsRtpTests.Bet().BetLevel, GuardianLionsGame.BoughtLevel)!.Value;
+        Assert.Equal(9 * GuardianLionsRtpTests.Bet().TotalBet, bought.TotalBet);
+        for (var at = 0; at < 300; at++)
+        {
+            var step = game.Spin(bought, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
+            var shown = GuardianLionsGame.ReadShown(step.Shown);
+            Assert.True(shown.Spin.Scatters >= GuardianLionsSpin.ScattersForFreeGame, $"only {shown.Spin.Scatters} Scatters");
+            Assert.True(shown.After.FreeOwed);
+            Assert.False(shown.After.Silent);
+            Assert.Equal(OutcomeSource.Drawn, step.Source);
+            Assert.Contains(step.Next, new PlayCommand?[] { PlayCommand.Respin, PlayCommand.FreeSpin });
+        }
+    }
+
+    /// <summary>
+    /// 🔴 Auto-lose reads a bought spin as it reads any other, but it cannot take away the round the spin has already paid
+    /// for: the round opens and plays, and the session is SILENT, so every respin and every free spin of it shows nothing -
+    /// no pay, no Scatter, so no spin added and no GRAND. Each session then pays far less than the 360 coins it cost: all
+    /// that is left to pay is the lines of the opening spin itself, which must show the five Scatters.
+    /// </summary>
+    [Fact]
+    public void Auto_lose_leaves_a_bought_round_open_and_silent()
+    {
+        var game = new GuardianLionsGame();
+        var random = new Xoshiro(634_10);
+        var bought = GuardianLionsGame.Ladder.At(GuardianLionsRtpTests.Bet().BetLevel, GuardianLionsGame.BoughtLevel)!.Value;
+        long staked = 0;
+        long paid = 0;
+        var freeSpins = 0;
+        for (var at = 0; at < 2_000; at++)
+        {
+            staked = checked(staked + bought.TotalBet);
+            var step = game.Spin(bought, Cc30SlotCarries.None, new Cc30SlotLevers(null, PayRates.Scale), random);
+            Assert.Equal(OutcomeSource.AutoLose, step.Source);
+            var session = GuardianLionsGame.Read(step.State);
+            Assert.True(session.Silent);
+            Assert.True(session.FreeOwed);
+
+            var round = step.Won;
+            while (step.Next is { } next)
+            {
+                step = game.Advance(step.State, next, 0, random)!;
+                var shown = GuardianLionsGame.ReadShown(step.Shown);
+                Assert.Equal(0, step.Won);
+                Assert.Null(step.Pop);
+                Assert.Equal(0, shown.Spin.Scatters);
+                Assert.Empty(shown.Spin.Wins);
+                if (next == PlayCommand.FreeSpin)
+                {
+                    freeSpins++;
+                }
+
+                round = checked(round + step.Won);
+            }
+
+            // The whole purchase paid less than it cost, every time.
+            Assert.True(round < bought.TotalBet, $"a silent purchase paid {round} of {bought.TotalBet}");
+            paid = checked(paid + round);
+        }
+
+        // The round still ran: five free spins or more apiece, all of them empty.
+        Assert.True(freeSpins >= 5 * 2_000, $"only {freeSpins} free spins");
+        Assert.InRange(paid / (double)staked, 0.0, 0.05);
+    }
+
+    /// <summary>
+    /// An order that would pay nothing does not fit a bought spin, so it waits for an ordinary one instead of being spent on
+    /// a spin whose round is already paid for; every other order fits both.
+    /// </summary>
+    [Fact]
+    public void An_order_that_pays_nothing_waits_for_a_spin_that_was_not_bought()
+    {
+        var game = new GuardianLionsGame();
+        var ordinary = GuardianLionsRtpTests.Bet();
+        var bought = GuardianLionsGame.Ladder.At(ordinary.BetLevel, GuardianLionsGame.BoughtLevel)!.Value;
+        var blank = new Cc30SlotOrder(GuardianLionsOrders.Nothing, null);
+        Assert.True(game.Fits(blank, ordinary));
+        Assert.False(game.Fits(blank, bought));
+        foreach (var order in game.Orders.Where(order => order.Kind != GuardianLionsOrders.Nothing))
+        {
+            Assert.True(game.Fits(order, ordinary));
+            Assert.True(game.Fits(order, bought));
+        }
+
+        // And every order still fits a bet of the version, which is what the family asks of the list.
+        Assert.All(game.Orders, order => Assert.Contains(GuardianLionsGame.Ladder.All, bet => game.Fits(order, bet)));
+    }
+
     /// <summary>An operator's blank spin pays nothing, shows no Scatter and wins no respin; the order is finished by it.</summary>
     [Fact]
     public void An_ordered_blank_spin_pays_nothing()
