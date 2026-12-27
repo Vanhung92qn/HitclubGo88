@@ -74,13 +74,13 @@ internal static class Cc30SlotFrame
 {
     /// <summary>
     /// The bet levels as <c>mb</c> carries them: "key;value" joined by commas; the client keys each by its first character (DIR:404-416),
-    /// so the tenth is "a;…" (<see cref="BetLadder.KeyOf"/>) — "10;…" would be read as a second level 1.
+    /// so the tenth is "a;…" and the eleventh "b;…" (<see cref="BetLadder.KeyOf"/>) — "10;…" would be read as a second level 1.
     /// </summary>
     public static string Ladder(IReadOnlyList<long> values) =>
         string.Join(',', values.Select((value, at) => string.Create(CultureInfo.InvariantCulture, $"{BetLadder.KeyOf(at + 1)};{value}")));
 
     /// <summary>
-    /// A pool's key in the client's jackpots (Jackpot.ts:117-120): the version's prefix, the bet key ("a" for the tenth level) and the
+    /// A pool's key in the client's jackpots (Jackpot.ts:117-120): the version's prefix, the bet key ("a" for the tenth level, "b" for the eleventh) and the
     /// tier. The family's own shape; a version whose client reads one key a tier asks through <see cref="ICc30SlotFrames.PoolKeyOf"/>.
     /// </summary>
     public static string PoolKey(string prefix, int betLevel, JackpotTier tier) =>

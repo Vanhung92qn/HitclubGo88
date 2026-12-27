@@ -25,26 +25,31 @@ public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, i
 /// <summary>
 /// A version's bets: the coin of each bet level, keyed from 1, and the coins of each extra level, keyed from 1 — or from 0, for a
 /// version whose client keys its one extra level "0". The client takes each key as the first character of its entry
-/// (Director.ts:404-416): a bet level's key is "1" to "9", and "a" for a tenth, so a version has at most ten bet levels; an extra
+/// (Director.ts:404-416): a bet level's key is "1" to "9", then "a" and "b", so a version has at most eleven bet levels; an extra
 /// level's key is a digit, so at most nine of those.
 /// </summary>
 public sealed class BetLadder
 {
-    /// <summary>The most bet levels a version has: keys "1" to "9", then "a".</summary>
-    public const int MostBetLevels = 10;
+    /// <summary>
+    /// The most bet levels a version has: keys "1" to "9", then "a" and "b". Eleven is what Hắc Thoại Ngộ Không offers
+    /// (Config9831.js:83-95 STEPS 1…9, a, b; its recorded trialJpl names 9831_1_GRAND to 9831_b_GRAND), and what the database's
+    /// four CHECKs allow (V1000). A twelfth would be "c", as the USD ladder of another version keys one (Config9985.js:181).
+    /// </summary>
+    public const int MostBetLevels = 11;
 
-    /// <summary>A bet level's key as the client writes it in <c>mb</c>, a <c>bId</c> and a pool's key: "1" to "9", "a" for the tenth.</summary>
+    /// <summary>A bet level's key as the client writes it in <c>mb</c>, a <c>bId</c> and a pool's key: "1" to "9", then "a", "b".</summary>
     public static string KeyOf(int betLevel) => betLevel is >= 1 and <= MostBetLevels
         ? Keys[betLevel - 1]
-        : throw new ArgumentOutOfRangeException(nameof(betLevel), betLevel, "A bet level is 1 to 10.");
+        : throw new ArgumentOutOfRangeException(nameof(betLevel), betLevel, "A bet level is 1 to 11.");
 
-    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a"];
+    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b"];
 
     /// <summary>The bet level a key names; null for a character that names none.</summary>
     public static int? LevelOf(char key) => key switch
     {
         >= '1' and <= '9' => key - '0',
-        'a' => MostBetLevels,
+        'a' => 10,
+        'b' => 11,
         _ => null,
     };
 
@@ -62,7 +67,7 @@ public sealed class BetLadder
 
         if (coins.Count is < 1 or > MostBetLevels || extraCoins.Count < 1 || firstExtraKey + extraCoins.Count - 1 > 9)
         {
-            throw new ArgumentException("A ladder has one to ten bet levels and one to nine extra levels, keyed by one character each: the client keys each by one.");
+            throw new ArgumentException("A ladder has one to eleven bet levels and one to nine extra levels, keyed by one character each: the client keys each by one.");
         }
 
         if (coins.Any(coin => coin < 1) || extraCoins.Any(count => count < 1))
