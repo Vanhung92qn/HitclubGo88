@@ -182,7 +182,15 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   },
   {
     name: 'Sicbo',
-    pages: [{ view: 'sicbo', control: { label: 'Sicbo', icon: 'cube' }, render: (page) => <SicboPage onExpired={page.onExpired} /> }],
+    pages: [
+      { view: 'sicbo', control: { label: 'Sicbo', icon: 'cube' }, render: (page) => <SicboPage key={407} gameId={407} onExpired={page.onExpired} /> },
+      // The gen-B portals' version, ktrng_3998 (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md): only where their hosts serve it.
+      {
+        view: 'sicbo2407',
+        control: { label: 'Sicbo Dragon (Hitclub/Go88)', icon: 'cube', portalGame: 2407 },
+        render: (page) => <SicboPage key={2407} gameId={2407} onExpired={page.onExpired} />,
+      },
+    ],
   },
   {
     name: 'XiDach',

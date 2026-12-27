@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as api from './api'
 import type { SicboBonus, SicboDay, SicboOrder, SicboPeriod, SicboPlayer, SicboPreview, SicboRoundDetail, SicboTable } from './api'
 import './taiphu.css'
 
-// Sicbo (gid 407), the admin page's version 2 (docs/THIET-KE-SICBO-ADMIN.md §10; contract docs/HOP-DONG-SICBO-ADMIN.md): the round on
+// Sicbo, the admin page's version 2 — ONE page a version, by the gid it is given (407 Tài Phú, 2407 Dragon; XiDach.tsx does the same):
+// the pictures are the family's (public/sicbo/), the rounds, the money and every lever are the version's alone. (docs/THIET-KE-SICBO-ADMIN.md §10; contract docs/HOP-DONG-SICBO-ADMIN.md): the round on
 // the client's own "Tài Phú" hall — its golden dice box breathes while bets are taken, rattles while it is shaken and lifts off at the
 // very moment the client opens it (the database's clock) —, the set result for the round taking bets (three dice and a Thiềm Thừ
 // bonus on a gate they win, the owner's Q1–Q2), what each result would leave the house over the people's money, the client's table with
@@ -22,6 +23,31 @@ const LEVER_MARGIN_MS = 1200
 // The betting's last seconds, told apart on the stage.
 const CLOSING_MS = 5000
 const ART = '/sicbo/'
+// The pictures: the FAMILY's folder above, with a version's own laid over it where that version has its own
+// (public/sicbo-dragon/SOURCES.md: Dragon's dice and its three result words, cut from ktek_rng_3998). Everything else — the
+// shaker, the lid, the coins, the rank badges, the avatars — is the family's, and the page keeps the panel's own colours:
+// no version wraps it in its game's skin (the owner has said so).
+const SKINS: Record<number, { folder: string; own: ReadonlySet<string> }> = {
+  2407: {
+    folder: '/sicbo-dragon/',
+    own: new Set([
+      'dice-1.png', 'dice-2.png', 'dice-3.png', 'dice-4.png', 'dice-5.png', 'dice-6.png',
+      'dice3d-1.png', 'dice3d-2.png', 'dice3d-3.png', 'dice3d-4.png', 'dice3d-5.png', 'dice3d-6.png',
+      'word-tai.png', 'word-xiu.png', 'word-bao.png',
+    ]),
+  },
+}
+type Art = (file: string) => string
+const FAMILY_ART: Art = (file) => ART + file
+function artOf(gameId: number): Art {
+  const skin = SKINS[gameId]
+  return skin === undefined ? FAMILY_ART : (file) => (skin.own.has(file) ? skin.folder + file : ART + file)
+}
+// Which version's pictures the tree below draws with: the page puts its own in (one page a version, remounted by key).
+const ArtContext = createContext<Art>(FAMILY_ART)
+function useArt(): Art {
+  return useContext(ArtContext)
+}
 const MULTIPLES: readonly number[] = [2, 5, 10, 88]
 // Games.Sicbo.GateKind of the gates a bonus may fall on (BonusOdds.Approved): Đôi, Cặp số, Tổng.
 const BONUS_KINDS: ReadonlySet<number> = new Set([5, 8, 10])
@@ -42,6 +68,8 @@ const LABELS: Record<number, { name: string; cls: string }> = {
 const TOTAL_WAYS: Record<number, number> = { 3: 1, 4: 3, 5: 6, 6: 10, 7: 15, 8: 21, 9: 25, 10: 27, 11: 27, 12: 25, 13: 21, 14: 15, 15: 10, 16: 6, 17: 3, 18: 1 }
 const TYPE_ODDS: Record<number, number> = { 3: 105 / 216, 4: 105 / 216, 11: 6 / 216 }
 const VN_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
+// What each version is called on its own page (Games.Sicbo.SicboVariants).
+const TITLES: Record<number, string> = { 407: 'Sicbo', 2407: 'Sicbo Dragon' }
 
 type Gate = SicboTable['gates'][number]
 type Round = NonNullable<SicboTable['round']>
@@ -243,6 +271,7 @@ function Net({ value, tween }: { value: number; tween?: boolean }): ReactNode {
 }
 
 function Faces({ dice, size }: { dice: readonly (number | null)[] | null; size?: 'xs' | 'lg' }): ReactNode {
+  const art = useArt()
   return (
     <span className={`tp-faces${size ? ` ${size}` : ''}`}>
       {(dice ?? [null, null, null]).map((face, i) =>
@@ -251,7 +280,7 @@ function Faces({ dice, size }: { dice: readonly (number | null)[] | null; size?:
             ?
           </span>
         ) : (
-          <img key={i} className="tp-face" src={`${ART}dice-${face}.png`} alt={String(face)} />
+          <img key={i} className="tp-face" src={art(`dice-${face}.png`)} alt={String(face)} />
         ),
       )}
     </span>
@@ -268,10 +297,11 @@ function TypeTag({ dice }: { dice: readonly number[] }): ReactNode {
 }
 
 function BonusTag({ bonus, nameOf }: { bonus: SicboBonus | null | undefined; nameOf: (gate: number) => string }): ReactNode {
+  const art = useArt()
   if (!bonus) return null
   return (
     <span className={`tp-bonus${bonus.multiple >= 10 ? ' hot' : ''}`}>
-      <img className="tp-x" src={`${ART}x${bonus.multiple}.png`} alt={`×${bonus.multiple}`} />
+      <img className="tp-x" src={art(`x${bonus.multiple}.png`)} alt={`×${bonus.multiple}`} />
       {nameOf(bonus.gate)}
     </span>
   )
@@ -338,6 +368,7 @@ const SPARKS = Array.from({ length: 12 }, (_, i) => ({ x: 0.08 + scatter(i, 4) *
 const COINS = Array.from({ length: 18 }, (_, i) => ({ x: scatter(i, 8), s: scatter(i, 9), d: scatter(i, 10) * 2.4 }))
 
 function Scene({ round, phase, now, nameOf }: { round: Round | null; phase: Phase; now: number; nameOf: (gate: number) => string }): ReactNode {
+  const art = useArt()
   const dice = phase === 'revealed' ? (round?.dice ?? null) : null
   const bonus = dice ? (round?.bonus ?? null) : null
   const span = round ? Math.max(1, Date.parse(round.closesAt) - Date.parse(round.bettingAt)) : 1
@@ -350,7 +381,7 @@ function Scene({ round, phase, now, nameOf }: { round: Round | null; phase: Phas
 
   return (
     <div className={`tp-scene ${phase}${bonus ? ' bonus' : ''}`}>
-      <img className="tp-spot" src={`${ART}spotlight.png`} alt="" aria-hidden="true" />
+      <img className="tp-spot" src={art('spotlight.png')} alt="" aria-hidden="true" />
       <svg className="tp-ring" viewBox="0 0 100 100" aria-hidden="true">
         <circle className="tp-ring-track" cx="50" cy="50" r={R} />
         <circle className="tp-ring-ticks" cx="50" cy="50" r={R} strokeDasharray={`0.4 ${C / 60 - 0.4}`} />
@@ -359,38 +390,38 @@ function Scene({ round, phase, now, nameOf }: { round: Round | null; phase: Phas
       <div className="tp-glow" aria-hidden="true" />
       {dice ? <div key={`rays-${round?.gn}`} className="tp-rays" aria-hidden="true" /> : null}
       <div className="tp-box">
-        <img className="tp-plate" src={`${ART}shaker.png`} alt="" draggable={false} />
+        <img className="tp-plate" src={art('shaker.png')} alt="" draggable={false} />
         {dice ? (
           <div key={`dice-${round?.gn}`} className="tp-dice" aria-label={`Xúc xắc ${dice.join('-')}`}>
             {dice.map((face, i) => (
-              <img key={i} className={`tp-die3d p${i}`} src={`${ART}dice3d-${face}.png`} alt={String(face)} />
+              <img key={i} className={`tp-die3d p${i}`} src={art(`dice3d-${face}.png`)} alt={String(face)} />
             ))}
           </div>
         ) : null}
-        <img key={`lid-${round?.gn ?? 0}-${dice ? 'open' : 'shut'}`} className="tp-lid" src={`${ART}lid.png`} alt="" draggable={false} />
+        <img key={`lid-${round?.gn ?? 0}-${dice ? 'open' : 'shut'}`} className="tp-lid" src={art('lid.png')} alt="" draggable={false} />
       </div>
       {dice ? (
         <div key={`sparks-${round?.gn}`} className="tp-sparks" aria-hidden="true">
           {SPARKS.map((p, i) => (
-            <img key={i} src={`${ART}sparkle.png`} alt="" style={vars({ '--x': p.x, '--y': p.y, '--s': p.s, '--d': p.d })} />
+            <img key={i} src={art('sparkle.png')} alt="" style={vars({ '--x': p.x, '--y': p.y, '--s': p.s, '--d': p.d })} />
           ))}
         </div>
       ) : null}
       {dice ? (
         <div key={`verdict-${round?.gn}`} className="tp-verdict">
-          <img src={`${ART}${WORDS[t]}`} alt={TYPE_NAMES[t]} />
+          <img src={art(`${WORDS[t]}`)} alt={TYPE_NAMES[t]} />
         </div>
       ) : null}
       {bonus ? (
         <>
           <div key={`thiem-${round?.gn}`} className="tp-thiem">
-            <img className="coin" src={`${ART}coin.png`} alt="" />
+            <img className="coin" src={art('coin.png')} alt="" />
             <span>Thiềm Thừ · {nameOf(bonus.gate)}</span>
-            <img className="x" src={`${ART}x${bonus.multiple}.png`} alt={`×${bonus.multiple}`} />
+            <img className="x" src={art(`x${bonus.multiple}.png`)} alt={`×${bonus.multiple}`} />
           </div>
           <div key={`coins-${round?.gn}`} className="tp-coins" aria-hidden="true">
             {COINS.slice(0, bonus.multiple >= 10 ? 18 : 10).map((c, i) => (
-              <img key={i} src={`${ART}coin.png`} alt="" style={vars({ '--x': c.x, '--s': c.s, '--d': c.d })} />
+              <img key={i} src={art('coin.png')} alt="" style={vars({ '--x': c.x, '--s': c.s, '--d': c.d })} />
             ))}
           </div>
         </>
@@ -463,6 +494,7 @@ function Timeline({ round, now }: { round: Round; now: number }): ReactNode {
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 function Board({ gates, dice, bonus }: { gates: ReadonlyArray<Gate>; dice: readonly number[] | null; bonus: SicboBonus | null }): ReactNode {
+  const art = useArt()
   const most = Math.max(1, ...gates.map((g) => g.stake))
   const gateOf = (id: number): Gate | undefined => gates.find((g) => g.gate === id)
   const cell = (id: number, opts: { cls?: string; place?: CSSProperties; body: ReactNode }): ReactNode => {
@@ -478,7 +510,7 @@ function Board({ gates, dice, bonus }: { gates: ReadonlyArray<Gate>; dice: reado
         style={{ ...opts.place, ...vars({ '--h': heat.toFixed(3) }) }}
         title={`${g?.name ?? id} · 1 ăn ${g?.rate ?? '—'} · ${g ? fmt(g.stake) : 0}${g && g.players > 0 ? ` · ${g.players} người` : ''}`}
       >
-        {hot && bonus ? <img className="xm" src={`${ART}x${bonus.multiple}.png`} alt={`×${bonus.multiple}`} /> : null}
+        {hot && bonus ? <img className="xm" src={art(`x${bonus.multiple}.png`)} alt={`×${bonus.multiple}`} /> : null}
         {g && g.players > 0 ? <span className="who">{g.players}</span> : null}
         {opts.body}
         <span className="rate">1 ăn {g?.rate ?? '—'}</span>
@@ -489,11 +521,11 @@ function Board({ gates, dice, bonus }: { gates: ReadonlyArray<Gate>; dice: reado
   const pips = (id: number, col = false): ReactNode => (
     <span className={`pips${col ? ' col' : ''}`}>
       {facesOfGate(id).map((f, i) => (
-        <img key={i} src={`${ART}dice-${f}.png`} alt={String(f)} />
+        <img key={i} src={art(`dice-${f}.png`)} alt={String(f)} />
       ))}
     </span>
   )
-  const word = (file: string, alt: string): ReactNode => <img className="word" src={`${ART}${file}`} alt={alt} />
+  const word = (file: string, alt: string): ReactNode => <img className="word" src={art(`${file}`)} alt={alt} />
   const at = (column: string, row?: string): CSSProperties => ({ gridColumn: column, gridRow: row })
   const slim = (id: number): ReactNode => {
     const g = gateOf(id)
@@ -542,7 +574,7 @@ function Board({ gates, dice, bonus }: { gates: ReadonlyArray<Gate>; dice: reado
             body: (
               <span className="pips">
                 <span className="lbl small">{SINGLE_NAMES[i]}</span>
-                <img src={`${ART}dice-${i + 1}.png`} alt={String(i + 1)} />
+                <img src={art(`dice-${i + 1}.png`)} alt={String(i + 1)} />
               </span>
             ),
           }),
@@ -785,6 +817,7 @@ function HouseCurve({ rounds }: { rounds: SicboDay['rounds'] }): ReactNode {
 }
 
 function TypeSplit({ types }: { types: SicboDay['types'] }): ReactNode {
+  const art = useArt()
   const all = types.tai + types.xiu + types.bao
   const parts: Array<{ t: number; n: number }> = [
     { t: 3, n: types.tai },
@@ -803,7 +836,7 @@ function TypeSplit({ types }: { types: SicboDay['types'] }): ReactNode {
             <div key={p.t} className={`t${p.t}`} style={{ flexGrow: p.n }} title={`${TYPE_NAMES[p.t]}: ${p.n} ván`}>
               {p.n > 0 && p.n / all >= 0.08 ? (
                 <>
-                  <img src={`${ART}${BEADS[p.t]}`} alt="" />
+                  <img src={art(`${BEADS[p.t]}`)} alt="" />
                   {TYPE_NAMES[p.t]} {pct(p.n / all, 0)}
                 </>
               ) : null}
@@ -879,6 +912,7 @@ function SumsHistogram({ sums, rounds }: { sums: SicboDay['sums']; rounds: numbe
 }
 
 function FaceFrequency({ faces, rounds }: { faces: SicboDay['faces']; rounds: number }): ReactNode {
+  const art = useArt()
   const dice = rounds * 3
   const most = Math.max(1 / 6, ...faces.map((f) => (dice > 0 ? f.count / dice : 0))) * 1.25
   return (
@@ -887,7 +921,7 @@ function FaceFrequency({ faces, rounds }: { faces: SicboDay['faces']; rounds: nu
         const share = dice > 0 ? f.count / dice : 0
         return (
           <div key={f.face} className="tp-facerow">
-            <img className="tp-face" src={`${ART}dice-${f.face}.png`} alt={String(f.face)} />
+            <img className="tp-face" src={art(`dice-${f.face}.png`)} alt={String(f.face)} />
             <span className="tp-facebar">
               <i style={{ width: `${clamp(share / most, 0, 1) * 100}%` }} />
               <em style={{ left: `${clamp(1 / 6 / most, 0, 1) * 100}%` }} title="Kỳ vọng 16,7%" />
@@ -905,6 +939,7 @@ function FaceFrequency({ faces, rounds }: { faces: SicboDay['faces']; rounds: nu
 type PlayerSort = 'stake' | 'net' | 'returned' | 'rounds'
 
 function PlayersToday({ players }: { players: SicboDay['players'] }): ReactNode {
+  const art = useArt()
   const [sort, setSort] = useState<PlayerSort>('stake')
   const [desc, setDesc] = useState(true)
   const rows = useMemo(() => {
@@ -953,7 +988,7 @@ function PlayersToday({ players }: { players: SicboDay['players'] }): ReactNode 
         <tbody>
           {rows.map((p, i) => (
             <tr key={p.id}>
-              <td className="rank">{i < 3 ? <img src={`${ART}rank-${i + 1}.png`} alt={`Hạng ${i + 1}`} /> : i + 1}</td>
+              <td className="rank">{i < 3 ? <img src={art(`rank-${i + 1}.png`)} alt={`Hạng ${i + 1}`} /> : i + 1}</td>
               <td>
                 <Who id={p.id} name={p.name} username={p.username} label={p.effLabel} />
               </td>
@@ -1074,7 +1109,8 @@ function Columns({ days, today }: { days: SicboPeriod['days']; today: string }):
   )
 }
 
-function PeriodSection({ onExpired, nowMs }: { onExpired: () => void; nowMs: number }): ReactNode {
+function PeriodSection({ gameId, onExpired, nowMs }: { gameId: number; onExpired: () => void; nowMs: number }): ReactNode {
+  const art = useArt()
   const [kind, setKind] = useState<PeriodKind>('week')
   const today = vnDay(nowMs)
   const [custom, setCustom] = useState(() => ({ from: addDays(vnDay(Date.now()), -13), to: vnDay(Date.now()) }))
@@ -1085,7 +1121,7 @@ function PeriodSection({ onExpired, nowMs }: { onExpired: () => void; nowMs: num
   useEffect(() => {
     let live = true
     async function load(): Promise<void> {
-      const result = await api.getSicboPeriod(span.from, span.to)
+      const result = await api.getSicboPeriod(gameId, span.from, span.to)
       if (!live) return
       if (result.ok) {
         setPeriod(result.value)
@@ -1099,7 +1135,7 @@ function PeriodSection({ onExpired, nowMs }: { onExpired: () => void; nowMs: num
       live = false
       window.clearInterval(timer)
     }
-  }, [onExpired, span.from, span.to])
+  }, [gameId, onExpired, span.from, span.to])
 
   const totals = period?.totals
   const net = totals ? totals.staked - totals.returned : 0
@@ -1192,7 +1228,7 @@ function PeriodSection({ onExpired, nowMs }: { onExpired: () => void; nowMs: num
           <tbody>
             {ranked.map((line, i) => (
               <tr key={line.playerId}>
-                <td className="rank">{i < 3 ? <img src={`${ART}rank-${i + 1}.png`} alt={`Hạng ${i + 1}`} /> : i + 1}</td>
+                <td className="rank">{i < 3 ? <img src={art(`rank-${i + 1}.png`)} alt={`Hạng ${i + 1}`} /> : i + 1}</td>
                 <td>
                   <Who id={line.playerId} name={line.name} username={line.username} label={line.effLabel} />
                 </td>
@@ -1223,7 +1259,8 @@ function PeriodSection({ onExpired, nowMs }: { onExpired: () => void; nowMs: num
 // A round, opened from the history
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-function RoundDrawer({ gn, onClose, onExpired, nameOf }: { gn: number; onClose: () => void; onExpired: () => void; nameOf: (gate: number) => string }): ReactNode {
+function RoundDrawer({ gameId, gn, onClose, onExpired, nameOf }: { gameId: number; gn: number; onClose: () => void; onExpired: () => void; nameOf: (gate: number) => string }): ReactNode {
+  const art = useArt()
   const [detail, setDetail] = useState<SicboRoundDetail | null>(null)
   const [missing, setMissing] = useState(false)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -1233,7 +1270,7 @@ function RoundDrawer({ gn, onClose, onExpired, nameOf }: { gn: number; onClose: 
     setDetail(null)
     setMissing(false)
     void (async () => {
-      const r = await api.getSicboRound(gn)
+      const r = await api.getSicboRound(gameId, gn)
       if (!alive) return
       if (r.ok) setDetail(r.value)
       else if (r.status === 401) onExpired()
@@ -1242,7 +1279,7 @@ function RoundDrawer({ gn, onClose, onExpired, nameOf }: { gn: number; onClose: 
     return () => {
       alive = false
     }
-  }, [gn, onExpired])
+  }, [gameId, gn, onExpired])
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -1269,7 +1306,7 @@ function RoundDrawer({ gn, onClose, onExpired, nameOf }: { gn: number; onClose: 
           {dice ? (
             <div className="tp-drawer-dice">
               {dice.map((f, i) => (
-                <img key={i} src={`${ART}dice3d-${f}.png`} alt={String(f)} />
+                <img key={i} src={art(`dice3d-${f}.png`)} alt={String(f)} />
               ))}
             </div>
           ) : null}
@@ -1280,7 +1317,7 @@ function RoundDrawer({ gn, onClose, onExpired, nameOf }: { gn: number; onClose: 
               {dice ? (
                 <>
                   <span>· {totalOf(dice)}</span>
-                  <img className="word" src={`${ART}${WORDS[typeOf(dice)]}`} alt={TYPE_NAMES[typeOf(dice)]} />
+                  <img className="word" src={art(`${WORDS[typeOf(dice)]}`)} alt={TYPE_NAMES[typeOf(dice)]} />
                 </>
               ) : null}
             </h3>
@@ -1398,7 +1435,10 @@ const HISTORY_FILTERS: Array<[HistoryFilter, string]> = [
   ['bonus', 'Có thưởng'],
 ]
 
-export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNode {
+// gameId: the version shown — a gid of Games.Sicbo.SicboVariants (407 Tài Phú, 2407 Dragon, the gen-B portals' ktrng_3998).
+export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired: () => void }): ReactNode {
+  const title = TITLES[gameId] ?? `Sicbo ${gameId}`
+  const art = useMemo(() => artOf(gameId), [gameId])
   const [table, setTable] = useState<SicboTable | null>(null)
   const [day, setDay] = useState<SicboDay | null>(null)
   const [denied, setDenied] = useState(false)
@@ -1425,7 +1465,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
     let alive = true
     async function tick(): Promise<void> {
       const sent = Date.now()
-      const t = await api.getSicboTable()
+      const t = await api.getSicboTable(gameId)
       if (!alive) return
       if (t.ok) {
         setTable(t.value)
@@ -1445,14 +1485,14 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
       alive = false
       window.clearInterval(h)
     }
-  }, [reload, onExpired])
+  }, [gameId, reload, onExpired])
 
   // The day: every 15 s, and again as soon as a new round has been settled.
   const newestSettled = table?.history[0]?.gn ?? null
   useEffect(() => {
     let alive = true
     async function read(): Promise<void> {
-      const d = await api.getSicboDay()
+      const d = await api.getSicboDay(gameId)
       if (!alive) return
       if (d.ok) setDay(d.value)
       else if (d.status === 401) onExpired()
@@ -1463,7 +1503,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
       alive = false
       window.clearInterval(h)
     }
-  }, [newestSettled, onExpired])
+  }, [gameId, newestSettled, onExpired])
 
   useEffect(() => {
     const h = window.setInterval(() => setNow(Date.now()), 250)
@@ -1474,7 +1514,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
   useEffect(() => {
     let live = true
     const timer = window.setTimeout(async () => {
-      const result = await api.getSicboPreview(pick, bonus)
+      const result = await api.getSicboPreview(gameId, pick, bonus)
       if (!live) return
       if (result.ok) setPreview(result.value)
       else if (result.status === 401) onExpired()
@@ -1561,7 +1601,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
 
   async function best(): Promise<void> {
     setBusy(true)
-    const result = await api.getSicboBest()
+    const result = await api.getSicboBest(gameId)
     setBusy(false)
     if (result.ok) {
       chooseAll(result.value.dice)
@@ -1573,7 +1613,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
 
   async function setResult(): Promise<void> {
     setBusy(true)
-    const result = await api.setSicboResult(pick, bonus, note.trim() === '' ? null : note.trim())
+    const result = await api.setSicboResult(gameId, pick, bonus, note.trim() === '' ? null : note.trim())
     setBusy(false)
     if (result.ok) {
       toast('ok', `Đã đặt ván #${result.value.gn ?? gn ?? '—'}: ${pick.join('-')}${bonus ? ` · thưởng ${nameOf(bonus.gate)} ×${bonus.multiple}` : ''}. Áp lúc khoá cược.`)
@@ -1589,7 +1629,7 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
 
   async function clearResult(): Promise<void> {
     setBusy(true)
-    const result = await api.clearSicboResult()
+    const result = await api.clearSicboResult(gameId)
     setBusy(false)
     if (result.ok) {
       toast('info', result.value ? 'Đã huỷ lệnh chờ.' : 'Không còn lệnh nào chờ.')
@@ -1642,651 +1682,653 @@ export default function Sicbo({ onExpired }: { onExpired: () => void }): ReactNo
   const lastDice = shownLast?.dice ?? null
 
   return (
-    <div className={`tp${reduced ? ' calm' : ''}`}>
-      <div className="tp-head">
-        <div className="tp-head-title">
-          <img src={`${ART}shaker-icon.png`} alt="" />
-          <div>
-            <h1 className="page-title reveal">Sicbo · Chỉnh cầu</h1>
-            <p className="page-sub reveal d1">
-              Lệnh áp cho <b>ván đang nhận cược</b>, lúc khoá cược, trước khi mở bát; MD5 người chơi thấy lúc cược giữ nguyên. Ván chưa khoá thì chưa có kết
-              quả nào để thấy. Tiền ở đây là tiền <b>người thật</b>; % auto thua chỉnh ở mục <b>Auto thua</b>.
-            </p>
+    <ArtContext value={art}>
+      <div className={`tp${reduced ? ' calm' : ''}`}>
+        <div className="tp-head">
+          <div className="tp-head-title">
+            <img src={art('shaker-icon.png')} alt="" />
+            <div>
+              <h1 className="page-title reveal">{title} · Chỉnh cầu</h1>
+              <p className="page-sub reveal d1">
+                Lệnh áp cho <b>ván đang nhận cược</b>, lúc khoá cược, trước khi mở bát; MD5 người chơi thấy lúc cược giữ nguyên. Ván chưa khoá thì chưa có kết
+                quả nào để thấy. Tiền ở đây là tiền <b>người thật</b>; % auto thua chỉnh ở mục <b>Auto thua</b>.
+              </p>
+            </div>
+          </div>
+          <div className="tp-head-flags">
+            <span className={`tp-switch${table && !table.open ? ' off' : ''}`}>
+              Công tắc 407 <b>{table ? (table.open ? 'MỞ' : 'ĐÓNG') : '—'}</b>
+            </span>
+            <div className={`tp-live${stale ? ' stale' : ''}`} role="status">
+              <i aria-hidden="true" />
+              {stale ? 'Mất kết nối, đang thử lại' : 'Trực tiếp'}
+              <span className="tp-dim"> · {new Date(serverNow).toLocaleTimeString('vi-VN')}</span>
+            </div>
           </div>
         </div>
-        <div className="tp-head-flags">
-          <span className={`tp-switch${table && !table.open ? ' off' : ''}`}>
-            Công tắc 407 <b>{table ? (table.open ? 'MỞ' : 'ĐÓNG') : '—'}</b>
-          </span>
-          <div className={`tp-live${stale ? ' stale' : ''}`} role="status">
-            <i aria-hidden="true" />
-            {stale ? 'Mất kết nối, đang thử lại' : 'Trực tiếp'}
-            <span className="tp-dim"> · {new Date(serverNow).toLocaleTimeString('vi-VN')}</span>
-          </div>
-        </div>
-      </div>
 
-      {/* The hall */}
-      <section className={`tp-stage reveal d1 ${phase}${roundDice && round?.bonus && phase === 'revealed' ? ' bonus' : ''}`}>
-        <span className="tp-frame" aria-hidden="true" />
-        <div className="tp-dust" aria-hidden="true">
-          {DUST.map((p, i) => (
-            <i key={i} style={vars({ '--x': p.x, '--s': p.s, '--d': p.d })} />
-          ))}
-        </div>
-        <Scene round={round} phase={phase} now={serverNow} nameOf={nameOf} />
-        <div className="tp-stage-info">
-          <div className="tp-stage-top">
-            <span className="tp-gn">#{gn ?? '—'}</span>
-            <span className={`tp-phase ${phase}`}>{phaseText}</span>
-            {round?.lever === 'auto' ? (
-              <span className="tp-chip auto">Auto thua</span>
-            ) : round?.lever === 'set' ? (
-              <span className={`tp-chip${round.steered ? '' : ' same'}`}>{round.steered ? 'Đã set' : 'Set = RNG'}</span>
-            ) : null}
+        {/* The hall */}
+        <section className={`tp-stage reveal d1 ${phase}${roundDice && round?.bonus && phase === 'revealed' ? ' bonus' : ''}`}>
+          <span className="tp-frame" aria-hidden="true" />
+          <div className="tp-dust" aria-hidden="true">
+            {DUST.map((p, i) => (
+              <i key={i} style={vars({ '--x': p.x, '--s': p.s, '--d': p.d })} />
+            ))}
           </div>
-          {round ? <Timeline round={round} now={serverNow} /> : null}
-          <div className="tp-countline">
-            <span>{count.label}</span>
-            {count.ms !== null ? <b className={phase === 'closing' ? 'hot' : undefined}>{Math.max(0, Math.ceil(count.ms / 1000))} giây</b> : null}
-          </div>
+          <Scene round={round} phase={phase} now={serverNow} nameOf={nameOf} />
+          <div className="tp-stage-info">
+            <div className="tp-stage-top">
+              <span className="tp-gn">#{gn ?? '—'}</span>
+              <span className={`tp-phase ${phase}`}>{phaseText}</span>
+              {round?.lever === 'auto' ? (
+                <span className="tp-chip auto">Auto thua</span>
+              ) : round?.lever === 'set' ? (
+                <span className={`tp-chip${round.steered ? '' : ' same'}`}>{round.steered ? 'Đã set' : 'Set = RNG'}</span>
+              ) : null}
+            </div>
+            {round ? <Timeline round={round} now={serverNow} /> : null}
+            <div className="tp-countline">
+              <span>{count.label}</span>
+              {count.ms !== null ? <b className={phase === 'closing' ? 'hot' : undefined}>{Math.max(0, Math.ceil(count.ms / 1000))} giây</b> : null}
+            </div>
 
-          <div className={`tp-result${roundDice ? ' lit' : ''}`}>
-            {roundDice ? (
-              <>
-                <div key={`r-${gn}`} className="tp-result-dice in">
-                  {roundDice.map((f, i) => (
-                    <img key={i} src={`${ART}dice3d-${f}.png`} alt={String(f)} />
-                  ))}
-                </div>
-                <div className="tp-result-text">
-                  <span className="k">{phase === 'revealed' ? 'Kết quả' : 'Đã chốt lúc khoá cược · người chơi chưa thấy'}</span>
-                  <div className="tp-result-main">
-                    <span className="tp-total">{totalOf(roundDice)}</span>
-                    <img className="word" src={`${ART}${WORDS[typeOf(roundDice)]}`} alt={TYPE_NAMES[typeOf(roundDice)]} />
-                    <BonusTag bonus={round?.bonus} nameOf={nameOf} />
-                  </div>
-                  {round?.drawn ? (
-                    <span className="tp-drawn">
-                      RNG lúc mở: <Faces dice={round.drawn.dice} /> {totalOf(round.drawn.dice)} {TYPE_NAMES[typeOf(round.drawn.dice)]}
-                      {round.drawn.bonus ? ` · thưởng ${nameOf(round.drawn.bonus.gate)} ×${round.drawn.bonus.multiple}` : ''}
-                    </span>
-                  ) : null}
-                </div>
-              </>
-            ) : lastDice && shownLast ? (
-              <>
-                <div className="tp-result-dice dim">
-                  {lastDice.map((f, i) => (
-                    <img key={i} src={`${ART}dice3d-${f}.png`} alt={String(f)} />
-                  ))}
-                </div>
-                <div className="tp-result-text">
-                  <span className="k">Ván trước #{shownLast.gn}</span>
-                  <div className="tp-result-main">
-                    <span className="tp-total">{totalOf(lastDice)}</span>
-                    <img className="word" src={`${ART}${WORDS[typeOf(lastDice)]}`} alt={TYPE_NAMES[typeOf(lastDice)]} />
-                    <BonusTag bonus={shownLast.bonus} nameOf={nameOf} />
-                    <LeverTag lever={shownLast.lever} steered={shownLast.steered} />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <span className="tp-drawn">Chưa có kết quả.</span>
-            )}
-          </div>
-
-          <div className="tp-kpis">
-            <div>
-              <span>Người chơi thật</span>
-              <b>
-                <Money value={round?.players ?? 0} />
-              </b>
-            </div>
-            <div>
-              <span>Tổng cược thật</span>
-              <b>
-                <Money value={staked} />
-              </b>
-            </div>
-            <div>
-              <span>Nhà cái tốt nhất</span>
-              <b>
-                {staked > 0 && bestCombo ? (
-                  <>
-                    <Faces dice={bestCombo.dice} size="xs" /> <Net value={bestCombo.houseNet} tween />
-                  </>
-                ) : (
-                  '—'
-                )}
-              </b>
-            </div>
-            <div>
-              <span>Nhà cái xấu nhất</span>
-              <b>
-                {staked > 0 && worstCombo ? (
-                  <>
-                    <Faces dice={worstCombo.dice} size="xs" /> <Net value={worstCombo.houseNet} tween />
-                  </>
-                ) : (
-                  '—'
-                )}
-              </b>
-            </div>
-            {round?.houseNet !== undefined ? (
-              <div>
-                <span>Nhà cái ván này</span>
-                <b>
-                  <Net value={round.houseNet} tween />
-                </b>
-              </div>
-            ) : null}
-          </div>
-
-          {pending ? (
-            <div className="tp-pending">
-              <span className="tp-pending-stripes" aria-hidden="true" />
-              <div>
-                <b>
-                  Lệnh chờ: <Faces dice={pending.dice} /> {pending.dice.join('-')} <BonusTag bonus={pending.bonus} nameOf={nameOf} />
-                </b>
-                <span>
-                  cho ván #{pending.gn ?? '—'} · áp lúc khoá cược · {pending.createdBy}
-                  {pending.note ? ` · ${pending.note}` : ''}
-                </span>
-              </div>
-              <button type="button" className="tp-ghost" disabled={busy} onClick={() => void clearResult()}>
-                Huỷ lệnh chờ
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </section>
-
-      {/* The lever */}
-      <section className="tp-card gilded reveal d2">
-        <Title
-          kicker={settable ? `Đặt kết quả cho ván #${gn} · áp lúc khoá cược` : 'Chỉ đặt được khi ván đang nhận cược và còn hơn 1 giây'}
-          aside={
-            <button type="button" className="tp-btn" disabled={busy} onClick={() => void best()}>
-              ★ Nhà lời nhất
-            </button>
-          }
-        >
-          Chỉnh cầu
-        </Title>
-        <div className="tp-control">
-          <div>
-            <div className="tp-pick">
-              {[0, 1, 2].map((slot) => (
-                <div key={slot} className="tp-pickdie">
-                  <span className="t">Xúc xắc {slot + 1}</span>
-                  <img key={`${slot}-${rolls[slot]}`} className={rolls[slot] > 0 ? 'roll' : undefined} src={`${ART}dice3d-${pick[slot]}.png`} alt={String(pick[slot])} />
-                  <div className="tp-facebtns" role="radiogroup" aria-label={`Xúc xắc ${slot + 1}`}>
-                    {[1, 2, 3, 4, 5, 6].map((face) => (
-                      <button key={face} type="button" role="radio" aria-checked={pick[slot] === face} className="tp-facebtn" onClick={() => choose(slot, face)}>
-                        <img src={`${ART}dice-${face}.png`} alt={String(face)} />
-                      </button>
+            <div className={`tp-result${roundDice ? ' lit' : ''}`}>
+              {roundDice ? (
+                <>
+                  <div key={`r-${gn}`} className="tp-result-dice in">
+                    {roundDice.map((f, i) => (
+                      <img key={i} src={art(`dice3d-${f}.png`)} alt={String(f)} />
                     ))}
                   </div>
+                  <div className="tp-result-text">
+                    <span className="k">{phase === 'revealed' ? 'Kết quả' : 'Đã chốt lúc khoá cược · người chơi chưa thấy'}</span>
+                    <div className="tp-result-main">
+                      <span className="tp-total">{totalOf(roundDice)}</span>
+                      <img className="word" src={art(`${WORDS[typeOf(roundDice)]}`)} alt={TYPE_NAMES[typeOf(roundDice)]} />
+                      <BonusTag bonus={round?.bonus} nameOf={nameOf} />
+                    </div>
+                    {round?.drawn ? (
+                      <span className="tp-drawn">
+                        RNG lúc mở: <Faces dice={round.drawn.dice} /> {totalOf(round.drawn.dice)} {TYPE_NAMES[typeOf(round.drawn.dice)]}
+                        {round.drawn.bonus ? ` · thưởng ${nameOf(round.drawn.bonus.gate)} ×${round.drawn.bonus.multiple}` : ''}
+                      </span>
+                    ) : null}
+                  </div>
+                </>
+              ) : lastDice && shownLast ? (
+                <>
+                  <div className="tp-result-dice dim">
+                    {lastDice.map((f, i) => (
+                      <img key={i} src={art(`dice3d-${f}.png`)} alt={String(f)} />
+                    ))}
+                  </div>
+                  <div className="tp-result-text">
+                    <span className="k">Ván trước #{shownLast.gn}</span>
+                    <div className="tp-result-main">
+                      <span className="tp-total">{totalOf(lastDice)}</span>
+                      <img className="word" src={art(`${WORDS[typeOf(lastDice)]}`)} alt={TYPE_NAMES[typeOf(lastDice)]} />
+                      <BonusTag bonus={shownLast.bonus} nameOf={nameOf} />
+                      <LeverTag lever={shownLast.lever} steered={shownLast.steered} />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <span className="tp-drawn">Chưa có kết quả.</span>
+              )}
+            </div>
+
+            <div className="tp-kpis">
+              <div>
+                <span>Người chơi thật</span>
+                <b>
+                  <Money value={round?.players ?? 0} />
+                </b>
+              </div>
+              <div>
+                <span>Tổng cược thật</span>
+                <b>
+                  <Money value={staked} />
+                </b>
+              </div>
+              <div>
+                <span>Nhà cái tốt nhất</span>
+                <b>
+                  {staked > 0 && bestCombo ? (
+                    <>
+                      <Faces dice={bestCombo.dice} size="xs" /> <Net value={bestCombo.houseNet} tween />
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </b>
+              </div>
+              <div>
+                <span>Nhà cái xấu nhất</span>
+                <b>
+                  {staked > 0 && worstCombo ? (
+                    <>
+                      <Faces dice={worstCombo.dice} size="xs" /> <Net value={worstCombo.houseNet} tween />
+                    </>
+                  ) : (
+                    '—'
+                  )}
+                </b>
+              </div>
+              {round?.houseNet !== undefined ? (
+                <div>
+                  <span>Nhà cái ván này</span>
+                  <b>
+                    <Net value={round.houseNet} tween />
+                  </b>
                 </div>
-              ))}
+              ) : null}
             </div>
-            <div className="tp-pickline">
-              <span className="tot">{totalOf(pick)}</span>
-              <span className={`tp-type t${typeOf(pick)}`}>{TYPE_NAMES[typeOf(pick)]}</span>
-              {bonus ? <BonusTag bonus={bonus} nameOf={nameOf} /> : <span className="tp-dim">không thưởng</span>}
-              <span className="tp-dim">· {previewFresh ? `${preview.winning.length} cửa thắng` : '…'}</span>
-            </div>
-            <div className="tp-bonuspick">
-              <span className="tp-kicker">Thưởng Thiềm Thừ (tuỳ chọn, chỉ ở cửa thắng Đôi · Cặp số · Tổng)</span>
-              <div className="tp-chiprow">
-                <button type="button" className={`tp-chipbtn${bonus === null ? ' on' : ''}`} onClick={() => setBonus(null)}>
-                  Không thưởng
+
+            {pending ? (
+              <div className="tp-pending">
+                <span className="tp-pending-stripes" aria-hidden="true" />
+                <div>
+                  <b>
+                    Lệnh chờ: <Faces dice={pending.dice} /> {pending.dice.join('-')} <BonusTag bonus={pending.bonus} nameOf={nameOf} />
+                  </b>
+                  <span>
+                    cho ván #{pending.gn ?? '—'} · áp lúc khoá cược · {pending.createdBy}
+                    {pending.note ? ` · ${pending.note}` : ''}
+                  </span>
+                </div>
+                <button type="button" className="tp-ghost" disabled={busy} onClick={() => void clearResult()}>
+                  Huỷ lệnh chờ
                 </button>
-                {bonusGates.map((g) => (
-                  <button
-                    key={g.gate}
-                    type="button"
-                    className={`tp-chipbtn${bonus?.gate === g.gate ? ' on' : ''}`}
-                    onClick={() => setBonus({ gate: g.gate, multiple: bonus?.multiple ?? 2 })}
-                    title={`${g.name} · 1 ăn ${g.rate} · tiền thật ${fmt(g.stake)}`}
-                  >
-                    {g.name}
-                    {g.stake > 0 ? <span className="tp-dim">{compact(g.stake)}</span> : null}
-                  </button>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {/* The lever */}
+        <section className="tp-card gilded reveal d2">
+          <Title
+            kicker={settable ? `Đặt kết quả cho ván #${gn} · áp lúc khoá cược` : 'Chỉ đặt được khi ván đang nhận cược và còn hơn 1 giây'}
+            aside={
+              <button type="button" className="tp-btn" disabled={busy} onClick={() => void best()}>
+                ★ Nhà lời nhất
+              </button>
+            }
+          >
+            Chỉnh cầu
+          </Title>
+          <div className="tp-control">
+            <div>
+              <div className="tp-pick">
+                {[0, 1, 2].map((slot) => (
+                  <div key={slot} className="tp-pickdie">
+                    <span className="t">Xúc xắc {slot + 1}</span>
+                    <img key={`${slot}-${rolls[slot]}`} className={rolls[slot] > 0 ? 'roll' : undefined} src={art(`dice3d-${pick[slot]}.png`)} alt={String(pick[slot])} />
+                    <div className="tp-facebtns" role="radiogroup" aria-label={`Xúc xắc ${slot + 1}`}>
+                      {[1, 2, 3, 4, 5, 6].map((face) => (
+                        <button key={face} type="button" role="radio" aria-checked={pick[slot] === face} className="tp-facebtn" onClick={() => choose(slot, face)}>
+                          <img src={art(`dice-${face}.png`)} alt={String(face)} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
-              {bonus ? (
+              <div className="tp-pickline">
+                <span className="tot">{totalOf(pick)}</span>
+                <span className={`tp-type t${typeOf(pick)}`}>{TYPE_NAMES[typeOf(pick)]}</span>
+                {bonus ? <BonusTag bonus={bonus} nameOf={nameOf} /> : <span className="tp-dim">không thưởng</span>}
+                <span className="tp-dim">· {previewFresh ? `${preview.winning.length} cửa thắng` : '…'}</span>
+              </div>
+              <div className="tp-bonuspick">
+                <span className="tp-kicker">Thưởng Thiềm Thừ (tuỳ chọn, chỉ ở cửa thắng Đôi · Cặp số · Tổng)</span>
                 <div className="tp-chiprow">
-                  {MULTIPLES.map((m) => (
+                  <button type="button" className={`tp-chipbtn${bonus === null ? ' on' : ''}`} onClick={() => setBonus(null)}>
+                    Không thưởng
+                  </button>
+                  {bonusGates.map((g) => (
                     <button
-                      key={m}
+                      key={g.gate}
                       type="button"
-                      className={`tp-mult m${m}${bonus.multiple === m ? ' on' : ''}`}
-                      onClick={() => setBonus({ gate: bonus.gate, multiple: m })}
-                      aria-pressed={bonus.multiple === m}
-                      aria-label={`×${m}`}
+                      className={`tp-chipbtn${bonus?.gate === g.gate ? ' on' : ''}`}
+                      onClick={() => setBonus({ gate: g.gate, multiple: bonus?.multiple ?? 2 })}
+                      title={`${g.name} · 1 ăn ${g.rate} · tiền thật ${fmt(g.stake)}`}
                     >
-                      <img src={`${ART}x${m}.png`} alt={`×${m}`} />
+                      {g.name}
+                      {g.stake > 0 ? <span className="tp-dim">{compact(g.stake)}</span> : null}
                     </button>
                   ))}
                 </div>
-              ) : null}
-            </div>
-            <input className="input tp-note" placeholder="Ghi chú (không bắt buộc)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
-            <div className="tp-actions">
-              <button type="button" className="tp-cta" disabled={busy || !settable} onClick={() => void setResult()}>
-                Đặt cho ván #{gn ?? '—'}
-              </button>
-              {pending ? (
-                <button type="button" className="tp-btn" disabled={busy} onClick={() => void clearResult()}>
-                  Huỷ lệnh chờ
+                {bonus ? (
+                  <div className="tp-chiprow">
+                    {MULTIPLES.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`tp-mult m${m}${bonus.multiple === m ? ' on' : ''}`}
+                        onClick={() => setBonus({ gate: bonus.gate, multiple: m })}
+                        aria-pressed={bonus.multiple === m}
+                        aria-label={`×${m}`}
+                      >
+                        <img src={art(`x${m}.png`)} alt={`×${m}`} />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <input className="input tp-note" placeholder="Ghi chú (không bắt buộc)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+              <div className="tp-actions">
+                <button type="button" className="tp-cta" disabled={busy || !settable} onClick={() => void setResult()}>
+                  Đặt cho ván #{gn ?? '—'}
                 </button>
-              ) : null}
+                {pending ? (
+                  <button type="button" className="tp-btn" disabled={busy} onClick={() => void clearResult()}>
+                    Huỷ lệnh chờ
+                  </button>
+                ) : null}
+              </div>
+              <div className={`tp-status${pending ? ' wait' : orderOfRound?.status === 2 ? ' done' : orderOfRound?.status === 3 ? ' off' : ''}`}>
+                {pending ? (
+                  <>
+                    Đang chờ: ván #{pending.gn ?? '—'} → <Faces dice={pending.dice} size="xs" /> <b>{pending.dice.join('-')}</b> <BonusTag bonus={pending.bonus} nameOf={nameOf} /> (
+                    {pending.createdBy}), áp lúc khoá cược.
+                  </>
+                ) : orderOfRound?.status === 2 ? (
+                  <>
+                    Đã áp vào ván #{gn}: <Faces dice={orderOfRound.dice} size="xs" /> <b>{orderOfRound.dice.join('-')}</b> <BonusTag bonus={orderOfRound.bonus} nameOf={nameOf} />
+                  </>
+                ) : orderOfRound?.status === 3 ? (
+                  <>
+                    Lệnh của ván #{gn} đã huỷ: {orderOfRound.reason ?? '—'}
+                  </>
+                ) : (
+                  <>Ván #{gn ?? '—'} chưa có lệnh: kết quả theo RNG (hoặc auto thua nếu đang bật).</>
+                )}
+              </div>
             </div>
-            <div className={`tp-status${pending ? ' wait' : orderOfRound?.status === 2 ? ' done' : orderOfRound?.status === 3 ? ' off' : ''}`}>
-              {pending ? (
-                <>
-                  Đang chờ: ván #{pending.gn ?? '—'} → <Faces dice={pending.dice} size="xs" /> <b>{pending.dice.join('-')}</b> <BonusTag bonus={pending.bonus} nameOf={nameOf} /> (
-                  {pending.createdBy}), áp lúc khoá cược.
-                </>
-              ) : orderOfRound?.status === 2 ? (
-                <>
-                  Đã áp vào ván #{gn}: <Faces dice={orderOfRound.dice} size="xs" /> <b>{orderOfRound.dice.join('-')}</b> <BonusTag bonus={orderOfRound.bonus} nameOf={nameOf} />
-                </>
-              ) : orderOfRound?.status === 3 ? (
-                <>
-                  Lệnh của ván #{gn} đã huỷ: {orderOfRound.reason ?? '—'}
-                </>
-              ) : (
-                <>Ván #{gn ?? '—'} chưa có lệnh: kết quả theo RNG (hoặc auto thua nếu đang bật).</>
-              )}
+
+            <div className="tp-preview">
+              <div className={`tp-house ${netClass(liveNet)}`}>
+                <div>
+                  <span className="tp-kicker">Nhà cái nếu ra {pick.join('-')}</span>
+                  <b className="big">
+                    <Net value={liveNet} tween />
+                  </b>
+                </div>
+                <div className="meta">
+                  <span>
+                    thu {fmt(staked)} · trả {previewFresh ? fmt(preview.returned) : '…'}
+                  </span>
+                  <span>tốt nhất {table && staked > 0 ? signed(table.bestNet) : '—'}</span>
+                </div>
+              </div>
+              <div className="tp-legend">
+                <span className="tp-kicker">56 kết quả · nhà cái (không thưởng) · bấm để chọn</span>
+                <span>
+                  <i className="up" />
+                  nhà lời
+                </span>
+                <span>
+                  <i className="down" />
+                  nhà lỗ
+                </span>
+              </div>
+              <div className="tp-combos">
+                {combos.map((c) => (
+                  <button
+                    key={c.dice.join('')}
+                    type="button"
+                    className={`tp-combo ${netClass(c.houseNet)}${sameRoll(c.dice, pick) ? ' on' : ''}${staked > 0 && bestAlone && c.houseNet === table?.bestNet ? ' best' : ''}`}
+                    style={vars({ '--h': (Math.abs(c.houseNet) / most).toFixed(3) })}
+                    onClick={() => chooseAll(c.dice)}
+                    title={`${c.dice.join('-')} · ${c.total} ${TYPE_NAMES[c.type]} · nhà cái ${signed(c.houseNet)}`}
+                  >
+                    <Faces dice={c.dice} />
+                    <small>{staked > 0 ? compactSigned(c.houseNet) : '0'}</small>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
+        </section>
 
-          <div className="tp-preview">
-            <div className={`tp-house ${netClass(liveNet)}`}>
-              <div>
-                <span className="tp-kicker">Nhà cái nếu ra {pick.join('-')}</span>
-                <b className="big">
-                  <Net value={liveNet} tween />
-                </b>
+        {/* The client's table */}
+        <section className="tp-felt reveal d2">
+          <div className="tp-felt-head">
+            <div>
+              <span className="tp-kicker">Bàn cược · ván #{gn ?? '—'} · tiền người thật</span>
+              <h2>
+                52 cửa · <Money value={staked} />
+              </h2>
+            </div>
+            <div className="note">
+              <div className="tp-switcher" role="group" aria-label="Tô bàn theo">
+                <button type="button" className={shownBoard === 'round' ? 'on' : undefined} disabled={!roundDice} onClick={() => setBoardView('round')}>
+                  Kết quả ván
+                </button>
+                <button type="button" className={shownBoard === 'pick' ? 'on' : undefined} onClick={() => setBoardView('pick')}>
+                  Kết quả đang chọn
+                </button>
               </div>
-              <div className="meta">
+              {boardDice ? (
                 <span>
-                  thu {fmt(staked)} · trả {previewFresh ? fmt(preview.returned) : '…'}
+                  đang tô theo <Faces dice={boardDice} /> {totalOf(boardDice)} {TYPE_NAMES[typeOf(boardDice)]}
                 </span>
-                <span>tốt nhất {table && staked > 0 ? signed(table.bestNet) : '—'}</span>
+              ) : null}
+            </div>
+          </div>
+          <div className="tp-felt-scroll">
+            <Board gates={gates} dice={boardDice} bonus={boardBonus} />
+          </div>
+          <div className="tp-felt-foot">
+            <span>
+              <i className="win" />
+              cửa thắng
+            </span>
+            <span>
+              <i className="heat" />
+              càng sáng càng nhiều tiền
+            </span>
+            <span>
+              <i className="hot" />
+              cửa có thưởng Thiềm Thừ
+            </span>
+            <span>Số xanh: số người cược cửa đó</span>
+          </div>
+        </section>
+
+        {/* Who bets */}
+        <section className="tp-card reveal d2">
+          <Title
+            kicker="Người chơi thật"
+            aside={
+              <div className="tp-tabs" role="tablist">
+                <button type="button" role="tab" aria-selected={tab === 'now'} className={tab === 'now' ? 'on' : undefined} onClick={() => setTab('now')}>
+                  Ván này #{gn ?? '—'} <small>{bettors.length}</small>
+                </button>
+                <button type="button" role="tab" aria-selected={tab === 'last'} className={tab === 'last' ? 'on' : undefined} onClick={() => setTab('last')}>
+                  Ván vừa kết thúc #{last?.gn ?? '—'} <small>{last?.players.length ?? 0}</small>
+                </button>
               </div>
-            </div>
-            <div className="tp-legend">
-              <span className="tp-kicker">56 kết quả · nhà cái (không thưởng) · bấm để chọn</span>
-              <span>
-                <i className="up" />
-                nhà lời
-              </span>
-              <span>
-                <i className="down" />
-                nhà lỗ
-              </span>
-            </div>
-            <div className="tp-combos">
-              {combos.map((c) => (
+            }
+          >
+            Người cược
+          </Title>
+          {tab === 'now' ? (
+            <PlayersTable
+              players={bettors}
+              settled={round?.status === 3}
+              dice={roundDice}
+              empty="Ván này chưa có người thật cược."
+              nameOf={nameOf}
+            />
+          ) : (
+            <>
+              {last ? (
+                <div className="tp-lastline">
+                  <Faces dice={last.dice} />
+                  <span>
+                    Ván #{last.gn}: <b>{last.dice ? `${totalOf(last.dice)} ${TYPE_NAMES[typeOf(last.dice)]}` : 'huỷ, đã hoàn'}</b>
+                  </span>
+                  <BonusTag bonus={last.bonus} nameOf={nameOf} />
+                  <LeverTag lever={last.lever} steered={last.steered} />
+                  <span className="tp-dim">· {timeText(last.endedAt)}</span>
+                  <button type="button" className="tp-link" onClick={() => setDrawer(last.gn)}>
+                    Mở chi tiết
+                  </button>
+                </div>
+              ) : null}
+              <PlayersTable players={last?.players ?? []} settled={last?.status === 3} dice={last?.dice ?? null} empty="Ván vừa kết thúc không có người thật cược." nameOf={nameOf} />
+            </>
+          )}
+        </section>
+
+        {/* The business day */}
+        <section className="tp-card reveal d3">
+          <Title kicker={day ? `Từ 00:00 · ${new Date(day.since).toLocaleDateString('vi-VN')}` : 'Từ 00:00'}>Hôm nay</Title>
+          {day0 && day ? (
+            <>
+              <div className="tp-day-kpis">
+                <div className={`tp-day-house ${netClass(dayHouse)}`}>
+                  <span>Nhà cái lãi / lỗ</span>
+                  <b>
+                    <Net value={dayHouse} tween />
+                  </b>
+                  <small>tiền cược − trả thưởng của người thật</small>
+                </div>
+                <div>
+                  <span>Ván đã chạy</span>
+                  <b>
+                    <Money value={day0.rounds} />
+                  </b>
+                  {day0.voided > 0 ? <small>huỷ {day0.voided}</small> : null}
+                </div>
+                <div>
+                  <span>Ván có người cược</span>
+                  <b>
+                    <Money value={day0.roundsWithBets} />
+                  </b>
+                </div>
+                <div>
+                  <span>Người chơi</span>
+                  <b>
+                    <Money value={day0.players} />
+                  </b>
+                </div>
+                <div>
+                  <span>Tổng cược</span>
+                  <b>
+                    <Money value={day0.stake} />
+                  </b>
+                  {day0.refunded > 0 ? <small>hoàn {fmt(day0.refunded)}</small> : null}
+                </div>
+                <div>
+                  <span>Trả thưởng</span>
+                  <b>
+                    <Money value={day0.returned} />
+                  </b>
+                </div>
+                <div>
+                  <span>Ván có thưởng</span>
+                  <b className="tp-gold">
+                    <Money value={day0.bonuses} />
+                  </b>
+                </div>
+                <div>
+                  <span>Ván can thiệp</span>
+                  <b>
+                    <Money value={day0.steered} />
+                  </b>
+                  <small>
+                    set {day0.setResults} · auto thua {day0.autoLost}
+                  </small>
+                </div>
+              </div>
+              <div className="tp-day-grid">
+                <div>
+                  <h3 className="tp-h3">Lãi lỗ cộng dồn của nhà cái</h3>
+                  <HouseCurve rounds={day.rounds} />
+                </div>
+                <div>
+                  <h3 className="tp-h3">Tài · Bão · Xỉu hôm nay</h3>
+                  <TypeSplit types={day.types} />
+                  <h3 className="tp-h3">Thưởng Thiềm Thừ đã ra</h3>
+                  <div className="tp-bonuses">
+                    {MULTIPLES.map((m) => {
+                      const n = day.bonuses.find((b) => b.multiple === m)?.rounds ?? 0
+                      return (
+                        <div key={m} className={n === 0 ? 'zero' : undefined}>
+                          <img src={art(`x${m}.png`)} alt={`×${m}`} />
+                          <b>{fmt(n)}</b>
+                          <span className="tp-dim">ván</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+              <div className="tp-day-grid">
+                <div>
+                  <h3 className="tp-h3">Tổng điểm đã ra · so với xác suất</h3>
+                  <SumsHistogram sums={day.sums} rounds={day0.rounds} />
+                </div>
+                <div>
+                  <h3 className="tp-h3">Mặt xúc xắc đã ra · vạch là kỳ vọng 1/6</h3>
+                  <FaceFrequency faces={day.faces} rounds={day0.rounds} />
+                </div>
+              </div>
+              <h3 className="tp-h3">Người chơi hôm nay</h3>
+              <PlayersToday players={day.players} />
+            </>
+          ) : (
+            <div className="tp-skeleton" aria-label="Đang tải" />
+          )}
+        </section>
+
+        <PeriodSection gameId={gameId} onExpired={onExpired} nowMs={serverNow} />
+
+        {/* The history */}
+        <section className="tp-card reveal d3">
+          <Title
+            kicker={`${history.length} ván gần nhất · mới nhất trước`}
+            aside={
+              <>
+                <div className="tp-filters" role="group" aria-label="Lọc lịch sử">
+                  {HISTORY_FILTERS.map(([k, text]) => (
+                    <button key={k} type="button" className={filter === k ? 'on' : undefined} onClick={() => setFilter(k)}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+                <div className="tp-tabs" role="tablist" aria-label="Cách xem">
+                  <button type="button" role="tab" aria-selected={historyView === 'road'} className={historyView === 'road' ? 'on' : undefined} onClick={() => setHistoryView('road')}>
+                    Cầu
+                  </button>
+                  <button type="button" role="tab" aria-selected={historyView === 'table'} className={historyView === 'table' ? 'on' : undefined} onClick={() => setHistoryView('table')}>
+                    Bảng
+                  </button>
+                </div>
+              </>
+            }
+          >
+            Lịch sử ván
+          </Title>
+          {historyView === 'road' ? (
+            <div className="tp-road">
+              {shownHistory.map((h) => (
                 <button
-                  key={c.dice.join('')}
+                  key={h.gn}
                   type="button"
-                  className={`tp-combo ${netClass(c.houseNet)}${sameRoll(c.dice, pick) ? ' on' : ''}${staked > 0 && bestAlone && c.houseNet === table?.bestNet ? ' best' : ''}`}
-                  style={vars({ '--h': (Math.abs(c.houseNet) / most).toFixed(3) })}
-                  onClick={() => chooseAll(c.dice)}
-                  title={`${c.dice.join('-')} · ${c.total} ${TYPE_NAMES[c.type]} · nhà cái ${signed(c.houseNet)}`}
+                  className={`tp-bead${h.steered ? ' steered' : ''}${h.bonus ? ' bonus' : ''}${h.players > 0 ? ' bets' : ''}${freshBead === h.gn ? ' fresh' : ''}`}
+                  onClick={() => setDrawer(h.gn)}
+                  title={`#${h.gn}: ${h.dice.join('-')} = ${h.total} ${TYPE_NAMES[h.type]}${h.bonus ? ` · thưởng ${nameOf(h.bonus.gate)} ×${h.bonus.multiple}` : ''}${h.lever ? ` · ${h.lever === 'auto' ? 'auto thua' : 'set'}` : ''} · ${h.players} người · nhà cái ${signed(h.houseNet)}`}
                 >
-                  <Faces dice={c.dice} />
-                  <small>{staked > 0 ? compactSigned(c.houseNet) : '0'}</small>
+                  <span className="ball">
+                    <img src={art(`${BEADS[h.type]}`)} alt="" />
+                    <b>{h.total}</b>
+                  </span>
+                  <small>{h.gn % 1000}</small>
                 </button>
               ))}
+              {shownHistory.length === 0 ? <span className="tp-dim">Không có ván nào khớp bộ lọc.</span> : null}
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* The client's table */}
-      <section className="tp-felt reveal d2">
-        <div className="tp-felt-head">
-          <div>
-            <span className="tp-kicker">Bàn cược · ván #{gn ?? '—'} · tiền người thật</span>
-            <h2>
-              52 cửa · <Money value={staked} />
-            </h2>
-          </div>
-          <div className="note">
-            <div className="tp-switcher" role="group" aria-label="Tô bàn theo">
-              <button type="button" className={shownBoard === 'round' ? 'on' : undefined} disabled={!roundDice} onClick={() => setBoardView('round')}>
-                Kết quả ván
-              </button>
-              <button type="button" className={shownBoard === 'pick' ? 'on' : undefined} onClick={() => setBoardView('pick')}>
-                Kết quả đang chọn
-              </button>
-            </div>
-            {boardDice ? (
-              <span>
-                đang tô theo <Faces dice={boardDice} /> {totalOf(boardDice)} {TYPE_NAMES[typeOf(boardDice)]}
-              </span>
-            ) : null}
-          </div>
-        </div>
-        <div className="tp-felt-scroll">
-          <Board gates={gates} dice={boardDice} bonus={boardBonus} />
-        </div>
-        <div className="tp-felt-foot">
-          <span>
-            <i className="win" />
-            cửa thắng
-          </span>
-          <span>
-            <i className="heat" />
-            càng sáng càng nhiều tiền
-          </span>
-          <span>
-            <i className="hot" />
-            cửa có thưởng Thiềm Thừ
-          </span>
-          <span>Số xanh: số người cược cửa đó</span>
-        </div>
-      </section>
-
-      {/* Who bets */}
-      <section className="tp-card reveal d2">
-        <Title
-          kicker="Người chơi thật"
-          aside={
-            <div className="tp-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === 'now'} className={tab === 'now' ? 'on' : undefined} onClick={() => setTab('now')}>
-                Ván này #{gn ?? '—'} <small>{bettors.length}</small>
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'last'} className={tab === 'last' ? 'on' : undefined} onClick={() => setTab('last')}>
-                Ván vừa kết thúc #{last?.gn ?? '—'} <small>{last?.players.length ?? 0}</small>
-              </button>
-            </div>
-          }
-        >
-          Người cược
-        </Title>
-        {tab === 'now' ? (
-          <PlayersTable
-            players={bettors}
-            settled={round?.status === 3}
-            dice={roundDice}
-            empty="Ván này chưa có người thật cược."
-            nameOf={nameOf}
-          />
-        ) : (
-          <>
-            {last ? (
-              <div className="tp-lastline">
-                <Faces dice={last.dice} />
-                <span>
-                  Ván #{last.gn}: <b>{last.dice ? `${totalOf(last.dice)} ${TYPE_NAMES[typeOf(last.dice)]}` : 'huỷ, đã hoàn'}</b>
-                </span>
-                <BonusTag bonus={last.bonus} nameOf={nameOf} />
-                <LeverTag lever={last.lever} steered={last.steered} />
-                <span className="tp-dim">· {timeText(last.endedAt)}</span>
-                <button type="button" className="tp-link" onClick={() => setDrawer(last.gn)}>
-                  Mở chi tiết
-                </button>
-              </div>
-            ) : null}
-            <PlayersTable players={last?.players ?? []} settled={last?.status === 3} dice={last?.dice ?? null} empty="Ván vừa kết thúc không có người thật cược." nameOf={nameOf} />
-          </>
-        )}
-      </section>
-
-      {/* The business day */}
-      <section className="tp-card reveal d3">
-        <Title kicker={day ? `Từ 00:00 · ${new Date(day.since).toLocaleDateString('vi-VN')}` : 'Từ 00:00'}>Hôm nay</Title>
-        {day0 && day ? (
-          <>
-            <div className="tp-day-kpis">
-              <div className={`tp-day-house ${netClass(dayHouse)}`}>
-                <span>Nhà cái lãi / lỗ</span>
-                <b>
-                  <Net value={dayHouse} tween />
-                </b>
-                <small>tiền cược − trả thưởng của người thật</small>
-              </div>
-              <div>
-                <span>Ván đã chạy</span>
-                <b>
-                  <Money value={day0.rounds} />
-                </b>
-                {day0.voided > 0 ? <small>huỷ {day0.voided}</small> : null}
-              </div>
-              <div>
-                <span>Ván có người cược</span>
-                <b>
-                  <Money value={day0.roundsWithBets} />
-                </b>
-              </div>
-              <div>
-                <span>Người chơi</span>
-                <b>
-                  <Money value={day0.players} />
-                </b>
-              </div>
-              <div>
-                <span>Tổng cược</span>
-                <b>
-                  <Money value={day0.stake} />
-                </b>
-                {day0.refunded > 0 ? <small>hoàn {fmt(day0.refunded)}</small> : null}
-              </div>
-              <div>
-                <span>Trả thưởng</span>
-                <b>
-                  <Money value={day0.returned} />
-                </b>
-              </div>
-              <div>
-                <span>Ván có thưởng</span>
-                <b className="tp-gold">
-                  <Money value={day0.bonuses} />
-                </b>
-              </div>
-              <div>
-                <span>Ván can thiệp</span>
-                <b>
-                  <Money value={day0.steered} />
-                </b>
-                <small>
-                  set {day0.setResults} · auto thua {day0.autoLost}
-                </small>
-              </div>
-            </div>
-            <div className="tp-day-grid">
-              <div>
-                <h3 className="tp-h3">Lãi lỗ cộng dồn của nhà cái</h3>
-                <HouseCurve rounds={day.rounds} />
-              </div>
-              <div>
-                <h3 className="tp-h3">Tài · Bão · Xỉu hôm nay</h3>
-                <TypeSplit types={day.types} />
-                <h3 className="tp-h3">Thưởng Thiềm Thừ đã ra</h3>
-                <div className="tp-bonuses">
-                  {MULTIPLES.map((m) => {
-                    const n = day.bonuses.find((b) => b.multiple === m)?.rounds ?? 0
-                    return (
-                      <div key={m} className={n === 0 ? 'zero' : undefined}>
-                        <img src={`${ART}x${m}.png`} alt={`×${m}`} />
-                        <b>{fmt(n)}</b>
-                        <span className="tp-dim">ván</span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-            <div className="tp-day-grid">
-              <div>
-                <h3 className="tp-h3">Tổng điểm đã ra · so với xác suất</h3>
-                <SumsHistogram sums={day.sums} rounds={day0.rounds} />
-              </div>
-              <div>
-                <h3 className="tp-h3">Mặt xúc xắc đã ra · vạch là kỳ vọng 1/6</h3>
-                <FaceFrequency faces={day.faces} rounds={day0.rounds} />
-              </div>
-            </div>
-            <h3 className="tp-h3">Người chơi hôm nay</h3>
-            <PlayersToday players={day.players} />
-          </>
-        ) : (
-          <div className="tp-skeleton" aria-label="Đang tải" />
-        )}
-      </section>
-
-      <PeriodSection onExpired={onExpired} nowMs={serverNow} />
-
-      {/* The history */}
-      <section className="tp-card reveal d3">
-        <Title
-          kicker={`${history.length} ván gần nhất · mới nhất trước`}
-          aside={
-            <>
-              <div className="tp-filters" role="group" aria-label="Lọc lịch sử">
-                {HISTORY_FILTERS.map(([k, text]) => (
-                  <button key={k} type="button" className={filter === k ? 'on' : undefined} onClick={() => setFilter(k)}>
-                    {text}
-                  </button>
-                ))}
-              </div>
-              <div className="tp-tabs" role="tablist" aria-label="Cách xem">
-                <button type="button" role="tab" aria-selected={historyView === 'road'} className={historyView === 'road' ? 'on' : undefined} onClick={() => setHistoryView('road')}>
-                  Cầu
-                </button>
-                <button type="button" role="tab" aria-selected={historyView === 'table'} className={historyView === 'table' ? 'on' : undefined} onClick={() => setHistoryView('table')}>
-                  Bảng
-                </button>
-              </div>
-            </>
-          }
-        >
-          Lịch sử ván
-        </Title>
-        {historyView === 'road' ? (
-          <div className="tp-road">
-            {shownHistory.map((h) => (
-              <button
-                key={h.gn}
-                type="button"
-                className={`tp-bead${h.steered ? ' steered' : ''}${h.bonus ? ' bonus' : ''}${h.players > 0 ? ' bets' : ''}${freshBead === h.gn ? ' fresh' : ''}`}
-                onClick={() => setDrawer(h.gn)}
-                title={`#${h.gn}: ${h.dice.join('-')} = ${h.total} ${TYPE_NAMES[h.type]}${h.bonus ? ` · thưởng ${nameOf(h.bonus.gate)} ×${h.bonus.multiple}` : ''}${h.lever ? ` · ${h.lever === 'auto' ? 'auto thua' : 'set'}` : ''} · ${h.players} người · nhà cái ${signed(h.houseNet)}`}
-              >
-                <span className="ball">
-                  <img src={`${ART}${BEADS[h.type]}`} alt="" />
-                  <b>{h.total}</b>
-                </span>
-                <small>{h.gn % 1000}</small>
-              </button>
-            ))}
-            {shownHistory.length === 0 ? <span className="tp-dim">Không có ván nào khớp bộ lọc.</span> : null}
-          </div>
-        ) : (
-          <div className="tp-tablewrap">
-            <table className="tp-table">
-              <thead>
-                <tr>
-                  <th>Ván</th>
-                  <th>Giờ</th>
-                  <th>Kết quả</th>
-                  <th>Thưởng</th>
-                  <th className="num">Người</th>
-                  <th className="num">Thu</th>
-                  <th className="num">Trả</th>
-                  <th className="num">Nhà cái</th>
-                  <th>Chỉnh</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shownHistory.map((h) => (
-                  <tr key={h.gn} className="click" onClick={() => setDrawer(h.gn)}>
-                    <td className="num">#{h.gn}</td>
-                    <td className="tp-dim">{timeText(h.settledAt)}</td>
-                    <td>
-                      <Faces dice={h.dice} /> <TypeTag dice={h.dice} />
-                    </td>
-                    <td>{h.bonus ? <BonusTag bonus={h.bonus} nameOf={nameOf} /> : <span className="tp-dim">—</span>}</td>
-                    <td className="num">{h.players}</td>
-                    <td className="num">{fmt(h.staked)}</td>
-                    <td className="num">{fmt(h.returned)}</td>
-                    <td className="num">
-                      <Net value={h.houseNet} />
-                    </td>
-                    <td>
-                      <LeverTag lever={h.lever} steered={h.steered} />
-                      {h.drawn ? (
-                        <span className="tp-dim">
-                          {' '}
-                          RNG <Faces dice={h.drawn.dice} size="xs" />
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-                {shownHistory.length === 0 ? (
+          ) : (
+            <div className="tp-tablewrap">
+              <table className="tp-table">
+                <thead>
                   <tr>
-                    <td colSpan={9} className="tp-empty-row">
-                      Không có ván nào khớp bộ lọc.
-                    </td>
+                    <th>Ván</th>
+                    <th>Giờ</th>
+                    <th>Kết quả</th>
+                    <th>Thưởng</th>
+                    <th className="num">Người</th>
+                    <th className="num">Thu</th>
+                    <th className="num">Trả</th>
+                    <th className="num">Nhà cái</th>
+                    <th>Chỉnh</th>
                   </tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <p className="tp-hint">
-          Hạt đỏ Tài, xanh Xỉu, vàng Bão (số là tổng điểm) · viền cam: ván bị chỉnh (set hoặc auto thua) · nền vàng: ván có thưởng Thiềm Thừ · chấm xanh: ván có
-          người thật cược. Bấm một ván để xem chi tiết.
-        </p>
-      </section>
+                </thead>
+                <tbody>
+                  {shownHistory.map((h) => (
+                    <tr key={h.gn} className="click" onClick={() => setDrawer(h.gn)}>
+                      <td className="num">#{h.gn}</td>
+                      <td className="tp-dim">{timeText(h.settledAt)}</td>
+                      <td>
+                        <Faces dice={h.dice} /> <TypeTag dice={h.dice} />
+                      </td>
+                      <td>{h.bonus ? <BonusTag bonus={h.bonus} nameOf={nameOf} /> : <span className="tp-dim">—</span>}</td>
+                      <td className="num">{h.players}</td>
+                      <td className="num">{fmt(h.staked)}</td>
+                      <td className="num">{fmt(h.returned)}</td>
+                      <td className="num">
+                        <Net value={h.houseNet} />
+                      </td>
+                      <td>
+                        <LeverTag lever={h.lever} steered={h.steered} />
+                        {h.drawn ? (
+                          <span className="tp-dim">
+                            {' '}
+                            RNG <Faces dice={h.drawn.dice} size="xs" />
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                  {shownHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="tp-empty-row">
+                        Không có ván nào khớp bộ lọc.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="tp-hint">
+            Hạt đỏ Tài, xanh Xỉu, vàng Bão (số là tổng điểm) · viền cam: ván bị chỉnh (set hoặc auto thua) · nền vàng: ván có thưởng Thiềm Thừ · chấm xanh: ván có
+            người thật cược. Bấm một ván để xem chi tiết.
+          </p>
+        </section>
 
-      {/* The lever log */}
-      <section className="tp-card reveal d3">
-        <Title kicker="30 lệnh gần nhất">Nhật ký chỉnh cầu</Title>
-        <ul className="tp-log">
-          {(table?.log ?? []).map((l: SicboOrder) => (
-            <li key={l.id}>
-              <Faces dice={l.dice} />
-              <div>
-                {l.gn !== null ? (
-                  <button type="button" className="tp-link" onClick={() => setDrawer(l.gn)}>
-                    #{l.gn}
-                  </button>
-                ) : (
-                  <b>#—</b>
-                )}{' '}
-                {l.dice.join('-')} <BonusTag bonus={l.bonus} nameOf={nameOf} /> · <span className={`tp-orderstate s${l.status}`}>{ORDER_NAMES[l.status] ?? l.status}</span>
-                <div className="tp-dim">
-                  {l.createdBy} · {timeText(l.createdAt)}
-                  {l.appliedAt ? ` · áp ${timeText(l.appliedAt)}` : ''}
-                  {l.reason ? ` · ${l.reason}` : ''}
-                  {l.note ? ` · ghi chú: ${l.note}` : ''}
+        {/* The lever log */}
+        <section className="tp-card reveal d3">
+          <Title kicker="30 lệnh gần nhất">Nhật ký chỉnh cầu</Title>
+          <ul className="tp-log">
+            {(table?.log ?? []).map((l: SicboOrder) => (
+              <li key={l.id}>
+                <Faces dice={l.dice} />
+                <div>
+                  {l.gn !== null ? (
+                    <button type="button" className="tp-link" onClick={() => setDrawer(l.gn)}>
+                      #{l.gn}
+                    </button>
+                  ) : (
+                    <b>#—</b>
+                  )}{' '}
+                  {l.dice.join('-')} <BonusTag bonus={l.bonus} nameOf={nameOf} /> · <span className={`tp-orderstate s${l.status}`}>{ORDER_NAMES[l.status] ?? l.status}</span>
+                  <div className="tp-dim">
+                    {l.createdBy} · {timeText(l.createdAt)}
+                    {l.appliedAt ? ` · áp ${timeText(l.appliedAt)}` : ''}
+                    {l.reason ? ` · ${l.reason}` : ''}
+                    {l.note ? ` · ghi chú: ${l.note}` : ''}
+                  </div>
                 </div>
-              </div>
-            </li>
+              </li>
+            ))}
+            {(table?.log ?? []).length === 0 ? <li className="tp-dim">Chưa có lệnh nào.</li> : null}
+          </ul>
+        </section>
+
+        {drawer !== null ? <RoundDrawer gameId={gameId} gn={drawer} onClose={closeDrawer} onExpired={onExpired} nameOf={nameOf} /> : null}
+
+        <div className="tp-toasts" role="status">
+          {toasts.map((t) => (
+            <div key={t.id} className={`tp-toast ${t.kind}`}>
+              {t.text}
+            </div>
           ))}
-          {(table?.log ?? []).length === 0 ? <li className="tp-dim">Chưa có lệnh nào.</li> : null}
-        </ul>
-      </section>
-
-      {drawer !== null ? <RoundDrawer gn={drawer} onClose={closeDrawer} onExpired={onExpired} nameOf={nameOf} /> : null}
-
-      <div className="tp-toasts" role="status">
-        {toasts.map((t) => (
-          <div key={t.id} className={`tp-toast ${t.kind}`}>
-            {t.text}
-          </div>
-        ))}
+        </div>
       </div>
-    </div>
+    </ArtContext>
   )
 }
