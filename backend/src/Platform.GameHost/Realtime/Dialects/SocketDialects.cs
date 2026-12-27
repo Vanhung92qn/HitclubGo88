@@ -129,7 +129,7 @@ internal static class SocketDialects
                 RussianRouletteGame.GameId => services.AddRussianRoulette(configuration),
                 LongTuGame.GameId => services.AddLongTu(configuration),
                 PlinkoGame.GameId => services.AddPlinko(),
-                DaoVangGame.GameId => services.AddDaoVang(),
+                DaoVangGame.GameId => services.AddDaoVang(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };

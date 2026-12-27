@@ -112,6 +112,15 @@ function installHelpers() {
         firstOdds: c.lsOddData && c.lsOddData['1'] ? c.lsOddData['1'].slice(0, 3) : null,
         panelOdds: panel && panel.lsOddData && panel.lsOddData['10'] ? panel.lsOddData['10'].length : null,
         online: c.lbPlayerOnline ? c.lbPlayerOnline.string : null,
+        // The "who is playing" list as the popup holds it (PopupInfoUserBetMines.data): the rows of tPI, newest first.
+        played: (() => {
+          const p = c.popupInfoUserBet && c.popupInfoUserBet.getComponent('PopupInfoUserBetMines');
+          return p && Array.isArray(p.data) ? p.data.slice(0, 3).map((r) => ({ uid: r.uid, dn: r.dn, b: r.b, mX: r.mX, v: r.v })) : null;
+        })(),
+        playedCount: (() => {
+          const p = c.popupInfoUserBet && c.popupInfoUserBet.getComponent('PopupInfoUserBetMines');
+          return p && Array.isArray(p.data) ? p.data.length : null;
+        })(),
         broken: c.countOpennedGold,
         socket: Boolean(this.manager('WSMiniGamesHandle') && this.manager('WSMiniGamesHandle').isSocketOpen),
       };
@@ -257,6 +266,18 @@ async function main(browser) {
   step('the tile opens the scene: the paytable of the subscribe is the server\'s, the board clean',
     opened && shown && shown.firstOdds?.[0] === 1.02 && shown.panelOdds === 10 && shown.bet === STAKE && shown.bombs === 1,
     shown ?? await ev(() => window.__dv.mines()).catch(() => null));
+
+  // 2b. The virtual people: the count on screen and the list of who has just taken money - names of the crowd (kind 3), never the player's
+  // own, and every row's factor one of the server's own paytable. Display only: no session row of theirs, and no ledger entry.
+  const crowd = await until(async () => {
+    const m = await ev(() => window.__dv.mines()).catch(() => null);
+    return m && m.playedCount > 0 && m.online && m.online !== '0' ? m : null;
+  }, 60_000);
+  const crowdRows = query('SELECT count(*) FROM game.daovang_session');
+  step('the virtual people: a count of players on screen, a list of turns just taken, and not one row of theirs in the database',
+    crowd !== null && Number(crowd.online) > 0 && crowd.played.every((r) => Number(r.uid) !== Number(who) && r.v >= 1.02 && r.mX > 0 && r.b >= 1000)
+    && crowdRows === '0',
+    crowd && { online: crowd.online, kept: crowd.playedCount, first: crowd.played[0], sessions: crowdRows });
 
   // 3. A win: one bomb, a rock broken, the money taken.
   const won = await winOnce(who);
