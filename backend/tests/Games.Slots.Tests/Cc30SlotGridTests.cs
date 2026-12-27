@@ -94,21 +94,19 @@ public sealed class Cc30SlotGridTests
         var matrix = Grid("8", "7", "6", "7", "A", "5", "9", "A", "J", "4", "3", "A", "6", "2", "7");
         var step = Witcher.Spin(bet, Cc30SlotLevers.None, new WitcherExactly(new WitcherDraws().Paid(matrix).Swords(matrix, 3).ToArray()));
 
-        var whole = JsonNode.Parse(step.Shown)!.AsObject();
-        Assert.True(whole.Remove("After"), "A Witcher step shows the session after it.");
+        var cut = Seen(step.Shown);
+        Assert.Contains("\"After\"", step.Shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"After\"", cut, StringComparison.Ordinal);
 
-        var shown = ((ICc30Slot)Witcher).ReadGrid(step.Shown)!;
-        var seen = ((ICc30Slot)Witcher).ReadGrid(whole.ToJsonString())!;
-        Assert.Equal((shown.Reels, shown.Rows, shown.Free), (seen.Reels, seen.Rows, seen.Free));
-        Assert.Equal(shown.Cells, seen.Cells);
-        Assert.Equal(shown.Lit, seen.Lit);
-        Assert.Equal(shown.Marks, seen.Marks);
+        var seen = ((ICc30Slot)Witcher).ReadGrid(cut)!;
+        AssertSame(((ICc30Slot)Witcher).ReadGrid(step.Shown), seen);
         Assert.Equal([3], seen.Marks);
     }
 
     /// <summary>
     /// Whatever a version draws, its grid has to be drawable: as many cells as reels times rows, and every index it names inside
-    /// them, each once, in order. A page that draws a cell outside the grid draws nothing at all.
+    /// them, each once, in order. A page that draws a cell outside the grid draws nothing at all. And each step is read twice, whole
+    /// and as an OPEN session's step reaches the page (<see cref="Seen"/>): the same grid, or the page of a game being played fails.
     /// </summary>
     [Theory]
     [MemberData(nameof(Versions))]
@@ -140,6 +138,7 @@ public sealed class Cc30SlotGridTests
                         }
                     }
 
+                    AssertSame(slot.ReadGrid(step.Shown), slot.ReadGrid(Seen(step.Shown)));
                     if (step.Next is not { } next)
                     {
                         break;
@@ -181,6 +180,29 @@ public sealed class Cc30SlotGridTests
 
         Assert.Equal((3, 2), (win.Reels, win.Ways));
         Assert.Equal([0, 1, 4, 8], table.Lit(cells, 4, win, [new WildCount(wild, 1)]));
+    }
+
+    /// <summary>
+    /// A step's shown as game.slot_admin_seen (V470) hands it to a page while its session is open: without the keys After, Winner and
+    /// Reveals, at any depth.
+    /// </summary>
+    private static string Seen(string shown) => Cut(JsonNode.Parse(shown))!.ToJsonString();
+
+    private static JsonNode? Cut(JsonNode? node) => node switch
+    {
+        JsonObject one => new JsonObject(one
+            .Where(item => item.Key is not ("After" or "Winner" or "Reveals"))
+            .Select(item => KeyValuePair.Create(item.Key, Cut(item.Value)))),
+        JsonArray many => new JsonArray([.. many.Select(Cut)]),
+        _ => node?.DeepClone(),
+    };
+
+    private static void AssertSame(Cc30SlotGrid? whole, Cc30SlotGrid? seen)
+    {
+        Assert.Equal((whole?.Reels, whole?.Rows, whole?.Free), (seen?.Reels, seen?.Rows, seen?.Free));
+        Assert.Equal(whole?.Cells, seen?.Cells);
+        Assert.Equal(whole?.Lit, seen?.Lit);
+        Assert.Equal(whole?.Marks, seen?.Marks);
     }
 
     /// <summary>

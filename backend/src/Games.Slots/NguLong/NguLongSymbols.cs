@@ -15,7 +15,7 @@ public static class NguLongSymbols
     public const short Phoenix = 1;
 
     /// <summary>Kỳ Lân ("3").</summary>
-    public const short Qilin = 2;
+    public const short Kylin = 2;
 
     /// <summary>Cá chép ("4").</summary>
     public const short Fish = 3;
@@ -76,7 +76,7 @@ public static class NguLongSymbols
 
     /// <summary>The paying symbols, from the one worth most.</summary>
     public static readonly IReadOnlyList<short> Paying =
-        [Phoenix, Qilin, Fish, Turtle, Envelope, CardA, CardK, CardQ, CardJ, Card10, Card9];
+        [Phoenix, Kylin, Fish, Turtle, Envelope, CardA, CardK, CardQ, CardJ, Card10, Card9];
 
     /// <summary>
     /// What a run of three, four and five reels pays in coins, symbol by symbol, once per way (Info_page2.png). The recorded
@@ -86,7 +86,7 @@ public static class NguLongSymbols
     public static readonly WaysTable Table = new(
     [
         (Phoenix, 50, 100, 1_000),
-        (Qilin, 35, 100, 800),
+        (Kylin, 35, 100, 800),
         (Fish, 30, 100, 800),
         (Turtle, 20, 50, 300),
         (Envelope, 15, 35, 300),
@@ -114,7 +114,7 @@ public static class NguLongSymbols
     public static string NameOf(short symbol) => symbol switch
     {
         Phoenix => "2",
-        Qilin => "3",
+        Kylin => "3",
         Fish => "4",
         Turtle => "5",
         Envelope => "6",

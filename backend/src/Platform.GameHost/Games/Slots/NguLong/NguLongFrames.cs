@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.NguLong;

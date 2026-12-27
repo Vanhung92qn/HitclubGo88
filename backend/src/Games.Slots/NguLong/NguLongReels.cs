@@ -17,7 +17,7 @@ public static class NguLongReels
     /// </summary>
     public static readonly WeightedSymbols Paying = new(
         (Phoenix, 100),
-        (Qilin, 115),
+        (Kylin, 115),
         (Fish, 132),
         (Turtle, 152),
         (Envelope, 175),
