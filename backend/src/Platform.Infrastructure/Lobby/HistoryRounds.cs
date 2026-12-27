@@ -112,9 +112,9 @@ internal static class HistoryRounds
     /// <summary>
     /// The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet. With
     /// <paramref name="withVoided"/>, the rounds voided and refunded too (<see cref="HistoryEnd.Voided"/>, no result) — the generation-B all-games
-    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Aviator, the live games, Xì Dách,
+    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Sicbo, Aviator, the live games, Xì Dách,
     /// the hold-model card tables, Bát Môn, Tam Hoa, Keno 2415 and Lô Đề. A void that is not over yet (frozen, quarantined) is none; the
-    /// Sunwin-era families (Sicbo 407, Rồng Hổ 507, Baccarat 420, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
+    /// Sunwin-era families (Rồng Hổ 507, Baccarat 420, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
     /// moves no money and has no line to show. Every other reader — the quests, the popup, the server's own reckoning — reads settled rounds alone.
     /// </summary>
     public static async Task<List<PlayedRound>> ReadAsync(
@@ -136,7 +136,7 @@ internal static class HistoryRounds
                     played.AddRange(await TaiXiuAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.SicboRound:
-                    played.AddRange(await SicboAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await SicboAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BauCuaRound:
                     played.AddRange(await BauCuaAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
@@ -277,19 +277,19 @@ internal static class HistoryRounds
         return rounds;
     }
 
-    // Sicbo (game.sicbo_round, gid 407): the player's bets summed per gate.
+    // Sicbo (game.sicbo_round, every version — 407, 2407; V014: 3 settled, 4 voided): the player's bets summed per gate.
     private static async Task<List<PlayedRound>> SicboAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint, false
+            $"""
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.die1, r.die2, r.die3]::smallint[], b.gate, sum(b.amount)::bigint, r.status = 4
               FROM game.sicbo_round AS r
               JOIN game.sicbo_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.die1, r.die2, r.die3, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.die1, r.die2, r.die3, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -301,8 +301,8 @@ internal static class HistoryRounds
             "SB" + Number(round.Number),
             Number(round.Number),
             Played(round, HistoryWords.SicboGate),
-            HistoryWords.SicboResult(round.Faces),
-            0))];
+            round.Voided ? null : HistoryWords.SicboResult(round.Faces),
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
     }
 
     // Bầu Cua (game.baucua_round, every version — 16, 12, 2012, 3012; V021: 3 settled, 4 voided).
@@ -1341,6 +1341,7 @@ internal static class HistoryWords
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
+        2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         _ => "Game bài",
     };
 

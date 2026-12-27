@@ -74,6 +74,7 @@ internal static partial class SimmsJsonRest
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
             [620] = new("kts_9985", "TW:The Witcher"),                    // T589/LobbyConstants.ts:49; gameNameConvert :135; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
+            [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131
             [3001] = new("vgcg_11"),                                      // :137
