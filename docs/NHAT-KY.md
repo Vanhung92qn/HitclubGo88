@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Linh Châu Ất Tỵ 623: gói 5, chơi thử trên client thật hai cổng (chat 39)
+
+- **Chơi hết một lượt trên client thật**: `e2e/genb-linhchau-flow.mjs` (mới) đi từ ô sảnh `kts_9848` — bốn khoá hũ của sảnh trong
+  mười quỹ, join khoá ngắn, một lượt quay admin bắt thua, hai lượt server tự quay, vòng miễn phí 8 lượt, **đóng băng giữa vòng rồi
+  tải lại trang** để join mang phiên đang mở về, nổ GRAND **trong** vòng miễn phí (vòng vẫn chạy hết 8 lượt), cả hai popup lịch sử,
+  rồi về sảnh và vào lại. XANH cả hai cổng trên bản client `2712b`; `cc30slot-admin` với `E2E_CC30_GAME=623` **21/21** cả hai cổng;
+  `genb-reenter-flow` **9/9** game (có 623) trên Go88. Nổ hũ 500.060 = quỹ trước + phần góp của chính lượt quay, quỹ về đúng mầm,
+  `unbalanced = 0`.
+- 🔴 **Lượt chạy bắt một lỗi thật mà 44 bài kiểm của game không thấy**: dòng `getHistoryUserSpins` gửi `bettingLines` là **số**.
+  `T568/BetCellHistory9848.js:8` gọi `this._super(t)` TRƯỚC khi tự ghi nhãn, và lớp cha cũ đếm dấu phẩy của một danh sách
+  (`t.bettingLines.match(/,/g)`, `T244/BetCellHistory.js:59`) ⇒ `match is not a function`, **popup lịch sử cược không vẽ dòng nào**.
+  625 không dính vì `BetCellHistory9999b` không gọi `_super`; 632 là slot v3, ô của slotlib nhận cả hai. Sửa ở tầng họ:
+  `ICc30SlotFrames.BettingLines` và ô của dòng thành `JsonNode?`, mỗi bản tự nói cách viết — 623 gửi chữ `"20"`, 625/631/632 giữ
+  nguyên số **từng byte**, 630 giữ `null`. Bài dùng chung `Cc30HistoryRows.AssertAsync` nhận `JsonNode?` và so bằng `ToJsonString()`.
+- **Một lỗi của engine, đặt sang bên và đếm ra số**: trên trang vừa tải lại, một clip âm thanh còn đang tải bị gọi dừng; lúc tải
+  xong clip đã bị thu hồi nên `cocos2d-js-min` ném `reading 'pause'` trong callback của chính nó (`Audio.prototype.stop`). Rơi đúng
+  một lần, cùng một chỗ, ở cả ba lượt chạy, và mọi phép đọc sau đó đều đạt. Phép kiểm "không lỗi chưa bắt" của bài nay chừa đúng
+  chuỗi đó và **in ra đã chừa mấy cái**, nên lỗi thứ hai hình dạng khác vẫn đỏ — chính phép kiểm này bắt lỗi `bettingLines` ở trên.
+  Chỗ gọi dừng không đi qua `cc.audioEngine` nên bộ ghi của bài không chỉ được clip nào. Báo lead cho làn client.
+- **Cạm bẫy của chính bài chơi thử**: bảng `game.cc30_slot_carry` có cột `state`, không phải `carry`; lượt quay miễn phí là
+  `PlayCommand.FreeSpin = **3**`, còn 2 là `FreeSpinOption` (bản này không có) — đếm nhầm thì "vòng miễn phí 0 lượt" mà sổ vẫn đúng.
+  Bước vào lại sảnh đòi **một sàn** 15 ô chứ không phải "không ít hơn lần trước", theo đúng bài học của 621 ở lượt 34.
+
 ## 2026-12-28 — Lượt 35: ba slot Ktek nữa vào nền, dây của Tụ Phú Quý, ba trang admin (lead)
 
 - **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ), Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ), Sắc Xuân Chợ Tết 622 (chat 38). Dây, đường REST và khách ảo của Tụ Phú Quý 3407 (chat 37). Trang chỉnh cầu Baccarat Classic 2420
