@@ -2680,6 +2680,8 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - **Vá**: `tools/client_subasset_names.py <bản>/web-mobile` đọc `config.json` của từng bundle rồi đổi tên; chạy lần hai không đổi gì. Chạy **sau khi build, trước khi làm bảng băm**.
 - **Chốt chặn**: `tools/client_release.py` từ chối bản của một cổng còn tệp sai tên và nói tên bước phải chạy (`tools/test_client_release.py`, `MisnamedPartTests`). Thử thật: bản `hitclub-2712b` bị từ chối.
 - So hai bảng băm: mỗi cổng 6 tên cũ mất, 6 tên mới có, cùng byte; không tệp nào khác đổi. `build-info.json` thêm ô `afterBuild` ghi bước này.
+- **Chơi thử trên chính hai bản này** (chat 48, 28/12, `e2e/genb-thongo-flow.mjs`): Thỏ Ngố đi đủ 11 bước ở cả hai cổng, từ sảnh vào bàn, đóng băng giữa vòng miễn phí rồi vào lại, nổ hũ, hai
+  lịch sử, về sảnh; 0 FAIL, 0 lỗi ném ra, sổ cân tới từng xu.
 
 | Bản | Mã bản | Tệp | Bảng băm |
 |---|---|---|---|
