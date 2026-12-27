@@ -248,6 +248,23 @@ Mục mới nhất ở trên cùng.
 - **Vào lại giữa vòng được thử ở trạng thái khó hơn**: bài cho đúng **một** lượt miễn phí chạy rồi mới đóng băng, nên khung vào lại
   mang cả hai mặt bàn (`nMx` và `fMx`) — đúng hình dạng mà `parseDataPS` của client đọc không kiểm null. Bài đòi `cRPF` kể đủ năm
   cuộn và `fMx` có mặt ở mọi khung mang `grp` + `gWM`.
+- 🔴 **Bài chơi thử bắt được một lỗi của BẢN CLIENT, không phải của backend**: `g9697L` chết với Cocos `Error 1210` vì
+  `assets/game_chung/import/3b/3bba437b-...@6c48a.json` trả 404. Sáu ảnh con dùng chung được build ghi ra đĩa dưới tên
+  `<uuid>.<md5>@6c48a.json`, trong khi engine chỉ hỏi `<uuid>@6c48a.json` (bundle không có mục trong `versions.import`) hoặc
+  `<uuid>@6c48a.<md5>.json` (có mục) — thêm mục vào config vẫn 404, vì md5 phải nằm SAU `@`. Năm tệp ở bundle `game_chung`
+  (`loading_icon`, `Node_Red`, `default_sprite_splash`, `Node_Yellow`, `Frame_Noti`) và một ở `ktek_common`
+  (`default_btn_normal`): đúng sáu tệp mang hình dạng tên đó trong cả cây build, mọi ảnh con khác nằm trong pack nên không ai vấp.
+  Chỉ `ktek_common` và `ktek_slotv3_9697` trỏ tới chúng ⇒ 631, 628, 627 chạy được còn 632 thì không. Lỗi có từ bản build sớm
+  nhất còn giữ và có trong cả hai bản đang phục vụ, nên mở công tắc là người chơi thật vấp. Lead vá bằng một bước sau build đổi tên
+  đúng sáu tệp (`build-info.json` ghi `afterBuild`), không đổi byte nào: bản `hitclub-2812` và `go88-2812`.
+- **Chơi thử ĐẠT cả hai cổng** trên hai bản đó, mười một bước PASS cùng mọi phép kiểm cuối (không CSP, không lỗi ném ra, không yêu
+  cầu sang gốc khác, không 5xx, mọi REST 200, mọi khung cc30 đọc được, tiền cân tới từng xu và đối soát sạch). Ký hiệu: 14 mã trên
+  19.947 ô ở Hitclub, 13 mã trên 20.591 ô ở Go88, 9/9 ký hiệu có sprite-frame vẽ đúng hình của mình. Bảng băm mà bài tự tính trên
+  các tệp nó phục vụ (`9753f1dd…` / `8e01147b…`) khớp đúng `sha256Table` trong `build-info.json` của bản — bằng chứng
+  chạy đúng bản đó.
+- **Dòng lịch sử cược của họ này KHÔNG có ô mệnh giá**: `BetCellHistory9697.prefab` không nối `BetCellHistoryModule.betDenom` (bản
+  9710 cũng vậy) và mã client chỉ ghi khi có (`T307/BetCellHistoryModule.ts:77`) ⇒ bài đòi `denom === null`; mệnh giá 40 chỉ
+  kiểm trên nhãn của bàn.
 
 ## 2026-12-28 — Thỏ Ngố 9697 (gid 632): luật, dây và chỗ đứng trong nền (chat 48)
 
