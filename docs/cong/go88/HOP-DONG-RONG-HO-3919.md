@@ -1,0 +1,369 @@
+# Hợp đồng — Rồng Hổ (`ktek_rng_3919`, mã chuẩn **2507**)
+
+Bản Ktek "Rồng Hổ" của hai cổng Hitclub và Go88. Game bàn đông người thứ hai của nhóm Ktek sau Sicbo Dragon 2407, nhưng
+🔴 **nói tên ngắn** (`Platform.Protocol/Cc30/Cc30Wire.cs`), **không** dùng khoá dài `KtekTableWire` của 3998/7994 — bằng chứng
+ở §3.1. Phần bàn đông người (ghế, khách, danh sách người, chat) dùng lại `Cc30Table` của phiếu 37.
+
+Bản Live của họ (`Games.RongHo/Live`, gid 320) và bản Dual 507 (host đã gỡ ở gói dọn 2E) **không liên quan** tới bản này:
+19 cửa ở đây khác hẳn 7 cửa của 507 (`Games.RongHo/Gate.cs:8-29`).
+
+Mọi dòng dưới đây đọc từ mã client, dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Hai cổng trùng từng byte ở bundle Ktek
+(`KHAO-SAT-KTEK.md` §1), nên chỉ dẫn một đường dẫn.
+
+| Tắt | Tệp |
+|---|---|
+| `GD` | `scripts/T367/GameDefine3919.js` — bảng cửa, mã trạng thái, mã kết quả |
+| `CFG` | `subgames/ktek_rng_3919/scripts/T365/Config3919.js` — ghế, chip, REST, chat, lá bài |
+| `GST` | `scripts/T366/gameState3919.js` — máy trạng thái riêng của 3919 |
+| `KM` | `scripts/T374/BTKeyMapping3919.js` — tên khung thô |
+| `BGS` | `scripts/T373/BTGameState3919.js` — tầng BT: vào game, ví, chat |
+| `BGT` | `scripts/T373/BTGameStateTable3919.js` — tầng BT: bàn, cược, kết quả |
+| `GW` | `subgames/ktek_rng_3919/scripts/T368/GameWriter3919.js` — bóc từng ô của mọi khung |
+| `DIR` | `subgames/ktek_rng_3919/scripts/T367/GameDirector3919.js` |
+| `SRS` | `subgames/ktek_rng_3919/scripts/T406/ShowResultState3919.js` |
+| `SQZ` | `subgames/ktek_rng_3919/scripts/T406/SqueezeResultState3919.js` |
+| `PH` | `subgames/ktek_rng_3919/scripts/T405/PopupHistory3919.js` |
+| `PA` | `subgames/ktek_rng_3919/scripts/T402/PopupAnalytics3919.js` |
+| `STC` | `subgames/ktek_rng_3919/scripts/T402/StatisticsControl3919.js` |
+| `TH` | `subgames/ktek_rng_3919/scripts/T398/TableHistory3919.js` |
+| `DP` | `subgames/ktek_rng_3919/scripts/T404/DynamicPayout3919.js` |
+
+---
+
+## 1. Game, bundle, cảnh
+
+| | |
+|---|---|
+| Mã chuẩn (cột `game_id`, sổ cái, admin) | **2507** = 2000 + 507 (`docs/cong/README.md` §5) |
+| `serviceId` trên dây | **`"3919"`** (`CFG:22`, `this.gameID = "3919"`) |
+| Bundle | `subgames/ktek_rng_3919`, cảnh `R3919`, ô sảnh `ktrng_3919` |
+| `gameId` của REST lịch sử | `"ktrng_3919"` (`PH:111`, `PA:96`) |
+| Một bàn, không có sảnh bàn | `GD` không có khung `tlc`/`tl`; `BGS:519` vào thẳng bàn qua `extendData.tableId` |
+| Ghế | **5** (`CFG:26`, `MAX_SEAT: 5`) |
+| Tên bản trong mã | `Ktek` — `Games.RongHo/Ktek`, `RongHoKtek*`. Client không có từ riêng cho 3919 (`scripts/T643/MessageCardGameHandler.ts` không liệt `ktrng_3919`) |
+
+---
+
+## 2. Luật chơi — đọc từ ảnh luật trong bundle
+
+Ảnh: `subgames/ktek_rng_3919/Sprites/content_info1.png`, `content_info2.png` (chữ trắng trên nền trong suốt — ghép lên nền tối
+mới đọc được).
+
+1. **Một bộ 52 lá, xào lại ở đầu MỖI ván.** Dealer chia 1 lá cho Rồng và 1 lá cho Hổ.
+2. Điểm: A = 1 … 10 = 10, **J = 11, Q = 12, K = 13**. Lá cao hơn thắng; bằng điểm là Hoà (chất không quyết định ai thắng).
+3. **Tụ chính**: Rồng, Hổ, Hoà. Rồng/Hổ khi ra Hoà thì **hoàn 50% tiền cược** ("Hòa: Hoàn 50% tiền cược").
+4. **Tụ phụ** quyết bằng **lá của chính tụ đó**, không cần tụ đó thắng ("Tụ phụ được tính thắng khi điểm hoặc chất của tụ chính
+   mà người chơi đã cược"; ví dụ của ảnh: cược Tài bên Hổ, bài Hổ là Tài thì thắng):
+   - **Tài** = 8, 9, 10, J, Q, K · **Xỉu** = A, 2, 3, 4, 5, 6 · 🔴 **7 điểm là THUA cả Tài lẫn Xỉu**.
+   - **Đỏ** = ♥ hoặc ♦ · **Đen** = ♣ hoặc ♠ · và bốn cửa từng chất riêng (♥, ♦, ♣, ♠).
+   - Ván Hoà **không** đổi gì cho tụ phụ: ảnh chỉ ghi hoàn 50% dưới Rồng và Hổ.
+5. **Tự động cược**: đặt cược rồi bật công tắc, mỗi ván sau lặp lại đúng mức cược đó tới khi tắt. Đổi mức cược giữa chừng thì áp
+   từ ván kế. **Hoàn toàn ở client** (`GW:476-480` `canAutoRebet`), server không biết — nó chỉ thấy các lệnh cược bình thường.
+6. **Hé bài (squeeze)** cũng **hoàn toàn ở client**: `DIR:434-436` `isSqueezeMode()` đọc một công tắc lưu cục bộ
+   (`DataStore3919.js:25-30`, khoá `CFG:72-75` `squeeze`), chỉ đổi hoạt cảnh lúc mở kết quả. Server chỉ gửi thêm ô `sc`
+   (§5.6) nói **lá bên nào được hé**.
+
+### 2.1 Mười chín cửa (`GD:18-38`, `MAP_GATE_ID`)
+
+| id | khoá client | nghĩa |
+|---|---|---|
+| 1 | `dragon` | Rồng thắng |
+| 2 | `tiger` | Hổ thắng |
+| 3 | `tie` | Hoà |
+| 4 | `dragon_black` | lá Rồng đen (♣ ♠) |
+| 5 | `dragon_red` | lá Rồng đỏ (♥ ♦) |
+| 6 | `tiger_black` | lá Hổ đen |
+| 7 | `tiger_red` | lá Hổ đỏ |
+| 8 | `dragon_hi` | lá Rồng Tài (8..13) |
+| 9 | `dragon_lo` | lá Rồng Xỉu (1..6) |
+| 10 | `tiger_hi` | lá Hổ Tài |
+| 11 | `tiger_lo` | lá Hổ Xỉu |
+| 12 | `dragon_heart` | lá Rồng ♥ |
+| 13 | `tiger_heart` | lá Hổ ♥ |
+| 14 | `dragon_diamond` | lá Rồng ♦ |
+| 15 | `tiger_diamond` | lá Hổ ♦ |
+| 16 | `dragon_club` | lá Rồng ♣ |
+| 17 | `tiger_club` | lá Hổ ♣ |
+| 18 | `dragon_spade` | lá Rồng ♠ |
+| 19 | `tiger_spade` | lá Hổ ♠ |
+
+🔴 Thứ tự này **khác** `Games.RongHo/Gate.cs:8-29` của bản Dual 507 (ở đó 4 `DragonBlack`, 5 `TigerBlack`, 6 `DragonRed`,
+7 `TigerRed`). Không chép bảng cửa của 507.
+
+### 2.2 Bảng trả — ảnh để trống, server đẩy xuống
+
+Ảnh luật in "+ Tỷ lệ trả thưởng" và "+ Cược tối đa" **không kèm số**: client nhận chúng từ `gr` và `mxa` (`DP:21-39`,
+`GW:388-402`, `GW:957-967`). Nên tỉ lệ là **quyết định của dự án**, như Baccarat Kim Tài và Sicbo Dragon.
+
+Tỉ lệ đề xuất (gửi lead cùng gói 1). "1 ăn N" = lấy lại N lần tiền cược, **đã gồm cả tiền cược**; mọi số tính bằng phần vạn
+(`Unit = 10 000`), vì có 0,5 và 1,95:
+
+| Cửa | Xác suất (1 bộ 52 lá) | 1 ăn | Trả về |
+|---|---|---|---|
+| 1 Rồng, 2 Hổ | thắng 24/51 ≈ 47,06 %; hoà 3/51 ≈ 5,88 % → hoàn **0,5** | **2** | 47,06 % × 2 + 5,88 % × 0,5 = **97,06 %** |
+| 3 Hoà | 3/51 ≈ 5,88 % | **12** | **70,59 %** |
+| 4–7 Đen / Đỏ mỗi bên | 1/2 | **1,95** | **97,50 %** |
+| 8–11 Tài / Xỉu mỗi bên | 6/13 ≈ 46,15 % (7 điểm thua) | **2,1** | **96,92 %** |
+| 12–19 Bốn chất mỗi bên | 1/4 | **3,9** | **97,50 %** |
+
+Nhà cái không cắt phế: phần giữ lại của một ván là `Σ cược − Σ trả` (CLAUDE.md §3.2 điều 8).
+
+🔴 Vì sao Đỏ/Đen không thể là 1 ăn 2: cửa này quyết bằng **chất lá của chính tụ đó**, xác suất đúng 1/2 ⇒ 1 ăn 2 là trả 100 %,
+nhà cái không có mép nào.
+
+### 2.3 Trần cược và mức cược
+
+| | |
+|---|---|
+| Chip | `1 000, 5 000, 10 000, 50 000, 100 000, 500 000, 1 000 000, 5 000 000, 10 000 000, 50 000 000` (`CFG:28`, `rob`) |
+| Mức cược nhỏ nhất | **1 000** (chip đầu của `rob`) |
+| Trần một cửa một người | 100 000 000 mỗi cửa (như Bầu Cua và bản 507) — đi trong `mxa` |
+| Chat | từ 20 000 xu (`CFG:357` `MIN_CHAT`), 3 giây một câu, giữ 40 câu, 14 biểu tượng (`CFG:356-361`) |
+| Lịch sử bàn | 12 ván (`GD:40` `MAX_RESULT_HISTORY`) |
+
+---
+
+## 3. Dây: tên khung
+
+### 3.1 🔴 3919 nói tên NGẮN
+
+`KM:5-48` liệt tên dài, nhưng `BGT:131-139` `defineKeyMapping` **đè lại bốn tên** về đúng bộ ngắn của Sunwin:
+
+```
+ERROR_PUSHED -> "ep"   MULTI_STATE_PUSHED -> "mst"
+CLIENT_LEAVE_GAME_RESULT -> "lg"   PLAYER_FINISH_EVENT -> "pfe"
+```
+
+Cộng với các tên vốn đã ngắn trong `KM` (`nlr`, `jgs`, `cbr`, `tsu`, `tbr`, `psu`, `pse`, `glt`, `lu`, `pnu`), toàn bộ bộ tên
+của 3919 **khớp từng chữ** với `Platform.Protocol/Cc30/Cc30Wire.cs:33-69`. Không cần tên mới.
+
+### 3.2 Kênh
+
+| Kênh | Khi nào | Nguồn |
+|---|---|---|
+| `presence-3919` | mở nếu game có hũ (3919 **không có**: ô sảnh `jackPotType: ""`) | `BGS:546-549` |
+| `presence-<tableId>` | kênh bàn | `BGT:156-157` |
+| `presence-<tableId>-vi` | 🔴 **kênh chat**, có hậu tố ngôn ngữ | `BGT:160-162` + `BGS:1886-1892` (`vi` → `vi`, `en`/`th` → `enth`) |
+| `presence-3919-notify` | kênh thông báo của game | `BGT:164-165` |
+
+🔴 Khác Sicbo Tài Phú / Baccarat Kim Tài: `GST:145-148` `isSupportFilterChatByLanguage()` trả **true**, nên `chat-message` và
+`get-chat-history` mang `groupId = "<tableId>-vi"` (`BGS:1903-1912`) và câu chat đi trên kênh `presence-<tableId>-vi`.
+
+### 3.3 🔴 Mọi số tiền trên dây là **xu nguyên**, không phải phần trăm xu
+
+`GST:155-159` gọi `_setForeignCurrency(t, i, n)` với `n` mặc định **1**, trong khi tầng BT mặc định 100 (`BGS:467`). Nên với
+VND: `_tableAmountMultiplier = 1` và `_playerAmountMultiplier = 1` — client **không nhân 100** cho bất kỳ ô nào
+(`GW:135`, `GW:146`, `GW:641`). Đây là khác biệt lớn nhất so với Sicbo 3979 / Baccarat 3971, nơi `ps`, `tbd`, `pbd` đi bằng
+phần trăm xu.
+
+---
+
+## 4. Khung bàn và khung người chơi
+
+Hai hàm đổi tên ô (`GST:120-143`): bàn `v←version, tId←tableId, tbd←tbds, lbd←lbds, cp←cps, gwr←gwrs, tbr←tbrs, pwr←pwrs`;
+người chơi `v←version, tId←tbId, pbd←pbds, gwr←gwrs, ttb←ttbam, tbr←tbrs, pwr←pwrs`. Tên **ngắn** là tên trên dây.
+
+### 4.1 Ô của khung bàn
+
+| Ô | Nghĩa | Nguồn |
+|---|---|---|
+| `tId` | mã bàn | `GW:736` |
+| `v` | số phiên bản, tăng ngặt cho mọi client | `BGT:355-363` |
+| `gn` | 🔴 **chuỗi** `"#1333"` | `GW:112` `getCurrentSession` cắt `split("#")[1]` |
+| `cs` | `"pha:bắt_đầu_ms:kết_thúc_ms"` | `BGS:2380-2387` tách ra `cs`, `st`, `nt` |
+| `svt` | giờ máy chủ, ms | `GW:283` |
+| `cp` | tổng số người ở bàn | `GW:685` |
+| `ps` | ghế: `"id:tên:avatar:xu,…"` | `GW:128-137` |
+| `tbd` | tiền từng cửa của bàn: `"cửa:xu,…"` | `GW:139-156` |
+| `rh` | 12 kết quả gần nhất, **mới nhất trước**, `"1,2,3,…"` (1 Rồng, 2 Hổ, 3 Hoà) | `GW:703-714`, `TH:46-59` |
+| `lhr` | kết quả vừa xong, một mã — chỉ ở khung mở ván mới | `GW:716-731`, `GW:1443-1452` |
+| `rob` | chip: `"1000,5000,…"` | `GW:783` |
+| `gr` | tỉ lệ: `"cửa|tỉ_lệ,…"` — 🔴 **không** có tiền tố `1:` như Baccarat | `GW:388-402`, `DP:21-29` |
+| `mxa` | trần: `"cửa:trần,…"` — 🔴 client lấy **danh sách cửa cược được** từ đây | `GW:956-966`, `BGS:2388-2402` |
+| `md5` | ràng buộc của ván, công bố từ pha 0 | `GW:811-817`, `GW:1051-1058` |
+| `lMd5` | `{key, keyR, keyI}` của ván **trước**, để hiện lại chìa | `GW:828-842` |
+| `gv` | số hiệu bản máy chủ, chỉ để hiện | `GW:688`, `DIR:240-242` |
+| `clt` | client tự điền (`Date.now()`), **server không gửi** | `BGS:2386` |
+| `mxumc` | trần theo ngoại tệ — không gửi (chỉ VND) | `GST:168-170` |
+
+### 4.2 Ô của khung người chơi
+
+| Ô | Nghĩa |
+|---|---|
+| `pi` | hàng của chính mình `"id:tên:avatar:xu"` (`GW:1413`, `GW:128-137`) |
+| `pbd` | tiền từng cửa của mình `"cửa:xu,…"` |
+| `ttb` | tổng cược của mình trong ván |
+| `mn` | số dư ví |
+| `idx` | `"curIdx:lastIdx"` — số thứ tự lệnh cược đã trả lời (`BGT:800`, `BGT:652-676`) |
+| `tId` | mã bàn |
+
+---
+
+## 5. Từng khung
+
+### 5.1 `client-join-game-request` → `nlr`
+
+Lên: `{serviceId, token, env, lang}` (`BGS:583-590`). Xuống `nlr` **phẳng** (`BGS:503-536`):
+
+```
+{ userInfo|extendData: { tableId, mdu: {dn, mn, av, eui, env} },
+  "<playerId>": <khung người chơi>,   "<tableId>": <khung bàn>,
+  groupId, serviceId, gc, cId }
+```
+
+`BGS:510-513` đọc hàng người chơi ở `data[userId]` hoặc `data["player"]`, hàng bàn ở `data[extendData.tableId]`.
+
+### 5.2 `glt` → `mst`
+
+`{ "<playerId>": hàng, "<tableId>": bàn, cId, commandId }` — `BGT:556-620`.
+
+### 5.3 `tsu` — bàn đổi pha
+
+Khung bàn §4.1. Mở ván mới (pha 0) phải mang `md5`, `rh`, `gr`, `mxa` và `lhr` của ván vừa xong
+(`GW:985-1063`). `BGT:353-368`: `v` phải lớn hơn `v` client đang giữ, nếu không client vào chế độ hoảng.
+
+### 5.4 `tbr` — bàn nhận cược
+
+`{tId, v, gn, tbd, lbd, psm}` (`GW:1189-1238`). `lbd` là **mảng** các object `{ "<playerId|a>": "cửa:xu,…" }`; `psm` là
+`"id:xu,…"` số dư các ghế. 🔴 `BGT:373-392`: `v` không được nhảy quá 1 so với `tbr` trước của **chính client đó**.
+
+### 5.5 `cbr` — lệnh cược đã vào
+
+Hàng người chơi + `cId` = `"a;b;…"` các commandId đã nhận (`BGT:400-424`).
+
+### 5.6 `pse` / `pfe` — kết quả
+
+| Ô | Dạng | Nguồn |
+|---|---|---|
+| `rg` | `"láRồng:điểmRồng,láHổ:điểmHổ,loạiKếtQuả"` | `GW:412-430` |
+| `gwr` | các cửa thắng, `"1,5,8"` | `GW:177-180`; cửa thua = mọi cửa còn lại (`GW:182-192`) |
+| `tbr` | `"cửa:tiền,…"` tiền dealer trả vào từng ô cược của bàn | `GW:158-175`, `SRS:110-112` |
+| `prd` | `"id:cửa|tiền;cửa|tiền,…"` chip bay về từng người | `GW:432-456` |
+| `pwr` | `"id:tiền:loại,…"` — loại 2 là hoàn | `GW:226-247` |
+| `wam` | tiền thắng của chính mình | `GW:208-224` |
+| `tam` | tiền **hoàn** của chính mình (hoà) | `GW:208-224` |
+| `pbr` | `"cửa:tiền:loại,…"` của chính mình | `GW:194-207` |
+| `sc` | bên nào được hé bài: `1` Rồng, `2` Hổ | `GW:1534`, `SQZ:81, 118-126` |
+| `key`, `keyR`, `keyI` | chìa mở MD5 | `GW:1605-1612` |
+
+🔴 Số lá bài là **chất × 13 + điểm − 1**, chất theo thứ tự **0 Cơ, 1 Rô, 2 Chuồn, 3 Bích** (`CFG:127-180`, `MAP_SKIN_CARD`:
+`0 → Co_A`, `13 → Ro_A`, `26 → Ch_A`, `39 → Bi_A`). Không phải thứ tự của `Games.RongHo/Card.cs` (Bích 0 … Cơ 3).
+
+`loạiKếtQuả` (`GD:13-17`): **1** Rồng, **2** Hổ, **3** Hoà.
+
+### 5.7 `psu` — danh sách người
+
+`{v, ps, cp}` (`BGT:319-323`), và `le: {lps, jps, cps}` cho người rời / mới vào (`GW:1316-1363`).
+
+### 5.8 Chat
+
+`chat-message` lên: `{serviceId: "chat-service", token, chatServiceId: "3919", groupId: "<tableId>-vi", content}`
+(`BGS:1903-1918`). Xuống: `{senderName, content: "<id>:::<text>", groupId, av}` (`GW:1240-1265`).
+`get-chat-history` → `chat-history` `{listMessageChat: [...]}` (`GW:1267-1286`), tối đa 40 câu.
+
+### 5.9 Cược lên
+
+`client-betting-request` `{serviceId, token, gn, idx, bettingDetails, remains?}` (`BGT:805-836`). 🔴 `GST` để
+`isSupportTraceXnFactor()` = false nên **không** có ô `type` (`BGT:116-119`). `gn` là chuỗi `"#…"` như khung bàn.
+
+---
+
+## 6. Lịch phiên
+
+`GD:5-11` `STATES`: `START 0`, `BETTING 1`, `END_BETTING 2`, `SHOW_RESULT 3` (và `SQUEEZE_SHOW_RESULT 100` chỉ ở client).
+`GST:96-117` nối vòng `0 → 1 → 2 → 3 → 0`, nên **pha 3 là pha cuối**: không có pha 4 như Baccarat.
+
+Thời lượng lấy từ `CFG:93-121`: chia bài 1,5 s, lật bài 2 s, hiện điểm, rồi `TIME_FINISH.CLEAR_TABLE` 3 s; vào lại giữa chừng
+thì `TIME_RESUME.FULL_TIME` 16 s / `FINISH` 8 s. Lịch của ván (chốt theo đó, ghi trong `RongHoKtekSchedule`):
+
+| Pha | `cs` | Dài | Việc |
+|---|---|---|---|
+| Bắt đầu | 0 | 3,5 s | mở ván, công bố `md5`, `lhr` của ván trước (`CFG:90-92` `START_TIME.FULL` 3,5) |
+| Cược | 1 | 17 s | nhận cược |
+| Khoá | 2 | 1 s | chốt sổ, hạ levers của admin |
+| Kết quả | 3 | 16 s | `rg`, chìa, trả tiền; đủ cho cả đường hé bài (`CFG:100` `FLIP_CARD_SQUEEZE` 7 s + `DELAY_SQUEEZE_CARD` 10 s) |
+
+Tổng **37,5 s** một ván.
+
+---
+
+## 7. MD5 — minh bạch
+
+Ảnh `content_info2.png`: "Mã MD5 sẽ xuất hiện chứa kết quả đã được mã hoá… Sau khi công bố kết quả, mã KEY sẽ xuất hiện. Người
+chơi có thể copy mã KEY và truy cập vào link https://www.md5hashgenerator.com/ để so sánh với đoạn mã MD5".
+
+⇒ `md5 = MD5(chuỗi client cho copy)`, không có dấu phân cách nào thêm. Client tự ghép chuỗi đó từ ba ô server gửi —
+`key`, `keyR`, `keyI` (`GW:1606-1612` `_parseKeyMd5Data`) — theo đúng một phép:
+
+```
+MD53919.js:188   _splitStringByIndex(key, keyI)
+MD53919.js:252   [t.slice(0, e), t.slice(e)]
+MD53919.js:191   contentValue = first + keyR + second
+```
+
+🔴 **Cắt ĐÚNG tại `keyI`**, tức `key[0..keyI] + keyR + key[keyI..]`: kết quả chèn **trước** ký tự thứ `keyI`. Trên cùng một
+socket cc30 đang có **ba** phép khác nhau — Baccarat Kim Tài cắt tại `keyI + 1` (`BTMD5v2.ts:238-258`
+`_splitStringByIndex(key, keyI + 1)`), Sicbo băm `keyR + "|" + key` (`V554`, `V1007`), 3919 cắt tại `keyI`. Chép nhầm một
+trong hai cái kia thì **mọi** mã người chơi tự băm đều lệch, mà server vẫn chạy bình thường.
+
+`key` dài 37 ký tự lấy trong bảng 85 ký tự của khoá cc30 thật (`RongHoKtekCommitment.KeyAlphabet`, giống Sicbo và Baccarat).
+`keyI` nằm trong `[0, 37)`.
+
+`keyR` không có ván thật để đo, nên là **chốt của dự án**: hai số lá của §5.6, lá Rồng rồi lá Hổ, nối bằng dấu nối —
+`"<láRồng>-<láHổ>"`, 3–5 ký tự (`"0-40"`, `"12-47"`). Nguồn duy nhất: `RongHoKtekCommitment.KeyROf`; lưu ở cột `key_r`.
+
+**Không ràng buộc** (non-binding): bốc lúc MỞ ván, và một ván bị auto-thua hay admin set kết quả thì giữ nguyên `key`/`keyI`
+mà đổi lá ⇒ mã MD5 cũ không còn khớp. Đây là lựa chọn đã được chấp nhận cho các bàn không ràng buộc
+(`docs/THIET-KE-ADMIN-CAN-THIEP.md` §2.1), **khác** Sicbo Dragon (ràng buộc, chủ chốt 2026-12-10). Chỗ cần lead xác nhận:
+§10.
+
+---
+
+## 8. REST
+
+Đường của bundle (`CFG:65-70`), cửa cc30 (`Platform.GameHost/Games/Cc30/Cc30Rest.cs`) rewrite `/cc30<uri>`:
+
+| Đường | Dùng ở | Token |
+|---|---|---|
+| `history/getUserHistory` | `PH:105-120` (gameId `ktrng_3919`, size 1, curPage) | có |
+| `history/getStatisticHistoryFull` | `PA:93-105` (gameId, tableId, sizes, latestSize) | 🔴 **không** (`T256/serviceRest.js` hàm `get`) |
+| `history/getLastResult` | khung cc30 dùng chung | không |
+| `action/3919/getTopWinnersInfo` | `PopupTopWinner3919.js` | có |
+| `action/3919/getTablePlayers` | `PopupListUser3919.js` | có |
+| `history/update-settings` | popup giữ lịch sử — cửa cc30 đã trả lời chung | có |
+
+`getStatisticHistoryFull` trả `data: {latestList: [{rs, …}], statistics: {totalItems, dts: [{type, cWin, per}]}, cIdx}`
+(`PA:68-110`, `STC:28-44`): `latestList` **cũ nhất trước** (`PA:114` tự `reverse()` trước khi vẽ), `rs` là 1/2/3, `type` của
+`dts` cũng 1/2/3 (`CFG:296-304` `ANALYTICS.GATE_BY_INDEX_SPRITE`).
+
+Đường mới phải thêm vào `@genbKtekRest` của `deploy/portal/Caddyfile`: `/action/3919/*` và `/history/getStatisticHistoryFull`.
+
+---
+
+## 9. Mã lỗi
+
+`CFG:78-81`: `0027` → "bị mời khỏi bàn", `0028` → "không còn ở bàn". Các mã của khung cc30 (`Cc30Wire:73-81`) giữ nguyên.
+
+---
+
+## 10. Những chỗ còn để ngỏ
+
+1. **Tỉ lệ trả** (§2.2): ảnh để trống, số ở trên là đề xuất của làn — chờ lead chốt.
+2. **`sc`** (§5.6): ảnh và client không nói chọn bên nào. Làn chọn **bên người chơi đặt nhiều tiền hơn** (Rồng + các cửa phụ
+   bên Rồng so với Hổ), hoà thì Rồng.
+3. **`er`** ở khung vào bàn (`GW:789`): không component nào đọc tới — không gửi.
+4. **MD5 ràng buộc hay không** (§7): làn chọn **không ràng buộc** (auto-thua / admin set kết quả làm lệch mã), như các bàn
+   khác trừ Sicbo. Nếu chủ muốn ràng buộc như Sicbo Dragon thì phải bỏ auto-thua và set kết quả ở game này — chờ lead.
+
+---
+
+## 11. Ghi nhớ khi dựng host (lead nhắn 2026-12-27 23:15, rút từ Sicbo Dragon)
+
+1. 🔴 **Vào game là NGỒI BÀN, không có sảnh bàn.** Bundle này cũng `isLobbyMode() = false`: trả danh sách bàn thì người chơi
+   chỉ thấy nền trống. Câu trả lời của `client-join-game-request` (`nlr`) và của `glt` trên socket mới phải mang **luôn** khung
+   bàn và khung người chơi; rời thì trả kết quả RỜI GAME (`lg`). Mẫu: `SicboDragonSession.SitAsync`,
+   `KtekTableFrames.JoinGameResult` / `LeaveGameResult`.
+2. 🔴 **Bài chơi thử phải khẳng định người chơi THẤY trên màn hình** — đi từng node cha, `opacity` và `scale` khác 0 — và bấm
+   đúng nút trong menu bàn. Mẫu: `isOnScreen`, `fromMenu` trong `e2e/genb-sicbodragon-flow.mjs`.
+3. **Ảnh đại diện là tên khung atlas** `Avatar0`…`Avatar59`: lấy `Cc30Session.Avatar` / `Cc30Table.AvatarOf`, đừng tự dựng
+   `avatar_NN`.
