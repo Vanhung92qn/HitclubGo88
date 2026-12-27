@@ -500,6 +500,9 @@ async function attach(context, page) {
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
+// The commands the page sent, each counted once: an answer slower than about two seconds makes the client send the same command again
+// under the same cId, and the server answers it from the step it already wrote.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.cId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = (page) => ev(page, () => window.__slot.witcher());
 
@@ -646,8 +649,8 @@ async function main() {
       return row?.status === 2 ? row : null;
     }, 240_000, 1_000);
     // The books can hold the last free spin before its frame reaches the recorder: wait for the count rather than read it once.
-    const freeRequests = await until(() => { const n = cc30('out', FREE_REQUEST, freeFrom).length; return n >= FREE_SPINS ? n : null; }, 30_000)
-      ?? cc30('out', FREE_REQUEST, freeFrom).length;
+    const freeRequests = await until(() => { const n = commandsSent(FREE_REQUEST, freeFrom); return n >= FREE_SPINS ? n : null; }, 30_000)
+      ?? commandsSent(FREE_REQUEST, freeFrom);
     const result = await until(async () => { const s = await slot(page); return s?.freeResult ? s.freeResult : null; }, 60_000);
     const freeWallet = await until(async () => { const s = await slot(page); return s.wallet === walletLabel(gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `witcher-${cfg.portal}-freegame.png`) });

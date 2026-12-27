@@ -500,6 +500,9 @@ async function attach(context, page) {
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
+// The commands the page sent, each counted once: an answer slower than about two seconds makes the client send the same command again
+// under the same cId, and the server answers it from the step it already wrote.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.cId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = (page) => ev(page, () => window.__slot.ngulong());
 
@@ -684,7 +687,7 @@ async function main() {
     const sessionId = opened.step?.id ?? null;
     const owed = opened.step?.extend?.fsor ?? null;
     const free = sessionId ? await playFreeGame(page, sessionId, DRAGON) : { finished: null, picks: [] };
-    const freeRequests = cc30('out', FREE_REQUEST, freeFrom).length;
+    const freeRequests = commandsSent(FREE_REQUEST, freeFrom);
     const result = await until(async () => { const s = await slot(page); return s?.freeResult ? s.freeResult : null; }, 60_000);
     const freeWallet = await until(async () => { const s = await slot(page); return walletIs(s.wallet, gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `ngulong-${cfg.portal}-freegame.png`) });

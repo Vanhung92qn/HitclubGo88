@@ -38,7 +38,7 @@ cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 // goes home through its table's menu, and its own flow (genb-sicbodragon-flow.mjs) leaves by it and comes back in.
 const GAMES = [
   { game: 620, tile: 'kts_9985' }, { game: 621, tile: 'kts_9831' }, { game: 624, tile: 'kts_9998' }, { game: 625, tile: 'kts_9999' },
-  { game: 627, tile: 'kts_9987' }, { game: 631, tile: 'kts_9710' }, { game: 2422, tile: 'ktc_7994' },
+  { game: 627, tile: 'kts_9987' }, { game: 628, tile: 'kts_9991' }, { game: 631, tile: 'kts_9710' }, { game: 2422, tile: 'ktc_7994' },
 ];
 const asked = (env.E2E_REENTER ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
 const games = asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
@@ -136,7 +136,8 @@ function installHelpers() {
     },
     // The game's own way home, by the names its scenes give it: the shared BackToLobby prefab, or a back or home button of the table's bar.
     back() {
-      const named = (words) => this.buttons().find((b) => words.test(this.pathOf(b.node)));
+      // The loading screen has a way home of its own (Canvas/LoadingScreen/BtnHome): while it stands, the game is not on the screen yet.
+      const named = (words) => this.buttons().find((b) => { const at = this.pathOf(b.node); return !/LoadingScreen/i.test(at) && words.test(at); });
       return named(/BackToLobby/i) || named(/(btn|button)_?(back|home|exit|leave)|(back|home|exit|leave)_?(btn|button|lobby)/i) || null;
     },
     backShown() { const b = this.state().lobby ? null : this.back(); return b ? this.pathOf(b.node) : null; },

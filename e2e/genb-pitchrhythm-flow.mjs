@@ -614,6 +614,9 @@ const said = (from = 0, many = 60) => rec.console
   .filter((m, i) => i >= from && !m.text.startsWith('[SoundPlayerImpl]'))
   .slice(-many).map((m) => `${m.atMs} ${m.type} ${m.text}`);
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
+// The commands the page sent, each counted once: an answer slower than about two seconds makes the client send the same command again
+// under the same cId, and the server answers it from the step it already wrote.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.cId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = async (page) => {
   const screen = await ev(page, () => window.__slot.pitch());
@@ -712,7 +715,7 @@ async function playFreeRound(page, countFrom, tapFrom, sessionPublicId, timeoutM
   const finished = await until(async () => {
     const row = sessionOf(sessionPublicId);
     if (row?.status === 2) return row;
-    const sent = cc30('out', FREE_REQUEST, tapFrom).length;
+    const sent = commandsSent(FREE_REQUEST, tapFrom);
     // It plays itself while the spins keep going out; the tap is for a round that stands waiting for the player.
     if (sent !== asked) { asked = sent; quiet = 0; return null; }
     quiet += 1;
@@ -730,7 +733,7 @@ async function playFreeRound(page, countFrom, tapFrom, sessionPublicId, timeoutM
   let counted = -1;
   let quietReads = 0;
   await until(() => {
-    const now = cc30('out', FREE_REQUEST, countFrom).length;
+    const now = commandsSent(FREE_REQUEST, countFrom);
     quietReads = now === counted ? quietReads + 1 : 0;
     counted = now;
     return quietReads >= 3 ? now : null;
