@@ -6,6 +6,8 @@
 //   1. 612's switch opened on this run's database; logged in through the login popup (the captcha's answer read from the test database)
 //   2. the lobby's tile vgmn_203 opens the scene: the round on screen is the round in the database — its number, the hash it published,
 //      the six quotes on its cells and the cards turned over so far
+//   2b. the table is not empty: the people on it, the guests' money on the cells and their chat, each read off the client's own
+//      components (contract §8.4) — the lead's word of 2026-12-27, a portal whose master is off showing an empty felt
 //   3. a bet on the turn running: one row at the quote the cell showed, the round's escrow holds it, and the purse on screen falls to
 //      what the ledger says
 //   4. the result: the fourth card of each side turned over, the eight cards and the two scores on screen are the round's own, the side
@@ -111,6 +113,9 @@ function installHelpers() {
         eid: button.eid,
         odd: button.winRate,
         bet: button.currentBet,
+        // Everybody's money on the cell, and the line the player reads under it (GameLiveEntryButton:95-99).
+        total: button.totalBet,
+        totalText: button.totalBetLabel ? button.totalBetLabel.string : null,
         card: button.card && button.card.node.active ? button.card.serverCode : null,
         score: button.lbScore ? button.lbScore.string : null,
       } : null;
@@ -130,6 +135,11 @@ function installHelpers() {
         red: turns.map((t) => this.cell(c.entryController.getRedEntryByTurn(t))),
         history: c.statisticDataProcessor.getHistory().map((row) => ({ side: row.side, blue: row.blueCards, red: row.redCardS })),
         gold: this.gold(),
+        // The chat as it stands on screen: the items the controller keeps, those it shows (TempChatController.chatArray, ItemChat).
+        me: (this.manager('GamePlayManager') || {}).displayName,
+        chat: (c.chatController && c.chatController.chatArray ? c.chatController.chatArray : [])
+          .filter((item) => item && item.isValid && item.node.active && item.content && item.content.string)
+          .map((item) => ({ name: item.username ? item.username.string : '', text: item.content.string })),
       };
     },
     // The chip the client bets with, pressed as a player presses it (BetChipSelectorV2.onClickChoseChip).
@@ -164,7 +174,11 @@ function installHelpers() {
 
 class StepFailed extends Error {}
 // The release served until package X reads a lobby jackpot frame's Than Tai row unguarded (patched in the client's source, T588/JackpotsNode.ts:88).
-const KNOWN = /onUpdateJackPotMini/;
+// Đ Long Tu's own chat controller ends loadChat on a name its six parameters do not hold - longtu/scripts/T596/TempChatController.ts:233
+// `if (rawData)`, the same line on both portals, a name lost when the bundle was decompiled. Every line of chat as it arrives (15008, its
+// own writer's too) throws there AFTER the line is on the list, so the lines show but the box never scrolls to the newest. Not this lane's
+// to patch (00-CHUNG: the client is chat 04's): told to the lead on 2026-12-27, waiting for a client package.
+const KNOWN = /onUpdateJackPotMini|rawData is not defined/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], frames: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -240,7 +254,7 @@ async function main(browser) {
     try {
       const frame = JSON.parse(f.payload);
       const body = Array.isArray(frame) ? frame.find((part, i) => i > 0 && part && typeof part === 'object' && !Array.isArray(part)) : null;
-      if (body && [1, 15000, 15002, 15005, 15006, 15022, 15024].includes(body.cmd)) {
+      if (body && [1, 15000, 15002, 15005, 15006, 15007, 15008, 15022, 15024].includes(body.cmd)) {
         rec.frames.push({ atMs: Date.now() - rec.startedAt, cmd: body.cmd, sid: body.sid, mgs: body.mgs, wS: body.rs ? body.rs.wS : undefined });
       }
     } catch { /* not JSON: no frame of this table */ }
@@ -292,6 +306,25 @@ async function main(browser) {
     opened && seen && row && row.status === 1 && seen.sha === row.md5 && quoted && dealt,
     { sid: seen?.sid, turn: seen?.turn, sha: seen?.sha?.slice(0, 16), md5: row?.md5?.slice(0, 16), quoted, dealt, blue: seen?.blue, red: seen?.red });
 
+  // 2b. The guests: the table's own people (V942, contract §8.4). They are shown, never paid — so what they put on the cells is the
+  // client's totalBet and nothing in the ledger; this reads what a player reads, before any bet of this player's is on the felt.
+  const crowded = await until(async () => {
+    const t = await ev(() => window.__lt.table()).catch(() => null);
+    if (!t) return null;
+    const people = Number(t.users);
+    const money = [...t.blue, ...t.red].filter((c) => c && c.total > 0 && c.totalText);
+    const said = t.chat.filter((line) => line.name && line.text && line.name !== t.me);
+    return people > 0 && money.length > 0 && said.length > 0 ? { people, money, said, mine: t.blue.concat(t.red).some((c) => c && c.bet > 0) } : null;
+  }, 150_000, 1_000);
+  await shot('guests');
+  const guestsOnScreen = await ev(() => window.__lt.table()).catch(() => null);
+  step('the table is not empty: its people counted on screen, the guests\' money on the cells, and their chat in their own names',
+    crowded && crowded.people > 0 && crowded.money.length > 0 && crowded.said.length > 0 && crowded.mine === false,
+    {
+      people: crowded?.people, cells: crowded?.money.map((c) => ({ eid: c.eid, total: c.total, text: c.totalText })),
+      chat: crowded?.said.slice(-6), me: guestsOnScreen?.me, lines: guestsOnScreen?.chat.length,
+    });
+
   // 3. One bet on the turn running, on a cell that takes them.
   const chip = await ev((index) => window.__lt.chip(index), CHIP);
   const before = purse(who);
@@ -305,14 +338,19 @@ async function main(browser) {
     const already = bets(round(t.sid).id, who);
     if (already.length > 0) {
       const held = already[0];
-      return { sid: t.sid, turn: held.turn, side: held.side, cell: held.side === BLUE ? t.blue[held.turn] : t.red[held.turn], tapped: 'already', taken: already };
+      return {
+        sid: t.sid, turn: held.turn, side: held.side, cell: held.side === BLUE ? t.blue[held.turn] : t.red[held.turn],
+        tapped: 'already', taken: already, escrow: escrowOf(round(t.sid).id),
+      };
     }
     const tapped = await ev(([s, turn]) => window.__lt.tap(s, turn), [side, t.turn]);
     const taken = await until(() => {
       const mine = bets(round(t.sid).id, who);
       return mine.length > 0 ? mine : null;
     }, 8_000, 250);
-    return taken ? { sid: t.sid, turn: t.turn, side, cell, tapped, taken } : null;
+    // 🔴 The escrow READ HERE, with the row just taken: the round it belongs to may be settled by the time the step below
+    // judges it (a bet on the last turn is paid seconds later), and a paid round's escrow is empty - as step 5 demands of it.
+    return taken ? { sid: t.sid, turn: t.turn, side, cell, tapped, taken, escrow: escrowOf(round(t.sid).id) } : null;
   }, 120_000, 500);
   await shot('bet');
   const betRow = placed && round(placed.sid);
@@ -325,8 +363,8 @@ async function main(browser) {
   step('a bet on the cell the turn opened: one row at the quote on screen, the escrow holds it, the purse on screen is the ledger\'s',
     placed && placed.taken.length === 1 && mine.turn === placed.turn && mine.side === placed.side && mine.amount === STAKE
     && Math.round(placed.cell.odd * 100) === mine.odds && chip === STAKE
-    && escrowOf(betRow.id) === STAKE && paid === before - STAKE,
-    { chip, bet: mine, cell: placed?.cell, escrow: betRow && escrowOf(betRow.id), purse: purse(who), was: before });
+    && placed.escrow === STAKE && paid === before - STAKE,
+    { chip, bet: mine, cell: placed?.cell, escrow: placed?.escrow, purse: purse(who), was: before });
 
   // 4. The result: the last card of each side, the scores, the side that won — and the string behind the hash.
   const ended = await until(async () => {

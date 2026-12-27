@@ -251,7 +251,9 @@ const HACHONG = phases.includes('hachong-wire');
 // Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
 const RUSSIANROULETTE = phases.includes('russianroulette-wire') || phases.includes('russianroulette-flow');
 const HACHONG_FLOW = phases.includes('hachong-flow');
-// Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
+// Long Tu 612 likewise (V940 brings its switch in closed): it has no jackpot, so the wire phase turns nothing on. The flow phase does
+// show its table's guests (HOP-DONG-LONG-TU.md §8.4) — its master below, and their places from the configuration there.
+const LONGTU_FLOW = phases.includes('longtu-flow');
 // Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
 // closed again, its master on here, and the guests themselves the bot settings' own row (V955) on the run's database — as production has
 // them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
@@ -483,7 +485,7 @@ const common = {
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
-  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || LONGTU_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
   // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
   // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
@@ -491,6 +493,12 @@ const common = {
   ...(DAOVANG_FLOW ? {
     DaoVang__Bots__Enabled: 'true', Crowd__Reserve: '800',
     Crowd__Uses__607__Guests__Size: '40', Crowd__Uses__607__Guests__StayMinutes: '6',
+  } : {}),
+  // Long Tu's guests, the same way and for the same reason (V942's version in the database has its own test on real PostgreSQL): 40 names
+  // of 800 at the peak, 6 minutes each, and their chat on — without the bot settings a master of its own carries it (LongTuBotOptions).
+  ...(LONGTU_FLOW ? {
+    LongTu__Bots__Enabled: 'true', LongTu__Bots__ChatEnabled: 'true', Crowd__Reserve: '800',
+    Crowd__Uses__612__Guests__Size: '40', Crowd__Uses__612__Guests__StayMinutes: '6',
   } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
@@ -607,7 +615,7 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW) {
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || LONGTU_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
   // (V921), about 3 % — enough names here that its felt fills.
