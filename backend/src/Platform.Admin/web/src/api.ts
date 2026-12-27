@@ -4302,7 +4302,7 @@ export async function getCardOperations(): Promise<Result<CardOperations>> {
   return res.ok ? { ok: true, value: (await res.json()) as CardOperations } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Sicbo's board (gid 407; game.sicbo_admin_table, V301, with what SicboResultAdmin adds by the game's rules; docs/HOP-DONG-SICBO-ADMIN.md §4): the newest round — its dice and bonus
+// A Sicbo version's board (its own gid: 407 Tài Phú, 2407 Dragon; game.sicbo_admin_table, V301, with what SicboResultAdmin adds by the game's rules; docs/HOP-DONG-SICBO-ADMIN.md §4): the newest round — its dice and bonus
 // only once its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), whether its close steered it and with which lever, what it was drawn with —, the 52
 // gates with their real money, the round's people, the house's net on each of the 56 results (no bonus), sixty settled rounds, the set result waiting and the newest one.
 export interface SicboBonus {
@@ -4388,6 +4388,10 @@ export interface SicboTable {
   } | null
   combos: Array<{ dice: number[]; total: number; type: number; houseNet: number }>
   bestNet: number
+  // Whether THIS version has the Thiềm Thừ bonus (SicboVariant.HasBonus): Tài Phú does, Dragon 2407 does not — its bundle has no gate
+  // bonus at all, so the page draws no bonus picker, no "Có thưởng" filter and no Thiềm Thừ words for it, and the gate refuses 400 to
+  // an order carrying one. Read from the server, never from a gid written here.
+  hasBonus: boolean
   history: Array<{
     gn: number
     dice: number[]
@@ -4492,13 +4496,13 @@ export interface SicboRoundDetail {
   levers: Array<Omit<SicboOrder, 'gn'>>
 }
 
-export async function getSicboDay(): Promise<Result<SicboDay>> {
-  const res = await fetch('/api/admin/games/407/sicbo-day', { headers: { Accept: 'application/json' } })
+export async function getSicboDay(gameId: number): Promise<Result<SicboDay>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-day`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboDay } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboRound(gn: number): Promise<Result<SicboRoundDetail>> {
-  const res = await fetch(`/api/admin/games/407/sicbo-round/${gn}`, { headers: { Accept: 'application/json' } })
+export async function getSicboRound(gameId: number, gn: number): Promise<Result<SicboRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-round/${gn}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
@@ -4521,29 +4525,29 @@ export interface SicboPeriod {
   players: Array<{ playerId: number; username: string; name: string; effLabel: number; days: number; rounds: number; staked: number; returned: number; lastAt: string | null }>
 }
 
-export async function getSicboTable(): Promise<Result<SicboTable>> {
-  const res = await fetch('/api/admin/games/407/sicbo-table', { headers: { Accept: 'application/json' } })
+export async function getSicboTable(gameId: number): Promise<Result<SicboTable>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboPreview(dice: number[], bonus: SicboBonus | null): Promise<Result<SicboPreview>> {
+export async function getSicboPreview(gameId: number, dice: number[], bonus: SicboBonus | null): Promise<Result<SicboPreview>> {
   const query = new URLSearchParams({ dice: dice.join(',') })
   if (bonus) {
     query.set('gate', String(bonus.gate))
     query.set('multiple', String(bonus.multiple))
   }
-  const res = await fetch(`/api/admin/games/407/sicbo-preview?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-preview?${query.toString()}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPreview } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboBest(): Promise<Result<SicboPreview>> {
-  const res = await fetch('/api/admin/games/407/sicbo-best', { headers: { Accept: 'application/json' } })
+export async function getSicboBest(gameId: number): Promise<Result<SicboPreview>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-best`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPreview } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // The set result for the round taking bets: refused 409 "closed" between two rounds or in its last second, "disabled" while sign-up is open.
-export async function setSicboResult(dice: number[], bonus: SicboBonus | null, note: string | null): Promise<Result<{ gn: number | null }>> {
-  const res = await fetch('/api/admin/games/407/sicbo-result', {
+export async function setSicboResult(gameId: number, dice: number[], bonus: SicboBonus | null, note: string | null): Promise<Result<{ gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ dice, bonus, note }),
@@ -4553,8 +4557,8 @@ export async function setSicboResult(dice: number[], bonus: SicboBonus | null, n
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function clearSicboResult(): Promise<Result<boolean>> {
-  const res = await fetch('/api/admin/games/407/sicbo-result', {
+export async function clearSicboResult(gameId: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-result`, {
     method: 'DELETE',
     headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
   })
@@ -4563,8 +4567,8 @@ export async function clearSicboResult(): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboPeriod(from: string, to: string): Promise<Result<SicboPeriod>> {
-  const res = await fetch(`/api/admin/games/407/sicbo-period?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+export async function getSicboPeriod(gameId: number, from: string, to: string): Promise<Result<SicboPeriod>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-period?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPeriod } : { ok: false, error: await errorCode(res), status: res.status }
 }
 

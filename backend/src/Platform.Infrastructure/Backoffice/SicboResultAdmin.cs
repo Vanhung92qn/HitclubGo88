@@ -40,7 +40,8 @@ public sealed record SicboBonusView(int Gate, int Multiple);
 public sealed record SicboPreview(int[] Dice, int Total, int Type, int[] Winning, SicboBonusView? Bonus, long Staked, long Returned, long HouseNet);
 
 /// <summary>
-/// The admin panel's set result (chỉnh cầu, P8) for Sicbo (gid 407; docs/THIET-KE-SICBO-ADMIN.md §3.5–3.6), connected as
+/// The admin panel's set result (chỉnh cầu, P8) for ONE version of Sicbo (<paramref name="gameId"/>: 407 Tài Phú,
+/// 2407 Dragon; docs/THIET-KE-SICBO-ADMIN.md §3.5–3.6), connected as
 /// backoffice_app. A set is for the round taking bets (the owner's Q1 of 2026-11-06, as Rồng Hổ's V104):
 /// game.admin_set_sicbo_result (V300) writes it for that round — refused between two rounds and in its last second — replacing
 /// any pending one, and only that round's CLOSE applies it (SicboRoundStore close, before auto-lose). Its dice and bonus are
@@ -48,10 +49,24 @@ public sealed record SicboPreview(int[] Dice, int Total, int Type, int[] Winning
 /// while public sign-up is open (the lab gate). Clearing cancels a pending one. Every set, refusal and clear writes an
 /// audit.event row in the same transaction.
 /// </summary>
-public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar)
+/// <param name="gameId">The version this page is of: every read and every write it makes names it, and never another's rounds.</param>
+public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar, short gameId = SicboVariants.TaiPhuGameId)
 {
-    /// <summary>The client's gid: the one Sicbo.</summary>
-    public const short GameId = 407;
+    /// <summary>The version this one serves (<see cref="SicboVariants"/>).</summary>
+    public SicboVariant Variant { get; } = SicboVariants.Find(gameId)
+        ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
+
+    /// <summary>The version this one serves, by its canonical id.</summary>
+    public short GameId => Variant.GameId;
+
+    /// <summary>
+    /// Whether this version has the Thiềm Thừ bonus at all (<see cref="SicboVariant.HasBonus"/>): Tài Phú does, Dragon does not — its
+    /// bundle has no gate bonus of any kind, so no frame of its client could tell one (HOP-DONG-SICBO-DRAGON.md §11). A version
+    /// without it takes no order carrying one: the page is told so here (the board's <c>hasBonus</c>) and the gate refuses one
+    /// (AdminSicboEndpoints.OrderOf) — a bonus written for 2407 would pay a multiple the client never names and stretch the round's
+    /// schedule (RoundSchedule.TimesFrom).
+    /// </summary>
+    public bool HasBonus => Variant.HasBonus;
 
     /// <summary>
     /// The board (docs/HOP-DONG-SICBO-ADMIN.md §4.1): V301's game.sicbo_admin_table, and, worked out here by the game's own rules
@@ -112,6 +127,8 @@ public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration
 
         board["combos"] = combos;
         board["bestNet"] = AutoLose.MostKept(stakes);
+        // The page draws the bonus picker, the "Có thưởng" filter and the Thiềm Thừ words by this, not by a game id of its own.
+        board["hasBonus"] = HasBonus;
         foreach (var settled in board["history"]?.AsArray() ?? [])
         {
             var dice = DiceOf(settled!["dice"]!.AsArray());
@@ -151,7 +168,8 @@ public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.sicbo_admin_period($1, $2, $3)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.sicbo_admin_period($1, $2, $3, $4)::text", connection);
+        command.Parameters.Add(Smallint(GameId));
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Date, Value = days.ToArray() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = days.Select(calendar.StartOf).ToArray() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.TimestampTz, Value = days.Select(day => calendar.StartOf(day.AddDays(1))).ToArray() });
