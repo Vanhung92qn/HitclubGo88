@@ -729,9 +729,47 @@ và bốn đường trên trả `{code:400, message:"Tính năng Authenticator c
 một QR mà không mã nào xác nhận được. Khoá có mặt nhưng sai định dạng (không phải 64 chữ hex) thì cổng **dừng** lúc khởi động: gõ nhầm
 không được phép âm thầm tắt một tính năng bảo mật.
 
-**Chưa làm (gói 1b-2)**: đăng nhập **chưa** hỏi mã, dù `login_action` đã lưu. Khi làm, `ALLOW_LOGIN_OTHER_DEVICE` sẽ xử như "hỏi mọi lần"
-(fail-closed): dây này không lưu dấu vân thiết bị nào (mục 2.7), nên "thiết bị đã thấy" là điều server không biết được; một công tắc bảo
-mật không giữ được lời hứa thì giữ theo lối chặt.
+Đăng nhập hỏi mã: mục 2.11 (gói 1b-2).
+
+### 2.11 Đăng nhập hỏi mã Authenticator — mã 271 (chat 03 đợt 4, gói 1b-2, 27/12)
+
+Client: [H] + [G] `T619/PopupDangNhap.ts` (PDN) — **cùng số dòng cả hai cổng**.
+
+**Client làm gì** (PDN:562-583): bốn mã `271 · 272 · 273 · 274` đều là "còn thiếu một bước", `272` và `274` **không** toast (`message`
+của hai mã đó không bao giờ được thấy); `o.data` đọc có chắn (`void 0 != o.data`), nên trả lời **không cần** `data`; rẽ nhánh theo ô
+`type` **ở cấp trên cùng**: `"TOTP"` (`OTP.E_AUTHENTICATOR`, [H] `T642/GetOTPButton.ts:13`, [G] `T641/…:14`) mở ô nhập 6 số
+(`processLoginWithEAuthenticator`, PDN:721-730), mặc định rơi về Telegram. Gửi lại là **cả lời đăng nhập**: cùng tên, cùng mật khẩu,
+thêm `otp_code` (PDN `requestLogin2`:442-444) và `otp_type` (:471-473), **cùng `token` và `captcha` cũ** (:448-459) — không chỗ nào gọi
+`requestNewCaptcha()` trên đường này.
+
+**Cổng trả lời**: `{status:"FAIL", code:271, message:…, type:"TOTP"}` — `271` vì ba mã kia là của Telegram/đường khác, và vì nó là mã
+duy nhất trong bốn mã **có toast** ⇒ "Vui lòng nhập mã Authenticator OTP." (lần đầu) và "Mã OTP không đúng." (mã sai) đến được mắt người
+chơi. Mã đúng ⇒ trả lời đăng nhập bình thường của mục 2.3.
+
+**Hỏi lúc nào**: ngay sau khi mật khẩu đã đúng, **trước khi** một phiên nào được mở (`PostgresIdentityService.SignInAsync`, cửa
+`LoginOtpGate`). Mật khẩu sai vẫn là mã 1 như cũ: mã 271 không bao giờ nói hộ rằng mật khẩu đúng hay sai cho một tài khoản chưa qua cửa
+mật khẩu. Vì cửa đứng trước `CreateLoginAsync`, một lần đăng nhập còn nợ mã **không** đẩy phiên đang đăng nhập ở máy khác ra
+(`uq_login_one_live`, V005) — người chơi không mất phiên vì một lời đăng nhập dở dang.
+
+🔴 **Captcha**: ảnh đã bị tiêu ở lần gửi đầu (một ảnh = một lần đoán mật khẩu), nhưng client gửi lại **đúng ảnh đó**. Cổng mở một
+*challenge* trong bộ nhớ (`LoginOtpChallenges`, khoá = SHA-256 của token) khi trả 271, và chỉ lời gọi **mang `otp_code` + đúng token +
+đúng tên** mới được đi qua cửa captcha. Challenge **đóng** khi đăng nhập mở được **và cả khi bị từ chối vì bất cứ lý do nào khác** (mật
+khẩu sai, khoá, bảo trì) ⇒ một ảnh vẫn chỉ đáng **một** lần đoán mật khẩu, đúng như trước. Challenge sống đúng bằng tuổi ảnh
+(`CaptchaPolicy.Lifetime`, 4 phút); cổng khởi động lại thì người chơi quay về một ảnh mới — popup tự xử.
+
+🔴 **Trần mã sai**: 6 số với cửa sổ ±1 bước là không gian nhỏ khi mật khẩu đã biết ⇒ đếm **theo người chơi**, 10 mã sai trong 15 phút
+(`LoginOtpChallenges.WrongCodesAllowed`), đếm **trước** khi đọc mã (sai hay đúng đều là một lần bắn). Hết trần ⇒ mã 1 với câu chữ của
+`SignInThrottle`, hình dạng giống hệt trần mật khẩu sai.
+
+🔴 **Mã tiêu đúng một lần** cũng ở đường này (`SpendLoginCodeAsync`): bước khớp được ghi bằng chính câu lệnh cho qua, điều kiện
+`last_step IS NULL OR last_step < $step` ⇒ bắt được mã rồi thì không dùng lại được.
+
+`ALLOW_LOGIN_OTHER_DEVICE` xử như **"hỏi mọi lần"** (fail-closed): dây này không lưu dấu vân thiết bị nào (mục 2.7), nên "thiết bị đã
+thấy" là điều server không biết được; một công tắc bảo mật không giữ được lời hứa thì giữ theo lối chặt. `DISABLE_LOGIN_OTP` (và tài
+khoản chưa kích hoạt) đi thẳng như cũ — hai công tắc rút vẫn do mã canh.
+
+**Thiếu `IDENTITY_TOTP_KEY`**: `ReadAsync` đọc được công tắc mà không cần khoá, nhưng không ai kích hoạt được khi khoá vắng (mục 2.10)
+⇒ không tài khoản nào ở trạng thái "hỏi mã mà không xác nhận được mã".
 
 ## 3. Socket card
 
