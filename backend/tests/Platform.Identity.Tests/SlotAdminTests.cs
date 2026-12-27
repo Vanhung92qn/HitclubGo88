@@ -3,7 +3,6 @@ using System.Net;
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.MiniPoker;
-using Games.Slots.Witcher;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Core.Ledger;
@@ -30,11 +29,11 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
     /// <summary>
     /// The games with a pool, as the watch lists them: Mini Poker, Sunwin's six big and mini slots V732 took the switches of (their
-    /// pools stay until step 4), Mèo Tài Lộc, Tây Du Ký, The Witcher, Kim Cương AnyTwo and Thần Tài WildPops.
+    /// pools stay until step 4), Mèo Tài Lộc, Tây Du Ký, Kim Cương AnyTwo and Thần Tài WildPops.
     /// </summary>
     private static readonly short[] WithPools =
     [
-        MiniPokerMachine.Gid, 202, 204, 205, 217, 218, 219, SlotMachines.MeoTaiLocGid, SlotMachines.TayDuKyGid, WitcherGame.Gid,
+        MiniPokerMachine.Gid, 202, 204, 205, 217, 218, 219, SlotMachines.MeoTaiLocGid, SlotMachines.TayDuKyGid,
         SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid,
     ];
 
