@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Lobby;
 using Platform.Protocol.BanCa;
 
 namespace Platform.GameHost.Games.Cc30;
@@ -66,6 +69,16 @@ internal static partial class Cc30Rest
     public const string UserHistoryPath = Prefix + "history/getUserHistory";
 
     /// <summary>
+    /// The window the player keeps its own bet history for, and "delete it all": the generation-B Ktek bundles ask for it on
+    /// THIS path (Sicbo Dragon's HistorySetting3998.js:110-132), while the lobby client asks the api for the same setting on
+    /// <c>/api/history/settings</c> — the two carry different credentials (this one the cc30 access token, that one X-TOKEN), so
+    /// the cc30 door serves its own, writing the one row both read (<see cref="HistoryWindowStore"/>, V843: no row is deleted
+    /// anywhere, the player's pages start after the moment it pressed delete). Of the whole cc30 framework, not of one game: the
+    /// setting is the player's, and every bundle that has the popup asks here.
+    /// </summary>
+    public const string HistorySettingsPath = Prefix + "history/update-settings";
+
+    /// <summary>
     /// The highest page of a player's history echoed for a <c>gameId</c> no game of the host serves: Sicbo's
     /// (SicboHistoryStore.MaxPlayerRounds), as it answered every other id before the games shared these paths.
     /// </summary>
@@ -73,13 +86,17 @@ internal static partial class Cc30Rest
 
     internal static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = null, WriteIndented = false };
 
-    /// <summary>The identity and ledger the login reads, and the database door every call goes through.</summary>
-    public static IServiceCollection AddCc30Rest(this IServiceCollection services) =>
-        services.AddSingleton(provider => new Cc30RestServices(
+    /// <summary>The identity and ledger the login reads, the history windows, and the database door every call goes through.</summary>
+    public static IServiceCollection AddCc30Rest(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<HistoryWindowStore>();
+        return services.AddSingleton(provider => new Cc30RestServices(
             provider.GetRequiredService<ICc30Dialect>(),
             provider.GetRequiredService<ILedgerAccounts>(),
             provider.GetRequiredService<DatabaseWork>(),
             provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Cc30Rest))));
+    }
 
     public static WebApplication MapCc30Rest(this WebApplication app)
     {
@@ -99,8 +116,71 @@ internal static partial class Cc30Rest
         // nested in a handler as the handler's own (as LobbyEndpoints).
         app.MapGet(LastResultPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
         app.MapGet(UserHistoryPath, (HttpContext http) => UserHistoryAsync(http, rest, byGame));
+        var windows = app.Services.GetRequiredService<HistoryWindowStore>();
+        app.MapPost(HistorySettingsPath, (HttpContext http) => HistorySettingsAsync(http, rest, windows));
         return app;
     }
+
+    /// <summary>
+    /// <c>POST {bet_retention_time, clear_bet_history}</c> (HistorySetting3998.js:110-132 sends both at once): the window the
+    /// player picked, and "delete it all" when it pressed delete or picked "keep nothing". A clear wins over the window beside
+    /// it, exactly as the api's own handler decides it (SimmsJsonRest.HistorySettingSaveAsync), so the two paths never write the
+    /// row two ways. A window outside the client's ten — or none, which the client sends as <c>NaN</c> when its popup has never
+    /// been opened — writes nothing. The client only logs the answer (HistorySetting3998.js:120-124); it is the windows as they
+    /// now stand, so a reader can see what was written.
+    /// </summary>
+    private static Task HistorySettingsAsync(HttpContext http, Cc30RestServices rest, HistoryWindowStore windows) =>
+        AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
+        {
+            var form = await JsonBodyAsync(http.Request, cancellationToken);
+            if (form?["clear_bet_history"] is JsonValue clear && clear.TryGetValue<bool>(out var asked) && asked)
+            {
+                await rest.Database.BoundedAsync(
+                    async ct =>
+                    {
+                        await windows.ClearBetsAsync(session.PlayerId, ct);
+                        return true;
+                    },
+                    cancellationToken);
+            }
+            else if (form?["bet_retention_time"] is JsonValue picked && picked.TryGetValue<int>(out var seconds))
+            {
+                await rest.Database.BoundedAsync(ct => windows.SaveAsync(session.PlayerId, seconds, null, ct), cancellationToken);
+            }
+
+            var window = await rest.Database.BoundedAsync(ct => windows.ReadAsync(session.PlayerId, ct), cancellationToken);
+            return new Reply<HistorySettings>(new HistorySettings(
+                window?.BetRetentionSeconds ?? HistoryWindowStore.UnchosenSeconds,
+                window?.InvRetentionSeconds ?? HistoryWindowStore.UnchosenSeconds));
+        });
+
+    /// <summary>A small JSON body, read whole; null for anything longer than <see cref="JsonBodyLimit"/> or not JSON.</summary>
+    private static async Task<JsonNode?> JsonBodyAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[JsonBodyLimit];
+        var read = 0;
+        while (read < buffer.Length && await request.Body.ReadAsync(buffer.AsMemory(read), cancellationToken) is var count and > 0)
+        {
+            read += count;
+        }
+
+        if (read >= buffer.Length)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonNode.Parse(buffer.AsSpan(0, read));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The most bytes of a posted body read: the client's are a few dozen.</summary>
+    private const int JsonBodyLimit = 256;
 
     /// <summary>The last results of the game the gameId names; none for an id no game of the host serves.</summary>
     private static Task LastResultsAsync(HttpContext http, Cc30RestServices rest, Dictionary<string, ICc30History> byGame) =>
@@ -284,6 +364,11 @@ internal static partial class Cc30Rest
 
 /// <summary>Every answer of the calls is <c>{data: …}</c> (GN:847, SR:65-67 → the popups' <c>t.data</c>).</summary>
 internal sealed record Reply<T>([property: JsonPropertyName("data")] T Data);
+
+/// <summary>The history windows as they stand, in seconds (as the api answers them: <c>SimmsJsonRest.HistorySettingData</c>).</summary>
+internal sealed record HistorySettings(
+    [property: JsonPropertyName("bet_retention_time")] int BetRetentionTime,
+    [property: JsonPropertyName("inv_retention_time")] int InvRetentionTime);
 
 /// <summary>What the cc30 calls are answered from: the portal's door reads their tokens (<see cref="ICc30Dialect"/>).</summary>
 internal sealed record Cc30RestServices(ICc30Dialect Dialect, ILedgerAccounts Ledger, DatabaseWork Database, ILogger Logger);
