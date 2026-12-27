@@ -34,8 +34,9 @@ if (Object.values(cfg).some((v) => !v)) {
 cfg.host = new URL(cfg.base).host;
 cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 
-// The game in the books and the client's id of its lobby tile. Bầu Cua Mini 4012 is no scene: it opens over the lobby. Sicbo Dragon 2407
-// goes home through its table's menu, and its own flow (genb-sicbodragon-flow.mjs) leaves by it and comes back in.
+// The game in the books and the client's id of its lobby tile. Bầu Cua Mini 4012 is no scene: it opens over the lobby. The crowded tables
+// go home through their own menu, not through a back button, so each one's own flow leaves by that menu and comes back in: Sicbo Dragon 2407
+// (genb-sicbodragon-flow.mjs, step 10) and Baccarat 2420 (genb-baccarat-flow.mjs, step 10).
 const GAMES = [
   { game: 620, tile: 'kts_9985' },
   { game: 621, tile: 'kts_9831' },

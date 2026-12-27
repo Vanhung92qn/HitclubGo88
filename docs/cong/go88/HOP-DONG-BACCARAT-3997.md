@@ -437,3 +437,17 @@ danh sách người, chat và đuôi chat qua deploy. Bản này khai: dịch v�
 
 `GW:187-203` `_setupPlayerList`: ghế 1 luôn là chính mình; những người khác nhận ghế 2… theo thứ tự trong `ps`.
 Ai có ghế > `MAX_SEAT` thì client coi là "đứng" và không vẽ (`GW:143-177`, `GW:859-907`).
+
+### 11.1 🔴 Một nút của cảnh mang ký tự điều khiển trong tên
+
+Số người đang xem nằm ở nhãn `txt` của nút `extendPlayers`. Nút cha của nó tên là
+`extendPlayers<BS>Parent` — `<BS>` là U+0008, viết trong `R3997L.fire` dưới dạng `"extendPlayers\bParent"`.
+Ký tự này **không hiện** khi in cây cảnh ra màn hình hay ra tệp, nên đọc cây thấy `extendPlayersParent`
+rồi gõ lại đúng như vậy thì `getChildByName` trả `null`. Trong bài chơi thử, tìm nút theo **tên riêng của nó**
+(`extendPlayers`) rồi ghi lại đường dẫn tìm được, đừng đi theo đường dẫn chép tay.
+
+### 11.2 🔴 `game.baccarat_round.steered` không phải bằng chứng của lệnh đặt kết quả
+
+`BaccaratRoundStore.CloseAsync`: nếu bài chia lúc MỞ ván **đã** đúng lớp mà người vận hành đặt thì bài đó đứng nguyên,
+`steered` vẫn **false**, nhưng dòng lệnh vẫn được đánh dấu đã dùng. Muốn chứng minh lệnh đã ăn thì đọc
+`game.baccarat_result_override`: `status = 2` và `applied_round_id` chính là ván đó.
