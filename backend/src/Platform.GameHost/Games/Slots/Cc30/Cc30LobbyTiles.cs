@@ -1,0 +1,64 @@
+using Games.Slots.AnKheTraVang;
+using Games.Slots.Cc30;
+using Games.Slots.NgoKhong;
+using Games.Slots.PitchRhythm;
+using Games.Slots.SonTinhThuyTinh;
+using Games.Slots.Witcher;
+using Platform.GameHost.Games.Slots.AnKheTraVang;
+using Platform.GameHost.Games.Slots.NgoKhong;
+using Platform.GameHost.Games.Slots.PitchRhythm;
+using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
+using Platform.GameHost.Games.Slots.Witcher;
+using Platform.Infrastructure.Games.Slots.Cc30;
+using Platform.Protocol.Slots;
+
+namespace Platform.GameHost.Games.Slots.Cc30;
+
+/// <summary>
+/// A cc30 slot's tile of the generation-B lobby: the client's id of it, the bet levels whose GRAND the client reads there, and the key
+/// each is read under — the key the game itself writes, so a tile and its game show the same number.
+/// </summary>
+internal sealed record Cc30LobbyTile(short GameId, string TileId, Func<int, bool> Shows, Func<int, string> KeyOf);
+
+/// <summary>
+/// Every cc30 slot's tile, one entry a version, by gid (docs/cong/go88/THEM-SLOT-KTEK.md). A level no reader of the client names is left
+/// out where the version's own note says so: a key nothing reads is a row nothing shows.
+/// </summary>
+internal static class Cc30LobbyTiles
+{
+    public static IReadOnlyList<Cc30LobbyTile> All { get; } =
+    [
+        // The Witcher keeps ONE pool, which every bet level plays for: its four bet tabs read the one key, under 1K, 5K, 10K and 100K
+        // (go88.capturedLobby.json:104-108, hitclub.capturedLobby.json:104-108).
+        new(WitcherGame.Gid, "kts_9985", level => level == WitcherGame.PoolLevel, _ => WitcherFrames.PoolKey),
+
+        // Hắc Thoại Ngộ Không keeps a pool at every bet level: the lobby's four rows read 9831_7_GRAND, _8_, _a_ and _b_, and
+        // jackpotConfig.json names 9, a and b. Every level is told, the client reads the ones its own config names.
+        new(NgoKhongGame.Gid, "kts_9831", _ => true, level => Cc30SlotFrame.PoolKey(NgoKhongFrames.Prefix, level, JackpotTier.Grand)),
+
+        // Ăn Khế Trả Vàng: the jackpot table has a line of it under 1K, 5K and 100K alone — levels 2, 3 and 5, AKTV_JP_4_GRAND, _20_ and
+        // _400_ (configJackpotsNode/mucCuocJackpots, tabs 0, 1 and 3 of both captured lobbies). The tile itself has one label and shows
+        // the LAST key its jackpotConfig entry names (LobbyViewController.ts:1170-1193 takes a[a.length - 1]), the dearest of them: the
+        // lead, 27/12. Its other two levels (250 and 25,000) keep pools the lobby never shows (docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md §7).
+        new(AnKheTraVangGame.Gid, "kts_9998", level => level is 2 or 3 or 5, level => AnKheTraVangFrames.PoolKeyAt(level, JackpotTier.Grand)),
+
+        // Sơn Tinh Thuỷ Tinh names the level's COIN in the key: its three bet tabs read STTT_JACKPOT_500, _2500 and _25000
+        // (go88.capturedLobby.json:114-118, hitclub.capturedLobby.json the same; T588/JackpotConfigManager.ts:106-109). All six are told.
+        new(SonTinhThuyTinhGame.Gid, "kts_9999", _ => true, SonTinhThuyTinhFrames.KeyOf),
+
+        // Nhịp Điệu Sân Cỏ (T589/LobbyConstants.ts:63 SOCCER_BEAST): its four bet tabs read levels 6 to 9 (go88.capturedLobby.json :268,
+        // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) and the jackpot table reads the tenth, 9710_a_GRAND
+        // (jackpotConfig.json :69, T588/JackpotConfigManager.ts:154-157).
+        new(PitchRhythmGame.Gid, "kts_9710", level => level is >= 6 and <= 10, level => Cc30SlotFrame.PoolKey(PitchRhythmFrames.Prefix, level, JackpotTier.Grand)),
+    ];
+
+    /// <summary>
+    /// What the tiles are told of <paramref name="pools"/> (<see cref="Cc30SlotPoolReader.ReadIconPoolsAsync"/>: every OPEN game's GRAND, by
+    /// bet level). A closed game has none, and so no made-up 0: its tile keeps the client's own label (the lead's Q1, 15/12).
+    /// </summary>
+    public static IEnumerable<LobbyKeyedJackpot> Rows(IReadOnlyList<Cc30SlotIconPool> pools) =>
+        from tile in All
+        from pool in pools
+        where pool.GameId == tile.GameId && tile.Shows(pool.BetLevel)
+        select new LobbyKeyedJackpot(tile.TileId, tile.KeyOf(pool.BetLevel), pool.Amount);
+}

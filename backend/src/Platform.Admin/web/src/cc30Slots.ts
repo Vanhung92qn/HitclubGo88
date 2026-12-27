@@ -72,6 +72,32 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       mark: { file: 'mark.png', name: 'Song kiếm — đủ 5 cuộn thì nổ hũ' },
     },
   },
+  621: {
+    name: 'Hắc Thoại Ngộ Không (Hitclub/Go88)',
+    // Wukong himself: the wild, and the only symbol that reads at badge size.
+    badge: '/cc30/621/symbol-10.png',
+    rtp: 95.35,
+    rtpSource: 'NgoKhongRtpTests, 30.000.000 lượt mỗi đầu thang (27/12): 95,3475 % ± 0,1651 % ở mức "b0" và 95,3411 % ± 0,1658 % ở mức "10" — hũ tính cả; như nhau ở cả mười một mức vì mầm hũ là 400 lượt cược ở mức nào cũng vậy',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (diệt đủ sáu Yêu Vương)',
+      '2': 'Vòng quay miễn phí',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/621',
+      // The gold of its jackpot bar (Sprites/9831_UI_Jackpot_BG.jpg); the page's figures stay on the system's surfaces.
+      accent: '255, 212, 117',
+      symbols: {
+        2: 'Giáp Hầu Vương', 3: 'Mũ giáp', 4: 'Giày giáp', 5: 'Mặt nạ quỷ', 6: 'Thạch thú', 7: 'Chuông đá',
+        10: 'Wild Ngộ Không (chỉ cuộn 2-3-4)', 11: 'Scatter — cổng trời (3 cái: 5 lượt miễn phí, 4: 7, 5: 10)',
+        21: 'Tiểu yêu lam', 22: 'Tiểu yêu lục', 23: 'Tiểu yêu tím',
+        31: 'Yêu Vương 1 — gấu nâu (×10)', 32: 'Yêu Vương 2 — lợn vàng (×14)', 33: 'Yêu Vương 3 — lực sĩ trọc (×24)',
+        34: 'Yêu Vương 4 — lão tóc bạc (×50)', 35: 'Yêu Vương 5 — quỷ đỏ (×70)',
+        36: 'Yêu Vương 6 — sói bạc (×100), giết là nổ hũ',
+        40: 'Nhị Lang Thần — nhiệm vụ ẩn, giết thì hũ gấp ba mầm',
+      },
+    },
+  },
   624: {
     name: 'Ăn Khế Trả Vàng (Hitclub/Go88)',
     // Chim phượng Wild: ảnh duy nhất đọc được ở cỡ huy hiệu (bốn người trong khung nhìn na ná nhau).

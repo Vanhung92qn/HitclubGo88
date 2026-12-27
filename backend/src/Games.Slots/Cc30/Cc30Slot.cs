@@ -187,6 +187,7 @@ public static class Cc30Slots
     public static IReadOnlyList<ICc30Slot> All { get; } =
     [
         new Games.Slots.Witcher.WitcherGame(),
+        new Games.Slots.NgoKhong.NgoKhongGame(),
         new Games.Slots.AnKheTraVang.AnKheTraVangGame(),
         new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
         new Games.Slots.PitchRhythm.PitchRhythmGame(),

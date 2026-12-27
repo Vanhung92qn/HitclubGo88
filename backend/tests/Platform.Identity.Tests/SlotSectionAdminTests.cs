@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Games.Slots;
+using Games.Slots.Cc30;
 using Games.Slots.MiniPoker;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -74,18 +75,14 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         using var overview = JsonDocument.Parse(await h.Section.OverviewAsync(Ct));
         var tiles = overview.RootElement.GetProperty("games").EnumerateArray().ToDictionary(t => t.GetProperty("gameId").GetInt32());
         // Every game with a pool: Mini Poker, Kim Cương AnyTwo (2202, V571), Thần Tài WildPops (2204, V608), Mèo Tài Lộc (605, V860) and
-        // Tây Du Ký (606, V870), The Witcher (620, V960), Ăn Khế Trả Vàng (624, V1025), Sơn Tinh Thuỷ Tinh (625, V1030), Nhịp Điệu Sân Cỏ
-        // (631, V1060), and the sixteen V732 took the switches of, whose pools stay until step 4 — closed. The harness opens 199 and 2202.
-        // A cc30 version is ONE tile however many pools it keeps.
-        Assert.Equal(25, tiles.Count);
+        // Tây Du Ký (606, V870), every cc30 slot (Cc30Slots.All: ONE tile a version, however many pools it keeps), and the sixteen V732 took
+        // the switches of, whose pools stay until step 4 — closed. The harness opens 199 and 2202.
+        Assert.Equal(21 + Cc30Slots.All.Count, tiles.Count);
         Assert.True(tiles[199].GetProperty("open").GetBoolean());
         Assert.True(tiles[2202].GetProperty("open").GetBoolean());
         Assert.False(tiles[2204].GetProperty("open").GetBoolean());
         Assert.False(tiles[606].GetProperty("open").GetBoolean());
-        Assert.False(tiles[620].GetProperty("open").GetBoolean());
-        Assert.False(tiles[624].GetProperty("open").GetBoolean());
-        Assert.False(tiles[625].GetProperty("open").GetBoolean());
-        Assert.False(tiles[631].GetProperty("open").GetBoolean());
+        Assert.All(Cc30Slots.All, slot => Assert.False(tiles[slot.GameId].GetProperty("open").GetBoolean()));
         Assert.False(tiles[421].GetProperty("open").GetBoolean());
         Assert.False(tiles[202].GetProperty("open").GetBoolean());
 

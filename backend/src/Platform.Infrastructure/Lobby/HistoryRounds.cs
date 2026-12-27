@@ -1342,6 +1342,7 @@ internal static class HistoryWords
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
+        621 => "Hắc Thoại Ngộ Không", // the lobby's gameName of kts_9831, its line break taken out (go88 :192, hitclub :182)
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
@@ -1382,6 +1383,7 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         620 => "WT",
+        621 => "NK",
         624 => "AK",
         625 => "ST",
         631 => "ND",
@@ -1402,11 +1404,31 @@ internal static class HistoryWords
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
+        621 => NgoKhongResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
         631 => PitchRhythmResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Hắc Thoại Ngộ Không's free game ("Vòng Quay Miễn Phí", 9831_Info_2.png) and its one jackpot, won by killing all six Yêu Vương
+    // ("Thu thập đủ Lục Căn: NỔ HŨ", 9831_Info_3.png). The monsters killed, the clones and Erlang Shen's prize are the spins' own:
+    // the line does not tell them.
+    private static string? NgoKhongResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng Quay Miễn Phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Lục Căn - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // Sơn Tinh Thuỷ Tinh's three extras, in the words of its own rule pictures (ktek_slot_9999/Sprites/info4.png "lượt quay free",
     // info5.png "BONUS", and TutorialText9999b.json TEXT_WIN_JACKPOT "Nổ Hũ"): the free spins, the chests, and the one pool. The big
