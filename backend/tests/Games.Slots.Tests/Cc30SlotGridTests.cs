@@ -145,7 +145,7 @@ public sealed class Cc30SlotGridTests
                         break;
                     }
 
-                    step = slot.Advance(step.State, next, 0, random)!;
+                    step = Stepped(slot, step.State, next, random);
                 }
             }
         }
@@ -181,5 +181,23 @@ public sealed class Cc30SlotGridTests
 
         Assert.Equal((3, 2), (win.Reels, win.Ways));
         Assert.Equal([0, 1, 4, 8], table.Lit(cells, 4, win, [new WildCount(wild, 1)]));
+    }
+
+    /// <summary>
+    /// The next step of a session, whatever argument its command takes: nothing for a free spin, the bird for a free option, a
+    /// coin for a mini game. A version says no to an argument it does not take (<see cref="ICc30Slot.Advance"/>), so the first one
+    /// it says yes to is the one to play.
+    /// </summary>
+    private static Cc30SlotStep Stepped(ICc30Slot slot, string state, PlayCommand command, IRandomSource random)
+    {
+        for (var argument = 0; argument < 16; argument++)
+        {
+            if (slot.Advance(state, command, argument, random) is { } step)
+            {
+                return step;
+            }
+        }
+
+        throw new InvalidOperationException($"No argument from 0 to 15 moves {slot.GameId} on from {command}.");
     }
 }
