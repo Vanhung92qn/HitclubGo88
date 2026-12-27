@@ -5671,3 +5671,177 @@ export const addMaintenancePass = (username: string, note: string | null) =>
 /** A person taken off the list: outcome removed | unchanged. */
 export const removeMaintenancePass = (playerId: number) =>
   postMaintenance<{ playerId: number; outcome: 'removed' | 'unchanged' }>(`/passes/${playerId}/remove`, {})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Đào Vàng 607 (the gen-B portals' vgmn_230; docs/cong/go88/HOP-DONG-DAO-VANG.md §11)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// The day's board (game.daovang_admin_board, V882; DaoVangAdmin adds each session's factor by the game's own paytable). Đào Vàng has
+// no round: a session is one player's alone, from the first rock to the bomb or the NHẬN. status 1 open · 2 the money was taken
+// (by the player, by the clock, or because the board was cleared) · 3 a bomb. source 1 nobody set it · 2 an admin's order ·
+// 3 the auto-lose dial.
+export interface DaoVangSessionRow {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  stake: number
+  mines: number
+  gold: number
+  status: number
+  paid: number
+  factor: number
+  auto: boolean
+  autoTaken: boolean
+  source: number
+  rigGold: number | null
+  rigId: number | null
+  startedAt: string
+  endedAt: string
+}
+
+export interface DaoVangOpenRow {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  stake: number
+  mines: number
+  gold: number
+  held: number
+  factor: number
+  auto: boolean
+  source: number
+  rigGold: number | null
+  opened: number[]
+  startedAt: string
+  deadlineAt: string
+}
+
+export interface DaoVangOrderRow {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  mines: number | null
+  stake: number | null
+  gold: number | null
+  status: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+  appliedSessionId: number | null
+  appliedAt: string | null
+}
+
+export interface DaoVangBoard {
+  now: string
+  day: string
+  switchOpen: boolean
+  autoLosePercent: number
+  totals: {
+    sessions: number
+    players: number
+    staked: number
+    paid: number
+    houseNet: number
+    blown: number
+    taken: number
+    auto: number
+    autoTaken: number
+    ordered: number
+    autoLost: number
+    riggedNet: number
+  }
+  mines: Array<{ mines: number; sessions: number; staked: number; paid: number; blown: number }>
+  open: DaoVangOpenRow[]
+  sessions: DaoVangSessionRow[]
+  orders: DaoVangOrderRow[]
+  players: Array<{
+    id: number
+    name: string
+    username: string
+    balance: number
+    sessions: number
+    staked: number
+    paid: number
+    waiting: boolean
+  }>
+}
+
+// One session whole (game.daovang_admin_session, V882): the rocks broken in the order they were broken, the board's bombs, and the
+// ladder of factors the paytable gives that board — what the page walks the dig with.
+export interface DaoVangSessionDetail {
+  id: number
+  playerId: number
+  name: string
+  username: string
+  kind: number
+  stake: number
+  mines: number
+  opened: number[]
+  bombs: number[]
+  gold: number
+  status: number
+  paid: number
+  factor: number
+  auto: boolean
+  autoTaken: boolean
+  source: number
+  rigGold: number | null
+  businessDay: string
+  startedAt: string
+  lastBreakAt: string
+  deadlineAt: string
+  endedAt: string | null
+  balance: number
+  ladder: Array<{ gold: number; factor: number; paid: number }>
+  order: {
+    id: number
+    mines: number | null
+    stake: number | null
+    gold: number | null
+    createdBy: string
+    createdAt: string
+    note: string | null
+    appliedAt: string | null
+  } | null
+}
+
+export async function getDaoVangBoard(id: number, day: string | null = null): Promise<Result<DaoVangBoard>> {
+  const query = day === null ? '' : `?day=${day}`
+  const res = await fetch(`/api/admin/games/${id}/daovang-board${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as DaoVangBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getDaoVangSession(id: number, sessionId: number): Promise<Result<DaoVangSessionDetail>> {
+  const res = await fetch(`/api/admin/games/${id}/daovang-session/${sessionId}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as DaoVangSessionDetail } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The order waiting for that player's next session, replacing the one that waits. mines/stake null: whatever they pick.
+ *  gold null: the whole board (no bomb at all); 0: the very first rock blows up. 409 'disabled' while public sign-up is open. */
+export async function setDaoVangOrder(
+  id: number,
+  body: { playerId: number; mines: number | null; stake: number | null; gold: number | null; note: string | null },
+): Promise<Result<number>> {
+  const res = await fetch(`/api/admin/games/${id}/daovang-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { id: number }).id }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Cancels the order waiting for a player: a brake, never refused. */
+export async function clearDaoVangOrder(id: number, playerId: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/daovang-order?playerId=${playerId}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}

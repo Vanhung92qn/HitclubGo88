@@ -34,6 +34,7 @@ import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import BatMonPage from './BatMon'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
+import DaoVangPage from './DaoVang'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
@@ -236,6 +237,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'tamhoa',
         control: { label: 'Tam Hoa (Hitclub/Go88)', icon: 'target', portalGame: 602 },
         render: (page) => <TamHoaPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'DaoVang',
+    pages: [
+      // The gen-B portals' board of twenty rocks (docs/cong/go88/HOP-DONG-DAO-VANG.md): only where their hosts serve it.
+      {
+        view: 'daovang',
+        control: { label: 'Đào Vàng (Hitclub/Go88)', icon: 'coins', portalGame: 607 },
+        render: (page) => <DaoVangPage onExpired={page.onExpired} />,
       },
     ],
   },
