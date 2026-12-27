@@ -3,6 +3,44 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Hắc Hồng 610: trang chỉnh cầu (V922), lệnh nổ hũ theo chất, ảnh luật nút "?" (chat 23, gói 3)
+
+- **Việc**: trang quản trị của Hắc Hồng và hai trang ảnh luật client tải về. Hợp đồng dây:
+  [`cong/go88/HOP-DONG-HAC-HONG.md`](cong/go88/HOP-DONG-HAC-HONG.md) mục 8.3, 8.4, 10, 15.
+- **Tệp chính**: `V922_hachong_admin.sql` + mốc EF `20261228122000`; `Platform.Infrastructure/Backoffice/HacHongResultAdmin.cs`;
+  `Platform.Admin/AdminHacHongEndpoints.cs` (+ `Program.cs`, `JackpotPopAdmin.cs`); `Platform.Admin/web/src/HacHong.tsx` +
+  `hachong.css` (+ `AutoLose.tsx`, `gameNames.ts`, `gamePages.tsx`, `api.ts`); `tools/faq-images/hachong.json` → hai ảnh và khoá
+  trong `Platform.Api/Dialects/SimmsJson/Faq/`, khoá `hacHong` trong `SimmsJsonRest.Faq.cs`.
+- **Nghiệp vụ**: bảng ván đọc qua hàm `SECURITY DEFINER` của `admin_board_reader`, quyền cấp **theo từng cột** nên cam kết
+  (`drawn`, `result_key`, `md5`) không tới được trang dù sửa câu đọc thế nào (mục 7). Số tiền mỗi cửa trả nếu về, và nhà cái
+  được/mất của một bàn tay, tính bằng chính `RoundRules.Settle` — SQL không có bản sao luật. Lệnh nổ (`game.admin_ask_hachong_jackpot`)
+  chỉ nhận **cửa chất 5..8** vì mẫu nổ là sảnh đồng chất, trả bốn cửa cùng lúc; chiều ngược lại vẫn không đúng: **sảnh đồng chất
+  đặt tay trả bình thường và không nổ** (`result_source` = 2, không có dòng `game.jackpot_pop`). Auto thua vẫn chỉ ở `AutoLose.tsx`.
+- **Kiểm**: `HacHongAdminTests` 7/7 trên PostgreSQL thật + một phép đột biến (cấp `drawn` cho `admin_board_reader` ⇒ bài quyền
+  đỏ đúng chỗ, khôi phục rồi xanh lại trên bản dựng `--no-incremental`); `HacHongRulesImageTests` 3/3; `FaqImagesTests` 17/17;
+  `Platform.Api.Tests` 194/194 (khoá FAQ mới vào hồ sơ đời B); `AdminHostListingTests` 2/2 sau khi vẽ lại hai danh sách đông cứng.
+- **Cạm bẫy**:
+  - `Decorate` gắn số "trả nếu về" vào `round.entries`, còn trang đọc `table.entries` ⇒ ô chú giải trống mà không ai báo lỗi.
+    Bài kiểm bảng bắt được; số giờ gắn thẳng vào `entries` của bảng.
+  - **Ảnh chụp trang admin bằng trình duyệt ẩn ra trang trắng**: trang hiện dần bằng hoạt ảnh, hoạt ảnh đó không bao giờ chạy
+    xong trong chế độ ẩn nên mọi phần tử đứng ở `opacity: 0` (DOM đầy đủ, `elementFromPoint` vẫn trúng). Chụp với
+    `reducedMotion: 'reduce'` — cũng đúng luật "tắt chuyển động khi người dùng xin".
+  - `tools/faq-images/render.mjs` vẽ `txmd5-rules-portrait` (588×1584, của Tài Xỉu MD5) **khác nhau giữa hai lượt vẽ** chừng một
+    nửa số lần chạy trên máy này, và một ảnh hỏng thì **không ảnh nào của manifest nào được ghi**. Chạy lại là qua; 25 ảnh còn
+    lại trùng bản trong repo từng byte, nên không phải máy sai. Lane của Tài Xỉu MD5 nên xem lại ảnh cao đó.
+  - 🔴 **Bản build client dưới `C:\Hitclubgo88\Client\<cổng>\build\web-mobile` chậm hai lần phát hành**: nó là bản 14/12
+    (`b29a73f31`), còn cổng đang phục vụ bản gói X 26/12 (`H:\clients\_build\go88-1712` commit `cea147504`, `…/hitclub-1712`
+    commit `7800956ec`). Chạy e2e trên bản cũ **báo nhầm lỗi đã vá**: lượt đầu thấy nhãn hũ sảnh đứng ở `0` và popup "?" ném
+    `i.getContent is not a function` — cả hai đã vá và đã phát hành (`7aa7b1547`, `064cb30a2`). Trên bản đang phát hành thì
+    nhãn hũ chạy và popup "?" lấy đủ hai trang. Đã ghi đường dẫn đúng vào đầu `e2e/genb-local.mjs`.
+  - Bản client đang phát hành **không vẽ lại nhãn tiền trên bàn sau khi trả thưởng** (mục 12 của hợp đồng, đo lại trên gói X ở
+    cả hai cổng): server gửi đủ (`wm` của `5006` và 317 với số dư mới, client mang số dư mới), nhãn mới là của client.
+  - Ván của mình trong `hachong-flow` **đặt ba cửa** Đỏ, Đen và bích: ba lá luôn có hai lá cùng màu nên một trong Đỏ/Đen chắc
+    chắn trả 2,00 ⇒ lượt nào cũng đo được trả thưởng thật. Đặt hai cửa như trước thì có lượt không trúng gì, và lỗi nhãn tiền
+    của client lọt lưới. Mỗi bước giờ ghi `thrown` — lỗi client ném ra trong bước nào thì đọc được ở đó.
+
+---
+
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
