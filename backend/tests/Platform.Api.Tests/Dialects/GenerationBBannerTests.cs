@@ -177,7 +177,7 @@ public sealed class GenerationBBannerTests
 
         foreach (var (path, client) in new[] { ("/ahit", "hitclub"), ("/8go88", "go88"), ("/ahitdemo", "hitclub"), ("/8go88demo", "go88") })
         {
-            var info = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, shown, []))!["bannerInfo"]!.AsObject();
+            var info = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, shown, [], []))!["bannerInfo"]!.AsObject();
             Assert.Equal(["config", "configBanner"], info.Select(field => field.Key));
             Assert.Equal("""{"defineMoneyOfUserVip":1000000}""", info["config"]!.ToJsonString());
 
@@ -214,7 +214,7 @@ public sealed class GenerationBBannerTests
             Assert.DoesNotContain("://", text.Replace("https://example.test/one", "link", StringComparison.Ordinal), StringComparison.Ordinal);
 
             // Seen: with none shown the same build gives the real site's four back, this client's own (the fallback is not dead).
-            var none = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], []))!["bannerInfo"]!["configBanner"]!.AsArray();
+            var none = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], []))!["bannerInfo"]!["configBanner"]!.AsArray();
             Assert.Equal(Banners[client].Select(banner => banner.Name), none.Select(banner => (string?)banner!["namebanner"]));
         }
     }
@@ -251,6 +251,68 @@ public sealed class GenerationBBannerTests
     /// <summary>A banner as the table holds it: its picture's hash the same for each, so a test reads the name alone.</summary>
     private static ShownBanner Stored(long id, BannerTap tap, string? argument, BannerImageType type) =>
         new(id, Convert.FromHexString("0123456789abcdef0123456789abcdef"), type, BannerAction.Nothing, null, null, tap, argument);
+
+    private static ShownEvent Event(long id, string title, BannerTap tap, string? argument, BannerImageType type) =>
+        new(id, title, Convert.FromHexString("0123456789abcdef0123456789abcdef"), type, tap, argument);
+
+    /// <summary>
+    /// The news the admin shows in the lobby's event popup (V834, ticket 01 of batch 4, item 5) are <c>popupEventConfig.lsEvents</c>, in
+    /// their order, with <c>images_url</c> pointing at this api's own picture folder — the one place the tab loads a picture from
+    /// (T587/ItemEventMainContentController.ts:20-24, which joins the two). Each is on (the store reads the ones showing), its button
+    /// interactable only when it opens something, and its layout the popup's own (indexPrefab -1). The same profile for both clients:
+    /// nothing here is a site's own picture. With none, the key stays an empty list, which the tab's "no event" node answers — the key
+    /// itself may never be left out (TabEventController.initData :42-52 reads lsEvents.length unguarded).
+    /// </summary>
+    [Fact]
+    public void The_news_the_admin_shows_are_the_event_popups_list_in_both_clients_profile()
+    {
+        var origin = PublicOrigin.Parse(ApiHost.Origin);
+        ShownEvent[] news =
+        [
+            Event(7, "Khuyến mãi cuối tuần", BannerTap.Nothing, null, BannerImageType.Png),
+            Event(12, "Nạp đầu 100%", BannerTap.Deposit, null, BannerImageType.Jpeg),
+            Event(31, "Đua top Tài Xỉu", BannerTap.Tile, "vgmn_100", BannerImageType.Png),
+        ];
+
+        foreach (var path in SimmsJsonProfile.Paths)
+        {
+            var profile = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], news, []))!;
+            Assert.Equal(ApiHost.Origin + "/banner/", (string?)profile["images_url"]);
+
+            var events = profile["popupEventConfig"]!["lsEvents"]!.AsArray();
+            Assert.Equal(
+                ["Khuyến mãi cuối tuần", "Nạp đầu 100%", "Đua top Tài Xỉu"],
+                events.Select(item => (string?)item!["title"]));
+            for (var i = 0; i < events.Count; i++)
+            {
+                var item = events[i]!.AsObject();
+                Assert.Equal(["title", "url", "isEnable", "interactable", "indexPrefab", "eventType", "gameid"], item.Select(field => field.Key));
+                Assert.Equal(news[i].FileName, (string?)item["url"]);
+                Assert.True((bool?)item["isEnable"]);
+                Assert.Equal(-1, (int?)item["indexPrefab"]);
+            }
+
+            // What the button does: nothing at all (dead), the deposit popup, the lobby's tile. The line is compared apart: the profile is
+            // serialized with the default encoder, which writes a Vietnamese letter as \uXXXX (every ticker line goes the same way).
+            Assert.Equal(
+                """{"title":"\u1EC4","url":"7-0123456789abcdef.png","isEnable":true,"interactable":false,"indexPrefab":-1,"eventType":"","gameid":""}""",
+                JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [Event(7, "Ễ", BannerTap.Nothing, null, BannerImageType.Png)], []))!
+                    ["popupEventConfig"]!["lsEvents"]![0]!.ToJsonString());
+            Assert.Equal("nap", (string?)events[1]!["eventType"]);
+            Assert.Equal("", (string?)events[1]!["gameid"]);
+            Assert.True((bool?)events[1]!["interactable"]);
+            Assert.Equal("game", (string?)events[2]!["eventType"]);
+            Assert.Equal("vgmn_100", (string?)events[2]!["gameid"]);
+
+            // The picture's address is this api's own, and nothing else in the key is a URL.
+            Assert.DoesNotContain("://", events.ToJsonString(), StringComparison.Ordinal);
+
+            // With none: the key is still there, empty.
+            var empty = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], []))!;
+            Assert.Equal("""{"lsEvents":[]}""", empty["popupEventConfig"]!.ToJsonString());
+            Assert.Equal(ApiHost.Origin + "/banner/", (string?)empty["images_url"]);
+        }
+    }
 
     /// <summary>
     /// The tiles the admin page may send a banner to (V831, BannerTapTargets.Tiles) are tiles of BOTH clients' lobby that the lobby will

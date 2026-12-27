@@ -198,9 +198,12 @@ internal sealed partial class SocketSession(
     private int _tickerQueued;
 
     // The unread mails the lobby was last told of, and the lobby it was (a new LogIn starts again from 0): a wire whose bell is not
-    // cmd 104's is told a mail arrived when they rise (ISocketDialect.MailArrived). Work loop only.
+    // cmd 104's is told a mail arrived when they rise (ISocketDialect.MailArrived). _newsTold is the lobby's count of news publishes
+    // at that same moment, which the news half of that bell rises with. Work loop only.
     private LobbyMember? _bellMember;
     private int _unreadTold;
+    private long _newsTold;
+    private long _newsAtJoin;
 
     // The ticker lines this lobby has already been shown (generation B: cmd 10, TickerBoard.Snapshot.Shown). The same push path
     // carries a bell or news event, which must not run the marquee again. Work loop only.
@@ -281,7 +284,22 @@ internal sealed partial class SocketSession(
     }
 
     /// <summary>The ticker changed: one work item at most waits, and sends the lines current in its turn. Any thread.</summary>
-    void ILobbyListener.TickerChanged()
+    void ILobbyListener.TickerChanged() => QueueTickerPush();
+
+    /// <summary>
+    /// News was published: a wire that counts its unread news by a call of its own is nudged to ask again, even when the lobby's cmd 104
+    /// says what it said before (<see cref="ISocketDialect.CountsInboxByItself"/>). On any other wire the frame carries the news mark
+    /// itself, and TickerChanged has already queued the push if it moved. Any thread.
+    /// </summary>
+    void ILobbyListener.NewsPublished()
+    {
+        if (_dialect.CountsInboxByItself)
+        {
+            QueueTickerPush();
+        }
+    }
+
+    private void QueueTickerPush()
     {
         if (Interlocked.Exchange(ref _tickerQueued, 1) == 1)
         {
@@ -925,6 +943,10 @@ internal sealed partial class SocketSession(
             _lobbyMember = session is null
                 ? null
                 : member ?? throw new ArgumentNullException(nameof(member), "A lobby logs in with its place in the directory.");
+
+            // What the LogIn's own answer already sent the lobby to the inbox's count for: news published AFTER this moment is news this
+            // socket must still be nudged about, even when the nudge would be its very first push (SendMailBell).
+            Volatile.Write(ref _newsAtJoin, _lobbyMember?.NewsPublishes ?? 0);
             _lobbyRegistration = session is null ? null : registry.Register(session.LoginId, this);
         }
         else if (zone == MiniGameZone)
@@ -1073,18 +1095,20 @@ internal sealed partial class SocketSession(
         }
 
         // Encoded once per frame type and badge for every lobby (TickerBoard.Push), not here for each. Counted as the balances are.
-        var badge = _lobbyMember?.Badge ?? default;
+        var member = _lobbyMember;
+        var badge = member?.Badge ?? default;
+        var newsPublished = member?.NewsPublishes ?? 0;
         var lines = _ticker.Current;
         var push = lines.Push(_lobbyCodec, badge);
         if (push.Length == 0)
         {
             _metrics.Pushed(PushKind.Ticker, PushOutcome.Unspoken);
-            return SendMailBell(badge.UnreadMail) ?? ShowTickerLines(lines);
+            return SendMailBell(badge.UnreadMail, newsPublished) ?? ShowTickerLines(lines);
         }
 
         var closing = _connection.Enqueue(push);
         _metrics.Pushed(PushKind.Ticker, closing is null ? PushOutcome.Sent : PushOutcome.Dropped);
-        return closing ?? SendMailBell(badge.UnreadMail) ?? ShowTickerLines(lines);
+        return closing ?? SendMailBell(badge.UnreadMail, newsPublished) ?? ShowTickerLines(lines);
     }
 
     /// <summary>
@@ -1122,19 +1146,26 @@ internal sealed partial class SocketSession(
 
     /// <summary>
     /// A wire whose bell is a call of its own (generation B: the inbox's REST count, which SERVER_MESSAGE <c>t=3</c> asks again; ticket C)
-    /// is told a mail arrived when the lobby's unread mails rise above what it was last told. A fall — mail read or deleted, here or in
-    /// another tab — is the client's own doing, and its counter falls by itself (T621/PopupMail.ts:117).
+    /// is told a mail arrived when the lobby's unread mails rise above what it was last told, and again whenever news was published since
+    /// (the same count holds the admin's news, ticket 01 of batch 4, item 5: the nudge makes the client ask, and the answer is the truth).
+    /// A fall — mail read or deleted, news read, here or in another tab — is the client's own doing, and its counter falls by itself
+    /// (T621/PopupMail.ts:117, :130).
     /// </summary>
-    private Closing? SendMailBell(int unread)
+    private Closing? SendMailBell(int unread, long newsPublished)
     {
         if (!ReferenceEquals(_bellMember, _lobbyMember))
         {
             _bellMember = _lobbyMember;
             _unreadTold = 0;
+
+            // The LogIn's own answer sent the lobby to the inbox's count: what was published before THE LOGIN is in that answer already —
+            // not what was published since, which may be the very reason this push is running.
+            _newsTold = Volatile.Read(ref _newsAtJoin);
         }
 
-        var rose = unread > _unreadTold;
+        var rose = unread > _unreadTold || newsPublished > _newsTold;
         _unreadTold = unread;
+        _newsTold = newsPublished;
         return rose && _dialect.MailArrived() is { } frame ? _connection.Reply(_lobbyCodec, frame) : null;
     }
 

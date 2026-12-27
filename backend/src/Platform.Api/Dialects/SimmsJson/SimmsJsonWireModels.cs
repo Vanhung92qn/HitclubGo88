@@ -7,21 +7,34 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// A login or sign-up body ([H] T619/PopupDangNhap.ts, PopupDangKy.ts): only what the server reads. <c>token</c> here is the CAPTCHA's
-/// token (not the reply's), <c>captcha</c> what the player typed. Everything else the client sends — <c>fg</c>, <c>time</c>, <c>sign</c>,
-/// <c>fullname</c>, <c>avatar</c>, <c>os</c>… — is not read.
+/// token (not the reply's), <c>captcha</c> what the player typed. <c>otp_code</c> is the authenticator's six digits, sent only on the
+/// login the client repeats after code 271 (requestLogin2:414-416). Everything else the client sends — <c>fg</c>, <c>time</c>,
+/// <c>sign</c>, <c>otp_type</c>, <c>fullname</c>, <c>avatar</c>, <c>os</c>… — is not read.
 /// </summary>
 internal sealed record SimmsJsonForm(
     [property: JsonPropertyName("username")] string? Username,
     [property: JsonPropertyName("password")] string? Password,
     [property: JsonPropertyName("token")] string? Token,
     [property: JsonPropertyName("captcha")] string? Captcha,
-    [property: JsonPropertyName("aff_id")] string? AffId);
+    [property: JsonPropertyName("aff_id")] string? AffId,
+    [property: JsonPropertyName("otp_code")] string? OtpCode = null);
 
 /// <summary>A reply without data: every error of login and sign-up (PopupDangKy takes any <c>data</c> for a success), logout.</summary>
 internal sealed record StatusReply(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("code")] int Code,
     [property: JsonPropertyName("message")] string Message);
+
+/// <summary>
+/// A login that owes an authenticator code ([H] T619/PopupDangNhap.ts:562-583): code 271, and <c>type</c> at the TOP level — the client
+/// switches on it to pick which popup asks ("TOTP" ⇒ the six-digit one). No <c>data</c>: an error of login never carries one (§2.7), and
+/// the client reads <c>o.data</c> only when it is there (:565-567).
+/// </summary>
+internal sealed record OtpChallengeReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("type")] string Type);
 
 /// <summary>[H] PopupDangNhap: code 400 with <c>auth: 1</c> shows the captcha box.</summary>
 internal sealed record CaptchaRequiredReply(
@@ -256,7 +269,10 @@ internal sealed record BetHistorySource(
     [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet,
     [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus,
     [property: JsonPropertyName("current_result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CurrentResult = null,
-    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null);
+    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null,
+    // Cò Quay Nga's cell alone reads it, and it reads it before its own try: "yyyy-MM-dd HH:mm:ss" of the business zone
+    // (SimmsJsonRest.RussianRouletteWhen). Left out of every other game's row, whose cells never ask for it.
+    [property: JsonPropertyName("created_time"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CreatedTime = null);
 
 /// <summary>The all-games history's page (SimmsJsonRest.AllGamesHistory.cs): the rows and their count, the client's page count (SlotLSCView.ts:101-104).</summary>
 internal sealed record AllGamesHistoryReply(

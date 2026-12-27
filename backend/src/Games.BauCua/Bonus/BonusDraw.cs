@@ -27,6 +27,34 @@ public static class BonusDraw
         return cells;
     }
 
+    /// <summary>
+    /// A payout for a cell that names <paramref name="dice"/> dice, drawn by weight from the table's lines of that many: what an
+    /// admin's cell takes when it names no payout of its own (chỉnh cầu, V956). The table must hold such a line.
+    /// </summary>
+    public static int PayoutFor(BonusTable table, int dice, IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(random);
+        var lines = table.Rows.Where(row => row.Dice == dice).ToList();
+        if (lines.Count == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(dice), dice, "The table has no line naming that many dice.");
+        }
+
+        var roll = random.NextBelow(lines.Sum(line => line.Weight));
+        foreach (var line in lines)
+        {
+            if (roll < line.Weight)
+            {
+                return line.Payout;
+            }
+
+            roll -= line.Weight;
+        }
+
+        throw new InvalidOperationException("A roll below the lines' whole weight falls on one of them.");
+    }
+
     /// <summary>The line a roll in [0, total weight) falls on, walking the lines in order.</summary>
     private static BonusRow LineAt(BonusTable table, int roll)
     {

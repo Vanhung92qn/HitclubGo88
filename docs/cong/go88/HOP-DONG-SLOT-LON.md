@@ -694,11 +694,11 @@ từng câu của ảnh và chỗ mã làm đúng câu đó.
 | 4 (`trang4`) | "Các lượt chơi miễn phí được tăng sẽ được tính dựa trên mức cược gần nhất trước đó. Tất cả tiền ăn được trong lượt chơi miễn phí sẽ được cộng dồn" | 1302 mang `b` = cược dòng của lượt trả tiền ⇒ lượt miễn phí về đúng phòng; `game.slot_free_spin` giữ mức cược của lượt mở |
 | 5 (`trang5`) | 20 ảnh dòng | `TayDuKyMachine.ClientLines` — **đối chiếu từng ô với ảnh 27/12, khớp cả 20 dòng**; nguồn mã là `AVGLinesBgController.ts:10` |
 
-**Câu hỏi mở (một câu của ảnh đọc được hai cách)**: trang 1 gộp "WILD JACKPOT" trong một câu "có thể thay thế tất cả các biểu tượng khác".
-Ta đọc là "**Wild** thay mọi ký hiệu" và Jackpot thì không (`Pays[Jackpot] = [0,…]`, không nằm trong vai wild). Lý do: Jackpot chỉ có trên
-cuộn 1/3/5, nếu nó cũng thay mọi ký hiệu thì mỗi lần ba Jackpot nằm trên một dòng vừa nổ hũ vừa trả thêm một tổ hợp, và RTP vọt khỏi dải
-94–95 % lead giao; Avenger của Sunwin — cùng khung, cùng ảnh — cũng đọc như vậy. **Chưa có mã client nào quyết được** (client chỉ vẽ; mọi
-tính toán ở server). Chờ lead chốt; đang chạy theo cách đọc này.
+**Một câu của ảnh đọc được hai cách — LEAD CHỐT 27/12: giữ như đang chạy, Wild thay mọi ký hiệu, Jackpot không thay.** Trang 1 gộp
+"WILD JACKPOT" trong một câu "có thể thay thế tất cả các biểu tượng khác". Ta đọc là "**Wild** thay mọi ký hiệu" và Jackpot thì không
+(`Pays[Jackpot] = [0,…]`, không nằm trong vai wild). Lý do: Jackpot chỉ có trên cuộn 1/3/5, nếu nó cũng thay mọi ký hiệu thì mỗi lần ba
+Jackpot nằm trên một dòng vừa nổ hũ vừa trả thêm một tổ hợp, và RTP vọt khỏi dải 94–95 % lead giao; Avenger của Sunwin — cùng khung, cùng
+ảnh — cũng đọc như vậy. **Không có mã client nào quyết được** (client chỉ vẽ; mọi tính toán ở server).
 
 ## 5. Bóng Đá (205)
 

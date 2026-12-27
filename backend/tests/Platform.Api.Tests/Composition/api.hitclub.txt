@@ -11,6 +11,7 @@ Platform.Api.Dialects.SimmsJson.SimmsJsonProfiles #0: Singleton type Platform.Ap
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
+Platform.Api.Identity.LoginOtpChallenges #0: Singleton type Platform.Api.Identity.LoginOtpChallenges
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
 Platform.Api.Lobby.BannerPictureReader #0: Singleton type Platform.Api.Lobby.BannerPictureReader
 Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
@@ -61,6 +62,7 @@ Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Inf
 Platform.Infrastructure.Lobby.LobbyBannerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyBannerStore
 Platform.Infrastructure.Lobby.LobbyLookStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyLookStore
 Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
+Platform.Infrastructure.Lobby.LobbyNews #0: Singleton type Platform.Infrastructure.Lobby.LobbyNews
 Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
 Platform.Infrastructure.Lobby.PlayerSafe #0: Singleton type Platform.Infrastructure.Lobby.PlayerSafe
 Platform.Infrastructure.Lobby.QuestStore #0: Singleton type Platform.Infrastructure.Lobby.QuestStore

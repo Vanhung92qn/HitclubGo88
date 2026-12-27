@@ -150,7 +150,9 @@ public sealed class GenerationBRestTests
         // help buttons at the FAQ's images. What it sends: GenerationBFaqTests.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
         // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
-        // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).
+        // and popupEventConfig's lsEvents since C3a: no quest and no event here (no database), served by SimmsJsonRest.Quest (GenBQuestTests);
+        // with the admin's news in it, and images_url, the folder its pictures are loaded from, since ticket 01 item 5 (V834) —
+        // GenerationBBannerTests.
         // app_info's brandCode, one of the clients' G0 group, since the owner's Bát Môn popups (26/12): without it each threw.
         // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
         // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
@@ -185,6 +187,7 @@ public sealed class GenerationBRestTests
                 "gameStatusConfig.lsHot: (absent) -> {}",
                 "gameStatusConfig.lsNew: (absent) -> {}",
                 "gameremove: (absent) -> \"kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775\"",
+                "images_url: (absent) -> \"https://lab.example/banner/\"",
                 "inbox.count: (absent) -> \"https://lab.example/api/inbox/count\"",
                 "inbox.delete: (absent) -> \"https://lab.example/api/inbox/delete\"",
                 "inbox.list: (absent) -> \"https://lab.example/api/inbox/user\"",

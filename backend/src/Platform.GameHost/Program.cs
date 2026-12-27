@@ -15,6 +15,7 @@ using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.Slots;
+using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Hosting;
@@ -51,6 +52,7 @@ IGameHostModule[] modules =
     new BaccaratModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
+    new Cc30SlotsModule(),
     // The live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
     new LiveModule(),
     // The C5 live pages' game socket (docs/THIET-KE-LIVE.md §6.2), after the live money: its round drivers drain before its sockets go.

@@ -2390,3 +2390,62 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 | Popup lịch sử cược của từng game và của mọi game | ô đen trống ở góc trái (đúng ra ghi số giờ) | mở popup "CÀI ĐẶT" ở dòng dưới |
 | Popup "CÀI ĐẶT" trong game | ô chọn giờ, "XÓA TOÀN BỘ", "LƯU" | LƯU báo "Không thể kết nối đến máy chủ, xin hãy thử lại." (đã bấm); XÓA TOÀN BỘ cũng vậy [đọc mã] |
 | Popup lịch sử cược của mọi game | thùng rác cạnh ô đen | hỏi "Bạn có chắc chắn muốn xóa lịch sử cược không?", XOÁ thì báo lỗi kết nối [đọc mã] |
+
+### Chờ gói Z — Number Game 609 và nút Back của các màn (27/12, phiếu 04), sau bản build `e0ac4b3df`
+
+**Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Gói Z build sau khi gói Y phát hành. Commit trên `portal/go88-m1` (chưa push),
+sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
+Hitclub chỉ chơi được 2 trong 6 bàn của 609.
+
+| Commit | Vá | Người chơi thấy gì khác |
+|---|---|---|
+| `6d727f48f` | N7: dòng chat 609 tới lúc đang xem | dòng của mình và của người khác hiện ngay, đủ các dòng cũ phía trên |
+| `d09ca2b6c` | N2: nút "PlayWeb" của 609 (**vá bảo mật**, token trên URL) | mất nút "PlayWeb" (trỏ về web của chủ cũ) |
+| `f9a214286` | N4: bàn Mini, cược "Banh thứ 2" gửi nhầm cửa "Banh thứ 3" | không: hai tỉ lệ bằng nhau, và server đang tự đọc nhãn để sửa |
+| `8f80c59cf` | N6: cược bị từ chối | thấy lý do của server, không còn một câu chung cho mọi lỗi |
+| `3f48b6b9f` | N9: bàn Supper, popup cược Next Combo | "Tài 37.5/Chẵn" thay cho "Tài 1.91/Chẵn" (1.91 là tỉ lệ, 37.5 là ngưỡng) |
+| `92dfb2f24` | N10: mở được hộp chat 609 | 🔴 **thêm hai nhãn tab "CHAT" và "CƯỢC MỚI" trên bảng vé: bản gốc giấu. CHỜ CHỦ DUYỆT trước khi build** |
+| `bcac853ca` | BCB5: nút Back của mọi màn dùng thanh đầu chung | không gì; hết một lỗi trong F12 khi rời màn trong giây đầu |
+
+Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) §8. Gốc `assets/scripts/`, popup và cảnh ở `assets/subgames/numbergame/`. Dòng sau vá:
+- **N7** `T644/NumberGameController.ts:651-661`: `1311` vẽ như Keno vẽ `1211` (vá K5): cùng `tst` thì một lần, tên mình vàng, tên khác cam.
+  `T644/ChatNumberGameController.ts:84-88`, lỗi thứ hai chưa có trong hợp đồng: nạp lịch sử thì cắt hộp còn 8 hàng, và 22 dòng kế tiếp ghi đè lên cùng một hàng. Nay
+  giữ cả 30 hàng, giấu hết rồi mới vẽ lịch sử, như Lô Đề Siêu Tốc.
+- **N2** `T644/NumberGameController.ts:756-760`: thân `onPlayWebView` rỗng, giữ tên hàm vì cảnh gọi theo chuỗi; node `PlayWeb` `_active: false`. Cùng cách với K2 của Keno.
+- **N4** `scripts/T644/PopupDanhMiniNumberGame.ts:408-411`: `next_h` và tỉ lệ của `next_h`, như bàn đủ.
+- **N6** `T644/NumberGameController.ts:347-348`: hiện `message`; rỗng thì giữ câu cũ.
+- **N9** `scripts/T644/PopupDanhSupperNumberGame.ts:653-673`: bốn nhãn dùng `odds.ouvalue`.
+- **N10** `NumberGame/NumberGame.fire`, node `CuocTab/TongOn` và `CuocTab/ChatOff`: bật, và dời về (-14,8; 359) và (-164,6; 381,7). Chỉ bật thôi thì chữ "CHAT" nằm sau ô chọn bàn;
+  chỗ mới trùng chỗ hai nhãn đó trên bảng chat, nên đổi tab không nhảy. Bỏ N10 thì N7 không ai thấy.
+- **BCB5** `T638/HeaderUi.ts:383-384`: nút khoá một giây rồi bật lại; rời màn trong giây đó thì nút đã huỷ và engine ném `reading 'color'` ở `_updateColorTransition`. Thêm `cc.isValid`.
+
+#### Kiểm bằng Preview (27/12)
+
+Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_build/hitclub-2712`, chỉ phục vụ để đọc). Sau: Preview của hai editor đang mở. Kịch bản `dot-z/make-z.mjs` của làn
+(ngoài repo): mở đúng cảnh 609, trả lời thay server ở mỗi lời gọi, đẩy khung socket giả vào. Hai cổng ra cùng số, trừ N11. 0 lỗi trang sau vá.
+
+| Vá | Trước | Sau |
+|---|---|---|
+| N7, một dòng tới lúc đang xem; cùng `tst` tới hai lần | 0 dòng | 1 dòng, tên mình vàng |
+| N7, lịch sử rồi thêm 17 dòng | 1 hàng, ghi đè | 14 hàng sau lần đầu, giữ đủ 17 dòng mới |
+| N7, lịch sử tới lần hai (ba dòng) | "dong cu", "hai" | "mot", "hai", "ba" |
+| N2, bấm nút | mở địa chỉ có `&token=` | nút không hiện; gọi thẳng hàm cũng không mở gì |
+| N4, "Banh thứ 2" ở hai bàn Mini | `next_l` | `next_h`; "Banh thứ 3" vẫn `next_l` |
+| N6, server từ chối kèm lý do; không lý do; nhận | câu chung; câu chung; "Đặt cược thành công!" | đúng lý do; câu chung; "Đặt cược thành công!" |
+| N9, bốn cửa Next Combo | `Tài 1.91/…`, `Xỉu 1.96/…` | `Tài 37.5/…`, `Xỉu 37.5/…` |
+| N10, bấm chuột thật vào chỗ hai nhãn | không đổi gì | Vé cược → Chat → Vé cược; bấm tab đang mở thì không đổi gì |
+| BCB5, rời màn trong giây đầu | ném `reading 'color'` | 0 lỗi; ở lại thì nút vẫn bật lại sau 1 giây |
+
+- Kiểm cú pháp TypeScript mọi tệp đã sửa: 0 lỗi. Editor biên dịch đủ (đếm ghi chú "Portal patch" trong bản biên dịch).
+- Ảnh: `Client/_anh-preview/goi-z-2712/` (ngoài repo). `n10-bon-anh.png` là bốn kiểu của N10 để chủ xem.
+- **Chưa kiểm**: pha e2e `numbergame-flow`, và `e2e/genb-baucuabonus-flow.mjs` sau khi bỏ `_updateColorTransition` khỏi `KNOWN`. Cả hai chạy trên bản build, nên chờ gói Z. Mọi thứ
+  sau đăng nhập trên server thật cũng chưa.
+
+#### Không vá trong gói Z
+
+- **Đào Vàng 607, `T046/DaoVangRewardPanel.ts` `moveToScrollAnim`**: không tái hiện được. Rời màn lúc bảng thưởng đang chạy thì engine tự huỷ hẹn giờ, 0 lỗi; ép gọi hàm sau khi
+  huỷ thì ra lỗi khác (`setAnimation`), không phải `_updateColorTransition`. Lỗi mà `e2e/genb-daovang-flow.mjs` bỏ qua nhiều khả năng là BCB5, từ nút Back của sảnh lúc vào game [SUY]. Bỏ
+  `_updateColorTransition` khỏi `KNOWN` của tệp đó rồi chạy lại trên bản build gói Z; còn đỏ thì cần nguyên ngăn xếp.
+- **Keno 2415 có đúng hai lỗi như N10 và nửa sau của N7**: node `TongTab/ChatOff` tắt trong `Keno.fire` nên không mở được chat; `T126/ChatKenoController.ts:87` cắt hộp còn 14 hàng.
+  Chờ lead quyết (N10 của Keno cũng là thay đổi người chơi thấy).
+- N3 (câu chạy ≤ 1 dòng), N5, N8: giữ như gốc, theo hợp đồng.
