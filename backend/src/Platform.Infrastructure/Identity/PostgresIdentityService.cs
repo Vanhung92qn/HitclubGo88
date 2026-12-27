@@ -333,10 +333,18 @@ public sealed partial class PostgresIdentityService(
         }
     }
 
+    public Task<IdentityResult<SignedIn>> SignInAsync(
+        string username,
+        string password,
+        ClientInfo client,
+        CancellationToken cancellationToken) =>
+        SignInAsync(username, password, client, null, cancellationToken);
+
     public async Task<IdentityResult<SignedIn>> SignInAsync(
         string username,
         string password,
         ClientInfo client,
+        LoginOtpGate? otp,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
@@ -371,6 +379,15 @@ public sealed partial class PostgresIdentityService(
         }
 
         throttle.Succeeded(player.Id);
+
+        // The second factor, between the right password and the first write: a sign-in that still owes a code opens no login, so it
+        // replaces none either — the page the player is already signed in on elsewhere keeps working while it fetches the six digits.
+        // The password came first on purpose: whether an account carries an authenticator is told to whoever holds its password.
+        if (otp is not null && await otp(player.Id, cancellationToken).ConfigureAwait(false) is { } owed)
+        {
+            return Fail<SignedIn>(owed.Failure, owed.Message);
+        }
+
         var verifiedHash = player.PasswordHash;
         LoginOpening opened;
         for (var attempt = 1; ; attempt++)

@@ -235,6 +235,33 @@ Mục mới nhất ở trên cùng.
   "lịch sử có vé". Nhãn thật: `TableCellLSCLode.ts:9-28`, `LSCAllItem.ts:30-45`. Bài học: bước nào đọc giao diện cũng phải **khẳng định nội dung** (ngày, đài, kiểu, số, tiền, trạng thái), không
   chỉ "có dòng". Cùng loại: popup xác nhận đọc trước `showCallback` thì trả về giá trị mẫu của prefab (31-05-2020, 999-999-…, 5,000,000) — đọc khi `layout.node.active` mới đúng.
 - **Cạm bẫy 4**: nút tab kết quả (`onClickKetQuaTab`) chỉ bật tab; chữ "Hiện chưa có kết quả!" đến từ việc chọn đài TRONG tab, và chỉ hiện khi tab đang bật (`LodeController.ts:971-975`).
+## 2026-12-27 — Đăng nhập hỏi mã Authenticator: mã 271 (chat 03, gói 1b-2)
+
+- **Việc**: ba nút radio của tab bảo mật đã lưu được từ gói 1b-1 nhưng đăng nhập chưa đọc tới. Nay tài khoản bật "hỏi lúc đăng nhập"
+  nhận `{status:"FAIL", code:271, message:…, type:"TOTP"}`; client mở ô 6 số rồi **gửi lại cả lời đăng nhập** kèm `otp_code`
+  (hợp đồng [`docs/cong/go88/HOP-DONG-DANG-NHAP.md`](cong/go88/HOP-DONG-DANG-NHAP.md) mục 2.11). Không tuyến mới, không migration,
+  không khoá profile mới.
+- **Cửa đặt ở đâu**: `LoginOtpGate` — một hàm truyền vào `SignInAsync`, gọi **sau khi** mật khẩu đã đúng và **trước** `CreateLoginAsync`.
+  Hai lý do: mã 271 không bao giờ nói hộ rằng mật khẩu đúng cho một tài khoản chưa qua cửa mật khẩu; và một lần đăng nhập còn nợ mã không
+  đẩy phiên ở máy khác ra (`uq_login_one_live`, V005). Bản quá tải 5 tham số có mặc định gọi về bản cũ ⇒ mọi nơi gọi khác không phải sửa.
+- 🔴 **Captcha của lần gửi lại**: client gửi lại **đúng ảnh cũ** và không chỗ nào xin ảnh mới (PDN `requestLogin2`:448-459), mà ảnh đã bị
+  tiêu ở lần đầu. Cổng mở một *challenge* trong bộ nhớ (`LoginOtpChallenges`, khoá = SHA-256 của token, sống bằng tuổi ảnh) — chỉ lời gọi
+  mang `otp_code` + đúng token + đúng tên mới được qua cửa captcha. Challenge đóng khi đăng nhập mở được **và cả khi bị từ chối vì lý do
+  khác** (mật khẩu sai, khoá, bảo trì) ⇒ một ảnh vẫn chỉ đáng một lần đoán mật khẩu. Không làm bảng DB: challenge không sống lâu hơn ảnh,
+  cổng khởi động lại thì người chơi quay về ảnh mới.
+- **Trần mã sai**: 10 mã sai / 15 phút **theo người chơi** (`PartitionedRateLimiter`), đếm **trước** khi đọc mã; hết trần thì mọi lần đăng
+  nhập của tài khoản đó bị từ chối cho hết cửa sổ, hình dạng giống hệt trần mật khẩu sai.
+- 🔴 **TOCTOU lead bắt được ở `RegisterAsync`** (gói 1b-1): đọc bí mật S1, kiểm mã theo S1, rồi UPDATE theo `player_id` — giữa hai bước có
+  thể có một QR mới (S2), và hàng S2 bị xác nhận bằng mã của S1. Nay câu UPDATE mang thêm `AND secret = $4` (chính bytes đã kiểm) ⇒ QR đã
+  bị thay thì không xác nhận được gì. Kèm bài tái hiện.
+- **Kiểm** (PG 55511): `GenBTotpTests` 6 bài (thêm "mã của QR cũ không kích hoạt được QR mới" và "tài khoản hỏi mã nợ 271 tới khi mã
+  đến"); `ApiCompositionTests` 2 (golden `api.hitclub.txt` +1 dòng: `LoginOtpChallenges`); `AvatarEndpointTests` 9.
+- **Đột biến** (CLAUDE.md §4), hai phép, cả hai ĐỎ đúng chỗ rồi khôi phục và chạy lại trên bản dựng `--no-incremental`:
+  (1) cho `SpendLoginCodeAsync(...) || true` ⇒ bài mã sai gãy; (2) dời lời gọi cửa xuống **sau** `CreateLoginAsync` ⇒ bài "nợ mã thì không
+  phiên nào mở" gãy (`Expected: "OK" / Actual: "FAIL"`).
+- **Vá kèm**: `AvatarEndpointTests.The_constraint_rejects_an_avatar_id_out_of_range` còn thử `avatar_id = 21`, mà V820 (gói 1, đã LIVE) đã
+  nới `ck_player_avatar` lên 1..60 ⇒ bài đỏ trên main từ lượt 12; nay thử 61.
+
 ## 2026-12-27 — Tab bảo mật đời B: Authenticator OTP của người chơi (chat 03, gói 1b-1)
 
 - **Việc**: tab "Bảo mật" của hộp thông tin tài khoản chưa có đường nào nên không vẽ được mã QR, không kích hoạt được, không lưu được
