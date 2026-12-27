@@ -46,7 +46,7 @@ Luật, theo ảnh luật trong bundle (`Sprites/_2/Info_Page1.png`, `Sprites/In
 | | |
 |---|---|
 | Ma trận | 5 cuộn × 3 hàng, **243 cách**, trả từ cuộn 1 sang phải, mỗi ký hiệu chỉ trả chuỗi dài nhất |
-| Bảng trả (5/4/3 cuộn, xu) | Cleopatra `2` 388/188/88 · Horus `3` 188/80/48 · Anubis `4` 88/40/30 · Kim tự tháp `5` 68/32/18 · Ankh `6` 50/24/14 · bài A `7` 40/20/12 · bài K `8` 32/16/10 · bài Q `9` 24/14/8 · bài J `J` 12/8/6 · bài 10 `10` 8/6/3 |
+| Bảng trả (5/4/3 cuộn, xu) | Pharaoh `2` 388/188/88 · Horus `3` 188/80/48 · Anubis `4` 88/40/30 · Kim tự tháp `5` 68/32/18 · Ankh `6` 50/24/14 · bài A `7` 40/20/12 · bài K `8` 32/16/10 · bài Q `9` 24/14/8 · bài J `J` 12/8/6 · bài 10 `10` 8/6/3 |
 | 🔴 Thứ tự `J` và `10` | `Info_Page2.png` trả theo bậc bài **A > K > Q > J > 10**, nên `J` (12/8/6) cao hơn `10` (8/6/3) — **ngược** với thứ tự `SYMBOL_SMALL_NAME_LIST` của `Config9988.js:74`, vốn chỉ là thứ tự ảnh nhỏ. Bản ghi xác nhận: `"J;300000.00;3;1;6;10"` |
 | Scatter `A` | **chỉ cuộn 2-3-4** (`Config9988.js:61-65`); đủ **3** con ⇒ **10 lượt miễn phí** |
 | Vòng miễn phí | hệ số nhân **tăng 1 mỗi lượt**: 1, 2, … 10 (`infoPage2Left.csv`; `SlotGameWriter9988.js:717-719` tính `freeGameTotal − freeGameRemain + 1`). **Không** mở thêm lượt: bản ghi không bàn miễn phí nào có Scatter, và nhánh `freeGame` của writer không đọc `freeGame` |

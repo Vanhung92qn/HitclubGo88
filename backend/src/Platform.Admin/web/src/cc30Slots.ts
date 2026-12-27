@@ -41,6 +41,12 @@ export interface Cc30SlotArt {
   tall?: number[]
   /** A code the game draws with another picture on one reel (the Witcher: Triss on reel 1, Yennefer on reel 5). */
   swapped?: { code: number; reel: number; file: string; name: string }[]
+  /**
+   * Codes that have no picture because the game draws nothing there: the empty cell of a board the game fills as it goes
+   * (Bí Mật Cleopatra's bonus board, code 15). The page draws the cell empty and still names it; a code left out of this list
+   * and of public/cc30/<gid>/ would ask the browser for a file that is not there.
+   */
+  blank?: number[]
   /** The sub-symbol a grid marks cells with (the Witcher's twin swords), as marks names them. */
   mark?: { file: string; name: string }
 }
@@ -261,6 +267,34 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       },
     },
   },
+  630: {
+    name: 'Bí Mật Cleopatra (Hitclub/Go88)',
+    // Pharaoh, the dearest symbol: a face reads at badge size where the card letters do not.
+    badge: '/cc30/630/symbol-1.png',
+    rtp: 95.1,
+    rtpSource: 'CleopatraRtpTests, 30.000.000 lượt mỗi đầu thang: 95,10 % (quay tính tiền 34,02 % + miễn phí 45,35 % + bonus 13,75 % + hũ 1,98 %) — như nhau ở cả năm mức cược vì mầm hũ là 500 lượt cược ở mức nào cũng vậy; gamble trả lại đúng 100 %, không kéo tỉ lệ máy',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí rồi Wild phủ cả 5 cuộn)',
+      '2': 'Vòng quay miễn phí (10 lượt, hệ số nhân 1→10)',
+      '3': 'Vòng bonus giữ-và-quay (5 con Bọ)',
+      '4': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/630',
+      // Vàng trội của nền bản này (Sprites/bg_Cleo.png); hình số liệu vẫn nằm trên nền của hệ thống.
+      accent: '216, 179, 79',
+      symbols: {
+        1: 'Pharaoh', 2: 'Horus', 3: 'Anubis', 4: 'Kim tự tháp', 5: 'Ankh',
+        6: 'Bài A', 7: 'Bài K', 8: 'Bài Q', 9: 'Bài J', 10: 'Bài 10',
+        11: 'Scatter — mặt nạ pharaoh (3 cái ở cuộn 2-3-4: 10 lượt miễn phí)',
+        12: 'Con Bọ (5 con: mở vòng bonus; trên bàn bonus mỗi con giữ một số xu)',
+        13: 'Wild Cleopatra (chỉ vòng miễn phí; đủ 5 cuộn thì nổ hũ)',
+        14: 'Thần RA (chỉ bàn bonus: gom hết Bọ đang có rồi giữ tổng)',
+        15: 'Ô trống của bàn bonus',
+      },
+      blank: [15],
+    },
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     // The red shirt: the game's dearest symbol and the one that still reads at badge size (the letters do not).
@@ -341,6 +375,10 @@ export function cc30SlotArt(gameId: number): Cc30SlotArt | null {
 
 /** The picture of a cell and what it is, taking the reel into account for a code the game swaps there. */
 export function cc30Symbol(art: Cc30SlotArt, code: number, reel: number): { src: string; name: string } {
+  if ((art.blank ?? []).includes(code)) {
+    return { src: '', name: art.symbols[code] ?? `Ký hiệu ${code}` }
+  }
+
   const swapped = art.swapped?.find((s) => s.code === code && s.reel === reel)
   return swapped
     ? { src: `${art.dir}/${swapped.file}`, name: swapped.name }
