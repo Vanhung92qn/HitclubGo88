@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Client, gói Z phần hai: chat Keno 2415, thẻ khách hàng thân thiết, đăng nhập hỏi mã, chưa build (chat 04)
+
+- **Việc**: K10 và K11 (hộp chat Keno 2415: cùng hai lỗi của Number Game), LY1 (hộp tài khoản), DN1 (đăng nhập hỏi mã Authenticator), mỗi vá một commit trên hai nhánh client, thử bằng Preview, đối chứng
+  bằng bản build gói Y. Mục "Chờ gói Z" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md). K11 chờ chủ duyệt cùng N10.
+- **Khác mô tả ban đầu ở ba chỗ**:
+  - LY1 chỉ xảy ra khi trả lời tới sau khi hộp đã đóng (engine đặt mọi ô của thành phần đã huỷ về null), không phải mỗi lần mở hộp.
+  - DN1: câu "Mã xác thực không được để trống!" là của client, hiện lúc bấm OK ở ô 6 số. Miễn mã 271 như các mã kia thì hết câu đó nhưng hỏng ca đóng ô rồi đăng nhập lại, nên vá chỗ khác.
+  - Câu hướng dẫn captcha ở popup đăng nhập đã hiện sẵn: popup đang chạy là `PopupDangNhapPublic.prefab`, không phải `PopupDangNhap.prefab`. Không vá.
+- **Cạm bẫy**: tên prefab không nói prefab nào đang chạy; xem chỗ `cc.instantiate` rồi đo trên trang trước khi sửa.
+
 ## 2026-12-27 — Lượt deploy 17: khách ảo Hắc Hồng, ô thưởng 3012 trên trang chỉnh cầu, Nuôi số 302, đăng nhập hỏi OTP; mở Long Tu (lead)
 
 - `2821b73a9`, Hitclub 08:20, Go88 08:23, game-probe PASS 56 game ở cả hai cổng. Migration: V921 (cài đặt khách ảo của 610), V956 (ô thưởng trong lệnh đặt kết quả của 3012).
