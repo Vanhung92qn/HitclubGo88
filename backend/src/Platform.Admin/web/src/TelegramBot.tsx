@@ -13,8 +13,12 @@ const CHECKING_POLL_MS = 2500
 
 type Tone = 'ok' | 'muted' | 'busy' | 'bad'
 const STATUS: Record<string, { label: string; tone: Tone; text: string }> = {
-  ok: { label: 'Đang chạy', tone: 'ok', text: 'Bot đang nhận tin. Người chơi kích hoạt và hủy SĐT được.' },
-  off: { label: 'Đang tắt', tone: 'muted', text: 'Token đã được kiểm. Bật công tắc để mở xác minh SĐT cho người chơi.' },
+  ok: { label: 'Đang chạy', tone: 'ok', text: 'Bot đang nhận tin. Người chơi kích hoạt và hủy SĐT qua bot.' },
+  off: {
+    label: 'Đang tắt',
+    tone: 'muted',
+    text: 'Token đã được kiểm. Bật công tắc để người chơi kích hoạt SĐT qua bot; đang tắt thì mã kích hoạt gửi vào Hộp thư của họ.',
+  },
   'no-token': { label: 'Chưa có token', tone: 'muted', text: 'Dán token lấy từ @BotFather vào ô bên dưới.' },
   checking: { label: 'Đang kiểm', tone: 'busy', text: 'Worker đang hỏi Telegram token mới thuộc bot nào — thường vài giây.' },
   key: {
@@ -162,7 +166,10 @@ export default function TelegramBotPage({ onExpired }: { onExpired: () => void }
     const res = await api.setTelegramBotEnabled(!view.enabled)
     setBusy(false)
     if (res.ok) {
-      setNote({ tone: 'ok', text: view.enabled ? 'Đã tắt bot: xác minh SĐT đóng trong vài giây.' : 'Đã bật bot.' })
+      setNote({
+        tone: 'ok',
+        text: view.enabled ? 'Đã tắt bot: trong vài giây, mã kích hoạt quay về Hộp thư của người chơi.' : 'Đã bật bot.',
+      })
       await load()
     } else {
       fail(res)
@@ -275,7 +282,7 @@ export default function TelegramBotPage({ onExpired }: { onExpired: () => void }
           </button>
         </form>
         <p className="tg-hint">
-          Lưu token mới là thay bot: worker kiểm token rồi mới mở lại xác minh SĐT. Người chơi đã liên kết vẫn giữ số, nhưng phải bấm{' '}
+          Lưu token mới là thay bot: worker kiểm token rồi mới mở lại kích hoạt qua bot. Người chơi đã liên kết vẫn giữ số, nhưng phải bấm{' '}
           <b>Bắt đầu</b> ở bot mới thì mới nhận được mã hủy.
         </p>
       </section>

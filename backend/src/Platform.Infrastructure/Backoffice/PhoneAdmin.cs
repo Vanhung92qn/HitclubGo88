@@ -9,15 +9,19 @@ using Platform.Core.Time;
 
 namespace Platform.Infrastructure.Backoffice;
 
-/// <summary>A player's link as the page shows it: the number in full (a superadmin) or masked (<c>*****45678</c>).</summary>
-public sealed record PhoneLinkView(string Phone, long TelegramUserId, DateTimeOffset LinkedAt);
+/// <summary>
+/// A player's link as the page shows it: the number in full (a superadmin) or masked (<c>*****45678</c>).
+/// <see cref="TelegramUserId"/> is null when the number was activated through the player's inbox, not through the bot (V824).
+/// </summary>
+public sealed record PhoneLinkView(string Phone, long? TelegramUserId, DateTimeOffset LinkedAt);
 
 /// <summary>
 /// One link or unlink of a player. <see cref="Kind"/>: 1 linked · 2 unlinked by the player · 3 unlinked by an admin (who, why, and the
 /// bot's notice to the number's owner: 0 to send · 1 sent · 2 could not be sent · 3 too old to send).
 /// </summary>
+/// <remarks><see cref="TelegramUserId"/> is null for a link or unlink that did not go through the bot (V824).</remarks>
 public sealed record PhoneEventView(
-    long Id, short Kind, string Phone, long TelegramUserId, DateTimeOffset At, long? AdminId, string? Reason, short? Notice, DateTimeOffset? NoticeAt);
+    long Id, short Kind, string Phone, long? TelegramUserId, DateTimeOffset At, long? AdminId, string? Reason, short? Notice, DateTimeOffset? NoticeAt);
 
 /// <summary>A player's phone on the admin's page: whether the numbers are in full, the link (none: no number) and its events, newest first.</summary>
 public sealed record PlayerPhoneView(bool Full, PhoneLinkView? Link, IReadOnlyList<PhoneEventView> Events);
@@ -63,7 +67,10 @@ public sealed class PhoneAdmin(NpgsqlDataSource dataSource, BusinessCalendar cal
             await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                link = new PhoneLinkView(Shown(reader.GetString(0), full), reader.GetInt64(1), reader.GetFieldValue<DateTimeOffset>(2));
+                link = new PhoneLinkView(
+                    Shown(reader.GetString(0), full),
+                    reader.IsDBNull(1) ? null : reader.GetInt64(1),
+                    reader.GetFieldValue<DateTimeOffset>(2));
             }
         }
 
@@ -79,7 +86,7 @@ public sealed class PhoneAdmin(NpgsqlDataSource dataSource, BusinessCalendar cal
                     reader.GetInt64(0),
                     reader.GetInt16(1),
                     Shown(reader.GetString(2), full),
-                    reader.GetInt64(3),
+                    reader.IsDBNull(3) ? null : reader.GetInt64(3),
                     reader.GetFieldValue<DateTimeOffset>(4),
                     reader.IsDBNull(5) ? null : reader.GetInt64(5),
                     reader.IsDBNull(6) ? null : reader.GetString(6),

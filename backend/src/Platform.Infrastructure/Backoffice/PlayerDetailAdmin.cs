@@ -158,15 +158,11 @@ public sealed class PlayerDetailAdmin(NpgsqlDataSource dataSource, BusinessCalen
             phone["phone"] = superadmin ? PhoneNumbers.Local(number) : PhoneNumbers.Masked(number);
         }
 
-        // The generation-B number (V823) and the code open for it right now: a sandbox sends no SMS, so this is where the code can
-        // be read when the player's inbox is not at hand. The code activates a number, so it is a superadmin's alone, as the number is.
+        // The code open right now for a generation-B activation through the inbox (V823; since V824 the number itself is 'phone', the one
+        // row): a sandbox sends no SMS, so this is where the code can be read when the player's inbox is not at hand. The code activates a
+        // number, so it is a superadmin's alone, as the number is.
         if (profile["phoneGenB"] is JsonObject activated)
         {
-            if (activated["phone"]?.GetValue<string>() is { } mobile)
-            {
-                activated["phone"] = superadmin ? PhoneNumbers.Local(mobile) : PhoneNumbers.Masked(mobile);
-            }
-
             if (activated["codePhone"]?.GetValue<string>() is { } asked)
             {
                 activated["codePhone"] = superadmin ? PhoneNumbers.Local(asked) : PhoneNumbers.Masked(asked);

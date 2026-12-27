@@ -57,6 +57,36 @@ public sealed class PhoneAdminTests(PostgresFixture fixture)
         Assert.DoesNotContain(linked, (await directory.ListAsync(new PlayerFilter(null, null, null, null, 1, 50, HasPhone: false), Ct)).Items.Select(p => p.Id));
     }
 
+    /// <summary>
+    /// A number activated through the player's inbox (PlayerPhoneStore, V823; one home since V824) is on the same page, with no Telegram
+    /// user to show: the page reads a null id instead of throwing, and the admin's unlink writes its event with notice 2 — there is no chat
+    /// to tell — so the worker never picks it up as a notice waiting.
+    /// </summary>
+    [Fact]
+    public async Task A_number_activated_through_the_inbox_is_on_the_page_with_no_telegram_user_and_its_unlink_tells_nobody()
+    {
+        await using var w = await World.CreateAsync(fixture);
+        var player = await w.SignUpAsync("phonead05");
+        var inbox = new PlayerPhoneStore(w.Db.App, w.Clock);
+        var typed = PhoneNumbers.Local(Number);
+        Assert.Equal(PhoneCodeFate.Sent, (await inbox.SendCodeAsync(player, typed, Ct)).Fate);
+        var code = await w.Db.ScalarAsync<string>($"SELECT code FROM identity.player_phone WHERE player_id = {player}");
+        Assert.Equal(PhoneActivationFate.Activated, (await inbox.ActivateAsync(player, typed, code, Ct)).Fate);
+
+        var view = await w.Admin.ReadAsync(player, full: true, Ct);
+        Assert.Equal((typed, (long?)null), (view.Link!.Phone, view.Link.TelegramUserId));
+        Assert.Equal(((short)1, typed, (long?)null), (view.Events[0].Kind, view.Events[0].Phone, view.Events[0].TelegramUserId));
+
+        w.Clock.Advance(TimeSpan.FromMinutes(2));
+        Assert.Equal(PhoneUnlinkOutcome.Unlinked, (await w.Admin.UnlinkAsync(player, Reason, w.Actor, Ip, Ct)).Outcome);
+        var removed = (await w.Admin.ReadAsync(player, full: true, Ct)).Events[0];
+        Assert.Equal(
+            ((short)3, (long?)null, (short?)2, (DateTimeOffset?)w.Clock.GetUtcNow()),
+            (removed.Kind, removed.TelegramUserId, removed.Notice, removed.NoticeAt));
+        Assert.Empty(await w.Phones.ReadNoticesAsync(5, Ct));
+        Assert.Null(await w.Phones.ReadPhoneAsync(player, Ct));
+    }
+
     [Fact]
     public async Task An_admin_removes_a_link_once_with_a_reason_its_owner_to_be_told_and_the_audit_holds_neither_number_nor_reason()
     {

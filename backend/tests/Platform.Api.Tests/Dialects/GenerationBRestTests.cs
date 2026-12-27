@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Platform.Api.Dialects.SimmsJson;
 using Platform.Core.Identity;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Tests.Dialects;
 
@@ -82,6 +83,25 @@ public sealed class GenerationBRestTests
         { "hitclub", "/ahit" }, { "hitclub", "/ahitdemo" }, { "hitclub", "/8go88" }, { "hitclub", "/8go88demo" },
         { "go88", "/8go88" }, { "go88", "/8go88demo" }, { "go88", "/ahit" }, { "go88", "/ahitdemo" },
     };
+
+    /// <summary>
+    /// The line under the number box says which way a code comes right now (V824): the players' Telegram bot when it is open here, and the
+    /// sandbox's inbox when it is not. Both profiles are built the way the host's own cache builds them (SimmsJsonProfiles).
+    /// </summary>
+    [Fact]
+    public void The_activation_popups_own_line_says_which_way_a_code_comes()
+    {
+        var origin = PublicOrigin.Parse(ApiHost.Origin);
+        foreach (var path in SimmsJsonProfile.Paths)
+        {
+            string Line(bool byBot) => (string)JsonNode.Parse(
+                SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], [], phoneByBot: byBot))!
+                ["activePhoneNumberData"]!["textKichHoatPopup"]!;
+
+            Assert.Equal("Mã xác thực sẽ gửi vào Hộp thư của bạn", Line(false));
+            Assert.Equal("Mã xác thực sẽ gửi qua bot Telegram", Line(true));
+        }
+    }
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
@@ -160,7 +180,8 @@ public sealed class GenerationBRestTests
         // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
         // numbergame's two, Number Game 609's REST root and socket, since its lane (ticket 21; docs/cong/go88/HOP-DONG-NUMBER-GAME.md).
         // activePhoneNumberData and pay.urls' two postSendOtp / postVerifyOtp since package 3b: the phone popup's settings and its two
-        // commands (SimmsJsonRest.Phone.cs) — the popup opens on the "type a number" tab and the code goes to the player's inbox.
+        // commands (SimmsJsonRest.Phone.cs) — the popup opens on the "type a number" tab, and textKichHoatPopup says which way a code
+        // comes: here the inbox, because this host has no bot (package 4; the line with one: the fact below).
         // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
         // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
         // nativeMapping, empty, since the owner's console line of 27/12: without it each client writes an error at its login screen.

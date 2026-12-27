@@ -85,7 +85,11 @@ export function PhoneDrawer({
     setConfirming(false)
     if (result.ok) {
       setReason('')
-      setDone(`Đã gỡ số ${result.value.phone}. Bot sẽ báo vào Telegram của chủ số trong ít phút.`)
+      setDone(
+        view?.link?.telegramUserId != null
+          ? `Đã gỡ số ${result.value.phone}. Bot sẽ báo vào Telegram của chủ số trong ít phút.`
+          : `Đã gỡ số ${result.value.phone}. Số này kích hoạt qua Hộp thư nên bot không có chỗ để báo.`,
+      )
       onChanged()
       await load()
     } else if (result.status === 401) {
@@ -117,7 +121,9 @@ export function PhoneDrawer({
                 <span className="pp-kicker">Đã kích hoạt</span>
                 <div className="pp-number">{view.link.phone}</div>
                 <div className="pp-facts">
-                  <span>Telegram ID <b className="pp-mono">{view.link.telegramUserId}</b></span>
+                  {view.link.telegramUserId != null
+                    ? <span>Telegram ID <b className="pp-mono">{view.link.telegramUserId}</b></span>
+                    : <span>Kích hoạt <b>qua Hộp thư</b></span>}
                   <span>Gắn lúc <b>{when(view.link.linkedAt)}</b></span>
                 </div>
               </section>
@@ -138,7 +144,10 @@ export function PhoneDrawer({
               <section className="pp-card pp-unlink">
                 <h4>Gỡ SĐT hộ người chơi</h4>
                 <p className="pp-dim">
-                  Dùng khi người chơi mất Telegram. Liên kết bị xoá, số được giải phóng; bot báo vào Telegram của chủ số (không kèm lý do).
+                  Dùng khi người chơi mất Telegram. Liên kết bị xoá, số được giải phóng;{' '}
+                  {view.link.telegramUserId != null
+                    ? 'bot báo vào Telegram của chủ số (không kèm lý do).'
+                    : 'số này kích hoạt qua Hộp thư nên bot không có chỗ để báo.'}
                 </p>
                 <label className="pp-label" htmlFor="pp-reason">Lý do (bắt buộc, lưu vào nhật ký)</label>
                 <textarea

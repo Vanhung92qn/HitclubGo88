@@ -29,6 +29,59 @@ Mục mới nhất ở trên cùng.
 - **Test**: `LiveBoardClientTests`, `LiveGenBJackpotMoneyTests`, `LiveGenerationBJackpotTests`, bài socket 2306. Đột biến: bỏ chốt "có số nguồn thì
   đứng yên" ⇒ lệnh nổ cũ nổ thay vì bị huỷ, bài đỏ.
 
+## 2026-12-27 — Kích hoạt SĐT qua bot Telegram, và MỘT nhà cho số (chat 03 đợt 4, gói 4, V824)
+
+- **Việc**: chủ dự án muốn "kích hoạt số điện thoại qua telegram". Đời B đã có đường Hộp thư (gói 3b, V823) và dây Telegram của dòng cũ đã
+  có đủ (`PhoneStore`, `TelegramBotGate`, worker long polling, trang admin *Bot Telegram*). Gói này nối hai thứ đó vào popup
+  "Kích hoạt SĐT" của client đời B và **dồn số về một bảng**.
+- **Tệp chính**: `Sql/V824_phone_one_home.sql` (+ migration `20261229120000_PhoneOneHome`) · `SimmsJsonRest.Phone.cs` ·
+  `PlayerPhoneStore.cs` · `SimmsJsonProfile.cs` / `SimmsJsonProfiles.cs` (dòng nhắc trong popup theo bot) · `PhoneActivation.cs`,
+  `PhoneStarts.cs`, `PhoneBotWords.cs` · `PhoneAdmin.cs`, `PlayerDetailAdmin.cs` · trang admin (`PlayerDetail.tsx`, `PlayerPhone.tsx`,
+  `TelegramBot.tsx`, `api.ts`, `playerDetailApi.ts`) · `e2e/genb-phone-flow.mjs` · hợp đồng `docs/cong/go88/HOP-DONG-DANG-NHAP.md` §2.12.
+- **Nghiệp vụ**:
+  - `TelegramBotGate` quyết định cả hai lệnh. Bot mở ⇒ `send-otp` trả thêm ô **`url`** = `https://t.me/<bot>?start=<mã>`, popup hiện nút
+    MỞ TELEGRAM (vá P2 của chat 04, đã có trong nguồn client, **chưa phát hành**); bot đóng ⇒ trả lời y như cũ, mã vào Hộp thư. Không có
+    công tắc mới: chủ dán token ở trang admin, lead đặt `TELEGRAM_BOT_KEY` trong `.env` của **từng** cổng.
+  - **Một nhà cho số**: cả hai đường ghi `identity.phone_link`. "Một số một tài khoản" là `uq_phone_link_phone` + khoá chính `player_id`,
+    do chính câu INSERT phân xử (bắt `23505` ⇒ rollback ⇒ "số đã có chủ"), không bao giờ do đọc trước rồi ghi. Đăng nhập, xác thực phiên,
+    trang admin và lệnh gỡ của admin đọc đúng một hàng ấy.
+  - Hai cột `telegram_*` của `phone_link` và `phone_event.telegram_user_id` **nhận null** (kích hoạt qua Hộp thư không có chat), giữ
+    "cùng null hoặc cùng có" bằng `ck_phone_link_telegram`; `identity.admin_unlink_phone` ghi `notice = 2` khi không có chat, để tin báo
+    không nằm chờ worker mãi mãi.
+  - Dòng nhắc `textKichHoatPopup` đổi theo bot, đi cùng hồ sơ đã dựng sẵn (không thêm lượt đọc DB); đọc không được trạng thái bot thì coi
+    như **đóng**.
+  - Mã rút trước khi bật bot vẫn dùng được: bot mở mà dây Telegram trả `NoRequest` thì thử tiếp đường Hộp thư (`NoRequest` không tính một
+    lần nhập sai).
+- **Đánh đổi (lead chốt)**: V824 **không** bỏ `player_phone.phone`, `activated_at`, `ux_player_phone_number` — deploy cuộn chạy migration
+  trước khi api mới lên, mà api đời trước còn đọc `phone` ở mỗi lần đăng nhập. Mã mới không đọc cũng không ghi hai cột ấy
+  (`identity.admin_player_profile` cũng đã thôi đọc); việc xoá ghi vào phiếu 26 của đợt.
+- **Cạm bẫy**:
+  - 🔴 **e2e chạy bằng DLL đã build sẵn** (`bin/Debug/net10.0`), `genb-local.mjs` **không** build gì: lượt đầu chạy với `Platform.Migrator`
+    build từ 10:05 ⇒ DB không có V824 ⇒ `23502 telegram_user_id`, và đối soát của worker báo `42703 column s.pool_level does not exist`
+    (migration của làn khác cũng thiếu). Thấy e2e đỏ bằng lỗi lược đồ thì **dựng cả solution** (`dotnet build Platform.slnx`) trước khi
+    nghi mã.
+  - `psql -At` in boolean là `t`/`f`, nhưng `::text` biến nó thành `true` ⇒ chốt kiểm so với `'1|t'` đỏ oan (`"1|true"`). Bỏ ép kiểu.
+  - `GenBRestTests` còn kỳ vọng `c.message` rỗng từ trước gói 3a (captcha màu đặt nhãn "Nhập các ký tự bên dưới" cho kiểu trơn) ⇒ **đỏ sẵn
+    trên main**; sửa kỳ vọng theo `CaptchaPuzzle.PlainMessage` (client hiện nhãn ấy: `T024/CaptchaManager.ts:119`,
+    `T615/PopupChangePassword.ts:107`).
+  - `PhoneAdmin` đọc `telegram_user_id` bằng `GetInt64` ⇒ ném trên một liên kết qua Hộp thư; đổi sang `long?` + `IsDBNull` và thêm một bài
+    cho đúng cảnh đó.
+- **Kiểm**: `GenBPhoneTests` 10/10 (hai bài mới: bot mở phát link và mã của bot kích hoạt được; một số một tài khoản dù hai đường khác
+  nhau) · `PhoneOneHomeMigrationTests` 1/1 (backfill trên DB có dòng mọi trạng thái, `MigrateThroughAsync`) · `PhoneAdminTests` 8/8 ·
+  `PhoneVerificationTests`, `PhoneRulesTests`, `TelegramPlayerBotTests`, `IdentitySchemaTests`, `PlayerDetailAdminTests`,
+  `TelegramBotAdminTests` 181/181 · `GenBSessionTests`, `GenBAccountTests`, `GenBRestTests` 27/27 · `Platform.Api.Tests` trọn bộ 196/196
+  (golden `api.hitclub.txt` thêm 6 dòng của `AddPhoneVerification`) · `Platform.Architecture.Tests` 127/127 · `tsc --noEmit` + `vite build`
+  của trang admin sạch.
+- **Đột biến**: bỏ `CONSTRAINT uq_phone_link_phone` khỏi V490 ⇒ `One_number_belongs_to_one_account_whichever_way_the_other_took` ĐỎ
+  (`Expected NumberTaken, Actual Linked`) và bài cũ `A_number_another_account_activated_is_refused…` cũng ĐỎ; khôi phục bằng cách **ghi
+  lại tệp** (mtime = bây giờ) rồi `dotnet build --no-incremental` ⇒ xanh lại 11/11.
+- **e2e `phone-flow` (hitclub, bản phát hành `hitclub-2612`)**: mọi chốt nghiệp vụ XANH — số vào `identity.phone_link` với
+  `telegram_user_id` null, một sự kiện kind 1, mã bị tiêu, popup báo thành công, client giữ số và còn số sau khi tải lại trang; đối soát
+  của worker sạch ở lượt chạy trọn (25 tài khoản, 2 giao dịch, 4 bút toán, outbox 0). Còn đỏ hai chỗ **không phải của gói này**: chốt "no uncaught error on the page" bắt các lỗi client sẵn có của
+  bản phát hành (LY1 `LayerLoyalty.clearMilestoneItems`; callback `postSafeLoad` và `getQRCode`/`showQRCode` ghi vào node đã bị huỷ — popup
+  SĐT huỷ hộp tài khoản), và một lượt `page.goto` quá hạn 30 s lúc máy đang tải. `genb-phone-flow.mjs` chưa có cơ chế "lỗi đã biết của một
+  bản build" như `genb-flow.mjs` (`KNOWN_DEFECTS`, lead duyệt từng chữ ký) — đã báo lead.
+
 ## 2026-12-27 — Lượt deploy 23: mức cược thứ mười một của slot cc30, hết dòng log đỏ lúc vào game (lead)
 
 - `c90f9f05f`, Hitclub 13:14, Go88 13:18, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V963 (đọc lại lưới của một game cc30), V1000 (mức cược khoá `b` của họ slot cc30).

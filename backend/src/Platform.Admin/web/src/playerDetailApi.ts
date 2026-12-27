@@ -25,13 +25,16 @@ export interface DetailProfile {
   /** A superadmin's only: null otherwise. */
   createdIp: string | null
   avatarId: number | null
-  /** In full for a superadmin, masked ('*****45678') otherwise. */
-  phone: { phone: string; telegramUserId: number; linkedAt: string } | null
   /**
-   * The number activated in the generation-B account popup (V823), and the code open for it right now — this sandbox sends no SMS,
-   * the code goes to the player's inbox and here. Numbers in full for a superadmin, masked otherwise; the code: a superadmin's only.
+   * The player's one number, whichever way it was activated (V824). In full for a superadmin, masked ('*****45678') otherwise;
+   * telegramUserId is null when the number was activated through the player's inbox instead of the bot.
    */
-  phoneGenB: { phone: string | null; activatedAt: string | null; code: string | null; codePhone: string | null; codeUntil: string | null } | null
+  phone: { phone: string; telegramUserId: number | null; linkedAt: string } | null
+  /**
+   * The code open right now for an activation through the inbox (V823) — this sandbox sends no SMS, the code goes to the player's
+   * inbox and here. The number it was asked for is masked unless a superadmin; the code itself: a superadmin's only.
+   */
+  phoneGenB: { code: string | null; codePhone: string | null; codeUntil: string | null } | null
   email: { email: string; setAt: string } | null
   login: DetailLogin | null
 }

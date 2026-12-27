@@ -105,7 +105,9 @@ internal static partial class SimmsJsonRest
         builder.Services.AddSingleton<Paygate.PaygateEndpoints.MoveLimiter>();
         // The players' authenticators (V821). Its sealing key is optional: with none the security tab says so and the host starts all the same.
         builder.Services.AddSingleton<PlayerTotpStore>();
-        // The players' phone numbers (V823): the sandbox's code goes to the inbox, so nothing of a gateway is needed here.
+        // The players' phone numbers, both ways to one (V824): the players' Telegram bot (AddPhoneVerification — its sealing key is
+        // optional, and without it the bot is simply closed) and, while that is closed, the sandbox's own code into the inbox (V823).
+        builder.Services.AddPhoneVerification(builder.Configuration);
         builder.Services.AddSingleton<PlayerPhoneStore>();
         builder.Services.AddSingleton<LoginOtpChallenges>();
         AddBetHistory(builder.Services);

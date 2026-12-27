@@ -89,7 +89,7 @@ internal sealed record SessionData(
     [property: JsonPropertyName("allow_withdraw_safe"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowWithdrawSafe = null);
 
 /// <summary>
-/// The body of both phone commands ([H] T613/PopupActivePhone.ts:206-214 and :233-241): <c>{phone, app_id, fg_id}</c>, and
+/// The body of both phone commands ([H] T613/PopupActivePhone.ts:211-215 and :238-243): <c>{phone, app_id, fg_id}</c>, and
 /// <c>code</c> with them on the second. <c>app_id</c> and <c>fg_id</c> are the client's own and are not read here (§2.7).
 /// </summary>
 internal sealed record PhoneOtpForm(
@@ -98,12 +98,14 @@ internal sealed record PhoneOtpForm(
 
 /// <summary>
 /// What the phone popup reads — <c>{success, msg}</c>, not this dialect's <c>{status, code, message}</c>: it branches on
-/// <c>success</c> and toasts <c>msg</c> on every refusal ([H] T613/PopupActivePhone.ts:218-231, :246-262). Both keys are always
-/// written, a failure of the host included.
+/// <c>success</c> and toasts <c>msg</c> on every refusal ([H] T613/PopupActivePhone.ts:219-231, :249-260). Both keys are always
+/// written, a failure of the host included. <c>url</c> comes with them only when the code is coming through the players' Telegram
+/// bot (V824): the popup's MỞ TELEGRAM opens it, and a client without that button ignores the key.
 /// </summary>
 internal sealed record PhoneOtpReply(
     [property: JsonPropertyName("success")] bool Success,
-    [property: JsonPropertyName("msg")] string Msg);
+    [property: JsonPropertyName("msg")] string Msg,
+    [property: JsonPropertyName("url"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Url = null);
 
 /// <summary>
 /// One entry of <c>otps</c>: the kind of authenticator and whether it is on. <c>type</c> is the client's own spelling,
