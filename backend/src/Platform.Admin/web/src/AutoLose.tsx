@@ -23,11 +23,12 @@ const GAMES: Record<number, string> = {
   602: 'Tam Hoa (Hitclub/Go88)',
   607: 'Đào Vàng (Hitclub/Go88)',
   609: 'Number Game (Hitclub/Go88)',
+  611: 'Cò Quay Nga (Hitclub/Go88)',
   612: 'Long Tu (Hitclub/Go88)',
 }
 const SUPPORTED: readonly number[] = [100, 2012, 2009, 420, 206, 2506, 407, 400, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
-const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012, 601, 602, 607, 609, 612]
+const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012, 601, 602, 607, 609, 611, 612]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.

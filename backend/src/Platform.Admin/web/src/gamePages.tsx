@@ -37,6 +37,7 @@ import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
 import DaoVangPage from './DaoVang'
 import LongTuPage from './LongTu'
+import RussianRoulettePage from './RussianRoulette'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
@@ -274,6 +275,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'longtu',
         control: { label: 'Long Tu (Hitclub/Go88)', icon: 'cube', portalGame: 612 },
         render: (page) => <LongTuPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'RussianRoulette',
+    pages: [
+      // The gen-B portals' six-chamber cylinder (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md): only where their hosts serve it.
+      {
+        view: 'russianroulette',
+        control: { label: 'Cò Quay Nga (Hitclub/Go88)', icon: 'target', portalGame: 611 },
+        render: (page) => <RussianRoulettePage onExpired={page.onExpired} />,
       },
     ],
   },

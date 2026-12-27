@@ -1722,6 +1722,146 @@ export async function getLiveJackpotTable(id: number): Promise<Result<LiveJackpo
 // A live table's jackpot ask (V811), on the round taking bets: 2305 gates 1..2, 2306 gates 1..7. status, reason, gn as askBatMonJackpot's.
 export const askLiveJackpot = askBatMonJackpot
 
+// Cò Quay Nga 611's board (the gen-B portals' six-chamber cylinder: two gunmen — 10 Xanh · 11 Đỏ — and the six chambers 1..6;
+// game.russianroulette_admin_table, V932, with what RussianRouletteResultAdmin adds by the game's rules): the newest round (or the one asked
+// by number) — who fired first, who was left standing, which chamber was live, where the outcome came from (1 the draw · 2 chỉnh cầu ·
+// 3 auto thua · 4 a pop) and the jackpot's three reels only once its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded,
+// 5 refunding), never the outcome drawn at its open; what the round took, paid and left the house —, its real money per gate, its real
+// bettors, the newest 100 settled rounds, the set result waiting, the jackpot and its newest asks (status 1 asked · 2 popped · 3 cancelled).
+// houseIf: what the round's real money would leave the house under each of the twelve outcomes, in the rules' own order.
+export interface RussianRouletteTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    starter: number | null
+    winner: number | null
+    chamber: number | null
+    source: number | null
+    reels: number[] | null
+    players: number
+    staked?: number
+    paid?: number
+    houseNet?: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number }>
+  houseIf: Array<{ starter: number; winner: number; chamber: number; houseNet: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ gate: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{
+    counter: number
+    starter: number
+    winner: number
+    chamber: number
+    source: number
+    reels: number[]
+    settledAt: string
+    players: number
+    stake: number
+    returned: number
+  }>
+  pending: { starter: number; winner: number; chamber: number; createdBy: string; createdAt: string; note: string | null } | null
+  jackpot: {
+    amount: number
+    seed: number
+    contributionBps: number
+    cap: number | null
+    asks: Array<{
+      id: number
+      gn: number
+      gate: number
+      status: number
+      askedBy: string
+      askedAt: string
+      decidedAt: string | null
+      reason: string | null
+      amount: number | null
+      note: string | null
+      realShares: number
+      realPaid: number
+    }>
+  } | null
+}
+
+// What an outcome shown would do to Cò Quay Nga 611's newest round (RussianRouletteResultAdmin, by RoundRules.Settle): the gunman left
+// standing pays 2 times a stake on him, the live chamber 6 times a stake on it, the stake included.
+export interface RussianRoulettePreview {
+  starter: number
+  winner: number
+  chamber: number
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export interface RussianRouletteSetResult {
+  starter: number
+  winner: number
+  chamber: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getRussianRouletteTable(id: number, counter: number | null = null): Promise<Result<RussianRouletteTable>> {
+  const query = counter === null ? '' : `?counter=${counter}`
+  const res = await fetch(`/api/admin/games/${id}/russianroulette-table${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as RussianRouletteTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewRussianRoulette(id: number, starter: number, chamber: number): Promise<Result<RussianRoulettePreview>> {
+  const res = await fetch(`/api/admin/games/${id}/russianroulette-preview?starter=${starter}&chamber=${chamber}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as RussianRoulettePreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setRussianRouletteResult(
+  id: number,
+  starter: number,
+  chamber: number,
+  note: string | null,
+): Promise<Result<RussianRouletteSetResult>> {
+  const res = await fetch(`/api/admin/games/${id}/russianroulette-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ starter, chamber, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: RussianRouletteSetResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearRussianRouletteResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/russianroulette-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Cò Quay Nga's jackpot ask (V932): of the round taking bets, on a CHAMBER 1..6 — its close lays that chamber live, keeps the gunman the
+// draw sent first, and shows the round's own picture on all three reels. status, reason and gn as askTamHoaJackpot's.
+export const askRussianRouletteJackpot = askBatMonJackpot
+
 // Tam Hoa 602's board (the gen-B portals' one wheel of three gates, 1 Ngô · 2 Thục · 3 Ngụy; game.tamhoa_admin_table, V792, with what
 // TamHoaResultAdmin adds by the game's rules): the newest round (or the one asked by number) — its result, the result's source (1 the draw ·
 // 2 chỉnh cầu · 3 auto thua · 4 a pop) and the jackpot's four reels only once its bets are closed (status 2 closed, 3 settled; 1 open,

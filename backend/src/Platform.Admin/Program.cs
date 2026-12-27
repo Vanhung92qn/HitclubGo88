@@ -24,6 +24,7 @@ IAdminModule[] games =
     new TamHoaAdminModule(),
     new DaoVangAdminModule(),
     new LongTuAdminModule(),
+    new RussianRouletteAdminModule(),
     new AviatorAdminModule(),
     new LoDeAdminModule(),
     new LoDeMd5AdminModule(),
