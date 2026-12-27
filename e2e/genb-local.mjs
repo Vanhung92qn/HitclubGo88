@@ -243,6 +243,7 @@ if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
 const BATMON = phases.includes('batmon-wire');
 // The same table with its guests on (HOP-DONG-BAT-MON.md §8.5), seen in a browser.
 const BATMON_FLOW = phases.includes('batmon-flow');
+const DAOVANG_FLOW = phases.includes('daovang-flow');
 // Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
 const TAMHOA = phases.includes('tamhoa-wire');
 // Hắc Hồng 610 likewise (V920 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 5006.
@@ -482,7 +483,15 @@ const common = {
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
-  ...(BATMON_FLOW || BAUCUABONUS_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
+  // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
+  // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
+  // game is full of people from the first frame. 40 names of 800 at the peak, 6 minutes each.
+  ...(DAOVANG_FLOW ? {
+    DaoVang__Bots__Enabled: 'true', Crowd__Reserve: '800',
+    Crowd__Uses__607__Guests__Size: '40', Crowd__Uses__607__Guests__StayMinutes: '6',
+  } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
@@ -598,7 +607,7 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW || HACHONG_FLOW) {
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
   // (V921), about 3 % — enough names here that its felt fills.

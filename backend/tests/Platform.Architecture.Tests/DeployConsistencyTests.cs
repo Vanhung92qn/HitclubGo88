@@ -336,6 +336,7 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains("TaiXiu__LiveBigSmall__Bots__Enabled: \"true\"", portal);
         Assert.Contains("XocDia__LiveSevenGates__Bots__Enabled: \"true\"", portal);
         Assert.Contains("LoDe__Md5__Bots__Enabled: \"true\"", portal);
+        Assert.Contains("DaoVang__Bots__Enabled: \"true\"", portal);
         Assert.DoesNotContain(portal, settings.IsMatch);
     }
 

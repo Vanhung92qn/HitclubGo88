@@ -172,6 +172,35 @@ Mục mới nhất ở trên cùng.
   đúng một dòng `PlinkoHistoryStore`), `Platform.Api.Tests` 194/194.
 
 ---
+
+## 2026-12-27 — Đào Vàng 607: người chơi ảo trong danh sách vừa ăn và số người đang chơi (chat 33 đợt 4, gói 2)
+
+- **Việc**: gói 1 để `tP` là `null` và danh sách `tPI` chỉ có phiên thật. Nay 607 có người: tên của kho chung đứng trong danh sách
+  "ai vừa ăn" và đếm vào số người đang chơi. **Hiển thị thuần**: không ví, không dòng `game.daovang_session`, không bút toán, không
+  thứ gì các cần gạt đọc. Tệp: `Platform.GameHost/Games/DaoVang/DaoVangGuests.cs` (chỗ `Guests` của `CrowdNames`),
+  `DaoVangVirtualPlan.cs` (rút lượt, thuần), `DaoVangVirtualFeed.cs` (trộn với phiên thật, đếm `tP`), `DaoVangFeeder` trong
+  `DaoVangNarrator.cs`; `V881_daovang_bot_settings.sql` (mốc EF `20261228081000`).
+- **Một phút là một ván**: game không có ván chung, nên mỗi phút `bet_percent` % số khách chơi một lượt. Lượt rút số bom, tiền cược, số
+  cục vàng định lấy, rồi **đào thật**: mỗi hòn thử đúng `mines ÷ số hòn còn lại`. Trúng bom thì không hiện đâu cả — danh sách chỉ có
+  người ăn tiền (lead chốt). Nhờ vậy không phải bịa bảng tần suất: phân bố hệ số trên màn hình đúng như người thật thấy, và tiền trả đọc
+  cùng `Paytable` mà người thật được trả. Thuần: cùng phút + cùng tên ⇒ cùng kết quả trên mọi host và sau khi khởi động lại.
+- **V881**: 607 không ghế, 80 khách lúc cao điểm ở lại 12 phút (**0,0054 kho tên** — rẻ nhất trong các game có người), 80 % chơi một lượt mỗi
+  phút, khán giả đỉnh 100, và bảng xếp hạng được 20 racer + top 20–60 triệu (bằng Trên Dưới, như V995 cho mọi bảng đời B). `chat_on` để null:
+  **game không có chat** — không khung nào của dây mang chữ, bóng thoại trong cảnh là câu gợi ý của chính client (`MSC:277-278`, `:490-491`,
+  `:619-620`). Công tắc compose: `DaoVang__Bots__Enabled`.
+- 🔴 **Cạm bẫy — sau deploy phải chờ tới 20 phút mới đủ người**: bản cài bot có hiệu lực sau 90 giây, và `CrowdNames` xử mỗi tên theo các
+  chỗ có hiệu lực **lúc phiên 20 phút của tên đó bắt đầu**, nên số khách tăng dần từ 0 trong 20 phút đầu. Hai lần chạy e2e đầu tiên đỏ vì đúng
+  điều này (một lần xanh may với đúng 1 dòng). Bài e2e nay lấy chỗ từ cấu hình (`BotSettings__Source=Configuration`), còn V881 có bài riêng chạy
+  trên PostgreSQL thật. `tP` thì đúng ngay — khán giả không phụ thuộc chỗ.
+- **Cạm bẫy khác**: host từ chối cấu hình vừa có `BotSettings:Source=Database` vừa có `Crowd:Uses` — đặt cả hai thì game host chết lúc khởi động,
+  không phải lúc đọc. (Pha `batmon-flow` trên main đang đặt cả hai — đã báo lead.)
+- **Kiểm**: `DaoVangBotSettingsMigrationTests` 2/2 trên PostgreSQL thật (V881 chạy thật, mọi game khác không đổi một nút, một host nhận được bản
+  này, tên dưới nửa kho; bản đứng đã cho 607 người thì không tạo, bản quá kho thì dừng hẳn); `*Composition*` gamehost 4/4 sau khi ghi lại hai
+  golden hitclub (3 dịch vụ + 2 hosted service mới; hai golden sunwin không đổi); `Platform.Architecture.Tests` 127/127; `*DaoVang*` của Ledger 15/15;
+  `*LiveMigrationTests*` 16/16. **e2e `daovang-flow` XANH cả hai cổng**: danh sách đầy 24–30 dòng tên kho chung, hệ số đúng `Paytable`
+  (1,21× · 1,53× · 2,02× · 3,03×), `tP` 48–50, **0 dòng `game.daovang_session`** của họ, và phiên thật của người chơi xếp đúng chỗ trong cùng danh sách.
+- **Dọn**: xoá `DaoVangModule.cs` của gói 1 — không ai đăng ký nó (`Program.cs` không có), game vào qua `SocketDialects.AddPortalGames` như Bát Môn.
+- **Chưa làm** (gói sau): trang chỉnh cầu + chi tiết ván, ảnh luật ở `SimmsJsonFaq`.
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
