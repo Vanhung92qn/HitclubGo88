@@ -2307,6 +2307,109 @@ export interface BaccaratTable {
   pending: { winner: number; playerPair: boolean; bankerPair: boolean; createdBy: string; createdAt: string; note: string | null } | null
 }
 
+// Rồng Hổ Ktek set-result (chỉnh cầu, gid 2507): EITHER a coup kind (0 Rồng thắng lá đen · 1 Rồng thắng lá đỏ · 2 Hổ thắng
+// lá đen · 3 Hổ thắng lá đỏ · 4 Hòa — Games.RongHo.CoupKind; the close deals a pair of that kind) OR the two cards (card kind
+// 0..51 = 4 × (rank − 1) + suit; rank 1 = A … 13 = K; suit 0 bích · 1 tép · 2 rô · 3 cơ). 🔴 A steered round keeps the MD5 it
+// published: the splice is not binding (docs/cong/go88/HOP-DONG-RONG-HO-3919.md §7), so a steered round no longer matches its hash.
+export interface RongHoKtekResult {
+  coupKind: number | null
+  dragonCard: number | null
+  tigerCard: number | null
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export type RongHoKtekChoice = { coupKind: number } | { dragonCard: number; tigerCard: number }
+
+// A set is for the round running (V104): gn is that round. Refused with 409 'closed' (no round taking bets, or its last second).
+export async function setRongHoKtekResult(
+  id: number,
+  choice: RongHoKtekChoice,
+  note: string | null,
+): Promise<Result<{ result: RongHoKtekResult; gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${id}/rongho-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ ...choice, note }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { result: RongHoKtekResult; gn: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearRongHoKtekResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/rongho-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The live Rồng Hổ board (V102, V104, V105 game.rongho_admin_table, which takes the gid): the game's newest round.
+// round.status: 1 open · 2 closed (cards shown) · 3 settled (shown until the next opens) · 5 frozen; dragonCard / tigerCard are
+// null until the round is closed. The Ktek bundle has no gems and no jackpot: gems is null while the round takes bets and five
+// nulls once it is closed (the family's board builds the array from five columns), and jackpot is null throughout. Gates 1..19 as
+// RongHoKtekGate: 1 Rồng · 2 Hổ · 3 Hòa · 4 Rồng Đen · 5 Rồng Đỏ · 6 Hổ Đen · 7 Hổ Đỏ · 8/9 Rồng Tài/Xỉu · 10/11 Hổ Tài/Xỉu ·
+// 12..19 the suits, Rồng then Hổ for cơ, rô, tép, bích — their stakes and players are the WALLETS' (real players), never the
+// virtual table's. lever.result: the round's newest set result (status 1 waiting · 2 applied · 3 cancelled, with the reason).
+export interface RongHoKtekLeverResult {
+  status: number
+  coupKind: number | null
+  dragonCard: number | null
+  tigerCard: number | null
+  createdBy: string
+  createdAt: string
+  reason: string | null
+}
+
+// A real player of the round on the board (V105): label as the player directory's (effLabel), balance = main + safe,
+// pnl = lifetime net over every game; returned (stake included) once the round is settled, null before.
+export interface RongHoKtekBettor {
+  id: number
+  name: string
+  username: string
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  gates: Array<{ gate: number; stake: number }>
+  jackpot: number | null
+  balance: number
+  pnl: number
+  ip: string | null
+}
+
+export interface RongHoKtekTable {
+  now: string
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string
+    dragonCard: number | null
+    tigerCard: number | null
+    gems: Array<number | null> | null
+    players: number
+  } | null
+  gates: Array<{ gate: number; stake: number; players: number }>
+  bettors: RongHoKtekBettor[]
+  history: Array<{ gn: number; dragonCard: number; tigerCard: number; gems: Array<number | null>; popped: boolean }>
+  pending: { coupKind: number | null; dragonCard: number | null; tigerCard: number | null; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
+  lever: { result: RongHoKtekLeverResult | null } | null
+  jackpot: { pot: number; seed: number; cap: number | null } | null
+}
+
+export async function getRongHoKtekTable(id: number): Promise<Result<RongHoKtekTable>> {
+  const res = await fetch(`/api/admin/games/${id}/rongho-table`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as RongHoKtekTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export async function getBaccaratTable(id: number): Promise<Result<BaccaratTable>> {
   const res = await fetch(`/api/admin/games/${id}/baccarat-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as BaccaratTable } : { ok: false, error: await errorCode(res), status: res.status }

@@ -3,6 +3,7 @@ import GameResultPage from './GameResult'
 import TaiXiuMd5Page from './TaiXiuMd5'
 import BauCuaPage from './BauCua'
 import XocDiaPage from './XocDia'
+import RongHoKtekPage from './RongHoKtek'
 import TrenDuoiPage from './TrenDuoi'
 import CardOverviewPage from './CardOverview'
 import CardTablesPage from './CardTables'
@@ -115,6 +116,18 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   {
     name: 'XocDia',
     pages: [{ view: 'xocdia', control: { label: 'Xóc Đĩa', icon: 'disc' }, render: (page) => <XocDiaPage onExpired={page.onExpired} /> }],
+  },
+  {
+    name: 'RongHo',
+    pages: [
+      // The gen-B portals' version, ktek_rng_3919 (docs/cong/go88/HOP-DONG-RONG-HO-3919.md), nineteen gates: only where
+      // their hosts serve it. The Dual version (507) went with cleanup 2E; Live's Rong Ho (320) has no board of its own.
+      {
+        view: 'rongho2507',
+        control: { label: 'Rồng Hổ (Hitclub/Go88)', icon: 'target', portalGame: 2507 },
+        render: (page) => <RongHoKtekPage onExpired={page.onExpired} />,
+      },
+    ],
   },
   {
     name: 'TrenDuoi',
