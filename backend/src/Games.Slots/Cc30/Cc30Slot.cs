@@ -140,8 +140,7 @@ public interface ICc30Slot
     /// <item>one whose client reads ONE jackpot key — and whose jackpot channel is shared by every level, so a key cannot carry a number of
     /// one of them — answers the same bet always, and has that one pool (the Witcher: docs/cong/go88/HOP-DONG-WITCHER.md §7);</item>
     /// <item>one whose client keys its pools by something other than the bet level answers a bet of that key: Ngũ Long's are keyed by the
-    /// EXTRA level, and its answer carries that level with the coins that level stakes, so the seeds climb with it
-    /// (docs/cong/go88/HOP-DONG-NGU-LONG.md §7).</item>
+    /// EXTRA level, and its answer carries that level with the coins that level stakes, so the seeds climb with it.</item>
     /// </list>
     /// What a spin FEEDS the pool is always a share of what it really staked, never of this.
     /// </summary>
