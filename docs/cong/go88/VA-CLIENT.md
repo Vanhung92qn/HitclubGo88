@@ -2253,7 +2253,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván 
 
 ### Gói Y — bản build `e0ac4b3df` (27/12, phiếu 04 việc 3), sau bản `7be4e0f3e`
 
-**Đã build và kiểm 27/12, chưa phát hành** (kết quả ở mục "Kết quả build và kiểm gói Y" bên dưới).
+**Đã build và kiểm 27/12, phát hành cùng gói Z** (kết quả ở mục "Kết quả build và kiểm gói Y" bên dưới).
 Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đủ các vá này và thêm một vá riêng (TR-1), mục cùng tên của
 [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
 
@@ -2342,7 +2342,7 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 
 #### Kết quả build và kiểm gói Y (bản build `e0ac4b3df`, 27/12)
 
-**Trạng thái: đã build và kiểm, không phát hành riêng: chủ duyệt 27/12 phát hành bản gộp ở mục gói Z.** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
+**Trạng thái: đã build và kiểm, không phát hành riêng: lên cùng gói Z 27/12 (mục dưới).** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
 (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile). Hai dòng FAIL đã biết, như Hitclub. Tệp nhật ký của editor bị mất (xem cạm bẫy), nên
   phần nhật ký kiểm trên đầu ra dòng lệnh đã lưu: 0 dòng lỗi, 58 gói, một lần "Generating html". Dòng FAIL thứ ba là ba dòng `Load profile failed: local://settings.json` chỉ có ở
@@ -2394,8 +2394,8 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 ### Gói Z — bản build `dfe04d110` (27/12, phiếu 04), sau bản `e0ac4b3df`
 
 Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back, màn đen khi đổi màn, nút mở Telegram.
-**Đã vá ở nguồn và thử bằng Preview 27/12; Hitclub đã phát hành 27/12, Go88 đã build** (kết quả ở mục "Kết quả build gói Z" bên dưới). Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
-bản gộp khi kiểm xong, gói Y không phát hành riêng. Commit trên `portal/go88-m1` (chưa push), sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
+**Đã vá ở nguồn và thử bằng Preview 27/12; đã phát hành cả hai cổng 27/12** (kết quả ở mục "Kết quả build gói Z" bên dưới). Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
+bản gộp, gói Y không phát hành riêng. Commit trên `portal/go88-m1` (chưa push), sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)); trước đó
 Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 
 | Commit | Vá | Người chơi thấy gì khác |
@@ -2526,7 +2526,7 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 
 #### Kết quả build gói Z (bản build `dfe04d110`, 27/12)
 
-**Trạng thái: đã build và kiểm, chưa phát hành.** Mã bản phát hành `a3e02afe8f3d5369`. Build bằng dòng lệnh như gói Y, 16:12–18:41 (máy bận nên lâu), exit 0, ra `Client/_build/go88-2712z/web-mobile` (thư mục mới).
+**Trạng thái: ĐÃ PHÁT HÀNH 27/12 20:06 (`go88-2712z`, bản phát hành `a3e02afe8f3d5369`, thay `c28354fd22e1faf9`).** Lead chạy mười pha e2e trên bản này, đều đạt (Lô Đề còn một phép so của bài kiểm, lỗi phía bài). Build bằng dòng lệnh như gói Y, 16:12–18:41 (máy bận nên lâu), exit 0, ra `Client/_build/go88-2712z/web-mobile` (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile) và về nhật ký thật của editor (0 dòng lỗi, 58 gói). Hai dòng FAIL đã biết: kho của các bản editor khác.
 - Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/go88-2712z/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
   ⇒ `f4365153303acca3fd15d367c4484a94b6a7ad1d1bc93d91000819164cd26bc2`.
