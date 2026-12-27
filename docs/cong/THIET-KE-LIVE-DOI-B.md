@@ -249,6 +249,7 @@ Thứ tự gộp: L2d vào Sunwin TRƯỚC mọi thứ ghi ván 2305 / 2306 (§5
 - Mỗi lúc một yêu cầu, hạn 2 giây; trang lỗi thì lùi dần tới 30 giây. Thẻ im, bảng cũ hay đồng hồ lệch thì không mở ván mới.
 - Ván đang mở mà không có kết quả sau 10 phút thì huỷ và hoàn cược, như các bàn C5 (`LiveBetStore`, `VoidAfter`).
 - `timeBet` của bảng là mili giây, đổi ra giây (làm tròn lên) trước khi ghi.
+- Cùng bảng đó có số hũ và các lần nổ hũ của HITCLUB (27/12, V812): `go88/HOP-DONG-LIVE.md` §3.4, `../THIET-KE-HU.md` §13.10.
 - Phiên HITCLUB hết hạn sau khoảng hai ngày thì hai thẻ im và hai bàn không có ván. Trang admin "Đóng / mở game" ghi từ lúc nào.
 
 Plan cũ dưới đây giữ để tham khảo, không làm nữa.
