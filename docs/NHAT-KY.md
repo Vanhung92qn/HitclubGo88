@@ -20,6 +20,25 @@ Mục mới nhất ở trên cùng.
 - **Năm chỗ bài chơi thử tự đỏ trên client đúng**, đã sửa và ghi vào `H:\giao-viec\dot-4\KTEK-CHUNG.md`: thoát giữa phiên phải đóng băng trang trước (`cc.director.pause()`); ô opacity 0 mà hình vẫn của đúng ký hiệu thì không phải thiếu hình; bàn chưa quay
   có ít ô mang tên hơn; đọc số trên trang chi tiết sau khi nó điền xong; câu chat chỉ tính khi thấy khung gửi ra.
 
+## 2026-12-28 — P7b mang theo cửa Tụ Phú Quý; hợp đồng dây 3932 (chat 37)
+
+- 🔴 **Bảng con mới suýt làm P7b đứng, đúng kiểu Lô Đề đã đứng 11 đêm.** `game.sicbo_round_rich_gate` có khoá ngoại vào `game.sicbo_round`, mà `ledger.compact_rounds` xoá ván theo lô: đêm đầu tiên một ván Super quá 30 ngày thì
+  cả lô bị từ chối `23503`. Tổ trưởng cảnh báo trước, `CompactionForeignKeyTests` **đỏ 3 bài** đúng như vậy khi em chạy lại. Vá theo đúng khuôn **V555** và **V581**: `V1009` `CREATE OR REPLACE` lại `ledger.compact_rounds`
+  sau `pg_advisory_xact_lock` của bộ nén, thêm đúng MỘT dòng đếm `game.sicbo_round_rich_gate` vào khối `p_reference_kind = 5`. Vòng xoá tự chạy theo các khoá của jsonb đó, cột `round_id`, và vẫn so `deleted <> counted`.
+- **Trigger "không bao giờ đổi" phải cho XOÁ.** Nó từng là `BEFORE UPDATE OR DELETE`; P7b xoá thật nên giờ chỉ còn `BEFORE UPDATE`. Chặn xoá bằng **quyền**, không bằng trigger: `platform_app` chỉ `SELECT` + `INSERT`;
+  `ledger_compactor` (cũng là **chủ** của `compact_rounds`, nên là vai chạy thật của `SECURITY DEFINER`) có `SELECT (round_id)` + `DELETE`; `admin_board_reader` chỉ `SELECT`. Giống hệt V581 cấp cho `game.taixiu_md5_round`.
+- Chốt kiểm mới: `SicboRichGateCompactionTests` 2 bài — (1) hai ván Super 40 ngày tuổi bị nén, `RowsDeleted["game.sicbo_round_rich_gate"]` = 2, ván mới nhất giữ nguyên bộ cửa của nó, số dư và lịch sử không đổi, đối soát sạch;
+  (2) định nghĩa `compact_rounds` của V1009 **bằng đúng** định nghĩa trước nó (V590 `20261214060000_BanCaHaiThan`) cộng một dòng — bài này sẽ đỏ lúc gộp nếu có làn khác chen một định nghĩa vào giữa hai mốc đó.
+- 🔴 **Làn đã REBASE lên main `19a6da335`** (trước đó đứng ở `72306dcb5`, sau 24 commit). Hai hệ quả phải vá trong chính gói này: công tắc 3407 làm `GameSwitchTests.BaseStreamSwitches` 63 → **64** (và `MigrationStreamTests` theo nó),
+  và `LobbyGameNamesTests` đòi mọi game trong `game_switch` có tên người chơi đọc ⇒ `HistoryWords.ServiceOf` thêm `3407 => "Sicbo Super"` (tên của chính client: `T643/MessageCardGameHandler.ts:162`, sảnh ghi `"sicboSuper"`).
+  **Chưa** thêm 3407 vào `WireDialects.GamesOf`: id vào đó ở commit dựng host, không phải bây giờ.
+- **Hợp đồng dây của 3932**: `docs/cong/go88/HOP-DONG-SICBO-SUPER.md`, đọc từ bundle, 14 mục. Khác Dragon (3998 nói khoá DÀI, 3932 nói **tên ngắn**) và khác 407 (3932 dùng dạng số nhiều `tbds`/`pbds`/`cps`/`gwrs`/`pwrs`/`ttbam`,
+  `keyI` thay `keyS`, `gr` là `gate:rate`, danh sách người **sai phân** `lps`/`jps`, và máy chủ tự khai `tableAmountMultiplier`/`playerAmountMultiplier`).
+- 🔴 **Bẫy `pi` bảy ô** (chat 50 đo ở 3919, em kiểm lại ở 3932): bàn đọc `pi.split(":")[6]` làm loại ví rồi `splice(4,1)`; khung nền đọc tiếp `pi.split(":")[4]` của chuỗi ĐÃ xén làm `uenv`, và `isNoLobbyMode = (0 == uenv)`.
+  Dạng sáu ô của 407 **không dùng lại được**: thiếu `uenv` ⇒ `NaN` ⇒ client vẽ menu CÓ SẢNH và người chơi không có nút thoát bàn. Chỉ hai bundle 3919 và 3932 xén ô thứ 4.
+- **Soi main**: chạy trọn `Platform.Ledger.Tests` thấy main đỏ sẵn 6 bài không thuộc làn này (`WireDialectTests` ×2 — `PortalGames` 21 id vs `[InlineData]` 7; `LedgerCompactionTests` — `Kinds` 18 vs mảng 17;
+  `JackpotCommandsTests` ×2 — V980 nâng quỹ 2012 lên 50 triệu; `LiveCompactionTests` — V811 cấp `result_raw` cho `admin_board_reader`). Đã báo tổ trưởng, **không tự sửa**.
+
 ## 2026-12-28 — Tụ Phú Quý xuống kho ván: Sicbo Super 3407 có bảng, có công tắc, có đường tiền (chat 37)
 
 - **Bản Super vào `SicboVariants`**: `SicboVariants.Super` (3407) mang luật, bảng trả và trần của Dragon, không Thiềm Thừ, và `RichGates = GateBonusOdds.Super`. `SicboVariant` có thêm `RichGates`, `HasRichGates` và

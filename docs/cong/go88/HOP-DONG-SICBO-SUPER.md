@@ -22,6 +22,7 @@ Mọi dòng dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết
 | `MD5` | `subgames/ktek_rng_3932/scripts/T445/MD53932.js` |
 | `KM` | `scripts/T419/BTKeyMapping3932.js` — tên khoá của khung nền |
 | `TBL` | `scripts/T418/BTGameStateTable3932.js` — bàn: tên khoá ghi đè, lệnh cược |
+| `BGS` | `scripts/T181/BTGameState.js` — khung nền của mọi game Ktek, nơi `pi` bị đọc lần thứ hai |
 
 ---
 
@@ -166,16 +167,32 @@ Một ô chỉ đường nối lại đọc: `playerData.pmo` — `externalId:ba
 
 ---
 
-### 6.2 Ô `pi` trên khung người chơi — đi qua hai lần cắt
+### 6.2 🔴 Ô `pi` phải có BẢY ô — nó bị đọc hai lần, ở hai lớp khác nhau
 
-Trước khi `W:132-141` đọc nó, bàn cắt chuỗi hai lần (`TBL:992-1022`):
+`pi` đi qua hai lớp, và mỗi lớp đếm ô theo cách của nó:
 
-1. `currentWalletType = pi.split(":")[6]`, và `null != l ? l : 0` — **thiếu ô thứ 6 thì thành 0**, là ví chính
-   (`BTGameState3932.js:1946` so `0 == currentWalletType`).
-2. `_reFormatUserData` **xén bỏ ô thứ 4** rồi nối lại.
+1. **Bàn** (`TBL:992-1013`): `currentWalletType = pi.split(":")[6]`, `null != l ? l : 0` — ô thứ **6** của chuỗi GỐC là
+   loại ví (thiếu thì 0 = ví chính, `BTGameState3932.js:1946` so `0 == currentWalletType`).
+2. Rồi `_reFormatUserData` (`TBL:1014-1022`) **xén bỏ ô thứ 4** và nối lại.
+3. **Khung nền** (`BGS:2177-2193`, `_parseUserData` của lớp cha, chạy SAU bước 2): `_uenv = Number(pi.split(":")[4])` —
+   tức ô thứ **5** của chuỗi gốc — rồi bắn `NO_LOBBY_MODE`. `BTDirector.js:742-745`: `isNoLobbyMode = (0 == uenv)`.
 
-⇒ Dạng của 407, `eid:name:avatar:money:0:` (`SicboFrames.PlayerInfo`), chạy đúng ở đây: ô thứ 4 (`"0"`) bị xén, bốn ô
-đầu còn nguyên, ô thứ 6 không có nên ví chính. Không được để tiền ở ô thứ 4.
+⇒ Dạng bắt buộc, **bảy ô**:
+
+```
+externalId : displayName : avatar : money : <bỏ đi> : uenv : walletType
+     0           1           2        3        4        5         6
+```
+
+- Ô 4 bị xén, nội dung không quan trọng (407 để `"0"`), nhưng **không được để tiền ở đó**.
+- 🔴 Ô 5 (`uenv`) phải là **`0`**. Thiếu nó thì `Number(undefined)` là `NaN`, `0 == NaN` sai ⇒ `isNoLobbyMode` false ⇒
+  `BTSettingButton3932.js:49-50` lấy `contentLobby`, menu CÓ SẢNH, và người chơi **không có nút thoát bàn** (3932 không
+  có sảnh bàn: `BTGameState3932.js:419-422`).
+- Ô 6 là loại ví; `0` là ví chính.
+
+⇒ Dạng sáu ô của 407 — `eid:name:avatar:money:0:` (`SicboFrames.PlayerInfo`) — **KHÔNG dùng lại được ở đây**: nó không
+có `uenv`. Cùng bẫy với Rồng Hổ 3919 — chat 50 đo được trước và báo sang; chỉ hai bundle này xén ô thứ 4
+(`TBL:1014-1022` và `scripts/T373/BTGameStateTable3919.js`).
 
 `idx` trên khung người chơi là `"curIdx:lastIdx"` (`TBL:999-1005`), như 407.
 
@@ -258,7 +275,7 @@ Những chỗ dưới đây **chưa** đọc đủ để viết mã; đừng coi
 | | 407 | 2407 Dragon | 3932 Super |
 |---|---|---|---|
 | Phương ngữ | tên ngắn | **khoá dài** | tên ngắn |
-| Sảnh bàn | không | **có** | không |
+| Sảnh bàn | không | không | không |
 | Tổng cược mỗi cửa | `tbd` | — | **`tbds`** |
 | Cược của mình | `pbd` | — | **`pbds`** |
 | Số người | `cp` | — | **`cps`** |
@@ -271,3 +288,4 @@ Những chỗ dưới đây **chưa** đọc đủ để viết mã; đừng coi
 | Tỉ lệ cửa | `gate\|1:rate` | — | **`gate:rate`** |
 | Tiền trên dây | chia sẵn 100 | — | **hệ số do máy chủ khai** |
 | `gb` nghĩa là | Thiềm Thừ `gate:multiplier` | không có | **Tụ Phú Quý, danh sách bốn số** |
+| Ô `pi` | sáu ô, không `uenv` | sáu ô | 🔴 **bảy ô, `uenv` = 0 ở ô 5** (§6.2) |
