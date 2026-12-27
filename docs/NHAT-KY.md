@@ -5,6 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
 
+- `617eb593f`, Hitclub 17:19, Go88 17:22, game-probe PASS 61 game ở cả hai cổng, 0 lỗi ở mọi container. **627 Ngũ Long mở 17:22 ở hai cổng** (chat 42 chơi thử đạt cả hai).
 - Gộp chat 36, 41, 42, 47: Hắc Thoại Ngộ Không 621 (V1001, 11 quỹ), Sơn Tinh Thuỷ Tinh 625 (V1030, 6 quỹ), Ngũ Long 627 (V1035, 10 quỹ khoá theo bậc cược THÊM), Nhịp Điệu Sân Cỏ 631 (V1060, 10 quỹ). Cả bốn vào ĐÓNG,
   danh sách game của cổng lên 61. Mở từng game khi chat của nó chơi thử đạt ở cả hai cổng.
 - **Ô sảnh của slot cc30 giờ là một bảng**: `Cc30LobbyTiles.All`, mỗi bản một dòng (mã ô, mức cược client có đọc, cách viết khoá). `LobbyJackpotRows.cs` không còn nhánh riêng từng game. Thêm bản mới: thêm một dòng ở đó.
