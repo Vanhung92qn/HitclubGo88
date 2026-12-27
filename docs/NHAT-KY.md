@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — The Witcher 620: ngăn xếp slot cc30 dựng lại + slot Ktek đầu tiên (chat 35, gói 1)
+
+- **Việc**: lấy lại nguyên khối ngăn xếp slot cc30 mà gói dọn 2C bỏ (`17a58ee9b~1`), sửa cho đủ The Witcher `kts_9985`
+  (mã chuẩn 620, biến thể A): luật thuần, dây, tiền, quản trị, lịch sử, đối soát, nén. Tài liệu:
+  `docs/cong/go88/HOP-DONG-WITCHER.md`, `docs/cong/go88/THIET-KE-SLOT-WITCHER.md`.
+- **Phương ngữ khung ở MỘT chỗ**: `Cc30SlotDialect` (`Short` / `Long`) giữ tên ô và việc có lồng `data[serviceId].data` hay
+  không; `ICc30SlotFrames.Dialect` chọn một lần cho mỗi bản, game không rẽ nhánh. Khoá quỹ mang tiền tố của bản
+  (`PoolPrefix`, `TWITCHER_JP_`) thay vì ghép từ `ServiceId` — 13 slot còn lại chỉ còn phần riêng của bản.
+- **Ba điều chỉ bản ghi thật mới nói ra** (`TutorialDataSpin9985.json`, chép vào `Platform.GameHost.Tests/Slots/`):
+  (1) lá K1 **đếm thành `fwm` bản sao** của ký hiệu trên guồng đó, không "nở ra 3 ô" — dòng `'8;600000.00;3;12;10;2.0'` ra 18
+  nếu nở ra, ra 12 nếu đếm, server nói 12; (2) `payLines` mang nhân **trước** khi vạch tăng, còn `fwm`/`fmbl` là **sau**;
+  (3) `lastEvent.*.winAmount` của vòng tính tiền gồm **cả hũ** trong khi `normalGameWinAmount` ở tầng khung chỉ là tiền cách
+  thắng — chỗ (3) là **lỗi khung bài golden bắt được**, đã sửa trong cùng gói.
+- **Hũ hai khoá, đừng lẫn**: trong game `TWITCHER_JP_<mức cược>_GRAND` (một quỹ mỗi bậc); trên sảnh **một** khoá
+  `TWITCHER_JP_GRAND` cho cả bốn tab, host gửi số của bậc lớn nhất qua khung 10000 keyed. Game đóng thì không dòng nào —
+  không bao giờ 0 bịa.
+- **Composition theo cổng**: `Cc30SlotsModule.AddServices` để rỗng, REST chặn bằng `PortalGames.Serves(620)`, dịch vụ compose
+  trong `SocketDialects.AddPortalGames`. Cạm bẫy: bản đầu để `AddServices` compose vô điều kiện ⇒ **hai golden `sunwin` đổi
+  theo**; sau khi chặn theo cổng, chỉ hai golden `hitclub` đổi, `sunwin` không một dòng.
+- **RTP**: 95,1180 % tính chính xác (cách thắng 64,0301 % · vòng miễn phí 29,9121 % · hũ 1,1758 %), mô phỏng 2.000.000 vòng
+  khớp — trong dải 94–96 % lead chốt.
+- **Cửa**: `@genbKtekRest` mở thêm bốn tuyến REST của họ slot; `DeployConsistencyTests.PortalCc30` ghim cả danh sách.
+- **Deploy**: V960 (EF `20261228160000_Witcher`) chỉ thêm 5 quỹ, một công tắc **ĐÓNG** và một hàng `session_game` cho 620 —
+  không backfill, không `ALTER TABLE`. Mở công tắc và nạp lại cửa khi deploy.
+- **Đầu–cuối qua socket thật** (`WitcherGatewayTests`, CLAUDE.md §4): host game thật của cổng đời B + DB thật + cửa cc30 thật —
+  kênh hũ `jud`, khung vào bàn, vòng tính tiền, vòng miễn phí mở bằng lệnh rồi chơi trọn 8 lượt, **socket mở lại** nối phiên từ
+  khung vào bàn, `glt`, hũ nổ bằng lệnh kèm `wallet-updated`, bốn tuyến REST, ba mã từ chối `0029`/`0001`/`0007` — hết bằng tên ô
+  dài, và mỗi lần đều kiểm ví = quỹ + tiền trả − tiền cược, quỹ về đúng hạt giống, mọi giao dịch RK 25 tổng 0.
+- **Ghế slot khai báo lại cược** (`Cc30StakeDeclarationTests`): cửa so `request.Event` **nguyên văn** với `ICc30Game.Stakes`, mà
+  biến thể A gửi tên dài ⇒ `StakeRequests` phải có **cả hai cách viết** của vòng tính tiền, nếu không người bị cấm game vẫn quay
+  được trên client này. Bài mới đọc thẳng bản đồ `Cc30SlotWire.ShortRequest` và bắt mọi cặp lệch.
+- **Kiểm**: `*Witcher*` của luật 74/74 · `*Cc30Slot*` của sổ cái 36/36 (PostgreSQL thật) · Identity `*Cc30Slot*` 5/5 ·
+  Architecture 121/121 · `*AdminHostListing*` 2/2 (chép lại 2 tệp frozen) · GameHost `*Composition*` 4/4 (ghi lại 2 golden
+  `hitclub`, hai golden `sunwin` **không đổi một byte**), `*Witcher*` 10/10, `*Cc30*` 89/89, `*MaintenanceWords*` 3/3 ·
+  `Platform.Api.Tests` trọn 193/193 (ghi lại 2 golden `worker.*`: bộ đối soát thêm `Cc30SlotReconciliation`, dùng chung hai dây
+  như mọi game khác). Tất cả chạy lại **sau khi rebase lên main `ce1c57dc1`**.
+  Đột biến: bảng trả `Ciri` 688→680 ⇒ 2 bài đỏ; `Túi tiền` 12→11 ⇒ 6 bài đỏ; khôi phục bằng **ghi tệp mới** (mtime = bây giờ)
+  rồi chạy lại trên bản dựng `--no-incremental`.
+- 🔴 **Đỏ sẵn trên main, không phải của gói này**: `LobbyGameNamesTests.Every_jackpot_of_a_game_the_switch_holds_is_named_as_its_game`
+  đỏ vì V811 thêm quỹ `game.jackpot_pool` cho 2305 và 2306 mà `JackpotCodes.Names` chưa có hai dòng ấy ("Tài Xỉu Livestream",
+  "Xóc Đĩa Livestream"). Đã báo lead; không sửa ở đây (game của làn khác).
+
 ## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
 
 - **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.
