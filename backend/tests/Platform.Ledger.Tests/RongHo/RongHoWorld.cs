@@ -12,9 +12,14 @@ namespace Platform.Ledger.Tests.RongHo;
 
 /// <summary>
 /// One database with Rồng Hổ's store over it, connected as the RUNTIME role like the hosts. Players are real rows (made the
-/// way Tài Xỉu's tests make them); the game's lease and switch are made as a migration adding the game makes them (V100), and the
-/// switch is opened. Round times move as the OWNER with the triggers off (<see cref="ShiftAsync"/>) so a test need not wait for
-/// a phase.
+/// way Tài Xỉu's tests make them); the game's lease and switch are made as a migration adding the game makes them (V100,
+/// V1075), and the switch is opened. Round times move as the OWNER with the triggers off (<see cref="ShiftAsync"/>) so a test
+/// need not wait for a phase.
+/// <para>
+/// A world is of ONE version: the Dual bundle (<see cref="GameId"/> 507, seven gates, five gems, no MD5) by default, or the
+/// Ktek bundle (<see cref="KtekGameId"/> 2507, nineteen gates, no gems, an MD5 of its own). Both play on the family's tables;
+/// what tells them apart is the <see cref="IRongHoBoard"/> the store was built with.
+/// </para>
 /// </summary>
 internal sealed class RongHoWorld
 {
@@ -27,13 +32,30 @@ internal sealed class RongHoWorld
     /// </summary>
     public const short GameId = 507;
 
-    private RongHoWorld(TestDatabase db, IConfiguration? configuration)
+    /// <summary>The Ktek bundle's canonical id (V1075): the family's second house version, on the same tables.</summary>
+    public const short KtekGameId = 2_507;
+
+    private RongHoWorld(TestDatabase db, IConfiguration? configuration, short game, IRongHoBoard board)
     {
         Db = db;
-        Store = new RongHoRoundStore(db.App, db.Ledger, TimeProvider.System, GameId, configuration);
-        History = new RongHoHistoryStore(db.App, GameId);
+        Game = game;
+        Board = board;
+        Store = new RongHoRoundStore(db.App, db.Ledger, TimeProvider.System, game, board, configuration);
+        History = new RongHoHistoryStore(db.App, game, board);
         Players = new TaiXiuWorld(db);
     }
+
+    /// <summary>The version this world plays: 507 or 2507.</summary>
+    public short Game { get; }
+
+    /// <summary>Its board — the gates it has and what they pay.</summary>
+    public IRongHoBoard Board { get; }
+
+    /// <summary>The version's per-gate ceilings, numbered for ITS gates.</summary>
+    public GateLimits Limits => ReferenceEquals(Board, DualBoard.Instance) ? GateLimits.Default : Games.RongHo.Ktek.RongHoKtekVariant.Limits;
+
+    /// <summary>The five gems a round of this version carries: the Dual bundle's, or none.</summary>
+    public SlotGems? RoundGems => ReferenceEquals(Board, DualBoard.Instance) ? Gems : null;
 
     public TestDatabase Db { get; }
 
@@ -49,22 +71,31 @@ internal sealed class RongHoWorld
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" })
         .Build();
 
-    public static async Task<RongHoWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
+    /// <param name="version">507 (the Dual bundle, the default) or <see cref="KtekGameId"/>.</param>
+    public static async Task<RongHoWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, short version = GameId)
     {
-        // As V100 adds the game: its lease row, and its switch closed. A second world on the same database finds them made.
+        IRongHoBoard board = version switch
+        {
+            GameId => DualBoard.Instance,
+            KtekGameId => Games.RongHo.Ktek.RongHoKtekBoard.Instance,
+            _ => throw new ArgumentOutOfRangeException(nameof(version), version, "Rồng Hổ has two house versions: 507 and 2507."),
+        };
+
+        // As V100 and V1075 add a game: its lease row, and its switch closed. A second world on the same database finds them made.
         await using (var game = db.Admin.CreateCommand(
             $"""
-            INSERT INTO game.lease (game_id) VALUES ({GameId}) ON CONFLICT (game_id) DO NOTHING;
+            INSERT INTO game.lease (game_id) VALUES ({version}) ON CONFLICT (game_id) DO NOTHING;
             INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
-            VALUES ({GameId}, false, now(), 'the tests', 'Rong Ho is brought in closed, as V100 brought it')
+            VALUES ({version}, false, now(), 'the tests', 'Rong Ho is brought in closed, as its migration brought it')
             ON CONFLICT (game_id) DO NOTHING;
             """))
         {
             await game.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new RongHoWorld(db, configuration);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(version, open: true, "the tests", "open for the tests", cancellationToken));
+        return new RongHoWorld(db, configuration, version, board);
     }
 
     public async Task<RongHoLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
@@ -86,8 +117,17 @@ internal sealed class RongHoWorld
 
     public static Coup Deal(string dragon, string tiger) => new(Card.FromWire(dragon), Card.FromWire(tiger));
 
+    /// <summary>The key a Ktek round commits with: the tests' own, so the hash is worked out from a known string.</summary>
+    public const string Key = "!#$%&()*+,-0123456789;<=>@ABCDEFGHIJK";
+
+    /// <summary>The commitment a round of this version publishes: the Ktek bundle's, or none.</summary>
+    public RoundCommitment? CommitmentFor(Coup coup) =>
+        ReferenceEquals(Board, DualBoard.Instance)
+            ? null
+            : new RoundCommitment(Key, 5, Games.RongHo.Ktek.RongHoKtekCommitment.Md5Of(coup, Key, 5));
+
     public async Task<RongHoRoundRecord> OpenAsync(RongHoLease lease, Coup coup, CancellationToken cancellationToken = default) =>
-        await Store.OpenAsync(lease, Schedule, MinimumStake, coup, Gems, cancellationToken)
+        await Store.OpenAsync(lease, Schedule, MinimumStake, coup, RoundGems, CommitmentFor(coup), cancellationToken)
         ?? throw new InvalidOperationException("The round did not open.");
 
     /// <summary>An open round, its betting started (<see cref="Schedule"/>'s phase 0 is one second).</summary>
@@ -142,7 +182,7 @@ internal sealed class RongHoWorld
             transaction))
         {
             lease.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)back.TotalMilliseconds });
-            lease.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = GameId });
+            lease.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = Game });
             await lease.ExecuteNonQueryAsync(cancellationToken);
         }
 
@@ -152,10 +192,18 @@ internal sealed class RongHoWorld
     public static BetRequest Request(TestPlayer player, long index, params (Gate Gate, long Amount)[] stakes) =>
         new(Guid.NewGuid(), player.LoginId, player.Id, index, [.. stakes.Select(s => new BetStake((int)s.Gate, s.Amount))]);
 
+    /// <summary>A request on the Ktek bundle's gates.</summary>
+    public static BetRequest KtekRequest(TestPlayer player, long index, params (Games.RongHo.Ktek.RongHoKtekGate Gate, long Amount)[] stakes) =>
+        new(Guid.NewGuid(), player.LoginId, player.Id, index, [.. stakes.Select(s => new BetStake((int)s.Gate, s.Amount))]);
+
+    /// <summary>A request on a gate id as a number — what a client of the other version would send.</summary>
+    public static BetRequest RequestOn(TestPlayer player, long index, params (int Gate, long Amount)[] stakes) =>
+        new(Guid.NewGuid(), player.LoginId, player.Id, index, [.. stakes.Select(s => new BetStake(s.Gate, s.Amount))]);
+
     public static RongHoBetBatch Batch(long roundId, params BetRequest[] requests) => new(roundId, $"test-{Guid.NewGuid():N}", requests);
 
     public Task<RongHoBetBatchOutcome> BetAsync(long roundId, CancellationToken cancellationToken, params BetRequest[] requests) =>
-        Store.PostBetBatchAsync(Batch(roundId, requests), GateLimits.Default, cancellationToken);
+        Store.PostBetBatchAsync(Batch(roundId, requests), Limits, cancellationToken);
 
     public Task<long> BalanceAsync(AccountId account, CancellationToken cancellationToken = default) =>
         Db.Ledger.GetBalanceAsync(account, cancellationToken);
@@ -171,7 +219,7 @@ internal sealed class RongHoWorld
     public async Task ArmAutoLoseAsync(int percent, CancellationToken cancellationToken = default)
     {
         await using var insert = Db.Admin.CreateCommand(
-            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
+            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({Game}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -190,9 +238,9 @@ internal sealed class RongHoWorld
             : $"NULL, {cards!.Value.DragonCard.Kind}, {cards.Value.TigerCard.Kind}";
         var round = roundId is { } id
             ? $"{id}"
-            : $"(SELECT r.id FROM game.rongho_round AS r WHERE r.game_id = {GameId} AND r.status = 1 ORDER BY r.gn DESC LIMIT 1)";
+            : $"(SELECT r.id FROM game.rongho_round AS r WHERE r.game_id = {Game} AND r.status = 1 ORDER BY r.gn DESC LIMIT 1)";
         await using var insert = Db.Admin.CreateCommand(
-            $"INSERT INTO game.rongho_result_override (game_id, round_id, coup_kind, dragon_card, tiger_card, created_by) VALUES ({GameId}, {round}, {values}, 'admin:tester') RETURNING id");
+            $"INSERT INTO game.rongho_result_override (game_id, round_id, coup_kind, dragon_card, tiger_card, created_by) VALUES ({Game}, {round}, {values}, 'admin:tester') RETURNING id");
         return (long)(await insert.ExecuteScalarAsync(cancellationToken))!;
     }
 

@@ -28,10 +28,23 @@ namespace Platform.Infrastructure.Games.RongHo;
 /// <see cref="RoundRules.Settle"/>. A bet ADDS to a gate; a request names what it adds, and a resend is met by its (round,
 /// player, idx) already being in the round. Times that decide a round are the database's (<c>clock_timestamp()</c>).
 /// </remarks>
-public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : IRongHoRoundStore
+public sealed class RongHoRoundStore(
+    NpgsqlDataSource dataSource,
+    PostgresLedger ledger,
+    TimeProvider time,
+    short gameId,
+    IRongHoBoard board,
+    IConfiguration? configuration = null) : IRongHoRoundStore
 {
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
+
+    /// <summary>
+    /// The version this store's game is: its gates, its paytable, its shoe. 🔴 Required, never defaulted — the two versions
+    /// share the tables but NOT the gate table or the rates, so a store that fell back to one of them would settle the other's
+    /// rounds under the wrong paytable and say nothing (CLAUDE.md rule 20).
+    /// </summary>
+    public IRongHoBoard Board { get; } = board ?? throw new ArgumentNullException(nameof(board));
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Bầu Cua's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -161,12 +174,21 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Opens the next round WITH its cards and gems: game number one above the last, the schedule from the database's clock,
-    /// the deal by the caller. Null when it cannot: the lease is not held, the switch is closed, the newest round is still
-    /// live, or it was settled and its end has not come on the database's clock. No escrow account is opened here: the first
-    /// bet batch opens it.
+    /// Opens the next round WITH its result: game number one above the last, the schedule from the database's clock, the deal
+    /// by the caller, the five gems of a version that has a slot and the commitment of a version that publishes one. Null when
+    /// it cannot: the lease is not held, the switch is closed, the newest round is still live, or it was settled and its end
+    /// has not come on the database's clock. No escrow account is opened here: the first bet batch opens it.
     /// </summary>
-    public async Task<RongHoRoundRecord?> OpenAsync(RongHoLease lease, RoundSchedule schedule, long minimumStake, Coup coup, SlotGems gems, CancellationToken cancellationToken)
+    /// <param name="gems">The Dual bundle's five gems; null for a version without a slot (V1075).</param>
+    /// <param name="commitment">The hash published before the first bet; null for a version that publishes none.</param>
+    public async Task<RongHoRoundRecord?> OpenAsync(
+        RongHoLease lease,
+        RoundSchedule schedule,
+        long minimumStake,
+        Coup coup,
+        SlotGems? gems,
+        RoundCommitment? commitment,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(schedule);
@@ -181,12 +203,13 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             $"""
             WITH clock AS (SELECT clock_timestamp() AS at)
             INSERT INTO game.rongho_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                           dragon_card, tiger_card, gem1, gem2, gem3, gem4, gem5)
+                                           dragon_card, tiger_card, gem1, gem2, gem3, gem4, gem5,
+                                           result_key, key_index, md5)
             SELECT $4, coalesce((SELECT max(p.gn) FROM game.rongho_round AS p WHERE p.game_id = $4), 0) + 1, $5,
                    clock.at, clock.at + $6 * interval '1 millisecond', clock.at + $7 * interval '1 millisecond',
                    clock.at + $8 * interval '1 millisecond', clock.at + $9 * interval '1 millisecond',
                    clock.at + $10 * interval '1 millisecond',
-                   $11, $12, $13, $14, $15, $16, $17
+                   $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
               FROM clock
              WHERE {HeldBy(null, "$1", "$2", "$3")}
                AND {GameSwitchStore.IsOpen("$4")}
@@ -214,11 +237,14 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             insert.Parameters.Add(Integer(Milliseconds(times.Ends - times.Opens)));
             insert.Parameters.Add(Smallint((short)coup.DragonCard.Kind));
             insert.Parameters.Add(Smallint((short)coup.TigerCard.Kind));
-            insert.Parameters.Add(Smallint((short)gems.First));
-            insert.Parameters.Add(Smallint((short)gems.Second));
-            insert.Parameters.Add(Smallint((short)gems.Third));
-            insert.Parameters.Add(Smallint((short)gems.Fourth));
-            insert.Parameters.Add(Smallint((short)gems.Fifth));
+            insert.Parameters.Add(MaybeSmallint((short?)gems?.First));
+            insert.Parameters.Add(MaybeSmallint((short?)gems?.Second));
+            insert.Parameters.Add(MaybeSmallint((short?)gems?.Third));
+            insert.Parameters.Add(MaybeSmallint((short?)gems?.Fourth));
+            insert.Parameters.Add(MaybeSmallint((short?)gems?.Fifth));
+            insert.Parameters.Add(MaybeText(commitment?.Key));
+            insert.Parameters.Add(MaybeSmallint((short?)commitment?.KeyIndex));
+            insert.Parameters.Add(MaybeText(commitment?.Md5));
             if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long id)
             {
                 return null;
@@ -373,7 +399,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         await using (var close = new NpgsqlCommand(
             $"""
             UPDATE game.rongho_round AS r
-               SET status = {(short)RongHoRoundStatus.Closed}, closed_at = clock_timestamp(){(laid is null ? string.Empty : ", dragon_card = $5, tiger_card = $6")}{(popGems is null ? string.Empty : ", gem1 = $7, gem2 = $7, gem3 = $7, gem4 = $7, gem5 = $7")}
+               SET status = {(short)RongHoRoundStatus.Closed}, closed_at = clock_timestamp(){(laid is null ? string.Empty : ", dragon_card = $5, tiger_card = $6, steered = (r.md5 IS NOT NULL)")}{(popGems is null ? string.Empty : ", gem1 = $7, gem2 = $7, gem3 = $7, gem4 = $7, gem5 = $7")}
              WHERE r.id = $4 AND r.status = {(short)RongHoRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
             """,
@@ -484,7 +510,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
                 if (AutoLose.Strikes(percent, AutoLoseRandom.NextBelow(100)))
                 {
-                    forced = AutoLose.Worst(bets, AutoLoseRandom);
+                    forced = Board.Worst(bets, AutoLoseRandom);
                 }
             }
         }
@@ -548,7 +574,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             }
             else if (Enum.IsDefined((CoupKind)row.GetInt16(1)))
             {
-                coup = Shoe.DealOf((CoupKind)row.GetInt16(1), AutoLoseRandom);
+                coup = Board.DealOf((CoupKind)row.GetInt16(1), AutoLoseRandom);
             }
             else
             {
@@ -713,7 +739,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
                         }
 
                         return settle
-                            ? await SettlementPostingsAsync(context, roundId, positions, mains, escrow, house ?? throw new InvalidOperationException("A settlement locks the house capital."), ct).ConfigureAwait(false)
+                            ? await SettlementPostingsAsync(context, Board, roundId, positions, mains, escrow, house ?? throw new InvalidOperationException("A settlement locks the house capital."), ct).ConfigureAwait(false)
                             : VoidPostings(positions, mains, escrow);
                     },
                     cancellationToken)
@@ -728,6 +754,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
 
     private static async Task<IEnumerable<Posting>> SettlementPostingsAsync(
         LedgerTransactionContext context,
+        IRongHoBoard board,
         long roundId,
         Dictionary<long, long> positions,
         IReadOnlyDictionary<long, AccountId> mains,
@@ -744,7 +771,7 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
         }
 
         var bets = await ReadBetsAsync(context.CreateCommand(RoundBetsSql), roundId, cancellationToken).ConfigureAwait(false);
-        var outcome = RoundRules.Settle(bets, round.Coup);
+        var outcome = board.Settle(bets, round.Coup);
 
         // The bets and the positions are two records of one set of stakes: they agree player by player, or nothing is paid.
         if (outcome.Players.Count != positions.Count
@@ -820,6 +847,15 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     {
         ArgumentNullException.ThrowIfNull(batch);
         ArgumentNullException.ThrowIfNull(limits);
+
+        // 🔴 The limits carry the version whose gate ids they number, and that is what admits every bet. Limits of the other
+        // version would let a bet onto a gate this game does not have, and the gate CHECK of V1075 (1..19, the outer bound of
+        // both versions) would not catch it.
+        if (!ReferenceEquals(limits.Board, Board))
+        {
+            throw new ArgumentException($"The gate limits are another version's: game {GameId} has {Board.GateCount} gates.", nameof(limits));
+        }
+
         if (batch.Requests.Count == 0)
         {
             throw new ArgumentException("A batch holds at least one request.", nameof(batch));
@@ -1305,12 +1341,13 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     private const string RoundColumns =
         """
         r.id, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.reveals_at, r.settles_at, r.ends_at,
-        r.closed_at, r.settled_at, r.voided_at, r.dragon_card, r.tiger_card, r.gem1, r.gem2, r.gem3, r.gem4, r.gem5
+        r.closed_at, r.settled_at, r.voided_at, r.dragon_card, r.tiger_card, r.gem1, r.gem2, r.gem3, r.gem4, r.gem5,
+        r.result_key, r.key_index, r.md5, r.steered
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.rongho_round AS r";
 
-    private const int RoundColumnCount = 20;
+    private const int RoundColumnCount = 24;
 
     private static async Task<RongHoRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -1333,7 +1370,13 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
             MaybeAt(11),
             MaybeAt(12),
             new Coup(Card.OfKind(reader.GetInt16(13)), Card.OfKind(reader.GetInt16(14))),
-            new SlotGems(reader.GetInt16(15), reader.GetInt16(16), reader.GetInt16(17), reader.GetInt16(18), reader.GetInt16(19)));
+            reader.IsDBNull(15)
+                ? null
+                : new SlotGems(reader.GetInt16(15), reader.GetInt16(16), reader.GetInt16(17), reader.GetInt16(18), reader.GetInt16(19)),
+            reader.IsDBNull(22)
+                ? null
+                : new RoundCommitment(reader.GetString(20), reader.GetInt16(21), reader.GetString(22)),
+            reader.GetBoolean(23));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -1375,6 +1418,13 @@ public sealed class RongHoRoundStore(NpgsqlDataSource dataSource, PostgresLedger
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
     private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
+
+    /// <summary>A column a version may not have (the gems, the commitment): the value, or SQL NULL.</summary>
+    private static NpgsqlParameter MaybeSmallint(short? value) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value.HasValue ? value.Value : DBNull.Value };
+
+    private static NpgsqlParameter MaybeText(string? value) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value ?? (object)DBNull.Value };
 
     private static NpgsqlParameter Uuid(Guid value) => new() { NpgsqlDbType = NpgsqlDbType.Uuid, Value = value };
 

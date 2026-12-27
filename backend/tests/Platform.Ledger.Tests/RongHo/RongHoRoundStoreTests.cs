@@ -40,7 +40,7 @@ public sealed class RongHoRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(DragonOnABlackKing, round.Coup);
         Assert.Equal(RongHoWorld.Gems, round.Gems);
         Assert.Equal(TimeSpan.FromSeconds(33), round.Times.Ends - round.Times.Opens);
-        Assert.Null(await world.Store.OpenAsync(lease, RongHoWorld.Schedule, RongHoWorld.MinimumStake, Sevens, RongHoWorld.Gems, Ct));
+        Assert.Null(await world.Store.OpenAsync(lease, RongHoWorld.Schedule, RongHoWorld.MinimumStake, Sevens, RongHoWorld.Gems, commitment: null, Ct));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class RongHoRoundStoreTests(PostgresFixture fixture)
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         await new Platform.Infrastructure.Games.GameSwitchStore(db.App).SetAsync(RongHoWorld.GameId, open: false, "the tests", "closed", Ct);
 
-        Assert.Null(await world.Store.OpenAsync(lease, RongHoWorld.Schedule, RongHoWorld.MinimumStake, Sevens, RongHoWorld.Gems, Ct));
+        Assert.Null(await world.Store.OpenAsync(lease, RongHoWorld.Schedule, RongHoWorld.MinimumStake, Sevens, RongHoWorld.Gems, commitment: null, Ct));
     }
 
     // ---- Settlement ----

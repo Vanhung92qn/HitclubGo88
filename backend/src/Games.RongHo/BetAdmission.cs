@@ -33,7 +33,7 @@ public enum BetRefusal
     /// <summary>Not enough in the main wallet.</summary>
     InsufficientFunds = 5,
 
-    /// <summary>No stake, a gate out of 1..7 or named twice, an amount out of range — the client never sends one.</summary>
+    /// <summary>No stake, a gate the version does not have or named twice, an amount out of range — the client never sends one.</summary>
     Malformed = 6,
 }
 
@@ -47,39 +47,59 @@ public readonly record struct BetDecision(BetRequest Request, BetRefusal? Refusa
 }
 
 /// <summary>
-/// The most one player may hold on a gate in one round (owner Q2, 2026-10-28: as Bầu Cua — 100,000,000 on each of the
-/// seven gates). Every return a limit allows stays JavaScript-safe.
+/// The most one player may hold on a gate in one round (owner Q2, 2026-10-28: as Bầu Cua — 100,000,000 on each gate). Every
+/// return a limit allows stays JavaScript-safe. How many gates there are, and what each can pay, come from the version's
+/// <see cref="IRongHoBoard"/>: seven for the Dual bundle, nineteen for the Ktek one.
 /// </summary>
 public sealed record GateLimits
 {
     private readonly long[] _limits;
 
-    /// <param name="limits">One limit per gate, by id: index 0 is gate 1 (Dragon) … index 6 gate 7 (Tiger red).</param>
+    /// <param name="limits">One limit per gate of the Dual bundle, by id: index 0 is gate 1 (Dragon) … index 6 gate 7 (Tiger red).</param>
     public GateLimits(IReadOnlyList<long> limits)
+        : this(limits, DualBoard.Instance)
+    {
+    }
+
+    /// <param name="limits">One limit per gate of <paramref name="board"/>, by id: index 0 is gate 1.</param>
+    /// <param name="board">The version these limits belong to.</param>
+    public GateLimits(IReadOnlyList<long> limits, IRongHoBoard board)
     {
         ArgumentNullException.ThrowIfNull(limits);
-        if (limits.Count != Gates.Count)
+        ArgumentNullException.ThrowIfNull(board);
+        if (limits.Count != board.GateCount)
         {
-            throw new ArgumentException("One limit for each of the seven gates, by id (1..7).", nameof(limits));
+            throw new ArgumentException($"One limit for each of the {board.GateCount} gates, by id (1..{board.GateCount}).", nameof(limits));
         }
 
         for (var index = 0; index < limits.Count; index++)
         {
             var gateId = index + 1;
-            if (limits[index] < 1 || RoundRules.MostReturned(gateId, limits[index]) > MoneyLimits.MaxAbsoluteAmount)
+            if (limits[index] < 1 || board.MostReturned(gateId, limits[index]) > MoneyLimits.MaxAbsoluteAmount)
             {
                 throw new ArgumentOutOfRangeException(nameof(limits), limits[index], $"Gate {gateId}'s limit is out of range.");
             }
         }
 
         _limits = [.. limits];
+        Board = board;
     }
 
-    /// <summary>The owner's per-gate cap (Q2, 2026-10-28): 100,000,000 on each gate.</summary>
+    /// <summary>The owner's per-gate cap (Q2, 2026-10-28): 100,000,000 on each of the Dual bundle's gates.</summary>
     public static GateLimits Default { get; } = new([.. Enumerable.Repeat(100_000_000L, Gates.Count)]);
 
+    /// <summary>The version these limits belong to — which gate ids exist at all.</summary>
+    public IRongHoBoard Board { get; }
+
+    /// <summary>The owner's per-gate cap on every gate of <paramref name="board"/>.</summary>
+    public static GateLimits FlatOn(IRongHoBoard board, long limit)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        return new GateLimits([.. Enumerable.Repeat(limit, board.GateCount)], board);
+    }
+
     public long Of(int gateId) =>
-        Gates.IsValid(gateId) ? _limits[gateId - 1] : throw new ArgumentOutOfRangeException(nameof(gateId), gateId, "A gate id is 1 to 7.");
+        Board.IsValid(gateId) ? _limits[gateId - 1] : throw new ArgumentOutOfRangeException(nameof(gateId), gateId, $"A gate id is 1 to {Board.GateCount}.");
 }
 
 /// <summary>
@@ -158,7 +178,7 @@ public static class BetAdmission
         BetRefusal? Refuse(BetRequest request)
         {
             if (request.Stakes.Count == 0
-                || request.Stakes.Any(stake => !Gates.IsValid(stake.GateId) || stake.Amount is < 1 or > MoneyLimits.MaxAbsoluteAmount)
+                || request.Stakes.Any(stake => !limits.Board.IsValid(stake.GateId) || stake.Amount is < 1 or > MoneyLimits.MaxAbsoluteAmount)
                 || request.Stakes.Select(stake => stake.GateId).Distinct().Count() != request.Stakes.Count)
             {
                 return BetRefusal.Malformed;

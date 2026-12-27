@@ -29,6 +29,14 @@ internal interface ICc30Member
     /// <summary>A message of the table's channel, encoded once for all: queued only once this socket opened that channel.</summary>
     void SendTable(Cc30WireMessage[] group);
 
+    /// <summary>
+    /// A message of the table's CHAT channel. For most games that is the table's own channel, so the default sends it there and
+    /// they need no line of their own; a game whose bundle keeps the chat apart — Rồng Hổ 3919 filters it by language and rides
+    /// presence-&lt;table&gt;-vi (gameState3919.js:145-148, BTGameStateTable3919.js:160-162) — overrides this, and its table
+    /// names the group it was built with (<see cref="Cc30Table.ChatNamespace"/>).
+    /// </summary>
+    void SendChat(Cc30WireMessage[] group) => SendTable(group);
+
     /// <summary>A message to this socket alone, on its root.</summary>
     void SendPrivate(string eventName, JsonNode data, string serviceId);
 
@@ -70,7 +78,21 @@ internal class Cc30Table
     /// <param name="seatCount">The seats the client draws: that many of the richest sit.</param>
     /// <param name="tails">The rooms' tails: the chat kept across a deploy (null: in memory alone).</param>
     /// <param name="knobs">The bot settings: how many lines a joining client gets (null: every line kept).</param>
-    protected Cc30Table(Cc30Clock clock, short gameId, string serviceId, string tableId, int seatCount, BotChatTails? tails, IBotKnobs? knobs)
+    /// <param name="chatGroup">
+    /// The group the table's chat lines name, and so the channel they ride (presence-&lt;group&gt;). Null, the usual: the
+    /// table's own id and its own channel. Rồng Hổ 3919 passes "&lt;tableId&gt;-vi", because its bundle filters the chat by
+    /// language and opens a second channel for it (gameState3919.js:145-148, BTGameStateTable3919.js:160-162,
+    /// BTGameState3919.js:1886-1918).
+    /// </param>
+    protected Cc30Table(
+        Cc30Clock clock,
+        short gameId,
+        string serviceId,
+        string tableId,
+        int seatCount,
+        BotChatTails? tails,
+        IBotKnobs? knobs,
+        string? chatGroup = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentException.ThrowIfNullOrEmpty(serviceId);
@@ -81,6 +103,8 @@ internal class Cc30Table
         TableId = tableId;
         SeatCount = seatCount;
         TableNamespace = Cc30Wire.NamespaceOf(Cc30Wire.Presence + "-" + tableId);
+        ChatGroup = string.IsNullOrEmpty(chatGroup) ? tableId : chatGroup;
+        ChatNamespace = Cc30Wire.NamespaceOf(Cc30Wire.Presence + "-" + ChatGroup);
         _clock = clock;
         _chat = new Cc30ChatKept(gameId, string.Empty, ChatKept, clock, tails, knobs);
     }
@@ -99,6 +123,19 @@ internal class Cc30Table
 
     /// <summary>The seats the client draws: that many of the richest at the table sit.</summary>
     public int SeatCount { get; }
+
+    /// <summary>
+    /// What a chat line of this table names as its <c>groupId</c>, and what a <c>get-chat-history</c> asks for: the table
+    /// itself, unless the game was built with a chat group of its own (Rồng Hổ 3919 appends the language).
+    /// </summary>
+    public string ChatGroup { get; }
+
+    /// <summary>
+    /// The channel a chat line rides, as the client opens it: the group's, so the group a line names and the channel it rides
+    /// are always the same one — /p-&lt;table&gt; for most games, /p-&lt;table&gt;-vi for Rồng Hổ 3919. A client listens on
+    /// one and reads the other, and a mismatch between them drops every line with no error anywhere.
+    /// </summary>
+    public string ChatNamespace { get; }
 
     /// <summary>Distinct players at the table with a socket of this host.</summary>
     public int PlayerCount
@@ -324,21 +361,39 @@ internal class Cc30Table
         {
             ["senderName"] = writerName,
             ["content"] = writerId.ToString(CultureInfo.InvariantCulture) + Cc30Wire.ChatIdSeparator + text,
-            ["groupId"] = TableId,
+            ["groupId"] = ChatGroup,
             ["av"] = AvatarShown(writerId),
         };
         _chat.Add(line);
         var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
             Cc30Session.NewId(), Cc30Wire.SendChat, Cc30Wire.Presence, _clock.NowMilliseconds, ServiceId, Cc30Session.NewId(), line, Cc30Session.MessageVersion));
-        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(TableNamespace, json)];
+        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(ChatNamespace, json)];
         foreach (var session in Sessions())
         {
-            session.SendTable(group);
+            session.SendChat(group);
         }
     }
 
-    /// <summary>The lines a joining client gets, oldest first, each a copy (<see cref="Cc30ChatKept.History"/>).</summary>
-    public JsonArray ChatHistory() => _chat.History();
+    /// <summary>
+    /// The lines a joining client gets, oldest first, each a copy (<see cref="Cc30ChatKept.History"/>), every one stamped with
+    /// the table's chat group as it is NOW. 🔴 The stamp is not decoration: a line read back from the room's tail
+    /// (<see cref="RestoreChatAsync"/>) carries the group it was written under, which is the wrong one for every line said
+    /// before this table's group changed — and a client that filters by group drops such a line without a word.
+    /// </summary>
+    public JsonArray ChatHistory()
+    {
+        var history = _chat.History();
+        var group = ChatGroup;
+        foreach (var line in history)
+        {
+            if (line is JsonObject body)
+            {
+                body["groupId"] = group;
+            }
+        }
+
+        return history;
+    }
 
     /// <summary>The chat's last lines before this host started, read back with their time: before the bots' first line (the narrator's start).</summary>
     public Task RestoreChatAsync(CancellationToken cancellationToken) => _chat.RestoreAsync(cancellationToken);

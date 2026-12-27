@@ -23,7 +23,14 @@ public interface IRongHoRoundStore
 
     Task<RongHoStanding> ReadStandingAsync(CancellationToken cancellationToken);
 
-    Task<RongHoRoundRecord?> OpenAsync(RongHoLease lease, RoundSchedule schedule, long minimumStake, Coup coup, SlotGems gems, CancellationToken cancellationToken);
+    Task<RongHoRoundRecord?> OpenAsync(
+        RongHoLease lease,
+        RoundSchedule schedule,
+        long minimumStake,
+        Coup coup,
+        SlotGems? gems,
+        RoundCommitment? commitment,
+        CancellationToken cancellationToken);
 
     Task<bool> CloseAsync(RongHoLease lease, long roundId, CancellationToken cancellationToken);
 
