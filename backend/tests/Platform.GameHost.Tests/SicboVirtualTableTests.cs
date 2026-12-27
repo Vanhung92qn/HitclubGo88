@@ -285,10 +285,10 @@ public sealed class SicboVirtualTableTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [CrowdUses.ReserveKey] = "15000",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Seats:Size"] = "13",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Seats:StayMinutes"] = "5.5",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Guests:Size"] = "90",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Guests:StayMinutes"] = "5",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Seats:Size"] = "13",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Seats:StayMinutes"] = "5.5",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Guests:Size"] = "90",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Guests:StayMinutes"] = "5",
             })
             .Build());
         IReadOnlyList<SicboCrowdName> names =
@@ -316,7 +316,7 @@ public sealed class SicboVirtualTableTests
                 var present = table.Crowd.GuestsAt(round.Id, round.Times.Opens, 1);
                 shortRounds += present.Candidates.Count < SicboRoom.SeatCount ? 1 : 0;
                 standingCount += present.Standing.Count;
-                fullnessSum += BotAudience.Fullness(SicboRoundStore.GameId, round.Times.Opens, Calendar.TimeZone);
+                fullnessSum += BotAudience.Fullness(SicboVariants.TaiPhuGameId, round.Times.Opens, Calendar.TimeZone);
                 var seats = table.Room.Seats().Select(seat => seat.PlayerId).ToHashSet();
                 Assert.Equal(SicboRoom.SeatCount, seats.Count);
                 Assert.Subset(present.All.Select(guest => guest.PlayerId).ToHashSet(), seats);
@@ -534,9 +534,9 @@ public sealed class SicboVirtualTableTests
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [SicboBotOptions.EnabledKey] = enabled ? "true" : "false" })
                 .Build();
-            Crowd = new SicboCrowd(SicboBotOptions.FromConfiguration(configuration), Calendar, CrowdUses.None);
+            Crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, SicboBotOptions.FromConfiguration(configuration), Calendar, CrowdUses.None);
             Crowd.Know([.. Enumerable.Range(1, bots).Select(id => new SicboBot(500 + id, $"bot{id}"))]);
-            Room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+            Room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
             Shown = new SicboVirtualTable(Crowd, Room);
         }
 
@@ -546,9 +546,9 @@ public sealed class SicboVirtualTableTests
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [SicboBotOptions.EnabledKey] = "true" })
                 .Build();
-            Crowd = new SicboCrowd(SicboBotOptions.FromConfiguration(configuration), Calendar, uses);
+            Crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, SicboBotOptions.FromConfiguration(configuration), Calendar, uses);
             Crowd.KnowNames(names);
-            Room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+            Room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
             Shown = new SicboVirtualTable(Crowd, Room);
         }
 

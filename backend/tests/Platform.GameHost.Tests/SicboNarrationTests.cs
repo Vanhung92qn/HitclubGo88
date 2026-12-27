@@ -114,7 +114,7 @@ public sealed class SicboNarrationTests
             Round(SicboRoundStatus.Settled, gn: 117, dice: new Dice(2, 2, 2), bonus: new RoundBonus(11, 5)),
         };
 
-        var facts = SicboNarration.Facts(SicboOptions.Production, shown, currentGn: 121);
+        var facts = SicboNarration.Facts(SicboVariants.TaiPhu, shown, currentGn: 121);
 
         Assert.Equal([4, 3, 3, 11], facts.ResultHistory);
         Assert.Equal(new SicboLastResult(3, 4, 2, 4), facts.LastResult);
@@ -135,11 +135,11 @@ public sealed class SicboNarrationTests
     {
         var shown = Enumerable.Range(0, 20).Select(i => Round(SicboRoundStatus.Settled, gn: 100 - i, dice: new Dice(1, 2, 3))).ToList();
 
-        var facts = SicboNarration.Facts(SicboOptions.Production, shown, currentGn: 101);
+        var facts = SicboNarration.Facts(SicboVariants.TaiPhu, shown, currentGn: 101);
 
         Assert.Equal(SicboNarration.HistoryLength, facts.ResultHistory.Count);
         Assert.Null(facts.LastBonus);
-        Assert.Null(SicboNarration.Facts(SicboOptions.Production, [], 1).LastResult);
+        Assert.Null(SicboNarration.Facts(SicboVariants.TaiPhu, [], 1).LastResult);
     }
 
     /// <summary>
@@ -287,7 +287,7 @@ public sealed class SicboNarrationTests
     }
 
     private static SicboView View(SicboRoundRecord round, SicboPhase phase) =>
-        new(round, phase, Opens, Opens, new Dictionary<int, long>(), SicboNarration.Facts(SicboOptions.Production, [], round.Gn), null);
+        new(round, phase, Opens, Opens, new Dictionary<int, long>(), SicboNarration.Facts(SicboVariants.TaiPhu, [], round.Gn), null);
 
     private static SicboTableState State() =>
         new(SicboRoom.TableId, 1, 121, 0, [], 0, 0, 0, new Dictionary<int, long>(), null);

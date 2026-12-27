@@ -714,7 +714,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         // A round is running: the player is seated in it.
         await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
 
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SicboRoundStore.GameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SicboVariants.TaiPhuGameId, open: false, "the tests", "closed for the tests", Ct));
 
         var maintenance = await client.NextAsync(
             m => m.Event == "ep" && m.Payload is JsonArray { Count: > 0 } codes && (string?)codes[0]!["code"] == SicboWire.ServerMaintain,
@@ -753,7 +753,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
     private async Task<SicboHost> HostAsync(bool virtualTable = false, bool botChat = false, int crowdNames = 0)
     {
         var db = await fixture.CreateDatabaseAsync();
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboRoundStore.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboVariants.TaiPhuGameId, open: true, "the tests", "open for the tests", Ct));
         return new SicboHost(db, virtualTable, botChat, crowdNames);
     }
 
@@ -815,7 +815,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
             {
                 // Two fifths of the names in Sicbo's seats, two fifths among its guests at the audience's peak, each for its
                 // whole stint: of 40, ~16 candidates at any hour.
-                var place = $"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}";
+                var place = $"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}";
                 var size = (_crowdNames * 2 / 5).ToString(CultureInfo.InvariantCulture);
                 var stay = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture);
                 builder.UseSetting(CrowdUses.ReserveKey, _crowdNames.ToString(CultureInfo.InvariantCulture));
@@ -826,7 +826,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
             }
 
             builder.ConfigureServices(services =>
-                services.AddSingleton(new SicboOptions(Short, 1_000, GateLimits.Measured, BonusOdds.Approved)));
+                services.AddSingleton(new SicboVariant(SicboVariants.TaiPhuGameId, Short, 1_000, GateLimits.Measured, BonusOdds.Approved)));
         }
 
         public override async ValueTask DisposeAsync()

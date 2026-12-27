@@ -239,7 +239,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         // Twenty racers a day, all with something past the first quarter hour of the business day.
         var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
         var day = calendar.BusinessDayOf(DateTimeOffset.UtcNow);
-        if (SicboVirtualTop.DayShare(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), DateTimeOffset.UtcNow, calendar.TimeZone) > 0.01)
+        if (SicboVirtualTop.DayShare(SicboVariants.TaiPhuGameId, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), DateTimeOffset.UtcNow, calendar.TimeZone) > 0.01)
         {
             Assert.Equal(1 + SicboVirtualTop.Racers, winners.Count);
         }
@@ -307,7 +307,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         // The split as the host reads it: thirty names of a reserve of sixty, twenty racing in Sicbo's top a day — each name with a
         // chance of one in three, about ten a day: fewer than twenty, so every racer of the day shows, and so would a pool.
         // The board is read at 21:00 of today's business day, most of the day's audience gone by: every racer has won something.
-        const long sicbo = Platform.Infrastructure.Games.Sicbo.SicboRoundStore.GameId;
+        const long sicbo = SicboVariants.TaiPhuGameId;
         var reserve = 2 * crowd.Count;
         var uses = CrowdUses.From(new ConfigurationBuilder().AddInMemoryCollection(CrowdRacers(reserve)).Build());
         var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
@@ -342,7 +342,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
         var identity = new TokenIdentity();
-        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
         await using var app = await StartAsync(db, identity, room);
         using var client = app.GetTestClient();
         var token = identity.TokenOf(await world.Players.PlayerAsync(1_000_000, Ct));
@@ -380,7 +380,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         : new()
         {
             [CrowdUses.ReserveKey] = reserve.ToString(CultureInfo.InvariantCulture),
-            [$"{CrowdUses.UsesKey}:{Platform.Infrastructure.Games.Sicbo.SicboRoundStore.GameId}:Racers:Size"] =
+            [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Racers:Size"] =
                 SicboVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
         };
 
@@ -450,7 +450,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
             .AddSingleton<RealtimeMetrics>()
             .AddSingleton<DatabaseGate>()
             .AddSingleton<DatabaseWork>()
-            .AddSingleton(room ?? new SicboRoom(new Cc30Clock(TimeProvider.System)))
+            .AddSingleton(room ?? new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId))
             .AddSicboRest()
             .AddCc30Rest();
         if (virtualTable)
