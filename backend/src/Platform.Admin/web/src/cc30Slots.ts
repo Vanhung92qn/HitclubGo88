@@ -188,7 +188,7 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
     rtp: 95.13,
     rtpSource: 'PitchRhythmRtpTests: 95,13% trên 2.000.000 lượt ở mức cược 7 (hũ tính cả)',
     orders: {
-      '1': 'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)',
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)',
       '2': 'Vòng quay miễn phí (7 lượt)',
       '3': 'Không trúng gì',
     },
