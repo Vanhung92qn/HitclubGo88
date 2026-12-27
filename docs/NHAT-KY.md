@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Ăn Khế Trả Vàng 9998 (gid 624): slot Ktek biến thể A, chạy ở cả hai cổng (phiếu 40)
+
+- **Việc**: dựng trọn bản slot cc30 "Ăn Khế Trả Vàng" (dịch vụ `9998`, ô sảnh `kts_9998`, cảnh `g9998b`, phương ngữ dây tên dài): luật thuần,
+  20 quỹ hũ, khung dây, ô sảnh và lịch sử cược hai cổng, một dòng trên trang admin slot cc30.
+- **Tệp chính**: `Games.Slots/AnKheTraVang/**` (ký hiệu, guồng, vòng quay, đảo mini, `AnKheTraVangGame`), `Platform.GameHost/Games/Slots/AnKheTraVang/AnKheTraVangFrames.cs`,
+  V1025 (`game.cc30_slot_pool` 20 dòng, `game.game_switch` ĐÓNG, `game.session_game`), `Cc30Slot`, `Cc30SlotHosting.Version`, `Cc30LobbyTiles.All`, `WireDialect`,
+  `HistoryRounds`, `SimmsJsonRest.AllGamesHistory`, `jackpotConfig.json`, `cc30Slots.ts` + `web/public/cc30/624/`.
+  Tài liệu: `docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md`, `…/THIET-KE-SLOT-AN-KHE-TRA-VANG.md`.
+- **Nghiệp vụ**: 5×3 toàn tuyến (243 cách), một vòng quay **25 xu**, năm mức cược 250/1.000/5.000/25.000/100.000. Ba Scatter ⇒ chọn một trong ba con chim
+  (trắng 37 vòng ×2–4, vàng 20 ×4–6, đỏ 12 ×6–8; hệ số rút MỘT lần, giữ cả vòng — ba con đáng tiền như nhau trong vài phần vạn). Ba Bonus ⇒ đảo 12 đồng,
+  3 mỗi bậc, lật tới khi ba đồng cùng bậc ra (3–9 lần lật) rồi ăn Mini/Minor/Major/Grand. Vòng miễn phí và đảo mini **loại trừ nhau** trong một vòng quay.
+  Trả **95,32 % kể cả hũ**, bằng nhau ở cả năm mức cược: vạch 54,15 % + vòng miễn phí 27,47 % + hạt giống hũ 11,70 % + góp hũ 2,00 % (2/8/30/160 phần vạn).
+- 🔴 **Khoá quỹ hũ là của CLIENT ghép**: `AKTV_JP_<tổng cược ÷ 250>_<BẬC>` (`Jackpot9998b.js:16-24`) ⇒ năm mức keyed **1, 4, 20, 100, 400**, không phải 1..5.
+  `AnKheTraVangFrames.PoolKeyAt` đè `ICc30SlotFrames.PoolKeyOf` (hàm mặc định của interface) — không đụng `BetLadder` dùng chung; dòng `kts_9998` của `Cc30LobbyTiles.All` gọi đúng hàm đó.
+- 🔴 **Hai cách xếp lưới trong cùng một game**: khung quay xếp theo **HÀNG** (`utils.js:533-542` đọc `t[reel + 5*row]`), còn lịch sử cược xếp theo **CUỘN**
+  (`SlotTableHistory9998b.js`). Viết sai một trong hai thì lưới hiện đúng ký hiệu nhưng sai chỗ, không có lỗi nào kêu.
+- 🔴 **Khung vào lại phải mang `lastEvent`** (sửa sau, cùng hình dạng với lỗi chat 41 bắt ở 625): `T310/Writer.makeScriptResume` đưa khung qua đúng người đọc của một bước,
+  `DataStore9998b.formatData:19-66`, hàm này đọc `t.lastEvent` rồi `miniGameResult` / `freeSpinResult` / `normalSpinResult`. Không có ô nào ⇒ ném ở `undefined.type` và
+  **cảnh game chết khi vào lại giữa đảo mini**. Ô chọn cũng là thứ đưa client về đúng chế độ; vòng miễn phí thì bỏ `freeSpin` của chính nó (đó là thứ client đếm nổ lại).
+- **Cạm bẫy**: lá hoang dã đếm thành nhiều bản sao **bên trong** tích số cách (ván ghi 13 của hãng: 1×2×9×9×2 = 324 cách × 388 = 125.712 xu); `payLines` của 9998
+  chỉ có **năm** ô, không có ô thứ sáu; một khung `state-updated` thay **cả** phiên ở client (`DataStore9998b.js:22`); ô sảnh `SingleMini` chỉ một nhãn nên
+  `jackpotConfig.json` chỉ liệt khoá của mức cược cao nhất (`LobbyViewController.ts:1147-1193` lấy khoá CUỐI).
+- **Test**: `AnKheTraVangRtpTests` (7, trong đó 95,32 % ở cả năm mức), `AnKheTraVangRecordedTests` (5, đi lại hai phiên hãng ghi trong `TutorialData9998b.json`),
+  `AnKheTraVangRulesTests`, `AnKheTraVangFramesTests` (9, so khoá-với-khoá với bản ghi của hãng), `Cc30SlotSchemaTests` trên PostgreSQL thật.
+  Đột biến: đổi hạt giống Grand ⇒ đúng một bài đỏ rồi xanh lại.
+- **Chơi thật qua client**: `e2e/genb-ankhe-flow.mjs` (pha `ankhe-flow`) đi hết một ván ở cả hai cổng — công tắc + 20 quỹ, đăng nhập, ô sảnh ba khoá, vào bàn, `jud`,
+  một vòng admin bắt không trả, hai vòng server tự rút, chọn con chim đỏ, cả vòng miễn phí client tự quay, đảo mini mở từng đồng tới khi nổ GRAND, **vào lại giữa lúc
+  đảo mini còn đồng chưa mở**, hai popup lịch sử, ra sảnh, rồi đối số tiền. `cc30slot-admin` với `E2E_CC30_GAME=624` cho trang admin.
+  Một chốt đọc MÀN HÌNH: sau vòng quay trả tiền, guồng phải dừng đúng lưới của khung và **mọi ô trên bàn phải có hình** (sprite-frame khác null, opacity khác 0) —
+  chính chốt này bắt được AK1, mọi bài kiểm khung và sổ cái đều xanh trong khi 11/16 ký hiệu không vẽ được.
+  Hai chốt đọc thẳng từ dây — nơi client họ này *đứng im* chứ không ném lỗi: mỗi `state-updated` phải tăng `version` đúng một (client tự kiểm, sai là vào DIE MODE,
+  `T321/gameStateSlot.js:859-872`), và console không được có `PANIC MODE` / `DIE MODE` / `Mismatch` (client chỉ ghi bằng `cc.log`, không phải error).
+- 🔴 **Bộ ký hiệu của bundle 9998 đặt khoá bằng TÊN TỆP** — phép vá client `AK1` (chat 04 làm): `_autoatlas/trang_1e41b0518/` có 32 png = **16 CẶP**, bản thứ hai mỗi cặp bị bộ
+  bóc tách thêm đuôi băm (`9998_A.png` + `9998_A_99aef63a.png`, hai ảnh khác nhau: một tĩnh một mờ). Tên sprite-frame lúc chạy chính là tên tệp, mà
+  `SlotSymbol9998b.convertAssetArrayToObject:94` lấy tên đó làm khoá từ điển và chỉ bóc tiền tố `^\d{4}_` ⇒ `assets` chỉ có khoá sạch cho **6, 7, 9, J, K2**; 11 ký hiệu
+  còn lại rơi vào nhánh `else` của `changeToSymbol` (đặt `opacity = 0` và **không gán `node.symbol`**) nên ô hiện trống. Hệ quả: ô "A" không bao giờ vào
+  `paylinesMatrix` — mà `SlotTablePaylinev2.setupPaylines` dựng bảng đó từ `showSymbols[n].symbol`, bỏ qua hẳn tham số matrix được truyền vào ⇒ `animScatter` không tạo đồng xu
+  nào ⇒ `enableCoinAnimations` chỉ gọi callback từ đứa con **CUỐI** (`children.length == o + 1`) ⇒ **vòng miễn phí treo vĩnh viễn ở `_moveCoinScatter` mỗi lần server nổ lại**.
+  Chữa ở **tầng tên tệp** (lead chốt): trả hình về đúng tên gốc, giữ nguyên uuid — 9831 và 9710 cũng đang dính, 9848/9906/9991/9697 sẽ dính, nên sửa một lần cho cả
+  nhóm thay vì vá từng dòng mã. (Cách khác, cân nhắc rồi bỏ: thêm `.replace(/_[0-9a-f]{8}$/, "")` ở `T528/SlotSymbol9998b.js:94` và `T523/SlotTablePaylineInfo9998b.js:57`
+  — gọn nhưng chỉ chữa được một bundle; lưới lịch sử cược theo luôn vì `SlotSymbolHistory9998b` kế thừa.) Dò bundle cùng bệnh:
+  `find <bundle> -name '*.png' | sed 's/_[0-9a-f]\{8\}\.png$/.png/' | sort | uniq -d`.
+- 🔴 **Lỗi này chỉ chơi thật mới thấy, và chỉ thấy khi NHÌN**: buộc phải đọc `showSymbols[*].symbol` trong e2e và so với lưới server gửi; mọi bài kiểm khung và sổ cái
+  đều xanh trong khi 11/16 ô trên màn hình đang trống. Vì `blurAssets` dính đuôi băm ở 5 phần tử **khác** nên `blurAssets["A"]` CÓ, lúc guồng quay ô vẫn nhận
+  `node.symbol = "A"` một cách ngẫu nhiên từ nhánh mờ ⇒ lần treo lần không (3/5 lần chạy), đủ để tưởng là đua.
+- **Công tắc game vẫn ĐÓNG trong migration**; `ankhe-flow` chỉ xanh được sau khi AK1 vào bản build, nên 624 giữ đóng tới lúc đó: cần bản client
+  **sau `dfe04d110`** (Go88) và **sau `e8e90d79e`** (Hitclub).
+
 ## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
 
 - **Trang chỉnh cầu Sicbo phục vụ từng bản theo gid** (chat 37): Sicbo Dragon 2407 có trang riêng, dùng xúc xắc và chữ Tài/Xỉu của chính game đó. V1008 thay `game.sicbo_admin_period` bằng bản nhận `p_game_id`: hàm cũ ghi cứng 407 ở hai chỗ, thẻ thống kê
@@ -111,7 +159,6 @@ Mục mới nhất ở trên cùng.
 - **Lần nổ thật thứ hai đo được ở 2306**: ván 1037435 của HITCLUB nổ 16:01:42, cửa 7 (`eid` 2), 502.742.049, đúng bằng hũ ở kết quả ván 1037434. Cửa tới cùng kết quả ván; dòng lịch sử hũ có số tiền tới sau 76 giây. Cùng luật với ván 1037321.
 - Cửa cc30 trả lời `POST /cc30/history/update-settings` (chat 37). Đường ngoài chưa mở: Caddyfile của cổng chưa có nó, tới cùng gói Sicbo Dragon.
 - `e2e/cc30slot-admin.mjs` chạy cho mọi bản slot cc30: chọn bằng `E2E_CC30_GAME`, mỗi bản một mục trong `VERSIONS` (chat 40).
-
 ## 2026-12-27 — Lượt deploy 25: kích hoạt SĐT qua bot Telegram (lead)
 
 - `132ba1e6c`, Hitclub 15:44, Go88 15:47, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V824. Trước khi chạy, Hitclub có 1 dòng `player_phone` chưa có số, Go88 trống, `phone_link` trống ở cả hai, nên phần
