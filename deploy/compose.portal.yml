@@ -188,7 +188,14 @@ services:
     mem_limit: 512m
 
   api:
-    environment: *portal-app-env
+    environment:
+      <<: *portal-app-env
+      # Of a hundred image captchas, how many are of the COLOUR kind - six symbols in two colours, of which the player types those of the
+      # colour the label names (docs/cong/go88/HOP-DONG-DANG-NHAP.md section 2.7); the rest are the plain four-symbol kind. Both portals
+      # alike, as the owner asked on 18/12 ("khoang nua nua"). The label is the server's text in c.message, and the client as it is
+      # released shows it above the image in all three popups. The api alone reads it; a value that is not 0 to 100 stops the host, and
+      # the code's own default (no key at all) is 0.
+      Identity__CaptchaColourShare: "50"
     mem_limit: 384m
 
   # The admin keeps its own role and pool (backoffice_app, compose.yml): only the portal and the origin change.
