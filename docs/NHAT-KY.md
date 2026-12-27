@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 19: trang quản trị Mèo Tài Lộc, khách ảo và chat Cò Quay Nga, captcha một màu (lead)
+
+- `146e9c375`, Hitclub 10:10, Go88 10:14, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V822 (captcha một màu), V862 (605 vào trang Mini Slot), V931 (khách ảo 611).
+  `/health/version` in `39422d4a8`: commit cuối chỉ đổi tệp golden, không chạm nguồn của image.
+- Bản cài đặt khách ảo 18 có hiệu lực sau 90 giây. 611 quyết toán 15 ván trong 15 phút đầu, không ván nào huỷ.
+- **DB đọc ổ đĩa nhiều là do đối soát**: `pg_stat_statements` cho thấy hơn 90 % lượng đọc là các câu đối soát của worker, mỗi lượt đọc trọn sổ. Bản sửa ở mục ngay dưới, lên ở lượt 20.
+- **`AdminAccessTests` đỏ sẵn trên main từ trang ngân sách khuyến mãi**: `POST /api/admin/promo-budget/move` hỏi mã xác thực khi số lớn, nhưng danh sách "đường hỏi mã tuỳ lúc" của bài test chưa có nó, và chưa
+  bài nào chứng minh nó hỏi mã. Đã thêm cả hai. Trang quản trị mới: chạy `*AdminHostListing*` và `*AdminAccess*`.
+
 ## 2026-12-27 (sáng) · Đối soát sổ cái nghỉ 30 phút giữa hai lượt (trước là 5): đỡ đọc ổ đĩa sáu lần
 
 - **Thấy gì.** Đo tải VPS sau lượt 18: PostgreSQL của mỗi cổng đã đọc hơn 4.200 GB từ ổ đĩa trong 10 ngày (Sunwin: 0,1 GB). `pg_stat_statements`:
