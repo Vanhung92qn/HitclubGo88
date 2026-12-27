@@ -563,6 +563,7 @@ Platform.Infrastructure.Games.Live.Money.ILiveShownStakes #1: Singleton factory 
 Platform.Infrastructure.Games.Live.Money.ILiveTipStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.ILiveTipStore
 Platform.Infrastructure.Games.Live.Money.LiveBetStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.LiveBetStore
 Platform.Infrastructure.Games.Live.Money.LiveJackpotStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.LiveJackpotStore
+Platform.Infrastructure.Games.Live.Money.LiveSourceJackpotStore #0: Singleton type Platform.Infrastructure.Games.Live.Money.LiveSourceJackpotStore
 Platform.Infrastructure.Games.Live.Money.LiveTipStore #0: Singleton factory Platform.GameHost.Games.Live.LiveHosting -> Platform.Infrastructure.Games.Live.Money.LiveTipStore
 Platform.Infrastructure.Games.LoDe.LoDeClassicStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeClassicStore
 Platform.Infrastructure.Games.LoDe.LoDeDrawStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeDrawStore
