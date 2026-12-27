@@ -537,7 +537,7 @@ function installHelpers() {
 class StepFailed extends Error {}
 const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [], console: [],
-  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], blankCells: [],
+  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], blankCells: [], cellsSeen: 0,
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -626,6 +626,7 @@ const slot = async (page) => {
   // defect, whether or not a step happened to be looking at it. Opacity on its own proves nothing — a win animation hides the
   // static sprite on purpose — so the sweep asks the dictionary, not the pixel.
   for (const cell of screen?.board?.wrong ?? []) rec.blankCells.push({ atMs: rec.now(), ...cell });
+  rec.cellsSeen = Math.max(rec.cellsSeen, screen?.board?.seen ?? 0);
   return screen;
 };
 // A step of this version always rides under the service and a data (Cc30SlotDialect.Long).
@@ -852,7 +853,7 @@ async function main() {
 
     rec.step('that spin on the board: the reels land on the grid the frame carries, and the bundle has a picture for every symbol on the table',
       blank.landed && Array.isArray(blank.cells) && blank.cells.length >= 15 && blank.blankCells.length === 0,
-      { sent: blank.want, cells: blank.cells?.length ?? null, withoutAPicture: blank.blankCells });
+      { sent: blank.want, cellsSeen: blank.cells?.length ?? null, withoutAPicture: blank.blankCells });
 
     // 5. Two spins the server draws by itself.
     const drawnBefore = gold();
@@ -1139,7 +1140,10 @@ const checks = [
   ['the client\'s state machine never panicked, never died and never called a frame a mismatch',
     rec.console.every((m) => !DEAD.test(m.text)), rec.console.filter((m) => DEAD.test(m.text)).slice(0, 5)],
   ['every state-updated bumped its play session\'s version by exactly one', versionLadder().length === 0, versionLadder().slice(0, 5)],
-  ['the bundle had a picture for every symbol the board asked for, every time the screen was read', rec.blankCells.length === 0, rec.blankCells.slice(0, 8)],
+  // The count is half the check: a sweep that never reached a cell — a class renamed, a table that stayed shut — would come back
+  // just as clean as a board with nothing wrong on it. One open table is five reels of three.
+  ['the bundle had a picture for every symbol the board asked for, every time the screen was read',
+    rec.cellsSeen >= 15 && rec.blankCells.length === 0, { cellsSeen: rec.cellsSeen, withoutAPicture: rec.blankCells.slice(0, 8) }],
 ];
 if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
 if (lobbySeen.lobbyJackpotTable) checks.push(['the build of the JP1 excuse serves the table reviewed', lobbySeen.lobbyJackpotTable.same, lobbySeen.lobbyJackpotTable]);
