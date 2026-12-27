@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): migration V1020 + bậc châu qua kho (chat 39, gói 2)
+
+- **`V1020_linhchau.sql`** (mốc EF `20261228230000_LinhChau`): mười dòng `game.cc30_slot_pool` — một hũ GRAND **cho mỗi mức cược**,
+  mầm 10.000 xu của chính mức đó (500.000 ở mức 1 … 500.000.000 ở mức 10, đúng mười khoá `9848_1_GRAND`…`9848_a_GRAND` mà client
+  đọc), góp 100 phần vạn; công tắc `game.game_switch` **ĐÓNG**; một dòng `game.session_game` (không có lease — lượt quay của chính
+  người chơi mới chạy ván, nên dò deploy và trang quản trị đọc ở đó). Không tạo bảng, không thêm loại tài khoản, không thêm trigger:
+  bảng của họ cc30 (V280–V283, V961–V963, V1000) chở nguyên.
+- 🔴 **Thêm một dòng công tắc là phải khai game ở SÁU chỗ trong cùng gói**, vì hai bài đếm duyệt thẳng `game.game_switch`
+  (`LobbyGameNamesTests`, `GenBAllGamesGuardTests`): tên người chơi đọc + mã hai chữ + câu kết quả trong `HistoryRounds.cs`,
+  `SimmsJsonRest.AllGamesHistory.cs`, `GenBAllGamesGuardTests.KindOf`, `MaintenanceWordsTests.ProductionGames`. Mã hai chữ lấy **AT**
+  (Ất Tỵ): "LC" đã là Xóc Đĩa Live 322, và hai game không được trùng mã.
+- **Bậc châu đi theo mức cược** (`game.cc30_slot_carry`), kiểm trên PostgreSQL thật trong `LinhChauSchemaTests`:
+  - *Đua hai lượt quay cùng mức cùng lúc*, 12 vòng: lượt nào bị từ chối cũng chỉ được là `SessionOpen` (vòng miễn phí của lượt kia
+    còn mở). Dựng lại bậc châu từ chính các bàn đã hiện, theo thứ tự store ghi (mỗi lượt giữ khoá tài khoản chính từ lúc đọc số dư
+    tới lúc commit, nên thứ tự `created_at` là thứ tự ghi) — bậc trong kho khớp từng bước: không lượt nào leo hai lần, không lượt
+    nào mất cái leo của mình.
+  - *Cần gạt của nhà vận hành không làm bậc nhảy*: auto thua 100 % thì 20 lượt liền trả 0, không mở vòng, không cây phát tài, bậc
+    đứng yên (bàn trắng không có Wild nên chẳng có gì để leo); lệnh "không gì cả" y như vậy; lệnh nổ hũ mở vòng ⇒ bậc **về 1** ngay
+    trong giao dịch của lượt trả tiền, và nổ ở lượt miễn phí **đầu tiên** đúng bằng quỹ cộng phần góp của chính lượt đó, bảy lượt sau
+    không nổ nữa, quỹ về lại mầm, sổ cân.
+- **Đột biến đã thử** (một lần build, hai phép cùng lúc): mầm hũ 10.000 → 9.000 xu và bỏ ghi bậc châu (`carry` luôn `null`) ⇒ **cả 3
+  bài ĐỎ**. Khôi phục bằng **ghi tệp mới** (mtime mới) rồi `dotnet build --no-incremental` ⇒ 3 bài xanh lại, 0 bỏ qua.
+- Dòng danh mục `docs/README.md` cho 623 vào gói này (gói 1 phải hoãn, vì `tools/doc_refs.py` đòi game trong danh mục có công tắc
+  trong migration).
+- Còn lại: khung + sảnh + lịch sử (gói 3), trang quản trị (gói 4), chơi thử trên client thật ở hai cổng (gói 5).
+
 ## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): luật thuần + phép đo 95 % (chat 39, gói 1)
 
 - **Đọc xong cả game từ client, bản ghi và ảnh luật** trước khi viết dòng mã nào: `docs/cong/go88/HOP-DONG-LINH-CHAU.md` (dây, dẫn `tệp:dòng`) và
