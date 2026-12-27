@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;
 using Platform.Core.Time;
@@ -24,19 +25,33 @@ namespace Platform.GameHost.Games.Baccarat.Classic;
 /// <item><c>history/getUserHistory</c> — the path every cc30 bundle shares, this version's by its <c>gameId</c>
 ///   (<see cref="BaccaratClassicHistory"/>, ktrng_3997).</item>
 /// <item><c>action/3997/getTopWinnersInfo</c> — its own, so no path of Kim Tài's is touched.</item>
+/// <item><c>action/3997/getTablePlayers</c> — its own, and PAGED, where Kim Tài's answers from the top every time: this
+///   bundle's list is the shared BTPopupListUser.js, which asks page 1 as it opens and the next page at every scroll to
+///   the bottom. Found by the play-test of 2026-12-28, which had the popup open and empty on a 404.</item>
 /// </list>
-/// 🔴 Its <c>getTablePlayers</c> and <c>jackpothistory/rng</c> are NOT served: the bundle registers handlers for them and
-/// fires neither (no player-list and no jackpot prefab in <c>subgames/ktek_rng_3997/_frompack</c>), and
-/// <c>history/getLastResult</c> is answered with no result, as an id no game serves is
-/// (<see cref="BaccaratClassicHistory.LastResultsAsync"/>).
+/// 🔴 Its <c>jackpothistory/rng</c> is NOT served: the bundle registers a handler and fires nothing (no jackpot prefab in
+/// <c>subgames/ktek_rng_3997/_frompack</c>), and <c>history/getLastResult</c> is answered with no result, as an id no game
+/// serves is (<see cref="BaccaratClassicHistory.LastResultsAsync"/>).
 /// </summary>
 internal static class BaccaratClassicRest
 {
     /// <summary>BTPopupTopWiner.js:76-82, 138-141: "action/" + GAME_ID + "/getTopWinnersInfo".</summary>
     public const string TopWinnersPath = Cc30Rest.Prefix + "action/" + BaccaratClassicWire.ServiceId + "/getTopWinnersInfo";
 
+    /// <summary>BTPopupListUser.js:119, 132: posted by the table's player list, which pages it by scrolling.</summary>
+    public const string TablePlayersPath = Cc30Rest.Prefix + "action/" + BaccaratClassicWire.ServiceId + "/getTablePlayers";
+
     /// <summary>What the history popups send as gameId (PopupHistoryBacarat.js:174, BTAnalytics_v2.js:74).</summary>
     public const string HistoryGameId = BaccaratClassicWire.HistoryGameKey;
+
+    /// <summary>The page the player list asks for when it sends no size (BTBaseConfig.js:164-168 DEFAULT_NUMBER_PLAYER_ON_LIST).</summary>
+    public const int PlayersPageSize = 15;
+
+    /// <summary>The highest page number taken: far above any table's, and a number whose rows' offset stays small.</summary>
+    private const int MaxPage = 10_000;
+
+    /// <summary>The most bytes of a page's body read: the client's is about sixty.</summary>
+    private const int PageBodyLimit = 256;
 
     /// <summary>The most winners one answer holds: the most the client asks for (BTPopupTopWiner.js:81 size 100).</summary>
     public const int PageLimit = 100;
@@ -76,6 +91,7 @@ internal static class BaccaratClassicRest
             app.Services.GetRequiredKeyedService<BaccaratHistoryStore>(BaccaratClassicHosting.GameId),
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
+            app.Services.GetRequiredKeyedService<BaccaratRoom>(BaccaratClassicHosting.GameId),
             // The virtual top: with this version's virtual table on; its own switch is asked at each answer (BaccaratVirtualTop.Shows).
             app.Services.GetRequiredKeyedService<BaccaratBotOptions>(BaccaratClassicHosting.GameId) is { Enabled: true }
                 ? app.Services.GetRequiredKeyedService<BaccaratVirtualTop>(BaccaratClassicHosting.GameId)
@@ -84,6 +100,7 @@ internal static class BaccaratClassicRest
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
         app.MapGet(TopWinnersPath, (HttpContext http) => TopWinnersAsync(http, rest));
+        app.MapPost(TablePlayersPath, (HttpContext http) => TablePlayersAsync(http, rest));
         return app;
     }
 
@@ -110,9 +127,59 @@ internal static class BaccaratClassicRest
             [.. winners.Select(winner => new BaccaratWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
     });
 
+    /// <summary>
+    /// The table's player list (BTPopupListUser.js:115-151, GameWriterBacarat.js:926-953): everybody at the table, the
+    /// richest first, ONE PAGE of them with how many pages there are. The client asks page 1 as the list opens and page
+    /// n+1 at each scroll to the bottom, and leaves out its own row and the people it already seats; the money is the
+    /// table's own, in hundredths, as the frames write it.
+    /// </summary>
+    private static Task TablePlayersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
+    {
+        var (page, size) = await PageAskedAsync(http.Request, cancellationToken);
+        var everybody = rest.Room.Everybody();
+        var pages = Math.Max(1, (everybody.Count + size - 1) / size);
+        var shown = page > pages ? [] : everybody.Skip((page - 1) * size).Take(size);
+        return BaccaratClassicRestBodies.TablePlayers(page, pages, shown);
+    });
+
+    /// <summary>
+    /// The page a player list asks for: the JSON body {playerId, currPage, pageSize} (BTGameState.js:2030-2050 posts JSON).
+    /// A few bytes: a body longer than <see cref="PageBodyLimit"/> is not the client's and is not read through; anything
+    /// missing or not a whole number is the first page of <see cref="PlayersPageSize"/>.
+    /// </summary>
+    private static async Task<(int Page, int Size)> PageAskedAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[PageBodyLimit];
+        var read = 0;
+        while (read < buffer.Length && await request.Body.ReadAsync(buffer.AsMemory(read), cancellationToken) is var count and > 0)
+        {
+            read += count;
+        }
+
+        JsonNode? body = null;
+        if (read < buffer.Length)
+        {
+            try
+            {
+                body = JsonNode.Parse(buffer.AsSpan(0, read));
+            }
+            catch (JsonException)
+            {
+                // Not JSON: the first page.
+            }
+        }
+
+        return (WholeOf(body?["currPage"], 1, 1, MaxPage), WholeOf(body?["pageSize"], PlayersPageSize, 1, PageLimit));
+    }
+
+    /// <summary>A JSON whole number within [<paramref name="min"/>, <paramref name="max"/>]; <paramref name="fallback"/> for anything else.</summary>
+    private static int WholeOf(JsonNode? node, int fallback, int min, int max) =>
+        node is JsonValue value && value.TryGetValue<long>(out var whole) ? (int)Math.Clamp(whole, min, max) : fallback;
+
     /// <summary>What the calls are answered from.</summary>
     private sealed record Rest(
-        Cc30RestServices Common, BaccaratHistoryStore Store, BusinessCalendar Calendar, TimeProvider Time, BaccaratVirtualTop? Top)
+        Cc30RestServices Common, BaccaratHistoryStore Store, BusinessCalendar Calendar, TimeProvider Time, BaccaratRoom Room,
+        BaccaratVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
     }

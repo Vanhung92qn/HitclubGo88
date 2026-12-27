@@ -378,9 +378,16 @@ Riêng `bettingDetails` **đi lên** cũng là **xu nguyên** (`BGM` dựng từ
 | `history/getLastResult` | popup thống kê | 🔴 **công khai** — `scripts/T256/serviceRest.js` hàm `get` không gắn token |
 | `history/getUserHistory` | popup lịch sử cược (`PH:112-183`) | có token |
 | `action/3997/getTopWinnersInfo` | bảng xếp hạng | có token |
-| `action/3997/getTablePlayers` | danh sách người trong phòng (`GSB:136-160`, POST `{playerId, currPage, pageSize}`) | có token |
+| `action/3997/getTablePlayers` | danh sách người trong bàn, chia trang (§10.4) | có token |
 | `jackpothistory/rng` | **không dùng** — game không có hũ | — |
 | `history/update-settings` | popup "giữ lịch sử bao lâu" — cửa cc30 đã trả lời chung | có token |
+
+🔴 **3997 không gọi `history/getStatisticHistory`** (hỏi 28/12). `TableHistory3997.js:20` lấy
+`gameConfig.API_URL.STATISTIC`; `Config3997.js:22` kế thừa `T128/ConfigBacarat` và không khai `API_URL`;
+`ConfigBacarat.js:39-41` đặt `STATISTIC: "history/getStatisticBaccarat"`, và `ConfigBacarat.js:77` trộn bằng
+`BTBaseConfig.js:212-225` — chỉ điền khoá con mà con thiếu (`o[s] = o[s] || a[s]`), nên con luôn thắng.
+`history/getStatisticHistory` của `BTBaseConfig.js:157` bị đè mất. Quét cả bundle `ktek_rng_3997`: đúng
+**một** chuỗi `history/…`, là `history/getStatisticBaccarat`.
 
 ### 10.1 `getUserHistory`
 
@@ -401,6 +408,21 @@ Riêng `bettingDetails` **đi lên** cũng là **xu nguyên** (`BGM` dựng từ
 
 `TH:134-152` đổi mỗi mục của `rh` thành một khung ảnh: 4 → khung 0, 2 → khung 2, 3 → khung 1, 6 → khung 3.
 Tức `rh` mang **id cửa thắng chính** (2 Con, 4 Cái, 3 Hòa), không mang cửa đôi.
+
+### 10.4 `getTablePlayers` — danh sách người trong bàn, CHIA TRANG
+
+🔴 Đo lại 28/12 bằng chơi thử: bản này **có** gọi `action/3997/getTablePlayers`. Danh sách người không nằm
+trong bundle mà là `scripts/T200/BTPopupListUser.js` dùng chung, gắn ở `R3997L` nút `Game/Right/ListUserPopupNode`.
+Luồng: `BTPopupListUser.js:136-151` `show()` → `:129-134` `_fetchFirstTime()` bắn `CALL_API_GET_PLAYER_LIST` →
+`BTDirector.js:890-901` → `BTGameState.js:2030-2050` POST thân `{playerId, currPage, pageSize}`.
+
+Trả `data.{currPage, totalPage, players}` — **không** phải `{totalHits, players}` của Kim Tài 3971.
+`GameWriterBacarat.js:926-953` lấy `min(currPage, totalPage)` và **bỏ cả câu trả lời** khi `currPage` thiếu hay bằng 0.
+`players` là chuỗi ghép phẩy `id:tên:avatar:phần-trăm:` — đúng `BaccaratFrames.Seats`, cũng là thứ `_parsePlayerByStr`
+(`GameWriterBacarat.js:111-120`) đọc cho ô `ps` của khung bàn. Client tự bỏ dòng của chính mình và những người đã ngồi.
+
+**Chia trang thật**: mở danh sách xin trang 1, cuộn tới đáy xin trang kế (`BTPopupListUser.js:115-122`).
+Cỡ trang mặc định 15 (`BTBaseConfig.js:164-168` `DEFAULT_NUMBER_PLAYER_ON_LIST`). Khác Kim Tài: 3971 luôn đọc lại từ đầu.
 
 ---
 
