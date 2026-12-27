@@ -609,6 +609,7 @@ Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform
 Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Infrastructure.Lobby.HistoryWindowStore
 Platform.Infrastructure.Lobby.ILobbyBadges #0: Singleton type Platform.Infrastructure.Lobby.LobbyBadges
 Platform.Infrastructure.Lobby.LobbyTickerOptions #0: Singleton instance Platform.Infrastructure.Lobby.LobbyTickerOptions
 Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
@@ -821,6 +822,7 @@ GET /volta/volta/statistics/{league}/{eventId} order 0 rate c5-live-address hand
 POST /cc30/action/3971/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
 POST /cc30/action/3979/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.SicboRest.lambda
 POST /cc30/auth/token/login order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+POST /cc30/history/update-settings order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
 POST /keno/bet order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.BetAsync
 POST /keno/bet/detail/{id} order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.BetDetailAsync
 POST /keno/bet/ofday order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.BetDaysAsync

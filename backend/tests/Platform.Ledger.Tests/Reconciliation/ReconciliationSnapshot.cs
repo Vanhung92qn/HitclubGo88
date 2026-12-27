@@ -199,6 +199,7 @@ LivestreamJackpotSharesAreItsRoundsBets
 LivestreamJackpotOnSunwinsWord
 LivestreamJackpotPoppedAsItsRulesSay
 LivePortalPopSharedEveryWalletOnItsGate
+LiveSourcePopCameToSomething
 XiDachEndedRoundEscrowIsEmpty
 XiDachLiveRoundEscrowHoldsItsStakes
 XiDachPositionsEqualTheirBets
@@ -451,7 +452,8 @@ c9f666fa0df4 WITH pops AS (SELECT p.round_id, p.paid, p.game_id, p.session_id FR
 878a1ad60acb WITH shared AS (SELECT p.round_id, p.game_id, p.session_id, p.gates, p.paid
 79d1f9020410 SELECT v.subject, v.detail, count(*) OVER ()
 ff9e97b253e8 SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates, r.status, l.is_jackpot
-3a1c23409150 WITH pops AS (
+a5b1594918c6 WITH pops AS (
+a326be9f593c WITH pops AS (
 ad614b257929 SELECT r.id,
 3bcc8d1b889f SELECT r.id,
 0fadee5ec411 SELECT coalesce(p.round_id, b.round_id),
@@ -613,6 +615,7 @@ KenoTwentyOfEightyRoundPaidEachPlayerItsReturn books
 LedgerVisible books
 LivePortalPopSharedEveryWalletOnItsGate books
 LiveRoundEscrowHoldsItsBets books
+LiveSourcePopCameToSomething books
 LivestreamBetsTakenWhileOpen books
 LivestreamEndedRoundEscrowIsEmpty books
 LivestreamGameKeepsItsSchedule operational
