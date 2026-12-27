@@ -240,6 +240,12 @@ internal static partial class LoDeClassicRest
             return LoDeAnswer.Refused(StatusCodes.Status403Forbidden, banned);
         }
 
+        // The game's brake, on both steps of the order: the step that only weighs the ticket is told the same thing as the step that buys it.
+        if (await PausedAsync(rest, cancellationToken))
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, PausedWords);
+        }
+
         if (await ReadBodyAsync(http.Request, cancellationToken) is not { } body || AskedOrder.Read(body) is not { } asked)
         {
             return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, BadRequestWords);
@@ -475,10 +481,28 @@ internal static partial class LoDeClassicRest
             : fallback;
 
     /// <summary>A draw that took no ticket: the game paused by its switch, or a draw past its cutoff (or none of that day).</summary>
-    private static async Task<string> ClosedWordsAsync(Rest rest, CancellationToken cancellationToken)
+    private static async Task<string> ClosedWordsAsync(Rest rest, CancellationToken cancellationToken) =>
+        await PausedAsync(rest, cancellationToken) ? PausedWords : ClosedWords;
+
+    /// <summary>
+    /// The game's brake, read at the door of both orders: a game the admin has paused sells nothing, not even on a draw left open from
+    /// before the pause — 302 opens a week of them at a time, so "let the open ones run out" would mean selling for days after the admin
+    /// closed the game (the lead, 2026-12-27). A switch that cannot be READ is a broken brake, and a broken brake is closed (CLAUDE.md
+    /// rule 16): no money moves on a refusal, so this is the safe side, not a swallowed error.
+    /// </summary>
+    internal static async Task<bool> PausedAsync(Rest rest, CancellationToken cancellationToken)
     {
-        var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeClassicOptions.GameId, ct), cancellationToken);
-        return state is { Open: true } ? ClosedWords : PausedWords;
+        ArgumentNullException.ThrowIfNull(rest);
+        try
+        {
+            var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeClassicOptions.GameId, ct), cancellationToken);
+            return state is not { Open: true };
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            Log.SwitchUnread(rest.Logger, error);
+            return true;
+        }
     }
 
     /// <summary>The body as a JSON object; null when it is none, or longer than <see cref="BodyLimit"/>.</summary>
@@ -654,6 +678,12 @@ internal static partial class LoDeClassicRest
         [property: JsonPropertyName("number")] string Number,
         [property: JsonPropertyName("count")] int Count,
         [property: JsonPropertyName("change")] int Change);
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lô Đề 302's game switch could not be read: the game is held paused until it can be")]
+        public static partial void SwitchUnread(ILogger logger, Exception exception);
+    }
 }
 
 /// <summary>An order as the client wrote it (§3.5), read but not yet weighed against the catalog.</summary>

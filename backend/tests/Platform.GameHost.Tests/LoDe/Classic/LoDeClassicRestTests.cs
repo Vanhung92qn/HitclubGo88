@@ -262,6 +262,62 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
         Assert.Equal(string.Empty, await world.TransactionsAsync(draw.Id));
     }
 
+    /// <summary>
+    /// The game's brake, on a draw that is still open and would otherwise sell (the lead, 2026-12-27): 302 has a week of draws open at a
+    /// time, so "let the open ones run out" would mean selling for days after the admin closed the game. Both steps of the order are told
+    /// the same thing, nothing reaches the books, and opening the game again sells as before — the pause takes nothing away from what was
+    /// bought while it was open.
+    /// </summary>
+    [Fact]
+    public async Task A_game_its_switch_has_paused_sells_nothing_on_a_draw_that_is_still_open()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LoDeWorld.CreateAsync(db, Ct);
+        var identity = new TokenIdentity();
+        await using var app = await StartAsync(db, identity, new FakeTimeProvider(Afternoon));
+        using var client = app.GetTestClient();
+        var lease = await world.LeaseAsync(LoDeWorld.Classic, cancellationToken: Ct);
+        var draw = await world.OpenAsync(lease, Plan("cantho"), Ct);
+        var player = await world.Players.PlayerAsync(500_000, Ct);
+        var token = identity.TokenOf(player);
+        var switches = new GameSwitchStore(db.App);
+
+        // Open, and the draw open with it: one ticket of Đề Đặc Biệt sells for 1 K.
+        Assert.Equal((HttpStatusCode.OK, "{}"), await PostAsync(client, token, "/lode/lotte/order", Order(CanThoId, DeDacBiet, "\"55\"", "1")));
+        Assert.Equal(499_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lode_ticket"));
+
+        // Paused. The draw is untouched — still open, still before its cutoff — and the answer is maintenance, not "the sale has ended".
+        Assert.NotNull(await switches.SetAsync(LoDeWorld.Classic, open: false, "the tests", "maintenance", Ct));
+        Assert.Equal(
+            (short)LoDeDrawStatus.Open,
+            await db.ScalarAsync<short>($"SELECT status FROM game.lode_draw WHERE id = {draw.Id.ToString(CultureInfo.InvariantCulture)}"));
+        Assert.Equal(
+            [
+                (HttpStatusCode.BadRequest, """{"msg":"Trò chơi đang bảo trì"}"""),
+                // The step that only weighs the ticket is refused too: it must never answer "go on" to an order the next step will not take.
+                (HttpStatusCode.BadRequest, """{"msg":"Trò chơi đang bảo trì"}"""),
+                (HttpStatusCode.BadRequest, """{"msg":"Trò chơi đang bảo trì"}"""),
+            ],
+            new[]
+            {
+                await PostAsync(client, token, "/lode/lotte/order", Order(CanThoId, DeDacBiet, "\"55\"", "1")),
+                await PostAsync(client, token, "/lode/lotte/order", Order(CanThoId, DeDacBiet, "\"55\"", "1", confirm: false)),
+                await PostAsync(client, token, "/lode/lotte/auto-order", AutoOrderOf(CanThoId)),
+            });
+
+        // Nothing moved: the one ticket of before, its one transaction, the balance of before.
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lode_ticket"));
+        Assert.Equal("20:1", await world.TransactionsAsync(draw.Id));
+        Assert.Equal(499_000, await world.BalanceAsync(player.Main, Ct));
+
+        // Open again: the same order sells again, on the same draw.
+        Assert.NotNull(await switches.SetAsync(LoDeWorld.Classic, open: true, "the tests", "over", Ct));
+        Assert.Equal((HttpStatusCode.OK, "{}"), await PostAsync(client, token, "/lode/lotte/order", Order(CanThoId, DeDacBiet, "\"55\"", "1")));
+        Assert.Equal(498_000, await world.BalanceAsync(player.Main, Ct));
+        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lode_ticket"));
+    }
+
     [Fact]
     public async Task The_results_tell_a_station_s_kept_sheet_under_its_number_and_nothing_while_none_is_kept()
     {
@@ -386,6 +442,10 @@ public sealed class LoDeClassicRestTests(PostgresFixture fixture)
         $"{group!["type"]!.GetValue<string>()}[{string.Join(' ', group["children"]!.AsArray().Select(child => child!["code"]!.GetValue<string>()))}]"));
 
     /// <summary>An order as LRH:125-137 writes it: the amounts as strings of thousands of coins, the day DD-MM-YYYY.</summary>
+    /// <summary>A Nuôi số order (§4) of one station on 28 October: Đề Đặc Biệt, one number, 1 K a session.</summary>
+    private static string AutoOrderOf(short station) =>
+        $$"""{"from_date":"28-10-2026","to_date":"28-10-2026","city_ids":[{{station}}],"category_id":{{DeDacBiet}},"numbers":["55"],"amount":"1","region":"nam"}""";
+
     private static string Order(short station, short category, string numbers, string amount, string region = "nam", string date = "28-10-2026", bool confirm = true, string unit = "1") =>
         $$"""{"amount":"{{amount}}","city_id":{{station}},"category_id":{{category}},"numbers":[{{numbers}}],"amount_one":"{{unit}}","date":"{{date}}","region":"{{region}}","confirm":{{(confirm ? "true" : "false")}}}""";
 

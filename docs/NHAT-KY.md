@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lô Đề 302: công tắc game đóng thì KHÔNG bán vé nữa (chat 27)
+
+- **Việc**: trước đây công tắc 302 không phải là cửa — `ClosedWordsAsync` chỉ đọc nó để **đặt tên** cho một từ chối đã xảy ra, còn driver đóng công tắc thì chỉ ngừng **mở kỳ mới**
+  (`LoDeClassicDriver.cs:552`). 302 mở sẵn kỳ của cả tuần, nên admin đóng game xong một trang đang mở vẫn mua vé được nhiều ngày. Lead quyết 27/12: **đóng cửa ở cả hai đường**.
+- **Một hàm dùng chung** `LoDeClassicRest.PausedAsync` ở cửa của `/lotte/order` (cả lần gửi `confirm=false`) và `/lotte/auto-order`. **Không đọc được công tắc cũng là đóng** (quy tắc 16):
+  bắt lỗi, ghi log `SwitchUnread`, coi như đang tạm dừng — từ chối thì không đồng nào chạy, nên đây là bên an toàn chứ không phải nuốt lỗi. `OperationCanceledException` vẫn ném tiếp.
+- **Không đụng vé đã bán**: đóng game không huỷ vé, không chặn trả thưởng — kỳ đã bán vẫn phải trả.
+- **Kiểm**: `A_game_its_switch_has_paused_sells_nothing_on_a_draw_that_is_still_open` — kỳ đang mở bán được 1 vé, đóng công tắc ⇒ cả ba lời gọi (`order`, `order confirm=false`, `auto-order`)
+  trả 400 "Trò chơi đang bảo trì", kỳ vẫn `Open` trong DB, sổ vẫn đúng một vé và một giao dịch `20:1`, số dư không đổi; mở lại ⇒ bán tiếp được trên chính kỳ đó. `*LoDe*` 81/81 xanh.
+- **Đột biến**: bỏ cửa ở `/lotte/order` ⇒ hai lời gọi đầu trả `OK {}` thay vì từ chối ⇒ bài đỏ; khôi phục bằng ghi tệp mới, dựng `--no-incremental`, xanh lại.
+
 ## 2026-12-27 — Lô Đề 302: Nuôi số (chat 27, gói 2)
 
 - **Việc**: hai đường mới của §4 hợp đồng — `GET /lode/lotte/draw-schedule` (lịch tuần cho trang Nuôi số: `{schedule: {SUNDAY…SATURDAY: [{id,name,region}]}, bac_bl: []}`) và

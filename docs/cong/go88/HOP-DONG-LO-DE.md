@@ -213,6 +213,8 @@ trả `rows.rates`, LRH:117-119) ⇒ không phục vụ.
 - `confirm: true` = **đặt**: một vé, một giao dịch `Bet` (A21). Client không đọc thân, hiện "Đặt cược thành công!" (LC:1209-1221).
 - ⇒ Mọi từ chối là **HTTP ≥ 400 + `{msg}`**, ở cả hai bước. Chữ qua `getMsgBetErrorConvent` (LRH:146, 240-249); profile không gửi bảng
   đổi ⇒ hiện nguyên văn.
+- **Công tắc game 302 đóng ⇒ 400 "Trò chơi đang bảo trì" ở CẢ HAI bước**, trước khi cân vé, kể cả khi kỳ vẫn đang mở (lead chốt
+  27/12; quy tắc 16). Không đọc được công tắc cũng là đóng. Cùng cửa với Nuôi số, mục 4 [ĐỊNH NGHĨA].
 - Server kiểm lại mọi điều client kiểm (LC:717-741), như 302 ([`../../THIET-KE-LO-DE.md`](../../THIET-KE-LO-DE.md) §4.4):
   - đài thuộc miền `region`, có xổ ngày `date`, chưa qua giờ chốt (đồng hồ DB);
   - `date` trong cửa sổ 6 ngày như 302 (A21);
@@ -267,8 +269,9 @@ Một lệnh đặt cùng một bộ số cho nhiều đài × nhiều ngày. Th
   - Một vé **không rõ kết quả** (quy tắc 10) ⇒ dừng cả lệnh: HTTP 503 + `{msg}` nói rõ đã đặt được mấy vé ("Đã đặt được N vé, vé
     tiếp theo chưa rõ kết quả. Vui lòng xem lịch sử cược trước khi đặt lại!"); client hiện đúng `msg` đó cả khi 5xx
     (GHM:219-258). Vé đã bán vẫn đứng, và không bao giờ bị bù trừ bằng khoá mới [ĐỊNH NGHĨA].
-  - Công tắc game 302 đóng ⇒ 400 "Trò chơi đang bảo trì", **trước khi** cân lệnh (quy tắc 16) [ĐỊNH NGHĨA]. `/lotte/order` chưa
-    có cửa này: ở đó công tắc chỉ **đặt tên** cho một từ chối đã xảy ra, nên kỳ còn mở vẫn bán lúc game đang tạm dừng.
+  - Công tắc game 302 đóng ⇒ 400 "Trò chơi đang bảo trì", **trước khi** cân lệnh (quy tắc 16) [ĐỊNH NGHĨA]. Cùng một cửa với
+    `/lotte/order` (`PausedAsync`; lead chốt 27/12): 302 mở sẵn kỳ của cả tuần nên "cho kỳ đang mở chạy nốt" là bán tiếp nhiều
+    ngày sau khi admin đã đóng. **Không đọc được công tắc cũng là đóng.** Vé đã bán và việc trả thưởng không đụng.
   - Cả lệnh sai (tham số, quá 6 ngày): HTTP ≥ 400 + `{msg}` — nhưng client dừng chuỗi và khoá nút (mục 11, L3).
 - Client gửi các miền **nối tiếp**, cách 0,5 s (NSX:78-87). Không có mã lệnh ⇒ khoá chống trùng của từng vé do server sinh từ lệnh
   [ĐỊNH NGHĨA]; bấm hai lần là hai lệnh (SO-LUAT §24).

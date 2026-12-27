@@ -87,11 +87,8 @@ internal static partial class LoDeClassicRest
             return LoDeAnswer.Refused(StatusCodes.Status403Forbidden, banned);
         }
 
-        // The game's brake: a game the admin has paused sells nothing, not even on a draw left open from before the pause
-        // (CLAUDE.md rule 16). The single order of §3.8 reads the switch only to NAME a refusal that happened anyway
-        // (ClosedWordsAsync): on an open draw it still sells while the game is paused.
-        var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeClassicOptions.GameId, ct), cancellationToken);
-        if (state is not { Open: true })
+        // The game's brake, the same door the single order of §3.8 has (PausedAsync).
+        if (await PausedAsync(rest, cancellationToken))
         {
             return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, PausedWords);
         }
