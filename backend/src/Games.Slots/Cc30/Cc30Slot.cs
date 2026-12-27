@@ -187,6 +187,7 @@ public static class Cc30Slots
     public static IReadOnlyList<ICc30Slot> All { get; } =
     [
         new Games.Slots.Witcher.WitcherGame(),
+        new Games.Slots.PitchRhythm.PitchRhythmGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>
