@@ -152,6 +152,12 @@ của 3919 **khớp từng chữ** với `Platform.Protocol/Cc30/Cc30Wire.cs:33-
 🔴 Khác Sicbo Tài Phú / Baccarat Kim Tài: `GST:145-148` `isSupportFilterChatByLanguage()` trả **true**, nên `chat-message` và
 `get-chat-history` mang `groupId = "<tableId>-vi"` (`BGS:1903-1912`) và câu chat đi trên kênh `presence-<tableId>-vi`.
 
+🔴 **Lớp nào thật sự chạy** (đo lại 2026-12-28, vì `BGS:379-382` của lớp cha trả **false** và dễ đọc nhầm): cảnh R3919 dựng
+`GST`, không phải `BGS`. Dây chuyền: `BD:106-114` `createGameState` gọi `globalNetwork.registerGame({gameId})` →
+`scripts/T241/globalNetworkV3.js:48-58` làm `require("gameState" + gameId)` ⇒ `scripts/T366/gameState3919.js`; `GST:81` lại
+`require("../T373/BTGameStateTable3919")` và kế thừa nó, nên `GST` là lớp dẫn xuất CUỐI và phủ quyết `BGS`. Cả hai cổng
+giống nhau từng dòng ở `GST:145-148` (**true**) và ở `BGS:379-382` (false) — khác biệt giữa hai cổng: **không có**.
+
 ### 3.3 🔴 Mọi số tiền trên dây là **xu nguyên**, không phải phần trăm xu
 
 `GST:155-159` gọi `_setForeignCurrency(t, i, n)` với `n` mặc định **1**, trong khi tầng BT mặc định 100 (`BGS:467`). Nên với
@@ -309,6 +315,18 @@ vào một mục `"a"`.
 
 `client-betting-request` `{serviceId, token, gn, idx, bettingDetails, remains?}` (`BGT:805-836`). 🔴 `GST` để
 `isSupportTraceXnFactor()` = false nên **không** có ô `type` (`BGT:116-119`). `gn` là chuỗi `"#…"` như khung bàn.
+
+🔴 **`betAmount` của mỗi ô là TỔNG của cửa trong ván, KHÔNG phải phần cộng thêm.** `BGT:872-878` `_sendCacheBetting` lấy
+`bettingGateManager.getAllSubmitingGate()`; `scripts/T375/bt-betting-gate-manager3919.js:274-283` đọc
+`getTotalAmountSubmiting()` của từng cửa đang đổi, và `scripts/T375/bt-betting-gate3919.js:151-154` định nghĩa nó là
+`_betAmountProcessing − _betAmountFail` — số chip client đang vẽ ở cửa đó trừ số chip nó đã lấy lại khi nghe từ chối
+(`bt-betting-gate3919.js:131` `getAmountFail`). Đọc nhầm thành "cộng thêm" thì bốn lần bấm chip 1 triệu sẽ bị thu 10 triệu
+cho 4 triệu tiền chip. Nhánh `xnBettingDetailsMap` (`:254-271`) cũng là tổng, nhưng 3919 không chạm tới nó vì
+`isSupportTraceXnFactor()` = false. Server: `Games.RongHo/BetAdmission.cs`.
+
+`remains` là danh sách số `idx` của client còn chưa có trả lời lúc nó dựng lệnh này (`BGT:834`,
+`Object.keys(_mapPendingMapNumber)`): một lệnh trong đó bị từ chối ⇒ lệnh này cũng bị từ chối, vì tổng của nó còn giữ chip
+của lệnh kia mà client đã lấy lại (`BetRefusal.NamesARefusedRequest`).
 
 ### 5.10 Rời bàn → `lg`, không phải `client-leave-table-result`
 

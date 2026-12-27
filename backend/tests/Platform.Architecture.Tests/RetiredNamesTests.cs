@@ -182,10 +182,10 @@ public sealed class RetiredNamesTests
         ("RouletteVirtualTable", "Roulette 3D (427) leaves the Hitclub + Go88 line (cleanup 2E, V734)"),
         ("RouletteChatComposer", "Roulette 3D (427) leaves the Hitclub + Go88 line (cleanup 2E, V734): the family's words are RouletteChatWords"),
         ("Cc30SharedRoutes", "the cc30 REST paths of Keno 415 and Roulette 427, left without a game (cleanup 2E, V734)"),
+        // RongHoDriver came back with the Ktek bundle (2507): the family drives its versions' rounds again, one driver a version.
         ("RongHoModule", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
         ("RongHoHosting", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
         ("RongHoGame", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
-        ("RongHoDriver", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
         ("RongHoNarrator", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
         ("RongHoResultAdmin", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
         ("RongHoAdminModule", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
