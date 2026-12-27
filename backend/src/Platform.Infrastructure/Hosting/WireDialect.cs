@@ -7,6 +7,7 @@ using Games.XiDach;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Cluster;
 using Games.BauCua.Bonus;
+using Games.BauCua.Mini;
 using Games.BatMon;
 using Games.HacHong;
 using Games.RussianRoulette;
@@ -64,7 +65,8 @@ public static class WireDialects
     /// docs/cong/go88/HOP-DONG-TAM-HOA.md), Đào Vàng (607, docs/cong/go88/HOP-DONG-DAO-VANG.md), Plinko (608,
     /// docs/cong/go88/HOP-DONG-PLINKO.md), Number Game (609, docs/cong/go88/HOP-DONG-NUMBER-GAME.md), Hắc Hồng (610,
     /// docs/cong/go88/HOP-DONG-HAC-HONG.md), Cò Quay Nga (611, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md), Long Tu (612,
-    /// docs/cong/go88/HOP-DONG-LONG-TU.md) and The Witcher (620, the Ktek bundle ktek_slot_9985, docs/cong/go88/HOP-DONG-WITCHER.md).
+    /// docs/cong/go88/HOP-DONG-LONG-TU.md), The Witcher (620, the Ktek bundle ktek_slot_9985, docs/cong/go88/HOP-DONG-WITCHER.md)
+/// and Bầu Cua Mini (4012, the Ktek bundle ktmn_5998, docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md).
     /// A new one is a new id here, in the commit that composes it.
     /// </summary>
     public static PortalGames GamesOf(WireDialect dialect) => dialect switch
@@ -72,7 +74,7 @@ public static class WireDialects
         WireDialect.Sunwin => PortalGames.None,
         WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, TwentyOfEightyGame.GameId, XiDachVariants.AutoDrawTo21GameId,
             BauCuaBonusGame.GameId, BatMonGame.GameId, TamHoaGame.GameId, DaoVangGame.GameId, PlinkoGame.GameId, NumberGameGame.GameId,
-            HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid]),
+            HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid, BauCuaMiniGame.GameId]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 

@@ -4,7 +4,8 @@ namespace Platform.Architecture.Tests;
 
 /// <summary>
 /// The Ktek bundles on the generation-B portals — Xì Dách 2422 (step X3, docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.1, §8.1 B2) and the cc30
-/// slot family, The Witcher 620 first (docs/cong/go88/HOP-DONG-WITCHER.md §6) —: their socket.io at the page's root and their REST calls
+/// slot family, The Witcher 620 first (docs/cong/go88/HOP-DONG-WITCHER.md §6), and Bầu Cua Mini 4012
+/// (docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §7) —: their socket.io at the page's root and their REST calls
 /// relative to the page (API_URL "") reach the game host's cc30 door — the socket as it is, the REST rewritten under the door's prefix —
 /// and no handle the portal's door asks before takes them.
 /// </summary>
@@ -15,11 +16,14 @@ public sealed partial class DeployConsistencyTests
     /// subgames/ktek_rng_7994/scripts/T454/G7994DialogHistory.js:190-209 and G7994DialogTopWiner.js:86-100) — and the four the slot family
     /// asks, the same line of both clients' shared Ktek libraries (scripts/T328/BetHistory.js:37, scripts/T328/BetDetailHistory.js:125 and
     /// :203 — the portrait dialog asks the same two at scripts/T325/BetDetailHistoryPortrail.js:132, :198 —, scripts/T244/JackpotHistory.js:32).
+    /// Bầu Cua Mini's three of its own: its last results, its top winners and its jackpot history (hitclub's
+    /// assets/scripts/T360/StaticPopupController5998.js:34, TopPopupController5998.js:32, HistoryJackpot5998.js:71).
     /// </summary>
     private static readonly string[] KtekRestAsked =
     [
         "/auth/token/login", "/history/getUserHistory", "/action/7994/getTopWinnersInfo",
         "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
+        "/history/getLastResult", "/action/5998/getTopWinnersInfo", "/jackpothistory/rng",
     ];
 
     [Fact]
@@ -49,7 +53,8 @@ public sealed partial class DeployConsistencyTests
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(
             ["/auth/token/login", "/history/getUserHistory", "/action/7994/*",
-             "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot"],
+             "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
+             "/history/getLastResult", "/action/5998/*", "/jackpothistory/rng"],
             restRoutes);
         Assert.All(KtekRestAsked, path => Assert.True(restRoutes.Any(route => Takes(route, path)), $"The door's @genbKtekRest does not take {path}."));
 

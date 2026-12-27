@@ -73,4 +73,22 @@ public static class BauCuaMiniGates
 
     /// <summary>The word <c>history/getUserHistory</c> gives a family gate: "BAU", "CUA", "TOM", "CA", "GA", "NAI".</summary>
     public static string NameOfGate(int gate) => NameOfCell[CellOf(gate)];
+
+    /// <summary>
+    /// Six of something in the CLIENT's order — cell 1 first, cell 6 last —, each read from <paramref name="ofGate"/> at the
+    /// family gate of that cell. Every <c>"&lt;cell&gt;:&lt;…&gt;"</c> string of the wire (BauCuaMiniFrames.TableBets,
+    /// PlayerBets) is written from such a list: building one by gate puts Nai's money on Bầu's cell, which no test of the
+    /// numbers alone would catch (the two orders have the same six values).
+    /// </summary>
+    public static T[] ByCell<T>(Func<int, T> ofGate)
+    {
+        ArgumentNullException.ThrowIfNull(ofGate);
+        var byCell = new T[Cells.Count];
+        for (var cell = Gourd; cell <= Deer; cell++)
+        {
+            byCell[cell - 1] = ofGate(GateOfCell[cell]);
+        }
+
+        return byCell;
+    }
 }

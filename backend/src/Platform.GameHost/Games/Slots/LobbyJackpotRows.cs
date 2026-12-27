@@ -18,6 +18,7 @@ using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Protocol.RussianRoulette;
 using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
+using Platform.Protocol.BauCua.Mini;
 using Platform.Protocol.HacHong;
 using Platform.Protocol.TamHoa;
 using Platform.Infrastructure.Games.Slots.Cc30;
@@ -136,7 +137,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     ITamHoaRoundStore? tamHoa = null,
     bool xocDiaJackpot = false,
     IReadOnlyList<ILiveGenerationBLobbyRow>? live = null,
-    Cc30SlotPoolReader? cc30Slots = null) : ILobbyJackpotRows
+    Cc30SlotPoolReader? cc30Slots = null,
+    BauCuaHistoryStore? bauCuaMini = null) : ILobbyJackpotRows
 {
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
@@ -247,6 +249,14 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             {
                 keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools[0].Amount));
             }
+        }
+
+        // Bầu Cua Mini's tile (4012): its ONE pool, read by tile name and in-game key as the Ktek tiles read theirs (the lead, ticket 22,
+        // 2026-12-27 — no gameIdMapping row is added to the client's jackpotConfig). The switch is read with the pool
+        // (BauCuaHistoryStore.ReadLobbyPoolAsync), so a closed game has no row and no made-up 0: the tile keeps the client's own label.
+        if (bauCuaMini is not null && await bauCuaMini.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } miniPool)
+        {
+            keyed.Add(new LobbyKeyedJackpot(BauCuaMiniWire.LobbyGameId, BauCuaMiniWire.JackpotKey, miniPool));
         }
 
         return keyed;

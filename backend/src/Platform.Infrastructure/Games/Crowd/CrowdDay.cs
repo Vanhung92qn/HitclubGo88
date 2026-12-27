@@ -88,6 +88,8 @@ public static class CrowdDay
         611 => 100,
         // Long Tu 612's table (V942; ticket 25 of đợt 4): standing guests, the table's count shown from them.
         612 => 100,
+        // Bầu Cua Mini 4012's table (V912; the lead's ticket 22 of 2026-12-27): standing guests, whose chips show in the cells' totals.
+        4012 => 100,
         _ => 0,
     };
 
