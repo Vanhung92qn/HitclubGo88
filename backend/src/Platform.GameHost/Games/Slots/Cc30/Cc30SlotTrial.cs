@@ -75,7 +75,7 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         long jackpotWon = 0;
         foreach (var tier in slot.Jackpots.Tiers)
         {
-            var holds = checked(Pool(owner.BetLevel, tier) + slot.Jackpots.Contribution(tier, bet));
+            var holds = checked(Pool(owner, tier) + slot.Jackpots.Contribution(tier, bet));
             if (step.Pop?.Tier == tier)
             {
                 jackpotWon = holds;
@@ -114,7 +114,7 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         if (step.Pop is { } pop)
         {
             var owner = slot.PoolBet(session.Bet);
-            jackpotWon = Pool(owner.BetLevel, pop.Tier);
+            jackpotWon = Pool(owner, pop.Tier);
             _pools[(owner.BetLevel, pop.Tier)] = slot.Jackpots.Seed(pop.Tier, owner);
         }
 
@@ -165,16 +165,16 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
     /// <summary>
     /// Every pool the version has, as the client reads them into its trial jackpots (TutorialMgr.ts:451-457): one a bet level and tier
     /// for the family, one a tier for a version that shares a pool between its levels (<see cref="ICc30Slot.PoolBet"/>) - each key once,
-    /// as the recorded frames carry it.
+    /// as the recorded frames carry it, by the level of the pool and not of the bet (Ngũ Long keys them by the extra level).
     /// </summary>
     private JsonArray PoolsShown()
     {
         var shown = new JsonArray();
-        foreach (var level in slot.Bets.All.Select(bet => slot.PoolBet(bet).BetLevel).Distinct().Order())
+        foreach (var owner in slot.Bets.All.Select(slot.PoolBet).DistinctBy(pool => pool.BetLevel).OrderBy(pool => pool.BetLevel))
         {
             foreach (var tier in slot.Jackpots.Tiers)
             {
-                shown.Add(Entry(level, tier, Pool(level, tier)));
+                shown.Add(Entry(owner.BetLevel, tier, Pool(owner, tier)));
             }
         }
 
@@ -184,9 +184,9 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
     private string Entry(int betLevel, JackpotTier tier, long amount) =>
         frames.PoolKeyOf(betLevel, tier) + ";" + Cc30SlotFrame.Amount(amount);
 
-    /// <summary>What a pool holds: its seed until a spin that plays for it first feeds it.</summary>
-    private long Pool(int betLevel, JackpotTier tier) =>
-        _pools.TryGetValue((betLevel, tier), out var holds) ? holds : checked(slot.Jackpots.SeedCoins(tier) * slot.Bets.Coins[betLevel - 1]);
+    /// <summary>What the pool of a bet's pools holds: its seed until a spin that plays for it first feeds it.</summary>
+    private long Pool(CoinBet owner, JackpotTier tier) =>
+        _pools.TryGetValue((owner.BetLevel, tier), out var holds) ? holds : slot.Jackpots.Seed(tier, owner);
 
     // What the step leaves of its level, kept for the level's next trial spin.
     private void Carried(int betLevel, Cc30SlotStep step)

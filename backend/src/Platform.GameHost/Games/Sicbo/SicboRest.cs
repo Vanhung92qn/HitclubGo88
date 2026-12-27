@@ -3,11 +3,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Games.Sicbo;
+using Npgsql;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Sicbo;
 
@@ -51,7 +55,17 @@ internal static class SicboRest
     /// the business calendar), <c>AddPlatformIdentity</c> and the realtime services (<see cref="DatabaseWork"/>).
     /// </summary>
     public static IServiceCollection AddSicboRest(this IServiceCollection services) =>
-        services.AddSingleton<SicboHistoryStore>().AddSingleton<SicboVirtualTop>().AddSingleton<ICc30History, SicboHistory>();
+        services
+            .AddSingleton(provider => new SicboHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), SicboVariants.TaiPhuGameId))
+            .AddSingleton(provider => new SicboVirtualTop(
+                provider.GetRequiredService<SicboHistoryStore>(),
+                SicboVariants.TaiPhuGameId,
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetService<IBotKnobs>(),
+                provider.GetService<SicboBotOptions>()))
+            .AddSingleton<ICc30History, SicboHistory>();
 
     public static WebApplication MapSicboRest(this WebApplication app)
     {

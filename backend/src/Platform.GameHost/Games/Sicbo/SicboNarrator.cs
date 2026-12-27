@@ -41,7 +41,7 @@ internal sealed partial class SicboNarrator(
     SicboBotChatter chatter,
     Cc30Sockets sockets,
     Cc30Clock clock,
-    SicboOptions options,
+    SicboVariant options,
     TimeProvider time,
     ILogger<SicboNarrator> logger) : BackgroundService, IAsyncDisposable
 {
@@ -92,7 +92,7 @@ internal sealed partial class SicboNarrator(
     // The game's switch as this host last read it, refreshed every couple of seconds OFF the narrator loop: MaybeClose
     // reads it synchronously. Open until the first read, so a host that just started never pushes 0099 on a stale settled
     // round; a failed read keeps the last answer.
-    private readonly Platform.GameHost.Tables.GameSwitchCache _switch = new(switches, [SicboRoundStore.GameId], time, logger);
+    private readonly Platform.GameHost.Tables.GameSwitchCache _switch = new(switches, [options.GameId], time, logger);
 
     /// <summary>The table as it is told now; null before the first round was read. Any thread.</summary>
     public SicboView? Current => Volatile.Read(ref _view);
@@ -334,7 +334,7 @@ internal sealed partial class SicboNarrator(
         // The switch is read synchronously from the cache (refreshed OFF this loop). Until the cache has read once
         // (ReadClosed), the game is taken as open — a host that just started never pushes 0099 on a stale settled round; a
         // failed read keeps the last answer. Only once the cache knows the game is closed are the seated sockets told.
-        if (!_switch.ReadClosed(SicboRoundStore.GameId))
+        if (!_switch.ReadClosed(options.GameId))
         {
             return;
         }

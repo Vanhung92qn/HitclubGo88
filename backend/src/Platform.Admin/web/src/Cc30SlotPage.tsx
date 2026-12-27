@@ -65,9 +65,17 @@ function Running({ value }: { value: number }): ReactNode {
   return <>{money(shown)}</>
 }
 
+// The code of a cell a reel does not have (Cc30SlotGrid.NoCell): the page draws nothing there.
+const NO_CELL = 0
+
 // A grid as the game shows it: reels across, rows down a reel, row 0 at the top (Cc30SlotGrid). A reel every row of which carries a
 // symbol that fills a reel (Geralt) is drawn once, tall, as the game draws it; a cell a win covered is lit; a cell carrying the
 // version's sub-symbol wears it in the corner.
+//
+// 🔴 The shape is the grid's own, never the art block's: a version's free game can be a different shape from its paid spin (Ngũ
+// Long 9987 spins 5×3 and gives free spins on [3, 4, 4, 4, 3], 9906 is [2, 3, 4, 4, 3, 2] over six reels). Reels of unequal height
+// come as a rectangle Rows tall, the tallest reel's height, with NO_CELL where a reel has no cell; those cells are left out and
+// what the reel does hold is centred against the tall ones.
 function Grid({ art, grid, big }: { art: Cc30SlotArt; grid: api.Cc30SlotGrid; big?: boolean }): ReactNode {
   const lit = new Set(grid.lit)
   const marks = new Set(grid.marks)
@@ -75,19 +83,26 @@ function Grid({ art, grid, big }: { art: Cc30SlotArt; grid: api.Cc30SlotGrid; bi
     <div className={`cc-grid${big ? ' big' : ''}`} style={vars({ '--cc-rows': grid.rows })}>
       {Array.from({ length: grid.reels }, (_, reel) => {
         const cells = Array.from({ length: grid.rows }, (_, row) => (reel * grid.rows) + row)
-        const first = grid.cells[cells[0]!]
+          .filter((at) => grid.cells[at] !== NO_CELL)
+        const first = cells.length > 0 ? grid.cells[cells[0]!] : undefined
         const tall = first !== undefined && (art.tall ?? []).includes(first) && cells.every((at) => grid.cells[at] === first)
         if (tall) {
           const symbol = cc30Symbol(art, first, reel)
           return (
-            <div className={`cc-reel tall${cells.some((at) => lit.has(at)) ? ' on' : ''}`} key={reel} data-code={first} data-rows={grid.rows}>
+            <div
+              className={`cc-reel tall${cells.some((at) => lit.has(at)) ? ' on' : ''}`}
+              key={reel}
+              style={vars({ '--cc-tall': cells.length })}
+              data-code={first}
+              data-rows={cells.length}
+            >
               <img src={symbol.src} alt={symbol.name} title={symbol.name} />
             </div>
           )
         }
 
         return (
-          <div className="cc-reel" key={reel}>
+          <div className="cc-reel" key={reel} data-rows={cells.length}>
             {cells.map((at) => {
               const code = grid.cells[at]
               const symbol = code === undefined ? { src: '', name: '?' } : cc30Symbol(art, code, reel)

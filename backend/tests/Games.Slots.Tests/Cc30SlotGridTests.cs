@@ -130,10 +130,13 @@ public sealed class Cc30SlotGridTests
                         Assert.InRange(grid.Reels, 1, 10);
                         Assert.InRange(grid.Rows, 1, 10);
                         Assert.Equal(grid.Reels * grid.Rows, grid.Cells.Count);
-                        foreach (var cells in new[] { grid.Lit, grid.Marks })
+                        foreach (var named in new[] { grid.Lit, grid.Marks })
                         {
-                            Assert.All(cells, cell => Assert.InRange(cell, 0, grid.Cells.Count - 1));
-                            Assert.Equal(cells.Order().Distinct(), cells);
+                            Assert.All(named, cell => Assert.InRange(cell, 0, grid.Cells.Count - 1));
+                            Assert.Equal(named.Order().Distinct(), named);
+
+                            // A cell that is not there is drawn as nothing, so it can neither pay nor carry the sub-symbol.
+                            Assert.All(named, cell => Assert.NotEqual(Cc30SlotGrid.NoCell, grid.Cells[cell]));
                         }
                     }
 
@@ -142,11 +145,59 @@ public sealed class Cc30SlotGridTests
                         break;
                     }
 
-                    step = slot.Advance(step.State, next, 0, random)!;
+                    step = Stepped(slot, step.State, next, random);
                 }
             }
         }
 
         Assert.True(seen > 0, "A version of the family that draws no grid at all would leave its page blank.");
+    }
+
+    /// <summary>
+    /// A version whose reels are not all the same height (Ngũ Long 9987's free game is [3, 4, 4, 4, 3]) sends the grid as a
+    /// rectangle as tall as its tallest reel, with <see cref="Cc30SlotGrid.NoCell"/> where a reel has no cell - wherever in the
+    /// reel it sits. One index then means one cell everywhere, and a cell that is not there is never lit: the page draws nothing
+    /// there and centres what the reel does hold.
+    /// </summary>
+    [Fact]
+    public void A_win_on_reels_of_unequal_height_lights_only_the_cells_that_are_there()
+    {
+        const short no = Cc30SlotGrid.NoCell;
+        const short pouch = 7;
+        const short wild = 13;
+
+        // [3, 4, 4, 4, 3], four tall: the first reel is short at the bottom, the last at the top.
+        short[] cells =
+        [
+            pouch, pouch, 4, no,
+            wild, 5, 6, 8,
+            pouch, 4, 5, 6,
+            4, 5, 6, 8,
+            no, 4, 5, 6,
+        ];
+
+        var table = new WaysTable([(pouch, 10, 20, 50)]);
+        var win = Assert.Single(table.Read(cells, 4, wild));
+
+        Assert.Equal((3, 2), (win.Reels, win.Ways));
+        Assert.Equal([0, 1, 4, 8], table.Lit(cells, 4, win, [new WildCount(wild, 1)]));
+    }
+
+    /// <summary>
+    /// The next step of a session, whatever argument its command takes: nothing for a free spin, the bird for a free option, a
+    /// coin for a mini game. A version says no to an argument it does not take (<see cref="ICc30Slot.Advance"/>), so the first one
+    /// it says yes to is the one to play.
+    /// </summary>
+    private static Cc30SlotStep Stepped(ICc30Slot slot, string state, PlayCommand command, IRandomSource random)
+    {
+        for (var argument = 0; argument < 16; argument++)
+        {
+            if (slot.Advance(state, command, argument, random) is { } step)
+            {
+                return step;
+            }
+        }
+
+        throw new InvalidOperationException($"No argument from 0 to 15 moves {slot.GameId} on from {command}.");
     }
 }

@@ -56,6 +56,54 @@ Mục mới nhất ở trên cùng.
   SĐT huỷ hộp tài khoản), và một lượt `page.goto` quá hạn 30 s lúc máy đang tải. `genb-phone-flow.mjs` chưa có cơ chế "lỗi đã biết của một
   bản build" như `genb-flow.mjs` (`KNOWN_DEFECTS`, lead duyệt từng chữ ký) — đã báo lead.
 
+## 2026-12-27 — Lượt deploy 23: mức cược thứ mười một của slot cc30, hết dòng log đỏ lúc vào game (lead)
+
+- `c90f9f05f`, Hitclub 13:14, Go88 13:18, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V963 (đọc lại lưới của một game cc30), V1000 (mức cược khoá `b` của họ slot cc30).
+- **"SKIPPED Trying to set empty mapping"** (chủ báo): client đọc khoá `nativeMapping` của profile và in lỗi khi thiếu (`T024/GameUtils.ts:67-73`, gọi ở `T592/LoadingScene.ts`). Bảng này chỉ dùng cho bản cài trên
+  điện thoại; profile nay có `nativeMapping: {}`. Kiểm trên trang thật của cả hai cổng: khoá có mặt, console không còn dòng đó.
+- **Màn đen khi vào sảnh** (chủ báo) không phải popup: client mờ màn cũ 0,25 giây rồi mới nạp cảnh sảnh, việc nạp giữ luồng chính khoảng 4,5 giây nên đứng ở màn đen 4,7 giây. Vá BL1 nằm trong bản client gộp.
+- **Tầng họ slot cc30** có thêm cho các chat Ktek: bảng dòng trả cố định (`LineTable`, `PayLineWin`), quỹ hũ lấy mầm theo đúng quỹ của nó, lưới cuộn cao thấp khác nhau (`Cc30SlotGrid.NoCell`). Danh sách ở `docs/cong/go88/THEM-SLOT-KTEK.md`.
+- Mã nhắc tên tài liệu nào thì gói đó phải có tệp đó: hai gói hôm nay nhắc hợp đồng chưa viết, `tools/doc_refs.py` đỏ trên main vài phút.
+
+## 2026-12-27 — Trang slot cc30 vẽ lưới bằng hình của chính game, và quy ước lưới cuộn cao thấp khác nhau (chat 35, gói 3)
+
+- **Việc**: trang của họ cc30 (gói 2) đã có mọi con số nhưng **không có một hình nào** — phiên gần đây chỉ là dòng chữ. Chủ muốn
+  nhìn thấy đúng cái người chơi thấy: lưới ký hiệu của chính game, ô thắng sáng lên, vòng miễn phí và lần nổ hũ phân biệt được.
+- **Luật đọc lại lưới** — `ICc30Slot.ReadGrid(string shown)` (`Games.Slots/Cc30/Cc30Slot.cs`, cài cho Witcher và Na Tra): bản tự
+  đọc lại `Cc30SlotStep.Shown` **của chính mình** và trả `Cc30SlotGrid(Reels, Rows, Cells, Lit, Marks, Free)` — mã ký hiệu của
+  bản, xếp theo cuộn, hàng 0 ở trên. 🔴 JSON riêng của bản **không bao giờ ra trình duyệt**: endpoint đổi `shown` thành số rồi
+  mới gửi. Ô ăn tiền tính bằng `WaysTable.Lit(cells, rows, win, wilds)` — cùng bộ wild mà `Read` đã dùng, không viết lại luật
+  trả thưởng lần thứ hai (Geralt đứng thay ký hiệu nào thì sáng theo ký hiệu đó).
+- **V963** (EF `20261228163000_Cc30SlotSteps`): `game.admin_cc30_slot_steps(gid, session_ids[], steps)` trả lưới của **nhiều**
+  phiên trong một lượt đọc, trần **30 phiên × 16 bước** cắt ngay trong SQL (`p_session_ids[1:30]`, `least(greatest(…),16)`).
+  Phiên **còn mở** đi qua `game.slot_admin_seen` (V470) nên trang không nhìn trước người chơi. Hàm đọc, `STABLE`,
+  `SECURITY DEFINER`, thuộc `admin_board_reader`; chỉ `backoffice_app` được EXECUTE. Vì sao thêm hàm: `admin_cc30_slot_session`
+  (V471) chỉ trả **một** phiên và kèm cả người chơi, còn nhét lưới vào `admin_cc30_slot_board` thì trả thô JSON của bản ra trình duyệt.
+- **Hình của chính game**: 17 PNG chép **nguyên byte** từ bundle client (`ktek_slot_9985/Sprites`) vào
+  `Platform.Admin/web/public/cc30/620/` — **346 KB**, kèm `SOURCES.md` ghi từng tệp (mã, px, byte, sha256, đường dẫn nguồn).
+  Mã ⇄ frame ⇄ tệp tra bằng mảng `symbols` của `_frompack/SlotSymbol9985.prefab` rồi dò uuid qua `.meta`, **không đoán theo tên
+  tệp**: bản dịch ngược tách tệp trùng tên vào `Sprites/_2/`, `Sprites/_9/`… nên `Sprites/K1.png` và `Sprites/_9/K.png` là hai thứ
+  khác nhau. Hai chỗ chỉ đọc client mới biết: frame `K` (Geralt) là **ảnh trong suốt 198 byte** — game vẽ bằng
+  `megaWildSymbol.png` + Spine, nên trang vẽ **một ảnh cao phủ cả cuộn** (`art.tall`); và cuộn 5 đổi `K1` → `K2`
+  (`scripts/T549/SlotTableHistory9985.js:50-52`, Hitclub `T549` / Go88 `T548`), nên `art.swapped` khai Yennefer riêng cho cuộn 5.
+- 🔴 **Lưới cuộn cao thấp khác nhau** (lead chốt sau khi gặp Ngũ Long 9987 `[3,4,4,4,3]` ở vòng miễn phí và 9906
+  `[2,3,4,4,3,2]` sáu cuộn): `Rows` là **cuộn cao nhất**, lưới vẫn là **hình chữ nhật** `Reels × Rows`, ô không có thật ghi mã
+  `Cc30SlotGrid.NoCell` (= 0) — nhờ vậy **một chỉ số = một ô** ở mọi nơi. Trang **không vẽ gì** ở ô mã 0 và **căn giữa** phần
+  cuộn thật có. 🔴 Số cuộn / số hàng **lấy từ lưới server gửi, không từ khai báo**: ván thường của cùng một bản có thể khác hình
+  vòng miễn phí (Ngũ Long thường 5×3, miễn phí 5×4) ⇒ khối `art` **bỏ hẳn** hai trường `reels`/`rows`. `WaysTable.Lit` bỏ ghi
+  cứng 5 cuộn (lấy `cells.Length / rows`) và bỏ qua ô mã 0; `WaysTable.Wins` vẫn đòi 5 cuộn — phần sáu cuộn là của chat 42.
+- **Một mục khai báo cho mỗi bản** (`cc30Slots.ts` → `art`): thư mục ảnh, ảnh tựa, **một** màu nhấn, tên tiếng Việt từng mã, mã
+  phủ cả cuộn, mã đổi ảnh theo cuộn, ký hiệu phụ. Không có khối này trang vẫn đủ số liệu, chỉ là không có hình. Cỡ ảnh, lệnh
+  chép, lệnh băm, cách tra prefab: `docs/cong/go88/THEM-SLOT-KTEK.md` §6.1 — 12 chat Ktek còn lại làm theo.
+- **Cạm bẫy**: số hũ ở KPI **chạy** tới giá trị mới trong 700 ms (`Running`), nên đọc một phát ra con số **giữa đường** mà sổ chưa
+  bao giờ giữ — một vòng e2e FAIL với `384.746` trong khi quỹ là `500.000`. Phép kiểm giờ chờ tới khi KPI **bằng** số ở hàng quỹ,
+  và không viết cứng con số nào. Chuyển động (`Running`, hàng mới trượt vào) tắt khi máy xin `prefers-reduced-motion`.
+- **Kiểm**: `Games.Slots.Tests` `*Cc30SlotGridTests*` 6/6 (gồm bài lưới `[3,4,4,4,3]`), `*Witcher*` 75/75, `*NaTra*` 37/37,
+  `*Cc30Slot*` 8/8, `*WaysTests*` 14/14 · Identity `*Cc30SlotAdminTests*` 6/6 trên PostgreSQL thật (0 skipped) · Admin
+  `*AdminHostListing*` 2/2 và `*AdminAccess*` 2/2 (tuyến mới `GET /api/admin/cc30-slots/{id}/grids` ghim lại vào
+  `AdminEndpoints.frozen.txt`; `AdminServices.frozen.txt` không đổi) · `npm run build` sạch · e2e
+  `E2E_PHASES=witcher-flow,cc30slot-admin` **PASS 21/21 ở cả Hitclub và Go88**, đối soát sạch, ảnh chụp 1440 nền sáng + nền tối
+  và 390 px. Bước lưới so **lưới trang vẽ với lưới server gửi** từng phiên và đòi mọi ảnh tải được, nên ảnh thiếu hay mã sai là đỏ.
 ## 2026-12-27 — Lượt deploy 22: kích hoạt số điện thoại, ảnh luật Cò Quay Nga, trang admin của họ slot cc30 (lead)
 
 - `bb2b6e955`, Hitclub 11:52, Go88 11:55, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V823 (kích hoạt số điện thoại, sandbox), V962 (cần gạt của họ slot cc30 đọc một lần).

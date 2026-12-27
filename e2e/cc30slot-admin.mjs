@@ -11,7 +11,11 @@
 //   5. "Huỷ lệnh" leaves none waiting, and the row is cancelled (status 3) rather than deleted;
 //   6. the page carries NO auto-lose control (the owner's rule: it lives on the Auto thua page alone) - it only says where to change it;
 //   7. "Auto thua" lists The Witcher (#620); 5% saved, the page's own figure follows it, then 0% put back (game.cc30_slot_lever);
-//   8. the page at 390 px no wider than the screen; no page error, no 5xx.
+//   8. the last sessions are drawn with the game's own symbols: every cell the page draws is the cell the server sent for that
+//      session (GET /api/admin/cc30-slots/620/grids, V963), every picture of them loads, and a row opened shows the free spins
+//      too. Those rows only exist when somebody has played: run witcher-flow in the same stack first
+//      (E2E_PHASES=witcher-flow,cc30slot-admin), and the step says so when the table is empty;
+//   9. the page at 390 px no wider than the screen; no page error, no 5xx.
 // Nothing here moves money: the runner reconciles the books once the phase is over.
 //
 // Environment (set by e2e/genb-local.mjs): as plinko-admin.mjs's, plus E2E_CC30_GAME (default 620).
@@ -120,8 +124,35 @@ const pageState = (page) => page.evaluate(() => {
     // Every writable control of the page: the order form's two fields and its two buttons, and nothing else.
     controls: [...document.querySelectorAll('.sl input, .sl select, .sl button')].map((c) => c.getAttribute('placeholder') ?? c.getAttribute('aria-label') ?? c.textContent ?? ''),
     words: (document.querySelector('.sl')?.textContent ?? ''),
+    // The last sessions and the grid each one draws: the cells in the order the page lays them (by reel, row 0 at the top), a
+    // reel drawn tall standing for its whole reel, and whether every picture of them loaded.
+    sessions: [...document.querySelectorAll('.cc-sessions tbody tr.cc-row')].map((row) => {
+      const codes = [];
+      for (const reel of row.querySelectorAll('.cc-grid .cc-reel')) {
+        if (reel.classList.contains('tall')) {
+          for (let row0 = 0; row0 < Number(reel.dataset.rows ?? 0); row0++) codes.push(Number(reel.dataset.code));
+        } else {
+          for (const cell of reel.querySelectorAll('.cc-cell')) codes.push(Number(cell.dataset.code));
+        }
+      }
+
+      const pictures = [...row.querySelectorAll('.cc-grid img')];
+      return {
+        id: Number(row.dataset.session),
+        codes,
+        lit: row.querySelectorAll('.cc-grid .on').length,
+        marks: row.querySelectorAll('.cc-grid .cc-mark').length,
+        broken: pictures.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.getAttribute('src')),
+      };
+    }),
   };
 });
+
+// The steps of a session as the page's own endpoint gives them (V963), read from the page so the session's cookie goes with it.
+const gridsOf = (page, ids, steps) => page.evaluate(async ([game, list, many]) => {
+  const res = await fetch(`/api/admin/cc30-slots/${game}/grids?ids=${list.join(',')}&steps=${many}`, { headers: { Accept: 'application/json' } });
+  return res.ok ? await res.json() : { status: res.status };
+}, [GAME, ids, steps]);
 
 async function run(page, dir) {
   const uri = process.env.E2E_ADMIN_OTPAUTH;
@@ -153,11 +184,20 @@ async function run(page, dir) {
     step('the page opens with the game\'s pools', false, { state: await pageState(page), seen, errors: pageErrors.slice(0, 6), board: boardBody.slice(0, 1200) });
     return;
   }
-  const pools = psql(`SELECT string_agg(bet_level || ':' || tier || ':' || seed, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = ${GAME}`);
+  const pools = psql(`SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = ${GAME}`);
   step('the pools drawn are the rows in the books: ONE, GRAND of bet level 1, at its seed',
-    pools === '1:4:500000' && mine.pools.length === 1 && mine.pools[0] === 'mức 1|GRAND|500.000|500.000|1,00%',
+    pools === '1:4:500000:100' && mine.pools.length === 1 && /^mức 1\|GRAND\|[\d.]+\|500\.000\|1,00%$/.test(mine.pools[0]),
     { pools, shown: mine.pools });
-  step('the page says the game is open and holds that pool', mine.kpis['Công tắc game'] === 'Đang mở' && mine.kpis['Hũ đang giữ'] === '500K', mine.kpis);
+
+  // The pool figure runs up to its value instead of jumping (Running in Cc30SlotPage.tsx), so read it once it has arrived: a read
+  // taken mid-run gives a number the books never held. The game is not being played here, so the pool stands still.
+  const settled = await until(() => pageState(page).then((s) => {
+    const held = (s.pools[0] ?? '').split('|')[2];
+    return held && held !== '0' && s.kpis['Hũ đang giữ'] === held ? s : null;
+  }), STEP_MS, 250);
+  step('the page says the game is open and holds that pool',
+    Boolean(settled) && settled.kpis['Công tắc game'] === 'Đang mở',
+    settled?.kpis ?? mine.kpis);
 
   // 3. What the version takes, as its rules declare it.
   step('the picker offers exactly the orders the version takes, in its own order', mine.kinds.join(' / ') === ORDERS.join(' / '), mine.kinds);
@@ -217,7 +257,49 @@ async function run(page, dir) {
   }
   step('the dial is this admin\'s in the books', psql(`SELECT changed_by FROM game.cc30_slot_lever WHERE game_id = ${GAME}`) === `admin:${process.env.E2E_ADMIN_USER}`, null);
 
-  // 8. On a phone.
+  // 8. The grids of the last sessions: what the page draws against what the server sent.
+  // The grids come on a read of their own, after the board that named the sessions: wait for them before reading the rows.
+  const played = (await until(() => pageState(page).then((st) => (st.sessions.length > 0 && st.sessions.every((row) => row.codes.length > 0) ? st : null)), STEP_MS, 500))
+    ?? await pageState(page);
+  if (played.sessions.length === 0) {
+    step('nobody has played this game in the span, so no grid is drawn (run witcher-flow in the same stack to see them)', true, null);
+  } else {
+    const served = await gridsOf(page, played.sessions.map((s) => s.id), 1);
+    const byId = new Map((Array.isArray(served) ? served : []).map((s) => [s.id, s.steps?.[0]?.grid ?? null]));
+    const wrong = played.sessions.filter((drawnSession) => {
+      const grid = byId.get(drawnSession.id);
+      // The shape is the grid's own, whatever this version spins (a free game can be taller than the paid spin), and a cell the
+      // reel does not have comes as code 0 (Cc30SlotGrid.NoCell), which the page draws as nothing: those are left out of both.
+      return !grid || grid.cells.length !== grid.reels * grid.rows
+        || grid.cells.filter((code) => code !== 0).join(',') !== drawnSession.codes.join(',')
+        || grid.marks.length !== drawnSession.marks
+        || drawnSession.broken.length > 0;
+    });
+    step(`every one of the ${played.sessions.length} sessions draws the grid the server sent, and its pictures load`,
+      wrong.length === 0, { wrong: wrong.slice(0, 3), served: Array.isArray(served) ? served.length : served });
+
+    // A row opened: the paid spin and then the free spins of that session, in order.
+    const first = played.sessions[0];
+    await page.locator(`.cc-sessions tr[data-session="${first.id}"]`).first().click();
+    const opened = await until(() => page.evaluate(() => {
+      const steps = [...document.querySelectorAll('.cc-open .cc-step')];
+      return steps.length === 0 ? null : steps.map((s) => ({ head: s.querySelector('.sl-kicker')?.textContent ?? '', cells: s.querySelectorAll('.cc-cell, .cc-reel.tall').length }));
+    }), STEP_MS, 500);
+    const whole = await gridsOf(page, [first.id], 16);
+    step('the row opened shows every step of the session, the paid spin first',
+      opened !== null && opened.length === (whole[0]?.steps?.length ?? -1) && opened[0].head.includes('Lượt tính tiền')
+      && opened.every((s) => s.cells > 0),
+      { opened, steps: whole[0]?.steps?.length });
+    await page.screenshot({ path: path.join(dir, 'cc30slot-admin-grids.png'), fullPage: true });
+
+    // The same drawing on the dark surface: the grids are the game's own pictures on the version's own frame, and they have to
+    // read on both themes (App.tsx sets data-theme on <html>).
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await page.screenshot({ path: path.join(dir, 'cc30slot-admin-grids-dark.png'), fullPage: true });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  }
+
+  // 9. On a phone.
   await page.setViewportSize({ width: 390, height: 844 });
   const back = await until(() => pageState(page).then((s) => (drawn(s) && s.pools.length === 1 ? s : null)), STEP_MS, 500);
   step('back on the page at 390 px, it reads its pool again', Boolean(back), null);

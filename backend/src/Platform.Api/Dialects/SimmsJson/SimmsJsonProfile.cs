@@ -235,6 +235,11 @@ internal static class SimmsJsonProfile
             // is read for tiles, jackpot lines and banners by their ids too (LobbyViewController.ts Go88 :399, Hitclub :428;
             // JackpotContent.ts:23; BannerController.ts:139): none is named so. The releases' sources: Go88 6c6370ff7, Hitclub 7c84fc633.
             ["comingsoon"] = LogDeviceOff,
+            // The names the native app gives its bridge functions (NativeInterop.getFunctionName), of which a web page has none: an empty
+            // object, because without the key the login screen writes "SKIPPED Trying to set empty mapping" to the console as an error
+            // (LoadingScene.ts Hitclub :823, Go88 :799; T024/GameUtils.ts Hitclub :71, Go88 :133). A name the object does not hold is used
+            // as it is, which is what the client does without the key too.
+            ["nativeMapping"] = new JsonObject(),
             // The phishing warning, off: the owner (17/12) hides it until it is made. Both clients merge this over their own defaults
             // (WarningPhishingConfigManager.ts, Hitclub T631 :16 and :28, Go88 T630 the same lines; active true) and open the popup on
             // every lobby start only while active (PopupWarningPhishing.ts:111, both clients; called from T589/LobbyPopupHandler.ts:20-42).

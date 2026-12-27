@@ -130,18 +130,44 @@ dùng tên `TutorialDataSpin9985.json`). Đây là đặc tả sống của khun
 
 ## 4. Dây game bàn (3997, 3998, 3932, 3919)
 
-Cùng họ "BT" với Sicbo / Baccarat Sunwin, và **đúng tập lệnh mà cổng đã làm cho 7994**:
+🔴 **Sửa 2026-12-27 (phiếu 37).** Mục này trước đây nói cả bốn game bàn dùng chung tập lệnh khoá dài của 7994. Sai:
+chỉ đo trên 3998 rồi suy ra cho ba game kia. Đọc lại từng máy trạng thái thì **chỉ 3998** nói khoá dài; ba game còn lại
+dùng khung "BT" tên NGẮN, đúng bộ của Sunwin:
+
+| Game | Máy trạng thái | Khung |
+|---|---|---|
+| **3998** Sicbo Dragon | `scripts/T412/gameState3998.js` (riêng, 1.701 dòng) | **khoá dài**: `client-join-game-result`, `state-updated`, `multi-state-pushed`, `error-pushed` |
+| 3997 | `scripts/T346/gameState3997.js:63` kế thừa `scripts/T129/GameStateBacarat.js:78` → `scripts/T181/BTGameState.js` | **tên ngắn** (khung BT) |
+| 3932 Sicbo Super | `scripts/T418/BTGameState3932.js:45` dùng `scripts/T419/BTKeyMapping3932.js` | **tên ngắn** |
+| 3919 | `scripts/T366/gameState3919.js:82-84` dùng `scripts/T374/BTKeyMapping3919.js` | **tên ngắn** (`nlr`, `tsu`, `tbr`, `psu`, `cbr`, `pse`, `jgs`, :11-44) |
+
+Nên bộ khung ngắn của Sunwin (`Cc30Wire.cs:47-55`) **dùng lại được** cho 3997, 3932 và 3919 — không xoá nó. Ba khác biệt
+đã đo ở 3932 so với `Cc30Wire`: `pfe` → `player-finish-event`, `mst` → `multi-state-pushed`, `ep` → `error-pushed`
+(`scripts/T419/BTKeyMapping3932.js`).
+
+### 4.1 Khoá dài — chỉ 3998
 
 | Chiều | Tên | Nguồn |
 |---|---|---|
-| Lên | `client-join-game-request`, `client-join-table-request`, `client-join-table-with-id-request`, `client-join-table-with-password-request`, `client-quick-join-table-request`, `client-create-table-request`, `client-leave-table-request`, `client-betting-request`, `chat-message`, `get-chat-history`, `glt` | GS98 (liệt kê bằng `grep 'event: "'`); `glt` ở :932; cược ở `scripts/T410/Config3998.js:31` |
-| Xuống | `client-join-game-result`, `client-join-table-result`, `client-leave-table-result`, `client-leave-game-result`, `state-updated`, `multi-state-pushed`, `error-pushed` | GS98 |
+| Lên | `client-join-game-request`, `client-join-table-request`, `client-join-table-with-id-request`, `client-join-table-with-password-request`, `client-quick-join-table-request`, `client-create-table-request`, `client-leave-table-request`, `client-betting-request`, `chat-message`, `get-chat-history`, `glt` | GS98 (liệt kê bằng `grep 'event: "'`); `glt` ở :935; cược ở `scripts/T410/Config3998.js:31` |
+| Xuống | `client-join-game-result`, `join-game-denied`, `client-join-table-result`, `client-leave-table-result`, `client-leave-game-result`, `state-updated`, `multi-state-pushed`, `error-pushed`, `chat-message`, `chat-history`, `chat-outdate`, `"1"` | GS98 |
 
 Khoá **dài** cả hai chiều (`new CommandManager(serviceId, 1)` không truyền tên ô ⇒ mặc định `commandId`, GS98:55 + GN:246-249).
-`Platform.Protocol/Cc30/Cc30Wire.cs:34-37` đã có `client-join-game-request`, `client-betting-request`,
-`client-leave-table-request`, `glt`; tên khung xuống thì dùng bộ của 7994 (`Platform.Protocol/XiDach/AutoDrawTo21/
-XiDachAutoDrawTo21Frames.cs:71-72`), **không** dùng bộ ngắn `nlr`/`tsu`/`cbr`/`ep` của Sunwin (`Cc30Wire.cs:47-55`) — client ở
-đây không ánh xạ các tên đó.
+Tầng dùng chung của các game bàn Ktek nay ở `Platform.Protocol/Cc30/KtekTableWire.cs` (phiếu 37): tên khung, ba kênh,
+khuôn mã bàn và các khung. Khung xuống của 7994 (`XiDachAutoDrawTo21Frames.cs`) đọc từ đó.
+
+🔴 **Ba hình dạng khác nhau, sai một cái là hỏng im lặng** — đo ở 3998:
+`state-updated` **lồng** (`data[khoá].data`, GS98:423, 546, 766); `client-join-game-result`, `client-join-table-result`,
+`multi-state-pushed` thì **phẳng** (GS98:348, 1096, 836). Và khung của chính người chơi gọi bàn bằng `tbId` trong trả lời
+`glt` (GS98:837) nhưng bằng `extendData.tableId` lúc vào game (GS98:350). Chi tiết:
+[`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) §3.
+
+🔴 **3998 có sảnh nhiều bàn**, không phải một bàn: phòng mang `tlc` (bàn công khai) và `tl` (bàn mật khẩu), mỗi dòng
+`id:mức cược:trần:số ghế:đang ngồi` (`subgames/ktek_rng_3998/scripts/T410/Director3998.js:1054-1091`), sảnh sắp xếp
+theo ba cột đó (`.../T413/RoomContainer3998.js:80-117`). Nhưng **"tạo bàn" và "vào bàn bằng mật khẩu" là nút chết**:
+`.../T413/RoomView3998.js:147-149` chỉ `cc.log`, và không component nào bắn hai sự kiện tương ứng (`Director3998.js:64-65`
+chỉ đăng ký). `client-join-table-request` (phòng + nhóm bàn) cũng chết — dòng bàn bắn `JOIN_TABLE_WITH_ID`
+(`.../T413/RoomItem3998.js:54`).
 
 **Bảng trả do server đẩy xuống**, không ghi cứng trong client: `UPDATE_GATE_RATE`, `UPDATE_GATE_EXTRA_RATE`,
 `UPDATE_PAYOUT_VERSION`, `UPDATE_MAX_BET` (`scripts/T410/Config3998.js:127-130`) — giống Baccarat Kim Tài

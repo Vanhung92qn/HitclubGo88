@@ -130,18 +130,24 @@ public sealed class WaysTable
     /// stood for it, ascending. Pure, and it reads the same wilds the <see cref="Read(ReadOnlySpan{short}, int, ReadOnlySpan{WildCount})"/>
     /// that told the win read: a symbol with its own wilds takes those, every other the read's.
     /// </summary>
+    /// <remarks>
+    /// The reels are the cells' own, <c>cells.Length / rows</c>, not five: a version of six reels reads the same way. A grid whose
+    /// reels are not all the same height comes as a rectangle <paramref name="rows"/> tall — the tallest reel's — with
+    /// <see cref="Cc30SlotGrid.NoCell"/> where a reel has no cell, and a cell that is not there is never lit.
+    /// </remarks>
     /// <param name="cells">The grid the win was read from, by reel, <paramref name="rows"/> cells a reel.</param>
     /// <param name="wilds">The wilds of that read; empty when the table names its wilds per symbol.</param>
     public IReadOnlyList<int> Lit(ReadOnlySpan<short> cells, int rows, WayWin win, ReadOnlySpan<WildCount> wilds)
     {
-        if (rows < 1 || cells.Length != rows * 5)
+        if (rows < 1 || cells.Length < rows || cells.Length % rows != 0)
         {
-            throw new ArgumentException("Five reels of the given rows.", nameof(cells));
+            throw new ArgumentException("Whole reels of the given rows.", nameof(cells));
         }
 
-        if (win.Reels < 1 || win.Reels > 5)
+        var reels = cells.Length / rows;
+        if (win.Reels < 1 || win.Reels > reels)
         {
-            throw new ArgumentOutOfRangeException(nameof(win), win.Reels, "A win runs over one to five reels.");
+            throw new ArgumentOutOfRangeException(nameof(win), win.Reels, "A win runs over one reel to as many as the cells hold.");
         }
 
         var own = wilds;
@@ -161,6 +167,11 @@ public sealed class WaysTable
             {
                 var at = (reel * rows) + row;
                 var cell = cells[at];
+                if (cell == Cc30SlotGrid.NoCell)
+                {
+                    continue;
+                }
+
                 if (cell == win.Symbol)
                 {
                     lit.Add(at);

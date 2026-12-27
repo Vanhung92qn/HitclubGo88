@@ -23,7 +23,7 @@ internal sealed record SicboServices(
     SicboNarrator Narrator,
     SicboBetWriter Writer,
     Cc30Clock Clock,
-    SicboOptions Options,
+    SicboVariant Options,
     TimeProvider Time);
 
 /// <summary>Sicbo on the host's cc30 socket (<see cref="ICc30Game"/>, service "3979").</summary>
@@ -34,7 +34,7 @@ internal sealed class SicboGame(SicboServices services, ILoggerFactory loggers) 
     public string ServiceId => SicboWire.ServiceId;
 
     /// <inheritdoc />
-    public short GameId => Platform.Infrastructure.Games.Sicbo.SicboRoundStore.GameId;
+    public short GameId => services.Options.GameId;
 
     public ICc30Seat Seat(Cc30Session socket) => new SicboSession(socket, services, _logger);
 

@@ -1,3 +1,4 @@
+using Games.Sicbo;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Bots;
@@ -21,14 +22,19 @@ internal sealed record SicboGuests(IReadOnlyList<SicboBot> Candidates, IReadOnly
 /// and the audience (<see cref="BotAudience"/>), a count with nothing behind it — no money, no bet, no seat. Both only while
 /// the virtual table is on (<see cref="SicboBotOptions.Enabled"/>): off, the table is its sockets alone.
 /// <para>
-/// With <c>Crowd:Uses:407</c> naming Sicbo's seats or guests (<see cref="TakesNames"/>; docs/THIET-KE-BOT-CHUNG.md §3.1, seat
+/// With <c>Crowd:Uses:&lt;gid&gt;</c> naming Sicbo's seats or guests (<see cref="TakesNames"/>; docs/THIET-KE-BOT-CHUNG.md §3.1, seat
 /// source (b); owner, 2026-10-16: wallet bots for card games only), the guests are crowd names (kind 3) — the seat candidates
 /// and the standing guests <see cref="CrowdNames"/> gives Sicbo at the round's opening, a name in ONE place at a time.
 /// Without, the bots' roster (kind 2) in sessions (<see cref="SicboVirtualPlan.Guests"/>), as before the names were split.
 /// </para>
 /// </summary>
-internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null)
+internal sealed class SicboCrowd(short gameId, SicboBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null)
 {
+    /// <summary>The version whose names and bot settings these are (<see cref="SicboVariants"/>).</summary>
+    public short GameId { get; } = SicboVariants.Find(gameId) is not null
+        ? gameId
+        : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
+
     /// <summary>How often the roster — the bots, or the crowd's names — is read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
 
@@ -38,7 +44,7 @@ internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar
     public bool Enabled => bots.Enabled;
 
     /// <summary>Whether the guests are the crowd names CrowdNames gives Sicbo (its seats or its guests in Crowd:Uses), not the bots' roster.</summary>
-    public bool TakesNames => uses.Of(SicboRoundStore.GameId) is { } use && (use.Seats.Size > 0 || use.Guests.Size > 0);
+    public bool TakesNames => uses.Of(GameId) is { } use && (use.Seats.Size > 0 || use.Guests.Size > 0);
 
     /// <summary>The bots as read last: kind 2 players with a live login (SicboRoundStore.ReadBotsAsync), by id. Any thread.</summary>
     public IReadOnlyList<SicboBot> Roster => Enabled ? Volatile.Read(ref _roster) : [];
@@ -78,7 +84,7 @@ internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar
         }
 
         var names = Volatile.Read(ref _names);
-        return new SicboGuests(names.InUse(CrowdUseKind.Seats, opens, uses, calendar), names.InUse(CrowdUseKind.Guests, opens, uses, calendar));
+        return new SicboGuests(names.InUse(GameId, CrowdUseKind.Seats, opens, uses, calendar), names.InUse(GameId, CrowdUseKind.Guests, opens, uses, calendar));
     }
 
     /// <summary>
@@ -86,7 +92,7 @@ internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar
     /// bot settings, none while it shows no bot); none while off. Any thread.
     /// </summary>
     public int Audience(DateTimeOffset now) =>
-        Enabled ? BotAudience.Count(SicboRoundStore.GameId, now, calendar.TimeZone, Knobs) : 0;
+        Enabled ? BotAudience.Count(GameId, now, calendar.TimeZone, Knobs) : 0;
 
     /// <summary>
     /// How full the table is for a round that opens at <paramref name="opens"/>: its audience over its peak — the bot settings' peak, or the
@@ -96,8 +102,8 @@ internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar
     public double FullnessAt(DateTimeOffset opens, double least)
     {
         var knobs = Knobs;
-        var peak = BotAudience.PeakOf(SicboRoundStore.GameId, knobs);
-        var audience = Enabled ? BotAudience.Count(SicboRoundStore.GameId, opens, calendar.TimeZone, knobs) : 0;
+        var peak = BotAudience.PeakOf(GameId, knobs);
+        var audience = Enabled ? BotAudience.Count(GameId, opens, calendar.TimeZone, knobs) : 0;
         return peak > 0 ? Math.Max(least, (double)audience / peak) : least;
     }
 
@@ -111,14 +117,14 @@ internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar
     public bool Shows => Enabled && (Knobs?.Visible ?? true);
 
     // The game's bot settings now; null without them (the configuration's: every test). Read at each use.
-    private BotGameSettings? Knobs => knobs?.Now(SicboRoundStore.GameId);
+    private BotGameSettings? Knobs => knobs?.Now(GameId);
 
     // The crowd's names as read: as CrowdNames takes them, and their display names.
     private sealed record Names(IReadOnlyList<CrowdIdentity> Identities, IReadOnlyDictionary<long, string> DisplayNames)
     {
         public static readonly Names None = new([], new Dictionary<long, string>());
 
-        public IReadOnlyList<SicboBot> InUse(CrowdUseKind kind, DateTimeOffset at, CrowdTimeline uses, BusinessCalendar calendar) =>
-            [.. CrowdNames.InUse(Identities, SicboRoundStore.GameId, kind, at, uses, calendar).Select(identity => new SicboBot(identity.Id, DisplayNames[identity.Id]))];
+        public IReadOnlyList<SicboBot> InUse(short gameId, CrowdUseKind kind, DateTimeOffset at, CrowdTimeline uses, BusinessCalendar calendar) =>
+            [.. CrowdNames.InUse(Identities, gameId, kind, at, uses, calendar).Select(identity => new SicboBot(identity.Id, DisplayNames[identity.Id]))];
     }
 }

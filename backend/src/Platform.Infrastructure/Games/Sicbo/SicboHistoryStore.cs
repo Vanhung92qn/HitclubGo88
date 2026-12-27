@@ -52,7 +52,8 @@ public sealed record SicboWinner(long PlayerId, string DisplayName, long Net);
 /// open at and the instants settled rounds were settled at all rise together.
 /// </para>
 /// </remarks>
-public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
+/// <param name="gameId">The version whose rounds are read (<see cref="SicboVariants"/>): every statement names it.</param>
+public sealed class SicboHistoryStore(NpgsqlDataSource dataSource, short gameId)
 {
     /// <summary>The time one read may take: what a game host gives one query (DatabaseWork.DatabaseBudget, 5 s).</summary>
     public static readonly TimeSpan ReadStatement = TimeSpan.FromSeconds(5);
@@ -100,7 +101,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
              ORDER BY l.gn DESC
             """,
             ReadStatement);
-        command.Parameters.Add(Smallint(SicboRoundStore.GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Integer(count));
         command.Parameters.Add(Integer(BonusLookBack));
 
@@ -160,7 +161,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
             """,
             ReadStatement);
         command.Parameters.Add(Bigint(playerId));
-        command.Parameters.Add(Smallint(SicboRoundStore.GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Integer(MaxPlayerRounds));
         command.Parameters.Add(Integer(skip));
         command.Parameters.Add(Integer(take));
@@ -257,7 +258,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
              LIMIT $4
             """,
             ReadStatement);
-        command.Parameters.Add(Smallint(SicboRoundStore.GameId));
+        command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Timestamp(settledFrom));
         command.Parameters.Add(Timestamp(settledUntil));
         command.Parameters.Add(Integer(count));
@@ -278,8 +279,16 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource)
     /// are players of kind 3 with names like people's, never shown as one (docs/THIET-KE-BOT-CHUNG.md §2.1; as
     /// TaiXiuClassicCrowdStore.ReadIdentitiesAsync reads the crowd).
     /// </summary>
-    public async Task<IReadOnlyList<SicboCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<SicboCrowdName>> ReadCrowdNamesAsync(CancellationToken cancellationToken) =>
+        ReadCrowdNamesAsync(dataSource, cancellationToken);
+
+    /// <summary>
+    /// The crowd's names (<see cref="ReadCrowdNamesAsync(CancellationToken)"/>) without a version's store: the pool is the
+    /// platform's, one for every game, so the read names no game id (the Live table reads it this way).
+    /// </summary>
+    public static async Task<IReadOnlyList<SicboCrowdName>> ReadCrowdNamesAsync(NpgsqlDataSource dataSource, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(dataSource);
         await using var command = dataSource.CreateCommand(CrowdNamesSql, ReadStatement);
         return await ReadCrowdNamesAsync(command, cancellationToken).ConfigureAwait(false);
     }

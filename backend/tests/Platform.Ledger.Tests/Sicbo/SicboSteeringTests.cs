@@ -75,9 +75,9 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
         await AssertReconciledAsync(db);
 
         // The history the client opens: the laid dice and bonus, the MD5 shown before the bets.
-        var listed = Assert.Single(await new SicboHistoryStore(db.App).ReadLastResultsAsync(1, Ct));
+        var listed = Assert.Single(await new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId).ReadLastResultsAsync(1, Ct));
         Assert.Equal((SixSixFive, (RoundBonus?)new RoundBonus(DoubleSix, 88), draw.Md5), (listed.Draw.Dice, listed.Draw.Bonus, listed.Md5));
-        var mine = Assert.Single((await new SicboHistoryStore(db.App).ReadPlayerHistoryAsync(player.Id, 0, 5, Ct)).Rounds);
+        var mine = Assert.Single((await new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId).ReadPlayerHistoryAsync(player.Id, 0, 5, Ct)).Rounds);
         Assert.Equal((SixSixFive, draw.Md5, 988_000L), (mine.Draw.Dice, mine.Md5, mine.Returned));
     }
 
@@ -105,7 +105,7 @@ public sealed class SicboSteeringTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct, SignUpOpen);
-        var lab = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, SicboWorld.SignUpClosed);
+        var lab = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, SicboVariants.TaiPhuGameId, SicboWorld.SignUpClosed);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var first = await world.BettingAsync(lease, SicboWorld.Draw(TwoThreeFive), Ct);
         var before = await world.ResultRowAsync(first.Id);
