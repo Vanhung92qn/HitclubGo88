@@ -75,6 +75,10 @@
 //                       longtu-wire is genb-longtu-wire.mjs (no browser: a round of Long Tu 612, the client's vgmn_203 —
 //                       docs/cong/go88/HOP-DONG-LONG-TU.md, step L5): the script opens 612's switch on this run's own database by the
 //                       worker's game-switch and closes it again; no jackpot and no admin (the game shows the cards it drew);
+//                       longtu-flow is genb-longtu-flow.mjs (a browser: the same game through the client's own scene, T595/LongTuController
+//                       — the ticket's step 4 and the lead's word of 2026-12-27): the script opens 612's switch, walks in from the lobby
+//                       tile vgmn_203, bets on the cell the turn opened, watches the last cards turned over and the result, reads the
+//                       ledger at every step, then leaves for the lobby and walks in again;
 //                       hachong-wire is genb-hachong-wire.mjs (no browser: a round of Hắc Hồng 610, the client's vgmn_88 —
 //                       docs/cong/go88/HOP-DONG-HAC-HONG.md, step HH8): as tamhoa-wire for 610 (Jackpot:Games:610:Enabled, its switch
 //                       opened and closed again by the script) but WITHOUT the admin — the game's admin page is its own package, so the
@@ -180,7 +184,7 @@ const SCRIPTS = {
   'russianroulette-wire': 'genb-russianroulette-wire.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
   'daovang-flow': 'genb-daovang-flow.mjs',
-  'longtu-wire': 'genb-longtu-wire.mjs',
+  'longtu-wire': 'genb-longtu-wire.mjs', 'longtu-flow': 'genb-longtu-flow.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
@@ -852,6 +856,7 @@ for (const phase of code === 0 ? phases : []) {
       'daovang-flow': `---- ${portal}: Đào Vàng 607 (the client's vgmn_230) through the page: a win, a bomb, the socket dropped, out and in again`,
       'russianroulette-wire': `---- ${portal}: a round of Cò Quay Nga 611 (the client's vgmn_98) without a browser, on the result it drew`,
       'longtu-wire': `---- ${portal}: a round of Long Tu 612 (the client's vgmn_203) without a browser, on the cards it drew`,
+      'longtu-flow': `---- ${portal}: Long Tu 612 (the client's vgmn_203) through the page: in from the tile, a bet, the result, out and in again`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
