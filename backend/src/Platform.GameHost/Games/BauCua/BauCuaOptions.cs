@@ -13,5 +13,15 @@ namespace Platform.GameHost.Games.BauCua;
 /// the version draws bonus cells at each close (Bầu Cua Bonus, V710) — its store is given the setting, and no round opens while the
 /// setting has no approved table.
 /// </summary>
+/// <remarks>
+/// <paramref name="DrawsLuckyNumber"/>: the version draws a six-digit lucky number with every round and keeps it on the round's row
+/// (Bầu Cua Mini 4012, V910) — its client shows one beside every result (docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6).
+/// </remarks>
 internal sealed record BauCuaOptions(
-    short GameId, RoundSchedule Schedule, long MinimumStake, GateLimits Limits, ReelLayout Reels = ReelLayout.None, BonusSetting? Bonus = null);
+    short GameId,
+    RoundSchedule Schedule,
+    long MinimumStake,
+    GateLimits Limits,
+    ReelLayout Reels = ReelLayout.None,
+    BonusSetting? Bonus = null,
+    bool DrawsLuckyNumber = false);

@@ -37,6 +37,7 @@ namespace Platform.Infrastructure.Games.BauCua;
 /// <param name="bonus">The Bonus version's setting (BauCuaRoundStore.Bonus.cs); null for a version without bonus cells.</param>
 /// <param name="draws">Where the bonus cells are drawn from; the cryptographic source when null.</param>
 /// <param name="layout">The version's slot reels: none (the classic, the Bonus version), Lộc Thú's two, FourReels' four.</param>
+/// <param name="luckyNumbers">The version draws a six-digit lucky number with every round (Bầu Cua Mini 4012, V910); false: jp_ticket stays NULL.</param>
 public sealed partial class BauCuaRoundStore(
     NpgsqlDataSource dataSource,
     PostgresLedger ledger,
@@ -45,7 +46,8 @@ public sealed partial class BauCuaRoundStore(
     IConfiguration? configuration = null,
     BonusSetting? bonus = null,
     IRandomSource? draws = null,
-    ReelLayout layout = ReelLayout.None) : IBauCuaRoundStore
+    ReelLayout layout = ReelLayout.None,
+    bool luckyNumbers = false) : IBauCuaRoundStore
 {
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
@@ -55,6 +57,9 @@ public sealed partial class BauCuaRoundStore(
 
     // FourReels: four cells, and the jackpot of version 2.
     private bool FourReels => Layout == ReelLayout.Four;
+
+    /// <summary>The version draws a six-digit lucky number with every round (Bầu Cua Mini 4012): <c>game.baucua_round.jp_ticket</c>.</summary>
+    public bool DrawsJackpotTicket { get; } = luckyNumbers;
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Sicbo's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -184,13 +189,18 @@ public sealed partial class BauCuaRoundStore(
     /// the first bet batch opens it.
     /// </summary>
     public Task<BauCuaRoundRecord?> OpenAsync(BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, CancellationToken cancellationToken) =>
-        OpenAsync(lease, schedule, minimumStake, dice, null, cancellationToken);
+        OpenAsync(lease, schedule, minimumStake, dice, null, null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<BauCuaRoundRecord?> OpenAsync(BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, BauCuaReels? reels, CancellationToken cancellationToken) =>
+        OpenAsync(lease, schedule, minimumStake, dice, reels, null, cancellationToken);
 
     /// <summary>
     /// <see cref="OpenAsync(BauCuaLease, RoundSchedule, long, Dice, CancellationToken)"/> with Lộc Thú's two slot reels, drawn
     /// with the dice by the caller (V032): kept on the round's row as the dice are, none for the classic's rounds.
     /// </summary>
-    public async Task<BauCuaRoundRecord?> OpenAsync(BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, BauCuaReels? reels, CancellationToken cancellationToken)
+    public async Task<BauCuaRoundRecord?> OpenAsync(
+        BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, BauCuaReels? reels, int? jackpotTicket, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(schedule);
@@ -207,6 +217,19 @@ public sealed partial class BauCuaRoundStore(
             throw new ArgumentException($"Game {GameId} opens its rounds with {(FourReels ? "four" : "no more than two")} reels.", nameof(reels));
         }
 
+        if (DrawsJackpotTicket != jackpotTicket.HasValue)
+        {
+            // Only Bầu Cua Mini (4012) draws one, and it draws one for every round: a NULL there would leave the client's
+            // "kết quả gần đây" popup drawing "undefined" (V910).
+            throw new ArgumentException(
+                $"Game {GameId} opens its rounds {(DrawsJackpotTicket ? "with" : "without")} a lucky number.", nameof(jackpotTicket));
+        }
+
+        if (jackpotTicket is { } ticket && ticket is < 0 or > BauCuaJackpotTicket.Most)
+        {
+            throw new ArgumentOutOfRangeException(nameof(jackpotTicket), ticket, "A Bau Cua lucky number is six digits (0 to 999999).");
+        }
+
         // Offsets from the open: the schedule is laid on the database's clock by the statement itself.
         var times = schedule.TimesFrom(DateTimeOffset.UnixEpoch);
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -216,12 +239,12 @@ public sealed partial class BauCuaRoundStore(
             $"""
             WITH clock AS (SELECT clock_timestamp() AS at)
             INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
-                                           die1, die2, die3, reel1, reel2, reel3, reel4)
+                                           die1, die2, die3, reel1, reel2, reel3, reel4, jp_ticket)
             SELECT $4, coalesce((SELECT max(p.gn) FROM game.baucua_round AS p WHERE p.game_id = $4), 0) + 1, $5,
                    clock.at, clock.at + $6 * interval '1 millisecond', clock.at + $7 * interval '1 millisecond',
                    clock.at + $8 * interval '1 millisecond', clock.at + $9 * interval '1 millisecond',
                    clock.at + $10 * interval '1 millisecond',
-                   $11, $12, $13, $14, $15, $16, $17
+                   $11, $12, $13, $14, $15, $16, $17, $18
               FROM clock
              WHERE {HeldBy(null, "$1", "$2", "$3")}
                AND {GameSwitchStore.IsOpen("$4")}
@@ -254,6 +277,7 @@ public sealed partial class BauCuaRoundStore(
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels is { } second ? (short)(int)second.Second : DBNull.Value });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels?.Third is { } third ? (short)(int)third : DBNull.Value });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = reels?.Fourth is { } fourth ? (short)(int)fourth : DBNull.Value });
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = jackpotTicket is { } drawnTicket ? drawnTicket : DBNull.Value });
             if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long id)
             {
                 return null;
@@ -1273,12 +1297,12 @@ public sealed partial class BauCuaRoundStore(
     private const string RoundColumns =
         """
         r.id, r.gn, r.status, r.min_stake, r.opens_at, r.betting_at, r.closes_at, r.reveals_at, r.settles_at, r.ends_at,
-        r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.reel1, r.reel2, r.reel3, r.reel4
+        r.closed_at, r.settled_at, r.voided_at, r.die1, r.die2, r.die3, r.reel1, r.reel2, r.reel3, r.reel4, r.jp_ticket
         """;
 
     private const string SelectRound = $"SELECT {RoundColumns} FROM game.baucua_round AS r";
 
-    private const int RoundColumnCount = 20;
+    private const int RoundColumnCount = 21;
 
     private static async Task<BauCuaRoundRecord?> ReadRoundAsync(NpgsqlCommand command, CancellationToken cancellationToken)
     {
@@ -1309,7 +1333,8 @@ public sealed partial class BauCuaRoundStore(
             MaybeAt(11),
             MaybeAt(12),
             dice,
-            reels);
+            reels,
+            reader.IsDBNull(20) ? null : reader.GetInt32(20));
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
