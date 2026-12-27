@@ -14,7 +14,8 @@
 //   6. Nuôi số (§4) over two stations of one region at once: the popup's own count of sessions and tickets, one POST /lotte/auto-order
 //      a region, "Nuôi số thành công!", and ONE ledger row for each (station, day) — the page counts tickets, the books count rows
 //   7. a ticket beyond the balance (the page's cached gold raised, as a page whose balance is stale): the server's own words, the scene alive
-//   8. the results tab of a day with no sheet kept: "Hiện chưa có kết quả!"; the statistics tab's three lists: no throw, the scene alive
+//   8. the results tab of today: "Hiện chưa có kết quả!" while no sheet is kept, else the kept sheet, number by number; the statistics
+//      tab's three lists: no throw, the scene alive
 //   9. the chat on the minigame socket (§9): every ticket bought above is in the room's ticket column as the page draws it ("18K"), a line
 //      said comes back to the page that said it and is written once in game.live_chat, and asking for the history again (1105) brings both
 // Every step demands no uncaught error (the client's own throws, through cc._throw, among them), no request to another origin, no HTTP 5xx.
@@ -228,6 +229,13 @@ function installHelpers() {
       if (at < 0) return false;
       c.chonMienKetQuaComboBox.onItemClick(at, name, false, cc.Color.WHITE);
       return true;
+    },
+    // The sheet on the tab, the special first: the labels callBackGetResult writes (LC:905-971), the North's set or the other regions'.
+    resultShown() {
+      const c = this.lode();
+      const tail = c.ketQuaBac && c.ketQuaBac.active ? '' : 'Nam';
+      return ['dacBiet', 'giaiNhat', 'giaiNhi', 'giaiBa', 'giaiTu', 'giaiNam', 'giaiSau', 'giaiBay', ...(tail ? ['giaiTam'] : [])]
+        .flatMap((prize) => (c[prize + tail] || []).map((label) => String(label.string)));
     },
     statsTab() { const c = this.lode(); c.onClickThongKeTab(); return c.thongKeTab.active; },
     statsLists() { const c = this.lode(); c.onClickThongKeTanSuat(); c.onClickThongKeChuaVe(); c.onClickThongKeTanSuatIt(); return true; },
@@ -544,10 +552,21 @@ async function main(browser) {
   // (callBackChonMienKetQua), and the words are shown only while the tab is up (LC:971-975).
   const resultStation = ((await ev(() => window.__lode.resultStations())) ?? [])[0];
   const askedResult = resultStation ? await ev((name) => window.__lode.pickResultStation(name), resultStation.name) : false;
-  const none = await until(() => Promise.resolve(rec.said.includes('Hiện chưa có kết quả!') ? true : null), 30_000);
+  // The day is today: until the station has drawn there is no sheet and the client says so; afterwards the worker of this run may have kept
+  // the real one, and the tab prints it. Which of the two holds is the books' to say, not the hour's.
+  const sheetKept = () => (resultStation ? query('SELECT coalesce((SELECT array_to_string(s.sheet, \',\') FROM game.lode_sheet AS s'
+    + ' JOIN game.lode_station AS t ON t.code = s.station'
+    + ` WHERE t.name = '${resultStation.name}' AND s.day = (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), '')`) : '');
+  const resultSeen = await until(async () => {
+    if (rec.said.includes('Hiện chưa có kết quả!')) return { none: true, kept: sheetKept() };
+    const kept = sheetKept();
+    const shown = kept ? await ev(() => window.__lode.resultShown()) : [];
+    return kept && shown.join(',') === kept ? { none: false, kept, shown: shown.length } : null;
+  }, 30_000);
   await shot('results');
-  step('the results tab of a day with no sheet: "Hiện chưa có kết quả!"', results && askedResult && none,
-    { station: resultStation ?? null, said: rec.said.slice(-3), rest: rec.rest.filter((r) => r.path === '/lode/lotte/results') });
+  step('the results tab of today: "Hiện chưa có kết quả!" while no sheet is kept, else the kept sheet number by number', results && askedResult
+    && resultSeen && (resultSeen.none ? resultSeen.kept === '' : resultSeen.shown >= 18),
+    { station: resultStation ?? null, resultSeen, said: rec.said.slice(-3), rest: rec.rest.filter((r) => r.path === '/lode/lotte/results') });
   const statsErrors = rec.errors.length;
   const stats = await ev(() => window.__lode.statsTab());
   await ev(() => window.__lode.statsLists());
