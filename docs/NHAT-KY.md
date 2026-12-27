@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Cò Quay Nga 611 chơi được trên MÀN HÌNH THẬT ở cả hai cổng, và ô `created_time` còn thiếu (chat 24)
+
+- **Việc**: pha `russianroulette-flow` của `e2e/genb-local.mjs` (`e2e/genb-russianroulette-flow.mjs`, mới) chơi 611 qua chính cảnh của client
+  trong Chromium dáng Pixel 7 ngang: từ ô sảnh `vgmn_98` vào cảnh, chạm một cửa màu và một cửa buồng, xem hết màn bắn, đối số dư trên màn
+  với sổ, ra sảnh rồi vào lại, mở lịch sử cược trong game. **9/9 bước PASS cả Go88 lẫn Hitclub**, không lỗi chưa bắt, không yêu cầu ra
+  ngoài gốc, không HTTP 5xx. Hai ảnh mỗi cổng (lúc cược, lúc kết quả).
+- 🔴 **Lỗi bắt được, chỉ màn hình thật mới thấy**: dòng lịch sử cược **thiếu ô `created_time`** (hợp đồng mục 10 có, mã chưa gửi).
+  `RRBetHistoryItem.initValue` cắt `created_time.split(" ")` **TRƯỚC** khối `try` của chính nó ⇒ `TypeError`, ô hàng **không vẽ gì**: không
+  số ván, không tiền, không thắng thua. Bài e2e không trình duyệt không thấy được vì nó đọc JSON, không đọc ô hàng.
+  - Vá: `BetHistorySource` thêm `created_time` (bỏ qua khi null ⇒ **không game nào khác đổi**), `SimmsJsonRest.RussianRouletteWhen` định
+    dạng `"yyyy-MM-dd HH:mm:ss"` theo múi giờ nghiệp vụ (`BusinessCalendar.LocalTimeOf`, CLAUDE.md luật 14). Đo lại: ô hàng hiện
+    `#2 · 15,000 · −5,000 · VN_LOSE · VN_GREEN · 1st · 27-12-2026 · 08:15:23`, khớp từng chữ với sổ.
+- **Cách chạm cửa cho đúng như người chơi**: cửa không phải `cc.Button` — `GbTableGameEntriesBet` dò điểm chạm trong `cc.PolygonCollider`
+  của từng cửa. Bài tính trọng tâm đa giác của cửa, hỏi chính `_getBetBoxByTouchLocation` xem điểm đó rơi vào cửa nào, rồi mới
+  `_touchStart` / `_touchEnd`. Nút "ra sảnh" nằm **trong** `nodeMainMenu` (scene để `active = false`) ⇒ phải mở menu trước, y như người chơi.
+- **Ba cạm bẫy của chính bài đo**:
+  - cửa màu và cửa buồng **cùng một chip** thì ván hoà được (màu trả ×2, cược 2 chip) ⇒ `game_ticket_status` ra `Draw`, ô hàng vẽ nhánh
+    khác. Chạm cửa buồng **hai lần**: 2 chip về trên 3 chip cược là thua, 12 là thắng, không bao giờ hoà.
+  - nhãn thắng trên ghế chỉ đứng **2,5 s** (`TIME_SHOW_WIN_PLAYER`) rồi bị xoá; đọc từ ngoài trang 2 lần/giây vẫn trượt. Phải để **trong
+    trang** một bộ đếm 100 ms ghi lại.
+  - ảnh "sprite" trạng thái mang tiền tố ngôn ngữ (`VN_WIN`, `VN_GREEN`): lấy tiền tố bằng chính `LocalizeSpriteData.GetPrefixByID`, đừng
+    ghi cứng.
+- **Lỗi sẵn của client, không chặn** (ghi vào `KNOWN` của bài): engine ném `_updateColorTransition … reading 'color'` lúc **đóng cảnh**
+  (nút thoát trong menu vừa chạy fade thì `backToLobby` nạp sảnh). Người chơi bấm thoát từ menu đi đúng đường đó. Làn Đào Vàng gặp đúng
+  hình dạng này. Không nằm trên đường tiền — việc của làn Client.
+- **Tệp chính**: `e2e/genb-russianroulette-flow.mjs` (mới) · `e2e/genb-local.mjs` (pha `russianroulette-flow`) ·
+  `SimmsJsonWireModels.cs` (`created_time`) · `SimmsJsonRest.RussianRouletteHistory.cs` · `SimmsJsonRest.History.cs`.
+- **Kiểm**: `Platform.Api.Tests` trọn bộ 194/194.
+
 ## 2026-12-27 — Cò Quay Nga 611 chơi được trên client thật ở cả hai cổng (chat 24, gói 1 verify)
 
 - **Việc**: pha `russianroulette-wire` của `e2e/genb-local.mjs` (`e2e/genb-russianroulette-wire.mjs`, mới) chơi một ván Cò Quay Nga qua đúng

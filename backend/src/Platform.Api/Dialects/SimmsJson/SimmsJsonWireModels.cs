@@ -256,7 +256,10 @@ internal sealed record BetHistorySource(
     [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet,
     [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus,
     [property: JsonPropertyName("current_result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CurrentResult = null,
-    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null);
+    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null,
+    // Cò Quay Nga's cell alone reads it, and it reads it before its own try: "yyyy-MM-dd HH:mm:ss" of the business zone
+    // (SimmsJsonRest.RussianRouletteWhen). Left out of every other game's row, whose cells never ask for it.
+    [property: JsonPropertyName("created_time"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CreatedTime = null);
 
 /// <summary>The all-games history's page (SimmsJsonRest.AllGamesHistory.cs): the rows and their count, the client's page count (SlotLSCView.ts:101-104).</summary>
 internal sealed record AllGamesHistoryReply(
