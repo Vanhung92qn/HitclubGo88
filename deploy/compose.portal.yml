@@ -99,6 +99,12 @@ x-portal-app-env: &portal-app-env
   # master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V985, page "Bot
   # & bàn ảo"). Nothing shows while 601's switch is closed. Only the gamehost reads it.
   BatMon__Bots__Enabled: "true"
+  # Hắc Hồng's virtual table (610, a generation-B game; the lead's ticket 23 of 2026-12-27, docs/cong/go88/HOP-DONG-HAC-HONG.md section 8.5):
+  # display only - the crowd's names (kind 3) in its six chairs and standing, shown betting in its entries' totals, and chatting there - never
+  # a bet, a row or a ledger entry; what they show staked goes into the jackpot's pool, which is no money either. ON, written here and not in
+  # .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V921,
+  # page "Bot & bàn ảo"). Nothing shows while 610's switch is closed. Only the gamehost reads it.
+  HacHong__Bots__Enabled: "true"
   # Siêu Tốc MD5's virtual table (2303, a generation-B game; the lead's ticket of 2026-12-27, docs/cong/go88/HOP-DONG-LO-DE.md section 9):
   # the crowd's names (kind 3) talking in its chat - words only, never a ticket, a row or a ledger entry. ON, written here and not in .env;
   # the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests and how much they say are its row of the bot settings

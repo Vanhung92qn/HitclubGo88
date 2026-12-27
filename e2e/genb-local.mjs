@@ -75,6 +75,9 @@
 //                       docs/cong/go88/HOP-DONG-HAC-HONG.md, step HH8): as tamhoa-wire for 610 (Jackpot:Games:610:Enabled, its switch
 //                       opened and closed again by the script) but WITHOUT the admin — the game's admin page is its own package, so the
 //                       round shows the cards it drew and the script checks the commitment the open published;
+//                       hachong-flow is genb-hachong-flow.mjs (a browser: Hắc Hồng 610 through the client's own scene — the lobby tile's
+//                       jackpot label, the virtual table's guests counted and betting on the felt, their chat, the money they did NOT move,
+//                       a pop on the hearts entry asked by the worker, then the six popups), with its virtual table and chat on;
 //                       daovang-flow is genb-daovang-flow.mjs (a browser: Đào Vàng 607 through the client's own scene, the body of which
 //                       is T091/MineSweeperController — docs/cong/go88/HOP-DONG-DAO-VANG.md, the ticket's step 4): the script opens 607's
 //                       switch on this run's own database and plays a session to a win, one to a bomb, drops the socket mid-session and
@@ -168,7 +171,8 @@ const SCRIPTS = {
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs',
   'meotailoc-flow': 'genb-meotailoc-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
-  'hachong-wire': 'genb-hachong-wire.mjs', 'russianroulette-wire': 'genb-russianroulette-wire.mjs',
+  'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
+  'russianroulette-wire': 'genb-russianroulette-wire.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
   'daovang-flow': 'genb-daovang-flow.mjs',
   'longtu-wire': 'genb-longtu-wire.mjs',
@@ -228,6 +232,7 @@ const TAMHOA = phases.includes('tamhoa-wire');
 const HACHONG = phases.includes('hachong-wire');
 // Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
 const RUSSIANROULETTE = phases.includes('russianroulette-wire');
+const HACHONG_FLOW = phases.includes('hachong-flow');
 // Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
 // Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
 // closed again, its master on here, and the guests themselves the bot settings' own row (V955) on the run's database — as production has
@@ -442,7 +447,7 @@ const common = {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
-  ...(HACHONG ? { Jackpot__Games__610__Enabled: 'true' } : {}),
+  ...(HACHONG || HACHONG_FLOW ? { Jackpot__Games__610__Enabled: 'true' } : {}),
   ...(RUSSIANROULETTE ? { Jackpot__Games__611__Enabled: 'true' } : {}),
   ...(BAUCUABONUS_FLOW ? {
     BauCua__Bonus__Bots__Enabled: 'true', BauCua__Bonus__Bots__ChatEnabled: 'true',
@@ -454,6 +459,9 @@ const common = {
     Crowd__Reserve: String(BAUCUABONUS_NAMES), Crowd__Uses__3012__Seats__Size: '14', Crowd__Uses__3012__Seats__StayMinutes: '14',
     Crowd__Uses__3012__Guests__Size: '120', Crowd__Uses__3012__Guests__StayMinutes: '10',
   } : {}),
+  // 🔴 No Crowd:Uses or Crowd:Reserve beside BotSettings:Source=Database: a host refuses to start with both (CrowdUses.From). How many
+  // guests 610 takes is the bot settings' row of it (V921), and the names are the ones created below.
+  ...(HACHONG_FLOW ? { HacHong__Bots__Enabled: 'true', HacHong__Bots__ChatEnabled: 'true' } : {}),
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
@@ -573,10 +581,13 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW) {
-  // Every name of Crowd__Reserve above: the game's guests are drawn from them, read by the game host as it starts.
-  const names = worker('create-crowd', '800');
-  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd 800 ${(names.stdout ?? '').trim().slice(0, 200)}`);
+if (BATMON_FLOW || HACHONG_FLOW) {
+  // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
+  // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
+  // (V921), about 3 % — enough names here that its felt fills.
+  const CROWD = HACHONG_FLOW ? '4000' : '800';
+  const names = worker('create-crowd', CROWD);
+  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);
   if (names.status !== 0) process.exit(1);
 }
 
@@ -831,6 +842,7 @@ for (const phase of code === 0 ? phases : []) {
       'lode-flow': `---- ${portal}: Lô Đề 302 (the client's vgld_1005) through the page: every region's tabs, a ticket, both histories`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
+      'hachong-flow': `---- ${portal}: Hắc Hồng 610 through the page, its virtual table and chat on`,
       'plinko-flow': `---- ${portal}: Plinko 608 (the client's vgs_270) through the page: a won "Thu Van May", its mini game, and two spins the operator ordered`,
       'daovang-flow': `---- ${portal}: Đào Vàng 607 (the client's vgmn_230) through the page: a win, a bomb, the socket dropped, out and in again`,
       'russianroulette-wire': `---- ${portal}: a round of Cò Quay Nga 611 (the client's vgmn_98) without a browser, on the result it drew`,
