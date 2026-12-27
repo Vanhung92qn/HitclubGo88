@@ -50,6 +50,10 @@ public sealed partial class DeployConsistencyTests
     private const string SafeTransferPath = "/api/pay/safe-transfer";
     private const string VerifyDeviceWithdrawPath = "/api/pay/verify-device-withdraw";
 
+    /// <summary>The sandbox's phone activation (V823, SimmsJsonRest.Phone.cs): the code goes to the player's inbox, never to a telephone.</summary>
+    private const string PhoneSendOtpPath = "/api/pay/phone/send-otp";
+    private const string PhoneVerifyOtpPath = "/api/pay/phone/verify-otp";
+
     /// <summary>The security tab's authenticator (V821, SimmsJsonRest.Totp.cs): under /api/user/*, which the door already carries.</summary>
     private const string TotpQrPath = "/api/user/totp";
     private const string TotpRegisterPath = "/api/user/totp/register";
@@ -69,7 +73,7 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(31, restPaths.Count);
+        Assert.Equal(33, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
@@ -87,6 +91,8 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains(UpdateInfoPath, restPaths);
         Assert.Contains(SafeTransferPath, restPaths);
         Assert.Contains(VerifyDeviceWithdrawPath, restPaths);
+        Assert.Contains(PhoneSendOtpPath, restPaths);
+        Assert.Contains(PhoneVerifyOtpPath, restPaths);
         Assert.Contains(TotpQrPath, restPaths);
         Assert.Contains(TotpRegisterPath, restPaths);
         Assert.Contains(TotpUnbindPath, restPaths);

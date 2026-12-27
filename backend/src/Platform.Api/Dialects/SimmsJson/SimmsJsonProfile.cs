@@ -103,7 +103,28 @@ internal static class SimmsJsonProfile
                     // The safe's two moves and the check the withdrawal makes first ([H] T609/PopUpKetSat.ts; GCM:894-897).
                     ["postSafeTransfer"] = origin.Https(SimmsJsonRest.SafeTransferPath),
                     ["postVerifyDeviceWithdraw"] = origin.Https(SimmsJsonRest.VerifyDeviceWithdrawPath),
+                    // The phone popup's two commands (package 3b; SimmsJsonRest.Phone.cs). Without them both URLs stay "" and the
+                    // popup posts to the page itself ([H] T637/PaymentDefine.ts:165, :168 default every URL to the empty string).
+                    ["postSendOtp"] = origin.Https(SimmsJsonRest.PhoneSendOtpPath),
+                    ["postVerifyOtp"] = origin.Https(SimmsJsonRest.PhoneVerifyOtpPath),
                 },
+            },
+            // The phone popup's own settings ([H] T606/GameConfigManager.ts:973-974 takes this object WHOLE over the client's
+            // built-in default, so every key the popup reads unguarded belongs here).
+            //   * needShowPopupActiveWithSwitchboard false opens it on tab 1, where a player types a number and gets a code
+            //     ([H] T613/PopupActivePhone.ts:111-120); the client's own default is the switchboard tab, which asks the player to
+            //     text a short number — nothing serves that here, and this sandbox sends no SMS at all.
+            //   * textKichHoat is the line beside the account popup's button (T627/PopupUserInfo.ts:147-149, read without a guard:
+            //     leaving it out writes the word "undefined" on the screen); textKichHoatPopup is the line inside the popup.
+            //   * No reward: activating a number pays nothing here, so phone1/phone2/reward1/reward2 and the SMS switches are left out
+            //     (every one of them is read guarded, :70-88).
+            ["activePhoneNumberData"] = new JsonObject
+            {
+                ["needShowPopupActiveWithSwitchboard"] = false,
+                ["isActiveWithOTP"] = true,
+                ["isActiveSms"] = false,
+                ["textKichHoat"] = "Kích hoạt SĐT",
+                ["textKichHoatPopup"] = "Mã xác thực sẽ gửi vào Hộp thư của bạn",
             },
             // The security tab's authenticator (package 1b; SimmsJsonRest.Totp.cs). The client takes the whole object ([H] T606/
             // GameConfigManager.ts:764, [G] :772) and calls info/register/unbind by name; the three URLs are the buttons that send a

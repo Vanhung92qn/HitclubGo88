@@ -812,6 +812,72 @@ khoản chưa kích hoạt) đi thẳng như cũ — hai công tắc rút vẫn 
 cổng — mã QR vẽ được dưới CSP của cửa, kích hoạt, lưu thiết lập, đăng xuất, 271, mã sai, mã đúng, và đếm đúng **một** ảnh captcha được
 trả lời cho cả lần đăng nhập. PASS ở **cả hai cổng** (27/12).
 
+### 2.12 Kích hoạt số điện thoại — sandbox, mã vào Hộp thư (chat 03 đợt 4, gói 3b, 27/12)
+
+Client: [H] `T613/PopupActivePhone.ts` (PAP) + [H] `T627/PopupUserInfo.ts` (PUI); [G] `T613/PopupActivePhone.ts` (**cùng số dòng**) +
+[G] `T626/PopupUserInfo.ts` (**cùng số dòng**). Hai đường mới, phiên ở header `X-TOKEN`, nằm cùng `pay.urls` với két sắt (mục 2.9):
+
+| Khoá profile | Đường | Thân client gửi | Server đọc |
+|---|---|---|---|
+| `pay.urls.postSendOtp` | `POST /api/pay/phone/send-otp` | `{phone, app_id, fg_id}` (PAP:208-234) | `phone` |
+| `pay.urls.postVerifyOtp` | `POST /api/pay/phone/verify-otp` | `{phone, code, app_id, fg_id}` (PAP:235-263) | `phone`, `code` |
+
+Khoá rỗng thì client gửi tới chuỗi rỗng ([H] `T637/PaymentDefine.ts:165,168`; [G] `T636/PaymentDefine.ts:165,168`) ⇒ phải có trong profile.
+
+🔴 **Hình dạng trả lời khác mọi đường khác của đời B**: popup chỉ đọc `{success, msg}` — `success` boolean, `msg` câu chữ. Nó **không**
+đọc `status`/`code`/`data`. Thành công, popup tự viết câu của nó ("Cập nhật số điện thoại thành công!", PAP:248) và **không** hiện `msg`;
+mọi lần từ chối thì `msg` là thứ duy nhất người chơi thấy (PAP:224, 259). Nên cả lúc host bận (`ReplyAsync(busyReply:)`) cũng trả đúng
+hình dạng đó, không phải `{status, code, message}` — nếu không popup toast ra `undefined`.
+
+**`activePhoneNumberData` — client thay NGUYÊN khối** ([H] `T606/GameConfigManager.ts:973-974`, [G] `:958-959`, đè lên mặc định có sẵn
+[H] `:257` / [G] `:271`) ⇒ khoá nào không gửi là khoá popup đọc ra `undefined`. Profile gửi đúng năm khoá:
+
+```json
+"activePhoneNumberData": { "needShowPopupActiveWithSwitchboard": false, "isActiveWithOTP": true, "isActiveSms": false,
+                           "textKichHoat": "Kích hoạt SĐT", "textKichHoatPopup": "Mã xác thực sẽ gửi vào Hộp thư của bạn" }
+```
+
+- `needShowPopupActiveWithSwitchboard` **false** ⇒ popup mở thẳng tab 1 (nhập số), không mở tab 3 tổng đài (PAP:111-129). Tab tổng đài
+  nhắn SMS tới đầu số của nhà vận hành cũ — sandbox không có.
+- `textKichHoat` là chữ trên nút ở hộp tài khoản (PUI:147-149, đọc **không chắn**: thiếu khoá là nút trống);
+  `textKichHoatPopup` là dòng nhắc trong popup.
+- Không gửi `moneyToShowOTP`, `phone1/2`, `reward1/2`, `nativeSupportFillSMS`: những khoá ấy chỉ dùng cho tab tổng đài và khuyến mãi
+  của nhà vận hành cũ.
+
+**Luồng**: hộp tài khoản chỉ hiện nút "Kích hoạt SĐT" khi `GamePlayManager.phoneNumber` rỗng (PUI:130-137); có số rồi thì hiện số đã che
+và **không** còn nút. Che: giữ 5 ký tự đầu, phần còn lại thành `*` (PUI:122-129) ⇒ `09012*****`. Số đi về client ở ô `phone` của
+`data[0]`, **cả** lúc đăng nhập (PDN:628) **lẫn** lúc xác thực phiên ([H] `T606/GamePlayManager.ts:484-495`; [G] `T606/GamePlayManager.ts:538-549`) — nên tải lại trang vẫn
+thấy số. Mọi chỗ đọc `data[0].phone` đều có chắn, nên tài khoản chưa kích hoạt thì bỏ ô này.
+
+**Sandbox: không có SMS.** `send-otp` ghi 6 chữ số vào `identity.player_phone` **và** gửi một thư vào Hộp thư của chính người chơi
+(`lobby.mail`, tiêu đề "Mã kích hoạt số điện thoại", `sent_by = phone-activation`) — **một giao dịch DB** với dòng mã, nên không bao giờ
+có mã mà không có thư. Trang quản trị cũng đọc được mã đang chờ (mục dưới). Đó là toàn bộ cách lấy mã ở sandbox này.
+
+**Số hợp lệ**: di động Việt Nam, chuẩn hoá bằng `PhoneNumbers.Normalize` (dùng lại của Sunwin) rồi ép bằng ràng buộc DB
+`^84[35789][0-9]{8}$`. Client tự chặn chuỗi ≤ 9 ký tự trước khi gọi (PAP:290-293).
+
+**Giới hạn** (`PhoneActivationPolicy`, đếm trong DB nên khởi động lại không cấp thêm): mã sống **5 phút** · chết ở lần nhập sai **thứ 5**
+· **5 mã** một tài khoản mỗi **1 giờ** · hai lần bấm cách nhau dưới **30 giây** thì giữ mã cũ. Câu chữ: `PhoneActivationMessages`.
+
+**Lưu** (V823 `identity.player_phone`, một hàng một người, khoá chính `player_id`):
+- 🔴 **Mã lưu dạng trần, có chủ ý**: phiếu đòi mã hiện trong Hộp thư và trong trang quản trị, nên niêm phong nó chẳng giấu được ai. Bù
+  lại: mã chết sau 5 phút, chết ở lần sai thứ 5, chết ngay khi dùng; so bằng `CryptographicOperations.FixedTimeEquals`; không bao giờ
+  vào log. (Khác hẳn bí mật TOTP ở mục 2.10 — cái đó niêm phong.)
+- `UNIQUE` một phần trên `phone` ⇒ hai tài khoản không bao giờ cùng một số; cuộc đua do **chỉ mục** phân xử (bắt `23505` ⇒
+  "Số điện thoại này đã được dùng cho tài khoản khác."), không do đọc trước rồi ghi.
+- Kích hoạt là **cập nhật có điều kiện** `WHERE player_id = $1 AND phone IS NULL AND code = $2` rồi đếm số dòng (CLAUDE.md §3 luật 18);
+  mã, cửa sổ và bộ đếm sai bị xoá trong cùng câu lệnh.
+- Bảng này **không** dùng chung với `identity.phone_link` / `phone_code` của phương ngữ Telegram (Sunwin): những bảng ấy có cột
+  `telegram_*` `NOT NULL`, băm mã kèm muối, và gỡ liên kết cần `chat_id` — một phương ngữ không bao giờ nạp ở cổng đời B. Chỉ các hàm
+  thuần `PhoneNumbers.Normalize/Local/Masked` và `PhoneCodes.NewCode` được dùng lại.
+
+**Trang quản trị**: hồ sơ người chơi (`identity.admin_player_profile`) thêm khối `phoneGenB` `{phone, activatedAt, code, codePhone,
+codeUntil}`. Số bị che với người không phải superadmin; **mã đang chờ chỉ superadmin thấy** (`PlayerDetailAdmin.ShapeProfile`).
+
+**Đi thật đầu–cuối**: `e2e/genb-phone-flow.mjs` (pha `phone-flow` của `e2e/genb-local.mjs`) chạy cả luồng qua chính client của cổng —
+nút ở hộp tài khoản, popup mở tab 1, số sai bị từ chối, số đúng ⇒ thư vào Hộp thư mang đúng mã, mã sai bị từ chối, mã đúng kích hoạt,
+số hiện ra đã che, và còn nguyên sau khi tải lại trang. PASS 28/28 ở **cả hai cổng** (27/12, bản phát hành `hitclub-2612` / `go88-2612`).
+
 ## 3. Socket card
 
 **Kết nối** [AGENT trừ chỗ ghi]:

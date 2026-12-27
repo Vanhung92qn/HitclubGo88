@@ -54,6 +54,7 @@ Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infr
 Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
 Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform.Infrastructure.Identity.IdentityOptions
 Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
+Platform.Infrastructure.Identity.PlayerPhoneStore #0: Singleton type Platform.Infrastructure.Identity.PlayerPhoneStore
 Platform.Infrastructure.Identity.PlayerTotpStore #0: Singleton type Platform.Infrastructure.Identity.PlayerTotpStore
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
@@ -101,6 +102,8 @@ POST /api/inbox/delete order 0 rate genb-address handler Platform.Api.Dialects.S
 POST /api/inbox/read order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/inbox/system order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/inbox/user order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/pay/phone/send-otp order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/pay/phone/verify-otp order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/pay/safe-load order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/pay/safe-transfer order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/pay/verify-device-withdraw order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda

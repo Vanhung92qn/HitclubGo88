@@ -3,6 +3,38 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Kích hoạt số điện thoại: sandbox, mã đi vào Hộp thư (chat 03 đợt 4, gói 3b)
+
+- **Việc**: hộp tài khoản đời B có nút "Kích hoạt SĐT" nhưng chưa đường nào trả lời. Nay hai đường
+  `POST /api/pay/phone/send-otp` và `POST /api/pay/phone/verify-otp` chạy đầy đủ. **Sandbox: không gửi SMS** — mã sáu số đi vào **Hộp
+  thư của chính người chơi** (`lobby.mail`, tiêu đề "Mã kích hoạt số điện thoại") trong **cùng một giao dịch DB** với dòng mã, và
+  superadmin đọc được mã đang chờ ở trang người chơi. Kích hoạt xong, số hiện ở hộp tài khoản (che 5 số cuối) và còn nguyên sau khi tải
+  lại trang.
+- **Mã**: `Platform.Core/Identity/PhoneActivation.cs` (mới: hạn mức + câu chữ), `Platform.Infrastructure/Identity/PlayerPhoneStore.cs`
+  (mới), `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Phone.cs` (mới), `SimmsJsonProfile.cs` (`pay.urls.postSendOtp` /
+  `postVerifyOtp` + khối `activePhoneNumberData`), `SimmsJsonWireModels.cs` (`SessionData.phone`, hai bản ghi của popup),
+  `PlayerDetailAdmin.cs` + trang `PlayerDetail.tsx`, **V823** `identity.player_phone` (+ `identity.admin_player_profile` thêm khối
+  `phoneGenB`), cửa cổng `deploy/portal/Caddyfile` mở hai đường. Hợp đồng: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.12.
+- 🔴 **Hình dạng trả lời khác mọi đường khác của đời B**: popup chỉ đọc `{success, msg}`. Nên `ReplyAsync` nhận thêm `busyReply` để lúc
+  host bận cũng trả đúng hình dạng ấy — trả `{status, code, message}` thì popup toast ra `undefined`.
+- 🔴 **`activePhoneNumberData` bị thay NGUYÊN khối** ([H] `T606/GameConfigManager.ts:973-974`): khoá nào không gửi là `undefined`.
+  `needShowPopupActiveWithSwitchboard: false` để popup mở thẳng tab nhập số, không mở tab tổng đài SMS của nhà vận hành cũ.
+- 🔴 **Mã lưu dạng trần, có chủ ý**: phiếu đòi mã hiện trong Hộp thư và trong trang quản trị ⇒ niêm phong chẳng giấu được ai. Bù lại mã
+  sống 5 phút, chết ở lần sai thứ 5, chết ngay khi dùng, so bằng `FixedTimeEquals`, không bao giờ vào log. Khác hẳn bí mật TOTP (mục
+  2.10) — cái đó vẫn niêm phong.
+- **Không dùng lại bảng Telegram**: `identity.phone_link` / `phone_code` có cột `telegram_*` `NOT NULL`, băm mã kèm muối, gỡ liên kết cần
+  `chat_id` — phương ngữ ấy không bao giờ nạp ở cổng đời B. Chỉ các hàm thuần `PhoneNumbers.Normalize/Local/Masked` và
+  `PhoneCodes.NewCode` được dùng lại.
+- **Cạm bẫy của e2e** (`e2e/genb-phone-flow.mjs`, pha `phone-flow`): mở popup SĐT **huỷ** hộp tài khoản
+  (`hideWithoutAnimation()` mặc định `destroy()`, [H] `T627/PopupUserInfo.ts:333-336`) ⇒ `PopupUserInfo.getInstance()` còn trỏ vào
+  component đã huỷ, gọi `hide()` là ném. Đọc số client đang giữ bằng `GamePlayManager.phoneNumber`, và mở lại hộp bằng
+  `showPopupUserInfo` (nó dựng popup mới mỗi lần).
+- **Kiểm**: `GenBPhoneTests` 8 bài trên PostgreSQL thật (vòng REST đầy đủ + thư trong hộp, số không hợp lệ, số tài khoản khác đã dùng và
+  cuộc đua do chỉ mục phân xử, chết ở lần sai thứ 5 và trần 5 mã/giờ, mã quá hạn, mã của số này không mở số kia, không phiên thì không
+  phục vụ, trang quản trị thấy mã), `PlayerDetailAdminTests` + `PlayerDetailEndpointTests` xanh, `Platform.Api.Tests` 195/195 (golden
+  Composition ghi lại), `Platform.Architecture.Tests` 127/127, e2e `phone-flow` **28/28 xanh ở cả hai cổng** trên bản phát hành
+  (`hitclub-2612`, `go88-2612`).
+
 ## 2026-12-27 — Captcha màu bên cạnh captcha thường, nhãn do server gửi (chat 03 đợt 4, gói 3a)
 
 - **Việc**: chủ báo site thật có loại captcha "gõ các ký tự một màu" (ảnh `login.png`), loại đang có chỉ là "gõ hết bốn ký tự"
