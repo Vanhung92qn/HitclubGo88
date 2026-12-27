@@ -610,10 +610,10 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
     `Index Cond: ((kind = 3) AND (asset = 1))` lặp cho từng ván · `SafeMoves…` và `CardSittingMoves…` không còn `hashed SubPlan` đọc bút
     toán của mọi ví chính / ví bàn · `CardStackMoves…` không còn `Index Scan using transaction_pkey` cho từng bút toán.
   - **Nhịp:** khoảng nghỉ `Reconciliation:Interval` (30 phút từ 27/12, trước là 5) tính từ lúc một lượt XONG; lượt đầu chờ `Reconciliation:FirstRunDelay`
-    (2 phút) sau khi `worker` lên — lượt dò `game-status` của deploy chạy trước nó.
-  - **Ngưỡng "đối soát im" = 50 phút** (`MaintenanceVerdict.ReconcileStale`), tính từ mặc định của job: nghỉ 30 + hoãn lượt đầu 2 +
+    (6 phút, trước 27/12 là 2) sau khi `worker` lên — lượt dò `game-status` của deploy chạy trước nó.
+  - **Ngưỡng "đối soát im" = 54 phút** (`MaintenanceVerdict.ReconcileStale`), tính từ mặc định của job: nghỉ 30 + hoãn lượt đầu 6 +
     2 × một lượt (9 phút — lượt dài nhất đo được 449 s, kể cả lúc deploy dừng máy). Khoảng trống dài nhất khi job vẫn chạy là lúc deploy
-    rơi vào cuối một lượt dài: lượt giữ cuối · nghỉ 30 · lượt bị cắt · dừng máy · hoãn 2 · cả một lượt — ~48 phút với lượt 449 s. Ngưỡng
+    rơi vào cuối một lượt dài: lượt giữ cuối · nghỉ 30 · lượt bị cắt · dừng máy · hoãn 6 · cả một lượt — ~52 phút với lượt 449 s. Ngưỡng
     ngắn hơn sẽ báo đỏ giả đúng lúc đó. Đổi `Interval`/`FirstRunDelay` bằng cấu hình thì ngưỡng KHÔNG đổi theo (nó đọc mặc định).
 - **Đối soát kẹt vì cửa sổ quá rộng: `reconcile-catch-up`** (TX MD5 bước M5c, 15/12; hợp đồng `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §11
   mục 6). Từ M5b, cửa sổ của các phép kiểm theo ván mở từ lượt chạy xong cuối (`failed IS NULL`) − 2 giờ. Khi worker dừng, hoặc các lượt
@@ -2928,7 +2928,7 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo (`MaintenanceVerdict.OfPage`, đỏ = cần
   xử lý ngay, vàng = cần xem):
   - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · nén P7b (xem
-    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **50 phút** (`MaintenanceVerdict.ReconcileStale`, §6);
+    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **54 phút** (`MaintenanceVerdict.ReconcileStale`, §6);
   - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** vì họ bàn bài dừng · lượt dọn một bảng hỏng,
     hay không có lượt thật nào trong 26 giờ · DB tăng > 500 MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ —
     khoảng một ngày, để một đêm tăng vọt không bị chia đều cho hai tuần).

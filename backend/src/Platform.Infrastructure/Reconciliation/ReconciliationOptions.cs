@@ -17,9 +17,10 @@ public sealed class ReconciliationOptions
     /// <summary>
     /// How long after the worker starts the first run begins. A deploy's probe reads every game's status from the database
     /// right after the rollout (deploy/scripts/game-probe.sh); a run, started with the worker, ran beside it and the probe's
-    /// first reads timed out (2026-12-14). Zero runs it at once.
+    /// first reads timed out (2026-12-14). Six minutes since 2026-12-27, two before: the old gamehost now plays its rounds out
+    /// before it stops, so the probe comes two to four minutes after the worker, on top of a run begun at two. Zero runs it at once.
     /// </summary>
-    public TimeSpan FirstRunDelay { get; set; } = TimeSpan.FromMinutes(2);
+    public TimeSpan FirstRunDelay { get; set; } = TimeSpan.FromMinutes(6);
 
     /// <summary>A pending outbox message older than this is a violation: the relay is stuck or a consumer keeps failing.</summary>
     public TimeSpan OutboxLagThreshold { get; set; } = TimeSpan.FromMinutes(5);
