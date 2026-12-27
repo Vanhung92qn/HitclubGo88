@@ -70,7 +70,7 @@ public sealed class CleopatraRulesTests
 
     /// <summary>The pay table of Sprites/Info_Page2.png, symbol by symbol, for a run of three, four and five reels.</summary>
     [Theory]
-    [InlineData(Cleo, 88, 188, 388)]
+    [InlineData(Pharaoh, 88, 188, 388)]
     [InlineData(Horus, 48, 80, 188)]
     [InlineData(Anubis, 30, 40, 88)]
     [InlineData(Pyramid, 18, 32, 68)]
@@ -492,7 +492,7 @@ public sealed class CleopatraRulesTests
 
     private static short Of(string name) => name switch
     {
-        "2" => Cleo,
+        "2" => Pharaoh,
         "3" => Horus,
         "4" => Anubis,
         "5" => Pyramid,

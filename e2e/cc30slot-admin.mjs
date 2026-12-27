@@ -87,6 +87,18 @@ const VERSIONS = {
     // V1030: one GRAND at every bet level - its key names the level's coin (STTT_JACKPOT_<coin>), so the six bets never share one.
     poolsSay: 'six, the GRAND of each of six bet levels',
   },
+  630: {
+    name: 'Bí Mật Cleopatra (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi Wild phủ cả 5 cuộn)',
+      'Vòng quay miễn phí (10 lượt, hệ số nhân 1→10)',
+      'Vòng bonus giữ-và-quay (5 con Bọ)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi Wild phủ cả 5 cuộn)' },
+    // V1056: one tier, the GRAND, and a pool of its own at every one of the five bet levels - the key names the level
+    // (AICAP_JP_3_GRAND), so the seed of 10,000 coins costs the same share of every bet.
+    poolsSay: 'five, the GRAND of each of the five bet levels',
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     orders: [

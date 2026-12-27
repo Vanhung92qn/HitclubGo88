@@ -411,7 +411,7 @@ public sealed class CleopatraFramesTests
 
     private static short Reel(string name) => name switch
     {
-        "2" => Cleo,
+        "2" => Pharaoh,
         "3" => Horus,
         "4" => Anubis,
         "5" => Pyramid,
