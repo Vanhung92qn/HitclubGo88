@@ -1,6 +1,6 @@
 # Thiết kế: Sư Tử Hộ Vệ (634) trên ngăn xếp slot cc30
 
-Slot Ktek **bản v3 thứ hai** của dòng Hitclub + Go88. Khảo sát họ: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md).
+Slot Ktek **bản v3 thứ ba** của dòng Hitclub + Go88 (sau 631 Nhịp Điệu Sân Cỏ và 632 Thỏ Ngố). Khảo sát họ: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md).
 Danh mục việc phải chạm khi thêm một slot cc30: [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md). Mẫu đi trước cùng biến thể dây:
 Nhịp Điệu Sân Cỏ, [`THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md`](THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md).
 
@@ -173,7 +173,8 @@ là của máy chủ — client không giữ vòng quay nào — nên chúng đ�
 
 1. **Trọng số bề rộng nhóm.** Đây là cần gạt mạnh nhất: một nhóm GigaBlox rộng ≥ 3 bắt đầu từ cuộn 1 làm **mọi đường**
    khớp ba ô đầu, nên bàn trả gấp nhiều lần. Bản đầu (nhóm rộng thường xuyên) cho tỉ lệ trả **274 %**. Chốt lại ở
-   `[100, 15, 4, 1, 1, 1]` — trung bình khoảng một nhóm mỗi bàn, đúng mật độ của bản ghi.
+   `[200, 29, 8, 2, 2, 2]` (bảng trên) — trung bình khoảng một nhóm mỗi bàn, đúng mật độ của bản ghi. Thang 200 chứ không
+   phải 100 chỉ để có nửa nấc ở bề rộng 2, nấc mà cả tỉ lệ trả lẫn mật độ nhóm nhạy nhất với nó.
 2. **Trọng số ký hiệu**, lệch hẳn về hai chất rẻ, để kỳ vọng của chuỗi ba hạ xuống.
 3. **Scatter của lượt trả tiền**, chọn cho số vòng quay miễn phí.
 4. **Wild của vòng quay miễn phí**, chọn cho phần trả của vòng — cần gạt mạnh thứ hai (chỉ đổi riêng nó đã đưa phần miễn

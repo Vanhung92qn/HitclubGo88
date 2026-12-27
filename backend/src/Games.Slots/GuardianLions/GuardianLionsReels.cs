@@ -77,7 +77,7 @@ public static class GuardianLionsReels
         (Spade, 78));
 
     /// <summary>
-    /// A block of a group of TWO reels is the Scatter 3 times in 200 on a paid spin or a respin: four Scatters at once, or two
+    /// A block of a group of TWO reels is the Scatter 8 times in 200 on a paid spin or a respin: four Scatters at once, or two
     /// where an edge cut the block. 🔴 Only a group of two ever shows it — every Scatter block of the recordings is one, and a
     /// group of six would otherwise drop thirty-six Scatters at once, which is the whole free round in one blow.
     /// </summary>
