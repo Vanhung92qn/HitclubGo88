@@ -11,10 +11,18 @@ namespace Platform.GameHost.Tests.Slots;
 /// </summary>
 public sealed class Cc30LobbyTilesTests
 {
+    /// <summary>
+    /// The table is what pumps a pool's number onto a lobby tile, so it holds a line for exactly the versions that HAVE a pool:
+    /// one each for those, and none at all for a version that runs no jackpot (Khủng Long 633, whose tile's jackPotType is empty
+    /// and whose client reads no key). Both ways round, so neither a line for a version with a jackpot can be forgotten nor a
+    /// line be left for one without.
+    /// </summary>
     [Fact]
-    public void Every_version_of_the_family_has_one_tile()
+    public void A_version_has_a_tile_when_it_has_a_pool_to_show_there_and_only_then()
     {
-        Assert.Equal(Cc30Slots.All.Select(slot => slot.GameId).Order(), Cc30LobbyTiles.All.Select(tile => tile.GameId).Order());
+        Assert.Equal(
+            Cc30Slots.All.Where(slot => slot.Jackpots.Tiers.Count > 0).Select(slot => slot.GameId).Order(),
+            Cc30LobbyTiles.All.Select(tile => tile.GameId).Order());
         Assert.Equal(Cc30LobbyTiles.All.Count, Cc30LobbyTiles.All.Select(tile => tile.TileId).Distinct().Count());
         Assert.All(Cc30LobbyTiles.All, tile => Assert.Equal($"kts_{Cc30Slots.Of(tile.GameId)!.ServiceId}", tile.TileId));
     }
