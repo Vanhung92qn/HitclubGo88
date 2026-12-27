@@ -145,7 +145,7 @@ của admin không nổ nữa**. Bài cũ chỉ chạy MỘT hạt giống nên 
 (`false &&` trước điều kiện) thì `A_free_spin_asked_of_a_session_that_owes_a_respin_plays_the_respin` đỏ ở `Assert.NotNull` của bước —
 server từ chối đúng như trước khi vá. Khôi phục bằng **ghi tệp mới** (không `cp -p`, mtime phải mới) rồi dựng `--no-incremental`.
 
-**Năm lỗi chỉ lần chạy thật mới bắt được** (gói 3, 27/12) — mọi bài đơn vị vẫn xanh suốt:
+**Sáu lỗi chỉ lần chạy thật mới bắt được** (gói 3, 27/12) — mọi bài đơn vị vẫn xanh suốt:
 
 - 🔴 **Vào lại giữa vòng miễn phí thì phiên treo.** Kịch bản resume của client nhánh theo "còn lượt miễn phí"
   (`K/T578/MainGameWriter9831.js:12-85` → `makeScriptEnterFree` khi `subState` 82) và kết bằng một `fg`; chỉ bàn **hết** lượt miễn
@@ -172,6 +172,15 @@ server từ chối đúng như trước khi vá. Khôi phục bằng **ghi tệp
   trong tham số yêu cầu (`T328/BetDetailHistory.js:202-232`) — nên nó phải về từ server. Dòng REST của họ chỉ gửi `from` khi
   `size > 1` (Tây Du), mà bản này hỏi `size=1` ⇒ `scroll[undefined]` ⇒ `.split` của `undefined`. Nay **mọi** câu trả lời của
   `getHistoryUserSpinDetails` mang `from`; ghim ở `WitcherGatewayTests` (bài cổng duy nhất gọi endpoint ấy, cũng hỏi `size=1`).
+- 🔴 **Bước trong chi tiết thiếu cả `result.metaDataDetail` lẫn tên "respin"** — một bước lịch sử của bản này phải mang đúng những gì
+  bước SỐNG mang: `BetDetailHistory9831.js:252` đọc `i.result.metaDataDetail.wPs` **không kiểm gì**, và
+  `SlotTableHistory9831.js:28-57` lấy `iCs`, `lGk`, `wPs`, `hPs`, `rFw` ra khỏi đúng ô đó (`:168-174` lấy `fg`, `tw`) ⇒ thiếu là
+  `TypeError`, trang chi tiết trống. Ba điều nữa cùng chỗ: `latestWinJackpotInfo` là **MẢNG** (`a[0].jackpotAmount`), `paylines` là
+  **danh sách** chứ không phải chuỗi (`convertPayLineAllWays` nhận mảng), và bước nổ dây chuyền phải tên là **`respin`** cả trong
+  `scroll` lẫn trong `mode` — `loadModeItem` **bỏ** mọi dòng "respin" khỏi danh sách bên trái và gộp nó vào ván trước (hai mũi tên
+  respin mới mở ra), nên gọi nó là "free" thì vòng miễn phí 5 lượt liệt kê thành 8 dòng. Nay dùng lại chính hàm `Monsters()` của
+  bước sống; ghim ở `NgoKhongFramesTests` (mỗi bước có `result.metaDataDetail`, bước respin tên "respin", `paylines` là `JsonArray`)
+  và ở e2e bằng **đúng một panel của bảng bật lên** — bằng chứng `renderResult` chạy hết chứ không ném giữa chừng.
 
 ## 12. Còn lại
 
