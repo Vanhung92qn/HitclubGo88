@@ -142,11 +142,29 @@ public sealed class Cc30SlotGridTests
                         break;
                     }
 
-                    step = slot.Advance(step.State, next, 0, random)!;
+                    step = Stepped(slot, step.State, next, random);
                 }
             }
         }
 
         Assert.True(seen > 0, "A version of the family that draws no grid at all would leave its page blank.");
+    }
+
+    /// <summary>
+    /// The next step of a session, whatever argument its command takes: nothing for a free spin, the bird for a free option, a
+    /// coin for a mini game. A version says no to an argument it does not take (<see cref="ICc30Slot.Advance"/>), so the first one
+    /// it says yes to is the one to play.
+    /// </summary>
+    private static Cc30SlotStep Stepped(ICc30Slot slot, string state, PlayCommand command, IRandomSource random)
+    {
+        for (var argument = 0; argument < 16; argument++)
+        {
+            if (slot.Advance(state, command, argument, random) is { } step)
+            {
+                return step;
+            }
+        }
+
+        throw new InvalidOperationException($"No argument from 0 to 15 moves {slot.GameId} on from {command}.");
     }
 }
