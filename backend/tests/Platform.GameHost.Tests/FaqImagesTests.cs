@@ -21,10 +21,10 @@ namespace Platform.GameHost.Tests;
 public sealed partial class FaqImagesTests
 {
     /// <summary>Every manifest, by its file's name without <c>.json</c>: one more in the folder and not here fails.</summary>
-    private static readonly string[] Names = ["aviator", "batmon", "live", "lodest", "taixiu", "txmd5", "xocdia"];
+    private static readonly string[] Names = ["aviator", "batmon", "baucuabonus", "live", "lodest", "taixiu", "txmd5", "xocdia"];
 
     /// <summary>What each manifest holds at least, seen by the test: its lines, and its sources in this repository.</summary>
-    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["live"] = (60, 150), ["lodest"] = (15, 25), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
+    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["baucuabonus"] = (15, 20), ["live"] = (60, 150), ["lodest"] = (15, 25), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
 
     public static TheoryData<string> Manifests() => new(Names);
 
@@ -46,6 +46,7 @@ public sealed partial class FaqImagesTests
 
         // Seen: every game's images were there (a folder read wrongly would pass on nothing).
         Assert.Contains("aviator-rules-landscape", drawn);
+        Assert.Contains("baucuabonus-rules-landscape", drawn);
         Assert.Contains("live-roulette-landscape", drawn);
         Assert.Contains("taixiu-rules-landscape", drawn);
         Assert.Contains("txmd5-rules-landscape", drawn);

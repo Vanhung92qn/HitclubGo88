@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Bầu Cua Bonus 3012: trang luật cho nút "?" (chat 28, gói 3)
+
+- **Việc**: nút FAQ của 3012 trước mở ra "Không thể kết nối đến máy chủ" vì profile không có khoá `bauCuaBonus`. Nay profile gửi một trang ngang 1200×520 vẽ sẵn:
+  cách chơi, tiền nhận về (x2 · x3 · x4, gồm vốn), hai ô thưởng mỗi ván và cách ăn 1 + hệ số, bảng hệ số theo số viên, mức cược mỗi con.
+- **Mã**: `tools/faq-images/baucuabonus.json` (mẫu `xocdia.json`), ảnh + khoá `baucuabonus.lock.json` trong `Platform.Api/Dialects/SimmsJson/Faq/`,
+  một dòng trong `SimmsJsonRest.Faq.cs`. Hợp đồng: `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md` mục 10.
+- **Cạm bẫy**: khai ảnh trong `Faq.cs` mà chưa chạy `render.mjs` ⇒ **api không khởi động được** (`No FAQ image … is embedded`, `SimmsJsonFaq.ServedNameOf`) — đúng luật
+  "phanh hỏng thì đóng", nhưng e2e của làn chết ngay ở bước đầu cho tới khi vẽ ảnh. Lệnh vẽ ghi lại **mọi** khoá manifest: chỉ hai tệp của 3012 là mới, các ảnh
+  khác ra đúng từng byte.
+- **Kiểm**: `BauCuaBonusRulesImageTests` ghim từng số của manifest vào mã (`Gates.Count`, `Paytable.ReturnMultiple`, `BauCuaBonusGame.Table`, hạn mức cửa,
+  `RoundRules.Settle` cho hai ví dụ), `FaqImagesTests` ghim khoá vào tệp, `GenerationBFaqTests` ghim thứ tự khoá trong profile.
+
+## 2026-12-27 — Bầu Cua Bonus 3012: trang chỉnh cầu đặt luôn ô thưởng (chat 28, gói 2, V956)
+
+- **Việc**: tab "Bầu Cua Bonus" của trang Chỉnh cầu › Bầu Cua nay nói đủ về ô thưởng: ô của ván đang chạy kèm hệ số, "nhà cái nếu ra 3 con này" tính **có ô** (trước nhân cứng
+  ×4), 60 ván gần nhất kèm ô từng ván, bảng ô của bản với xác suất mỗi dòng. Ô "Đặt kết quả" chọn thêm hai ô (con · số viên · hệ số, hoặc "Rút theo bảng").
+- **Mã**: `V956_baucua_bonus_admin_cells.sql` (ba cột mảng trên `game.baucua_result_override` + `CHECK`, và hai hàm bảng admin V982 dựng lại để trả khoá `cells`),
+  `BauCuaRoundStore.Bonus.cs` (đóng ván: ô admin đặt thay phép rút), `BonusDraw.PayoutFor` (hệ số để trống ⇒ rút theo trọng số dòng `mc` ấy), `BauCuaResultAdmin.cs`,
+  `AdminGameEndpoints.cs` (lệnh chỉ nhận hệ số có trong bảng của bản — hạn mức cửa đã nhận cược theo `HighestReturn` của bảng ấy), `web/src/BauCua.tsx`, `baucua.css`.
+  Hợp đồng: `docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md` mục 8.3, 8.4.
+- **Cạm bẫy**: (1) lớp CSS mới `.bc-count` trùng tên với ô đếm giờ của sân khấu ⇒ chữ "Bầu ×2 · Cua ×1" dưới đĩa đổi màu, nền tối đọc không ra; ảnh chụp headless bắt được, đổi
+  tên thành `.bc-dice-count`. (2) Ô admin đặt vẫn đi qua `BonusCell`, nên ô sai luật bị chặn ngay ở hàm dựng chứ không ghi được vào ván.
+- **Kiểm**: hai bài mới trong `BauCuaBonusStoreTests` (PostgreSQL thật, cổng của làn): lệnh có ô ⇒ ván giữ đúng ô ấy và trả theo nó (ba người chơi: trúng ô, trúng thường, thua),
+  lệnh bỏ trống hệ số ⇒ rút theo bảng. **Đột biến** bỏ qua ô của lệnh ⇒ đỏ (mong Bầu/Tôm, nhận Cua/Nai), khôi phục + build `--no-incremental` ⇒ 7/7 xanh. Ảnh trang: headless
+  390×844 và 1440×900, sáng và tối.
+- **Client thật**: `e2e/genb-baucuabonus-flow.mjs` chạy xanh **cả hai cổng** (22/22): từ sảnh bấm `vgmn_97`, khách ảo đang cược, đặt sáu cửa, hai ô sáng, mở bát,
+  một ván thua, ván admin đặt (xúc xắc + ô) ra đúng và trả theo ô, chat, hai popup, rời bàn rồi vào lại giữa ván. Hai điều học được: (1) popup danh sách người
+  chơi là prefab dùng chung `TX/popupUserXDLiveV2` nhưng **lớp khác tên ở hai cổng** (Hitclub `PopupPlayerListXDLiveV2`, Go88 `PopupUserBauCuaMoreNew`);
+  (2) lời kể một ván (`23006`) tới trễ quá 1 giây thì bị bỏ và bàn được kể nguyên (`ToldLateAfter`) — máy tải nặng thì gặp, nên bài đọc kết quả ván từ **dòng ván**
+  chứ không từ khung.
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
