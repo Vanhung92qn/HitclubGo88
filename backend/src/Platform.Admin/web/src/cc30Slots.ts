@@ -23,6 +23,10 @@ export interface Cc30SlotName {
  * What a version's page draws its spins with (docs/cong/go88/THEM-SLOT-KTEK.md §6). The pictures are the client's own, copied byte
  * for byte into public/cc30/<gid>/ with a SOURCES.md beside them; a symbol is public/cc30/<gid>/symbol-<code>.png, where the code is
  * the version's own (Games.Slots.<Version>Symbols), which is what the server sends in a grid's cells.
+ *
+ * 🔴 No shape here: how many reels a grid has and how tall they are comes from the grid the server sent, never from this block. A
+ * version's free game can be a different shape from its paid spin (Ngũ Long 9987 spins 5×3 and gives free spins on [3, 4, 4, 4, 3]),
+ * and a reel shorter than the tallest carries code 0 where it has no cell — the page draws nothing there and centres the reel.
  */
 export interface Cc30SlotArt {
   /** Where the pictures live, under public/, without a trailing slash. */
@@ -31,9 +35,6 @@ export interface Cc30SlotArt {
   title?: string
   /** The version's one colour, "r, g, b": the page tints its own frames with it and never the system's surfaces. */
   accent: string
-  /** The grid: reels across, rows down a reel. */
-  reels: number
-  rows: number
   /** What each symbol code is, in Vietnamese: the cell's tooltip and its alt text. A code missing here draws as "Ký hiệu <code>". */
   symbols: Record<number, string>
   /** Codes that fill a whole reel: a reel showing one in every row is drawn once, tall, as the game draws it. */
@@ -61,8 +62,6 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       title: '/cc30/620/title.png',
       // The game's own red (BG_MainG, the frame of the reels); the page's figures stay on the system's surfaces.
       accent: '190, 49, 49',
-      reels: 5,
-      rows: 3,
       symbols: {
         1: 'Ciri', 2: 'Renfri', 3: 'Sabrina', 4: 'Jaskier', 5: 'Đá quý', 6: 'Túi vàng', 7: 'Bản đồ', 8: 'Sách',
         9: 'Huy hiệu sói', 10: 'Móng vuốt', 11: 'Đinh ba cạnh', 12: 'Scatter — bình thuốc (3 cái: 8 lượt miễn phí)',
