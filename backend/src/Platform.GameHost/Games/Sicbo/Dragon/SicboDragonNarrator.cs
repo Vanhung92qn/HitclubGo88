@@ -145,6 +145,10 @@ internal sealed partial class SicboDragonNarrator(
             PlayerCount = PlayerCount(),
             GateTotals = view.GateTotals,
             ResultHistory = view.Facts.ResultHistory,
+            // The newest result SHOWN, which before this round's reveal is the round before's (SicboNarration.Facts): the
+            // tail of rh, read by a client that joins mid-round.
+            LastShownResult = view.Facts.LastResult is { } shown
+                ? new SicboDragonResult(shown.Die1, shown.Die2, shown.Die3, shown.ResultType) : null,
             Result = result,
             WinningGates = result is null ? null : Gates.Winning(view.Round.Draw.Dice),
             Paytable = PaytableOf(view.Facts),

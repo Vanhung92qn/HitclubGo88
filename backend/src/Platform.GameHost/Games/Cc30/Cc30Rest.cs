@@ -20,8 +20,13 @@ internal interface ICc30History
     /// <summary>The <c>gameId</c> the game's popups send.</summary>
     string GameId { get; }
 
-    /// <summary><c>history/getLastResult</c>, the reply's body (<c>{data: …}</c>).</summary>
-    Task<object> LastResultsAsync(HttpRequest request, Session player, CancellationToken cancellationToken);
+    /// <summary>
+    /// <c>history/getLastResult</c>, the reply's body (<c>{data: …}</c>). 🔴 <paramref name="player"/> is null when the call
+    /// carried no token, which is how the bundles send this one: it is the table's own results, the same every client at the
+    /// table is told, and no game answers it with anything of the caller's (serviceRest.ts <c>get</c> sets no Authorization —
+    /// GameLayer3998.js:497-508 and StatisticPanel3998.js:304-319 both go through it).
+    /// </summary>
+    Task<object> LastResultsAsync(HttpRequest request, Session? player, CancellationToken cancellationToken);
 
     /// <summary><c>history/getUserHistory</c>, the reply's body (<c>{data: …}</c>).</summary>
     Task<object> UserHistoryAsync(HttpRequest request, Session player, CancellationToken cancellationToken);
@@ -182,9 +187,12 @@ internal static partial class Cc30Rest
     /// <summary>The most bytes of a posted body read: the client's are a few dozen.</summary>
     private const int JsonBodyLimit = 256;
 
-    /// <summary>The last results of the game the gameId names; none for an id no game of the host serves.</summary>
+    /// <summary>
+    /// The last results of the game the gameId names; none for an id no game of the host serves. Public: the bundles ask this
+    /// one with no token at all (<see cref="ICc30History.LastResultsAsync"/>), so a token is checked only when one is sent.
+    /// </summary>
     private static Task LastResultsAsync(HttpContext http, Cc30RestServices rest, Dictionary<string, ICc30History> byGame) =>
-        AuthenticatedAsync(http, rest, (session, cancellationToken) =>
+        PublicAsync(http, rest, (session, cancellationToken) =>
             byGame.TryGetValue(http.Request.Query["gameId"].ToString(), out var history)
                 ? history.LastResultsAsync(http.Request, session, cancellationToken)
                 : Task.FromResult<object>(new Reply<EmptyResults>(new EmptyResults([]))));
@@ -251,6 +259,24 @@ internal static partial class Cc30Rest
     // ---------------------------------------------------------------------------------------------------------------------
     // Answering — the games' calls answer the same way
     // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A call that needs no login: without an Authorization header the answer is built with no session; WITH one the header is
+    /// authenticated as everywhere else, and a token that names no live login is still a 401 (a client holding a stale token
+    /// is told so rather than served as a stranger).
+    /// </summary>
+    internal static Task PublicAsync(HttpContext http, Cc30RestServices rest, Func<Session?, CancellationToken, Task<object>> answer) =>
+        RespondAsync(http, rest, async cancellationToken =>
+        {
+            var token = http.Request.Headers.Authorization.ToString();
+            if (string.IsNullOrEmpty(token))
+            {
+                return await answer(null, cancellationToken);
+            }
+
+            var session = await rest.Database.BoundedAsync(ct => rest.Dialect.AuthenticateAsync(token, ct), cancellationToken);
+            return session is null ? null : await answer(session, cancellationToken);
+        });
 
     /// <summary>Authenticates the raw Authorization header (BGS:1654-1656), then answers what <paramref name="answer"/> builds.</summary>
     internal static Task AuthenticatedAsync(HttpContext http, Cc30RestServices rest, Func<Session, CancellationToken, Task<object>> answer) =>

@@ -187,6 +187,14 @@ public sealed record SicboDragonTable
 
     public IReadOnlyList<int>? ResultHistory { get; init; }
 
+    /// <summary>
+    /// The newest result the table has SHOWN — this round's once it is out, the round before until then. It is what goes
+    /// after the ";" of <c>rh</c>: a client that joins mid-round reads that half for the panel beside the board
+    /// (GameLayer3998.js:551-559 takes split(";")[1] and prints its total and its type), so leaving it empty before the
+    /// reveal painted "UNDEFINED / UNDEFINED" there for everyone who joined between two results.
+    /// </summary>
+    public SicboDragonResult? LastShownResult { get; init; }
+
     public SicboDragonResult? Result { get; init; }
 
     public IReadOnlyList<int>? WinningGates { get; init; }
@@ -328,8 +336,9 @@ public static class SicboDragonFrames
         $"{result.Die1},{result.Die2},{result.Die3}:{result.Total}:{result.ResultType}");
 
     /// <summary>
-    /// <c>rh</c>: the result types of the last rounds, oldest first, then ";" and the last round's whole <c>dr</c> — the board
-    /// reads the part before the ";" and the bottom panel the part after (GameLayer3998.js:551-559 takes split(";")[1]).
+    /// <c>rh</c>: the result types of the last rounds, oldest first, then ";" and the whole <c>dr</c> of the newest result
+    /// SHOWN (<see cref="SicboDragonTable.LastShownResult"/>) — the board reads the part before the ";" and the panel beside
+    /// it the part after (GameLayer3998.js:551-559 takes split(";")[1], the only place a joining client reads that result).
     /// </summary>
     public static string ResultHistory(IReadOnlyList<int> types, SicboDragonResult? last)
     {
@@ -414,9 +423,11 @@ public static class SicboDragonFrames
             json["tw"] = TopBettors(top);
         }
 
-        if (table.ResultHistory is { } history)
+        // Nothing shown yet (a table opening on an empty game): no rh at all. An rh whose tail is empty is worse than none —
+        // the client splits it anyway and prints "undefined / undefined" in the panel beside the board (GL:551-559).
+        if (table.ResultHistory is { Count: > 0 } history)
         {
-            json["rh"] = ResultHistory(history, table.Result);
+            json["rh"] = ResultHistory(history, table.Result ?? table.LastShownResult);
         }
 
         if (table.Result is { } result)

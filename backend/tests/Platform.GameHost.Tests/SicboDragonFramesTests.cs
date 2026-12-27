@@ -93,6 +93,39 @@ public sealed class SicboDragonFramesTests
     }
 
     /// <summary>
+    /// 🔴 Before this round's own result is out, the tail of <c>rh</c> is the round BEFORE's: a client that joins mid-round
+    /// reads that half alone for the panel beside the board (GL:551-559 splits on ";" and prints "total / type"), and an
+    /// empty tail printed "UNDEFINED / UNDEFINED" there. Once the result is shown, the tail is this round's.
+    /// </summary>
+    [Fact]
+    public void The_board_carries_the_last_result_SHOWN_before_this_round_has_one_of_its_own()
+    {
+        var before = new SicboDragonResult(5, 3, 6, 3);
+        var now = new SicboDragonResult(1, 1, 1, 11);
+
+        var betting = SicboDragonFrames.Table(ATable(builder =>
+        {
+            builder.ResultHistory = [3, 4, 11];
+            builder.LastShownResult = before;
+        }));
+        Assert.Equal("3,4,11;5,3,6:14:3", betting["rh"]!.GetValue<string>());
+        Assert.Null(betting["dr"]);
+
+        var shown = SicboDragonFrames.Table(ATable(builder =>
+        {
+            builder.ResultHistory = [11, 3, 4];
+            builder.LastShownResult = now;
+            builder.Result = now;
+        }));
+        Assert.Equal("11,3,4;1,1,1:3:11", shown["rh"]!.GetValue<string>());
+        Assert.Equal("1,1,1:3:11", shown["dr"]!.GetValue<string>());
+
+        // A table that has never shown one carries no rh at all: an rh with an empty tail would print "undefined / undefined".
+        var first = SicboDragonFrames.Table(ATable(builder => builder.ResultHistory = []));
+        Assert.Null(first["rh"]);
+    }
+
+    /// <summary>
     /// The paytable the server pushes, because the bundle's rules image prints an empty table: the ceilings in whole coins
     /// (HPC:141-153), the rates as "gate:1:pays" so the popup shows "1:pays" (HPC:155-170), and three single-face groups (BB:102-108).
     /// </summary>
@@ -290,6 +323,12 @@ public sealed class SicboDragonFramesTests
 
         public IReadOnlyDictionary<int, string>? TopBettors { get; set; }
 
+        public IReadOnlyList<int>? ResultHistory { get; set; }
+
+        public SicboDragonResult? LastShownResult { get; set; }
+
+        public SicboDragonResult? Result { get; set; }
+
         public SicboDragonTable Build() => new()
         {
             TableId = SicboDragonWire.TableId(1),
@@ -305,6 +344,9 @@ public sealed class SicboDragonFramesTests
             NewBets = NewBets,
             WinningGates = WinningGates,
             TopBettors = TopBettors,
+            ResultHistory = ResultHistory,
+            LastShownResult = LastShownResult,
+            Result = Result,
         };
     }
 }

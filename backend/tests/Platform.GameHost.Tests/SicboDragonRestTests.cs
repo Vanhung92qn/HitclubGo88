@@ -82,6 +82,44 @@ public sealed class SicboDragonRestTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// 🔴 The chart's call carries NO token: serviceRest's <c>get</c> sets no Authorization header, and both of this bundle's callers go
+    /// through it (GameLayer3998.js:497-508, StatisticPanel3998.js:304-319). Asking it for a login answered 401, the client's callbackErr
+    /// showed "không tải được thống kê" and the panel never opened — the whole statistics popup was shut for every player. The results are
+    /// the table's own, so the door serves them to anyone; a token that names no live login is still a 401.
+    /// </summary>
+    [Fact]
+    public async Task The_chart_is_answered_without_a_token_and_a_token_that_names_no_login_is_still_refused()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SicboWorld.CreateAsync(db, Ct, gameId: Dragon);
+        var identity = new TokenIdentity();
+        await using var app = await StartAsync(db, identity);
+        using var client = app.GetTestClient();
+        var token = identity.TokenOf(await world.Players.PlayerAsync(1_000_000, Ct));
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await SettledAsync(world, lease, new Dice(2, 2, 5));
+        var (_, at) = await RoundAsync(db, round.Id);
+        var path = $"{Cc30Rest.LastResultPath}?gameId={SicboDragonRest.HistoryGameId}&size=100&curPage=1";
+        var expected = Fill(
+            """
+            {"data":{"resultList":[{"gameNum":"@gn@","score":9,"resultType":4,"facesList":[2,2,5],"timeMilli":@at@}]}}
+            """,
+            ("gn", Number(round.Gn)), ("at", at));
+
+        // No header at all, as the bundle asks it — and the same answer as with one.
+        Assert.Equal((HttpStatusCode.OK, expected), await AskAsync(client, null, path));
+        Assert.Equal((HttpStatusCode.OK, expected), await AskAsync(client, token, path));
+
+        // A stale token is told so rather than served as a stranger.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await AskAsync(client, "no-such-token", path)).Status);
+
+        // The player's own rounds still need one: that call carries the token (RoomView3998.js:174-189, getWithHeader).
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await AskAsync(client, null, $"{Cc30Rest.UserHistoryPath}?gameId={SicboDragonRest.HistoryGameId}&size=1&curPage=1")).Status);
+    }
+
+    /// <summary>
     /// HP:290-342, 536-596: a player's own settled rounds, one a page — each gate by NAME, the dice by NAME, and the commitment as ONE
     /// string the popup splits itself at seven characters (<see cref="SicboDragonFrames.HistoryKey"/>).
     /// </summary>
@@ -286,6 +324,19 @@ public sealed class SicboDragonRestTests(PostgresFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json; charset=utf-8", response.Content.Headers.ContentType?.ToString());
         return await response.Content.ReadAsStringAsync(Ct);
+    }
+
+    /// <summary>One GET as it stands, with the Authorization header only when <paramref name="token"/> is one: its status and its body.</summary>
+    private static async Task<(HttpStatusCode Status, string Body)> AskAsync(HttpClient client, string? token, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        if (token is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", token);
+        }
+
+        using var response = await client.SendAsync(request, Ct);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(Ct));
     }
 
     /// <summary>

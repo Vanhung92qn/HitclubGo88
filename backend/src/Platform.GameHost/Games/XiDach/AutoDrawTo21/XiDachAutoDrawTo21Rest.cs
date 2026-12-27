@@ -59,7 +59,7 @@ internal sealed class XiDachAutoDrawTo21History(XiDachRoundStore store, Database
     public string GameId => XiDachAutoDrawTo21Wire.HistoryGameId;
 
     /// <summary><c>history/getLastResult</c>: asked by nothing in the bundle: answered with no result.</summary>
-    public Task<object> LastResultsAsync(HttpRequest request, Session player, CancellationToken cancellationToken) =>
+    public Task<object> LastResultsAsync(HttpRequest request, Session? player, CancellationToken cancellationToken) =>
         Task.FromResult<object>(new JsonObject { ["data"] = new JsonObject { ["resultList"] = new JsonArray() } });
 
     /// <summary>HIS:190-209: params gameId, size 1, curPage; one settled round a page. An open round has no result yet, a refunded one none to show.</summary>

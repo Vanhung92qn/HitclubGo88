@@ -282,7 +282,7 @@ internal sealed class SicboDragonHistory(SicboHistoryStore store, DatabaseWork d
     /// GL:497-516 (params gameId, size 100, tableId, curPage 1) and SP:324-361 read <c>data.resultList[]</c> of
     /// {gameNum, score, resultType, facesList}, newest first: the chart draws <c>score</c> as the total and the faces as numbers.
     /// </summary>
-    public async Task<object> LastResultsAsync(HttpRequest request, Session player, CancellationToken cancellationToken)
+    public async Task<object> LastResultsAsync(HttpRequest request, Session? player, CancellationToken cancellationToken)
     {
         var count = Cc30Rest.Parameter(request, "size", SicboDragonRest.PageLimit, 1, SicboDragonRest.PageLimit);
         var results = await database.BoundedAsync(ct => store.ReadLastResultsAsync(count, ct), cancellationToken);

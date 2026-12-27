@@ -191,7 +191,7 @@ internal sealed class BauCuaMiniHistory(BauCuaHistoryStore store, DatabaseWork d
     /// item, as the popup's own live row builds them (STA:115-120). <c>jpTn</c> is the round's lucky number, which the popup pads to
     /// six digits itself (RNGBaseUtil.formatJackpotNo); every round of this version has one (V910), so the label is never empty.
     /// </summary>
-    public async Task<object> LastResultsAsync(HttpRequest request, Session player, CancellationToken cancellationToken)
+    public async Task<object> LastResultsAsync(HttpRequest request, Session? player, CancellationToken cancellationToken)
     {
         var count = Cc30Rest.Parameter(request, "size", 10, 1, BauCuaMiniRest.PageLimit);
         var results = await database.BoundedAsync(ct => store.ReadLastResultsAsync(count, ct), cancellationToken);

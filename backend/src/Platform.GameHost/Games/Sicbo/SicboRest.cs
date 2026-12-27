@@ -266,7 +266,7 @@ internal sealed class SicboHistory(SicboHistoryStore store, DatabaseWork databas
     /// total (PA:298) and the faces as numbers (PA:304-305). The rest is the live answer's: key, keyR, keyS, md5,
     /// prevBonusResults, lastBonusCount, timeMilli.
     /// </summary>
-    public async Task<object> LastResultsAsync(HttpRequest request, Session player, CancellationToken cancellationToken)
+    public async Task<object> LastResultsAsync(HttpRequest request, Session? player, CancellationToken cancellationToken)
     {
         var count = Cc30Rest.Parameter(request, "size", SicboRest.PageLimit, 1, SicboRest.PageLimit);
         var results = await database.BoundedAsync(ct => store.ReadLastResultsAsync(count, ct), cancellationToken);
