@@ -1,5 +1,6 @@
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
+using Games.Slots.LinhChau;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
@@ -8,6 +9,7 @@ using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.TuLinh;
 using Games.Slots.Witcher;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
+using Platform.GameHost.Games.Slots.LinhChau;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
@@ -41,6 +43,12 @@ internal static class Cc30LobbyTiles
         // Hắc Thoại Ngộ Không keeps a pool at every bet level: the lobby's four rows read 9831_7_GRAND, _8_, _a_ and _b_, and
         // jackpotConfig.json names 9, a and b. Every level is told, the client reads the ones its own config names.
         new(NgoKhongGame.Gid, "kts_9831", _ => true, level => Cc30SlotFrame.PoolKey(NgoKhongFrames.Prefix, level, JackpotTier.Grand)),
+
+        // Linh Châu Ất Tỵ (T589/LobbyConstants.ts:62 LINHCHAUATTY) keeps a pool at every bet level, and the captured lobbies read
+        // four of them: 9848_7_GRAND to 9848_a_GRAND (go88.capturedLobby.json :185, :416, :677, :878; hitclub.capturedLobby.json
+        // :175, :412, :679, :896). jackpotConfig.json :65 names the last three, and the tile's own label is the LAST key of that
+        // entry (LobbyViewController.ts:1170-1193 takes a[a.length - 1]). Levels 1 to 6 are played for and never shown.
+        new(LinhChauGame.Gid, "kts_9848", level => level is >= 7 and <= 10, level => Cc30SlotFrame.PoolKey(LinhChauFrames.Prefix, level, JackpotTier.Grand)),
 
         // Ăn Khế Trả Vàng: the jackpot table has a line of it under 1K, 5K and 100K alone — levels 2, 3 and 5, AKTV_JP_4_GRAND, _20_ and
         // _400_ (configJackpotsNode/mucCuocJackpots, tabs 0, 1 and 3 of both captured lobbies). The tile itself has one label and shows

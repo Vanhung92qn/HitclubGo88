@@ -98,6 +98,29 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       },
     },
   },
+  623: {
+    name: 'Linh Châu Ất Tỵ (Hitclub/Go88)',
+    // The snake of the year, which is the Wild: the one symbol that reads at badge size (the fruit and the envelopes do not).
+    badge: '/cc30/623/symbol-9.png',
+    rtp: 95.04,
+    rtpSource: 'LinhChauRtpTests, 2.000.000 lượt tính tiền (28/12): tính đủ tổ hợp ra 95,036 %, đo ra 95,256 % — hũ tính cả; như nhau ở cả mười mức vì mầm hũ là 500 lượt cược ở mức nào cũng vậy',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (ba Cây Phát Tài)',
+      '2': 'Vòng quay miễn phí (8 lượt)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/623',
+      // The Tết red of its jackpot bar (_autoatlas/trang_1d9e897fd/9848_Frame_Jackpot.png); the page's figures stay on the
+      // system's surfaces.
+      accent: '192, 36, 7',
+      symbols: {
+        1: 'Thỏi vàng', 2: 'Như ý', 3: 'Rắn ngọc', 4: 'Pháo xuân', 5: 'Bao lì xì', 6: 'Nút thắt hồng', 7: 'Dưa hấu',
+        8: 'Quả quýt', 9: 'Wild — rắn Ất Tỵ (thay mọi ký hiệu trừ Cây Phát Tài)',
+        10: 'Cây Phát Tài — chỉ cuộn 2-3-4 của lượt miễn phí, ba cây là nổ hũ',
+      },
+    },
+  },
   624: {
     name: 'Ăn Khế Trả Vàng (Hitclub/Go88)',
     // Chim phượng Wild: ảnh duy nhất đọc được ở cỡ huy hiệu (bốn người trong khung nhìn na ná nhau).

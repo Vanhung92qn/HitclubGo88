@@ -1350,6 +1350,7 @@ internal static class HistoryWords
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
         621 => "Hắc Thoại Ngộ Không", // the lobby's gameName of kts_9831, its line break taken out (go88 :192, hitclub :182)
+        623 => "Linh Châu Ất Tỵ",        // the lobby's gameName of kts_9848 (go88 :183, hitclub :173), icon linhchauatty
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
@@ -1398,6 +1399,7 @@ internal static class HistoryWords
     {
         620 => "WT",
         621 => "NK",
+        623 => "AT",      // Ất Tỵ: "LC" of Linh Châu is already Xóc Đĩa Live's (LiveCodeOf 322), and no two codes repeat
         624 => "AK",
         625 => "ST",
         627 => "NL",
@@ -1422,6 +1424,7 @@ internal static class HistoryWords
     {
         620 => WitcherResult(freeSpins, tiers),
         621 => NgoKhongResult(freeSpins, tiers),
+        623 => LinhChauResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
@@ -1584,6 +1587,25 @@ internal static class HistoryWords
         if (tiers.Length > 0)
         {
             said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Linh Châu Ất Tỵ's free round, which its pearl lights ("Vòng Quay Miễn Phí", 9848_Info_2.png), and its one jackpot, won by three
+    // money trees in a free spin (9848_Info_4.png). The pearl's level, its multipliers and the upgraded scroll are the steps' own: the
+    // line does not tell them.
+    private static string? LinhChauResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng Quay Miễn Phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Cây Phát Tài - nổ hũ GRAND");
         }
 
         return said.Count == 0 ? null : string.Join(", ", said);

@@ -196,6 +196,7 @@ public static class Cc30Slots
     [
         new Games.Slots.Witcher.WitcherGame(),
         new Games.Slots.NgoKhong.NgoKhongGame(),
+        new Games.Slots.LinhChau.LinhChauGame(),
         new Games.Slots.AnKheTraVang.AnKheTraVangGame(),
         new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
         new Games.Slots.NguLong.NguLongGame(),

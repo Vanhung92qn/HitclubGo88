@@ -77,6 +77,7 @@ internal static partial class SimmsJsonRest
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
             [620] = new("kts_9985", "TW:The Witcher"),                    // T589/LobbyConstants.ts:49; gameNameConvert :135; not in allowShowGameYourBet
             [621] = new("kts_9831"),                                      // T589/LobbyConstants.ts:61 (WUKONG); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [623] = new("kts_9848"),                                      // T589/LobbyConstants.ts:62 (LINHCHAUATTY), both portals; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [624] = new("kts_9998", "AKTV:An Khe Tra Vang"),              // T589/LobbyConstants.ts:21; gameNameConvert :129; not in allowShowGameYourBet
             [625] = new("kts_9999", "STTT:Son Tinh Thuy Tinh"),           // T589/LobbyConstants.ts:32; gameNameConvert :128 (Go88 :127); not in allowShowGameYourBet
             [627] = new("kts_9987"),                                      // T589/LobbyConstants.ts:51 (FIVEDRAGON), GAMEID T642:157; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
