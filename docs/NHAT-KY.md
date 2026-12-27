@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Cò Quay Nga 611: bàn ảo và chat ảo (chat 24, gói 2)
+
+- **Việc**: bước 6 của phiếu 24 — khách ảo của 611 (hợp đồng `docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md` mục 8.5). Chỉ **hiển thị**: không
+  một dòng cược, không một bút toán, không ví. Game **không có ghế** (mục 6.11) nên khách chỉ hiện ở bốn chỗ: tổng các cửa (`bs[].v`,
+  `bs[].bc` của 8000/8002/8007), số người ở bàn (`tTU`), danh sách `8016`, và chat.
+- **Tệp chính**: `Games/RussianRoulette/RussianRouletteGuests.cs` (công tắc `RussianRoulette:Bots:Enabled`, đám đông trên `CrowdNames`,
+  danh sách đọc lại mỗi 5 phút) · `…/RussianRouletteVirtualTable.cs` (kế hoạch một ván, ví tiền giả, cái bàn) ·
+  `…/RussianRouletteVirtualTableFigures.cs` (bọc quanh số thật) · `…/RussianRouletteChatComposer.cs` + `…/RussianRouletteGuestChatter.cs` ·
+  `Platform.Infrastructure/Games/RussianRoulette/RussianRouletteCrowdStore.cs` · `V931_russianroulette_bot_settings.sql` +
+  mốc EF `20261228131000` · `CrowdDay.SeedPeak` thêm 611 · `deploy/compose.portal.yml` thêm `RussianRoulette__Bots__Enabled: "true"`.
+  Khuôn: Bát Môn 601 và Hắc Hồng 610, chép theo CLAUDE.md §2.
+- **Nghiệp vụ đổi**: `IRussianRouletteRoundStore.CloseAsync` nhận thêm `JackpotClose? shown` — tiền khách ảo **góp hũ như tiền thật** và
+  tên khách được chia suất hũ ở cửa nổ, nhưng **không trả đồng nào** (`JackpotStake.Wallet = false`). 🔴 `shown` **null** khi host chưa
+  đọc xong đám đông: ván đó **bỏ qua** bước hũ hẳn — chia lúc ấy sẽ dồn cả hũ vào ví người thật.
+- 🔴 **Cạm bẫy riêng của game này — chat suýt lộ kết quả**: hàng ván mang kết quả từ lúc **quyết toán**, nhưng người chơi chỉ thấy khi
+  khẩu súng nổ, nằm **sâu trong** màn hoạt cảnh mà `8006` mở ra. Dàn bài của client (mục 4): quay ổ 4,5 s → tung xu 6,5 s → các phát súng
+  `TIME_BULLET_WIN_LIST` [4, 8, 12, 16, 20,5, 26], cộng 1,5 s toast ⇒ mốc nói được là **12,5 s + viên** kể từ `8006`, thêm 7 s nếu nổ hũ.
+  Trước mốc đó chat chỉ nói cửa mình mong (`Fire`). Cửa sổ nói kết quả còn 10–11,5 s, bài kiểm ghim đúng khoảng đó cho cả 12 trường hợp.
+- **Cạm bẫy thứ hai — `tTU` và "có ai nghe không" là hai số khác nhau**: `narrator.Watching` giữ nghĩa *zone người thật ở host này* (chat
+  đọc nó cho `talk_unwatched`), còn `tTU` gọi `figures.Watching(count)` ngay tại chỗ gửi khung. Gộp hai thứ làm một thì chat tự coi là
+  "có người nghe" nhờ chính khách ảo của nó — đúng lỗi Hắc Hồng đã tránh.
+- **Cạm bẫy thứ ba — khoá cửa trong kế hoạch**: Hắc Hồng đánh số cửa 0..8 nên chỉ số mảng **là** mã cửa. Của 611 mã cửa là 10, 11, 1..6
+  (`Entries.All`) và hũ khoá theo **mã cửa** (`game.russianroulette_bet.entry`), nên kế hoạch lưu mã cửa, mảng tra qua `Entries.IndexOf`.
+  Lưu chỉ số sẽ trả suất hũ sai cửa mà vẫn xanh ở mọi bài đếm tiền.
+- **Kiểm**: `RussianRouletteVirtualTableTests` 12/12 (cùng một ván ra cùng một bàn trên mọi host; chip đúng của bàn; mọi cược xuống trước
+  90 % pha cược; tiền khách vào hũ đúng từng tên; tắt công tắc ⇒ trống; chưa đọc đám đông ⇒ `null`; vàng của khách theo cược và theo tiền
+  trả; 12 mốc nói kết quả; đường cầu; hơn 6.000 câu chat, phần lớn đọc một lần). `RussianRouletteBotSettingsMigrationTests` trên
+  PostgreSQL thật (V931 chạy trên DB có sẵn mọi version trước, mọi dòng khác **giống hệt**, host nhận được, chạy lại không tạo thêm; hạ
+  kho tên xuống 15.000 thì nó **dừng** và không tạo gì). `DeployConsistencyTests` 40/40, bộ 611 của host 48/48, gateway 6/6, sổ cái 74/74.
+- **Phần kho tên**: 120 khách × 20 ÷ 10 phút = 240 tên trên 24.750 = **0,0097** — tổng vẫn dưới trần 0,5 (CrowdUses.MostPlaced).
+
 ## 2026-12-27 — Cò Quay Nga 611 chơi được trên MÀN HÌNH THẬT ở cả hai cổng, và ô `created_time` còn thiếu (chat 24)
 
 - **Việc**: pha `russianroulette-flow` của `e2e/genb-local.mjs` (`e2e/genb-russianroulette-flow.mjs`, mới) chơi 611 qua chính cảnh của client

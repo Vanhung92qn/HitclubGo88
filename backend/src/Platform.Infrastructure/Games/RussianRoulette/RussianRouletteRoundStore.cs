@@ -238,10 +238,13 @@ public sealed partial class RussianRouletteRoundStore(
     /// <list type="number">
     /// <item>while public sign-up is closed (the lab, docs/TINH-NANG-CHO-PHEP.md), the game's pending set result (taken FOR UPDATE SKIP
     /// LOCKED, marked applied);</item>
-    /// <item>with the jackpot on (<see cref="JackpotSwitch"/>), the round goes into the pool and its ask is decided
+    /// <item>with the jackpot on (<see cref="JackpotSwitch"/>), the round goes into the pool — its bets and what the virtual table showed
+    /// (<paramref name="shown"/>) — and its ask is decided
     /// (<see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>,
-    /// version 2: shared to every wallet on the asked gate; cancelled by a set result or by nobody there); popped, the live chamber is its
-    /// gate — the starter stays as drawn, so the colour follows the hand that fires first — and the three reels the round's own picture;</item>
+    /// version 2: shared to every wallet and every shown name on the asked gate — the names never paid; cancelled by a set result or by
+    /// nobody there); popped, the live chamber is its gate — the starter stays as drawn, so the colour follows the hand that fires first — and
+    /// the three reels the round's own picture. <paramref name="shown"/> null — the host cannot say who else stands on the gate —: the step is
+    /// passed by, nothing goes into the pool and the next close cancels the ask;</item>
     /// <item>otherwise, while sign-up is closed and the round has bets, auto-lose (game.result_control): of the twelve outcomes one the house
     /// keeps most on;</item>
     /// <item>otherwise the outcome drawn at the open.</item>
@@ -251,7 +254,8 @@ public sealed partial class RussianRouletteRoundStore(
     /// it throws and nothing closes. Not closed when the round is not open, not yet due on the database's clock, or the lease is not held —
     /// or was taken only AFTER the close time: no driver was there, and the round is refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
-    public async Task<RussianRouletteClose> CloseAsync(RussianRouletteLease lease, long roundId, CancellationToken cancellationToken)
+    public async Task<RussianRouletteClose> CloseAsync(
+        RussianRouletteLease lease, long roundId, JackpotClose? shown, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         var levers = configuration is not null && IdentityOptions.RegistrationClosed(configuration);
@@ -296,9 +300,9 @@ public sealed partial class RussianRouletteRoundStore(
             source = outcome is null ? null : ResultSource.AdminSet;
         }
 
-        // 2. The jackpot: the pool grows by the round, and the ask is decided — over every wallet on its gate.
+        // 2. The jackpot: the pool grows by the round, and the ask is decided — over every wallet and shown name on its gate.
         JackpotPop? decided = null;
-        if (jackpotOn)
+        if (jackpotOn && shown is not null)
         {
             var wallets = await ReadWalletsByGateAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
             decided = await JackpotStore.CloseRoundWithinAsync(
@@ -310,7 +314,7 @@ public sealed partial class RussianRouletteRoundStore(
                     wallets.Values.SelectMany(stakes => stakes).Sum(stake => stake.Amount),
                     wallets,
                     forced: source is ResultSource.AdminSet,
-                    JackpotClose.Nothing,
+                    shown,
                     gate => JackpotReels.Pop(Outcome.Of(drawn.Starter, gate)).Values,
                     cancellationToken)
                 .ConfigureAwait(false);
