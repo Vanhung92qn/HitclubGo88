@@ -47,7 +47,7 @@ internal sealed class SicboGame(SicboServices services, ILoggerFactory loggers) 
 /// (<see cref="Cc30Session"/>), which answers what is no game's (the wallet, the token) and checked the request's token.
 /// BGS = cc-common/_restored_scripts/r023/BTGameState.ts, BGT = …/BTGameStateTable.ts.
 /// </summary>
-internal sealed partial class SicboSession : ICc30Seat
+internal sealed partial class SicboSession : ICc30Seat, ISicboMember
 {
     /// <summary>The <c>v</c> of every server message (live "v4"); the client reads it and drops it (GN:928).</summary>
     public const string MessageVersion = Cc30Session.MessageVersion;
@@ -135,7 +135,7 @@ internal sealed partial class SicboSession : ICc30Seat
     public void SendVersioned(string eventName, Func<long, JsonNode> build) => _socket.SendVersioned(eventName, SicboWire.ServiceId, build);
 
     /// <summary>A message of the table's channel, encoded once for all: queued only once the client opened that channel.</summary>
-    public void SendTable(Cc30WireMessage[] group) => _socket.SendChannel(SicboRoom.TableNamespace, group);
+    public void SendTable(Cc30WireMessage[] group) => _socket.SendChannel(_services.Room.TableNamespace, group);
 
     public void Close(Closing closing) => _socket.Close(closing);
 
@@ -211,7 +211,7 @@ internal sealed partial class SicboSession : ICc30Seat
             var row = SicboFrames.Player(player);
             AddResult(row, view);
             var table = SicboFrames.Table(_services.Narrator.TableState(view, Math.Max(1, view.TableVersion - 1)), view.Facts);
-            return joining ? SicboFrames.JoinResult(UserId, player, row, table, id) : SicboFrames.MultiState(UserId, SicboRoom.TableId, row, table, id);
+            return joining ? SicboFrames.JoinResult(UserId, player, row, table, id) : SicboFrames.MultiState(UserId, _services.Room.TableId, row, table, id);
         });
         _socket.BalanceChanged(balance);
     }
@@ -382,7 +382,7 @@ internal sealed partial class SicboSession : ICc30Seat
     {
         SendPrivate(SicboWire.ChatHistory, new JsonObject
         {
-            ["groupId"] = SicboRoom.TableId,
+            ["groupId"] = _services.Room.TableId,
             ["listMessageChat"] = _services.Room.ChatHistory(),
             ["serviceId"] = SicboWire.ServiceId,
         });
@@ -449,7 +449,7 @@ internal sealed partial class SicboSession : ICc30Seat
         return new SicboPlayerState(
             version,
             view.Round.Gn,
-            SicboRoom.TableId,
+            _services.Room.TableId,
             new SicboSeat(PlayerId, DisplayName, SicboRoom.AvatarOf(PlayerId), gold),
             stakes,
             index,
@@ -476,7 +476,7 @@ internal sealed partial class SicboSession : ICc30Seat
 
         if (view.Phase == SicboPhase.Finish && view.Wins is not null)
         {
-            foreach (var (key, value) in SicboNarrator.Finish(view, 0, PlayerId))
+            foreach (var (key, value) in SicboNarrator.Finish(view, 0, _services.Room.TableId, PlayerId))
             {
                 row[key] = value?.DeepClone();
             }

@@ -212,7 +212,7 @@ internal sealed partial class SicboNarrator(
                 if (!SameTotals(totals, previous.GateTotals) || !newBets.IsEmpty)
                 {
                     view = view with { GateTotals = totals };
-                    Broadcast(SicboWire.TableBetting, SicboFrames.TableBetting(SicboRoom.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
+                    Broadcast(SicboWire.TableBetting, SicboFrames.TableBetting(room.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
                 }
 
                 chatter.Betting(round.Id, newBets);
@@ -290,7 +290,7 @@ internal sealed partial class SicboNarrator(
         {
             foreach (var session in room.Sessions())
             {
-                session.SendVersioned(SicboWire.Finish, version => Finish(next, version, session.PlayerId));
+                session.SendVersioned(SicboWire.Finish, version => Finish(next, version, room.TableId, session.PlayerId));
             }
 
             // Before the read below, which may fail: the view already holds this phase, so no later step tells it again.
@@ -343,7 +343,7 @@ internal sealed partial class SicboNarrator(
         Volatile.Write(ref _closed, 1);
         foreach (var session in room.Sessions())
         {
-            session.SendPrivate(SicboWire.Error, SicboFrames.Error(SicboWire.ServerMaintain, null));
+            session.SendPrivate(SicboWire.Error, SicboFrames.Error(SicboWire.ServerMaintain, null), room.ServiceId);
         }
     }
 
@@ -352,7 +352,7 @@ internal sealed partial class SicboNarrator(
     {
         ArgumentNullException.ThrowIfNull(view);
         return new SicboTableState(
-            SicboRoom.TableId,
+            room.TableId,
             version,
             view.Round.Gn,
             PlayerCount(),
@@ -389,13 +389,13 @@ internal sealed partial class SicboNarrator(
     }
 
     /// <summary><c>pfe</c> of a settled view, for one player.</summary>
-    public static JsonObject Finish(SicboView view, long version, long playerId)
+    public static JsonObject Finish(SicboView view, long version, string tableId, long playerId)
     {
         ArgumentNullException.ThrowIfNull(view);
         return SicboFrames.Finish(
             version,
             view.Round.Gn,
-            SicboRoom.TableId,
+            tableId,
             (int)SicboPhase.Finish,
             view.StartsMilliseconds,
             view.EndMilliseconds,
@@ -492,7 +492,7 @@ internal sealed partial class SicboNarrator(
             SicboSession.NewId(),
             data,
             SicboSession.MessageVersion));
-        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(SicboRoom.TableNamespace, json)];
+        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(room.TableNamespace, json)];
         foreach (var session in room.Sessions())
         {
             session.SendTable(group);

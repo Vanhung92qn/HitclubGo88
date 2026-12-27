@@ -12,6 +12,7 @@ using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Protocol.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Cc30;
 
@@ -285,7 +286,7 @@ public sealed class Cc30BotKnobsTests
                 case "Sicbo":
                 {
                     var options = SicboBotOptions.FromConfiguration(chat ? On(SicboBotOptions.EnabledKey, SicboBotOptions.ChatEnabledKey) : On(SicboBotOptions.EnabledKey));
-                    var room = new SicboRoom(cc30, SicboVariants.TaiPhuGameId, tails, knobs);
+                    var room = new SicboRoom(cc30, SicboVariants.TaiPhuGameId, SicboWire.ServiceId, SicboWire.TableId, tails, knobs);
                     var chatter = new SicboBotChatter(room, options, clock, NullLogger.Instance, new Random(7), knobs);
                     var crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, options, Calendar, CrowdUses.None, knobs);
                     return new Table

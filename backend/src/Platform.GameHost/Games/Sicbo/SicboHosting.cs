@@ -9,6 +9,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Infrastructure.Ledger;
+using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -36,6 +37,8 @@ internal static class SicboHosting
             .AddSingleton(provider => new SicboRoom(
                 provider.GetRequiredService<Cc30Clock>(),
                 SicboVariants.TaiPhuGameId,
+                SicboWire.ServiceId,
+                SicboWire.TableId,
                 provider.GetService<BotChatTails>(),
                 provider.GetService<IBotKnobs>()))
             // Their SicboBotOptions come from AddSicboBots.

@@ -25,7 +25,7 @@ public sealed record RoundDraw
 
         Dice = dice;
         Bonus = bonus;
-        KeyR = Commitment.IsKeyR(keyR) ? keyR : throw new ArgumentException("A keyR is the key alphabet: the dice \"d1-d2-d3\" (5 characters), or a V554-era round's 12.", nameof(keyR));
+        KeyR = Commitment.IsKeyR(keyR) ? keyR : throw new ArgumentException("A keyR is the key alphabet: the dice \"d1-d2-d3\" (5 characters), bracketed \"[d1-d2-d3]\" (7), or a V554-era round's 12.", nameof(keyR));
         Key = Commitment.IsKey(key) ? key : throw new ArgumentException("A key is the key alphabet, 37 characters (or a V554-era round's 52).", nameof(key));
     }
 
@@ -53,14 +53,19 @@ public sealed record RoundDraw
     /// <see cref="Commitment.KeyLength"/> characters of the key. The keyR is the dice (<see cref="Commitment.KeyROf"/>), not
     /// a draw, so the MD5 binds to them.
     /// </summary>
-    public static RoundDraw Draw(IRandomSource random, BonusOdds odds)
+    /// <param name="bracketedKeyR">
+    /// The version writes its keyR in brackets, <c>"[d1-d2-d3]"</c> (<see cref="SicboVariant.BracketedKeyR"/>): what the
+    /// client of that version shows and copies. The commitment is the same either way — the dice ARE the visible half —, only
+    /// its spelling differs, and it is fixed here at the open and never rewritten.
+    /// </param>
+    public static RoundDraw Draw(IRandomSource random, BonusOdds odds, bool bracketedKeyR = false)
     {
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(odds);
         var dice = Dice.Roll(random);
         var bonus = BonusDraw.Draw(dice, odds, random);
         var key = Commitment.DrawString(random, Commitment.KeyLength);
-        return new RoundDraw(dice, bonus, Commitment.KeyROf(dice), key);
+        return new RoundDraw(dice, bonus, Commitment.KeyROf(dice, bracketedKeyR), key);
     }
 }
 
@@ -84,6 +89,15 @@ public static class Commitment
     /// <summary>The length of a keyR: the dice as <c>"d1-d2-d3"</c> (6-6-6 is 5 characters).</summary>
     public const int KeyRLength = 5;
 
+    /// <summary>
+    /// The length of a BRACKETED keyR, <c>"[d1-d2-d3]"</c> — 7 characters, the dice being single digits. Sicbo Dragon's
+    /// client shows the visible half in brackets and its history popup splits one field at exactly 7
+    /// (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §7.2-7.3, BTMD5.js:133-197, HistoryPopup3998.js:551-559), so that version
+    /// commits to the dice written that way (<see cref="SicboVariant.BracketedKeyR"/>). Nothing else changes: the hash is
+    /// still of <c>keyR + "|" + key</c>, and the dice are still in it.
+    /// </summary>
+    public const int BracketedKeyRLength = 7;
+
     /// <summary>The key length of a round opened 2026-12-08..10 under V554's non-binding commitment, still read back from the DB.</summary>
     public const int V554KeyLength = 52;
 
@@ -93,14 +107,18 @@ public static class Commitment
     /// <summary>The client's keyS.</summary>
     public const string Separator = "|";
 
-    /// <summary>The client's keyR: the dice as the result shows them.</summary>
-    public static string KeyROf(Dice dice) => $"{dice.First}-{dice.Second}-{dice.Third}";
+    /// <summary>
+    /// The client's keyR: the dice as the result shows them — <c>"[d1-d2-d3]"</c> when the version brackets them
+    /// (<see cref="BracketedKeyRLength"/>), <c>"d1-d2-d3"</c> otherwise.
+    /// </summary>
+    public static string KeyROf(Dice dice, bool bracketed = false) =>
+        bracketed ? $"[{dice.First}-{dice.Second}-{dice.Third}]" : $"{dice.First}-{dice.Second}-{dice.Third}";
 
     public static bool IsKey(string? key) =>
         key is { Length: KeyLength or V554KeyLength } && key.All(c => KeyAlphabet.Contains(c, StringComparison.Ordinal));
 
     public static bool IsKeyR(string? keyR) =>
-        keyR is { Length: KeyRLength or V554KeyRLength } && keyR.All(c => KeyAlphabet.Contains(c, StringComparison.Ordinal));
+        keyR is { Length: KeyRLength or BracketedKeyRLength or V554KeyRLength } && keyR.All(c => KeyAlphabet.Contains(c, StringComparison.Ordinal));
 
     /// <summary>A cryptographic draw of <paramref name="length"/> characters from <see cref="KeyAlphabet"/> (CLAUDE.md rule 15).</summary>
     public static string DrawString(IRandomSource random, int length)

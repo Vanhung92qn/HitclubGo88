@@ -4,9 +4,13 @@ using System.Text.Json.Nodes;
 namespace Platform.Protocol.Cc30;
 
 /// <summary>
-/// The LONG-key dialect of the cc30 socket that the generation-B Ktek table bundles speak — Xì Dách <c>ktek_rng_7994</c>
-/// (gid 2422), Sicbo Dragon <c>ktek_rng_3998</c> (2407), and the Baccarat and Rồng Hổ bundles to come — as against the short
-/// names of the Sunwin bundles (<see cref="Cc30Wire"/>, <c>nlr</c>, <c>tsu</c>, <c>ep</c>…). One socket, one envelope
+/// The LONG-key dialect of the cc30 socket, which two generation-B Ktek bundles speak and only two, as measured: Xì Dách
+/// <c>ktek_rng_7994</c> (gid 2422) and Sicbo Dragon <c>ktek_rng_3998</c> (2407). 🔴 The other Ktek table bundles speak the SHORT
+/// names of <see cref="Cc30Wire"/> (<c>nlr</c>, <c>tsu</c>, <c>ep</c>…), each through its own key map: Baccarat 3997
+/// (scripts/T346/gameState3997.js:63 → T129/GameStateBacarat.js:78 → T181/BTGameState), Sicbo Super 3932
+/// (scripts/T418/BTGameState3932.js:45 → T419/BTKeyMapping3932.js) and Rồng Hổ 3919 (scripts/T366/gameState3919.js:82-84 →
+/// T374/BTKeyMapping3919.js:11-44). Those games reuse the crowded-table BOOKKEEPING of this layer, never its names.
+/// One socket, one envelope
 /// (<see cref="Cc30Envelope"/>): only the event names and the shape of what rides in <c>da.da</c> differ.
 /// <para>
 /// Client sources are cited from <c>Client/hitclub/assets/</c>: KNS = scripts/T205/ktNetworkGameState.js (the framework, 7994's),

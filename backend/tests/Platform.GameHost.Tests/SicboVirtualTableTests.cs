@@ -59,7 +59,7 @@ public sealed class SicboVirtualTableTests
             var shown = table.Shown.Take(round, round.Times.Betting + at);
             var seated = table.Room.Seats();
             var newBets = SicboNarration.NewBets([.. at == SicboNarrator.BettingFrame ? playersBets : [], .. shown.Guests], [.. seated.Select(seat => seat.PlayerId)], shown.Crowd);
-            var tbr = SicboFrames.TableBetting(SicboRoom.TableId, 1, round.Gn, table.Shown.Totals(players), newBets, seated);
+            var tbr = SicboFrames.TableBetting(SicboWire.TableId, 1, round.Gn, table.Shown.Totals(players), newBets, seated);
 
             foreach (var entry in tbr["lbd"]!.AsArray().Select(item => item!.AsObject().Single()))
             {
@@ -114,7 +114,7 @@ public sealed class SicboVirtualTableTests
         var shown = table.Shown.Bets(round.Id);
 
         var wins = SicboNarration.Wins(round, playersBets, seats, shown);
-        var pfe = SicboFrames.Finish(7, round.Gn, SicboRoom.TableId, 4, 1_000, 2_000, wins, PlayerId);
+        var pfe = SicboFrames.Finish(7, round.Gn, SicboWire.TableId, 4, 1_000, 2_000, wins, PlayerId);
 
         // Every winning gate's net over the table: all its money — the player's and the virtual table's — × (rate × bonus − 1).
         var money = Add(Gates.Of(3).Id, 10_000, Add(10, 2_000, Add(4, 5_000, Add(new Dictionary<int, long>(), shown))));

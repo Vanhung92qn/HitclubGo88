@@ -82,6 +82,7 @@ internal static partial class SimmsJsonRest
             [627] = new("kts_9987"),                                      // T589/LobbyConstants.ts:51 (FIVEDRAGON), GAMEID T642:157; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [631] = new("kts_9710"),                                      // T589/LobbyConstants.ts:63; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
+            [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131
             [3001] = new("vgcg_11"),                                      // :137

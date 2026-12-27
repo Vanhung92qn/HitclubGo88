@@ -20,6 +20,7 @@ using Games.TamHoa;
 using Games.LongTu;
 using Games.Plinko;
 using Games.DaoVang;
+using Games.Sicbo;
 
 namespace Platform.Infrastructure.Hosting;
 
@@ -70,8 +71,9 @@ public static class WireDialects
     /// docs/cong/go88/HOP-DONG-TAM-HOA.md), Đào Vàng (607, docs/cong/go88/HOP-DONG-DAO-VANG.md), Plinko (608,
     /// docs/cong/go88/HOP-DONG-PLINKO.md), Number Game (609, docs/cong/go88/HOP-DONG-NUMBER-GAME.md), Hắc Hồng (610,
     /// docs/cong/go88/HOP-DONG-HAC-HONG.md), Cò Quay Nga (611, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md), Long Tu (612,
-    /// docs/cong/go88/HOP-DONG-LONG-TU.md), Bầu Cua Mini (4012, the Ktek bundle ktmn_5998, docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md),
-    /// and the cc30 slots (Games.Slots.Cc30), one Ktek bundle each: The Witcher (620,
+    /// docs/cong/go88/HOP-DONG-LONG-TU.md), Sicbo Dragon (2407, the Ktek bundle ktek_rng_3998,
+    /// docs/cong/go88/HOP-DONG-SICBO-DRAGON.md), Bầu Cua Mini (4012, the Ktek bundle ktmn_5998,
+    /// docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md), and the cc30 slots (Games.Slots.Cc30), one Ktek bundle each: The Witcher (620,
     /// docs/cong/go88/HOP-DONG-WITCHER.md), Hắc Thoại Ngộ Không (621, docs/cong/go88/HOP-DONG-NGO-KHONG.md), Ăn Khế Trả Vàng (624,
     /// docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md), Sơn Tinh Thuỷ Tinh (625, docs/cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md), Ngũ Long
     /// (627, docs/cong/go88/HOP-DONG-NGU-LONG.md) and Nhịp Điệu Sân Cỏ (631, docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md).
@@ -83,7 +85,7 @@ public static class WireDialects
         WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, TwentyOfEightyGame.GameId, XiDachVariants.AutoDrawTo21GameId,
             BauCuaBonusGame.GameId, BatMonGame.GameId, TamHoaGame.GameId, DaoVangGame.GameId, PlinkoGame.GameId, NumberGameGame.GameId,
             HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid, NgoKhongGame.Gid, AnKheTraVangGame.Gid,
-            SonTinhThuyTinhGame.Gid, NguLongGame.Gid, PitchRhythmGame.Gid, BauCuaMiniGame.GameId]),
+            SonTinhThuyTinhGame.Gid, NguLongGame.Gid, PitchRhythmGame.Gid, BauCuaMiniGame.GameId, SicboVariants.DragonGameId]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 
