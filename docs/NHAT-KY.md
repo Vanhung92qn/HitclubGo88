@@ -3,6 +3,11 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Client, gói Z: hộp chat Long Tu 612, chưa build (chat 04)
+
+- **LT1**, cả hai cổng: mỗi dòng chat tới ném `rawData is not defined` (tham số mất lúc dịch ngược), nên hộp không tự cuộn và lịch sử trong máy không được cất. Vá ở nguồn, thử bằng Preview, đối chứng bằng bản
+  build gói Y. Mục "Chờ gói Z" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md). Có bản build gói Z thì bỏ `rawData is not defined` khỏi `KNOWN` của `e2e/genb-longtu-flow.mjs`.
+
 ## 2026-12-27 — Lượt deploy 19: trang quản trị Mèo Tài Lộc, khách ảo và chat Cò Quay Nga, captcha một màu (lead)
 
 - `146e9c375`, Hitclub 10:10, Go88 10:14, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V822 (captcha một màu), V862 (605 vào trang Mini Slot), V931 (khách ảo 611).
