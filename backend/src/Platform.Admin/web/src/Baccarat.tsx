@@ -1,33 +1,80 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import * as R from './baccaratRoads'
 import './baccarat.css'
 
-// Chỉnh cầu — Baccarat Kim Tài (gid 420; docs/THIET-KE-BACCARAT.md §4.11). The live table as the game lays it out — the phases,
-// both hands (face down until the bets close: the board never gives a card before it, V152), the five boxes with their real
-// money — beside the set result: a CLASS of coup (who wins, a pair on each hand or not) laid at the next close, with what
-// each of the twelve classes would leave the house on the money on the table; then the roads exactly as the client draws
-// them (baccaratRoads.ts), the real bettors and the last rounds. The art is the owner's, cut from the client (/baccarat/).
-const GID = 420
+// Chỉnh cầu — Baccarat, ONE page a VERSION by the gid it is given (420 Kim Tài, 2420 Classic — the gen-B portals' ktrng_3997;
+// Games.Baccarat.BaccaratVariants, docs/THIET-KE-BACCARAT.md §4.11; Sicbo.tsx does the same). The live table as the game lays
+// it out — the phases, both hands (face down until the bets close: the board never gives a card before it, V152), the five
+// boxes with their real money — beside the set result: a CLASS of coup (who wins, a pair on each hand or not) laid at the next
+// close, with what each of the twelve classes would leave the house on the money on the table; then the roads exactly as the
+// client draws them (baccaratRoads.ts), the real bettors and the last rounds.
 const POLL_MS = 2000
 const TICK_MS = 500
 const HISTORY_SHOWN = 12
 const NOTE_MAX = 500
 
-const art = (name: string): string => `/baccarat/${name}.png`
+const TITLES: Record<number, string> = { 420: 'Baccarat Kim Tài', 2420: 'Baccarat' }
+// 🔴 The rates every number on this page is reckoned by — the odds under a box, the twelve classes' grid, what the house
+// would keep — are the VERSION's (Games.Baccarat.BaccaratVariants.PaytableOf). A gid with no table here gets no page rather
+// than another version's figures: a steer chosen by numbers that are not this game's is a steer the owner did not make
+// (CLAUDE.md rule 20 — no default on the money path). AdminPaytableTests holds the two tables to Games.Baccarat.Paytable.
+const PAYS: Record<number, R.Paytable> = { 420: R.PAYS_KIM_TAI, 2420: R.PAYS_CLASSIC }
+function paysOf(gameId: number): R.Paytable {
+  const pays = PAYS[gameId]
+  if (pays === undefined) {
+    throw new Error(`Baccarat ${gameId}: this page has no paytable for that version.`)
+  }
+
+  return pays
+}
+// The pictures: the FAMILY's folder below (Kim Tài's, cut from its client), with a version's own laid over it where that
+// version has its own (public/baccarat-classic/SOURCES.md: Classic's five felt words and its road marks, cut from
+// ktek_rng_3997). Everything else — the cards, the chips, the avatars, the badges — is the family's, and the page keeps the
+// panel's own colours: no version wraps it in its game's skin (the owner has said so). A version's gate colours come from
+// .bac.v<gid> in baccarat.css.
+const ART = '/baccarat/'
+const SKINS: Record<number, { folder: string; own: ReadonlySet<string> }> = {
+  2420: {
+    folder: '/baccarat-classic/',
+    own: new Set([
+      'tu_player.png', 'tu_banker.png', 'tu_tie.png', 'tu_ppair.png', 'tu_bpair.png',
+      'ball_player.png', 'ball_banker.png', 'ball_tie.png',
+      'circle_player.png', 'circle_banker.png', 'circle_pair.png', 'dot_player.png', 'dot_banker.png',
+      'ic_slash_player.png', 'ic_slash_banker.png', 'ic_slash_tie.png',
+      'ic_triangle_player.png', 'ic_triangle_banker.png', 'ic_triangle_tie.png',
+    ]),
+  },
+}
+type Art = (name: string) => string
+const FAMILY_ART: Art = (name) => `${ART}${name}.png`
+function artOf(gameId: number): Art {
+  const skin = SKINS[gameId]
+  return skin === undefined ? FAMILY_ART : (name) => (skin.own.has(`${name}.png`) ? skin.folder + `${name}.png` : `${ART}${name}.png`)
+}
+// Which version's pictures the tree below draws with: the page puts its own in (one page a version, remounted by key).
+const ArtContext = createContext<Art>(FAMILY_ART)
+function useArt(): Art {
+  return useContext(ArtContext)
+}
+
+/** A gate's "1 ăn N" as the client writes it (DynamicPayout3971.ts): the whole return of a winning stake, by this version's table. */
+function multipleOf(units: number): string {
+  return String(units / 10_000)
+}
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
 type Table = api.BaccaratTable
 type Round = NonNullable<Table['round']>
 
-/** The boxes as the felt lays them out, left to right, with the client's art and its "1 ăn N" (DynamicPayout3971.ts). */
-const BOXES: ReadonlyArray<{ gate: number; cls: string; art: string; name: string; odds: string }> = [
-  { gate: R.GATE_PLAYER_PAIR, cls: 'pair', art: 'tu_ppair', name: 'Con đôi', odds: '1 ăn 12' },
-  { gate: R.GATE_PLAYER, cls: 'player', art: 'tu_player', name: 'Con', odds: '1 ăn 2' },
-  { gate: R.GATE_TIE, cls: 'tie', art: 'tu_tie', name: 'Hoà', odds: '1 ăn 9' },
-  { gate: R.GATE_BANKER, cls: 'banker', art: 'tu_banker', name: 'Cái', odds: '1 ăn 1.95' },
-  { gate: R.GATE_BANKER_PAIR, cls: 'pair', art: 'tu_bpair', name: 'Cái đôi', odds: '1 ăn 12' },
+/** The boxes as the felt lays them out, left to right, with the client's art; the odds are the version's (multipleOf). */
+const BOXES: ReadonlyArray<{ gate: number; cls: string; art: string; name: string; pays: (p: R.Paytable) => number }> = [
+  { gate: R.GATE_PLAYER_PAIR, cls: 'pair', art: 'tu_ppair', name: 'Con đôi', pays: (p) => p.pair },
+  { gate: R.GATE_PLAYER, cls: 'player', art: 'tu_player', name: 'Con', pays: (p) => p.player },
+  { gate: R.GATE_TIE, cls: 'tie', art: 'tu_tie', name: 'Hoà', pays: (p) => p.tie },
+  { gate: R.GATE_BANKER, cls: 'banker', art: 'tu_banker', name: 'Cái', pays: (p) => p.banker },
+  { gate: R.GATE_BANKER_PAIR, cls: 'pair', art: 'tu_bpair', name: 'Cái đôi', pays: (p) => p.pair },
 ]
 
 const SIDES: Record<R.Side, { cls: 'player' | 'banker' | 'tie'; name: string; ball: string; win: string }> = {
@@ -98,7 +145,10 @@ function phaseOf(round: Round, now: number): { index: number; from: number; to: 
   return { index, from: times[index], to: times[index + 1], waiting: false, voided: false }
 }
 
-export default function Baccarat({ onExpired }: { onExpired: () => void }): ReactNode {
+export default function Baccarat({ gameId, onExpired }: { gameId: number; onExpired: () => void }): ReactNode {
+  const title = TITLES[gameId] ?? `Baccarat ${gameId}`
+  const pays = paysOf(gameId)
+  const art = useMemo(() => artOf(gameId), [gameId])
   const [table, setTable] = useState<Table | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [offset, setOffset] = useState(0)
@@ -117,7 +167,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
     let alive = true
     async function tick(): Promise<void> {
       const asked = Date.now()
-      const r = await api.getBaccaratTable(GID)
+      const r = await api.getBaccaratTable(gameId)
       if (!alive) {
         return
       }
@@ -142,7 +192,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
       alive = false
       window.clearInterval(h)
     }
-  }, [reload, onExpired])
+  }, [reload, gameId, onExpired])
 
   useEffect(() => {
     const h = window.setInterval(() => setNow(Date.now()), TICK_MS)
@@ -168,7 +218,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
   const stats = useMemo(() => R.statisticsOf(results), [results])
   const askPlayer = useMemo(() => R.askNext(results, R.PLAYER), [results])
   const askBanker = useMemo(() => R.askNext(results, R.BANKER), [results])
-  const nets = R.CLASSES.map((c) => ({ cls: c, net: R.houseNet(stakes, c) }))
+  const nets = R.CLASSES.map((c) => ({ cls: c, net: R.houseNet(stakes, c, pays) }))
   const most = Math.max(...nets.map((n) => n.net))
   const least = Math.min(...nets.map((n) => n.net))
   const spread = Math.max(Math.abs(most), Math.abs(least), 1)
@@ -192,7 +242,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
   async function setCau(): Promise<void> {
     if (chosen === null) return
     setBusy(true)
-    const r = await api.setBaccaratResult(GID, chosen.winner, chosen.playerPair, chosen.bankerPair, note.trim() === '' ? null : note.trim())
+    const r = await api.setBaccaratResult(gameId, chosen.winner, chosen.playerPair, chosen.bankerPair, note.trim() === '' ? null : note.trim())
     setBusy(false)
     if (r.ok) { toast('ok', `Đã đặt cầu: ${describe(chosen)} — áp lúc chốt cược ${open ? `ván #${round?.gn}` : 'ván kế tiếp'}.`); setNote(''); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
@@ -203,7 +253,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
 
   async function clearCau(): Promise<void> {
     setBusy(true)
-    const r = await api.clearBaccaratResult(GID)
+    const r = await api.clearBaccaratResult(gameId)
     setBusy(false)
     if (r.ok) { toast('info', 'Đã huỷ cầu chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
@@ -211,10 +261,11 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
   }
 
   return (
-    <div className="bac">
+    <ArtContext.Provider value={art}>
+    <div className={`bac v${gameId}`}>
       <div className="page-head">
         <div>
-          <h1 className="page-title reveal">Baccarat Kim Tài — chỉnh cầu</h1>
+          <h1 className="page-title reveal">{title} — chỉnh cầu</h1>
           <p className="page-sub reveal d1">
             Bàn đang chạy, tiền thật từng tụ và cầu như người chơi thấy. Đặt cầu theo bên thắng và đôi: áp lúc chốt cược, bài vẫn chia đúng luật.
           </p>
@@ -265,7 +316,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
                   <img className="bac-box-label" src={art(box.art)} alt={box.name} />
                   <div className="bac-box-odds">
                     {winning?.won.has(box.gate) ? <span className="bac-box-flag">Thắng</span> : winning?.refunded.has(box.gate) ? <span className="bac-box-flag refund">Hoàn</span> : null}
-                    {box.odds}
+                    1 ăn {multipleOf(box.pays(pays))}
                   </div>
                   <div className="bac-box-stake num" title={money(stake)}>{money(stake)}</div>
                   <div className="bac-box-people"><PeopleIcon /> {gatePlayers(box.gate)}</div>
@@ -360,7 +411,10 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
               <button key={side} type="button" className={`bac-tile ${SIDES[side].cls}${winner === side ? ' on' : ''}`} onClick={() => setWinner(side)}>
                 <img className="ball" src={art(SIDES[side].ball)} alt="" />
                 <span className="bac-tile-name">{SIDES[side].name.toUpperCase()}</span>
-                <span className="bac-tile-odds">{side === R.PLAYER ? '1 ăn 2' : side === R.BANKER ? '1 ăn 1.95' : '1 ăn 9 · hoàn Con/Cái'}</span>
+                <span className="bac-tile-odds">
+                  1 ăn {multipleOf(side === R.PLAYER ? pays.player : side === R.BANKER ? pays.banker : pays.tie)}
+                  {side === R.TIE ? ' · hoàn Con/Cái' : ''}
+                </span>
               </button>
             ))}
           </div>
@@ -377,8 +431,8 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
             {chosen ? <Bead cls={chosen} /> : <span className="bac-points unknown" style={{ color: 'var(--text-faint)' }}>?</span>}
             <div className="bac-proj-main">
               <div className="bac-proj-label">Nhà cái dự tính trên tiền thật đang có</div>
-              <div className={`bac-proj-value${chosen ? (R.houseNet(stakes, chosen) >= 0 ? ' up' : ' dn') : ''}`}>
-                {chosen ? signed(R.houseNet(stakes, chosen)) : '—'}
+              <div className={`bac-proj-value${chosen ? (R.houseNet(stakes, chosen, pays) >= 0 ? ' up' : ' dn') : ''}`}>
+                {chosen ? signed(R.houseNet(stakes, chosen, pays)) : '—'}
               </div>
             </div>
             <div className="bac-proj-desc">{chosen ? describe(chosen) : 'Chưa chọn'}</div>
@@ -558,6 +612,7 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
         {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}${t.leaving ? ' leaving' : ''}`}>{t.text}</div>)}
       </div>
     </div>
+    </ArtContext.Provider>
   )
 }
 
@@ -615,6 +670,7 @@ function Medal({ round, outcome, phase, loaded }: {
 }
 
 function HandView({ side, hand, outcome }: { side: typeof R.PLAYER | typeof R.BANKER; hand: R.Hand | null; outcome: R.Outcome | null }): ReactNode {
+  const art = useArt()
   const meta = SIDES[side]
   const state = !outcome ? '' : outcome.winner === side ? ' win' : outcome.winner === R.TIE ? ' tie' : ''
   return (
@@ -655,6 +711,7 @@ function MiniCard({ card }: { card: number }): ReactNode {
 
 /** A class drawn as a bead of the road: its winner's ball, a dot for each pair. */
 function Bead({ cls }: { cls: R.CoupClass }): ReactNode {
+  const art = useArt()
   return (
     <span className="bac-grid bead" style={{ display: 'inline-grid', gridTemplateColumns: 'var(--cell)', gridTemplateRows: 'var(--cell)', backgroundImage: 'none', flex: '0 0 auto' }}>
       <span>
@@ -675,6 +732,7 @@ function MatrixRow({ side, nets, spread, chosen, best, actual, onPick }: {
   actual: R.CoupClass | null
   onPick: (cls: R.CoupClass) => void
 }): ReactNode {
+  const art = useArt()
   return (
     <>
       <span className={`rh ${SIDES[side].cls}`}><img src={art(SIDES[side].ball)} alt="" />{SIDES[side].name.toUpperCase()}</span>
@@ -708,6 +766,7 @@ function MarkRoad({ title, cells, columns, art: icons }: {
   columns: number
   art: { red: string; blue: string }
 }): ReactNode {
+  const art = useArt()
   return (
     <div className="bac-road">
       <div className="bac-road-title">{title}</div>
@@ -725,6 +784,7 @@ function MarkRoad({ title, cells, columns, art: icons }: {
 }
 
 function AskMark({ mark, red, blue }: { mark: R.Mark | null; red: string; blue: string }): ReactNode {
+  const art = useArt()
   return <span className="mk">{mark ? <><img src={art(mark === 'red' ? red : blue)} alt="" />{mark === 'red' ? 'đỏ' : 'xanh'}</> : <span className="muted-sm">chưa đủ cầu</span>}</span>
 }
 
