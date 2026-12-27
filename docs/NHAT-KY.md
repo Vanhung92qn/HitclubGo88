@@ -117,6 +117,36 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy — cụm PG test dùng chung giữa các phiên**: một lượt Go88 chết ở bước cuối với `28P01 password authentication failed for user "platform_app"` — phiên khác migrate cùng cụm đã đổi mật
   khẩu vai trò toàn cụm giữa chừng. Chạy lại là xanh; mọi bước của pha đã PASS trước đó.
 
+## 2026-12-27 — Plinko 608: lệnh nổ hũ của nhà vận hành (V891) (chat 34, gói 4a)
+
+**Việc**: dạy `game.plinko_force` nói đủ cho một lệnh **ép nổ hũ**, để trang quản trị P8 chỉ còn phải gọi.
+
+**Tệp chính**: `V891_plinko_admin.sql` + mốc EF `20261228090100_PlinkoAdmin` · `Games.Plinko/{MiniGame,PlinkoRules}.cs` ·
+`Platform.Infrastructure/Games/Plinko/PlinkoSpinStore.cs` · `docs/cong/go88/HOP-DONG-PLINKO.md` §14 ·
+`Platform.Ledger.Tests/Plinko/{PlinkoWorld,PlinkoAdminMigrationTests,PlinkoSpinStoreTests}.cs`.
+
+**Nghiệp vụ đổi gì**
+- `game.plinko_force` thêm `pop boolean` và `stake bigint`. Hũ Plinko nằm trong mini game, mà chỉ lát BONUS mở, mà chỉ thanh
+  Lượt Quay đầy mới quay — nên lệnh nổ hũ **cũng là lệnh về bi**: mọi bi vào ô giữa (`ck_plinko_force_pop`). Và vì mỗi mức cược
+  một hũ, lệnh nổ hũ **phải nêu mức** (`ck_plinko_force_pop_names_its_pool`).
+- `PlinkoRules.Spin` giữ lát BONUS và cho mini game nổ khi có lệnh; **ném lỗi** nếu lệnh đòi nổ mà bi không làm đầy thanh —
+  phanh hỏng thì đóng (CLAUDE.md quy tắc 16). `MiniGame.DrawRound` vẫn rút đúng số ngẫu nhiên của một ván thường rồi mới `|| pop`.
+- `PlinkoSpinStore.ReadLeversAsync` bỏ qua lệnh mà **số bi hoặc mức cược** không khớp lần thả này: lệnh của mức 100 không moi
+  được hũ của mức 500.
+- V890 không cho `backoffice_app` quyền nào; V891 cho đọc sáu bảng Plinko, ghi và huỷ một lệnh, và núm `plinko_lever.auto_lose_bp`.
+  Vẫn **không** được ghi `game.plinko_spin` — ván là của runtime, trong đúng giao dịch chuyển tiền.
+
+**Cạm bẫy**
+- Đường tiền **không có gì riêng cho lệnh**: vẫn một giao dịch, hũ trả từ `AccountKind.PlinkoJackpot`, nhà cái nạp lại hạt giống
+  cùng giao dịch. Lệnh chỉ đổi kết quả.
+- `PlinkoAdminMigrationTests` chạy V891 trên DB **đã có ba dòng** (mọi trạng thái), không phải template rỗng — đúng bài học V554.
+  Hai lỗi bắt được lúc viết: `ck_player_invite_code` cấm 0/1/i/l/o trong mã mời, và `uq_plinko_force_waiting` làm các phép dò
+  ràng buộc đụng nhau nếu không huỷ lệnh đã gieo trước.
+
+**Chốt kiểm**: Ledger `*Plinko*` 14/14, `*LiveMigration*` 16/16 trên PostgreSQL thật (cổng 55525).
+**Đột biến**: bỏ phép so mức cược trong `ReadLeversAsync` ⇒ `An_order_of_one_bet_level_is_not_an_order_for_a_spin_of_another`
+ĐỎ (`Assert.False() Failure`); khôi phục bằng ghi tệp mới, dựng `--no-incremental`, chạy lại 14/14 xanh.
+
 ## 2026-12-27 — Plinko 608: bảng hũ của chính cảnh (chat 34, gói 3)
 
 - **Việc**: nút lịch sử hũ trong cảnh Plinko hỏi `GET /api/history/jackpots?game_id=270&offset=&limit=` (không kèm phiên) — tuyến bảng dùng chung của mọi
