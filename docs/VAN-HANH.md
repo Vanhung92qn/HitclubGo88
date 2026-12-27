@@ -3586,6 +3586,18 @@ docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-pop 610 --gate 5
 docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-status 610
 ```
 
+- **Cò Quay Nga (611, cổng Hitclub/Go88)**
+  - Nổ theo **viên đạn thật**. `--gate` là số viên đạn 1 đến 6. Hai cửa tay súng (10, 11) và 0 bị từ chối kèm lời.
+  - Lệnh áp cho ván đang nhận cược. Ván đó ra đúng viên đạn đã chọn, màu của ván theo tay súng bắn trước
+    (`docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md` §8.4). Hũ chia cho mọi ví cược viên đạn đó.
+  - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối. Không ai cược viên đạn đó thì lệnh huỷ lúc đóng.
+  - Hũ mầm 50.000.000, góp 100 phần vạn, không trần. Công tắc `Jackpot__Games__611__Enabled: "true"` cùng chỗ (lead 27/12/2026).
+
+```bash
+docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-pop 611 --gate 3 --by hung --note "thử nổ viên 3"
+docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-status 611
+```
+
 - **Xóc Đĩa 2009 — Hũ Phụng (cổng Hitclub/Go88, chỉ phòng Phụng, room 9)** (`docs/cong/go88/HOP-DONG-XOC-DIA.md` §19)
   - Hũ còn **tự nổ** theo bát hũ 4 ô rút lúc khoá ván (≈ 3 lần/ngày), ngoài lệnh của người vận hành.
   - Lệnh chỉ nhận `--gate 7` ("cửa bát"): người vận hành không chọn cửa; ván nổ trên cửa của bát lúc khoá (4 Đỏ, 3 Đỏ, Sấp Đôi,

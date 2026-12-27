@@ -6,10 +6,10 @@ using Platform.Ledger.Tests.TaiXiu;
 namespace Platform.Ledger.Tests.Slots;
 
 /// <summary>
-/// What V860 and V861 declare for Mèo Tài Lộc (605), on real PostgreSQL through the RUNTIME role, as the host writes
-/// (docs/cong/go88/HOP-DONG-SLOT-LON.md §6): five pools seeded like every slot of the family, a switch that comes in closed, and the one
-/// CHECK that counts a spin's symbols widened to a tumble's shape — 30 cells a grid, one grid plus one refill grid a paying tier, and the
-/// free spins' multiplier last — and to nothing else. Every length the slots had before still goes in.
+/// What V860, V861 and V862 declare for Mèo Tài Lộc (605), on real PostgreSQL through the RUNTIME role, as the host writes
+/// (docs/cong/go88/HOP-DONG-SLOT-LON.md §6): five pools seeded like every slot of the family, a switch that comes in closed, its virtual
+/// jackpot history on, and the one CHECK that counts a spin's symbols widened to a tumble's shape — 30 cells a grid, one grid plus one
+/// refill grid a paying tier, and the free spins' multiplier last — and to nothing else. Every length the slots had before still goes in.
 /// </summary>
 public sealed class MeoTaiLocMigrationTests(PostgresFixture fixture)
 {
@@ -18,7 +18,7 @@ public sealed class MeoTaiLocMigrationTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Its_five_pools_are_seeded_at_five_thousand_stakes_and_its_switch_comes_in_closed()
+    public async Task Its_five_pools_are_seeded_at_five_thousand_stakes_its_switch_comes_in_closed_and_its_virtual_history_is_on()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
@@ -31,6 +31,10 @@ public sealed class MeoTaiLocMigrationTests(PostgresFixture fixture)
                  """));
 
         Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {Gid}"));
+
+        // V862: the jackpot history shows virtual pops beside the real ones, as every other slot's does.
+        Assert.Equal("t:V862", await db.ScalarAsync<string>(
+            $"SELECT (CASE WHEN enabled THEN 't' ELSE 'f' END) || ':' || changed_by FROM game.slot_virtual_board WHERE game_id = {Gid}"));
     }
 
     /// <summary>
