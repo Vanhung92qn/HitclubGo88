@@ -82,7 +82,7 @@ public sealed class LoginStateMatrixTests(PostgresFixture fixture)
         // Review P4.6 round 6 (B6-1): revocation codes this build does not store — a newer release's, one that is a computed
         // end's number, and 0 — all end the login for an unknown reason. The CHECK of today's schema refuses them: dropped
         // here, as a later migration would widen it.
-        ["revoked with a newer release's code"] = async h => await StoredCodeAsync(h, 10),
+        ["revoked with a newer release's code"] = async h => await StoredCodeAsync(h, 11),
         // V541: 8 is stored — an admin ended the login (a forced logout, a new password, a new name).
         ["revoked by an admin"] = async h =>
         {

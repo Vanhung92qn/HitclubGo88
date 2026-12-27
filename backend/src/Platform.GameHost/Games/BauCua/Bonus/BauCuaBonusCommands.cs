@@ -59,7 +59,7 @@ internal sealed class BauCuaBonusSubscribeCommand(BauCuaBonusNarrator narrator) 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, request.Watches!);
+        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, session.AvatarId, request.Watches!);
         var table = await watcher.AnswerAsync(request.Codec, cancellationToken);
         return table.Length == 0 ? null : request.Connection.Enqueue(table);
     }
@@ -69,7 +69,7 @@ internal sealed class BauCuaBonusSubscribeCommand(BauCuaBonusNarrator narrator) 
     {
         if (why == Unserved.OverBudget && !request.Watches!.IsWatching(BauCuaBonusWire.Plugin))
         {
-            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Watches));
+            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Session.AvatarId, request.Watches));
         }
 
         return null;
@@ -247,7 +247,8 @@ internal sealed class BauCuaBonusPlayersCommand(BauCuaBonusNarrator narrator) : 
     {
         var most = FrameValues.TryInteger(request.Body["pS"], out var asked) ? (int)Math.Clamp(asked, 1, BauCuaBonusWire.MostListed) : BauCuaBonusWire.MostListed;
         var session = request.Session!;
-        return request.Reply(BauCuaBonusFrames.Players(await narrator.PlayersAsync(session.PlayerId, session.DisplayName, most, cancellationToken)));
+        return request.Reply(BauCuaBonusFrames.Players(
+            await narrator.PlayersAsync(session.PlayerId, session.DisplayName, session.AvatarId, most, cancellationToken)));
     }
 
     /// <summary>Over its budget: an empty list — the client's loading overlay waits for an answer.</summary>

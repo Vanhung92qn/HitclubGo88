@@ -25,6 +25,8 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [199] = LedgerReferenceKind.SlotSpin,
         [2202] = LedgerReferenceKind.SlotSpin,
         [2204] = LedgerReferenceKind.SlotSpin,
+        [606] = LedgerReferenceKind.SlotSpin,
+        [605] = LedgerReferenceKind.SlotSpin,
         [206] = LedgerReferenceKind.TrenDuoiSession,
         [2305] = LedgerReferenceKind.LiveRound,
         [2306] = LedgerReferenceKind.LiveRound,
@@ -55,15 +57,23 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [6] = LedgerReferenceKind.TableStackRound,
         [601] = LedgerReferenceKind.BatMonRound,
         [602] = LedgerReferenceKind.TamHoaRound,
+        [608] = LedgerReferenceKind.PlinkoSpin,
+        [302] = LedgerReferenceKind.LoDeDraw,
+        [610] = LedgerReferenceKind.HacHongRound,
+        [611] = LedgerReferenceKind.RussianRouletteRound,
+        [612] = LedgerReferenceKind.LongTuRound,
         [2303] = LedgerReferenceKind.LoDeDraw,
         [2415] = LedgerReferenceKind.KenoTwentyOfEightyRound,
+        [609] = LedgerReferenceKind.NumberGameRound,
+        [607] = LedgerReferenceKind.DaoVangSession,
     };
 
     /// <summary>
     /// The Sunwin-era games still in the switch that no client of this line plays (docs/cong/README.md §5): the card games whose version
-    /// here is 2000 + their id (2001, 2002, 2004, 2005, 2007, 2008), Bắn Cá 400 (here 2400), the cc30 Lô Đề 302, Sicbo 407, Baccarat 420.
+    /// here is 2000 + their id (2001, 2002, 2004, 2005, 2007, 2008), Bắn Cá 400 (here 2400), Sicbo 407, Baccarat 420. Lô Đề 302 is played
+    /// here from 2026-12-27 (the owner's decision; docs/cong/go88/HOP-DONG-LO-DE.md §3), under the lobby's vgld_1005.
     /// </summary>
-    private static readonly HashSet<short> NotOnThisWire = [1, 2, 4, 5, 7, 8, 302, 400, 407, 420];
+    private static readonly HashSet<short> NotOnThisWire = [1, 2, 4, 5, 7, 8, 400, 407, 420];
 
     /// <summary>gameNameConvert's keys (G T606/GamePlayManager.ts:125-158, H T606 :126-159, the same): a key the table sends is one of them.</summary>
     private static readonly HashSet<string> NameKeys =
@@ -87,6 +97,12 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         "vgnb_1002", "vgmn_206", "vgcg_9", "qs_txgo-101", "qs_xocdia-102", "vgcg_14", "vgmn_221", "mn_1005", "mn_1006", "mn_1007", "vgmn_224",
         "vgmn_109", "vgmn_110", "sb_volta", "vgmn_230", "vgmn_111", "vgs_270", "vgmn_97", "vgmn_108",
     ];
+
+    /// <summary>
+    /// The ids allowShowGameYourBet lets through whose own branch then throws the value away and writes "-" regardless: Mèo Tài Lộc's
+    /// (G T626/LSCAllItem.ts:158-160, H the same). A detail sent for one of these would be read and dropped, so none is sent.
+    /// </summary>
+    private static readonly HashSet<string> PrintsDashAnyway = ["vgmn_224"];
 
     /// <summary>The C5 tables, whose cell reads the row before it asks allowShowGameYourBet at all (G T625/LSCAllItem.ts:83, 201-203).</summary>
     private static readonly HashSet<string> C5Tables =
@@ -129,7 +145,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
             Assert.True(RoundRef.Of(kind, 1) is not null, $"game {game}: the history reads no round of kind {kind}");
             // A detail is sent to exactly the cells that read one (ticket C, C2b-2): a game whose id the cell does not read must send none
             // (it would print "-" and the read would be wasted), and one it does read must have the shape its branch parses.
-            var reads = ReadsYourBet.Contains(words.ClientId) || C5Tables.Contains(words.ClientId);
+            var reads = (ReadsYourBet.Contains(words.ClientId) && !PrintsDashAnyway.Contains(words.ClientId)) || C5Tables.Contains(words.ClientId);
             Assert.True(
                 reads == (words.Cell != AllGamesCell.None),
                 $"game {game} ({words.ClientId}): cell {words.Cell}, but the client {(reads ? "reads" : "does not read")} its game_your_bet");
@@ -141,7 +157,9 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         // It saw the cells: the games whose id the client reads are the ones with a detail, and there are both kinds.
         Assert.Equal(
             KindOf.Keys.Count(game => SimmsJsonRest.AllGamesGames[game].Cell != AllGamesCell.None),
-            KindOf.Keys.Count(game => ReadsYourBet.Contains(SimmsJsonRest.AllGamesGames[game].ClientId) || C5Tables.Contains(SimmsJsonRest.AllGamesGames[game].ClientId)));
+            KindOf.Keys.Count(game =>
+                (ReadsYourBet.Contains(SimmsJsonRest.AllGamesGames[game].ClientId) && !PrintsDashAnyway.Contains(SimmsJsonRest.AllGamesGames[game].ClientId))
+                || C5Tables.Contains(SimmsJsonRest.AllGamesGames[game].ClientId)));
         Assert.Contains(KindOf.Keys, game => SimmsJsonRest.AllGamesGames[game].Cell == AllGamesCell.None);
 
         // And the table names no game outside the switch's.

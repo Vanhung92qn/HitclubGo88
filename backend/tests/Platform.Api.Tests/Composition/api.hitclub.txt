@@ -12,6 +12,9 @@ Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Ap
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
+Platform.Api.Lobby.BannerPictureReader #0: Singleton type Platform.Api.Lobby.BannerPictureReader
+Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache
+Platform.Api.Paygate.PaygateEndpoints.MoveLimiter #0: Singleton type Platform.Api.Paygate.PaygateEndpoints.MoveLimiter
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
 Platform.Core.Identity.ICaptchaRandom #0: Singleton type Platform.Core.Identity.SecureCaptchaRandom
@@ -27,10 +30,14 @@ Platform.Infrastructure.Games.BatMon.BatMonHistoryStore #0: Singleton factory Pl
 Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 2012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
 Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
 Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore
+Platform.Infrastructure.Games.DaoVang.DaoVangHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.DaoVang.DaoVangHistoryStore
+Platform.Infrastructure.Games.HacHong.HacHongHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.HacHong.HacHongHistoryStore
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
 Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
+Platform.Infrastructure.Games.LongTu.LongTuHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.LongTu.LongTuHistoryStore
 Platform.Infrastructure.Games.Ranking.NetWinnersStore #0: Singleton type Platform.Infrastructure.Games.Ranking.NetWinnersStore
+Platform.Infrastructure.Games.RussianRoulette.RussianRouletteHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.RussianRoulette.RussianRouletteHistoryStore
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
 Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuRanking #0: Singleton type Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore
@@ -45,11 +52,16 @@ Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infr
 Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
 Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform.Infrastructure.Identity.IdentityOptions
 Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
+Platform.Infrastructure.Identity.PlayerTotpStore #0: Singleton type Platform.Infrastructure.Identity.PlayerTotpStore
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
 Platform.Infrastructure.Lobby.GameHistory #0: Singleton type Platform.Infrastructure.Lobby.GameHistory
+Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Infrastructure.Lobby.HistoryWindowStore
+Platform.Infrastructure.Lobby.LobbyBannerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyBannerStore
 Platform.Infrastructure.Lobby.LobbyLookStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyLookStore
 Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
+Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
+Platform.Infrastructure.Lobby.PlayerSafe #0: Singleton type Platform.Infrastructure.Lobby.PlayerSafe
 Platform.Infrastructure.Lobby.QuestStore #0: Singleton type Platform.Infrastructure.Lobby.QuestStore
 Platform.Infrastructure.Outbox.OutboxWakeUp #0: Singleton type Platform.Infrastructure.Outbox.OutboxWakeUp
 Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.Infrastructure.Persistence.PlatformDbContext
@@ -71,12 +83,15 @@ GET /api/history/bets order 0 rate genb-address handler Platform.Api.Dialects.Si
 GET /api/history/jackpots order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/history/ranking/top-jp/{gid}/{period} order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/history/ranking/top/{gid}/{period}/win order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/history/settings order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/user/totp order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/user/verify order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /banner/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /faq/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
 GET /live/c5/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /loyalty/ext/v1/profile order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/history/settings order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/history/top order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/inbox/count order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/inbox/delete order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
@@ -84,11 +99,17 @@ POST /api/inbox/read order 0 rate genb-address handler Platform.Api.Dialects.Sim
 POST /api/inbox/system order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/inbox/user order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/pay/safe-load order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/pay/safe-transfer order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/pay/verify-device-withdraw order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/quest/count order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/quest/list order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/quest/reward order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/user/auth order 0 rate genb-captcha handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/user/login order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/user/logout order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/otp/setting order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/user/register order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/totp/register order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/totp/unbind order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+POST /api/user/update-info order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /gw/live/c5/stream-token order 0 rate - handler Platform.Api.Live.LiveEndpoints.lambda

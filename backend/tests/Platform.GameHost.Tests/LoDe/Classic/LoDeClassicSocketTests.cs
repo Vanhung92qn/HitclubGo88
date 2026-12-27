@@ -3,26 +3,21 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Games.LoDe;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.GameHost.Games.LoDe.Classic;
-using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
-using Platform.Ledger.Tests.LoDe;
 
 namespace Platform.GameHost.Tests.LoDe.Classic;
 
 /// <summary>
-/// Lô Đề's two sockets end to end — the real game host pipeline, a real database: the live board (get-bid's lodeWsEndpoint,
-/// docs/HOP-DONG-LO-DE.md §3.9) spoken as WebSocketHandler.ts:283-296 speaks it, and the chat (§3.10) in the room "lode", for
-/// players signed up and logged in for real. Every frame compared WHOLE with what the client parses.
+/// Lô Đề's chat socket end to end — the real game host pipeline, a real database —, in the room "lode", for players signed up and
+/// logged in for real. Every frame compared WHOLE with what the client parses. The Sunwin client opens it; neither generation-B
+/// client does (docs/cong/go88/HOP-DONG-LO-DE.md §12), and 302's chat on these portals is the minigame socket's.
 /// </summary>
 public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
 {
@@ -33,88 +28,13 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_live_board_shows_today_s_kept_sheets_at_its_opening_when_asked_and_answers_its_ping()
-    {
-        await using var host = await HostAsync();
-        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
-        var classic = new LoDeClassicStore(host.Db.App);
-        await classic.KeepSheetAsync("mienbac", Region.North, today, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct);
-        // Yesterday's is not today's board.
-        await classic.KeepSheetAsync("mienbac", Region.North, today.AddDays(-1), LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct);
-        var board = Readable(
-            $$$$"""{"command":1,"data":{"{{{{LoDeClassicOptions.KeyOf(today)}}}}-bac-mienbac":{"n":"Miền Bắc","s":"74175","p1":"18190","p2":"62731,30468","p3":"95839,63573,61608,11741,53427,95088","p4":"4748,4683,0750,5861","p5":"5728,8517,1385,6152,3575,1561","p6":"001,997,249","p7":"58,30,05,41"}}}""");
-
-        await using var live = await host.ConnectAsync(LoDeClassicRest.LivePath);
-        Assert.Equal(board, Readable(await live.ReceiveAsync()));
-
-        // The board comes again every few seconds on its own: any frame but the answer looked for is that board.
-        await live.SendAsync("""{"command":2}""");
-        Assert.Equal("""{"command":2,"data":"PONG"}""", await live.ReceiveOtherThanAsync(board));
-        await live.SendAsync("""{"command":1}""");
-        Assert.Equal(board, Readable(await live.ReceiveAsync()));
-    }
-
-    [Fact]
-    public async Task The_live_board_comes_again_unasked_every_few_seconds_for_the_popup_that_clears_it_when_it_opens()
-    {
-        await using var host = await HostAsync();
-        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
-        await new LoDeClassicStore(host.Db.App).KeepSheetAsync("mienbac", Region.North, today, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct);
-        await using var live = await host.ConnectAsync(LoDeClassicRest.LivePath);
-        var first = await live.ReceiveAsync();
-
-        // Nothing asked, nothing changed: the client's popup cleared the first board a second after the socket opened
-        // (LodeResultLive.ts:84-88), and the same board comes again within the push's period.
-        var waited = System.Diagnostics.Stopwatch.StartNew();
-        Assert.Equal(first, await live.ReceiveAsync(LoDeClassicLiveSocket.PushEvery * 2));
-        Assert.InRange(waited.Elapsed, LoDeClassicLiveSocket.PushEvery / 2, LoDeClassicLiveSocket.PushEvery * 2);
-    }
-
-    [Fact]
-    public async Task A_draw_still_running_shows_what_the_live_feeds_share_until_its_kept_sheet_takes_over()
-    {
-        await using var host = await HostAsync();
-        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
-        var classic = new LoDeClassicStore(host.Db.App);
-        var notToday = (await classic.ReadStationsAsync(Ct)).First(station => !station.DrawsOn(today));
-        var numbers = LiveSheet.Of(SheetLayout.North, (tier, k) => (tier.Prize, k) switch
-        {
-            (Prize.First, 0) => "18190",
-            (Prize.Second, 0) => "62731",
-            _ => null,
-        });
-        var feeds = new Dictionary<string, LiveSheet>
-        {
-            ["mienbac"] = numbers,
-            // A station the calendar does not draw today: a feed's mistake, not shown.
-            [notToday.Code] = numbers,
-        };
-        var drawing = host.Services.GetRequiredService<LoDeLiveDrawing>();
-        drawing.TakeXskt(today, feeds);
-        drawing.TakeMinhNgoc(today, feeds);
-
-        await using var live = await host.ConnectAsync(LoDeClassicRest.LivePath);
-
-        // Every prize the client splits is there, "" for those with none yet (LC:820-826), and none is a number not drawn.
-        Assert.Equal(
-            Readable($$$$"""{"command":1,"data":{"{{{{LoDeClassicOptions.KeyOf(today)}}}}-bac-mienbac":{"n":"Miền Bắc","s":"","p1":"18190","p2":"62731","p3":"","p4":"","p5":"","p6":"","p7":""}}}"""),
-            Readable(await live.ReceiveAsync()));
-
-        await classic.KeepSheetAsync("mienbac", Region.North, today, LoDeWorld.North28Oct2026, LoDeSheetSource.Sources, Ct);
-        await live.SendAsync("""{"command":1}""");
-        var kept = Readable(
-            $$$$"""{"command":1,"data":{"{{{{LoDeClassicOptions.KeyOf(today)}}}}-bac-mienbac":{"n":"Miền Bắc","s":"74175","p1":"18190","p2":"62731,30468","p3":"95839,63573,61608,11741,53427,95088","p4":"4748,4683,0750,5861","p5":"5728,8517,1385,6152,3575,1561","p6":"001,997,249","p7":"58,30,05,41"}}}""");
-        Assert.Equal(kept, Readable(await live.ReceiveFirstAsync(frame => Readable(frame).Contains("74175", StringComparison.Ordinal))));
-    }
-
-    [Fact]
     public async Task A_logged_in_player_reads_the_room_lode_and_a_line_reaches_everybody_in_it_but_none_of_the_tickets_room()
     {
         await using var host = await HostAsync();
         var anh = await host.SignUpAsync("lodeclassic01", "anhlode302");
         var binh = await host.SignUpAsync("lodeclassic02", "binhlode302");
-        await using var one = await host.ConnectAsync(LoDeClassicRest.SocketPath);
-        await using var two = await host.ConnectAsync(LoDeClassicRest.SocketPath);
+        await using var one = await host.ConnectAsync(LoDeClassicHosting.ChatSocketPath);
+        await using var two = await host.ConnectAsync(LoDeClassicHosting.ChatSocketPath);
 
         await one.SendAsync($$"""{"command":"login","accessToken":"{{anh.Tokens.AccessToken}}"}""");
         Assert.Equal("""{"command":"login"}""", await one.ReceiveAsync());
@@ -182,8 +102,6 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
-            // A test never reads the real feeds, whatever the hour it runs at.
-            builder.ConfigureTestServices(services => services.AddSingleton<ILoDeLiveFeeds>(new LoDeLiveDrawingTests.ScriptedFeeds()));
         }
 
         public override async ValueTask DisposeAsync()
@@ -199,33 +117,10 @@ public sealed class LoDeClassicSocketTests(PostgresFixture fixture)
         public Task SendAsync(string json) =>
             socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, endOfMessage: true, Ct);
 
-        /// <summary>The first frame received that is not <paramref name="board"/> (as the client reads it).</summary>
-        public Task<string> ReceiveOtherThanAsync(string board) =>
-            ReceiveFirstAsync(frame => Readable(frame) != board);
-
-        /// <summary>
-        /// The first frame received that <paramref name="wanted"/> says yes to, within one patience for them all: the board comes
-        /// again every few seconds on its own, so a patience for each frame alone would wait for ever for one that never comes.
-        /// </summary>
-        public async Task<string> ReceiveFirstAsync(Func<string, bool> wanted)
-        {
-            var waited = System.Diagnostics.Stopwatch.StartNew();
-            while (true)
-            {
-                var left = Patience - waited.Elapsed;
-                Assert.True(left > TimeSpan.Zero, $"No wanted frame within {Patience}.");
-                var frame = await ReceiveAsync(left);
-                if (wanted(frame))
-                {
-                    return frame;
-                }
-            }
-        }
-
-        public async Task<string> ReceiveAsync(TimeSpan? within = null)
+        public async Task<string> ReceiveAsync()
         {
             using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            patience.CancelAfter(within ?? Patience);
+            patience.CancelAfter(Patience);
             var buffer = new byte[16 * 1024];
             var length = 0;
             ValueWebSocketReceiveResult received;

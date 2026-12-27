@@ -67,14 +67,16 @@ http://:8080 {
 
 	# The gen B client's REST (Pha 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §1.5, §2.7), the api's: the profile the client reads at boot —
 	# Go88 /8go88, Hitclub /ahit, each with ?key=<now>, the demo overlay adding "demo" —, /api/user/* (auth: the captcha; login, register,
-	# verify, logout), the safe's balance, and Pha 3's mini games' history (/api/history/*: the client asks /api/history/bets/?from=…, its
+	# verify, logout, update-info: the avatar and the password), the safe's balance, its two moves and the check a
+	# withdrawal makes first (/api/pay/safe-load, /api/pay/safe-transfer, /api/pay/verify-device-withdraw; batch 4, ticket 03),
+	# and Pha 3's mini games' history (/api/history/*: the client asks /api/history/bets/?from=…, its
 	# slash included — a path matcher is exact), the remote FAQ's images (/faq/<image>-<sha8>.png, Tai Xiu MD5 step M6: the api's
 	# own names alone, any other a 404) and the lobby's banners and remote tile icon (/banner/<image>-<sha8>.<png|jpg>, the real-like lobby:
 	# the same), the inbox's five calls (/api/inbox/*, ticket C), the quests' three (/api/quest/*, ticket C), the VIP profile
 	# (/loyalty/ext/v1/profile, a path of the client's own code) and the C5 tables' video page (/live/c5/*, THIET-KE-C5-DOI-B.md §2.14) with
 	# the one path it asks its ticket at (/gw/live/c5/stream-token, that path alone). The api builds the profile from the portal's origin
 	# (Platform:PublicOrigin). No other path of the api is public here: its live relay and its readiness stay inside.
-	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/history/* /api/inbox/* /api/quest/* /loyalty/ext/v1/profile /faq/* /banner/* /live/c5/* /gw/live/c5/stream-token
+	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/pay/safe-transfer /api/pay/verify-device-withdraw /api/history/* /api/inbox/* /api/quest/* /loyalty/ext/v1/profile /faq/* /banner/* /live/c5/* /gw/live/c5/stream-token
 	handle @genbRest {
 		import upstream api:8080
 	}
@@ -163,11 +165,53 @@ http://:8080 {
 		}
 	}
 
+	# Lô Đề 302 (docs/cong/go88/HOP-DONG-LO-DE.md §3): its REST alone (/lode/*, the profile's lodeConfig.urlLode), the game host's, to
+	# whichever game host colour runs, as @genbLoDeMd5. The client opens no socket here; the chat socket still under /lode/ws is the bots'
+	# own until 302's chat moves to the minigame socket (@genbSockets, /ws/mini).
+	# 🔴 Its URLs carry ?token= (§2.3) — this site writes NO access log at all, which is what keeps them out of one.
+	@genbLoDe path /lode/*
+	handle @genbLoDe {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
 	# Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md §2.1, §4-§5): its REST under the profile's urlKeno (/keno/*, every path POSTed) and its
 	# socket (/ws/keno, the profile's kenoSocket), the game host's, to whichever game host colour runs, as @genbVolta: the socket settings
 	# apply to the socket only. No token is ever on these URLs (the session is in X-TOKEN, the socket asks none). Its own block.
 	@genbKeno path /keno/* /ws/keno
 	handle @genbKeno {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# Number Game 609 (docs/cong/go88/HOP-DONG-NUMBER-GAME.md §2.1, §4-§5): its REST under the profile's numbergame.api (/numbergame/*,
+	# every path POSTed) and its socket (/ws/numbergame, the profile's numbergame.socket), the game host's, to whichever game host colour
+	# runs, as @genbKeno: the socket settings apply to the socket only. No token is ever on these URLs — the REST's session is in X-TOKEN
+	# and the socket carries its session_id in the frame's body, never in the address (§2.3). Its own block.
+	@genbNumberGame path /numbergame/* /ws/numbergame
+	handle @genbNumberGame {
 		reverse_proxy {
 			header_up X-Forwarded-For {client_ip}
 			dynamic a {

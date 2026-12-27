@@ -10,7 +10,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// its packed lobby replaced whole (LobbyViewController.ts initGameIcons and initTabConfigs: Go88 :327-331 and :546-550, Hitclub :378-382
 /// and :577-581); JackpotsNode reads <c>configJackpotsNode</c> the same way (JackpotsNode.ts:40-46). So each client is sent the lobby the
 /// real site of its brand sends (captured 16/12, <c>*.capturedLobby.json</c>, two tiles of it edited to fit our art, Xóc Đĩa's and Cào
-/// Rùa's to our games: <see cref="Clients"/>):
+/// Rùa's to our games, and Hitclub's Tây Du Ký from <c>type: "Ktek"</c> to <c>"Mini"</c> so it waits for the mini socket its game runs
+/// on: <see cref="Clients"/>):
 /// every tile, every tab, the jackpot table — but where a tile needs art the release we serve lacks (tools/lobby_art_check.py), and the C5
 /// tables the real site has no tile for, at the end of the Live tab. Chosen by the configName it asks, never by the portal.
 /// <list type="bullet">
@@ -135,7 +136,7 @@ internal static class SimmsJsonLobby
         new(
             "hitclub",
             ["/ahit", "/ahitdemo"],
-            "fee958f688480c6e6cc5f34b145e2be86e403983f8589545e3a3d1e1295f0144",
+            "84c78dbfaf5d03a5b76c539687ac3ca75839f8bcb826b1b8297051560c7542aa",
             "a991d3dbf07d5deedd185719e234333dc990564d65b8b207694544a95a592b16",
             // _atlas/Hit_IconGame.plist: the other two are drawn as its default tile (patch C7b-(c), LobbyViewController.ts:413-421, :495).
             new Dictionary<short, string>
@@ -174,8 +175,11 @@ internal static class SimmsJsonLobby
 
     /// <summary>
     /// The profile's <c>jackpotConfig</c>: which jackpot the lobby's frame 10000 names writes which tile's label. The clients' own defaults
-    /// (T588/JackpotConfigManager.ts:6-163, <c>gameIdMapping</c> and <c>jackpots</c>, the same in Hitclub a6d492da4 and Go88 d7536dbc5) and one
-    /// game more, Bát Môn (<c>vgmn_99</c>, the frame's game 99): without it the tile's label stays the prefab's number. Both objects are sent
+    /// (T588/JackpotConfigManager.ts:6-163, <c>gameIdMapping</c> and <c>jackpots</c>, the same in Hitclub a6d492da4 and Go88 d7536dbc5) and four
+    /// games more, Bát Môn (<c>vgmn_99</c>, the frame's game 99), Hắc Hồng (<c>vgmn_88</c>, 88), Tam Hoa (<c>vgmn_89</c>, 89, in neither of the
+    /// clients' defaults) and Cò Quay Nga (<c>vgmn_98</c>, 98: its <c>gameIdMapping</c> is the client's own, its <c>jackpots</c> row is not,
+    /// docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11): without the entry the tile's label stays the prefab's number — all four are
+    /// <c>SingleMini</c>, read at <c>indexKey</c> "0" (LobbyViewController.ts:1097-1150). Both objects are sent
     /// whole because the client lays this key over its defaults one level deep (<c>__assign({}, defaults, config)</c>, :171-175): a game left
     /// out here would lose its label. <c>sorts</c> is not sent: the client keeps its own.
     /// </summary>

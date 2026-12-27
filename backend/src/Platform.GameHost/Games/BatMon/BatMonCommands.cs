@@ -62,7 +62,7 @@ internal sealed class BatMonSubscribeCommand(BatMonNarrator narrator) : IZoneCom
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, request.Watches!);
+        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, session.AvatarId, request.Watches!);
         var table = await watcher.AnswerAsync(request.Codec, cancellationToken);
         return table.Length == 0 ? null : request.Connection.Enqueue(table);
     }
@@ -72,7 +72,7 @@ internal sealed class BatMonSubscribeCommand(BatMonNarrator narrator) : IZoneCom
     {
         if (why == Unserved.OverBudget && !request.Watches!.IsWatching(BatMonWire.Plugin))
         {
-            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Watches));
+            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Session.AvatarId, request.Watches));
         }
 
         return null;
@@ -287,7 +287,7 @@ internal sealed class BatMonPlayersCommand(BatMonNarrator narrator) : IZoneComma
     {
         var page = FrameValues.TryInteger(request.Body["pI"], out var asked) ? (int)Math.Clamp(asked, 0, 10_000) : 0;
         var session = request.Session!;
-        var (count, players) = await narrator.PlayersAsync(session.PlayerId, session.DisplayName, page, cancellationToken);
+        var (count, players) = await narrator.PlayersAsync(session.PlayerId, session.DisplayName, session.AvatarId, page, cancellationToken);
         return request.Reply(BatMonFrames.Players(count, players));
     }
 

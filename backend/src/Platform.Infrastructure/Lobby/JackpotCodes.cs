@@ -22,8 +22,12 @@ public static class JackpotCodes
         [100] = "Tài Xỉu",
         [601] = "Bát Môn",
         [602] = "Tam Quốc Đại Chiến",
+        [610] = "Hắc Hồng",
+        [611] = "Cò Quay Nga",
         [2009] = "Xóc Đĩa",
         [2012] = "Bầu Cua",
+        [2305] = "Tài Xỉu Livestream",
+        [2306] = "Xóc Đĩa Livestream",
         [2506] = "Aviator",
     };
 

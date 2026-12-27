@@ -128,10 +128,10 @@ internal sealed partial class BauCuaBonusNarrator(
     }
 
     /// <summary>Work loop of the zone's socket, its 23000: a watcher for the zone from now on, in place of the one it had.</summary>
-    public BauCuaBonusWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public BauCuaBonusWatcher Watch(long playerId, string displayName, short? avatarId, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new BauCuaBonusWatcher(this, zone, playerId, displayName);
+        var watcher = new BauCuaBonusWatcher(this, zone, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
@@ -239,9 +239,10 @@ internal sealed partial class BauCuaBonusNarrator(
     /// The players at the table — the asker first, then every other one watching here, one each — with their golds read, at most
     /// <paramref name="most"/> (23016, §6.7).
     /// </summary>
-    public async Task<IReadOnlyList<BauCuaBonusSeat>> PlayersAsync(long askerId, string askerName, int most, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<BauCuaBonusSeat>> PlayersAsync(
+        long askerId, string askerName, short? askerAvatar, int most, CancellationToken cancellationToken)
     {
-        var players = new Dictionary<long, string> { [askerId] = askerName };
+        var players = new Dictionary<long, (string Name, short? Avatar)> { [askerId] = (askerName, askerAvatar) };
         foreach (var watcher in _watchers.Keys)
         {
             if (players.Count >= most)
@@ -249,7 +250,7 @@ internal sealed partial class BauCuaBonusNarrator(
                 break;
             }
 
-            players.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            players.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         var listed = await SeatsOfAsync(players, cancellationToken);
@@ -751,10 +752,10 @@ internal sealed partial class BauCuaBonusNarrator(
     /// <summary>The players watching here as seats — <paramref name="first"/>'s player first —, at most <see cref="SeatsShown"/>.</summary>
     private async Task<IReadOnlyList<BauCuaBonusSeat>> SeatsAsync(BauCuaBonusWatcher? first, CancellationToken cancellationToken)
     {
-        var players = new Dictionary<long, string>();
+        var players = new Dictionary<long, (string Name, short? Avatar)>();
         if (first is not null)
         {
-            players[first.PlayerId] = first.DisplayName;
+            players[first.PlayerId] = (first.DisplayName, first.AvatarId);
         }
 
         foreach (var watcher in _watchers.Keys)
@@ -764,17 +765,19 @@ internal sealed partial class BauCuaBonusNarrator(
                 break;
             }
 
-            players.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            players.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         return await SeatsOfAsync(players, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<BauCuaBonusSeat>> SeatsOfAsync(Dictionary<long, string> players, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<BauCuaBonusSeat>> SeatsOfAsync(
+        Dictionary<long, (string Name, short? Avatar)> players, CancellationToken cancellationToken)
     {
         long[] ids = [.. players.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));
-        return [.. ids.Select((playerId, i) => new BauCuaBonusSeat(playerId, players[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)))];
+        return [.. ids.Select((playerId, i) =>
+            new BauCuaBonusSeat(playerId, players[playerId].Name, golds[i].Gold, AvatarNames.IdFor(playerId, players[playerId].Avatar)))];
     }
 
     /// <summary>How many are at the table: every player watching here, once, and the <paramref name="guests"/> (<c>tTU</c>).</summary>

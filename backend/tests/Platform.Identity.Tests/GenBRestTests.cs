@@ -162,11 +162,15 @@ public sealed class GenBRestTests(PostgresFixture fixture)
         Assert.Equal("OK", loaded.RootElement.GetProperty("status").GetString());
         Assert.Equal(200, loaded.RootElement.GetProperty("code").GetInt32());
         var row = Assert.Single(loaded.RootElement.GetProperty("data").EnumerateArray());
-        AssertKeys(row, "extra_balance");
+        // Both balances since chat 03 of the fourth round: the profile popup reads main_balance beside it (T627/PopupUserInfo.ts:367-368).
+        AssertKeys(row, "main_balance", "extra_balance");
         var inLedger = await api.Db.ScalarAsync<long>(
             $"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.PlayerSafe} AND owner_id = {playerId}");
+        var mainInLedger = await api.Db.ScalarAsync<long>(
+            $"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.PlayerMain} AND owner_id = {playerId}");
         Assert.Equal(1_234_567, inLedger);
         Assert.Equal(inLedger, row.GetProperty("extra_balance").GetInt64());
+        Assert.Equal(mainInLedger, row.GetProperty("main_balance").GetInt64());
         Assert.Equal(entries, await api.Db.ScalarAsync<long>("SELECT count(*) FROM ledger.entry"));
 
         using var noSession = await ReadAsync(await client.PostAsync("/api/pay/safe-load", Untyped(""), Ct));

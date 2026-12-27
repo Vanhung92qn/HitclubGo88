@@ -23,8 +23,13 @@ internal static class SlotBotPlan
     /// <summary>The growth the bots give a jackpot, in parts of ten thousand of its seed a day: the owner's 3%.</summary>
     public const int GrowthBpPerDay = 300;
 
-    /// <summary>A bot's spin at the peak, by the stake's place among the version's three: the cheapest the most often.</summary>
-    private static readonly TimeSpan[] PeakEveryByStake = [TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(240)];
+    /// <summary>
+    /// A bot's spin at the peak, by the stake's place among the version's: the cheapest the most often. Three places were enough until
+    /// Mèo Tài Lộc (605), whose client offers five (docs/cong/go88/HOP-DONG-SLOT-LON.md §6.5); the two new ones carry the same growth on,
+    /// and no version of three stakes ever reaches them.
+    /// </summary>
+    private static readonly TimeSpan[] PeakEveryByStake =
+        [TimeSpan.FromSeconds(40), TimeSpan.FromSeconds(90), TimeSpan.FromSeconds(240), TimeSpan.FromSeconds(600), TimeSpan.FromSeconds(1500)];
 
     /// <summary>
     /// The day's curve summed over a whole day, in seconds at the peak: a pool's spins a day are this over its
@@ -55,7 +60,7 @@ internal static class SlotBotPlan
         var place = machine.Stakes.ToList().IndexOf(stake);
         if (place is < 0 || place >= PeakEveryByStake.Length)
         {
-            throw new ArgumentException($"Stake {stake} is not one of game {machine.GameId}'s three.", nameof(stake));
+            throw new ArgumentException($"Stake {stake} is not one of game {machine.GameId}'s, or its place is past the plan's.", nameof(stake));
         }
 
         int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];

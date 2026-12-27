@@ -236,12 +236,12 @@ Bước 0.2 đã tự đọc LCA (183 dòng) và `T583/appConfig.js:18-20` [TỰ
 mục 2.1):
 - Api phát, thay profile tĩnh mà cửa cổng phát tạm từ 13/12 (`deploy/portal/Caddyfile`, commit c168b0b9). Cùng bốn đường `/8go88`,
   `/8go88demo`, `/ahit`, `/ahitdemo` ở mọi cổng đời B; URL dựng từ `Platform:PublicOrigin`; không rẽ nhánh theo tên cổng.
-- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load`, (Pha 3 C7a) `/api/history/*`, (TX MD5 M6) `/faq/*` và (mục 4.3) `/loyalty/ext/v1/profile` tới api; `/ws/card`, `/ws/mini` tới
+- Cửa cổng (B5, `deploy/portal/Caddyfile`): bốn đường profile, `/api/user/*`, `/api/pay/safe-load` + `/api/pay/safe-transfer` + `/api/pay/verify-device-withdraw` (chat 03 đợt 4; mục 2.9), (Pha 3 C7a) `/api/history/*`, (TX MD5 M6) `/faq/*` và (mục 4.3) `/loyalty/ext/v1/profile` tới api; `/ws/card`, `/ws/mini` tới
   màu gamehost đang chạy (như `/ws/*` của Sunwin). Không đường nào khác của api ra ngoài (relay Live, `/health/ready` ở trong). Không
   access log: `verify?token=` mang `session_id`, `Sec-WebSocket-Protocol` mang `token2`. `DeployConsistencyTests` đối chiếu các đường
   này với hằng số trong mã (mọi tệp `SimmsJsonRest*.cs` từ C7a: hằng ở tệp partial trước đó lọt khỏi bài). `/api/history/*` có dấu sao
   vì client gọi `…/bets/?from=…` (có gạch chéo cuối), mà matcher `path` của Caddy so đúng từng ký tự.
-- So từng khoá với profile tạm, CHỈ khác mười chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b, `rankingConfig.urlRanking` từ C7c (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
+- So từng khoá với profile tạm, CHỈ khác mười một chỗ — sáu của 2.1, thêm `bet_history_url` từ Pha 3 C7a, `jackpot_history_url` và `dua_top_tx` từ C7b, `rankingConfig.urlRanking` từ C7c, `deleteLSCConfig.url` từ phiếu 06 mục 5 (bài test so cây JSON, đòi đúng tập khác biệt này, và ghim nguyên byte `cfWeb`,
   `configLobby`; profile chỉ đi bằng JSON nên chỉ có một mã hoá). Hai chỗ `cfWeb`, `configLobby` thêm ở B6 (lead cổng duyệt S2, S3 ngày
   14/12) sau khi e2e trên bản build Hitclub a4589828e bắt được lỗi; dòng client dẫn theo nguồn đã vá của bản build đó (Hitclub `C:\Hitclubgo88\Client\hitclub`
   a4589828e, Go88 `C:\Hitclubgo88\Client\go88-m1` 41bdc9a8):
@@ -258,9 +258,16 @@ mục 2.1):
 | `jackpot_history_url` | không có | `https://<host>/api/history/jackpots` | nút lịch sử nổ hũ của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.2). Client (GCM:754) nối `?game_id=<số>&offset=…&limit=…`, không token |
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
 | `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
+| `deleteLSCConfig` | không có | `{url: "https://<host>/api/history/settings"}` | nút "tự xoá lịch sử cược" và hai ô chọn thời gian của popup cài đặt (phiếu 06 mục 5; mục 4.10). Chỉ khoá `url`: client gộp đối tượng này lên mặc định của nó (`T607/RMCDeleteLSCConfig.ts`:11-13), vốn có đủ mười mốc nhưng không có địa chỉ nào |
 | `inbox` | không có | `{list, system, read, delete, count}` → `https://<host>/api/inbox/{user,system,read,delete,count}` | hộp thư + chuông (phiếu C, C1; mục 4.7). Client (Go88 GCM:918, Hitclub GCM:932) lấy từng khoá làm URL một lời gọi POST. Thiếu thì URL `""` = chính trang ⇒ chuông không đếm, thư không hiện |
 | `quest` | không có | `{list, reward, count}` → `https://<host>/api/quest/{list,reward,count}` | nhiệm vụ (phiếu C, C3a; mục 4.8). Client đọc như `inbox` (cùng dòng GCM). Thiếu thì popup "Nhiệm vụ" POST vào chính trang ⇒ "Không thể kết nối đến máy chủ !" (`T586/EventController.ts`:182-186) |
 | `popupEventConfig` | không có | `{lsEvents: []}` | tab "Sự kiện" của cùng popup (phiếu C, C3a; mục 4.8): `getEventPopupConfig` chép khoá này (`T607/RMCPopupEventConfig.ts`:14-16), `TabEventController.initData` đọc `lsEvents.length` không chặn (`T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là tab ném lỗi; mảng rỗng hiện nút "không có sự kiện" |
+| `user.update_info_url` | không có | `https://<host>/api/user/update-info` | hộp thông tin tài khoản: đổi avatar, đổi mật khẩu (chat 03 đợt 4; mục 2.8). Thiếu thì bốn tên của client (`changePassURL`, `changeUserName`, `activatePhoneURL`, `updateUserIDURL`) POST vào chính trang |
+| `user.auth_changepw_url2` | không có | `https://<host>/api/user/auth` | ảnh captcha của popup đổi mật khẩu (mục 2.8). Thiếu thì popup xin captcha ở chính trang ⇒ không bao giờ có ảnh |
+| `pay.urls.postSafeTransfer` | không có | `https://<host>/api/pay/safe-transfer` | két sắt: nạp vào két, rút khỏi két (chat 03 đợt 4; mục 2.9). Thiếu thì nút Chuyển POST vào chính trang |
+| `pay.urls.postVerifyDeviceWithdraw` | không có | `https://<host>/api/pay/verify-device-withdraw` | kiểm thiết bị trước khi rút khỏi két, chỉ gọi khi người chơi đã có số điện thoại (mục 2.9) |
+| `eAuthenticator` | không có | `{info, register, unbind, androidURL, iosURL, webURL}` → `https://<host>/api/user/totp`, `…/totp/register`, `…/totp/unbind` + ba trang tải app | tab bảo mật: mã QR, kích hoạt, hủy (chat 03 đợt 4, gói 1b; mục 2.10). Client lấy nguyên đối tượng (GCM:764 Hitclub, :772 Go88) rồi gọi từng khoá theo tên. Thiếu cả khoá: bản client đã vá bỏ qua êm (`null == eAuthenticator` ⇒ không gọi gì), chưa vá thì ném `TypeError` |
+| `otp` | không có | `{register, unbind, setting}` → `…/totp/register`, `…/totp/unbind`, `https://<host>/api/user/otp/setting` | ba nút radio + hai công tắc của tab bảo mật (mục 2.10). **Cố tình không gửi** `get-otp` (client hỏi bằng `hasOwnProperty`: đó là mã Telegram/SMS server này không gửi) và `info` (`requestGetOTPInfo` không có chỗ gọi nào trong cả hai client — công tắc đi theo trả lời đăng nhập và xác thực phiên) |
 
 - Giữ nguyên: `user.{login_url, verify_token_url, logout_url, auth_url}`, `server_vg.card_game.{uri, isNeedVerifyTokenFirst: false,
   isSkipVerifyWhenLogin: false}`, `server_vg.mini_game.uri`, `pay.urls.postSafeLoad`, `isEnableRecaptcha: 0`.
@@ -268,10 +275,11 @@ mục 2.1):
   (`SimmsJsonFaq`). Trước đó là `{}`: bản client chưa có vá FAQ-1 không vẽ được ảnh FAQ từ xa nào (`HOP-DONG-TAI-XIU-MD5.md` §11 mục 3). Ảnh luật
   có sẵn trong client không phục vụ: bị cắt ở popup màn dọc (`HOP-DONG-MINI-SLOT.md` §7.4).
 - Không gửi `activePublicLobbyWeb` (chủ chốt không bật sảnh công khai), cũng không gửi các khoá REST sảnh `jackpot_url`, `top_user_url`,
-  `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top) và
-  `deleteLSCConfig` (khối "tự xoá lịch sử" trong popup lịch sử cược) giữ như hôm nay, không gửi. Thiếu `deleteLSCConfig`
-  thì mặc định của client (`T607/RMCDeleteLSCConfig.ts:4-11`) không có `url`, và cả hai cổng gọi `GET /undefined` ở lần vào sảnh đầu
-  (`T589/LobbyViewController.ts:974`) ⇒ 404, nhánh lỗi. Vá U-1 (26/12, gói Y): địa chỉ thiếu thì client không gửi gì, chỉ chạy nhánh lỗi. REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
+  `gameStatusConfig` (chưa phục vụ). `inbox` gửi từ phiếu C (C1, 18/12; mục 4.7); `quest` và `popupEventConfig` từ C3a (mục 4.8). Lead cổng chốt 14/12 (C7): `top_user_url` (Tài Xỉu tô màu chat theo top)
+  giữ như hôm nay, không gửi. `deleteLSCConfig` cũng từng để trống như thế — thiếu nó thì mặc định của client
+  (`T607/RMCDeleteLSCConfig.ts:4-11`) không có `url`, và cả hai cổng gọi `GET /undefined` ở lần vào sảnh đầu
+  (`T589/LobbyViewController.ts:974`) ⇒ 404, nhánh lỗi; vá U-1 (26/12, gói Y) làm client không gửi gì khi địa chỉ thiếu. Từ phiếu 06 mục 5
+  (lead chốt 27/12) cổng gửi `deleteLSCConfig.url` và phục vụ thật (mục 4.10). REST VIP (mục 4.3) trả 404 ⇒ nhánh lỗi, vô hại.
 
 Khoá của game và nhà cung cấp — `configLivestream`, `kenoSocket`, `numbergame`, `lodeConfig`, `sbConfig`, `SportsbookConfig`, `c5Config`,
 `voltaConfig`, `urlTXLive*`, `urlXDLive*`, `socketTechPlay`, `urlSocketXD`, `urlKeno`, `urlApiAuthLive`… — chỉ thêm khi game đó có
@@ -505,7 +513,7 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
 | `POST /api/user/register` | [H] PDK | công tắc đăng ký, captcha, rồi `SignUpAsync` | như đăng nhập |
 | `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết hay bị khoá: `{status: "FAIL", code: 401, message, data: []}`; không rõ: HTTP 503 (dưới đây) |
 | `POST /api/user/logout` (`X-TOKEN`) | đăng xuất | `SignOutAsync` với `session_id` | `{status: "OK", code: 200, message: ""}` |
-| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, message: "", data: [{extra_balance}]}`; phiên hết: `{status: "FAIL", code: 401, message}` |
+| `POST /api/pay/safe-load` (`X-TOKEN`) | mục 2.5 | ĐỌC số dư chính và số dư két trong sổ cái, không ghi gì | `{status: "OK", code: 200, message: "", data: [{main_balance, extra_balance}]}`; phiên hết: `{status: "FAIL", code: 401, message}` (mục 2.9) |
 
 - Mọi trả lời là HTTP 200 kèm `{status, code, message, …}`, kể cả khi vượt giới hạn tần suất (KHÔNG 429): client chỉ đọc thân và bật lại
   nút khi HTTP 200–399 ([H] PDN:492-493, PDK:159). `code` trong thân: 200 thành công; 400 kèm `auth: 1` thiếu captcha; 203 captcha sai;
@@ -519,7 +527,10 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
   xác thực (WCH:219-241). Bật nó thì lỗi xác thực chặn việc mở socket và mã 503 phải xét lại.
 - 🔴 Trả lời LỖI của `login` và `register` không bao giờ có khoá `data`: PDK coi mọi `data` là thành công (PDK:162-163) rồi đọc
   `data[0].token`.
-- Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `otps`, `deny_game_ids`, `p`.
+- Không gửi trong trả lời đăng nhập: `username_tmp` / `changed_username` (ép đổi tên), `force_up`, `deny_game_ids`, `p`.
+- **Có gửi từ gói 1b** (mục 2.10), chỉ khi người chơi ĐÃ kích hoạt Authenticator: `otps: [{"type":"TOTP","enable":true}]` và bốn công tắc
+  `allow_login`, `allow_login_other_device`, `allow_withdraw`, `allow_withdraw_safe` — cùng `data[0]` của **đăng nhập và xác thực phiên**.
+  Chưa kích hoạt thì bỏ hẳn năm khoá: client xóa cờ của chính nó trước khi đọc ([H] LS:429-444, PDN:610-623), nên im lặng đọc là "chưa có".
 - `fullname` = tên hiển thị, `username` = tên đăng nhập.
 - Không kiểm `sign` / `time` (mục 2.2): muối nằm trong mã client, ai cũng đọc được. `fg` / `fg_id`: server không cần, không lưu, không log.
 - Chống CSRF (câu hỏi mở 9): mọi POST của `/api/*` bị từ chối khi `Origin` có mặt mà khác origin của cổng (so đúng từng ký tự với
@@ -599,6 +610,130 @@ Mở lại trang bằng `session_id` đã lưu: đi qua xác thực phiên, khô
 - `aff_id` (query `?a=` của trang) là mã giới thiệu, như `affId` của Sunwin; mã lạ thì đăng ký không có người giới thiệu.
 - Cùng bộ giới hạn đăng ký theo địa chỉ với `/id` của Sunwin (`SignupLimiter`, 30 lần/giờ mỗi địa chỉ), cộng giới hạn chung 120 lần/phút.
 - Lỗi ⇒ client toast `message` và tự xin captcha mới.
+
+### 2.8 Hộp thông tin tài khoản — avatar và đổi mật khẩu (chat 03 đợt 4, 27/12)
+
+Một lệnh duy nhất phục vụ cả hai: `user.update_info_url` = `POST /api/user/update-info`. Client trỏ bốn tên của nó vào đó cùng lúc
+(`changePassURL`, `changeUserName`, `activatePhoneURL`, `updateUserIDURL` — [H] `T606/GameConfigManager.ts:775-779`), nên phần thân gửi
+lên nói rõ việc nào: có `avatar` ⇒ đổi ảnh; có `password` ⇒ đổi mật khẩu. Phiên đi ở header `X-TOKEN`.
+
+| Mã | Client làm gì | Server dùng khi nào |
+|---|---|---|
+| 200 | thành công; đọc `data[0]` **không chắn** | đổi xong |
+| 400 | toast `message` (mã DUY NHẤT hai popup toast: IconAvarta:30, PCP:166, 194-196) | mọi từ chối: phiên hết, sai mật khẩu hiện tại, mật khẩu mới yếu/trùng, ảnh lạ, chưa nhập captcha (kèm `auth: 1`) |
+| 203 | xin ảnh captcha mới, xoá ô, toast `message` | captcha sai / đã tiêu / hết hạn |
+
+Mã nào khác 400/500/200/203 ⇒ popup đổi mật khẩu **không làm gì cả** (PCP:166-193), nên không bao giờ gửi. Phiên hết hạn ở lệnh này đi
+bằng 400 chứ không phải 401 như các lệnh khác: 401 sẽ để người chơi nhìn một popup không trả lời gì.
+
+**Đổi avatar** ([H] `T627/PopupUserAvarta.ts:16-23`, `T626/IconAvarta.ts:23-34`):
+- Bảng ảnh của client có **60** khung, `"Avatar0"`..`"Avatar59"`; popup dựng đúng 60 ô và gửi lại **tên khung**.
+- Thân: `{"avatar":"AvatarN"}`. Trả lời: `{status:"OK", code:200, message:"", data:[{avatar:"AvatarN"}]}`.
+- Lưu thành id 1..60 ở `identity.player.avatar_id` (V820 nới `ck_player_avatar` từ 1..20 của V432 — 20 là bảng URL của Sunwin,
+  `AvatarUrls`). Tên khung ↔ id: `AvatarNames` (`Platform.Core/Identity/AvatarNames.cs`), id = số khung + 1.
+- Hiện ngay: popup tự vẽ lại theo `data[0].avatar`; trang tải lại thì đọc `avatar` của trả lời đăng nhập / kiểm phiên, và `a` của cmd 100.
+  Người chưa chọn ⇒ **không gửi khoá `avatar`** và `a` = `""`, để trang giữ ảnh nó nhớ trong localStorage, nếu không thì `"Avatar0"`
+  (BS:319-328).
+- **Ghế bàn game đời B** (Bát Môn 6016, Tam Hoa 11016, Bầu Cua Bonus 23016, Bắn Cá 1001/1006) cũng vẽ ảnh đã chọn: bốn bảng ghế dùng
+  chung một bảng khung 60 ô, lấy id qua `AvatarNames.IdFor(playerId, avatarId)` — chọn rồi thì ảnh đó, chưa chọn thì ảnh suy từ id như
+  trước (1..20), nên người chưa chọn không đổi mặt. Giá trị đi theo **phiên socket** (`Session.AvatarId`, đọc lúc socket đăng nhập), nên
+  đổi ảnh giữa chừng thì bàn nhận ảnh mới ở lần mở socket sau; popup và sảnh thì đổi ngay. Khách ảo vẫn lấy ảnh suy từ id của chúng.
+
+**Đổi mật khẩu** ([H] `T615/PopupChangePassword.ts`):
+- Captcha lấy ở `user.auth_changepw_url2` — chính là `auth_url`: một loại ảnh phục vụ cả đăng nhập, đăng ký và đổi mật khẩu (PCP:115 gửi
+  phiên trong `"x-token"`, phần thân server không đọc).
+- Thân: `{fullname, password, old_password, token, captcha}`. `fullname` là tên hiển thị sẵn có, **không đọc**. Captcha bị tiêu TRƯỚC khi
+  thử mật khẩu, như ở đăng nhập.
+- Trả lời thành công: `{status:"OK", code:200, message:"", data:[{password_level:2}]}`. `password_level` = 1 là giá trị duy nhất khiến
+  popup không cho đóng (PCP:216-220), nên luôn gửi 2 — luật mật khẩu của server (6–30, có chữ và số) đã mạnh hơn luật client (≥ 6).
+- Câu chữ từ chối: "Mật khẩu hiện tại không đúng." · "Mật khẩu mới phải khác mật khẩu hiện tại." · câu của `IdentityRules.CheckPassword`
+  cho mật khẩu mới yếu · "Tài khoản của bạn đã bị khoá…" (V541) · "Bạn đã nhập sai quá nhiều lần…" (cùng bộ đếm với đăng nhập:
+  `SignInThrottle`, để một phiên bị lấy cắp không thành máy dò mật khẩu).
+- **Trang vừa đổi vẫn sống; mọi login KHÁC của người đó bị thu hồi** với `revoke_reason = 10` (`LoginEnd.PasswordChanged`, V820).
+  Lý do giữ lại: đổi xong popup toạt "Cập nhật mật khẩu thành công!", tự lưu mật khẩu mới, đóng lại và cho chơi tiếp (PCP:181-193) —
+  không có bước đăng nhập lại, đá trang đó là khác hành vi gốc (lead cổng chốt 27/12).
+  ⚠ Trên thực tế danh sách thu hồi luôn RỖNG: `uq_login_one_live` (V005) chỉ cho MỘT login sống mỗi người, mà login đó chính là
+  trang đang gọi. Câu lệnh và mã 10 là lưới đỡ cho ngày luật một-login-một-người đổi.
+- Một giao dịch dưới khoá dòng người chơi (`FOR NO KEY UPDATE`, như `CreateLoginAsync`): mật khẩu hiện tại được đối chiếu với **đúng** mã
+  băm mà mật khẩu mới ghi đè; băm chậm (~66 ms) tính ngoài khoá. Băm đổi giữa chừng (admin đặt lại, hoặc một lần đăng nhập khác làm mới
+  băm) ⇒ đọc và thử lại một lần, rồi mới trả "hệ thống bận" — y như `SignInAsync`.
+
+**Chưa phục vụ ở lệnh này** (trả 400 "Chức năng này chưa được hỗ trợ."): đổi tên hiển thị (`{fullname}` một mình), kích hoạt số điện
+thoại. Xoá lịch sử giao dịch (`deleteLSCConfig`) là việc của chat 06.
+
+### 2.9 Két sắt — nạp vào két, rút khỏi két (chat 03 đợt 4, 27/12)
+
+Hai đường mới, cùng `pay.urls` với `postSafeLoad` ([H] `T606/GameConfigManager.ts:894-897`), phiên đi ở header `X-TOKEN`:
+`POST /api/pay/safe-transfer` và `POST /api/pay/verify-device-withdraw`. Popup: [H] `T609/PopUpKetSat.ts` (PKS).
+
+**Chuyển** (PKS:208-255):
+- Thân client gửi: `{amount, type, otp_code, isverifydevicewithdraw, os, device, fg, browser}`. Server **chỉ đọc** `amount` (số JSON
+  nguyên, client đã làm tròn ở PKS:56, 73) và `type` (`"DEPOSIT"` nạp vào két, `"WITHDRAW"` rút ra). `fg` không lưu, không log (mục 2.7).
+- Thành công: `{status:"OK", code:200, message:"", data:[{main_balance, extra_balance}]}` — hai số dư SAU khi chuyển, popup hiện thẳng.
+- Từ chối: `{status:"FAIL", code, message}` **và KHÔNG có `data`** — client coi `status == "OK"` **và** `data[0]` có mặt là xong
+  (PKS:226-230), nên một `data` kèm lời từ chối sẽ thành "đã chuyển". Mã: 1 lỗi nghiệp vụ, 401 phiên hết, 403 Origin lạ, 429 quá nhanh.
+- Câu chữ (dùng lại của cổng Sunwin, `SafeMessages`): "Vui lòng nhập số tiền hợp lệ." (thiếu/0/âm/lẻ/chuỗi/quá 2^53−1) · "Vượt quá số
+  tiền bạn có." · "Vượt quá số tiền bạn có trong két." · `type` lạ ⇒ "Chức năng này chưa được hỗ trợ."
+- Tiền: **một giao dịch sổ cái hai bút toán** qua `PlayerSafe` — cùng lớp, cùng loại tham chiếu (`LedgerReferenceKind.SafeTransfer`) và
+  cùng hai tài khoản (`AccountKind.PlayerMain` ↔ `AccountKind.PlayerSafe`) mà cổng Sunwin dùng (`docs/HOP-DONG-TAI-KHOAN-SANH.md` mục 1).
+  Không đọc số dư rồi mới quyết: ràng buộc không âm của sổ cái phân xử mọi cuộc đua, nên hai lần bấm rút cùng lúc chỉ một lần đi qua.
+- Kết quả **không rõ** (sổ cái có thể đã ghi) không bao giờ là "thất bại" (CLAUDE.md §3 luật 10): trả câu riêng mời người chơi xem lại số
+  dư, không tự bù trừ bằng khoá mới.
+- Giới hạn: 30 lượt chuyển một người một phút (`PaygateEndpoints.MoveLimiter`, dùng chung với cổng Sunwin) ⇒ 429 "Thao tác quá nhanh…".
+
+**Kiểm thiết bị trước khi rút** (PKS:102-133): popup chỉ gọi khi người chơi ĐÃ có số điện thoại. Thân `{fg}`. Trả
+`{status:"OK", code:1, message:""}` = thiết bị quen, rút thẳng không cần OTP; `code:0` = phải nhập OTP. Phiên hết ⇒ 401 kèm câu chữ
+(popup toast `message`, PKS:123-125). Chừng nào sandbox chưa gửi được OTP (gói 3) thì luôn là 1.
+
+**Chưa đọc**: `otp_code` — popup chỉ điền khi `OTPInfo.allow_withdraw_safe` bật. Từ gói 1b người chơi bật được công tắc đó (mục 2.10);
+két sắt vẫn **chưa** đòi mã, việc đó đi cùng chốt chặn đăng nhập ở gói 1b-2.
+
+### 2.10 Tab bảo mật — Authenticator OTP (chat 03 đợt 4, gói 1b, 27/12)
+
+Bốn đường, phiên ở header `X-TOKEN`. Tab: [H] `T627/LayerUserSecurityEAuthen.ts` (LUSE) + `T628/UserSecurityOTPActive.ts` (USOA);
+[G] `T626/LayerUserSecurityEAuthen.ts` + `T627/UserSecurityOTPActive.ts` — **cùng số dòng**.
+
+| Khoá profile | Đường | Phương thức | Thân client gửi | Server đọc |
+|---|---|---|---|---|
+| `eAuthenticator.info` | `/api/user/totp` | GET | — | — |
+| `eAuthenticator.register` | `/api/user/totp/register` | POST | `{type, otp_code, fg_id}` | `type` (phải là `"TOTP"`), `otp_code` |
+| `eAuthenticator.unbind` | `/api/user/totp/unbind` | POST | `{otp_code}` | `otp_code` |
+| `otp.setting` | `/api/user/otp/setting` | POST | `{login_action, otp_type, otp_code, withdraw_actions, fg_id, browser}` | `login_action`, `otp_code`, `withdraw_actions` |
+
+**Mã QR** (LUSE:141-160): trả `{status:"OK", code:200, message:"", data:["data:image/png;base64,…"]}` — MỘT chuỗi, client đưa thẳng cho
+`new Image()` (`i.src = data[0].replace("\n","")`); CSP của cổng có `img-src 'self' data:` nên trình duyệt vẽ được. Client đọc `data[0]`
+**không chắn** khi `code == 200` ⇒ trả lời 200 luôn phải có `data`. Mỗi lần mở tab là một bí mật MỚI đè lên bí mật đang chờ; đã kích hoạt
+rồi thì **không** vẽ đè (phải hủy trước) ⇒ `{code:400, message:"Bạn đã kích hoạt Authenticator OTP."}`.
+
+**Kích hoạt** (LUSE:92-128): mã 200 ⇒ client đặt `OTPInfo = data[0]`, lật tab sang trạng thái đã bật, gọi lại xác thực phiên. `message`
+**luôn** được toast (LUSE:117) ⇒ mọi trả lời, kể cả thành công, phải có câu chữ. Kích hoạt xong **mọi công tắc đều tắt**; tab hiện ra để
+người chơi tự bật.
+
+**Hủy** (LUSE:60-79): mã 200 ⇒ lật về trạng thái chưa bật và xin mã QR mới. `data` rỗng: không công tắc nào còn đứng.
+
+**Ba nút radio + hai công tắc** (USOA:141-171 `generateData`): `login_action` ∈ `"ALLOW_LOGIN"` (mọi lần đăng nhập) ·
+`"ALLOW_LOGIN_OTHER_DEVICE"` (thiết bị lạ) · `"DISABLE_LOGIN_OTP"` (không hỏi lúc đăng nhập); `withdraw_actions` =
+`[{type:99,is_enable},{type:101,is_enable}]` — 99 rút ví, 101 rút két. Client xét `status == "OK"` rồi đọc `data[0]` (USOA:84-89) ⇒
+thành công trả `{status:"OK", code:200, message:"Đã lưu thiết lập bảo mật.", data:[{allow_login, allow_login_other_device,
+allow_withdraw, allow_withdraw_safe}]}`. Một `login_action` lạ ⇒ 400 "Chức năng này chưa được hỗ trợ.", không ghi gì.
+
+**Lưu** (V821 `identity.player_totp`, một hàng một người):
+- Bí mật **niêm phong AES-256-GCM** dưới `IDENTITY_TOTP_KEY` (`TotpSecretProtector`, cùng lớp với authenticator của trang admin) — khoá ở
+  môi trường tiến trình, **không bao giờ** trong database: ai đọc được bảng này cũng không suy ra mã của ai.
+- `confirmed_at` phân biệt bí mật đang chờ với authenticator đã kích hoạt; `login_action` 0/1/2 là ba nút radio.
+- 🔴 **Mỗi mã tiêu đúng một lần**: bước (step, RFC 6238 §5.2) mà mã khớp được ghi bằng **chính câu lệnh làm việc đó**, với điều kiện
+  `last_step IS NULL OR last_step < $step` (CLAUDE.md §3 luật 18) ⇒ mã bị nhìn trộm chết ngay khi người chơi dùng nó, và hai lời gọi mang
+  một mã thì đúng một lời gọi đi qua. Cửa sổ lệch đồng hồ ±1 bước, như trang admin.
+- Thuật toán đúng mặc định của mọi app xác thực: HMAC-SHA1, 6 số, 30 giây (`Totp`, dùng chung với trang admin).
+
+🔴 **`IDENTITY_TOTP_KEY` là khoá TUỲ CHỌN** (khác `ADMIN_TOTP_KEY`): thiếu khoá thì cổng khởi động bình thường, mọi thứ khác chạy như cũ,
+và bốn đường trên trả `{code:400, message:"Tính năng Authenticator chưa được mở."}` — không bí mật nào được tạo, nên không ai bị kẹt với
+một QR mà không mã nào xác nhận được. Khoá có mặt nhưng sai định dạng (không phải 64 chữ hex) thì cổng **dừng** lúc khởi động: gõ nhầm
+không được phép âm thầm tắt một tính năng bảo mật.
+
+**Chưa làm (gói 1b-2)**: đăng nhập **chưa** hỏi mã, dù `login_action` đã lưu. Khi làm, `ALLOW_LOGIN_OTHER_DEVICE` sẽ xử như "hỏi mọi lần"
+(fail-closed): dây này không lưu dấu vân thiết bị nào (mục 2.7), nên "thiết bị đã thấy" là điều server không biết được; một công tắc bảo
+mật không giữ được lời hứa thì giữ theo lối chặt.
 
 ## 3. Socket card
 
@@ -684,12 +819,12 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
 
 **Cổng gửi** (bước 2.2, làm ở B4; lead cổng trả lời Q1–Q3 ngày 13/12, `../KE-HOACH-HITCLUB-GO88.md` mục 2.2; mã:
 `SimmsJsonSocketDialect`):
-- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a: "", pvr, bcm}]`,
+- Sau `[1, true]` của zone `Simms`, cùng một lần: `[5, {cmd: 100, As: {vip: 0, gold, chip: 0, safe}, id, uid, u, a, pvr, bcm}]`,
   `[5, {cmd: 104, ur: 0, bcm, na: 0}]`, rồi `[5, {cmd: 317, As}]` cùng số dư với cmd 100 (từ C2, xem dòng 317 dưới đây). Không `lr` (cổng chưa có bàn), không `gC`, không thông báo người chơi (chúng đi cùng bàn bài —
   host đời B chưa có bàn). `bcm` luôn là mảng, kể cả rỗng: chữ chạy chọn dòng theo `.length` (BC:94-96). Socket mini: chỉ `[1, true]`.
   - `vip`, `chip` = 0: cả hai client chỉ ghi, không chỗ nào đọc; cấp VIP ở sảnh lấy từ mục 4.3.
   - `id` = id người chơi (số); `uid` = `u` = id dạng chữ, như Sunwin (khung chat, bàn của Pha 3 phải dùng đúng giá trị này); `pvr` = có số
-    điện thoại đã xác minh; `a` = `""`.
+    điện thoại đã xác minh; `a` = tên khung avatar người chơi đã chọn (`AvatarNames`, mục 2.8), `""` khi chưa chọn.
   - `gold` / `safe` = số dư sổ cái đọc lúc đăng nhập.
 - 104 đẩy lại mỗi khi chữ chạy đổi, và thêm một lần sau đăng nhập nếu có thư chưa đọc hay tin mới; `ur` / `na` mang đúng số như Sunwin
   (client đọc rồi bỏ, mục 4.6).
@@ -832,6 +967,10 @@ Một nhiệm vụ (initItem, ItemData.ts:53-127):
   Ván huỷ-hoàn và ván đang chơi không tính; nổ hũ không phải ván.
 - Tiền cược: bàn bài = mức bàn; lượt quay slot = tiền cược của chính lượt đó (`game.slot_spin.total_bet`; lượt miễn phí = 0 — sổ cái gộp
   cược và thắng của một lượt thành một bút toán ròng); game khác = khoản rời ví trong ván. Thắng = ròng > 0.
+- 🔴 Tiền cược là phần THẬT SỰ ĐƯỢC CHƠI: phần quay lại ngay trong ván (cân cửa Tài Xỉu — `round_player.refund`) bị trừ, đúng như cột "Cược"
+  của lịch sử mọi game (§4.9). Ván được hoàn trọn vẫn là MỘT VÁN đã chơi (nhiệm vụ đếm số ván vẫn +1) nhưng cộng 0 vào nhiệm vụ đếm tiền
+  cược: đặt một mình rồi được trả lại nguyên thì không được lấy thưởng của quỹ khuyến mãi (lead chốt 27/12; phiếu 06 gói 1b, V840 nới `ck_quest_round_stake`
+  xuống 0). Hàng ghi trước V840 (24–27/12) vẫn giữ số cũ; không viết lại.
 - Ngày của ván = ngày nghiệp vụ (Asia/Ho_Chi_Minh) lúc ván KẾT THÚC (giao dịch sổ cái cuối cùng của ván), không phải lúc người thua cử động
   lần cuối (là lúc đặt). Nhiệm vụ ngày đếm ván của hôm nay, mất lúc 00:00 dù chưa nhận (Q4); nhiệm vụ chung đếm từ ngày C3b chạy.
 - Ván được ghi vào `lobby.quest_round` mỗi lần `list` / `count` / `reward`: quét từ lần quét trước lùi 1 giờ (ván còn chơi lúc đó được bắt ở
@@ -906,6 +1045,7 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
     | `vgmn_221` | 2506 | `{"pEOd":<tỉ lệ rút cao nhất, 0 nếu không rút>,"sessionId":<gn>}`; dòng nổ hũ chỉ `{"sessionId":…}` (showDetailAviator, :248-263) |
     | `vgcg_9`, `vgcg_14` | 2009, 2012 | `{"r":[…kết quả…],"pBS":[{"bE":<cửa>,"v":<tiền>}],"tR":<nhận về>}`; dòng nổ hũ `{"jpE":<cửa>,"jpR":<phần>,"tR":<phần>}` (`LSCAllItemXD.ts`:12-35, `LSCAllItemBC.ts`:12-35) |
     | `vgmn_97` | 3012 | JSON riêng của Bầu Cua Bonus, đúng bản lịch sử của chính game (`T010/BauCuaBonusUtils.ts`:146-217) |
+    | `vgs_270` | 608 | `{"sm":"<chữ của lịch sử hồ sơ>","b":<mức cược>,"nB":<số bi, 0 với mini game của Thử Vận May>,"tWA":<trả tất>,"mG":{"wA":<bi>,"wALw":<vòng quay>},"mNs":{"mNG1":[{"wA":…}],"mNG2":[…]},"jpa":<hũ>}` — ô in thẳng `sm` khi `plinkoConfig.isGYBUseFE` tắt (mặc định, `T607/RMCPlinkoConfig.ts`:3-7; cổng không gửi `plinkoConfig`), nhánh kia tự viết chữ từ các số còn lại (showDetailPlinko, :347-386) |
     | `mn_1005` | 2303 | mọi vé của kỳ, nối bằng "; "; vé đầu đúng chỗ ô cắt ("… đánh <số> <tiền>, rate <tỉ lệ>"), các vé sau đã ở hình dạng sau khi cắt (:144-154) |
     | 8 mã bàn C5 (`lctp_*`) | 320–328, 435, 321 | "Cược: <các cửa>" và, đã quyết toán, "; Kết quả: …" — kèm `current_result` (showDetailGameC5, :449-488) |
 
@@ -923,6 +1063,45 @@ Tab "Live Casino" của cùng popup gửi `prefix=lc` ⇒ trang rỗng như trư
   không client nào của dòng này chơi (bài `GenBAllGamesGuardTests`): thêm game mà quên chữ ⇒ bài đỏ. Cùng bài đó chặn lệch giữa ô `Cell` của
   một game và danh sách mã mà client đọc: gửi chi tiết cho mã ô không đọc (phí công), hay quên gửi cho mã ô có đọc ("-"), đều đỏ.
 - Kiểm sau deploy: `curl -s 'https://<cổng>/api/history/bets/?from=0&size=5'` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
+
+### 4.10 Tự xoá lịch sử cược — cổng phục vụ (phiếu 06 mục 5; lead cổng chốt cách C, 27/12)
+
+Nút "xoá lịch sử cược" trong popup lịch sử cược và hai ô chọn thời gian trong popup cài đặt tài khoản — hai client cùng hợp đồng
+(Hitclub `T628/AutoDeleteHistory.ts` + `T628/PopupUserInfoSetting.ts`, Go88 `T627/…`; cấu hình `T607/RMCDeleteLSCConfig.ts`). Mã server:
+`SimmsJsonRest.HistorySetting.cs` (dây), `HistoryWindowStore` (bảng `lobby.history_setting`, V843), chỗ cắt duy nhất ở
+`SimmsJsonRest.History.cs` (`HideOldAsync`).
+
+**Profile**: `deleteLSCConfig: {url: "https://<cổng>/api/history/settings"}` — **chỉ** khoá `url` (bảng khoá ở mục 1.5). Mười mốc thời gian
+(`lsTimeSec`, **giây**: 86400, 43200, 21600, 10800, 3600, 1800, 900, 300, 60, 0 — 0 là "Không lưu lịch sử"), chữ của chúng, mốc mặc định của
+máy mới và danh sách game ẩn nút là của client, không gửi.
+
+**Gọi** (một URL cho cả đọc lẫn ghi, `X-TOKEN`):
+- `GET /api/history/settings` ⇒ `{status: "OK", code: 200, message: "", data: [{bet_retention_time, inv_retention_time}]}`, **giây**. Client đọc
+  `data[0].bet_retention_time` không chặn khi `code === 200` (AutoDeleteHistory.ts:48, PopupUserInfoSetting.ts:56-67) ⇒ mã 200 luôn có đủ hai ô.
+  Người chơi chưa chọn mốc nào ⇒ trả 86400 (mốc dài nhất client vẽ được) và **không ẩn gì** của họ.
+- `POST {"bet_retention_time": N}`, kèm `"inv_retention_time": N` khi popup cài đặt lưu cả hai ⇒ lưu mốc. Mốc ngoài mười giá trị của client ⇒
+  `{status: "FAIL", code: 400, message: "Cài đặt không hợp lệ"}`, **không ghi gì** (CHECK của bảng là chốt chặn).
+- `POST {"clear_bet_history": true}` ⇒ từ lúc này lịch sử cược của chính người đó bắt đầu sau mốc vừa ghi. Client cần `code === 200` **và**
+  `status === "OK"` mới báo "Xóa lịch sử cược thành công".
+- `POST {"clear_inv_history": true, …}` (popup xoá lịch sử giao dịch, `T637/PopupConfirmDeleteLSGD.ts`:20-26) ⇒ `code: 400`,
+  `message: "Lịch sử giao dịch chưa có trên máy chủ này"`: dây này không phục vụ lịch sử giao dịch, nên từ chối thẳng chứ không trả "OK" rỗng.
+- Phiên lạ, hoặc không gửi `X-TOKEN` (sảnh mồi bộ nhớ bằng chính lời gọi GET này: `T589/LobbyViewController.ts`:854 Hitclub, :974 Go88, qua
+  `AutoDeleteHistory.ts`:201 — nhánh **không** gửi token) ⇒ `{status: "FAIL", code: 401, message}` không có `data`: popup giữ nguyên thứ đang
+  có, nhãn cạnh nút tự ẩn (AutoDeleteHistory.ts:58-60). Không bao giờ trả mốc của người khác. `Origin` lạ ⇒ 403 (chỉ POST).
+
+**Cắt ở MỘT chỗ**: `BetHistoryAsync` dựng trang như cũ rồi bỏ các dòng của chính người chơi đó đặt **tại hoặc trước** mốc cắt =
+muộn hơn giữa (a) mốc "đã xoá" và (b) `hiện tại − mốc thời gian đã chọn`. Áp cho mọi game và cho cả tab "Lịch sử cược" mọi game.
+- 🔴 **Không xoá dòng nào**: ván, vé, ký quỹ, sổ cái, trang quản trị, nhiệm vụ, bảng xếp hạng đều nguyên vẹn; chỉ trang lịch sử của chính
+  người chơi bớt dòng. Người chơi khác không bị ảnh hưởng, kể cả ở ván họ cùng chơi.
+- Trang nào mất dòng vì cắt thì `total` thành `from + số dòng còn lại` ⇒ nút "trang sau" tắt (`totalPage = ceil(total / numItemPerPage)`,
+  `T075/SlotLSCView.ts`:101-104, :127-134). Mọi trang của lịch sử này đều mới-nhất-trước nên dòng bị bỏ luôn nằm ở cuối. Người chơi bấm sang
+  trang sau **trước** khi chọn mốc có thể gặp một trang rỗng (trang cũ đã nạp trước khi cắt): đó là cái giá của việc cắt ở một chỗ, client tự
+  tính lại số trang ngay sau đó.
+- Người chơi chưa chọn gì thì **không có dòng nào** trong `lobby.history_setting` ⇒ lịch sử nguyên vẹn (lead chốt: ẩn theo mốc người chơi
+  chọn). Riêng tab mọi game vẫn có trần 24 giờ / 100 dòng của chính nó (mục 4.9).
+- `inv_retention_time` được lưu và trả lại cho ô thứ hai của popup, nhưng chưa ẩn gì: dây này không phục vụ lịch sử giao dịch.
+- Bài: `GenBBetHistoryTests.Window` (năm bài, API thật trên PostgreSQL thật).
+- Kiểm sau deploy: `curl -s https://<cổng>/api/history/settings` (không `X-TOKEN`) ⇒ `{"status":"FAIL","code":401,…}`.
 
 ## 5. Các socket khác [AGENT]
 

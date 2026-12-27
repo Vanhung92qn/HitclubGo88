@@ -42,6 +42,9 @@ public abstract record PromoBudgetOutcome
     public sealed record Unknown : PromoBudgetOutcome;
 }
 
+/// <summary>A move of the budget still waiting, as a pass of the worker reads it (V842): what it is to move, and its id — its key.</summary>
+public sealed record PromoBudgetMove(long Id, long Amount);
+
 /// <summary>
 /// The promotion budget's moves (V775's lobby.promo_budget_move; the lead, C3b Q1): coins out of coin_issuance into
 /// <see cref="AccountKind.PromoBudget"/>, out of which the quests' rewards are paid — or back. The operator's command <c>promo-budget-fund</c>
@@ -121,6 +124,36 @@ public sealed partial class PromoBudgetStore(NpgsqlDataSource dataSource, Postgr
             return new PromoBudgetOutcome.Refused(move.Why!.Value);
         }
 
+        return await CarryOutAsync(new PromoBudgetMove(move.Id, amount), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The moves still waiting, oldest first, for a pass of <see cref="PromoBudgetService"/>: at most <paramref name="limit"/> of them.
+    /// </summary>
+    public async Task<IReadOnlyList<PromoBudgetMove>> ReadWaitingAsync(int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        await using var command = dataSource.CreateCommand(
+            $"SELECT m.id, m.amount FROM lobby.promo_budget_move AS m WHERE m.status = {WaitingStatus} ORDER BY m.id LIMIT $1");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = limit });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var waiting = new List<PromoBudgetMove>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            waiting.Add(new PromoBudgetMove(reader.GetInt64(0), reader.GetInt64(1)));
+        }
+
+        return waiting;
+    }
+
+    /// <summary>
+    /// Carries <paramref name="move"/> out: ONE ledger transaction under the move's own key, which answers the move in the same transaction
+    /// (see the class). A move another run answered meanwhile is told what it came to, and nothing moves twice.
+    /// </summary>
+    public async Task<PromoBudgetOutcome> CarryOutAsync(PromoBudgetMove move, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        var amount = move.Amount;
         var issuance = await ledger.EnsureAccountAsync(AccountKind.CoinIssuance, null, cancellationToken).ConfigureAwait(false);
         var budget = await ledger.EnsureAccountAsync(AccountKind.PromoBudget, null, cancellationToken).ConfigureAwait(false);
         var key = KeyOf(move.Id);
@@ -178,11 +211,11 @@ public sealed partial class PromoBudgetStore(NpgsqlDataSource dataSource, Postgr
             // Answered refused, from waiting only; a run that answered it meanwhile has said what it is.
             return await AnswerAsync(move.Id, AnswerOf(refused.Why), cancellationToken).ConfigureAwait(false)
                 ? new PromoBudgetOutcome.Refused(refused.Why)
-                : await OutcomeOfAsync(requestKey, amount, requestedBy, note, cancellationToken).ConfigureAwait(false);
+                : await OutcomeOfAsync(move, cancellationToken).ConfigureAwait(false);
         }
         catch (GoneException)
         {
-            return await OutcomeOfAsync(requestKey, amount, requestedBy, note, cancellationToken).ConfigureAwait(false);
+            return await OutcomeOfAsync(move, cancellationToken).ConfigureAwait(false);
         }
         catch (IdempotencyConflictException conflict)
         {
@@ -248,15 +281,26 @@ public sealed partial class PromoBudgetStore(NpgsqlDataSource dataSource, Postgr
             status == RefusedStatus ? RefusalOf(reader.GetString(2)) : null);
     }
 
-    // What a move answered meanwhile by another run says: done (its transaction replayed under the same key) or refused.
-    private async Task<PromoBudgetOutcome> OutcomeOfAsync(string requestKey, long amount, string requestedBy, string note, CancellationToken cancellationToken) =>
-        await RequestAsync(requestKey, amount, requestedBy, note, cancellationToken).ConfigureAwait(false) switch
+    // What a move answered meanwhile by another run says: done — carried out again, which finds its transaction applied and moves nothing —
+    // or refused. Still waiting: this run does not know (its own answer lost a race it cannot see), and the same move tells at the next pass.
+    private async Task<PromoBudgetOutcome> OutcomeOfAsync(PromoBudgetMove move, CancellationToken cancellationToken)
+    {
+        await using var read = dataSource.CreateCommand(
+            "SELECT m.status, m.answer FROM lobby.promo_budget_move AS m WHERE m.id = $1");
+        read.Parameters.Add(Bigint(move.Id));
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            null => new PromoBudgetOutcome.Conflict(),
-            { Status: RefusedStatus } refused => new PromoBudgetOutcome.Refused(refused.Why!.Value),
-            { Status: DoneStatus } => await MoveAsync(requestKey, amount, requestedBy, note, cancellationToken).ConfigureAwait(false),
+            throw new InvalidOperationException($"Promo budget move {move.Id} was carried out and is not there.");
+        }
+
+        return reader.GetInt16(0) switch
+        {
+            RefusedStatus => new PromoBudgetOutcome.Refused(RefusalOf(reader.GetString(1))),
+            DoneStatus => await CarryOutAsync(move, cancellationToken).ConfigureAwait(false),
             _ => new PromoBudgetOutcome.Unknown(),
         };
+    }
 
     // A move's end without coins, on a move still waiting only (rule 18): false when it was not.
     private async Task<bool> AnswerAsync(long moveId, string answer, CancellationToken cancellationToken)

@@ -3,6 +3,7 @@ using NpgsqlTypes;
 using Games.BauCua.Bonus;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BauCua.Bonus;
+using Platform.Infrastructure.Games.DaoVang;
 using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -104,6 +105,23 @@ public sealed record LoDeTicketsDetail(IReadOnlyList<LoDeTicketLine> Tickets) : 
 /// <summary>A Bầu Cua Bonus round, as its own history reads it (<see cref="BauCuaBonusHistoryStore"/>).</summary>
 public sealed record BauCuaBonusDetail(BauCuaBonusPlayerRound Round) : RoundDetail;
 
+/// <summary>
+/// A Plinko spin (game.plinko_spin, V890): the bet level it played, how many balls it dropped (0 for the mini game a won "Thử Vận May"
+/// opened), what its bins and its lucky wheel paid, what each level of its mini game paid - the first round's levels, then a second round's -
+/// and what its jackpot paid.
+/// </summary>
+public sealed record PlinkoDetail(
+    long Stake,
+    int Balls,
+    long BinsWon,
+    long WheelWon,
+    IReadOnlyList<long> FirstMiniGame,
+    IReadOnlyList<long> SecondMiniGame,
+    long JackpotWon) : RoundDetail;
+
+/// <summary>An Đào Vàng session, as its own history reads it (<see cref="DaoVangHistoryStore"/>): the factor it ended at and how.</summary>
+public sealed record DaoVangDetail(DaoVangSessionLine Session) : RoundDetail;
+
 /// <summary>A jackpot pop: its round's number and the gate it popped on.</summary>
 public sealed record PopDetail(long Gn, short Gate) : RoundDetail;
 
@@ -115,13 +133,19 @@ public sealed record PopDetail(long Gn, short Gate) : RoundDetail;
 /// <param name="Id">The round's ledger reference id.</param>
 /// <param name="Game">The round's game, its canonical id.</param>
 /// <param name="EndedAt">Its last ledger transaction's time, whoever's money it moved: the round's end.</param>
+/// <param name="Placed">
+/// What the round took from the player: the table's stake at a card table, a slot spin's own (its row's: the ledger nets its stake and its
+/// win), else every movement out of its account in the round. A round that took nothing (a free spin) is no round here — this is that test,
+/// never <paramref name="Stake"/>, which a round given back whole leaves at 0.
+/// </param>
 /// <param name="Stake">
-/// What the player staked: the table's stake at a card table, a slot spin's own (its row's: the ledger nets its stake and its win), else every
-/// movement out of its account in the round — what the balancing gave back unplayed is in it, unlike the history's "Cược"
-/// (<see cref="PlayedRound.Refund"/>), so that a round given back whole is still a round played.
+/// What of <paramref name="Placed"/> was played: the balancing's refund off (<see cref="PlayedRound.Refund"/>), as the history's "Cược"
+/// counts it, and what lobby.quest_round.stake holds. A quest "cược đủ N xu" counts the played alone (the lead, 2026-12-27: betting alone
+/// and being given it back would take the promotion budget's reward for money that never stood against anything), while the round still
+/// counts as a round played.
 /// </param>
 /// <param name="Net">What the round moved on the player's money: its main account; its table stack for a table-stack card round.</param>
-public sealed record EndedRound(short Kind, long Id, short Game, DateTimeOffset EndedAt, long Stake, long Net);
+public sealed record EndedRound(short Kind, long Id, short Game, DateTimeOffset EndedAt, long Placed, long Stake, long Net);
 
 /// <summary>A page of the all-games history and how many lines it has in all (the client's page count).</summary>
 public sealed record AllGamesPage(IReadOnlyList<AllGamesLine> Lines, int Total);
@@ -470,7 +494,8 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
     /// The player's rounds that have ended whose last movement of its money is at or after <paramref name="since"/>, but those of
     /// <paramref name="known"/> — as the generation-B quests count them (ticket C, C3b; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8): read as the
     /// all-games history reads them (<see cref="ReadAllGamesAsync"/>: the main account, and the table stack for a table-stack card round; a round
-    /// in play is none — and, unlike the history's, a voided one is none: settled rounds alone, C2b), each with its game, its stake and its net,
+    /// in play is none — and, unlike the history's, a voided one is none: settled rounds alone, C2b), each with its game, what it took from the
+    /// player and what of that was played (the balancing's refund off, <see cref="EndedRound.Stake"/>), its net,
     /// and its END: its last ledger transaction's time, whoever's it moved — a round's settlement, never the player's last movement in it (a
     /// loser's is its bet). A jackpot pop is no round here, and a round the player staked nothing in (a free spin) is none either.
     /// <paramref name="known"/>: the rounds the caller has counted already, left unread. <paramref name="since"/> is the caller's clock
@@ -524,12 +549,15 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
                     continue;
                 }
 
-                // What left the account, the balancing's refund NOT taken off (unlike the history's "Cược"): a round the balancing gave back
-                // whole is still a round played, and dropping its stake to 0 would drop the round itself from every quest (the guard below).
-                var stake = round.TableStake ?? round.SpinStake ?? sums.Out;
-                if (stake > 0)
+                // What the round took from the account, and what of it was played: the balancing's refund is off the second alone, so that a
+                // round given back whole is still a round played (the guard is on the first) and counts 0 towards a quest's stake.
+                var placed = round.TableStake ?? round.SpinStake ?? sums.Out;
+                if (placed > 0)
                 {
-                    ended.Add(new EndedRound(candidate.Round.Kind, candidate.Round.Id, round.Game, end, stake, sums.Net));
+                    // Never below 0: a refund is part of what was placed. A reading that said otherwise would be a round counting against
+                    // the player's quests, and no reason to refuse it the rest of its board.
+                    ended.Add(new EndedRound(
+                        candidate.Round.Kind, candidate.Round.Id, round.Game, end, placed, Math.Max(0, placed - round.Refund), sums.Net));
                 }
             }
         }
@@ -811,8 +839,16 @@ internal readonly record struct RoundRef(short Kind, long Id)
         // count them too, once their switches are on). Lô Đề's kind is every version's (302, 303, 2303).
         or LedgerReferenceKind.BatMonRound
         or LedgerReferenceKind.TamHoaRound
+        or LedgerReferenceKind.HacHongRound
+        or LedgerReferenceKind.RussianRouletteRound
+        or LedgerReferenceKind.LongTuRound
         or LedgerReferenceKind.LoDeDraw
         or LedgerReferenceKind.KenoTwentyOfEightyRound
+        or LedgerReferenceKind.NumberGameRound
+        // A Plinko spin: one transaction holds its bet, its balls, its wheel, its mini games and its jackpot (docs/cong/go88/HOP-DONG-PLINKO.md
+        // §9), so the spin's own row says what was staked - its SpinStake, as a slot spin's does.
+        or LedgerReferenceKind.PlinkoSpin
+        or LedgerReferenceKind.DaoVangSession
         // A table-stack card round (2005, 2007, 6) moves the seats' table stacks, never a main account (V050): only a read of the
         // player's table stack meets it — the all-games history's (C2a Q-A).
         or LedgerReferenceKind.TableStackRound;

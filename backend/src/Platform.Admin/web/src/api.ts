@@ -396,13 +396,16 @@ export async function listMoneyAdjustments(query: {
 // ---- News & mail (V480; the admin host writes an order, the worker carries it out, the page polls the order) ----
 
 /** A posting order: kind 1 publish news · 2 retract news · 3 send mail. status 1 to carry out · 2 done · 3 refused. */
+/** One posting order (V480, V832). kind: 1 publish news · 2 retract news · 3 send mail · 4 recall a mail send. */
 export interface NewsPostOrder {
   id: number
-  kind: 1 | 2 | 3
+  kind: 1 | 2 | 3 | 4
   title: string | null
   content: string | null
   url: string | null
   targetNewsId: number | null
+  /** kind 4: the send this takes back. */
+  targetOrderId: number | null
   audience: number | null
   usernames: string[] | null
   status: number
@@ -413,6 +416,8 @@ export interface NewsPostOrder {
   createdAt: string
   doneAt: string | null
   sentCount: number
+  /** Of a send's mails, how many are hidden again (a recall carried out). */
+  recalledCount: number
 }
 
 export interface NewsScheduleFire {
@@ -492,6 +497,15 @@ export async function sendMail(
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ requestId, title, content, audience, usernames }),
+  }))
+}
+
+/** Takes a mail send back: the worker hides every mail it wrote, and each bell falls. 404 `no_such_send` when the order is not a send. */
+export async function recallMail(requestId: string, orderId: number): Promise<Result<{ orderId: number }>> {
+  return orderResult(await fetch('/api/admin/mail/recall', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, orderId }),
   }))
 }
 
@@ -796,6 +810,164 @@ async function postLobbyLook(path: string, body: unknown): Promise<Result<null>>
 
 export const setLobbySeason = (season: number): Promise<Result<null>> => postLobbyLook('/api/admin/lobby/season', { season })
 export const setLobbyLinks = (links: LobbyLinks): Promise<Result<null>> => postLobbyLook('/api/admin/lobby/links', links)
+
+/** One quest of the lobby's popup ("Nhiệm vụ", V775/V841) as the page reads it; measure 1 rounds · 2 the stake played · 3 rounds won. */
+export interface AdminQuest {
+  id: number
+  code: string
+  /** true: the day's quest (counted again from 00:00 Vietnam time); false: a standing one, paid once an account. */
+  daily: boolean
+  title: string
+  content: string
+  measure: 1 | 2 | 3
+  /** The games counted, their canonical ids; null = every game. */
+  games: number[] | null
+  cardTables: boolean
+  target: number
+  reward: number
+  /** The lobby tile the "Đi tới" button opens (vgmn_100…); null = no button. */
+  lobbyGameId: string | null
+  position: number
+  enabled: boolean
+  createdAt: string
+  claims: number
+  paid: number
+  claimsToday: number
+  paidToday: number
+}
+
+/** A reward paid, as the "Ai đã nhận" list reads it. */
+export interface AdminQuestClaim {
+  playerId: number
+  username: string
+  questId: number
+  code: string
+  daily: boolean
+  /** The business day "yyyy-MM-dd" of a daily quest, "once" of a standing one. */
+  period: string
+  amount: number
+  claimedAt: string
+}
+
+/** The rules the page shows and checks with — the server's own numbers (QuestCatalogAdmin). */
+export interface AdminQuestRules {
+  mostQuests: number
+  mostClaims: number
+  mostGames: number
+  mostTitle: number
+  mostContent: number
+  mostReward: number
+  /** Words the client reads as a top-up, which turn a quest's button into its deposit popup: barred unless the quest has a tile. */
+  topUpWords: string[]
+}
+
+export interface AdminQuestBoard {
+  rules: AdminQuestRules
+  quests: AdminQuest[]
+}
+
+export async function getQuests(): Promise<Result<AdminQuestBoard>> {
+  const res = await fetch('/api/admin/quests', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AdminQuestBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getQuestClaims(quest: number | null, before: string | null, limit: number): Promise<Result<AdminQuestClaim[]>> {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (quest != null) query.set('quest', String(quest))
+  if (before != null) query.set('before', before)
+  const res = await fetch(`/api/admin/quests/claims?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { claims: AdminQuestClaim[] }).claims }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** A quest as the page writes it; `daily` is read at an add alone (a quest never changes group), `games` null = every game. */
+export interface AdminQuestFields {
+  code: string
+  daily: boolean
+  title: string
+  content: string
+  measure: number
+  games: number[] | null
+  cardTables: boolean
+  target: number
+  reward: number
+  lobbyGameId: string | null
+  enabled: boolean
+}
+
+export const addQuest = (fields: AdminQuestFields): Promise<Result<{ id: number }>> => postNotify('/api/admin/quests', fields)
+export const updateQuest = (id: number, fields: AdminQuestFields): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/update`, fields)
+export const setQuestEnabled = (id: number, enabled: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/enabled`, { enabled })
+export const moveQuest = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/move`, { up })
+export const deleteQuest = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/delete`, {})
+
+// ---- The promotion budget ("Quỹ khuyến mãi", V842: the page writes the move, the worker moves the coins, the page asks the move) ----
+
+/** What the page shows at the top. Every number is coins but `claims` and `waiting`, which are counts. */
+export interface AdminPromoBudget {
+  budget: number
+  paid: number
+  paidToday: number
+  claims: number
+  waiting: number
+  filled: number
+  taken: number
+}
+
+/** One move. status 0 waiting for the worker · 1 done (budgetAfter says what the budget held after it) · 2 refused (answer says why). */
+export interface AdminPromoMove {
+  id: number
+  amount: number
+  requestedBy: string
+  note: string
+  requestedAt: string
+  status: number
+  budgetAfter: number | null
+  answer: string | null
+  doneAt: string | null
+}
+
+export interface AdminPromoBudgetBoard {
+  board: AdminPromoBudget
+  moves: AdminPromoMove[]
+  /** The most a move may be, either way (what the client can read: 2^53 − 1). */
+  mostMove: number
+}
+
+export async function getPromoBudget(): Promise<Result<AdminPromoBudgetBoard>> {
+  const res = await fetch('/api/admin/promo-budget', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AdminPromoBudgetBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The moves before `before` (null: the newest), newest first. */
+export async function getPromoMoves(before: number | null, limit: number): Promise<Result<AdminPromoMove[]>> {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (before != null) query.set('before', String(before))
+  const res = await fetch(`/api/admin/promo-budget/moves?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { moves: AdminPromoMove[] }).moves }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** One move, for the page to ask until the worker has answered it. */
+export async function getPromoMove(id: number): Promise<Result<AdminPromoMove>> {
+  const res = await fetch(`/api/admin/promo-budget/moves/${id}`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { move: AdminPromoMove }).move }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Orders `amount` coins into the budget (> 0) or back out of it (< 0). The same requestId is the same move: sent twice, the coins move
+ *  once. A large one asks a code (B6), then goes again with the same requestId. */
+export async function movePromoBudget(requestId: string, amount: number, note: string): Promise<Result<{ id: number }>> {
+  const res = await guarded('/api/admin/promo-budget/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, amount, note }),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { id: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
 
 export interface AdminGame {
   id: number

@@ -20,8 +20,9 @@ namespace Platform.GameHost.Tests;
 /// generation-B portal plays the gid 204 its client sends on the WildPops machine, 2204 — the row the store writes says so — and tells
 /// every frame of it under 204, in the shape that client reads: 1300 with a free spins row for every stake and then the jackpots, a spin
 /// with its lines by id and the screens it opens, a pop's sum in 1310 before its spin, a bonus round ending on −1, X2's pick, and its
-/// stop answered on every way out. Closed, it is still answered: its spin is told why not. The games of that client with no wire yet are paused, never left to turn; and Sunwin's
-/// host serves no 2204.
+/// stop answered on every way out. Closed, it is still answered: its spin is told why not. The games of that client with no wire yet are
+/// paused, never left to turn; and Sunwin's host serves no 2204. Tây Du Ký, the other generation-B big slot, is in
+/// SocketGatewayTests.TayDuKy.cs.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -63,9 +64,10 @@ public sealed partial class SocketGatewayTests
         await SendTextAsync(mini, WildPopsSpin(10_000, EveryThanTaiLine, trial: true));
         Assert.Equal($$"""[5,{"cmd":1307,"gid":204,"mgs":"{{SlotMessages.Maintenance}}"}]""", Unescape(await GenerationBSlotAnswerAsync(mini)));
 
-        // Bóng Đá, Tây Du Ký and Mèo Tài Lộc have no wire: their spins are told the game is paused, in the refusal each reads
-        // (SFController.ts:347-354, AVGController.ts:386-392, SlotCandyController.ts:568-576), rather than left to turn.
-        foreach (var (command, gid) in new[] { (1302, 205), (1302, 218), (1307, 218), (1302, 224), (1307, 224) })
+        // Bóng Đá alone has no wire: its spin is told the game is paused, in the refusal it reads (SFController.ts:347-354), rather
+        // than left to turn. Tây Du Ký (218) is served now (SocketGatewayTests.TayDuKy.cs) and so is Mèo Tài Lộc (224)
+        // (SocketGatewayTests.MeoTaiLoc.cs).
+        foreach (var (command, gid) in new[] { (1302, 205) })
         {
             await Task.Delay(SlotCommands.Spins.Interval, Ct);
             await SendTextAsync(mini, $$"""[6,"MiniGame","slotMachinePlugin",{"cmd":{{command}},"aid":1,"b":100,"gid":{{gid}},"ls":[0]}]""");

@@ -243,6 +243,7 @@ internal sealed class RealtimeMetrics : IDisposable
         LoginEnd.Idle => "idle",
         LoginEnd.AdminEnded => "admin-ended",
         LoginEnd.Maintenance => "maintenance",
+        LoginEnd.PasswordChanged => "password-changed",
         _ => "unknown",
     };
 
@@ -280,6 +281,9 @@ internal static class PushKind
 
     /// <summary>cmd 104: the ticker lines, with the lobby's own bell and news mark (ur, na).</summary>
     public const string Ticker = "ticker";
+
+    /// <summary>cmd 10, one a line: the ticker lines put on the screen of a lobby already logged in, once per change of them.</summary>
+    public const string Marquee = "marquee";
 }
 
 /// <summary>How a lobby LogIn's ask for its badges ended: the outcome tag of realtime.badge.asks.</summary>

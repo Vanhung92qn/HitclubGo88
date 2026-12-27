@@ -20,8 +20,11 @@ namespace Platform.GameHost.Games.LoDe.Md5;
 /// both of the client's sockets reach on one host), and stop as its last one closes.</item>
 /// <item>A page opened, or its minigame zone logged in again, is told the room's newest <see cref="HistoryLines"/> as one 1305 — it replaces
 /// what the box holds (T591/ChatLodeSTController.ts, <c>loadChatHistory</c>) —, then each new line as 1311.</item>
-/// <item>1311 from a login with a page open: said in the room — kept, and told to everyone listening on every host, its writer too. From
-/// any other it is nothing said: the client's Number Game names the same plugin (T644/NumberGameController.ts:330, 358).</item>
+/// <item>1311 from a login with a page open: said in the room — kept, and told to everyone listening on every host, its writer too.</item>
+/// <item>🔴 The plugin is SHARED: the client's Number Game (609) names it too (T644/NumberGameController.ts:330, 358), and a zone command
+/// is declared once. 1311 is declared here — this game was here first —, and a line whose zone has another room's page of the plugin open
+/// is that room's to take (<see cref="ISharedChatPluginRoom"/>, docs/cong/go88/HOP-DONG-NUMBER-GAME.md §6). From a login with no page of
+/// the plugin open at all it is nothing said.</item>
 /// </list>
 /// The room is the game's own of the core's live chat, its rules the page's box (40 characters: subgames/lodest/LodeST/LodeST.fire:31212)
 /// and the host's least balance to chat, 20,000 (T606/GameConfigManager.ts:261-262), as Keno's.
@@ -58,6 +61,7 @@ internal sealed class LoDeMd5Chat : ILivestreamChatListener, IMiniGameFollower
 
     private readonly ILivestreamChat _chat;
     private readonly SocketRegistry _sockets;
+    private readonly ISharedChatPluginRoom[] _shared;
     private readonly Lock _gate = new();
 
     // Under _gate: the pages open by login, the zones listening.
@@ -66,10 +70,15 @@ internal sealed class LoDeMd5Chat : ILivestreamChatListener, IMiniGameFollower
     private IDisposable? _listening;
     private long _stamp;
 
-    public LoDeMd5Chat(ILivestreamChat chat, SocketRegistry sockets)
+    /// <param name="shared">
+    /// The rooms of other games that share this plugin and so could not declare its 1311 (Number Game 609): a line of a zone that has one
+    /// of their pages open is theirs. Empty on a portal that serves none of them.
+    /// </param>
+    public LoDeMd5Chat(ILivestreamChat chat, SocketRegistry sockets, IEnumerable<ISharedChatPluginRoom>? shared = null)
     {
         _chat = chat;
         _sockets = sockets;
+        _shared = [.. (shared ?? []).Where(room => room.Plugin == Plugin)];
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
         Declared = [new ZoneCommand(SlotWire.Zone, Plugin, Chat, QueueClass.Droppable, Lines, RequiresLogin: true, new SayCommand(this))];
     }
@@ -181,6 +190,28 @@ internal sealed class LoDeMd5Chat : ILivestreamChatListener, IMiniGameFollower
         }
     }
 
+    /// <summary>
+    /// Work loop: the room of another game of this plugin whose page the zone has open — null when the zone has none of theirs. The newest
+    /// page open is the one found: opening one replaces what the zone watched of the plugin.
+    /// </summary>
+    private ISharedChatPluginRoom? Shared(IZoneWatches? zone)
+    {
+        if (zone is null)
+        {
+            return null;
+        }
+
+        foreach (var room in _shared)
+        {
+            if (room.Owns(zone))
+            {
+                return room;
+            }
+        }
+
+        return null;
+    }
+
     private bool HasPage(long loginId)
     {
         lock (_gate)
@@ -234,7 +265,19 @@ internal sealed class LoDeMd5Chat : ILivestreamChatListener, IMiniGameFollower
         public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
         {
             var session = request.Session!;
-            if (!owner.HasPage(session.LoginId) || !FrameValues.TryText(request.Body["mgs"], out var written))
+            if (!FrameValues.TryText(request.Body["mgs"], out var written))
+            {
+                return null;
+            }
+
+            // The plugin is shared: a zone with another game's page of it open says its line in THAT room, by that room's rules, and is
+            // told its refusal in that room's own frame (contract of Number Game 609, §6).
+            if (owner.Shared(request.Watches) is { } room)
+            {
+                return await room.SayAsync(session, written, cancellationToken) is { } refused ? request.Reply(room.Refused(refused)) : null;
+            }
+
+            if (!owner.HasPage(session.LoginId))
             {
                 return null;
             }
@@ -256,9 +299,14 @@ internal sealed class LoDeMd5Chat : ILivestreamChatListener, IMiniGameFollower
             };
         }
 
-        /// <summary>Too many lines: said in a popup. Not logged in: nothing.</summary>
+        /// <summary>
+        /// Too many lines: said in a popup — to a page of this game's, and to one of a room that shares the plugin (the budget is the
+        /// plugin's command, so it counts the lines of both). Not logged in, or no page of the plugin open: nothing.
+        /// </summary>
         public Closing? Refuse(ZoneRequest request, Unserved why) =>
-            why == Unserved.OverBudget && owner.HasPage(request.Session!.LoginId) ? Refused(request, LiveGenerationBWords.ChatSpam) : null;
+            why == Unserved.OverBudget && (owner.HasPage(request.Session!.LoginId) || owner.Shared(request.Watches) is not null)
+                ? Refused(request, LiveGenerationBWords.ChatSpam)
+                : null;
 
         private static Closing? Refused(ZoneRequest request, string words) => request.Reply(LoDeMd5ChatFrames.Refused(Chat, words));
     }

@@ -96,10 +96,10 @@ internal sealed partial class BatMonNarrator(
     public int Watching => _watchers.Count;
 
     /// <summary>Work loop of the zone's socket, its 6000: a watcher for the zone from now on, in place of the one it had.</summary>
-    public BatMonWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public BatMonWatcher Watch(long playerId, string displayName, short? avatarId, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new BatMonWatcher(this, zone, playerId, displayName);
+        var watcher = new BatMonWatcher(this, zone, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
@@ -186,18 +186,18 @@ internal sealed partial class BatMonNarrator(
     /// seem to hold —, the richest first (6016, §6.7).
     /// </summary>
     public async Task<(int Count, IReadOnlyList<BatMonPlayer> Page)> PlayersAsync(
-        long askerId, string askerName, int page, CancellationToken cancellationToken)
+        long askerId, string askerName, short? askerAvatar, int page, CancellationToken cancellationToken)
     {
-        var players = new Dictionary<long, string> { [askerId] = askerName };
+        var players = new Dictionary<long, (string Name, short? Avatar)> { [askerId] = (askerName, askerAvatar) };
         foreach (var watcher in _watchers.Keys)
         {
-            players.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            players.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         long[] ids = [.. players.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));
         var guests = view.DatabaseNow is { } now ? table.PlayersAt(view.Current, now) : [];
-        BatMonPlayer[] all = [.. ids.Select((playerId, i) => (PlayerId: playerId, Player: new BatMonPlayer(players[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId))))
+        BatMonPlayer[] all = [.. ids.Select((playerId, i) => (PlayerId: playerId, Player: new BatMonPlayer(players[playerId].Name, golds[i].Gold, AvatarNames.IdFor(playerId, players[playerId].Avatar))))
             .Concat(guests)
             .OrderByDescending(entry => entry.Player.Gold).ThenBy(entry => entry.PlayerId).Select(entry => entry.Player)];
         return (all.Length, [.. all.Skip(page * BatMonWire.PageSize).Take(BatMonWire.PageSize)]);

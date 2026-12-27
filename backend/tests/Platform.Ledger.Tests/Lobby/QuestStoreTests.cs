@@ -190,14 +190,47 @@ public sealed class QuestStoreTests(PostgresFixture fixture)
             [("D1", 2L), ("D4", 1L), ("N2", 15_000L), ("N3", 0L)],
             (await store.BoardAsync(other.Id, Ct)).Where(quest => quest.Code is "D1" or "D4" or "N2" or "N3").Select(quest => (quest.Code, quest.Progress)));
 
-        // Read again: nothing counted twice. The round taking bets ends: counted at the next read (alone on Tài, its stake came back).
+        // Read again: nothing counted twice. The round taking bets ends: counted at the next read — alone on Tài, so the balancing gave its
+        // stake back and it played nothing: a round of D1's and N1's, 0 of N2's stake (package 1b).
         Assert.Equal(2, Quest(await store.BoardAsync(me.Id, Ct), "D1").Progress);
         await tx.MakeDueAsync(inPlay.Id, Ct);
         Assert.True(await tx.Store.CloseAsync(lease, inPlay.Id, Thirteen, Ct));
         Assert.True(await tx.Store.SettleAsync(lease, inPlay.Id, Ct));
         board = await store.BoardAsync(me.Id, Ct);
-        Assert.Equal((3L, 3L, 36_200L), (Quest(board, "D1").Progress, Quest(board, "N1").Progress, Quest(board, "N2").Progress));
+        Assert.Equal((3L, 3L, 35_200L), (Quest(board, "D1").Progress, Quest(board, "N1").Progress, Quest(board, "N2").Progress));
         Assert.Equal(8L, await db.ScalarAsync<long>($"SELECT count(*) FROM lobby.quest_round WHERE player_id = {me.Id}"));
+    }
+
+    /// <summary>
+    /// A round whose stake came back inside it is a round played that staked NOTHING (the lead, 2026-12-27, the lead's own example): alone on
+    /// Tài for 1,000,000, settled — the balancing gives the whole stake back, nobody held the other side. D1 and N1 count the round, N2 counts
+    /// 0 of its stake, and lobby.quest_round holds it with stake 0. Counted, that lone bet would finish a stake quest and take its reward out
+    /// of the promotion budget for money that never stood against anything — N2's target here brought down to it to show it refused.
+    /// </summary>
+    [Fact]
+    public async Task A_round_given_back_whole_is_a_round_played_that_staked_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var tx = new TaiXiuWorld(db);
+        var me = await tx.PlayerAsync(Funds, Ct);
+        var store = StoreOver(db);
+        await FundAsync(db, 1_000_000);
+        await ExecuteAsync(db, "UPDATE lobby.quest SET target = 1000000 WHERE code = 'N2'");
+
+        var lease = await tx.LeaseAsync(cancellationToken: Ct);
+        var alone = await PlayTaiXiuAsync(tx, lease, (me, TaiXiuSide.Tai, 1_000_000));
+        Assert.Equal(Funds, await tx.BalanceAsync(me.Main, Ct));
+
+        var board = await store.BoardAsync(me.Id, Ct);
+        Assert.Equal(
+            [("D1", 1L, QuestStatus.Started), ("N1", 1L, QuestStatus.Started), ("N2", 0L, QuestStatus.Started)],
+            board.Where(quest => quest.Code is "D1" or "N1" or "N2").Select(quest => (quest.Code, quest.Progress, quest.Status)));
+        // The row: the round is there, its stake 0 (the CHECK allowed 1 and up before V840) and its net 0.
+        Assert.Equal(
+            "0 0",
+            await db.ScalarAsync<string>($"SELECT concat_ws(' ', stake, net) FROM lobby.quest_round WHERE player_id = {me.Id} AND round_id = {alone}"));
+        Assert.Equal(new QuestClaimOutcome.Refused(QuestRefusal.NotFinished), await store.ClaimAsync(me.Id, "N2", "normal", Ct));
+        Assert.Equal(1_000_000, await BudgetAsync(db));
     }
 
     /// <summary>

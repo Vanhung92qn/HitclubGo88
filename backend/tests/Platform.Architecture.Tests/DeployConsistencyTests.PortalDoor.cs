@@ -15,6 +15,9 @@ public sealed partial class DeployConsistencyTests
     /// <summary>The mini games' bet history (Pha 3, C7a): SimmsJsonRest.History.cs's BetHistoryPath.</summary>
     private const string HistoryPath = "/api/history/bets";
 
+    /// <summary>The bet history's own window (ticket 06 item 5): SimmsJsonRest.HistorySetting.cs's HistorySettingPath.</summary>
+    private const string HistorySettingPath = "/api/history/settings";
+
     /// <summary>Their jackpot history (Pha 3, C7b): SimmsJsonRest.Boards.cs's JackpotHistoryPath.</summary>
     private const string JackpotHistoryPath = "/api/history/jackpots";
 
@@ -40,6 +43,19 @@ public sealed partial class DeployConsistencyTests
     /// <summary>The C5 tables' video page (batch 4, ticket 05): SimmsJsonRest.C5Player.cs's C5PlayerPath.</summary>
     private const string C5PlayerPath = "/live/c5/";
 
+    /// <summary>The profile popup's avatar and password (batch 4, ticket 03): SimmsJsonRest.Account.cs's UpdateInfoPath.</summary>
+    private const string UpdateInfoPath = "/api/user/update-info";
+
+    /// <summary>The safe's two moves and the check a withdrawal makes first (batch 4, ticket 03): SimmsJsonRest.Safe.cs's.</summary>
+    private const string SafeTransferPath = "/api/pay/safe-transfer";
+    private const string VerifyDeviceWithdrawPath = "/api/pay/verify-device-withdraw";
+
+    /// <summary>The security tab's authenticator (V821, SimmsJsonRest.Totp.cs): under /api/user/*, which the door already carries.</summary>
+    private const string TotpQrPath = "/api/user/totp";
+    private const string TotpRegisterPath = "/api/user/totp/register";
+    private const string TotpUnbindPath = "/api/user/totp/unbind";
+    private const string OtpSettingPath = "/api/user/otp/setting";
+
     [Fact]
     public void The_portal_door_sends_every_generation_b_rest_path_to_the_api_and_nothing_else_of_it()
     {
@@ -53,11 +69,12 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(23, restPaths.Count);
+        Assert.Equal(31, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
         Assert.Contains(HistoryPath, restPaths);
+        Assert.Contains(HistorySettingPath, restPaths);
         Assert.Contains(JackpotHistoryPath, restPaths);
         Assert.Contains(RankingWinsPath, restPaths);
         Assert.Contains(RankingJackpotsPath, restPaths);
@@ -67,6 +84,13 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains(QuestCountPath, restPaths);
         Assert.Contains(LoyaltyProfilePath, restPaths);
         Assert.Contains(C5PlayerPath, restPaths);
+        Assert.Contains(UpdateInfoPath, restPaths);
+        Assert.Contains(SafeTransferPath, restPaths);
+        Assert.Contains(VerifyDeviceWithdrawPath, restPaths);
+        Assert.Contains(TotpQrPath, restPaths);
+        Assert.Contains(TotpRegisterPath, restPaths);
+        Assert.Contains(TotpUnbindPath, restPaths);
+        Assert.Contains(OtpSettingPath, restPaths);
         // The video page's script asks the table's ticket at the live endpoints' path, written there as a literal: the door opens that one.
         var live = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.Api/Live/LiveEndpoints.cs"));
         var ticketPath = Regex.Match(live, @"public const string StreamTokenPath = ""(/[^""]+)"";").Groups[1].Value;

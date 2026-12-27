@@ -162,9 +162,9 @@ Chủ dự án, 2026-10-16:
     chính nó dẫn). Dẫn đầu = tên băm thấp nhất, đích = L của ngày (đúng dải cũ); tên khác hướng tới L × k^-Decay, k = max(2, (Size+1)
     × băm). Sicbo 407, Bầu Cua 16, Xóc Đĩa 14 (mỗi phòng Size ÷ 4) dùng chung; không dòng `Crowd__Uses__<gid>__Racers` ⇒ không người
     đua (`CrowdComposeTests` bắt compose có dòng đó cho mọi top ảo đang bật).
-  - CHỈ ở game KHÔNG cho xem lệnh của người khác theo tên: Sicbo (đỉnh cuối ngày 300 tr–1 tỷ), Bầu Cua (15–40 tr), Lô Đề Nhanh 303
-    (300 tr–1 tỷ, chủ dự án duyệt 2026-10-29 — Lô Đề không cho xem vé của ai theo tên; `LoDeVirtualTop`). Người đua không bao giờ
-    ngồi bàn của game đó.
+  - CHỈ ở game KHÔNG cho xem lệnh của người khác theo tên: Sicbo (đỉnh cuối ngày 300 tr–1 tỷ), Bầu Cua (15–40 tr). Người đua không
+    bao giờ ngồi bàn của game đó. (Lô Đề từng có — chủ dự án duyệt 2026-10-29 —, nhưng client đời B không có bảng vàng Lô Đề nào:
+    `LoDeVirtualTop` và `LoDeClassicVirtualTop` xoá 27/12 cùng dây đời B của 302.)
 - **Top từ lệnh thật (không bịa):** Tài Xỉu — người thật + đại gia ảo trên tiền quỹ (§3.2).
 - **Chat bot.**
   - Người nói lấy từ tên đang có mặt; mỗi host nói với người của nó; chỉ kể, không ghi DB — trừ chat Tài Xỉu, lưu theo playerId

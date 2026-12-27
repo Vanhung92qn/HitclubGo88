@@ -47,8 +47,9 @@ public static partial class LobbyEndpoints
     {
         var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
         builder.Services.AddSingleton<IBannerImageCache, BannerImageCache>();
+        builder.Services.AddSingleton<BannerPictureReader>();
         builder.Services.AddSingleton(provider => new LobbyBanners(
-            provider.GetRequiredService<LobbyBannerStore>(), provider.GetRequiredService<IBannerImageCache>(), origin));
+            provider.GetRequiredService<LobbyBannerStore>(), provider.GetRequiredService<BannerPictureReader>(), origin));
         return builder;
     }
 
@@ -186,8 +187,8 @@ public static partial class LobbyEndpoints
 
     private sealed record VipLine([property: JsonPropertyName("is_vip")] bool IsVip);
 
-    /// <summary>The banners as the Api serves them: the store for what is shown, the kept pictures for their bytes.</summary>
-    private sealed class LobbyBanners(LobbyBannerStore store, IBannerImageCache cache, PublicOrigin origin)
+    /// <summary>The banners as the Api serves them: the store for what is shown, <see cref="BannerPictureReader"/> for their bytes.</summary>
+    private sealed class LobbyBanners(LobbyBannerStore store, BannerPictureReader pictures, PublicOrigin origin)
     {
         public async Task<IReadOnlyList<object>> ItemsAsync(CancellationToken cancellationToken) =>
             [.. (await store.ReadShownAsync(cancellationToken)).Select(banner => (object)new BannerItem(origin.Https(BannerPath + banner.FileName), banner.Command))];
@@ -198,40 +199,8 @@ public static partial class LobbyEndpoints
             return shown.Count > 0 ? shown[0] : null;
         }
 
-        // The name is checked against the table each time (a small read, no picture), so a picture replaced or removed is 404 at once; only
-        // the bytes come from memory.
-        public async Task<BannerImage?> ImageAsync(long id, string hashPrefix, CancellationToken cancellationToken)
-        {
-            BannerImageType? type;
-            try
-            {
-                type = await store.ReadImageTypeAsync(id, hashPrefix, cancellationToken);
-            }
-            catch (Exception ex) when (DatabaseErrors.IsTransient(ex) && cache.Find(id, hashPrefix) is not null)
-            {
-                // The table cannot be asked, but these bytes are the name's for good: a picture the lobby was given keeps loading through a
-                // database blip, and its carousel does not stop on it (BannerView.ts:326-330 moves on only once every picture loaded).
-                return cache.Find(id, hashPrefix);
-            }
-
-            if (type is null)
-            {
-                return null;
-            }
-
-            if (cache.Find(id, hashPrefix) is { } kept)
-            {
-                return kept;
-            }
-
-            var image = await store.ReadImageAsync(id, hashPrefix, cancellationToken);
-            if (image is not null)
-            {
-                cache.Keep(id, hashPrefix, image);
-            }
-
-            return image;
-        }
+        public Task<BannerImage?> ImageAsync(long id, string hashPrefix, CancellationToken cancellationToken) =>
+            pictures.ImageAsync(id, hashPrefix, cancellationToken);
 
         public Task<bool> IsVipAsync(long playerId, CancellationToken cancellationToken) => store.IsVipAsync(playerId, cancellationToken);
     }

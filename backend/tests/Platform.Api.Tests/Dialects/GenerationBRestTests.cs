@@ -46,13 +46,18 @@ public sealed class GenerationBRestTests
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
-    /// banners and remote tile icon (the real-like lobby).
+    /// banners and remote tile icon (the real-like lobby); the profile popup's update-info and the security tab's authenticator (chat 03 of
+    /// the fourth round); and the bet history's own window, read and written at one URL (ticket 06 item 5).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
         "GET /8go88", "GET /8go88demo", "GET /ahit", "GET /ahitdemo",
         "POST /api/user/auth", "POST /api/user/login", "POST /api/user/register", "GET /api/user/verify", "POST /api/user/logout",
-        "POST /api/pay/safe-load", "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
+        "POST /api/user/update-info",
+        "GET /api/user/totp", "POST /api/user/totp/register", "POST /api/user/totp/unbind", "POST /api/user/otp/setting",
+        "POST /api/pay/safe-load", "POST /api/pay/safe-transfer", "POST /api/pay/verify-device-withdraw",
+        "GET /api/history/bets", "GET /api/history/settings", "POST /api/history/settings",
+        "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}", "GET /live/c5/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
@@ -78,7 +83,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_three_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_four_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -108,14 +113,21 @@ public sealed class GenerationBRestTests
             lobby.Select(field => field.Key));
         Assert.Equal(76 + 6, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
-        // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels) and Bát
-        // Môn's: whole, since the client lays each of its two objects over its default (:171-175); its sorts are left to the client.
+        // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels), Bát
+        // Môn's, Hắc Hồng's, Tam Hoa's and Cò Quay Nga's: whole, since the client lays each of its two objects over its default (:171-175); its
+        // sorts are left to the client. Tam Hoa's 89 is not in the clients' gameIdMapping, the three others' are.
         var labels = JsonNode.Parse(bytes)!["jackpotConfig"]!.AsObject();
         Assert.Equal(["gameIdMapping", "jackpots"], labels.Select(field => field.Key));
-        Assert.Equal(35 + 1, labels["gameIdMapping"]!.AsObject().Count);
-        Assert.Equal(29 + 1, labels["jackpots"]!.AsObject().Count);
+        Assert.Equal(35 + 2, labels["gameIdMapping"]!.AsObject().Count);
+        Assert.Equal(29 + 4, labels["jackpots"]!.AsObject().Count);
         Assert.Equal(99, (int)labels["gameIdMapping"]!["vgmn_99"]!);
         Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_99"]!.ToJsonString());
+        Assert.Equal(88, (int)labels["gameIdMapping"]!["vgmn_88"]!);
+        Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_88"]!.ToJsonString());
+        Assert.Equal(89, (int)labels["gameIdMapping"]!["vgmn_89"]!);
+        Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_89"]!.ToJsonString());
+        Assert.Equal(98, (int)labels["gameIdMapping"]!["vgmn_98"]!);
+        Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_98"]!.ToJsonString());
         Assert.Equal((100, "2"), ((int)labels["gameIdMapping"]!["vgmn_100"]!, (string)labels["jackpots"]!["vgmn_100"]!["indexKey"]!));
         Assert.Contains("kts_9998", labels["jackpots"]!.AsObject().Select(entry => entry.Key));
         var differences = served.Keys.Union(temporary.Keys)
@@ -126,10 +138,11 @@ public sealed class GenerationBRestTests
             .Select(key => $"{key}: {temporary.GetValueOrDefault(key, "(absent)")} -> {served.GetValueOrDefault(key, "(absent)")}")
             .Order(StringComparer.Ordinal);
 
-        // The nineteen others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
+        // The twenty others: cfWeb's four switches are one of them. bet_history_url since Pha 3 (C7a); jackpot_history_url and dua_top_tx since C7b;
         // rankingConfig, its urlRanking alone, since C7c; configLivestream's four, the Live socket, since Live L4a; voltaConfig's two, Volta's
-        // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's two, Lô Đề
-        // Siêu Tốc MD5's REST root and socket (its token written after it), since that lane (their routes: DeployConsistencyTests); urlKeno
+        // live link and match socket, since Volta V6 (each URL the page writes from them: DeployConsistencyTests); lodeConfig's three, the
+        // REST roots of Lô Đề 302 and of Siêu Tốc MD5 and its socket (its token written after it), and listCSKHLoDe, the operator's name in
+        // both their chats, since those lanes (their routes: DeployConsistencyTests); urlKeno
         // and kenoSocket, Keno 2415's REST root and socket, since its K5. themeConfig, gameremove and gameStatusConfig's four lists, as the
         // real sites send them, since the real-like lobby (SimmsJsonProfile says what the client does with each); and comingsoon, "logdevice"
         // alone, the client's own switch that keeps its device log from GETting "?fg=…" on the portal's origin (SimmsJsonProfile, both clients).
@@ -139,10 +152,17 @@ public sealed class GenerationBRestTests
         // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
         // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).
         // app_info's brandCode, one of the clients' G0 group, since the owner's Bát Môn popups (26/12): without it each threw.
+        // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
+        // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
+        // numbergame's two, Number Game 609's REST root and socket, since its lane (ticket 21; docs/cong/go88/HOP-DONG-NUMBER-GAME.md).
+        // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
+        // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
         Assert.Equal(
             [
                 "app_info.brandCode: (absent) -> \"bc114102\"",
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
+                "broadCastConfig.config.isSequence: (absent) -> false",
+                "broadCastConfig.listBroadCast: (absent) -> []",
                 "cfWeb.isEnabled: (absent) -> false",
                 "cfWeb.isEnabledForLogin: (absent) -> false",
                 "cfWeb.isEnabledForRegister: (absent) -> false",
@@ -152,7 +172,14 @@ public sealed class GenerationBRestTests
                 "configLivestream.urlCustomLiveGames: (absent) -> []",
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
+                "deleteLSCConfig.url: (absent) -> \"https://lab.example/api/history/settings\"",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
+                "eAuthenticator.androidURL: (absent) -> \"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2\"",
+                "eAuthenticator.info: (absent) -> \"https://lab.example/api/user/totp\"",
+                "eAuthenticator.iosURL: (absent) -> \"https://apps.apple.com/app/google-authenticator/id388497605\"",
+                "eAuthenticator.register: (absent) -> \"https://lab.example/api/user/totp/register\"",
+                "eAuthenticator.unbind: (absent) -> \"https://lab.example/api/user/totp/unbind\"",
+                "eAuthenticator.webURL: (absent) -> \"https://support.google.com/accounts/answer/1066447\"",
                 "gameStatusConfig.lsBaoTri: (absent) -> {}",
                 "gameStatusConfig.lsCommingSoon.vgmn_890: (absent) -> 1",
                 "gameStatusConfig.lsHot: (absent) -> {}",
@@ -165,8 +192,17 @@ public sealed class GenerationBRestTests
                 "inbox.system: (absent) -> \"https://lab.example/api/inbox/system\"",
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "kenoSocket: (absent) -> \"wss://lab.example/ws/keno\"",
+                "listCSKHLoDe: (absent) -> \"CSKH\"",
+                "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
+                "numbergame.api: (absent) -> \"https://lab.example/numbergame/\"",
+                "numbergame.socket: (absent) -> \"wss://lab.example/ws/numbergame\"",
+                "otp.register: (absent) -> \"https://lab.example/api/user/totp/register\"",
+                "otp.setting: (absent) -> \"https://lab.example/api/user/otp/setting\"",
+                "otp.unbind: (absent) -> \"https://lab.example/api/user/totp/unbind\"",
+                "pay.urls.postSafeTransfer: (absent) -> \"https://lab.example/api/pay/safe-transfer\"",
+                "pay.urls.postVerifyDeviceWithdraw: (absent) -> \"https://lab.example/api/pay/verify-device-withdraw\"",
                 "popupEventConfig.lsEvents: (absent) -> []",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
                 "quest.count: (absent) -> \"https://lab.example/api/quest/count\"",
@@ -177,7 +213,9 @@ public sealed class GenerationBRestTests
                 "server_vg.mini_game.isSubProtocol: false -> true",
                 "themeConfig.themeType: (absent) -> 3",
                 "urlKeno: (absent) -> \"https://lab.example/keno/\"",
+                "user.auth_changepw_url2: (absent) -> \"https://lab.example/api/user/auth\"",
                 "user.register_url: (absent) -> \"https://lab.example/api/user/register\"",
+                "user.update_info_url: (absent) -> \"https://lab.example/api/user/update-info\"",
                 "voltaConfig.urlGetLivestream: (absent) -> \"/streaming/get-live-link/@event-id?brand=@brand-id\"",
                 "voltaConfig.urlWebSocket: (absent) -> \"?clientId=@client-id" + EscapedAmpersand + "token=@token-id\"",
                 "warningPhishing.active: (absent) -> false",

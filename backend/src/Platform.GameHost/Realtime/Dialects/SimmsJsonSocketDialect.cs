@@ -50,6 +50,7 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     // The lobby's commands (Global_Message, MCH:209-231).
     private const long UserInfoCommand = 100;
     private const long MessagesAndNewsCommand = 104;
+    private const long BroadcastMessageCommand = 10;
     private const long ServerMessageCommand = 7;
     private const long BalancesCommand = 310;
     private const long BalancesPushCommand = 317;
@@ -252,6 +253,28 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// </summary>
     public JsonArray? MailArrived() => Extension(new JsonObject { ["cmd"] = Int(ServerMessageCommand), ["t"] = Int(MailNotification) });
 
+    /// <summary>
+    /// cmd 10 BROADCAST_MESSAGE, one frame a line (MCH:216; T602/BroadCastBigWin.ts:29-32 sets the handler on the card socket and on
+    /// the minigame socket, T602/BroadCast.ts:98-111 queues the line and shows it). The cmd 104 of the same change is stored and never
+    /// drawn: both clients put its <c>bcm</c> in <c>BroadCast.listBroadCastMessage</c> (Hitclub T070/BaseScene.ts:330,
+    /// T643/WSCardGameHandle.ts:352; Go88 :319, T642:353), which only <c>showRandom()</c> reads (BroadCast.ts:94-97) and nothing calls.
+    /// What a lobby draws by itself is the profile's <c>broadCastConfig</c> (BroadCast.ts:44-55), read once at page load — so these
+    /// frames are how a change reaches a player already sitting there.
+    /// <para>No <c>params</c>: the lines carry no <c>%c</c> or <c>%y</c> placeholder, and the client skips the substitution without one
+    /// (BroadCast.ts:102-107). A tab opening meanwhile takes the lines with its page load, not from here.</para>
+    /// </summary>
+    public JsonArray[] TickerShown(IReadOnlyList<string> tickerLines)
+    {
+        ArgumentNullException.ThrowIfNull(tickerLines);
+        var frames = new JsonArray[tickerLines.Count];
+        for (var i = 0; i < frames.Length; i++)
+        {
+            frames[i] = Extension(new JsonObject { ["cmd"] = Int(BroadcastMessageCommand), ["mgs"] = tickerLines[i] });
+        }
+
+        return frames;
+    }
+
     /// <summary>The ends the client's code 105 is for (the lead's Q3, 13/12): a login past its lifetime, or idle too long.</summary>
     private static bool EndsByTime(LoginEnd end) => end is LoginEnd.Expired or LoginEnd.Idle;
 
@@ -270,7 +293,8 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// <summary>
     /// cmd 100 as BS:305-346 reads it (lead's Q1-Q2, 13/12): <c>As</c>; <c>id</c> the customer id; <c>uid</c> the user id — also the
     /// key of the avatar the page keeps, <c>&lt;uid&gt;UserAvarta</c> — and <c>u</c>, both the id as text, as Sunwin's <c>uid</c>; <c>a</c>
-    /// "" (the avatar kept, or "Avatar0"); <c>pvr</c> whether a number is verified; <c>bcm</c> the ticker — an array, never missing:
+    /// the frame of the avatar the player picked (<see cref="AvatarNames"/>), "" for none — the page then keeps the one it remembers, else
+    /// "Avatar0" (BS:319-328); <c>pvr</c> whether a number is verified; <c>bcm</c> the ticker — an array, never missing:
     /// the ticker picks one of its lines by its length (BC:94-96); <c>lr</c> the room the page joins back (<see cref="LastRoom"/>).
     /// </summary>
     private static JsonArray UserInfo(LoggedInView view, TableWireTable tables)
@@ -284,7 +308,7 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
             ["id"] = Int(playerId),
             ["uid"] = id,
             ["u"] = id,
-            ["a"] = "",
+            ["a"] = AvatarNames.Wire(view.Session.AvatarId),
             ["pvr"] = view.Session.Phone is not null,
             ["bcm"] = Lines(view.TickerLines),
         };

@@ -35,6 +35,12 @@
     <Project Path="src/Games.Catte/Games.Catte.csproj" />
     <Project Path="src/Games.BatMon/Games.BatMon.csproj" />
     <Project Path="src/Games.TamHoa/Games.TamHoa.csproj" />
+    <Project Path="src/Games.HacHong/Games.HacHong.csproj" />
+    <Project Path="src/Games.NumberGame/Games.NumberGame.csproj" />
+    <Project Path="src/Games.RussianRoulette/Games.RussianRoulette.csproj" />
+    <Project Path="src/Games.LongTu/Games.LongTu.csproj" />
+    <Project Path="src/Games.Plinko/Games.Plinko.csproj" />
+    <Project Path="src/Games.DaoVang/Games.DaoVang.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -70,5 +76,11 @@
     <Project Path="tests/Games.Catte.Tests/Games.Catte.Tests.csproj" />
     <Project Path="tests/Games.BatMon.Tests/Games.BatMon.Tests.csproj" />
     <Project Path="tests/Games.TamHoa.Tests/Games.TamHoa.Tests.csproj" />
+    <Project Path="tests/Games.HacHong.Tests/Games.HacHong.Tests.csproj" />
+    <Project Path="tests/Games.NumberGame.Tests/Games.NumberGame.Tests.csproj" />
+    <Project Path="tests/Games.RussianRoulette.Tests/Games.RussianRoulette.Tests.csproj" />
+    <Project Path="tests/Games.LongTu.Tests/Games.LongTu.Tests.csproj" />
+    <Project Path="tests/Games.Plinko.Tests/Games.Plinko.Tests.csproj" />
+    <Project Path="tests/Games.DaoVang.Tests/Games.DaoVang.Tests.csproj" />
   </Folder>
 </Solution>

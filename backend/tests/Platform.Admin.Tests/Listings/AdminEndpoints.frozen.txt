@@ -46,6 +46,7 @@ POST /api/admin/giftcode-codes/{codeId:long}/revoke | SuperadminWrite/Never | ra
 POST /api/admin/news/publish | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.PublishAsync | order 0
 POST /api/admin/news/retract | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.RetractAsync | order 0
 POST /api/admin/mail/send | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.SendMailAsync | order 0
+POST /api/admin/mail/recall | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.RecallMailAsync | order 0
 POST /api/admin/news/schedules | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.CreateScheduleAsync | order 0
 POST /api/admin/news/schedules/{id:long}/cancel | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.CancelScheduleAsync | order 0
 GET /api/admin/news/orders | Read/Never | rate admin-address | Platform.Admin.AdminNewsMailEndpoints.OrdersAsync | order 0
@@ -72,6 +73,17 @@ POST /api/admin/lobby/support | SuperadminWrite/Never | rate admin-address | Pla
 GET /api/admin/lobby/look | Read/Never | rate admin-address | Platform.Admin.AdminLobbyLookEndpoints.<MapAdminLobbyLookEndpoints>b__0 | order 0
 POST /api/admin/lobby/season | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyLookEndpoints.SetSeasonAsync | order 0
 POST /api/admin/lobby/links | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLobbyLookEndpoints.SetLinksAsync | order 0
+GET /api/admin/quests | Read/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.ListAsync | order 0
+GET /api/admin/quests/claims | Read/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.ClaimsAsync | order 0
+POST /api/admin/quests | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.AddAsync | order 0
+POST /api/admin/quests/{id:int}/update | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.UpdateAsync | order 0
+POST /api/admin/quests/{id:int}/enabled | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.EnabledAsync | order 0
+POST /api/admin/quests/{id:int}/move | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.MoveAsync | order 0
+POST /api/admin/quests/{id:int}/delete | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminQuestEndpoints.DeleteAsync | order 0
+GET /api/admin/promo-budget | Read/Never | rate admin-address | Platform.Admin.AdminPromoBudgetEndpoints.BoardAsync | order 0
+GET /api/admin/promo-budget/moves | Read/Never | rate admin-address | Platform.Admin.AdminPromoBudgetEndpoints.MovesAsync | order 0
+GET /api/admin/promo-budget/moves/{id:long} | Read/Never | rate admin-address | Platform.Admin.AdminPromoBudgetEndpoints.MoveAsync | order 0
+POST /api/admin/promo-budget/move | SuperadminWrite/Sometimes | rate admin-address | Platform.Admin.AdminPromoBudgetEndpoints.OrderAsync | order 0
 GET /api/admin/games | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ListAsync | order 0
 POST /api/admin/games/{id:int}/switch | SuperadminWrite/Always | rate admin-address | Platform.Admin.AdminGameEndpoints.SetSwitchAsync | order 0
 GET /api/admin/games/{id:int}/auto-lose | Read/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAutoLoseAsync | order 0

@@ -202,6 +202,10 @@ internal sealed partial class SocketSession(
     private LobbyMember? _bellMember;
     private int _unreadTold;
 
+    // The ticker lines this lobby has already been shown (generation B: cmd 10, TickerBoard.Snapshot.Shown). The same push path
+    // carries a bell or news event, which must not run the marquee again. Work loop only.
+    private TickerBoard.Snapshot? _linesShown;
+
     private int _loginState;
     private int _loginsInProgress;
 
@@ -1070,16 +1074,50 @@ internal sealed partial class SocketSession(
 
         // Encoded once per frame type and badge for every lobby (TickerBoard.Push), not here for each. Counted as the balances are.
         var badge = _lobbyMember?.Badge ?? default;
-        var push = _ticker.Push(_lobbyCodec, badge);
+        var lines = _ticker.Current;
+        var push = lines.Push(_lobbyCodec, badge);
         if (push.Length == 0)
         {
             _metrics.Pushed(PushKind.Ticker, PushOutcome.Unspoken);
-            return SendMailBell(badge.UnreadMail);
+            return SendMailBell(badge.UnreadMail) ?? ShowTickerLines(lines);
         }
 
         var closing = _connection.Enqueue(push);
         _metrics.Pushed(PushKind.Ticker, closing is null ? PushOutcome.Sent : PushOutcome.Dropped);
-        return closing ?? SendMailBell(badge.UnreadMail);
+        return closing ?? SendMailBell(badge.UnreadMail) ?? ShowTickerLines(lines);
+    }
+
+    /// <summary>
+    /// The marquee, on a wire whose cmd 104 the client only stores (generation B: cmd 10, <see cref="ISocketDialect.TickerShown"/>):
+    /// the lines are put on the screen of a lobby already logged in, once per change of them. A bell or news event takes the same push
+    /// path and must not run the marquee again, so what was shown is held per lobby, as the bell's count is. A LogIn starts from the
+    /// lines on the board — its own answer carried them — so the first change after it is what shows.
+    /// </summary>
+    private Closing? ShowTickerLines(TickerBoard.Snapshot lines)
+    {
+        if (!ReferenceEquals(_bellMember, _lobbyMember))
+        {
+            // A new lobby: SendMailBell above has already moved _bellMember on, so this is its very first push.
+            _linesShown = lines;
+            return null;
+        }
+
+        if (ReferenceEquals(_linesShown, lines))
+        {
+            return null;
+        }
+
+        _linesShown = lines;
+        var frames = lines.Shown(_lobbyCodec);
+        if (frames.Length == 0)
+        {
+            _metrics.Pushed(PushKind.Marquee, PushOutcome.Unspoken);
+            return null;
+        }
+
+        var closing = _connection.Enqueue(frames);
+        _metrics.Pushed(PushKind.Marquee, closing is null ? PushOutcome.Sent : PushOutcome.Dropped);
+        return closing;
     }
 
     /// <summary>

@@ -113,7 +113,7 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
         await using var host = await HostAsync();
         await ExpectTheWarningAsync(
             host,
-            LoDeClassicRest.SocketPath,
+            LoDeClassicHosting.ChatSocketPath,
             LoDeClassicHosting.ChatRoom,
             "",
             otherGame: "2303",
@@ -239,7 +239,7 @@ public sealed class LoDeChatTests(PostgresFixture fixture)
             return result.Value!;
         }
 
-        public async Task<ChatClient> ConnectAsync(string path = LoDeClassicRest.SocketPath)
+        public async Task<ChatClient> ConnectAsync(string path = LoDeClassicHosting.ChatSocketPath)
         {
             var client = Server.CreateWebSocketClient();
             return new ChatClient(await client.ConnectAsync(new Uri(Server.BaseAddress, path), Ct));

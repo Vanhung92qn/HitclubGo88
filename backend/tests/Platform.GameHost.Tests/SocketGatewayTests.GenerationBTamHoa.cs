@@ -8,10 +8,12 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Ledger;
 using Platform.Protocol.TamHoa;
 
@@ -280,7 +282,7 @@ public sealed partial class SocketGatewayTests
 
         await using var late = ActivatorUtilities.CreateInstance<TamHoaNarrator>(host.Services);
         await late.StartAsync(Ct);
-        var watcher = late.Watch(player.PlayerId, "tamhoashow12", new InlineZone());
+        var watcher = late.Watch(player.PlayerId, "tamhoashow12", null, new InlineZone());
         SocketConnection.Outgoing[]? table = null;
         await UntilAsync(async () => (table = await late.TableAsync(watcher, WebSocketMessageType.Text, Ct)) is null ? null : "told", TimeSpan.FromSeconds(15));
 
@@ -320,6 +322,31 @@ public sealed partial class SocketGatewayTests
         var notice = await TamHoaFrameAsync(mini, TamHoaWire.Error, seen);
         Assert.Equal(TamHoaMessages.Voided(sid), notice["mgs"]!.GetValue<string>());
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
+    }
+
+    /// <summary>
+    /// Tam Hoa's row of the lobby's 10000 (docs/cong/go88/HOP-DONG-TAM-HOA.md §11), as Bát Môn's: its pool under the client's gid 89 at the
+    /// stake 0 while the jackpot runs, the seed of V790 here; no row once the game is closed.
+    /// </summary>
+    [Fact]
+    public async Task A_generation_b_lobby_tells_tam_hoa_s_jackpot_under_89_while_it_runs_and_its_game_is_open()
+    {
+        await using var host = await GenerationBHostAsync(
+            settings: new Dictionary<string, string> { ["Jackpot:Games:602:Enabled"] = "true", ["Identity:RegistrationOpen"] = "false" });
+        var switches = new GameSwitchStore(host.Db.App);
+        Assert.NotNull(await switches.SetAsync(TrenDuoiOptions.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(TamHoaGame.GameId, open: true, "the tests", "open for the tests", Ct));
+        var player = await host.SignUpAsync("tamhoa021", "tamhoashow21");
+        using var mini = await GenerationBMiniAsync(host, player);
+
+        await SendTextAsync(mini, """[6,"MiniGame","lobbyPlugin",{"cmd":10001}]""");
+        Assert.Equal(
+            $$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}},{"J":5000000,"aid":1,"b":0,"gid":89}]}]""",
+            await ReceiveLobbyRowsAsync(mini));
+
+        Assert.NotNull(await switches.SetAsync(TamHoaGame.GameId, open: false, "the tests", "closed for the tests", Ct));
+        host.Clock.Advance(SlotBoard.Every);
+        Assert.Equal($$"""[5,{"cmd":10000,"Js":[{{GenerationBTrenDuoiRows}}]}]""", await ReceiveLobbyRowsAsync(mini));
     }
 
     /// <summary>Sunwin's host has no Tam Hoa: none of its parts is built and nobody drives its rounds.</summary>

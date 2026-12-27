@@ -524,7 +524,8 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
     public static TheoryData<Region, string[], string[], BetKind[]> ClassicCatalogs => new()
     {
         // The groups as each region's client shows them (docs/THIET-KE-LO-DE.md §4.3), every sub-mode in its group's order —
-        // the client picks one by its place (docs/HOP-DONG-LO-DE.md §3.4) — and its kind (§4.2).
+        // the client picks one by its place (docs/cong/go88/HOP-DONG-LO-DE.md §3.3) — and its kind (§4.2). Each code is the word the
+        // generation-B client looks that tab's sub-modes up by (V851): the Centre's Lô Xiên and its 3 Càng tab's xiuchu_*, the South's da_*.
         {
             Region.North,
             ["loto", "loxien", "lotruot", "dauduoi", "de", "3cang"],
@@ -533,14 +534,14 @@ public sealed class LoDeDrawStoreTests(PostgresFixture fixture)
         },
         {
             Region.Central,
-            ["loto", "loda", "lotruot", "dauduoi", "de", "3cang"],
-            ["loto_2so", "loto_3so", "loda_2so", "loda_3so", "loda_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dau", "de_dacbiet", "3cang_dau", "3cang_duoi", "3cang_dauduoi"],
+            ["loto", "loxien", "lotruot", "dauduoi", "de", "3cang"],
+            ["loto_2so", "loto_3so", "loxien_2so", "loxien_3so", "loxien_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dau", "de_dacbiet", "xiuchu_dau", "xiuchu_duoi", "xiuchu_dauduoi"],
             [BetKind.AnyPrize2, BetKind.AnyPrize3, BetKind.AllOf2, BetKind.AllOf3, BetKind.AllOf4, BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10, BetKind.SpecialTens, BetKind.SpecialUnits, BetKind.Head2, BetKind.Special2, BetKind.Head3, BetKind.Special3, BetKind.HeadAndSpecial3]
         },
         {
             Region.South,
             ["loto", "loda", "lotruot", "dauduoi", "de", "xiuchu"],
-            ["loto_2so", "loto_3so", "loda_2so", "loda_3so", "loda_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dauduoi", "de_dau", "de_dacbiet", "xiuchu_dau", "xiuchu_duoi", "xiuchu_dauduoi"],
+            ["loto_2so", "loto_3so", "da_2so", "da_3so", "da_4so", "lotruot4", "lotruot8", "lotruot10", "dauduoi_dau", "dauduoi_duoi", "de_dauduoi", "de_dau", "de_dacbiet", "xiuchu_dau", "xiuchu_duoi", "xiuchu_dauduoi"],
             [BetKind.AnyPrize2, BetKind.AnyPrize3, BetKind.AllOf2, BetKind.AllOf3, BetKind.AllOf4, BetKind.NoneOf4, BetKind.NoneOf8, BetKind.NoneOf10, BetKind.SpecialTens, BetKind.SpecialUnits, BetKind.HeadAndSpecial2, BetKind.Head2, BetKind.Special2, BetKind.Head3, BetKind.Special3, BetKind.HeadAndSpecial3]
         },
     };

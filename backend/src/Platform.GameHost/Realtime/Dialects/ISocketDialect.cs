@@ -142,6 +142,13 @@ internal interface ISocketDialect
     /// null on a wire whose cmd 104 is its bell.
     /// </summary>
     JsonArray? MailArrived();
+
+    /// <summary>
+    /// The ticker lines changed: the frames that put them on the screen of a lobby already logged in, for a wire whose
+    /// <see cref="MessagesAndNews"/> the client only stores. Empty on a wire whose cmd 104 draws the ticker itself, and empty for
+    /// no lines. Sent after the cmd 104 of the same change, and only on a change — never with a bell or news event.
+    /// </summary>
+    JsonArray[] TickerShown(IReadOnlyList<string> tickerLines);
 }
 
 /// <summary>What a LogIn that succeeded read, for its answer.</summary>

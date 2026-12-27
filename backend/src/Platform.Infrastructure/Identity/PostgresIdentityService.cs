@@ -84,7 +84,7 @@ public sealed partial class PostgresIdentityService(
             return Fail<SignedIn>(IdentityFailure.DisplayNameSameAsUsername, IdentityMessages.DisplayNameSameAsUsername);
         }
 
-        if (PasswordError(request.Password) is { } passwordError)
+        if (PasswordError<SignedIn>(request.Password) is { } passwordError)
         {
             return passwordError;
         }
@@ -428,7 +428,7 @@ public sealed partial class PostgresIdentityService(
             bus.Publish(new LoginsEnded(replaced, LoginEnd.Replaced));
         }
 
-        return IdentityResult.Ok(new SignedIn(player.Id, name, player.DisplayName, tokens));
+        return IdentityResult.Ok(new SignedIn(player.Id, name, player.DisplayName, tokens) { AvatarId = player.AvatarId });
     }
 
     public async Task<IdentityResult<SignedIn>> ResumeAsync(string refreshToken, CancellationToken cancellationToken)
@@ -495,7 +495,7 @@ public sealed partial class PostgresIdentityService(
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return IdentityResult.Ok(new SignedIn(row.PlayerId, row.Username, row.DisplayName, tokens));
+        return IdentityResult.Ok(new SignedIn(row.PlayerId, row.Username, row.DisplayName, tokens) { AvatarId = row.AvatarId });
     }
 
     public async Task<IdentityResult<string>> RefreshAccessTokenAsync(string refreshToken, CancellationToken cancellationToken)
@@ -587,7 +587,8 @@ public sealed partial class PostgresIdentityService(
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return IdentityResult.Ok(new VerifiedSession(row.PlayerId, row.Username, row.DisplayName, sessionToken, signature, row.Handle));
+        return IdentityResult.Ok(
+            new VerifiedSession(row.PlayerId, row.Username, row.DisplayName, sessionToken, signature, row.Handle) { AvatarId = row.AvatarId });
     }
 
     public async Task<Session?> AuthenticateSessionAsync(string sessionToken, CancellationToken cancellationToken)
@@ -1217,19 +1218,32 @@ public sealed partial class PostgresIdentityService(
     private async Task<StoredPlayer?> FindHumanAsync(string username, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
-            "SELECT id, display_name, password_hash FROM identity.player WHERE username = $1 AND kind = $2");
+            "SELECT id, display_name, password_hash, avatar_id FROM identity.player WHERE username = $1 AND kind = $2");
         command.Parameters.Add(Text(username));
         command.Parameters.Add(Smallint(HumanKind));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new StoredPlayer(reader.GetInt64(0), reader.GetString(1), reader.GetString(2))
+            ? new StoredPlayer(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetInt16(3))
+            : null;
+    }
+
+    /// <summary>A person's row by id, as <see cref="FindHumanAsync"/> reads it by name: null when no person has the id.</summary>
+    private async Task<StoredPlayer?> FindHumanByIdAsync(long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT id, display_name, password_hash, avatar_id FROM identity.player WHERE id = $1 AND kind = $2");
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Smallint(HumanKind));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new StoredPlayer(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetInt16(3))
             : null;
     }
 
     /// <summary>The refresh token's login and player, and how the login stands ($1 the token's hash; AddRefreshTokenRowParameters).</summary>
     private static readonly string RefreshTokenRowSql =
         $"""
-        SELECT rt.login_id, rt.used_at, l.player_id, l.handle, {LoginStateSql.EndOf("$2", "$3")}, p.username, p.display_name
+        SELECT rt.login_id, rt.used_at, l.player_id, l.handle, {LoginStateSql.EndOf("$2", "$3")}, p.username, p.display_name, p.avatar_id
           FROM identity.refresh_token AS rt
           JOIN identity.login AS l ON l.id = rt.login_id
           JOIN identity.player AS p ON p.id = l.player_id
@@ -1264,7 +1278,8 @@ public sealed partial class PostgresIdentityService(
             Handle: reader.GetString(3),
             End: LoginStateSql.Read(reader.GetInt16(4)),
             Username: reader.GetString(5),
-            DisplayName: reader.GetString(6));
+            DisplayName: reader.GetString(6),
+            AvatarId: reader.IsDBNull(7) ? null : reader.GetInt16(7));
     }
 
     private static async Task<Session?> ReadSessionAsync(NpgsqlCommand command, CancellationToken cancellationToken)
@@ -1283,11 +1298,186 @@ public sealed partial class PostgresIdentityService(
 
     public async Task<bool> SetAvatarAsync(long playerId, short avatarId, CancellationToken cancellationToken)
     {
-        // The id is a chosen avatar, 1..Count; out of range the constraint rejects it (the Api checks it before this).
+        // The id is a chosen avatar, 1..60 (AvatarNames.Count, V820); out of range the constraint rejects it (the Api checks it before this).
         await using var command = dataSource.CreateCommand("UPDATE identity.player SET avatar_id = $2 WHERE id = $1");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = avatarId });
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>
+    /// A password the person changes itself (the generation-B profile popup, V820). One transaction under the player's row lock, as
+    /// <see cref="CreateLoginAsync"/> takes it: the current password is verified against the very hash the new one replaces, and every
+    /// login of the person EXCEPT <paramref name="keptLoginId"/> is then revoked with <see cref="LoginEnd.PasswordChanged"/>, so a
+    /// session held by anyone else who had the old password stops working while the page that asked plays on — its popup toasts the
+    /// success and lets the player carry on (T615/PopupChangePassword.ts:181-193), with no sign-in step. The slow hashes (~66 ms each)
+    /// are computed outside the lock; the stored hash is compared under it, and a hash that moved in between (an admin's reset, another
+    /// sign-in's rehash) is read and verified once more, as a sign-in does. Never logged: either password.
+    /// </summary>
+    public async Task<IdentityResult<PasswordChanged>> ChangePasswordAsync(
+        long playerId,
+        long? keptLoginId,
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken)
+    {
+        currentPassword ??= "";
+        newPassword ??= "";
+        if (currentPassword.Length > IdentityRules.PasswordMaxLength)
+        {
+            // Cannot be the stored one: refused without a hash, as a sign-in refuses an over-long password.
+            return Fail<PasswordChanged>(IdentityFailure.WrongCredentials, IdentityMessages.WrongCurrentPassword);
+        }
+
+        if (PasswordError<PasswordChanged>(newPassword) is { } weak)
+        {
+            return weak;
+        }
+
+        if (string.Equals(currentPassword, newPassword, StringComparison.Ordinal))
+        {
+            // Told before anything is written: the same password would revoke the other tabs for no change at all.
+            return Fail<PasswordChanged>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordUnchanged);
+        }
+
+        if (await FindHumanByIdAsync(playerId, cancellationToken).ConfigureAwait(false) is not { } player)
+        {
+            // The login verified, but no person has the id: nothing to change.
+            return Fail<PasswordChanged>(IdentityFailure.SessionEnded, IdentityMessages.SessionEnded);
+        }
+
+        // Counted as a sign-in's guesses are, and by the same counter: a stolen session must not be a free oracle for the password.
+        if (!throttle.TryBegin(playerId))
+        {
+            return Fail<PasswordChanged>(IdentityFailure.Throttled, IdentityMessages.Throttled);
+        }
+
+        if (passwords.Verify(player.PasswordHash, currentPassword) == PasswordVerificationResult.Failed)
+        {
+            return Fail<PasswordChanged>(IdentityFailure.WrongCredentials, IdentityMessages.WrongCurrentPassword);
+        }
+
+        throttle.Succeeded(playerId);
+        var newHash = passwords.Hash(newPassword);
+        var verifiedHash = player.PasswordHash;
+        for (var attempt = 1; ; attempt++)
+        {
+            var written = await WritePasswordAsync(playerId, keptLoginId, verifiedHash, newHash, cancellationToken).ConfigureAwait(false);
+            if (written.Ended is { } ended)
+            {
+                if (ended.Count > 0)
+                {
+                    // After COMMIT (CLAUDE.md rule 19): the hosts kick the sockets of every login this revoked, back to the login screen.
+                    bus.Publish(new LoginsEnded(ended, LoginEnd.PasswordChanged));
+                    Log.PasswordChanged(logger, playerId, ended.Count);
+                }
+
+                return IdentityResult.Ok(new PasswordChanged(ended));
+            }
+
+            if (written.Refusal is { } refusal)
+            {
+                return refusal;
+            }
+
+            // The stored hash changed since it was verified: read and check again, once — then nothing is judged on credentials
+            // that keep moving (as SignInAsync answers busy at SignInAttempts).
+            if (attempt == SignInAttempts)
+            {
+                Log.SignInBusy(logger, playerId);
+                return Fail<PasswordChanged>(IdentityFailure.Busy, IdentityMessages.Busy);
+            }
+
+            if (await FindHumanByIdAsync(playerId, cancellationToken).ConfigureAwait(false) is not { } again
+                || passwords.Verify(again.PasswordHash, currentPassword) == PasswordVerificationResult.Failed)
+            {
+                return Fail<PasswordChanged>(IdentityFailure.WrongCredentials, IdentityMessages.WrongCurrentPassword);
+            }
+
+            verifiedHash = again.PasswordHash;
+        }
+    }
+
+    /// <summary>
+    /// One attempt of <see cref="ChangePasswordAsync"/>, in one transaction: <c>Ended</c> the logins revoked when it wrote,
+    /// <c>Refusal</c> a refusal to pass on, and neither when the stored hash is no longer <paramref name="verifiedHash"/> — the caller
+    /// reads and verifies again. Nothing is written in either of the last two cases: the transaction rolls back.
+    /// </summary>
+    private async Task<(IReadOnlyList<long>? Ended, IdentityResult<PasswordChanged>? Refusal)> WritePasswordAsync(
+        long playerId,
+        long? keptLoginId,
+        string verifiedHash,
+        string newHash,
+        CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
+            .ConfigureAwait(false);
+
+        // NO KEY UPDATE, as a sign-in takes it: this change and a sign-in of the same player never interleave, so a login never
+        // opens on the password this statement replaces.
+        await using (var locking = new NpgsqlCommand(
+                         "SELECT status, password_hash FROM identity.player WHERE id = $1 FOR NO KEY UPDATE", connection, transaction))
+        {
+            locking.Parameters.Add(Bigint(playerId));
+            short status;
+            string hash;
+            await using (var reader = await locking.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return (null, Fail<PasswordChanged>(IdentityFailure.SessionEnded, IdentityMessages.SessionEnded));
+                }
+
+                status = reader.GetInt16(0);
+                hash = reader.GetString(1);
+            }
+
+            if (hash != verifiedHash)
+            {
+                return (null, null);
+            }
+
+            if (!LoginStateSql.IsActive(status))
+            {
+                // A locked account changes nothing: told as a sign-in tells it, with the time when the lock has one (V541).
+                return (null, Fail<PasswordChanged>(
+                    IdentityFailure.Locked,
+                    LockedWords(await LockedUntilAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false))));
+            }
+        }
+
+        var ended = new List<long>();
+        await using (var batch = new NpgsqlBatch(connection, transaction))
+        {
+            batch.BatchCommands.Add(Command(
+                "UPDATE identity.player SET password_hash = $2 WHERE id = $1",
+                Bigint(playerId),
+                Text(newHash)));
+            // Every login not yet revoked, live or past its time, except the one asking: the index counts them all, as a sign-in
+            // revokes them. The comparison is written so a null keeps nothing (= NULL is never true, so the row is revoked).
+            batch.BatchCommands.Add(Command(
+                "UPDATE identity.login SET revoked_at = $2, revoke_reason = $3"
+                + " WHERE player_id = $1 AND revoked_at IS NULL AND id IS DISTINCT FROM $4 RETURNING id",
+                Bigint(playerId),
+                Time(now),
+                Smallint((short)LoginEnd.PasswordChanged),
+                Bigint(keptLoginId)));
+            await using var reader = await batch.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            do
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    ended.Add(reader.GetInt64(0));
+                }
+            }
+            while (await reader.NextResultAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return (ended, null);
     }
 
     public async Task<bool> SetEmailAsync(long playerId, string email, CancellationToken cancellationToken)
@@ -1311,12 +1501,14 @@ public sealed partial class PostgresIdentityService(
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
-    private static IdentityResult<SignedIn>? PasswordError(string? password) => IdentityRules.CheckPassword(password) switch
+    /// <summary>The same rule for a password typed at sign-up and at a change (<typeparamref name="T"/> only names what the caller returns).</summary>
+    private static IdentityResult<T>? PasswordError<T>(string? password)
+        where T : class => IdentityRules.CheckPassword(password) switch
     {
         PasswordProblem.None => null,
-        PasswordProblem.Length => Fail<SignedIn>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordLength),
-        PasswordProblem.Characters => Fail<SignedIn>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordCharacters),
-        _ => Fail<SignedIn>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordStrength),
+        PasswordProblem.Length => Fail<T>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordLength),
+        PasswordProblem.Characters => Fail<T>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordCharacters),
+        _ => Fail<T>(IdentityFailure.InvalidPassword, IdentityMessages.PasswordStrength),
     };
 
     private static SignupConflict? ConflictOf(string? constraint) => constraint switch
@@ -1377,7 +1569,7 @@ public sealed partial class PostgresIdentityService(
         long? ReferrerId,
         IPAddress? Ip);
 
-    private sealed record StoredPlayer(long Id, string DisplayName, string PasswordHash);
+    private sealed record StoredPlayer(long Id, string DisplayName, string PasswordHash, short? AvatarId);
 
     private sealed record RefreshTokenRow(
         long LoginId,
@@ -1386,7 +1578,8 @@ public sealed partial class PostgresIdentityService(
         string Handle,
         LoginEnd End,
         string Username,
-        string DisplayName);
+        string DisplayName,
+        short? AvatarId);
 
     private enum SignupConflict
     {
@@ -1412,6 +1605,9 @@ public sealed partial class PostgresIdentityService(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Sign-in of player {PlayerId} answered busy: its password hash changed twice while it ran")]
         public static partial void SignInBusy(ILogger logger, long playerId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Player {PlayerId} changed its own password; {Count} other login(s) revoked")]
+        public static partial void PasswordChanged(ILogger logger, long playerId, int count);
 
         [LoggerMessage(Level = LogLevel.Warning,
             Message = "Login {LoginId} of player {PlayerId} revoked: a refresh token exchanged earlier was presented again")]
