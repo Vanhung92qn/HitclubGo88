@@ -31,6 +31,10 @@
 .ms.minipoker { --ms-bg-1: #0b2f7a; --ms-bg-2: #06173f; --ms-glow: 78, 140, 255; --ms-edge: rgba(120, 170, 255, .45) }
 .ms.kimcuong { --ms-bg-1: #4a1580; --ms-bg-2: #1c0636; --ms-glow: 190, 110, 255; --ms-edge: rgba(214, 160, 255, .45) }
 .ms.thantai { --ms-bg-1: #7a1210; --ms-bg-2: #2b0505; --ms-glow: 255, 120, 60; --ms-edge: rgba(255, 190, 120, .45) }
+/* Mèo Tài Lộc: the colours of its own scene, plum above and lake blue below, with its sakura pink for the glow
+   (assets/subgames/slotcandy/Sprites/_2/background.jpg, sampled). Without a block of its own the gradient has no colours,
+   the stage falls back to the page's white, and the cream ink on it cannot be read. */
+.ms.meotailoc { --ms-bg-1: #3b2a63; --ms-bg-2: #0b1f36; --ms-glow: 236, 130, 184; --ms-edge: rgba(255, 186, 216, .45) }
 
 .ms .pos { color: var(--ms-pos-ink) }
 .ms .neg { color: var(--ms-neg-ink) }
@@ -214,7 +218,9 @@
 .ms-player-last .ms-mini.cards img { width: 24px }
 .ms-player-last .ms-mini-grid.r3 { grid-template-columns: repeat(3, 16px) }
 .ms-player-last .ms-mini-grid.r5 { grid-template-columns: repeat(5, 16px) }
+.ms-player-last .ms-mini-grid.r6 { grid-template-columns: repeat(6, 11px) }
 .ms-player-last .ms-mini-grid img { width: 16px; height: 16px }
+.ms-player-last .ms-mini-grid.r6 img { width: 11px; height: 11px }
 .ms-caret { color: var(--text-faint); transition: transform .15s var(--ease) }
 .ms-player.open .ms-caret { transform: rotate(90deg) }
 .ms-spins { display: flex; flex-direction: column; gap: .35rem; padding: .2rem .9rem .8rem; max-height: 21rem; overflow-y: auto; border-top: 1px dashed var(--border-soft) }
@@ -398,18 +404,23 @@
 .ms-grid { display: grid; gap: 6px; justify-content: center; margin: 0 auto }
 .ms-grid.r3 { grid-template-columns: repeat(3, clamp(46px, 12vw, 64px)) }
 .ms-grid.r5 { grid-template-columns: repeat(5, clamp(40px, 10vw, 60px)) }
+/* Six by five (Mèo Tài Lộc): thirty cells still fit a 390 px screen. */
+.ms-grid.r6 { grid-template-columns: repeat(6, clamp(33px, 8vw, 52px)) }
 .ms-cell {
+  /* A grid item's automatic minimum is its content: without min-*: 0 a tall symbol (Mèo Tài Lộc's are 128 px)
+     grows the cell past aspect-ratio: 1 and breaks the row. The image is itself a grid item, so it needs the same. */
+  min-width: 0; min-height: 0;
   position: relative; aspect-ratio: 1; padding: 4px; border-radius: 10px; cursor: pointer;
   background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .12); display: grid; place-items: center;
 }
-.ms-cell img { max-width: 100%; max-height: 100%; object-fit: contain }
+.ms-cell img { min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain }
 .ms-cell:hover { border-color: rgba(255, 255, 255, .45) }
 .ms-palette { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: center; margin-top: .7rem }
 .ms-palette button {
   width: 44px; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer; display: grid; place-items: center;
   background: rgba(0, 0, 0, .3); border: 2px solid transparent;
 }
-.ms-palette button img { max-width: 100%; max-height: 100%; object-fit: contain }
+.ms-palette button img { min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain }
 .ms-palette button.on { border-color: var(--ms-gold); box-shadow: 0 0 12px -2px var(--ms-gold) }
 
 /* ---------- orders ---------- */
@@ -431,7 +442,10 @@
 .ms-mini-grid { display: inline-grid; gap: 2px; padding: 3px; border-radius: 8px; background: rgba(0, 0, 0, .55) }
 .ms-mini-grid.r3 { grid-template-columns: repeat(3, 20px) }
 .ms-mini-grid.r5 { grid-template-columns: repeat(5, 20px) }
+/* Thirty cells in a list row: smaller, or a row of spins is a screen tall. */
+.ms-mini-grid.r6 { grid-template-columns: repeat(6, 13px) }
 .ms-mini-grid img { width: 20px; height: 20px; object-fit: contain }
+.ms-mini-grid.r6 img { width: 13px; height: 13px }
 .ms-empty { padding: 1.2rem; text-align: center; color: var(--text-faint); font-size: 0.97rem; border: 1px dashed var(--border); border-radius: 12px }
 
 @media (max-width: 1100px) {
