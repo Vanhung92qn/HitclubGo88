@@ -173,12 +173,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// The release served until package X reads a lobby jackpot frame's Than Tai row unguarded (patched in the client's source, T588/JackpotsNode.ts:88).
-// Đ Long Tu's own chat controller ends loadChat on a name its six parameters do not hold - longtu/scripts/T596/TempChatController.ts:233
-// `if (rawData)`, the same line on both portals, a name lost when the bundle was decompiled. Every line of chat as it arrives (15008, its
-// own writer's too) throws there AFTER the line is on the list, so the lines show but the box never scrolls to the newest. Not this lane's
-// to patch (00-CHUNG: the client is chat 04's): told to the lead on 2026-12-27, waiting for a client package.
-const KNOWN = /onUpdateJackPotMini|rawData is not defined/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], frames: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -285,9 +279,10 @@ async function main(browser) {
   // 2. The tile: the scene, and the round on screen against the round in the database.
   await shot('lobby');
   const opened = await ev((tile) => { const l = window.__lt.lobby(); l.onClickIConGame(null, tile); return true; }, TILE);
+  // The dealer lays the turn's two cards and their quotes a moment AFTER the turn opens: a reading taken in that moment is of an empty felt.
   const seen = await until(async () => {
     const t = await ev(() => window.__lt.table()).catch(() => null);
-    return t && t.sid > 0 && t.betting && t.turn >= 0 ? t : null;
+    return t && t.sid > 0 && t.betting && t.turn >= 0 && t.blue[t.turn].card !== null && t.red[t.turn].card !== null ? t : null;
   }, 180_000);
   await shot('table');
   const row = seen && round(seen.sid);
@@ -435,7 +430,7 @@ try {
 } finally {
   await browser.close();
 }
-for (const [name, seen] of [['no uncaught error', rec.errors.filter((e) => !KNOWN.test(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seen] of [['no uncaught error', rec.errors], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seen.length === 0 ? 'PASS' : 'FAIL'} ${name}${seen.length === 0 ? '' : ` — ${JSON.stringify(seen.slice(0, 5))}`}`);
   ok = ok && seen.length === 0;
 }

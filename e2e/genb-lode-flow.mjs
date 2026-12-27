@@ -319,8 +319,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// The release served until package X reads a lobby jackpot frame's Thần Tài row unguarded (patched in the client's source, T588/JackpotsNode.ts:88).
-const KNOWN = /onUpdateJackPotMini/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], said: [], rest: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -426,7 +424,7 @@ async function main(browser) {
         if (!chosen) { submodes.push({ tab, kind, chosen: null }); continue; }
         submodes.push({ tab, kind, code: chosen.code });
       }
-      const thrown = rec.errors.slice(before).filter((e) => !KNOWN.test(e));
+      const thrown = rec.errors.slice(before);
       if (thrown.length) submodes.push({ tab, thrown: thrown.slice(0, 2) });
     }
     covered.push({ region, station: station?.name ?? null, tabs: shown, submodes });
@@ -557,7 +555,7 @@ async function main(browser) {
   const statsRest = rec.rest.filter((r) => r.path === '/lode/lotte/stats');
   await shot('stats');
   step('the statistics tab\'s three lists: no throw, the scene alive',
-    stats && rec.errors.slice(statsErrors).every((e) => KNOWN.test(e)) && statsRest.every((r) => r.http === 200) && (await ev(() => window.__lode.scene())) !== null,
+    stats && rec.errors.length === statsErrors && statsRest.every((r) => r.http === 200) && (await ev(() => window.__lode.scene())) !== null,
     { rest: statsRest, errors: rec.errors.slice(statsErrors, statsErrors + 2) });
 
   // 9. The chat on the minigame socket (§9): the tickets bought in steps 4 and 6 are in the room's ticket column, a line said comes back
@@ -620,7 +618,7 @@ try {
   await browser.close();
 }
 try { worker(['game-switch', String(GAME), 'close', '--by', 'e2e-lode', '--note', 'genb-lode-flow over']); } catch (error) { ok = false; console.log(`FAIL ${GAME}'s switch not closed again: ${String(error.message ?? error).slice(0, 300)}`); }
-for (const [name, seen] of [['no uncaught error', rec.errors.filter((e) => !KNOWN.test(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seen] of [['no uncaught error', rec.errors], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seen.length === 0 ? 'PASS' : 'FAIL'} ${name}${seen.length === 0 ? '' : ` — ${JSON.stringify(seen.slice(0, 5))}`}`);
   ok = ok && seen.length === 0;
 }
