@@ -666,7 +666,8 @@ internal static class HistoryRounds
                    bool_or(t.command = 3),
                    count(*) FILTER (WHERE t.command = 5)::int,
                    count(*) FILTER (WHERE t.command = 3)::int,
-                   s.extra_level
+                   s.extra_level,
+                   bool_or(t.command = 6)
               FROM game.cc30_slot_session AS s
               JOIN game.cc30_slot_step AS t ON t.session_id = s.id
              WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
@@ -685,7 +686,7 @@ internal static class HistoryRounds
                 HistoryWords.Cc30CodeOf(game) + Number(id),
                 Number(id),
                 "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt16(9)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt16(9), reader.GetBoolean(10)),
                 0));
         }
 
@@ -1347,6 +1348,7 @@ internal static class HistoryWords
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
+        630 => "Bí Mật Cleopatra",       // gameNameConvert "AiCap:Bi Mat Cleopatra" (T606/GamePlayManager.ts:134, both portals)
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
@@ -1391,6 +1393,7 @@ internal static class HistoryWords
         624 => "AK",
         625 => "ST",
         627 => "NL",
+        630 => "CL",
         631 => "ND",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1406,13 +1409,15 @@ internal static class HistoryWords
     /// <param name="respins">The respins played (rg).</param>
     /// <param name="freeSteps">The free spins played (fg), for a version that counts them.</param>
     /// <param name="extraLevel">The session's extra level, for a version whose levels mean something of their own.</param>
-    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
+    /// <param name="gamble">The session is a gamble round of its own (a <c>gg</c> step), not a spin.</param>
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0, bool gamble = false) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
         621 => NgoKhongResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
+        630 => CleopatraResult(gamble, freeSpins, picked, tiers),
         631 => PitchRhythmResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1518,6 +1523,36 @@ internal static class HistoryWords
         }
 
         said.AddRange(tiers.Select(tier => (JackpotTier)tier == JackpotTier.Grand ? "Nổ hũ KIM TÀI" : "Nổ hũ NGÂN LỘC"));
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Bí Mật Cleopatra's three things beyond its ways: the ten free spins the Scatters open (Info_Page3.png), the hold-and-respin
+    // bonus the scarabs open (Info_Page4.png, played as mg steps, which is what `picked` counts) and the jackpot the wild pops on all
+    // five reels of a free spin (infoPage2Right.csv). Its gamble is a session of its own and says so instead: the line's bet is then
+    // what was staked, not what a spin cost.
+    private static string? CleopatraResult(bool gamble, bool freeSpins, bool bonus, short[] tiers)
+    {
+        if (gamble)
+        {
+            return "Nhân đôi";
+        }
+
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (bonus)
+        {
+            said.Add("Vòng bonus");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 

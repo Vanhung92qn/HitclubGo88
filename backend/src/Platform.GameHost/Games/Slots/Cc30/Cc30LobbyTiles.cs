@@ -1,11 +1,13 @@
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
+using Games.Slots.Cleopatra;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
 using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.Witcher;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
+using Platform.GameHost.Games.Slots.Cleopatra;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
@@ -57,6 +59,12 @@ internal static class Cc30LobbyTiles
         // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) and the jackpot table reads the tenth, 9710_a_GRAND
         // (jackpotConfig.json :69, T588/JackpotConfigManager.ts:154-157).
         new(PitchRhythmGame.Gid, "kts_9710", level => level is >= 6 and <= 10, level => Cc30SlotFrame.PoolKey(PitchRhythmFrames.Prefix, level, JackpotTier.Grand)),
+
+        // Bí Mật Cleopatra keeps a pool at each of its five bet levels, and its two readers name different ones: the jackpot table's
+        // four lines read AICAP_JP_2_GRAND, _3_, _4_ and _5_ (go88.capturedLobby.json :203, :434, :695, :896; hitclub :193, :430,
+        // :697, :914) while jackpotConfig.json names 1, 3 and 5 (:62), the tile's own label being the LAST of them,
+        // AICAP_JP_5_GRAND (LobbyViewController.ts:1170-1193 takes a[a.length - 1]). Every level is told; each reader takes its own.
+        new(CleopatraGame.Gid, "kts_9988", _ => true, level => Cc30SlotFrame.PoolKey(CleopatraFrames.Prefix, level, JackpotTier.Grand)),
     ];
 
     /// <summary>

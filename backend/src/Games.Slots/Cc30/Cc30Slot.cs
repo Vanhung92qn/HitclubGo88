@@ -233,6 +233,7 @@ public static class Cc30Slots
         new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
         new Games.Slots.NguLong.NguLongGame(),
         new Games.Slots.PitchRhythm.PitchRhythmGame(),
+        new Games.Slots.Cleopatra.CleopatraGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

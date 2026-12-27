@@ -70,7 +70,11 @@ public static class CleopatraBonus
     /// <summary>How many respins the board has, and goes back to whenever a respin lands a symbol.</summary>
     public const int Respins = 3;
 
-    /// <summary>The board a paid spin of five scarabs opens: its scarabs, each worth what it draws.</summary>
+/// <summary>
+    /// The scarabs a paid spin laid, each worth what it draws — however many there are: a spin of fewer than
+    /// <see cref="ScarabsForBonus"/> opens no bonus game and its scarabs are still worth something, which the client paints on
+    /// the normal grid (TDATA step 4, one scarab and "totalBonusCredit": 68).
+    /// </summary>
     public static CleopatraBoard Open(IReadOnlyList<short> matrix, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(matrix);
