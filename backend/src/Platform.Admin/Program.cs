@@ -30,6 +30,7 @@ IAdminModule[] games =
     new BanCaAdminModule(),
     new SicboAdminModule(),
     new XiDachAdminModule(),
+    new HacHongAdminModule(),
 ];
 
 var builder = WebApplication.CreateBuilder(args);

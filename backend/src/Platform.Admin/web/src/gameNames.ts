@@ -34,6 +34,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   603: 'Catte',
   604: 'Cào Rùa',
   606: 'Tây Du Ký',
+  610: 'Hắc Hồng',
   2001: 'Tiến Lên Đếm Lá',
   2002: 'Sâm Lốc',
   2004: 'Mậu Binh',
