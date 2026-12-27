@@ -69,6 +69,12 @@
 //                       the server draws, six Scatters that open the choice, TOP UP taken and played out, a FREE GAME left in the middle
 //                       of and resumed, the golden bowl opened on a GRAND, both history popups, out to the lobby), 628's switch opened on
 //                       this run's own database by the script;
+//                       thongo-flow is genb-thongo-flow.mjs (Thỏ Ngố 632 — the family's second variant C, and the first whose jackpot
+//                       can pop more than once inside one round — through the client's own scene g9697: the lobby's four keyed
+//                       jackpots of the tile kts_9697, the join on the cc30 socket, a spin that pays nothing and two the server draws,
+//                       a free round the page is STOPPED inside and then loaded again to resume from the tile, every pop of an ordered
+//                       jackpot against the books, both history popups, out through the back button), 632's switch opened on this run's
+//                       own database by the script;
 //                       ngokhong-flow is genb-ngokhong-flow.mjs (Hắc Thoại Ngộ Không 621 — the third Ktek slot, and the FIRST of the
 //                       family's variant B: the short request names (jg, ng, fg, rg) and a step that rides flat in the body
 //                       (KHAO-SAT-KTEK.md §3.3) — through the client's own scene g9831: the lobby's ELEVEN keyed jackpots of the tile
@@ -254,6 +260,7 @@ const SCRIPTS = {
   'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ankhe-flow': 'genb-ankhe-flow.mjs',
   'ngulong-flow': 'genb-ngulong-flow.mjs', 'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
   'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs', 'tulinh-flow': 'genb-tulinh-flow.mjs',
+  'thongo-flow': 'genb-thongo-flow.mjs',
   'ngokhong-flow': 'genb-ngokhong-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
@@ -1017,6 +1024,7 @@ for (const phase of code === 0 ? phases : []) {
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
       'tulinh-flow': `---- ${portal}: Kho Báu Tứ Linh 628 (the client's kts_9991) through the page: the join, spins, the choice of free games, TOP UP played, a FREE GAME left and resumed, the golden bowl's GRAND, both histories`,
+      'thongo-flow': `---- ${portal}: Thỏ Ngố 632 (the client's kts_9697) through the page: four keyed jackpots, the join, spins, a free round the page was stopped inside and resumed, every pop of one round, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
       'sicbodragon-flow': `---- ${portal}: Sicbo Dragon 2407 (the client's ktrng_3998) through the page: the table on screen from the tile, a round won on Tài and one lost, the commitment, the chat, the popups, out to the lobby and back in`,
       'reenter-flow': `---- ${portal}: every Ktek game with a scene of its own, through the page: in from its tile, out through its back button, in again, out again`,

@@ -213,6 +213,42 @@ Mục mới nhất ở trên cùng.
   chênh lệch 1:21 − 1:7; (4) đóng cược rút mà không ghi ⇒ bốn bài ĐỎ. Khôi phục bằng cách ghi tệp mới rồi dựng `--no-incremental`.
 - **Còn lại của bản Super**: khung dây `gb`/`gbw` (gửi sau COMMIT), đối soát và bốn chỗ đếm, MD5 của 3932, trang chỉnh cầu.
 
+## 2026-12-28 — Thỏ Ngố 9697 (gid 632): trang admin, mười lăm ảnh và bài chơi thử trên client thật (chat 48)
+
+- **Trang admin**: một mục `632` trong `backend/src/Platform.Admin/web/src/cc30Slots.ts` (không thêm tuyến, không thêm mã server —
+  trang cc30 slot đã có sẵn), kèm 15 ảnh ở `backend/src/Platform.Admin/web/public/cc30/632/` và `SOURCES.md` ghi từng tệp nguồn,
+  kích thước và toạ độ cắt.
+- **Ảnh lấy ở đâu** (đều từ bundle `ktek_slotv3_9697`, hai cổng trùng từng byte):
+  - Chín ký hiệu trả tiền (1–9) chép nguyên byte từ `_autoatlas/trang_18d754b33` — bản dịch ngược tách hai bản trùng tên vào
+    `trang_18d754b33/` và `trang_18d754b33/2/`, một bản là **ảnh mờ** (`blurSymbolSfList`). Chọn bản nào thì so bằng độ lệch chuẩn
+    của `FIND_EDGES`; cả chín lần đều ra đúng tệp mà prefab trỏ tới.
+  - **Cột WILD (10)** không có ảnh tĩnh: chữ của nó là bốn vùng rời trong `9697_Symbol_K_Front.atlas`, đặt bằng một bộ xương 182
+    khớp, còn `_Back` chỉ là tấm ván trơn. Chủ dự án chốt phương án **A2**: cắt từ ảnh luật `9697_Info_2.png`, ngay dưới hai nhãn
+    (67×227).
+  - **Bốn loại bánh (11–14)** cắt từ trang ký hiệu `Spines/9697_Symbol_2/9697_All_Common_Symbol.png`, không từ bộ biểu tượng thanh
+    tiến trình 57×41 (quá nhỏ để đọc).
+  - 🔴 **Bẫy đã tránh**: mảng `configs` của `Cake9697.prefab` xếp `cakeInfo "1".."4"` → `9697_Progress_Cake_1..4`, nhưng
+    `Cake9697.onUpdateCake` (`T470/Cake9697.ts:38-44`) gọi `spineCake.setSkin("9697_K" + t[1])` ⇒ mảng đó **không được dùng**. Da của
+    spine mới là sự thật: `9697_K1 → progress_cake_3` (cam), `K2 → _2` (hồng), `K3 → _1` (xanh), `K4 → _4` (kem) — K1 và K3 đảo chỗ
+    so với thứ tự mảng. Ba nguồn độc lập trùng nhau: ảnh luật `9697_Info_1.png`, khung thật đã ghi, và da của spine.
+- **Bài chơi thử**: `e2e/genb-thongo-flow.mjs` (pha `thongo-flow` của `e2e/genb-local.mjs`), thêm dòng `632` vào
+  `e2e/cc30slot-admin.mjs` và `e2e/genb-reenter-flow.mjs`. Mười một bước: hũ sảnh bốn khoá của ô `kts_9697` · vào bàn (`exD.mb` thang
+  mười mức, `exD.ed` ba ngưỡng thắng lớn, ví = sổ, nhãn cược 1.000 / xu 40 / 25 dòng) · một lượt ép không trúng · hai lượt server tự
+  quay · vòng miễn phí ép rồi **thoát giữa chừng** · hũ ép · hai cửa sổ lịch sử · ra sảnh bằng nút back · tiền.
+- 🔴 **Hũ của bản này nổ được NHIỀU LẦN trong một vòng**: `session.Forced` không tắt sau lần nổ đầu, nên lệnh hũ ném bánh vào Hộp May
+  Mắn ở mọi lượt miễn phí. Bài không giả định một lần nổ: nó đọc **mọi** dòng `jackpot_tier IS NOT NULL` của phiên, đòi lần đầu =
+  quỹ + phần góp của chính lượt tính tiền, mỗi lần sau = hạt giống, tổng khớp `jpAmt` của khung cuối, và quỹ về đúng hạt giống.
+  Nhãn lệnh trên trang admin sửa theo: "ném bánh vào Hộp May Mắn tới khi nổ, có thể nổ nhiều lần".
+- **Năm bẫy của `KTEK-CHUNG.md` (mục 01:20 ngày 28/12) đều đã vào bài**: thoát giữa vòng miễn phí bằng `cc.director.pause()` **ngay
+  khi bước về**, đọc sổ rồi mới tải lại trang (thả tự nhiên thì vòng sáu lượt tự chạy hết trong vài giây, không còn gì để thoát) ·
+  ô opacity 0 không phải là thiếu hình — bài so **tên sprite-frame** với `9697_<mã>`, và các mã bắt đầu bằng "K" vẽ bằng spine nên
+  xét `skeletonData` thay vì khung hình · không so số ô của hai lần vào, chỉ đòi một mức tối thiểu (cột WILD là **một** ký hiệu cao
+  bốn hàng) · chờ nút chi tiết của dòng lịch sử bấm được thay vì `waitForTimeout` · đếm lệnh theo **`cId`** chứ không theo khung
+  (lead 03:25: client gửi lại cùng `cId` khi trả lời chậm quá 2 giây).
+- **Vào lại giữa vòng được thử ở trạng thái khó hơn**: bài cho đúng **một** lượt miễn phí chạy rồi mới đóng băng, nên khung vào lại
+  mang cả hai mặt bàn (`nMx` và `fMx`) — đúng hình dạng mà `parseDataPS` của client đọc không kiểm null. Bài đòi `cRPF` kể đủ năm
+  cuộn và `fMx` có mặt ở mọi khung mang `grp` + `gWM`.
+
 ## 2026-12-28 — Thỏ Ngố 9697 (gid 632): luật, dây và chỗ đứng trong nền (chat 48)
 
 - **Bản thứ năm của họ cc30 slot**, phương ngữ C (slot v3) như Nhịp Điệu Sân Cỏ 631. Luật thuần ở `backend/src/Games.Slots/ThoNgo/`
