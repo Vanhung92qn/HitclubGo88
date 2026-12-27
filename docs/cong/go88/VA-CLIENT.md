@@ -2565,10 +2565,9 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - **NK1 trên bản build**, không server, sáu vòng vào ra 9831: sảnh lên cả sáu, 0 lỗi mới, 0 hình chết, số texture và bộ nhớ JS không đổi qua các vòng.
 - **SP1 trên bản build**, một lượt mỗi bản, máy đang đầy tải (bản đang chạy → bản mới): dựng các ô Hitclub 5.853 → 683 ms, Go88 3.739 → 245 ms; khung hình dài nhất lúc vào sảnh Hitclub 6.292 → 1.229 ms, Go88 4.077 → 493 ms.
 - BM1, SD1, HT1: từng giá trị trùng với lượt đo trên Preview.
-- **43 bài trang của gói Y và Z**, hai cổng, so từng giá trị với bản đang chạy: chỉ khác thời gian, thứ tự tải và mã ngẫu nhiên, trừ lỗi `reading 'pause'` dưới đây.
-- 🔴 **Lỗi có sẵn, chưa vá**: engine ném `reading 'pause'` khi một âm thanh bị tắt và huỷ trước lúc tệp của nó tải xong (`engine/cocos2d/audio/CCAudio.js`, `proto.stop` chạy sau `proto.destroy`). Cho tệp âm thanh về chậm
-  6 giây thì bản đang chạy và bản mới của Go88 ném đúng hai lỗi như nhau (`dot-z/next/pause.sh`); mạng nhanh thì không bản nào ném. Ở Number Game 609 lỗi rơi vào `playSfxLongQuay`, nên tiếng lồng quay của ván đó không phát.
-- Chưa kiểm ở làn này: server thật (lead chạy các bài luồng của game Ktek trên hai bản này).
+- **43 bài trang của gói Y và Z**, hai cổng, so từng giá trị với bản đang chạy: chỉ khác thời gian, thứ tự tải và mã ngẫu nhiên, trừ lỗi `reading 'pause'` ở hai bài của Go88.
+- Lỗi `reading 'pause'` ở hai bài đó có từ trước, bản đang chạy cũng ném; vá AU1 ở mục cuối tệp, chưa nằm trong hai bản này.
+- Server thật ở máy: lead chạy tám bài luồng trên bản Hitclub, đều đạt (mục 2026-12-28 của [`../../NHAT-KY.md`](../../NHAT-KY.md)); bản Go88 lead đang chạy. Chưa kiểm: điện thoại và máy thật.
 
 | Commit | Vá | Người chơi thấy gì khác |
 |---|---|---|
@@ -2670,3 +2669,17 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
   - **Chưa xong**: engine cũng không bọc `onDisable`, một lỗi ở đó lúc đổi cảnh vẫn khoá sảnh như trước. Để ngoài vì component có lỗi có thể còn nằm trong danh sách `update`.
 - **CB1, không phải vá mới** (chat 41 báo 27/12 qua lead: `reading 'color'` ở `_updateColorTransition` khi rời game 9999). Đó là lỗi BCB5 của gói Z: lần chạy đó dùng bản `hitclub-2612`, chưa có vá. Cảnh và prefab của 9999
   không có nút nào dùng hiệu ứng màu, và nút không khai `target` thì engine dùng chính node của nó. Trên hai bản build gói Z, cùng tình huống: 0 lỗi.
+
+### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `7bbb6903e`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
+
+- **AU1** engine `engine-patch/2.4.15-a5786-nhan213.patch`, tệp `cocos2d/audio/CCAudio.js`, dấu `[AU1]` (hai dòng, `stop` và `setVolume`). `engine/` của hai client đã dựng lại.
+  - Lỗi: âm thanh bị tắt hai lần trước lúc sẵn sàng phát thì engine ném `Cannot read properties of null (reading 'pause')`: lần tắt đầu đã thu hồi âm thanh, lần sau dùng phần tử đã mất. Lỗi cắt ngang hàng chờ của tệp, nên âm thanh khác
+    đang chờ cùng tệp đó không bao giờ phát, và lần tắt kế tiếp ném lỗi vào mã game. Hay gặp khi mạng chậm: nhiều lệnh phát và tắt dồn vào lúc tệp về.
+  - Thấy ở: Number Game 609, `playSfxLongQuay` (`T644/NumberGameController.ts`).
+  - Vá: âm thanh đã bị thu hồi thì `stop` và `setVolume` không làm gì.
+  - Cách kiểm 1, bài `dot-z/z-au.js` (`next/au.sh <hitclub|go88>`), bản build 2712b của hai cổng, engine cũ rồi engine có vá: phát, tắt hai lần, phát lại cùng tệp. Engine cũ ném lỗi và âm thanh thứ hai không phát; có vá thì 0 lỗi,
+    âm thanh thứ hai phát. Tắt một lần, đổi âm lượng sau khi tắt, nhạc nền tắt hai lần, tạm dừng rồi phát tiếp: đúng, không còn âm thanh nào kẹt lại.
+  - Cách kiểm 2, cho tệp âm thanh về chậm 6 giây (`SLOW_SOUND=6000`, `next/pause.sh 1 0 z-s0.js:__z_s0`), Go88: bản đang chạy và 2712b mỗi bản 2 lỗi, 2712b thay engine có vá 0 lỗi.
+  - Chưa kiểm: bản build thật, nghe bằng tai.
