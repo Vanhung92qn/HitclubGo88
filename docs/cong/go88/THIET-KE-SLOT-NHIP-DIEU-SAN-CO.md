@@ -126,9 +126,12 @@ không chỉ ở tổng.
 
 ## 5. Bảng DB
 
-Gói D (V1060): mười dòng pool GRAND, `game.game_switch` 631 **đóng**, một dòng `game.session_game`. Không có bảng ván riêng:
-họ cc30 dùng kho phiên chung `game.cc30_slot_*`, ký quỹ `AccountKind.Cc30SlotJackpot` (67), tham chiếu
-`LedgerReferenceKind.Cc30SlotSession` (25).
+Gói D, **đã làm** (`V1060_pitchrhythm.sql`, mốc EF `20261229070000`): mười dòng `game.cc30_slot_pool` GRAND (tier 4), mỗi
+mức cược một quỹ, hạt giống 10.000 xu **của chính mức đó** (500.000 ở mức 1, 500.000.000 ở mức 10) và góp 100 phần vạn;
+`game.game_switch` 631 **đóng**; một dòng `game.session_game` (không có lease — mỗi lượt chơi tự phục vụ, máy dò sau deploy
+đọc ở đó). Không có bảng ván riêng: họ cc30 dùng kho phiên chung `game.cc30_slot_*`, ký quỹ `AccountKind.Cc30SlotJackpot`
+(67), tham chiếu `LedgerReferenceKind.Cc30SlotSession` (25) — không thêm loại tài khoản hay bảng ván nào, nên
+`ClosedSwitchSql`, `RoundReconciliationTests` và `CardTableSchemaTests` không phải sửa.
 
 ## 6. Can thiệp của admin (sandbox, [`../../TINH-NANG-CHO-PHEP.md`](../../TINH-NANG-CHO-PHEP.md))
 
@@ -149,8 +152,9 @@ Gói C, D, E. Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên
 
 ## 11. Kiểm thử
 
-`backend/tests/Games.Slots.Tests/PitchRhythmRulesTests.cs`, `PitchRhythmRtpTests.cs` và
-`backend/tests/Platform.GameHost.Tests/Slots/PitchRhythmFramesTests.cs`.
+`backend/tests/Games.Slots.Tests/PitchRhythmRulesTests.cs`, `PitchRhythmRtpTests.cs`,
+`backend/tests/Platform.GameHost.Tests/Slots/PitchRhythmFramesTests.cs` và
+`backend/tests/Platform.Ledger.Tests/Cc30Slot/PitchRhythmSchemaTests.cs`.
 
 - **Bản ghi thật là trọng tài.** Ba bước của `_frompack/9710-Tutorials-VND.json` được đọc lại từ `mx0` + ô sub wild + cấp
   trước đó, và phải ra đúng `wFi`, `mul`, `iCa`, `wa` và danh sách đường của bản ghi — kể cả đường toàn wild kể dưới `K1`.
@@ -160,6 +164,9 @@ Gói C, D, E. Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên
 - **`ReadGrid`**: ô, ô trúng, ô sub wild.
 - **Phép đo và trò chơi là một**: 20.000 lượt chạy qua `PitchRhythmGame.Spin` / `Advance` thật phải ra **đúng từng xu** cùng
   số tiền và cùng số lần nổ hũ như vòng lặp đo.
+- **Migration là luật** (gói D): mười dòng pool trên PostgreSQL thật được so **từng mức cược một** với
+  `PitchRhythmGame.Pools` và `PitchRhythmGame.Ladder` (bậc : tier : hạt giống : góp), cùng công tắc đóng và dòng
+  `game.session_game`; bảng `game.slot_pool` không được có dòng nào của 631.
 - **Khung là bản ghi thật** (gói C): cả **mười** bước của `9710-Tutorials-VND.json` được chơi lại qua luật rồi đóng khung,
   và so **từng ô một** với bản ghi: đúng tập khoá, đúng giá trị, không thừa ô nào — trừ các ô chơi thử ghi thêm sau
   (`bt`, `rt`, `wallet`, `trialJpl`, `isTrialMode`) và `isFinishedTutorial` của riêng tệp hướng dẫn. sha256 của bản ghi
@@ -173,6 +180,7 @@ Gói C, D, E. Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên
 | Lượt mở vòng miễn phí cũng nuôi thanh điểm | 2 bài |
 | `BarOf` đọc thanh của mức cược 1 thay vì mức đang chơi | 2 bài |
 | `fm` luôn là `"1"`, và `pCL` đi cả ở vòng mở miễn phí (gói C) | 1 bài (`PitchRhythmFramesTests`) |
+| Hạt giống mức cược 7 gieo 4.000 xu thay vì 5.000 (gói D) | 1 bài (`PitchRhythmSchemaTests`) |
 
 ## 12. Còn lại
 
