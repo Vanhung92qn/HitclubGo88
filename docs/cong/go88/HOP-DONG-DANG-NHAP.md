@@ -913,7 +913,7 @@ nút ở hộp tài khoản, popup mở tab 1, số sai bị từ chối, số �
 số hiện ra đã che, và còn nguyên sau khi tải lại trang. PASS 28/28 ở **cả hai cổng** (27/12, bản phát hành `hitclub-2612` / `go88-2612`).
 Gói 4 đổi các chốt đọc DB của pha ấy sang `identity.phone_link` (số, `telegram_user_id IS NULL`, sự kiện kind 1) và giữ nguyên phần client:
 bot đóng là đường mặc định của sandbox. Chốt "không có lỗi chưa bắt trên trang" nay **miễn trừ đúng hai lỗi client đã biết** của **đúng
-bản build** đang chạy (`e2e/genb-phone-defects.mjs`: LY1 ở tab tích luỹ, và SP1 — hai trả lời của hộp tài khoản rơi sau khi popup SĐT huỷ
+bản build** đang chạy (`e2e/genb-phone-defects.mjs`: LY1 ở tab tích luỹ, và HT1 — hai trả lời của hộp tài khoản rơi sau khi popup SĐT huỷ
 nó); bản build được nhận bằng **cả commit lẫn bảng sha256** của các tệp site phục vụ, nên một bản mới là đỏ cho tới khi có người soát và
 ghi tên vào đó. Bài thuần `node --test e2e/genb-phone-defects.test.mjs` giữ cho chữ ký không bị nới.
 

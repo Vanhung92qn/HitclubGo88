@@ -83,7 +83,7 @@ Mục mới nhất ở trên cùng.
   bản build" như `genb-flow.mjs` (`KNOWN_DEFECTS`, lead duyệt từng chữ ký) — đã báo lead.
 - **Lead duyệt gói 4 (lượt deploy 25) và chọn cách A cho chốt lỗi trang** (27/12): thêm `e2e/genb-phone-defects.mjs` — miễn trừ theo chữ
   ký, buộc vào **đúng bản build** nhận bằng cả commit lẫn bảng sha256 (như `LOG_DEVICE_DEFECT`), cho bốn bản `*-2612` (đang phát hành) và
-  `*-2712` (gói Y). LY1 đã vá ở gói Z (`a6ade9fa9` Hitclub, `ca3035044` Go88) nên bản mang vá ấy **phải sạch**; SP1 (callback
+  `*-2712` (gói Y). LY1 đã vá ở gói Z (`a6ade9fa9` Hitclub, `ca3035044` Go88) nên bản mang vá ấy **phải sạch**; HT1 (callback
   `postSafeLoad` và `showQRCode` ghi vào node đã huỷ) chưa vá ở đâu, `file:dòng` đã gửi chat 04. Bài thuần
   `node --test e2e/genb-phone-defects.test.mjs` 4/4 chạy trên chính ba chuỗi lỗi ba lượt e2e đã thấy; đột biến bỏ tên hàm khỏi chữ ký LY1
   ⇒ bài "lỗi hình dạng khác vẫn đỏ" ĐỎ, khôi phục ⇒ xanh lại.

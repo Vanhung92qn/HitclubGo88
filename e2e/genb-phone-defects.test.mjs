@@ -10,14 +10,14 @@ const GO88_2712 = ['e0ac4b3df1abd5f66628291b976a16190ae50cf5', '36dc8171192731f3
 // As Playwright's pageerror gave them (the first four stack lines, joined by " | "), with the site's own origin.
 const SEEN = {
   LY1: "TypeError: Cannot read properties of null (reading 'length') |     at e.clearMilestoneItems (https://genb.test:18710/assets/main/index.5bec0.js:1:5568884) |     at e.bindMilestones (https://genb.test:18710/assets/main/index.5bec0.js:1:5569120)",
-  SP1safe: "TypeError: Cannot set properties of null (setting 'string') |     at https://genb.test:18710/assets/main/index.5bec0.js:1:7598064 |     at t.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4358809)",
-  SP1qr: "TypeError: Cannot read properties of null (reading 'node') |     at e.showQRCode (https://genb.test:18710/assets/main/index.5bec0.js:1:5584212) |     at e.<anonymous> (https://genb.test:18710/assets/main/index.5bec0.js:1:5583894) |     at i.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4357761)",
+  HT1safe: "TypeError: Cannot set properties of null (setting 'string') |     at https://genb.test:18710/assets/main/index.5bec0.js:1:7598064 |     at t.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4358809)",
+  HT1qr: "TypeError: Cannot read properties of null (reading 'node') |     at e.showQRCode (https://genb.test:18710/assets/main/index.5bec0.js:1:5584212) |     at e.<anonymous> (https://genb.test:18710/assets/main/index.5bec0.js:1:5583894) |     at i.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4357761)",
 };
 
 test('the three errors the runs saw are excused on a build the lead named, by their own key', () => {
   assert.equal(excuseOf(...HITCLUB_2612, SEEN.LY1), 'LY1');
-  assert.equal(excuseOf(...HITCLUB_2612, SEEN.SP1safe), 'SP1');
-  assert.equal(excuseOf(...HITCLUB_2612, SEEN.SP1qr), 'SP1');
+  assert.equal(excuseOf(...HITCLUB_2612, SEEN.HT1safe), 'HT1');
+  assert.equal(excuseOf(...HITCLUB_2612, SEEN.HT1qr), 'HT1');
   for (const text of Object.values(SEEN)) {
     assert.notEqual(excuseOf(...GO88_2712, text), null);
   }

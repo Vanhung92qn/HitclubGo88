@@ -343,7 +343,7 @@ try {
   console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
 } finally {
   check('no CSP violation on the page', (await csp()).length === 0, await csp());
-  // The build's own known defects (LY1, SP1) are named, counted and let through; everything else fails the phase.
+  // The build's own known defects (LY1, HT1) are named, counted and let through; everything else fails the phase.
   const excused = pageErrors.map((text) => excuseOf(BUILD.commit, BUILD.table, text));
   const loose = pageErrors.filter((_, i) => excused[i] === null);
   const forgiven = [...new Set(excused.filter((key) => key !== null))].sort();
