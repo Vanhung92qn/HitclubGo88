@@ -9,7 +9,7 @@ namespace Platform.GameHost.Tests;
 /// 100, docs/cong/go88/HOP-DONG-TAI-XIU.md §6; lodest.json: Lô Đề Siêu Tốc MD5, docs/cong/go88/HOP-DONG-LO-DE.md §7.2;
 /// xocdia.json: Xóc Đĩa 2009, docs/cong/go88/HOP-DONG-XOC-DIA.md §20; aviator.json: Aviator, docs/cong/go88/HOP-DONG-AVIATOR.md §1;
 /// live.json: Live Tài Xỉu 2305 and the eight C5 tables, docs/cong/THIET-KE-C5-DOI-B.md §2.15;
-/// batmon.json: Bát Môn 601, docs/cong/go88/HOP-DONG-BAT-MON.md §2; longtu.json: Long Tu 612, docs/cong/go88/HOP-DONG-LONG-TU.md §11):
+/// batmon.json: Bát Môn 601, docs/cong/go88/HOP-DONG-BAT-MON.md §2; longtu.json: Long Tu 612, docs/cong/go88/HOP-DONG-LONG-TU.md §10):
 /// render.mjs draws each one's images and writes its lock beside them
 /// (backend/src/Platform.Api/Dialects/SimmsJson/Faq/&lt;manifest&gt;.lock.json). Here, for each: every line names a source that exists
 /// and fills only what render.mjs fills, and the images are the ones drawn from the sources as they are now — a line, the template, the

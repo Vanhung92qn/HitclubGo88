@@ -9,7 +9,7 @@ namespace Platform.Api.Tests.Dialects;
 /// <summary>
 /// The remote FAQ's images (Tài Xỉu MD5 step M6, part 1, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules,
 /// docs/cong/go88/HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, docs/cong/go88/HOP-DONG-XOC-DIA.md §20; Aviator's, docs/cong/go88/HOP-DONG-AVIATOR.md §1;
-/// the Live tables', docs/cong/THIET-KE-C5-DOI-B.md §2.15; Long Tu 612's, docs/cong/go88/HOP-DONG-LONG-TU.md §11):
+/// the Live tables', docs/cong/THIET-KE-C5-DOI-B.md §2.15; Long Tu 612's, docs/cong/go88/HOP-DONG-LONG-TU.md §10):
 /// on a generation-B api, each image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c>
 /// alone, GET alone; on Sunwin's, none. The profile's popupFAQRemoteConfig points each help button at its own
 /// (<see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/>, true since package X).

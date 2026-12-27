@@ -4,7 +4,7 @@ using Games.LongTu;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// Long Tu 612's remote FAQ image (docs/cong/go88/HOP-DONG-LONG-TU.md §11; its back menu's "Luật chơi" opens <c>vgmn_203</c>): its text and
+/// Long Tu 612's remote FAQ image (docs/cong/go88/HOP-DONG-LONG-TU.md §10; its back menu's "Luật chơi" opens <c>vgmn_203</c>): its text and
 /// numbers live in tools/faq-images/longtu.json — our own words, the clients carry no rules image of this game, only the popup that loads
 /// one. Here: every number in it is what the rules do. Every line's source and the lock: <see cref="FaqImagesTests"/>.
 /// </summary>
