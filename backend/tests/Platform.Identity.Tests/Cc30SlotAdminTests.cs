@@ -172,6 +172,59 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
             none.GetProperty("pool").GetInt64()));
     }
 
+    /// <summary>
+    /// The steps of a few sessions in one read (V963): what the page draws the grids from. The version reads its own shown back
+    /// (ICc30Slot.ReadGrid) - the browser is sent cells, never that JSON - and an OPEN session answers without what its player has
+    /// not seen yet, so an operator cannot read ahead of the free spins still to come.
+    /// </summary>
+    [Fact]
+    public async Task The_steps_read_gives_every_session_its_grids_and_hides_what_an_open_one_has_not_shown()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+        var slot = Cc30Slots.Of(WitcherGame.Gid)!;
+
+        // One session that finishes on its paid spin, one that opens the free game and is left open.
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(WitcherGame.Gid, player.Username, WitcherOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        var shut = await h.SpinAsync(player, "10");
+        Assert.True(shut.Finished);
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(WitcherGame.Gid, player.Username, WitcherOrders.FreeGame, null, actor, "smokeadmin", Ip, Ct));
+        var open = await h.SpinAsync(player, "10");
+        Assert.False(open.Finished);
+
+        using var paid = JsonDocument.Parse(await h.Admin.StepsAsync(WitcherGame.Gid, [shut.SessionId, open.SessionId], 1, Ct));
+        var sessions = paid.RootElement.EnumerateArray().ToDictionary(x => x.GetProperty("id").GetInt64(), x => x);
+        Assert.Equal([open.SessionId, shut.SessionId], sessions.Keys.Order().Reverse());
+        foreach (var (id, session) in sessions)
+        {
+            var step = Assert.Single(session.GetProperty("steps").EnumerateArray());
+            Assert.Equal((1, (short)PlayCommand.NormalSpin), (step.GetProperty("version").GetInt32(), step.GetProperty("command").GetInt16()));
+
+            // The shown reads back into a grid of the five reels of three the player saw.
+            var grid = slot.ReadGrid(step.GetProperty("shown").GetRawText())!;
+            Assert.Equal((5, 3, false), (grid.Reels, grid.Rows, grid.Free));
+            Assert.Equal(15, grid.Cells.Count);
+
+            // The finished session shows the session after it; the open one does not (game.slot_admin_seen).
+            Assert.Equal(id == shut.SessionId, step.GetProperty("shown").TryGetProperty("After", out _));
+        }
+
+        // All of the open session: its paid spin and the free spins it has played, in order.
+        await h.PlayOutAsync(player);
+        using var whole = JsonDocument.Parse(await h.Admin.StepsAsync(WitcherGame.Gid, [open.SessionId], Cc30SlotAdmin.MostSteps, Ct));
+        var steps = Assert.Single(whole.RootElement.EnumerateArray()).GetProperty("steps").EnumerateArray().ToList();
+        Assert.Equal(1 + WitcherSpin.FreeSpins, steps.Count);
+        Assert.Equal(Enumerable.Range(1, steps.Count), steps.Select(x => x.GetProperty("version").GetInt32()));
+        Assert.Equal(
+            [false, .. Enumerable.Repeat(true, WitcherSpin.FreeSpins)],
+            steps.Select(x => slot.ReadGrid(x.GetProperty("shown").GetRawText())!.Free));
+
+        // A game that did not play the session reads nothing of it, and past the thirtieth id nothing is read at all.
+        Assert.Equal("[]", await h.Admin.StepsAsync(999, [open.SessionId], 1, Ct));
+        Assert.Equal("[]", await h.Admin.StepsAsync(WitcherGame.Gid, [.. Enumerable.Repeat(0L, Cc30SlotAdmin.MostSessions), open.SessionId], 1, Ct));
+    }
+
     [Fact]
     public async Task The_panels_functions_belong_to_their_nologin_roles_and_to_backoffice_app_alone()
     {
@@ -179,7 +232,7 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
 
         Assert.Equal(
             "admin_cancel_cc30_slot_orders:result_setter,admin_cc30_slot_board:admin_board_reader,admin_cc30_slot_levers:admin_board_reader,"
-                + "admin_order_cc30_slot_spin:result_setter,admin_set_cc30_slot_auto_lose:result_setter",
+                + "admin_cc30_slot_steps:admin_board_reader,admin_order_cc30_slot_spin:result_setter,admin_set_cc30_slot_auto_lose:result_setter",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
