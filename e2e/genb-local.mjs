@@ -156,6 +156,12 @@
 //                       cc30 join and the server's chip ladder, a round an operator set to three Bầu won and one set to three Nai lost,
 //                       each round's lucky number, out of the mini game and back in mid-round, and the books against the ledger); 4012's
 //                       switch is opened on this run's database by the script itself, and its jar switched on as the portals write it
+//                       sicbodragon-flow is genb-sicbodragon-flow.mjs (a browser: Sicbo Dragon 2407 — the first CROWDED Ktek table game —
+//                       through the client's own components, the lobby tile ktrng_3998 opening the SCENE R3998: the room list's one public
+//                       row tapped, the long-key cc30 join, a round an operator set to 6-5-4 won on Tai and one set to 1-2-3 lost, the
+//                       commitment opened, the guests' chat, the four popups, out to the room list and back in mid-round, and the books
+//                       against the ledger); 2407's switch is opened on this run's database by the script itself, and its guests come from
+//                       the configuration below, as Bau Cua Bonus's do
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
 //                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first;
 //                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
@@ -250,6 +256,7 @@ const SCRIPTS = {
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs', 'baucuamini-flow': 'genb-baucuamini-flow.mjs',
+  'sicbodragon-flow': 'genb-sicbodragon-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
   'phone-flow': 'genb-phone-flow.mjs',
@@ -320,6 +327,10 @@ const NUMBERGAME_FLOW = phases.includes('numbergame-flow');
 // them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
 const BAUCUABONUS_FLOW = phases.includes('baucuabonus-flow');
 const BAUCUAMINI_FLOW = phases.includes('baucuamini-flow');
+// Sicbo Dragon 2407 through the page with its table's guests on (HOP-DONG-SICBO-DRAGON.md §10): its switch opened by the script, its
+// master and its chat on here, and its crowd read from the configuration (below) — not from V1006's row — for the reason Bau Cua Bonus's
+// is: a name is judged by the version in force when ITS stint began, so a database just migrated shows almost nobody for twenty minutes.
+const SICBODRAGON_FLOW = phases.includes('sicbodragon-flow');
 // The run's crowd: its reserve and the names made for it, one number (a place then shows about its Size). E2E_CROWD_NAMES to change it.
 const BAUCUABONUS_NAMES = Number(process.env.E2E_CROWD_NAMES ?? '800');
 if (BAUCUABONUS_FLOW && (!Number.isInteger(BAUCUABONUS_NAMES) || BAUCUABONUS_NAMES < 1 || BAUCUABONUS_NAMES > 50_000)) {
@@ -542,6 +553,18 @@ const common = {
   // Bầu Cua Mini's jar (V910), as the portals write it: the meter at the table and the lobby's row of ktmn_5998 come from it. Its bot
   // settings are V912's row, read as every other game's from the database (BotSettings:Source below).
   ...(BAUCUAMINI_FLOW ? { Jackpot__Games__4012__Enabled: 'true', BauCua__Mini__Bots__Enabled: 'true', BauCua__Mini__Bots__ChatEnabled: 'true' } : {}),
+  // Sicbo Dragon's virtual table, its guests' chat and its virtual top winners (SicboBotOptions.DragonSection: switched apart from Tai
+  // Phu's, which stays off). 2407's table as V1006 set it (13 seats of 5.5 minutes, 90 guests of 5), read from the configuration so the
+  // table is full from the first round; the chat is capped at a minute's worth, raised so a run of minutes hears several lines.
+  ...(SICBODRAGON_FLOW ? {
+    Sicbo__Dragon__Bots__Enabled: 'true', Sicbo__Dragon__Bots__ChatEnabled: 'true', Sicbo__Dragon__Bots__ChatPerMinute: '30',
+    Sicbo__Dragon__Bots__VirtualTopEnabled: 'true',
+    Crowd__Reserve: '800', Crowd__Uses__2407__Seats__Size: '13', Crowd__Uses__2407__Seats__StayMinutes: '6',
+    Crowd__Uses__2407__Guests__Size: '90', Crowd__Uses__2407__Guests__StayMinutes: '5',
+    // The 20 racers of its top, as V1006 writes them on a portal: without them the day's board holds the real winners alone,
+    // and with a player whose day is level the client toasts "no top winners" instead of opening the popup.
+    Crowd__Uses__2407__Racers__Size: '20',
+  } : {}),
   ...(BAUCUABONUS_FLOW ? {
     BauCua__Bonus__Bots__Enabled: 'true', BauCua__Bonus__Bots__ChatEnabled: 'true',
     // 300 an hour in the settings (V955): a run watches for minutes, not hours, so its guests talk as much in a minute.
@@ -558,7 +581,7 @@ const common = {
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
-  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
   // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
   // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
@@ -688,13 +711,14 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW) {
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
   // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt
   // holds some two hundred of a busy hour, with 4,000 names some thirty. The flow of Hắc Hồng therefore makes the whole crowd.
   // 🔴 And a name is judged by the settings in force when ITS 20-minute stint began (CrowdNames, "the places a name is judged by"),
   // so a game whose row a migration has just added fills over the twenty minutes after that version takes effect, not at once.
+  // 2407 asks for its 13 seats and 90 guests of a reserve of 800 (above): with the two equal a place shows about its Size.
   const CROWD = HACHONG_FLOW ? '25000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);
@@ -983,6 +1007,7 @@ for (const phase of code === 0 ? phases : []) {
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
+      'sicbodragon-flow': `---- ${portal}: Sicbo Dragon 2407 (the client's ktrng_3998) through the page: the room list, the table, a round won on Tài and one lost, the commitment, the chat, the popups, out and back in`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
       'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
