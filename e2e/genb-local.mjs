@@ -109,6 +109,11 @@
 //                       takes, one laid for the runner's player and cancelled again, no auto-lose control on the page, auto thua saved
 //                       from its own page and read back here), that game's switch opened on this run's own database by the worker;
 //                       cc30slot-admin-ankhe is that same script with E2E_CC30_GAME=624, driving Ăn Khế Trả Vàng's twenty pools instead;
+//                       sicbosuper-admin is sicbosuper-admin.mjs (Sicbo Super 3407's own chỉnh cầu page, driven in a browser: the
+//                       family's 52 gates drawn, every die and result word of them cut from the bundle ktek_rng_3932 and none of the
+//                       family's, no bonus picker at all since this version banks none, no auto-lose control on the page, "Auto thua"
+//                       listing it, and four pictures at 390×844 and 1440×900 in light and dark for the owner), 3407's switch opened
+//                       on this run's own database by the worker;
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
@@ -277,6 +282,7 @@ const SCRIPTS = {
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs', 'minislot-admin-meo': 'minislot-admin.mjs',
   'plinko-admin': 'plinko-admin.mjs', 'cc30slot-admin': 'cc30slot-admin.mjs', 'cc30slot-admin-ankhe': 'cc30slot-admin.mjs',
+  'sicbosuper-admin': 'sicbosuper-admin.mjs',
   'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ankhe-flow': 'genb-ankhe-flow.mjs',
   'ngulong-flow': 'genb-ngulong-flow.mjs', 'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
   'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs', 'tulinh-flow': 'genb-tulinh-flow.mjs',
@@ -503,7 +509,8 @@ const WORKER_PORT = lanePort(lane, 3);
 // cardswire and Catte's, for their set hands).
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin', 'cc30slot-admin-ankhe'];
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin', 'cc30slot-admin-ankhe',
+  'sicbosuper-admin'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -1062,6 +1069,7 @@ for (const phase of code === 0 ? phases : []) {
       'cc30slot-admin': `---- ${portal}: The Witcher 620 on the cc30 slot family's admin page: its one pool, the orders it takes, one laid and cancelled, auto thua`,
       'ankhe-flow': `---- ${portal}: Ăn Khế Trả Vàng 624 (the client's kts_9998) through the page: the join with twenty pools, spins, the free game's bird, the mini game's coins, a jackpot, both histories`,
       'cc30slot-admin-ankhe': `---- ${portal}: Ăn Khế Trả Vàng 624 on the cc30 slot family's admin page: its twenty pools, the seven orders it takes, one laid and cancelled, auto thua`,
+      'sicbosuper-admin': `---- ${portal}: Sicbo Super 3407 on its own chỉnh cầu page: the 52 gates, its own dice from ktek_rng_3932, no toad, auto thua, and the four pictures`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client

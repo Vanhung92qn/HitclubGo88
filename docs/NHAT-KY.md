@@ -26,6 +26,31 @@ Mục mới nhất ở trên cùng.
   `PlayCommand.FreeSpin = **3**`, còn 2 là `FreeSpinOption` (bản này không có) — đếm nhầm thì "vòng miễn phí 0 lượt" mà sổ vẫn đúng.
   Bước vào lại sảnh đòi **một sàn** 15 ô chứ không phải "không ít hơn lần trước", theo đúng bài học của 621 ở lượt 34.
 
+## 2026-12-28 — Trang chỉnh cầu Sicbo Super 3407: một trang riêng, ảnh của chính bundle 3932 (chat 37)
+
+- **Một trang mỗi bản, không thêm tệp**: `backend/src/Platform.Admin/web/src/gamePages.tsx` thêm mục `sicbo3407` dùng lại
+  `Sicbo.tsx` với `gameId={3407}` — đúng cách chat 43 làm cho Baccarat 2420 (`2506fa197`). Trạm quản trị đã phục vụ 3407 từ
+  gói 1 (`AdminSicboEndpoints.cs:291-307` đăng ký một `SicboResultAdmin` cho **mỗi** bản trong `SicboVariants.All`), nên gói này
+  không thêm một dòng mã server nào.
+- **Ảnh riêng**: 15 tệp (166.629 byte) chép nguyên byte từ bundle `ktek_rng_3932` vào
+  `backend/src/Platform.Admin/web/public/sicbo-super/`, kèm `SOURCES.md` ghi từng tệp: nguồn, cỡ, sha256. Trang vẫn dùng ảnh của
+  HỌU (`public/sicbo/`) cho bát, nắp, xu, huy hiệu — thư mục riêng chỉ đè xúc xắc và ba chữ kết quả, qua bảng `SKINS` trong `Sicbo.tsx`.
+- 🔴 **Bẫy ảnh thứ nhất — xúc xắc phẳng phải lấy từ atlas**: `Sprites/**/dice*.png` của bundle này cũng là 53×54 nhưng **6,2 MB mỗi
+  tệp** (rác của bản dịch ngược). Bộ `_autoatlas/trang_116930980/` cùng hình, cùng cỡ, 2–4 KB. Lấy nhầm là trang nặng 37 MB.
+- 🔴 **Bẫy ảnh thứ hai — bộ 3D rải ba thư mục**: `Sprites/` (mặt 3, 4), `Sprites/_2/` (2, 5), `Sprites/_3/` (1, 6). Đã **xem từng ảnh**
+  để chắc số chấm khớp tên tệp chứ không tin thư mục. Ba chữ kết quả cũng vậy: `_2/text_tai`, `_5/text_xiu`, `_5/text_bao`, cả ba 45×25
+  (bộ `*_history` trong atlas có ba cỡ khác nhau nên không dùng).
+- 🔴 **Ba chỗ trên trang nói về thưởng Thiềm Thừ cho bản không trả thưởng** — lỗi có sẵn, bài e2e bắt được: bảng ngày
+  ("Thưởng Thiềm Thừ đã ra"), chú giải chiếu bạc ("cửa có thưởng Thiềm Thừ") và gợi ý lịch sử ("nền vàng: ván có thưởng") hiện cả khi
+  `BonusOdds.Never`. Nay cả ba bọc trong `hasBonus`. ⚠️ **Sửa này đổi cả trang Sicbo Dragon 2407** (cùng một thành phần, 2407 cũng
+  không trả Thiềm Thừ): bản Sicbo duy nhất còn thấy ba chỗ đó là Tài Phú 407 của Sunwin.
+- **Bài chuyển động**: `e2e/sicbosuper-admin.mjs` (pha `sicbosuper-admin` của `e2e/genb-local.mjs`) — 18 bước trên trạm thật:
+  tự mở công tắc 3407 bằng worker, đăng nhập mật khẩu + TOTP, mở trang, đòi đủ **52 ô cửa** `.tp-cell[data-gate]`, đòi dòng công tắc
+  của chính bản này, đòi trang nạp ảnh từ `/sicbo-super/`, đòi **không** có bảng Thiềm Thừ. **XANH 18/18 trên Go88**, đối soát sạch.
+- **Bốn ảnh chụp** 390×844 và 1440×900, nền sáng và nền tối, ở `H:\e2e-art\sicbosuper\sicbosuper-admin-{390,1440}-{light,dark}.png`.
+- **Dòng công tắc trên trang là `Công tắc {gameId} <b>MỞ</b>`** — chữ bị cắt làm hai nút DOM, nên bài phải quét
+  `document.body.textContent` bằng biểu thức chứ không duyệt nút lá (lần chạy đầu trả chuỗi rỗng vì vậy).
+
 ## 2026-12-28 — Lượt 35: ba slot Ktek nữa vào nền, dây của Tụ Phú Quý, ba trang admin (lead)
 
 - **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ), Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ), Sắc Xuân Chợ Tết 622 (chat 38). Dây, đường REST và khách ảo của Tụ Phú Quý 3407 (chat 37). Trang chỉnh cầu Baccarat Classic 2420
@@ -499,6 +524,7 @@ Mục mới nhất ở trên cùng.
   `Platform.GameHost.Tests`, `Platform.Ledger.Tests`, `Platform.Identity.Tests` đỏ ở **0 ms** kèm "Test Assembly Cleanup Failure" — trông
   như lỗi của mã mới. Chạy lại cùng lớp mà **thiếu** hai biến môi trường thì nó XANH (bài DB tự bỏ qua), đúng cái bẫy ở
   `00-CHUNG.md`. Sửa bằng `ALTER USER` trên container của làn rồi kiểm lại bằng một lần đăng nhập TCP thật.
+
 ## 2026-12-28 — Sư Tử Hộ Vệ (634): dây, ô sảnh và lịch sử cược (chat 51, gói 2)
 
 - **Khung biến thể C** (`GuardianLionsFrames`), ô sảnh `kts_9775` đọc bốn quỹ đắt nhất, lịch sử cược mã vòng `SH`. Công tắc vẫn **ĐÓNG**.
