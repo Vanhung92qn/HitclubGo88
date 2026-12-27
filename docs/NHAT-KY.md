@@ -59,18 +59,25 @@ Mục mới nhất ở trên cùng.
     `data[serviceId].data`. Client đổi tên ngắn → dài khi nhận (`T320/MsgKeyMapping`), nên tên trên trang là tên dài.
   - **Mười ký hiệu vẽ ra ô trong suốt** trong bản dịch ngược của client: `cctool` dồn ảnh tĩnh và ảnh nhoè vào cùng auto-atlas nên
     tên frame bị thêm đuôi băm. Lỗi của bản đục bundle, không phải của dây — chat 04 sửa (`HOP-DONG-NGO-KHONG.md` §10). Ảnh của
-    trang admin lấy theo mảng `symbols` nên không dính.
+    trang admin lấy theo mảng `symbols` nên không dính. Lỗi client thứ hai cùng loại: **NK1**, rời game thì không về được sảnh (xem
+    mục "Kiểm" bên dưới).
 - **Kiểm**: `*NgoKhongRulesTests*` (36/36, kèm `Assert.Empty(grid.Marks)`), `*NgoKhongRtpTests*`, `*NgoKhongFramesTests*` (7/7 —
   so từng ô với bản ghi, khung phiên dở, và bài mới cho chi tiết lịch sử), `*Cc30BetLadderTests*`, `*Cc30SlotSessionStoreTests*`
   (PG thật, kèm bài `fg` → respin), `*WitcherGatewayTests*` (dòng lịch sử có `betDenom`), `*Cc30SlotSchemaTests*`,
   `*GenBAllGamesGuard*`, `*Composition*` (GameHost 4/4 + Api 8/8), `*Golden*` (3/3). **Sáu lỗi trên đều do
   `e2e/genb-ngokhong-flow.mjs` chạy client thật mới lộ ra** — mọi bài đơn vẫn xanh suốt; mỗi lỗi nay có một bài ghim.
   Bài chơi thử (12 bước) chạy trên bản client `hitclub-2712z` và `go88-2712z`; `cc30slot-admin` với `E2E_CC30_GAME=621` PASS
-  21/21. 🔴 **Phép kiểm "mọi ô trên bàn có hình" ĐỎ trên đúng hai bản build ấy** — lỗi client **AK1** (atlas băm đuôi tên frame)
-  mà chat 04 sửa ở gốc. Bàn được **đọc ở bước 4** (ván trả 0, bàn sạch) nhưng **báo ở cuối cùng với các phép kiểm chung**: một lỗi
-  client đã biết không được chặn chín bước chơi phía sau chạy. Không "miễn trừ": bản build nào mang bản vá thì nó tự xanh, bảng
-  `BUNDLE_ART_DEFECT` chỉ ghi bản build đã biết là hỏng để bản lạ thì nói ra. Công tắc game đóng trong V1001, lead mở sau khi có
-  bản client mang AK1 và chơi thử đạt ở cả hai cổng.
+  21/21. 🔴 **Ba bước ĐỎ trên hai bản build ấy, cả ba vì lỗi của CLIENT, không phải của dây** — cần bản `2712b` trở lên:
+  - **AK1** (atlas của `cctool` thêm đuôi băm vào tên frame ⇒ `changeToSymbol` không tìm ra, ô để opacity 0 và giữ hình của ký hiệu
+    cũ): phép kiểm "mọi ký hiệu có hình". Bẫy của chính bài test: bản đầu chỉ đọc MỘT bàn, mà ô trống chỉ hiện khi đúng một trong
+    mười ký hiệu đó rơi xuống ⇒ có lượt xanh giả. Nay **mọi** lần đọc cảnh đều dồn vào, và tên phép kiểm in ra "n ký hiệu trên m ô
+    đã đọc" nên "sạch" không thể nghĩa là "quét nhầm chỗ" (lượt 27/12: 10 ký hiệu / 4.917 ô, bắt `3`, `4`, `A`).
+  - **NK1** (`WinEffect9831.onDestroy`, `SpineMissionPanel9831.onDestroy` gán `skeletonData = null` cho spine engine đã huỷ cùng cha
+    ⇒ ném trong `runSceneImmediate`, **mỗi khung hình**: một lượt đếm 17.349 lỗi, cảnh cũ đã gỡ mà sảnh chưa bật): bước "về sảnh" và
+    bước "vào lại rồi ra lần hai". **Không miễn trừ** — có lỗi đó thì sảnh không bao giờ về, tha nó chỉ giấu một bước hỏng.
+  Cũng là bài học đọc số: tôi từng báo lead NK1 "chập chờn" vì nhiều lượt không thấy nó — thật ra những lượt ấy dừng **trước** bước
+  rời game nên chưa lần nào bấm Back. Công tắc game đóng trong V1001, lead mở sau khi có bản client mang AK1 + NK1 và chơi thử đạt ở
+  cả hai cổng.
 
 ## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
 
