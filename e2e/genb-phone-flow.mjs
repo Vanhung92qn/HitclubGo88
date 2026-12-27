@@ -14,11 +14,13 @@
 //   5. a wrong code is refused in the portal's words; the right one activates the number and the popup says so
 //   6. the account popup now shows the number masked, with no activate button
 //   7. the number is still there after a reload of the page
-// Every step demands no CSP violation and no uncaught page error. Nothing here is the VPS's; no code, number or token is printed.
+// Every step demands no CSP violation and no uncaught page error — but the known defects of the client build this run uses, and only
+// those, are excused by name (e2e/genb-phone-defects.mjs; the lead, 27/12). Nothing here is the VPS's; no code, number or token is printed.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { excuseOf } from './genb-phone-defects.mjs';
 
 const env = process.env;
 const cfg = {
@@ -29,6 +31,11 @@ if (Object.values(cfg).some((v) => !v)) {
   console.error('genb-phone-flow.mjs is run by e2e/genb-local.mjs (E2E_PHASES=phone-flow)');
   process.exit(2);
 }
+
+// The client build this run serves, as genb-local.mjs read it (build-info.json) and measured it (the table of sha256 of every file
+// served): a known defect is excused on that build alone, so an unnamed build — a new one, or the same commit built again — has nothing
+// excused. Not in cfg above: a run against a build with no build-info.json still has to work, it simply excuses nothing.
+const BUILD = { commit: env.E2E_CLIENT_COMMIT ?? '', table: env.E2E_CLIENT_TABLE ?? '' };
 
 // The number this run activates: a mobile of the 09 range, made from the run's own clock so two runs against one database never meet
 // over the unique index. The one it is refused for first is ten characters long (the client refuses nine or fewer by itself,
@@ -336,7 +343,13 @@ try {
   console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
 } finally {
   check('no CSP violation on the page', (await csp()).length === 0, await csp());
-  check('no uncaught error on the page', pageErrors.length === 0, pageErrors.slice(0, 5));
+  // The build's own known defects (LY1, SP1) are named, counted and let through; everything else fails the phase.
+  const excused = pageErrors.map((text) => excuseOf(BUILD.commit, BUILD.table, text));
+  const loose = pageErrors.filter((_, i) => excused[i] === null);
+  const forgiven = [...new Set(excused.filter((key) => key !== null))].sort();
+  console.log(`---- page errors: ${pageErrors.length}, of them excused ${pageErrors.length - loose.length}`
+    + `${forgiven.length ? ` (${forgiven.join(', ')} of build ${BUILD.commit.slice(0, 9)})` : ''}`);
+  check('no uncaught error on the page but this build\'s known ones', loose.length === 0, loose.slice(0, 5));
   await browser.close();
 }
 console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-phone-flow`);
