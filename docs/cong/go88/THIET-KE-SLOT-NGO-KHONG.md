@@ -133,7 +133,7 @@ Của họ, không thêm câu nào: `Cc30SlotReconciliation` đọc theo `game_i
 | `Platform.GameHost.Tests` | `NgoKhongFramesTests` — so **từng ô** với TDATA, kể cả `trialJpl` |
 | `Platform.Ledger.Tests` | `Cc30SlotSchemaTests` — mầm hũ của 621 khớp `NgoKhongGame.Pools` |
 | `Platform.Identity.Tests` | `*Cc30Slot*`, `GenBAllGamesGuardTests`, `SlotSectionAdminTests` |
-| `e2e` | `genb-ngokhong-flow.mjs` — một lượt chơi thật trên client của chính cổng: sảnh → ô → quay trả 0 → hai lượt server tự rút → vòng miễn phí → **thoát giữa chừng vào lại** → nổ hũ → lịch sử cược + chi tiết → lịch sử hũ → về sảnh → đối chiếu sổ. `cc30slot-admin.mjs` với `E2E_CC30_GAME=621` — trang quản trị, ba lệnh, lưới của năm phiên gần nhất |
+| `e2e` | `genb-ngokhong-flow.mjs` — một lượt chơi thật trên client của chính cổng: sảnh → ô → quay trả 0 → hai lượt server tự rút → vòng miễn phí → **thoát giữa chừng vào lại** → nổ hũ → lịch sử cược + chi tiết → lịch sử hũ → về sảnh → đối chiếu sổ; thêm một phép kiểm **hình trên bàn** (đọc ô ở bước quay trả 0, báo ở cuối cùng để không chặn các bước sau) — đỏ trên hai bản build 27/12 vì lỗi client AK1, xem §12. `cc30slot-admin.mjs` với `E2E_CC30_GAME=621` — trang quản trị, ba lệnh, lưới của năm phiên gần nhất |
 
 **Đột biến đã thử** (27/12, `CLAUDE.md` §4): bỏ `kills` trong `NgoKhongPlay.Read` — tức lệnh nổ hũ không còn bắt đòn phải là Chí Mạng
 trúng — thì `The_sixth_yeu_vuong_pops_the_jackpot_and_nothing_else_does` đỏ ngay ở hạt giống 0: *"The ordered jackpot popped 0 times
@@ -145,7 +145,7 @@ của admin không nổ nữa**. Bài cũ chỉ chạy MỘT hạt giống nên 
 (`false &&` trước điều kiện) thì `A_free_spin_asked_of_a_session_that_owes_a_respin_plays_the_respin` đỏ ở `Assert.NotNull` của bước —
 server từ chối đúng như trước khi vá. Khôi phục bằng **ghi tệp mới** (không `cp -p`, mtime phải mới) rồi dựng `--no-incremental`.
 
-**Bốn lỗi chỉ lần chạy thật mới bắt được** (gói 3, 27/12) — mọi bài đơn vị vẫn xanh suốt:
+**Năm lỗi chỉ lần chạy thật mới bắt được** (gói 3, 27/12) — mọi bài đơn vị vẫn xanh suốt:
 
 - 🔴 **Vào lại giữa vòng miễn phí thì phiên treo.** Kịch bản resume của client nhánh theo "còn lượt miễn phí"
   (`K/T578/MainGameWriter9831.js:12-85` → `makeScriptEnterFree` khi `subState` 82) và kết bằng một `fg`; chỉ bàn **hết** lượt miễn
@@ -166,6 +166,12 @@ server từ chối đúng như trước khi vá. Khôi phục bằng **ghi tệp
   `parseInt(t.betDenom)`, không tự chia, và prefab của The Witcher không nối ô ấy nên chưa bản nào lộ. Sửa ở tầng họ:
   `Cc30SessionLine` đọc thêm cột `s.coin` của phiên, dòng REST gửi `betDenom`; `Cc30HistoryRows.AssertAsync` — bài dùng chung của
   mọi bản — ghim nó bằng chính cột ấy.
+- 🔴 **Mở một bước trong chi tiết thì client ném `TypeError`, trang trống**: `BetDetailHistory9831.js:106` đọc
+  `t.data.scroll[t.data.from].split(":")` ngay **trước** khi gọi lớp cha (để biết bước là nổ dây chuyền hay không), rồi
+  `renderExtend` đọc `t.data.from` thêm ba lần (trang hũ, `listMode`). Client **không tự điền** ô đó — lớp cha chỉ gửi `from`
+  trong tham số yêu cầu (`T328/BetDetailHistory.js:202-232`) — nên nó phải về từ server. Dòng REST của họ chỉ gửi `from` khi
+  `size > 1` (Tây Du), mà bản này hỏi `size=1` ⇒ `scroll[undefined]` ⇒ `.split` của `undefined`. Nay **mọi** câu trả lời của
+  `getHistoryUserSpinDetails` mang `from`; ghim ở `WitcherGatewayTests` (bài cổng duy nhất gọi endpoint ấy, cũng hỏi `size=1`).
 
 ## 12. Còn lại
 

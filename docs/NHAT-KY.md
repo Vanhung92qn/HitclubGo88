@@ -236,6 +236,12 @@ Mục mới nhất ở trên cùng.
     của dòng `getHistoryUserSpins`, không tự chia; prefab của The Witcher không nối ô ấy nên không ai thấy. Sửa ở họ:
     `Cc30SessionLine` đọc thêm cột `s.coin`, dòng REST gửi `betDenom`; `Cc30HistoryRows.AssertAsync` (bài dùng chung của mọi bản)
     ghim nó bằng chính cột của sổ.
+  - 🔴 **Chi tiết lịch sử: `from` phải về trên MỌI câu trả lời.** `BetDetailHistory9831.js:106` đọc
+    `t.data.scroll[t.data.from].split(":")` **trước** khi lớp cha xem câu trả lời (để biết bước có phải nổ dây chuyền không), rồi
+    `renderExtend` đọc `t.data.from` ba lần nữa. Client không tự điền ô đó — lớp cha chỉ gửi `from` trong **tham số yêu cầu**
+    (`T328/BetDetailHistory.js:202-232`) — mà dòng REST của họ chỉ trả `from` khi `size > 1` (vì Tây Du hỏi 20 bước), còn bản này
+    hỏi `size=1` ⇒ `scroll[undefined]` ⇒ `TypeError: reading 'split'`, trang chi tiết trống. Nay mọi câu trả lời
+    `getHistoryUserSpinDetails` mang `from`; ghim ở `WitcherGatewayTests` — bài cổng duy nhất gọi endpoint ấy, cũng hỏi `size=1`.
   - **Biến thể B khác A ở thân khung**, không chỉ ở tên ô: bước đi **phẳng** trong thân (`Short`), không lồng dưới
     `data[serviceId].data`. Client đổi tên ngắn → dài khi nhận (`T320/MsgKeyMapping`), nên tên trên trang là tên dài.
   - **Mười ký hiệu vẽ ra ô trong suốt** trong bản dịch ngược của client: `cctool` dồn ảnh tĩnh và ảnh nhoè vào cùng auto-atlas nên
@@ -244,9 +250,14 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: `*NgoKhongRulesTests*` (36/36, kèm `Assert.Empty(grid.Marks)`), `*NgoKhongRtpTests*`, `*NgoKhongFramesTests*` (7/7 —
   so từng ô với bản ghi, khung phiên dở, và bài mới cho chi tiết lịch sử), `*Cc30BetLadderTests*`, `*Cc30SlotSessionStoreTests*`
   (PG thật, kèm bài `fg` → respin), `*WitcherGatewayTests*` (dòng lịch sử có `betDenom`), `*Cc30SlotSchemaTests*`,
-  `*GenBAllGamesGuard*`, `*Composition*`. **Bốn lỗi trên đều do `e2e/genb-ngokhong-flow.mjs` chạy client thật mới lộ ra** — mọi bài
-  đơn vẫn xanh suốt. Bài chơi thử (12 bước) đang chạy trên bản client `hitclub-2712z` và `go88-2712z`; `cc30slot-admin` với
-  `E2E_CC30_GAME=621` đã PASS 21/21 ở Hitclub. Công tắc game đóng trong V1001, lead mở sau khi chơi thử đạt ở cả hai cổng.
+  `*GenBAllGamesGuard*`, `*Composition*` (GameHost 4/4 + Api 8/8), `*Golden*` (3/3). **Năm lỗi trên đều do
+  `e2e/genb-ngokhong-flow.mjs` chạy client thật mới lộ ra** — mọi bài đơn vẫn xanh suốt; mỗi lỗi nay có một bài ghim.
+  Bài chơi thử (12 bước) chạy trên bản client `hitclub-2712z` và `go88-2712z`; `cc30slot-admin` với `E2E_CC30_GAME=621` PASS
+  21/21. 🔴 **Phép kiểm "mọi ô trên bàn có hình" ĐỎ trên đúng hai bản build ấy** — lỗi client **AK1** (atlas băm đuôi tên frame)
+  mà chat 04 sửa ở gốc. Bàn được **đọc ở bước 4** (ván trả 0, bàn sạch) nhưng **báo ở cuối cùng với các phép kiểm chung**: một lỗi
+  client đã biết không được chặn chín bước chơi phía sau chạy. Không "miễn trừ": bản build nào mang bản vá thì nó tự xanh, bảng
+  `BUNDLE_ART_DEFECT` chỉ ghi bản build đã biết là hỏng để bản lạ thì nói ra. Công tắc game đóng trong V1001, lead mở sau khi có
+  bản client mang AK1 và chơi thử đạt ở cả hai cổng.
 
 ## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
 
