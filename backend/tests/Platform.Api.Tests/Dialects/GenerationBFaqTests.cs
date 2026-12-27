@@ -44,9 +44,9 @@ public sealed class GenerationBFaqTests
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        // Seen: the twenty-four images were there to serve, MD5's four, Tài Xỉu 100's two, Lô Đề's two, Xóc Đĩa's three, Aviator's, Bát Môn's
-        // two and the Live tables' ten (a folder read wrongly would pass on nothing).
-        Assert.Equal(24, images.Count);
+        // Seen: the twenty-six images were there to serve, MD5's four, Tài Xỉu 100's two, Lô Đề's two, Xóc Đĩa's three, Aviator's, Bát Môn's
+        // two, Hắc Hồng's two and the Live tables' ten (a folder read wrongly would pass on nothing).
+        Assert.Equal(26, images.Count);
         Assert.Contains(images.Keys, name => name.StartsWith("txmd5-rules-landscape-", StringComparison.Ordinal));
         Assert.Contains(images.Keys, name => name.StartsWith("taixiu-rules-portrait-", StringComparison.Ordinal));
 
@@ -86,7 +86,7 @@ public sealed class GenerationBFaqTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/faq/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(24, images.Count);
+        Assert.Equal(26, images.Count);
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class GenerationBFaqTests
 
         // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then each help button, in the client's keys.
         Assert.Equal(
-            ["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST", "xocDia", "aviator", "8Gates", "taixiuLive", .. C5Keys],
+            ["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST", "xocDia", "aviator", "8Gates", "hacHong", "taixiuLive", .. C5Keys],
             config.Select(p => p.Key));
         Assert.Equal(ApiHost.Origin + "/faq/", config["url"]!.GetValue<string>());
         foreach (var (key, landscapePrefab, portraitPrefab, pages, portraits) in new[]
@@ -131,6 +131,8 @@ public sealed class GenerationBFaqTests
             ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 3, 0),
             ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
             ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", 2, 0),
+            // Hắc Hồng opens a prefab of its own and asks for no path (HHPopupManager.showHelpPopup): the entry carries the common popup's.
+            ("hacHong", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote", 2, 0),
             ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 1),
         }.Concat(C5Keys.Select(key => (key, "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0))))
         {

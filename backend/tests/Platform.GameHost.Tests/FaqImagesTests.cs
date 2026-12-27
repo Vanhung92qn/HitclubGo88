@@ -16,15 +16,16 @@ namespace Platform.GameHost.Tests;
 /// drawer or a font changed without drawing again fails. What each manifest says is pinned by its own class: Tài Xỉu MD5's, Lô Đề Siêu
 /// Tốc MD5's, Xóc Đĩa 2009's, Aviator's and Bát Môn's numbers to the code (<see cref="TaiXiuMd5RulesImageTests"/>,
 /// <see cref="LoDeMd5RulesImageTests"/>, <see cref="XocDiaRulesImageTests"/>, <see cref="AviatorRulesImageTests"/>,
-/// <see cref="BatMonRulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup (<see cref="TaiXiuRulesImageTests"/>).
+/// <see cref="BatMonRulesImageTests"/>, <see cref="HacHongRulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup
+/// (<see cref="TaiXiuRulesImageTests"/>).
 /// </summary>
 public sealed partial class FaqImagesTests
 {
     /// <summary>Every manifest, by its file's name without <c>.json</c>: one more in the folder and not here fails.</summary>
-    private static readonly string[] Names = ["aviator", "batmon", "live", "lodest", "taixiu", "txmd5", "xocdia"];
+    private static readonly string[] Names = ["aviator", "batmon", "hachong", "live", "lodest", "taixiu", "txmd5", "xocdia"];
 
     /// <summary>What each manifest holds at least, seen by the test: its lines, and its sources in this repository.</summary>
-    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["live"] = (60, 150), ["lodest"] = (15, 25), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
+    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["hachong"] = (15, 38), ["live"] = (60, 150), ["lodest"] = (15, 25), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
 
     public static TheoryData<string> Manifests() => new(Names);
 
@@ -46,6 +47,7 @@ public sealed partial class FaqImagesTests
 
         // Seen: every game's images were there (a folder read wrongly would pass on nothing).
         Assert.Contains("aviator-rules-landscape", drawn);
+        Assert.Contains("hachong-hu-landscape", drawn);
         Assert.Contains("live-roulette-landscape", drawn);
         Assert.Contains("taixiu-rules-landscape", drawn);
         Assert.Contains("txmd5-rules-landscape", drawn);
