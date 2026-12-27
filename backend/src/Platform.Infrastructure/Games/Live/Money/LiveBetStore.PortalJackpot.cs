@@ -41,6 +41,7 @@ public sealed partial class LiveBetStore
     /// (<see cref="JackpotStore.PayWalletSharesAsync"/>) — whether this call decided the pop or an earlier one did, and with the jackpot
     /// switched off since: a pop decided is a pop paid.</item>
     /// </list>
+    /// While the table shows its source's jackpot (<see cref="LiveSourceJackpotStore"/>) the portal's own rests: no round adds to it, no ask pops it.
     /// The caller settles the round only once this returned: what it throws is tried again next turn, the round waiting. Decided here and not
     /// at the close of the bets: a round may still be refunded until its result is in, and a refunded round pops nothing — its ask is cancelled
     /// by the next round's decision.
@@ -91,6 +92,15 @@ public sealed partial class LiveBetStore
 
             round = RoundOf(reader);
             resultRaw = reader.GetString(12);
+        }
+
+        // The table shows its source's jackpot (V812): the portal's own rests — nothing is added, and an ask still standing from before is cancelled.
+        if (await LiveSourceJackpotStore.ReadPoolWithinAsync(connection, transaction, lease.GameId, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            var cancelled = await JackpotStore.CancelAsksWithinAsync(
+                connection, transaction, lease.GameId, roundId, "Bàn đang hiện hũ của HITCLUB — lệnh nổ bị huỷ.", cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return cancelled;
         }
 
         var (staked, wallets) = await ReadWalletStakesAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);

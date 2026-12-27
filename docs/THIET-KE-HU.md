@@ -36,7 +36,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |
 | Tài Xỉu (100), chỉ cổng đời B (Hitclub, Go88) | 50.000.000 · 100 phần vạn · không trần (V577, quyết định chủ 2026-12-14; trước đó V576 mang đề xuất của làn: 1.000.000.000 · 100 phần vạn · trần 50.000.000.000) | bản 2 (chủ dự án chốt 2026-12-13, "Theo đề xuất"). Có dòng quỹ và hiện `tJpV` từ bước 4a (2026-12-14); cộng dồn, admin nổ, chia và trả người thật từ C4a (2026-12-14, nhánh `portal/mini-genb`). Khoá **Tắt** ở Sunwin; **Bật** ở cả hai cổng từ 2026-12-17 (chủ duyệt; §13.8; số quỹ chủ đã chốt 2026-12-14). Dây Sunwin không hiện hũ |
 | Xóc Đĩa 2009 (cổng đời B), chỉ phòng Phụng (room 9): "Hũ Phụng" | 50.000.000 · 50 phần vạn · không trần (V803) | bản 2; chỉ nổ khi admin đặt (chủ 26/12; trước đó còn tự nổ theo bát hũ, §13.9). Khoá `Jackpot:Games:2009:Enabled` **Bật** ở `&portal-env` (lead 18/12) |
-| Tài Xỉu Live (2305) · Xóc Đĩa Live (2306) (cổng đời B) | 50.000.000 · 100 phần vạn · không trần; 50.000.000 · 50 phần vạn · không trần (V811) | bản 2; chỉ nổ khi admin đặt, quyết ngay trước quyết toán (§13.10). Khoá `Jackpot:Games:2305:Enabled`, `…:2306:Enabled` **Bật** ở `&portal-env`. Không dính hũ livestream của nguồn (`THIET-KE-LIVE.md` §5.14) |
+| Tài Xỉu Live (2305) · Xóc Đĩa Live (2306) (cổng đời B) | 50.000.000 · 100 phần vạn · không trần; 50.000.000 · 50 phần vạn · không trần (V811) | **Hiện hũ thật của HITCLUB khi nguồn có báo** (chủ 27/12, V812): lúc đó hũ của cổng đứng yên, admin không đặt nổ được. Nguồn im thì về bản 2: chỉ nổ khi admin đặt, quyết ngay trước quyết toán (§13.10). Khoá `Jackpot:Games:2305:Enabled`, `…:2306:Enabled` **Bật** ở `&portal-env`. Không dính hũ livestream của các bàn C5 (`THIET-KE-LIVE.md` §5.14) |
 | Tài Xỉu trên Sunwin, Sicbo, Xóc Đĩa thường (9) và 3 phòng khác của Tứ Linh, Blackjack, game bài, Lô Đề, Xóc Đĩa 2009 ngoài Phụng | — | không hũ |
 
 Lõi bản 2 (trên `main` và production `0a78507` từ 2026-11-05, migration V270):
@@ -401,7 +401,18 @@ Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009); chủ bỏ phần tự n�
 
 ### 13.10 Tài Xỉu Live (2305) và Xóc Đĩa Live (2306) (cổng đời B)
 
-Chủ chốt 26/12 cho mọi hũ: cổng tự góp, chỉ nổ khi admin đặt. Hai bàn dùng lõi hũ chung (`game.jackpot_*`), không dùng hũ livestream
+**Hũ của HITCLUB (chủ 27/12: "tôi muốn lấy hũ chuẩn từ hitclub"; V812).** Ván của hai bàn lấy từ hai bàn thật của HITCLUB, nên số hũ cũng lấy ở đó:
+
+- **Số hiện** ở bàn, ở ô sảnh và trang admin là số HITCLUB báo gần nhất cùng một ván (`game.live_source_pool`). Không ván nào trong 200 ván mới
+  nhất có số (khoảng 6 giờ) thì bàn tự về hũ của cổng như dưới đây. Không có công tắc riêng.
+- **Hũ của cổng đứng yên** trong lúc đó: không góp, lệnh nổ mới bị từ chối (`source`), lệnh đang chờ bị huỷ ở ván quyết kế tiếp.
+- **Lần nổ của HITCLUB** ghi ở `game.live_source_pop`, mỗi ván một dòng, điền dần: kết quả ván cho biết "đã nổ" và cửa, vài phút sau lịch sử hũ
+  của họ mới có số tiền. Mỗi ô ghi một lần (trigger chặn); lần báo sau khác thì giữ lần đầu, ghi số khác ở `other_*`, log Warning, hiện ở trang admin.
+- **Không suy** cửa nổ từ kết quả ván hay số tiền từ hũ của ván trước. Ô nguồn, độ trễ, bảng `eid` → cửa: `cong/go88/HOP-DONG-LIVE.md` §3.4.
+- **Lịch sử hũ** ở bàn là các lần nổ của HITCLUB đã đủ cửa và số tiền, không kèm tên người trúng.
+- 🔴 **Mới hiện số, chưa trả tiền**: bàn không báo nổ, người chơi chưa nhận gì từ các lần nổ này. Phần trả là bước 2, chờ đo.
+
+**Hũ của cổng** (lúc nguồn im). Chủ chốt 26/12 cho mọi hũ: cổng tự góp, chỉ nổ khi admin đặt. Hai bàn dùng lõi hũ chung (`game.jackpot_*`), không dùng hũ livestream
 (`LiveJackpotStore`), vì hũ đó chia lần nổ của nguồn. Dây: `cong/go88/HOP-DONG-LIVE.md` §2.2, §3.2, §4.
 
 - **Cửa nổ do admin chọn**, tách khỏi kết quả của nhà cái: 2305 cửa 1 Tài, 2 Xỉu; 2306 cửa 1..7 (`XocDiaLiveSevenGate`). Ảnh luật của
@@ -421,7 +432,8 @@ Chủ chốt 26/12 cho mọi hũ: cổng tự góp, chỉ nổ khi admin đặt.
   chính người đó. Lịch sử hũ bỏ ván mà bàn chưa kể kết quả. Đọc quá 1 giây ⇒ kể không có hũ, tiền vẫn đã trả.
 - **Không lộ**: danh sách hũ REST không có hai gid (`PublicJackpots.ToldAtTheTableAlone`).
 - **Admin**: trang "Hũ Tài Xỉu Live", "Hũ Xóc Đĩa Live": số hũ, tiền thật từng cửa, người cược, nút nổ, 10 lệnh gần nhất. Kết quả của nhà cái
-  chỉ hiện khi ván của ta đã quyết toán. SQL: `game.admin_ask_live_jackpot`, `game.live_jackpot_admin_table` (V811).
+  chỉ hiện khi ván của ta đã quyết toán. SQL: `game.admin_ask_live_jackpot`, `game.live_jackpot_admin_table` (V811, V812). Lúc bàn hiện hũ
+  HITCLUB, trang chỉ để xem: không có nút nổ, có 10 lần nổ mới nhất của HITCLUB.
 
 ## 14. Lịch sử quyết định
 
@@ -457,3 +469,5 @@ Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git
   notice M3-a; giữ phép kiểm các lần nổ cũ (§9, §13.8).
 - **2026-12-26** — Tài Xỉu Live 2305 và Xóc Đĩa Live 2306 có hũ của cổng (lead giao theo lời chủ "cổng tự góp, chỉ nổ khi admin đặt"). Bỏ plan
   cũ chia lần nổ của nguồn (bước L5 của `cong/THIET-KE-LIVE-DOI-B.md`). Số quỹ lấy theo Tài Xỉu 100 và Xóc Đĩa 2009 (§13.10).
+- **2026-12-27** — Chủ: Tài Xỉu Live và Xóc Đĩa Live lấy hũ thật của HITCLUB thay hũ tự góp. Lead duyệt hai bước: hiện số (V812), rồi trả tiền
+  (để đóng tới khi đo xong). Nút nổ của admin ẩn trong lúc bàn hiện hũ HITCLUB (§13.10).

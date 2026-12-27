@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: hiện hũ thật của HITCLUB (chat 05, bước 1)
+
+- **Việc**: chủ muốn hũ hai bàn là hũ của HITCLUB, không phải hũ cổng tự góp. Bàn, ô sảnh, lịch sử hũ và trang admin giờ lấy số và các lần nổ của
+  HITCLUB từ trang livestream, cùng chỗ đang đọc ván. Bước này chỉ hiện; chưa trả tiền cho ai.
+- **Tệp chính**: V812 (`game.live_source_pop`, `game.live_source_pool`), `LiveSourceJackpotStore`, `LiveBoardClient`, `LiveBetStore.PortalJackpot`,
+  `LiveGenerationBJackpot`, trang `LiveJackpot.tsx`.
+- **Nghiệp vụ**: có số của HITCLUB thì hũ tự góp đứng yên và nút nổ của admin ẩn; 200 ván liền không có số thì tự về như cũ (`THIET-KE-HU.md` §13.10).
+- **Cạm bẫy**: ở ván nổ, số hũ trong khung kết quả là số **còn lại** sau khi trả (10.000.000), không phải số đã nổ; số đã nổ vài phút sau mới có trong
+  lịch sử hũ. Monitor không nghe trực tiếp một ván thì ô hũ là `null`, nghĩa là không biết, đừng đọc thành "không nổ".
+- **Test**: `LiveBoardClientTests`, `LiveGenBJackpotMoneyTests`, `LiveGenerationBJackpotTests`, bài socket 2306. Đột biến: bỏ chốt "có số nguồn thì
+  đứng yên" ⇒ lệnh nổ cũ nổ thay vì bị huỷ, bài đỏ.
+
 ## 2026-12-27 — Lượt deploy 23: mức cược thứ mười một của slot cc30, hết dòng log đỏ lúc vào game (lead)
 
 - `c90f9f05f`, Hitclub 13:14, Go88 13:18, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V963 (đọc lại lưới của một game cc30), V1000 (mức cược khoá `b` của họ slot cc30).
@@ -51,6 +63,7 @@ Mục mới nhất ở trên cùng.
   `AdminEndpoints.frozen.txt`; `AdminServices.frozen.txt` không đổi) · `npm run build` sạch · e2e
   `E2E_PHASES=witcher-flow,cc30slot-admin` **PASS 21/21 ở cả Hitclub và Go88**, đối soát sạch, ảnh chụp 1440 nền sáng + nền tối
   và 390 px. Bước lưới so **lưới trang vẽ với lưới server gửi** từng phiên và đòi mọi ảnh tải được, nên ảnh thiếu hay mã sai là đỏ.
+
 ## 2026-12-27 — Lượt deploy 22: kích hoạt số điện thoại, ảnh luật Cò Quay Nga, trang admin của họ slot cc30 (lead)
 
 - `bb2b6e955`, Hitclub 11:52, Go88 11:55, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V823 (kích hoạt số điện thoại, sandbox), V962 (cần gạt của họ slot cc30 đọc một lần).

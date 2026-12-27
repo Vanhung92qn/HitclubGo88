@@ -249,6 +249,60 @@ public sealed class LiveGenBJackpotMoneyTests(PostgresFixture fixture)
         await game.AssertHoldsAsync();
     }
 
+    /// <summary>
+    /// The table shows its source's jackpot (V812): the portal's own rests — nothing added, an ask from before cancelled, a new one refused —,
+    /// the board tells the source's; and it goes on where it stood once the source has told none for its 200 rounds.
+    /// </summary>
+    [Fact]
+    public async Task While_the_source_tells_its_jackpot_the_portals_own_rests_and_no_ask_pops_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await LiveGenBWorld.CreateAsync(db, XocDia);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var admin = new LiveJackpotAdmin(backoffice);
+        var alice = await game.World.Players.PlayerAsync(Funds, Ct);
+        var shows = new Shows(XocDia, Guests);
+        Assert.Null(JsonNode.Parse(await admin.TableAsync(XocDia, Ct))!["source"]);
+
+        var round = await game.OpenAsync(1);
+        await AskAsync(db, XocDia, 1);
+        await game.BetAsync(round.Id, Request(alice, (1, 10_000)));
+        await new LiveRoundStore(db.App).RecordJackpotAsync(XocDia, 1, new LiveJackpotSighting(Amount: 900_000_000), Ct);
+        await new LiveSourceJackpotStore(db.App).RecordAsync(new LiveSourcePop(XocDia, 1, 5, LiveSourceGates.GateOf(XocDia, 5), 880_000_000), Ct);
+        Assert.Equal("source", (string)(await AskAsync(db, XocDia, 1))["refused"]!);
+        await game.CloseOnAsync(round, "2");
+        var ask = await game.Store.DecidePortalJackpotAsync(game.Lease, round.Id, shows, Ct);
+        Assert.Equal((JackpotPopStatus.Cancelled, 1L), (ask!.Status, ask.Gn));
+        await game.SettleAsync(round);
+        Assert.Equal($"{Seed} 0", await PoolAsync(db, XocDia));
+        Assert.Equal(0L, await PayoutsAsync(db));
+
+        var source = JsonNode.Parse(await admin.TableAsync(XocDia, Ct))!["source"]!;
+        Assert.Equal((900_000_000L, 1L, 1, 880_000_000L), ((long)source["amount"]!, (long)source["pops"]![0]!["gn"]!, (int)source["pops"]![0]!["gate"]!, (long)source["pops"]![0]!["amount"]!));
+
+        // 199 rounds later it is still the source's; one more, and the portal's own is back.
+        await RoundsAsync(2, 200);
+        Assert.Equal(900_000_000, await new LiveSourceJackpotStore(db.App).ReadPoolAsync(XocDia, Ct));
+        await RoundsAsync(201, 201);
+        Assert.Null(await new LiveSourceJackpotStore(db.App).ReadPoolAsync(XocDia, Ct));
+        var next = await game.OpenAsync(202);
+        await game.BetAsync(next.Id, Request(alice, (1, 10_000)));
+        await game.CloseOnAsync(next, "2");
+        Assert.Null(await game.Store.DecidePortalJackpotAsync(game.Lease, next.Id, shows, Ct));
+        Assert.Equal($"{Seed + 1_050} {next.Id}", await PoolAsync(db, XocDia));
+        await game.SettleAsync(next);
+        await game.AssertHoldsAsync();
+
+        async Task RoundsAsync(int from, int to)
+        {
+            await using var command = db.App.CreateCommand(
+                "INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at) SELECT 2306, n, 2, '2', now(), now() FROM generate_series($1, $2) AS n");
+            command.Parameters.AddWithValue(from);
+            command.Parameters.AddWithValue(to);
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+    }
+
     /// <summary>What only an owner's hand could write: a share of another stake, a round's mark taken away or put on without a pop.</summary>
     [Fact]
     public async Task The_reconciliation_reports_a_pop_that_does_not_stand_on_its_round()

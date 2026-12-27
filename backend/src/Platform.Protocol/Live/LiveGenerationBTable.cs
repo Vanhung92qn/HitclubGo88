@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Platform.Protocol.Live;
@@ -37,8 +38,8 @@ public readonly record struct LiveGenerationBJackpot(long Pool, long? PoppedEid 
 public sealed record LiveGenerationBPopShare(string Name, long Won, long Staked);
 
 /// <summary>A pop of the game's jackpot as its history lists it (<c>jpl</c>): the Dealer's round, the gate's <c>eid</c>, the pool that popped, when, and its largest shares.</summary>
-/// <param name="LocalTime">When it popped, on the business clock.</param>
-public sealed record LiveGenerationBPop(long SessionId, long Eid, long Amount, DateTime LocalTime, IReadOnlyList<LiveGenerationBPopShare> Shares);
+/// <param name="Time">When it popped, a text the pages print as it is: <see cref="LiveGenerationBFrame.PopTimeOf"/>, or the source's own.</param>
+public sealed record LiveGenerationBPop(long SessionId, long Eid, long Amount, string Time, IReadOnlyList<LiveGenerationBPopShare> Shares);
 
 /// <summary>Where the table stands, as each game's wire spells it in <c>gS</c>.</summary>
 public enum LiveGenerationBPhase
@@ -170,8 +171,8 @@ public interface ILiveGenerationBWire
 /// <summary>The frames' common spelling: <c>[5, {cmd, …body}]</c>, <c>cmd</c> first, then the body's fields in their order.</summary>
 public static class LiveGenerationBFrame
 {
-    /// <summary>A pop's time in a history: a text the pages print as it is (T099 PopupTXLiveLSHu, T774 TableCellLSHXocDiaLive: <c>T</c>).</summary>
-    public const string PopTimeFormat = "dd/MM/yyyy HH:mm:ss";
+    /// <summary>A pop's time in a history, from the business clock's: a text the pages print as it is (T099 PopupTXLiveLSHu, T774 TableCellLSHXocDiaLive: <c>T</c>).</summary>
+    public static string PopTimeOf(DateTime localTime) => localTime.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
 
     private const long ExtensionResponse = 5;
 

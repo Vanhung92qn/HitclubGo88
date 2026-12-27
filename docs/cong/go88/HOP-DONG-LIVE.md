@@ -124,7 +124,7 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 | `dlN` | chuỗi | tên người chia |
 | `tDC.iS[]` | `{iId, v, iN, dT}` | món tip; không có `tDC` ⇒ tab tip tắt. Ta gửi 13 món (§2.4), trừ ảnh chụp bảo trì |
 | `cH[]`, `iAd`, `mLC` | | lịch sử chat, quyền admin chat, độ dài chat tối đa (mặc định 40) |
-| `tJpV` | xu | quỹ hũ; 0 khi hũ tắt (client bỏ qua số 0) |
+| `tJpV` | xu | quỹ hũ (của HITCLUB khi nguồn có báo, §3.4); 0 khi hũ tắt (client bỏ qua số 0) |
 | `errC` | số | 10005 = bảo trì; khác = hết bảo trì |
 
 Ô client đọc rồi bỏ qua: `ag`, `ac`, `fbn`, `fba`, `enableEvent` (không gửi).
@@ -252,8 +252,34 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
   `T009/PopupUserBauCuaMoreNew.ts:66, 137`), `m` 0 (không lộ số dư hay tiền cược của ai cho người khác), `a` "", `dn` tên hiển thị (lead cổng, 14/12).
 - **14011**: 20 lần nổ mới nhất; `jpPOIs[0]` phần trăm nguyên theo `eid`, cộng lại đúng 100, luôn có khi `jpl` có dòng (popup đọc không hỏi).
   Chưa nổ lần nào ⇒ `{jpl: []}`. **14008**: như 15008 (§8).
-- **Hũ** của cả hai game (cổng tự góp, admin đặt mới nổ): [`../../THIET-KE-HU.md`](../../THIET-KE-HU.md) §13.10. Người kể đọc quỹ và phần chia
+- **Hũ** của cả hai game (của HITCLUB khi nguồn có báo, không thì cổng tự góp và admin đặt mới nổ):
+  [`../../THIET-KE-HU.md`](../../THIET-KE-HU.md) §13.10. Người kể đọc quỹ và phần chia
   trong hạn 1 giây; quá hạn thì kể kết quả không kèm hũ, tiền đã trả từ trước đó.
+
+### 3.4 Hũ của HITCLUB: ô nguồn và cửa (chung hai game)
+
+Đọc cùng ván ở `/api/live/state` của trang livestream, thẻ 1310 (2305) và 1311 (2306). Ô không đọc được thì bỏ, ván vẫn chạy.
+
+| Ô của thẻ | Nghĩa |
+|---|---|
+| `jackpot.amount`, `jackpot.at` | số hũ mới nhất và giờ nghe được. Ván đang mở lấy số này; cũ hơn 1 giờ thì không lấy |
+| `history[].jackpot` | `{amount, popped, gate}` của ván đó. `null` = monitor không nghe trực tiếp ván này, **không phải** "không nổ" |
+| `history[].jackpot.amount` | `tJpV` của khung kết quả. Ở ván nổ đây là hũ **còn lại** sau khi trả |
+| `history[].jackpot.popped`, `gate` | nổ hay không, cửa nào; tới cùng kết quả. `gate` của 1310 luôn `null` (khung 15006 không có cửa) |
+| `jackpot.pops[]` | `{sessionId, gate, amount, at}`: lịch sử hũ của HITCLUB. `amount` = số đã nổ, `at` = chữ giờ Việt Nam, in thẳng ra ô `T` |
+
+- **Số tiền tới muộn**: monitor chỉ đọc lại `pops` khi có kết nối mới, khoảng 5 phút (1311) và 15 phút (1310). `tableBet` luôn `null`, `winners` luôn 20.
+- **Đo một lần nổ thật** (1311, 27/12): ván 1037320 hũ 1.544.904.135, không nổ; ván 1037321 `popped`, `gate` "4", kết quả 3, `amount`
+  10.000.000. Cửa nổ không theo kết quả đĩa; số đã nổ không có trong khung kết quả. Bàn 1310 chưa có lần nổ nào để đo.
+
+`gate` là `eid` gốc của HITCLUB. Client của ta là client của họ nên cùng số với dây ở §2 và §3 (`LiveSourceGates`, có bài test giữ hai bên bằng nhau):
+
+| Game | `eid` nguồn | Cửa luật | Chỗ đọc trong client |
+|---|---|---|---|
+| 2305 | 1 Tài · 2 Xỉu | 1 · 2 | `T100/TableCellLSHTaiXiuLive.ts:10`; `T099/PopupTXLiveLSHu.ts:15-21` (H = G) |
+| 2306 | 0 = 4 Đỏ · 1 = 3 Đỏ 1 Trắng · 2 = 2 Đỏ 2 Trắng · 3 = 1 Đỏ 3 Trắng · 4 = 4 Trắng · 5 Chẵn · 6 Lẻ | 3 · 5 · 7 · 6 · 4 · 1 · 2 | G `T774/TableCellLSHXocDiaLive.ts:95-112`, H `T775` cùng dòng |
+
+`eid` ngoài bảng: ghi lại, không hiện ở bàn, ghi Warning.
 
 ## 4. Sảnh
 

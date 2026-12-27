@@ -39,6 +39,9 @@
 .lj-gate:hover { border-color: rgba(240, 199, 102, .6); }
 .lj-gate:active { transform: scale(.985); }
 .lj-gate:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.lj-gate.shown { cursor: default; }
+.lj-gate.shown:hover { border-color: rgba(246, 239, 224, .2); }
+.lj-gate.shown:active { transform: none; }
 .lj-gate.on { border-color: var(--brass); box-shadow: inset 0 0 0 2px var(--brass); }
 .lj-gate em { position: absolute; top: -.7rem; right: .5rem; padding: .1rem .5rem; border-radius: var(--pill); font-size: .74rem; font-style: normal; font-weight: 700; color: #2a1d02; background: var(--brass); }
 .lj-gate.popped em { animation: lj-pop 1.4s ease-in-out infinite; }
@@ -71,6 +74,7 @@
 .lj-who { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .lj-chips { display: flex; flex-wrap: wrap; gap: .2rem .8rem; }
 .lj-list li:has(.lj-state) { grid-template-columns: minmax(7rem, .8fr) 6.5rem minmax(0, 1.6fr) minmax(0, 1fr); }
+.lj-list.pops li { grid-template-columns: minmax(6rem, .8fr) minmax(0, 1.4fr) 8.6rem; }
 .lj-state { font-weight: 700; color: var(--text-muted); }
 .s1 .lj-state { color: var(--accent); }
 .s2 .lj-state { color: var(--success); }
@@ -80,6 +84,7 @@
 @media (max-width: 860px) {
   .lj-cols { grid-template-columns: minmax(0, 1fr); }
   .lj-list li, .lj-list li:has(.lj-state) { grid-template-columns: minmax(0, 1fr) auto; }
+  .lj-list.pops li { grid-template-columns: minmax(6rem, .7fr) minmax(0, 1.3fr); }
   .lj-by { grid-column: 1 / -1; text-align: left; }
 }
 @media (max-width: 560px) {

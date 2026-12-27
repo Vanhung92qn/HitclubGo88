@@ -114,15 +114,110 @@ public sealed class LiveBoardClientTests(PostgresFixture fixture)
         Assert.Equal("1:1:", await RowsAsync(db, 2305));
     }
 
+    /// <summary>
+    /// The jackpot of the operator's table (V812): its number written once with the round it was told with, its pops once each — the first
+    /// telling kept, a differing one noted —, a round not watched live left empty, and nothing of it that does not read costs a round.
+    /// </summary>
+    [Fact]
+    public async Task The_sources_jackpot_comes_with_its_rounds_and_its_pops_are_kept_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var jackpots = new LiveSourceJackpotStore(db.App);
+        var page = new BoardPage();
+        using var client = Client(db, page);
+        var closesAt = DateTimeOffset.UtcNow.AddSeconds(40);
+
+        // A page that tells no jackpot, tells it in another form, or tells an old one: the rounds go on, the table keeps the portal's own.
+        page.Tiles = () => [Tile(1310, round: Round(100, 1, closesAt), results: [(99, "123")])];
+        await client.ReadOnceAsync(Page, Ct);
+        page.Tiles = () => [Tile(1310, round: Round(101, 1, closesAt), results: [(100, "456")], jackpot: Jackpot("1.234", "none"), ofRounds: new() { [100] = "yes" })];
+        await client.ReadOnceAsync(Page, Ct);
+        page.Tiles = () => [Tile(1310, round: Round(101, 1, closesAt), results: [(100, "456")], jackpot: Jackpot(700_000_000, at: DateTimeOffset.UtcNow.AddMinutes(-61)))];
+        await client.ReadOnceAsync(Page, Ct);
+        Assert.Equal("99:2:123,100:2:456,101:1:", await RowsAsync(db, 2305));
+        Assert.Null(await jackpots.ReadPoolAsync(2305, Ct));
+
+        // Round 101 opened on 700 millions, and its result popped it: the frame's number is the one after the pop.
+        page.Tiles = () => [Tile(1310, round: Round(101, 1, closesAt), results: [(100, "456")], jackpot: Jackpot(700_000_000))];
+        await client.ReadOnceAsync(Page, Ct);
+        Assert.Equal(700_000_000, await jackpots.ReadPoolAsync(2305, Ct));
+        object[] pops =
+        [
+            new { sessionId = 101, gate = "2", amount = 701_000_000, at = "27/12/2026 13:05:00", tableBet = (long?)null, winners = 20 },
+            new { sessionId = 50, gate = "9", amount = 5_000, at = (string?)null },
+            new { sessionId = 49, gate = "Tài", amount = 5_000, at = "x" },
+            new { sessionId = 48, gate = "1", amount = 0, at = "x" },
+            new { sessionId = 47, gate = "1", amount = (long?)null, at = "x" },
+        ];
+        page.Tiles = () => [Tile(1310, round: Round(101, 2, closesAt), results: [(101, "566"), (100, "456")], jackpot: Jackpot(50_000_000, pops), ofRounds: new() { [101] = new { amount = 50_000_000, popped = true, gate = (string?)null } })];
+        var listed = page.Tiles;
+
+        // First the result alone, as the monitor hears it: the round popped, how much and where is not told yet.
+        page.Tiles = () => [Tile(1310, round: Round(101, 2, closesAt), results: [(101, "566"), (100, "456")], jackpot: Jackpot(50_000_000), ofRounds: new() { [101] = new { amount = 50_000_000, popped = true, gate = (string?)null } })];
+        await client.ReadOnceAsync(Page, Ct);
+        Assert.Equal("101:-:-:-", await PopsAsync(db));
+        Assert.Empty(await jackpots.ReadPopsAsync(2305, 20, Ct));
+        page.Tiles = listed;
+        await client.ReadOnceAsync(Page, Ct);
+        await client.ReadOnceAsync(Page, Ct);
+        Assert.Equal("100 - - false,101 700000000 50000000 true", await db.ScalarAsync<string>(
+            """
+            SELECT string_agg(concat_ws(' ', session_id, coalesce(jackpot_amount::text, '-'), coalesce(jackpot_amount_at_result::text, '-'), is_jackpot::text), ',' ORDER BY session_id)
+              FROM game.live_round WHERE game_id = 2305 AND session_id >= 100
+            """));
+        Assert.Equal(50_000_000, await jackpots.ReadPoolAsync(2305, Ct));
+        Assert.Null(await jackpots.ReadPoolAsync(2306, Ct));
+        Assert.Equal("50:9:-:5000,101:2:2:701000000", await PopsAsync(db));
+
+        // One the rules know no gate for is no table's to show; the other comes with the source's own words.
+        var shown = Assert.Single(await jackpots.ReadPopsAsync(2305, 20, Ct));
+        Assert.Equal(new LiveSourcePop(2305, 101, 2, 2, 701_000_000, "27/12/2026 13:05:00", shown.RecordedAt), shown);
+
+        // Told again with another gate and amount: the first stands, the other is noted. The rounds go on.
+        page.Tiles = () => [Tile(1310, round: Round(102, 1, closesAt), results: [(101, "566")], jackpot: Jackpot(50_000_000, new object[] { new { sessionId = 101, gate = "1", amount = 5 } }))];
+        await client.ReadOnceAsync(Page, Ct);
+        await client.ReadOnceAsync(Page, Ct);
+        Assert.Equal("50:9:-:5000,101:2:2:701000000", await PopsAsync(db));
+        Assert.Equal("1 5", await db.ScalarAsync<string>("SELECT other_eid || ' ' || other_amount FROM game.live_source_pop WHERE session_id = 101"));
+        Assert.EndsWith("102:1:", await RowsAsync(db, 2305), StringComparison.Ordinal);
+
+        // Live Xóc Đĩa's result names the gate too; the amount comes with the list.
+        page.Tiles = () => [Tile(1311, results: [(7, "3")], jackpot: Jackpot(10_000_000), ofRounds: new() { [7] = new { amount = 10_000_000, popped = true, gate = "4" } })];
+        await client.ReadOnceAsync(Page, Ct);
+        Assert.Equal(new LiveSourcePop(2306, 7, 4, 4, null), (await jackpots.RecordAsync(new LiveSourcePop(2306, 7, null, null, null), Ct)).Stands with { RecordedAt = null });
+        Assert.Equal((880_000L, true), await FillAsync(880_000));
+        Assert.Equal((880_000L, false), await FillAsync(880_001));
+
+        // What a row says is written once, whoever writes.
+        foreach (var change in new[] { "amount = 1", "eid = 1, gate = 1", "told_at = NULL" })
+        {
+            await using var command = db.App.CreateCommand($"UPDATE game.live_source_pop SET {change} WHERE session_id = 101");
+            Assert.Equal("GAM02", (await Assert.ThrowsAsync<Npgsql.PostgresException>(() => command.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        async Task<(long?, bool)> FillAsync(long amount)
+        {
+            var (stands, written) = await jackpots.RecordAsync(new LiveSourcePop(2306, 7, 4, 4, amount), Ct);
+            return (stands.Amount, written);
+        }
+
+        static object Jackpot(object amount, object? pops = null, DateTimeOffset? at = null) =>
+            new { amount, at = (at ?? DateTimeOffset.UtcNow).ToString("o"), popsAt = (string?)null, pops };
+
+        static Task<string> PopsAsync(TestDatabase db) => db.ScalarAsync<string>(
+            "SELECT string_agg(concat_ws(':', session_id, coalesce(eid::text, '-'), coalesce(gate::text, '-'), coalesce(amount::text, '-')), ',' ORDER BY session_id) FROM game.live_source_pop WHERE game_id = 2305");
+    }
+
     private static Task<string> RowsAsync(TestDatabase db, int gameId) => db.ScalarAsync<string>(
         $"SELECT COALESCE(string_agg(session_id || ':' || phase || ':' || COALESCE(result_raw, ''), ',' ORDER BY session_id), '') FROM game.live_round WHERE game_id = {gameId}");
 
     private static LiveBoardClient Client(TestDatabase db, BoardPage page) => new(
-        page, new LiveRoundStore(db.App), new LiveRulesCatalog(),
+        page, new LiveRoundStore(db.App), new LiveSourceJackpotStore(db.App), new LiveRulesCatalog(),
         Options.Create(new LiveOptions { Board = new LiveBoardOptions { Url = "https://livestream.example" } }), TimeProvider.System, NullLogger<LiveBoardClient>.Instance);
 
-    // The names and forms of the live monitor's /api/live/state, read from the page on 2026-12-26.
-    private static object Tile(int gameId, bool alive = true, object? round = null, (long SessionId, string ResultRaw)[]? results = null) => new
+    // The names and forms of the live monitor's /api/live/state, read from the page on 2026-12-26; the jackpot's: its MonitorStore of 2026-12-27.
+    private static object Tile(
+        int gameId, bool alive = true, object? round = null, (long SessionId, string ResultRaw)[]? results = null, object? jackpot = null, Dictionary<long, object>? ofRounds = null) => new
     {
         gameId,
         name = "HIT",
@@ -132,7 +227,8 @@ public sealed class LiveBoardClientTests(PostgresFixture fixture)
         video = new { playerUrl = "/api/live/video/" + gameId, popup = true },
         round,
         lastResult = results is [var last, ..] ? new { sessionId = last.SessionId, resultRaw = last.ResultRaw, text = "x", at = "2026-12-18T20:15:56.7630350+00:00" } : null,
-        history = (results ?? []).Select(r => new { sessionId = r.SessionId, resultRaw = r.ResultRaw, text = "x" }).ToArray(),
+        history = (results ?? []).Select(r => new { sessionId = r.SessionId, resultRaw = r.ResultRaw, text = "x", jackpot = ofRounds?.GetValueOrDefault(r.SessionId) }).ToArray(),
+        jackpot,
     };
 
     private static object Round(long sessionId, int phase, DateTimeOffset? betCloseAt, long timeBet = 45_998) =>

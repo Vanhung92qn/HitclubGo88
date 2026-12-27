@@ -686,6 +686,37 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Every ask of the game still standing up to round <paramref name="roundId"/> cancelled for <paramref name="reason"/>, in the caller's
+    /// transaction: for a table whose jackpot rests (docs/THIET-KE-HU.md §13.10). The one of <paramref name="roundId"/> itself, or null.
+    /// </summary>
+    public static async Task<JackpotPop?> CancelAsksWithinAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long roundId, string reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        await using var command = new NpgsqlCommand(
+            $"""
+            UPDATE game.jackpot_pop AS p SET status = {(short)JackpotPopStatus.Cancelled}, decided_at = clock_timestamp(), reason = $3
+             WHERE p.game_id = $1 AND p.round_id <= $2 AND p.status = {(short)JackpotPopStatus.Asked}
+            RETURNING {PopColumns}
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(Text(reason));
+        JackpotPop? ofTheRound = null;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var pop = ReadPop(reader);
+            ofTheRound = pop.RoundId == roundId ? pop : ofTheRound;
+        }
+
+        return ofTheRound;
+    }
+
     private static async Task<JackpotPop> CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long popId, string reason, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
