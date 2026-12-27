@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Bật chia hũ HITCLUB ở Xóc Đĩa Live 2306; kỳ Lô Đề 302 đầu tiên (lead)
+
+- 🔴 **Chủ dự án cho bật 2306 ở hai cổng** (16:15). Lead chạy `UPDATE game.live_source_pay SET since = now() WHERE game_id = 2306 AND since = 'infinity'`, mỗi cổng đúng một dòng: Hitclub 16:16:14, Go88 16:16:16. Lần nổ nào của HITCLUB tới sau mốc
+  đó thì bàn ta chia. 2305 vẫn `infinity`: chưa đo được lần nổ thật nào, bật cũng phải có lời chủ. Tắt lại: đặt `since` về `'infinity'`.
+- Kết cục từng lần nổ đọc ở `game.live_source_pop_outcome`: `pop_id` là đã chia, `reason` là vì sao không (3 = không có người thật ở cửa nổ, bình thường; 4 = không biết khách ảo, và `pay_error` mà `paid_at` trống lâu, là phải xem).
+- Lần nổ thứ tư ghi được: ván 1037443, 16:11:08, cửa 5 (`eid` 1), 33.983.005. Trước mốc bật nên không chia.
+- **Kỳ Lô Đề 302 đầu tiên**: ba đài miền Nam khoá cược 16:00:00, tới 16:39:31 hai nguồn cùng có đủ bảng, quyết toán ngay trong giây đó ở cả hai cổng. So cả bảng 18 số của ba đài với trang Minh Ngọc: trùng từng số. Hai nguồn đăng đủ sau giờ quay khoảng
+  24 phút, nên vé miền Nam có kết quả khoảng 16:40 chứ không phải 16:15. Chưa có vé nào nên đường trả thưởng thật vẫn chưa chạy trên production.
+
 ## 2026-12-27 — Lượt deploy 26: phần chia hũ HITCLUB (chưa bật), slot Ăn Khế Trả Vàng (lead)
 
 - `15fa80a22`, Hitclub 16:05, Go88 16:08, game-probe PASS 57 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V813 (chia hũ của nguồn live), V1025 (Ăn Khế Trả Vàng 624, 20 quỹ, công tắc đóng).
