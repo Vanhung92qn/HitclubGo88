@@ -23,6 +23,14 @@ public enum PlayCommand : short
     /// nor charges the wallet.
     /// </summary>
     Respin = 5,
+
+    /// <summary>
+    /// <c>gg</c>: one round of a gamble on what the player's last session paid. Unlike every other command here it OPENS a
+    /// session — its own, of one step, finished the moment it is answered — so it is the second command a step may carry at
+    /// version 1. It charges the wallet the stake and may pay twice it; it never feeds a pool and never pops one
+    /// (docs/cong/go88/THIET-KE-SLOT-BI-MAT-CLEOPATRA.md §8, lead 2026-12-27).
+    /// </summary>
+    GambleSpin = 6,
 }
 
 /// <summary>An operator's order for a player's next paid spin of a version (docs/TINH-NANG-CHO-PHEP.md); the version reads its kind.</summary>

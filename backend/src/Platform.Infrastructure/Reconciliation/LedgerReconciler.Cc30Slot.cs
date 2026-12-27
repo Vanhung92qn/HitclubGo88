@@ -1,3 +1,4 @@
+using Games.Slots.Cc30;
 using Platform.Core.Ledger;
 
 namespace Platform.Infrastructure.Reconciliation;
@@ -133,6 +134,8 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
     // it held, the spin's share with it; a later step moves no other pool. Read on each pool's own entry of the step's transaction (its
     // balance before is balance_after less the amount): the sums of Cc30SlotStepSql hold however the shares are spread among the tiers,
     // this does not. A pool that popped holding exactly its seed has no entry: the pop then paid its seed and its share.
+    // 🔴 The share is the PAID SPIN's, not every version-1 step's: a gamble round (command 6) opens a session of its own at
+    // version 1 and feeds no pool at all (V1055, which holds it to contribution = 0), so it must expect no entry either.
     private static readonly string Cc30SlotPoolTierSql = $$"""
         SELECT t.session_id,
                format('cc30 slot session %s step %s: pool %s (tier %s, seed %s)%s %s, the step paying %s from its pool',
@@ -146,7 +149,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
           LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.Cc30SlotJackpot}} AND a.owner_id = p.id
           LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('cc30slot:%s:%s', t.session_id, t.version)
           LEFT JOIN ledger.entry AS e ON e.transaction_id = x.id AND e.account_id = a.id
-         CROSS JOIN LATERAL (SELECT CASE WHEN t.version = 1 THEN s.total_bet * p.contribution_bp / 10000 ELSE 0 END AS share,
+         CROSS JOIN LATERAL (SELECT CASE WHEN t.command = {{(short)PlayCommand.NormalSpin}} THEN s.total_bet * p.contribution_bp / 10000 ELSE 0 END AS share,
                                     t.jackpot_tier IS NOT DISTINCT FROM p.tier AS popped,
                                     e.balance_after - e.amount AS before) AS v
          WHERE (e.id IS NOT NULL AND NOT v.popped AND e.balance_after <> greatest(v.before, p.seed) + v.share)
