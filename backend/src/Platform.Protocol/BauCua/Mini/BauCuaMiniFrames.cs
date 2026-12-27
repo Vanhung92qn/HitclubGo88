@@ -96,6 +96,15 @@ public sealed record BauCuaMiniPlayerFrame(
 public static class BauCuaMiniFrames
 {
     /// <summary>
+    /// The round's number as the client reads it: <c>"#"</c> and the digits, never a bare number (SicboFrames.GameNumber,
+    /// XiDachAutoDrawTo21Frames.GameNumber). The client puts <c>gn</c> straight into <c>InfoMyResultMatch.matchId</c>
+    /// (BGL:21-24, its own default being "#1333" at IM:16) and the statistics popup then calls
+    /// <c>matchId.replace("#", "")</c> (SPC:107): a number there throws inside the reveal, so the clock never stops.
+    /// A bet echoes the value back (GS:819, GS:876), so <c>NamesTheRound</c> compares against this same text.
+    /// </summary>
+    public static string GameNumber(long gn) => "#" + gn.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// The chips, as <c>rob</c>: their values joined by "," (chipHolder5998 <c>setUp</c> splits on it and drops a value that is
     /// not above zero).
     /// </summary>
@@ -262,7 +271,7 @@ public static class BauCuaMiniFrames
             ["cs"] = frame.Phase,
             ["version"] = frame.Version,
             ["csi"] = frame.StateIndex,
-            ["gn"] = frame.Round,
+            ["gn"] = GameNumber(frame.Round),
             ["st"] = frame.StartsAt,
             ["nt"] = frame.EndsAt,
             ["svt"] = frame.ServerTime,
@@ -272,7 +281,7 @@ public static class BauCuaMiniFrames
             {
                 ["st"] = frame.StartsAt,
                 ["nt"] = frame.EndsAt,
-                ["gn"] = frame.Round,
+                ["gn"] = GameNumber(frame.Round),
             },
         };
 
@@ -339,7 +348,7 @@ public static class BauCuaMiniFrames
         {
             ["cs"] = frame.Phase,
             ["version"] = frame.Version,
-            ["gn"] = frame.Round,
+            ["gn"] = GameNumber(frame.Round),
         };
 
         foreach (var field in state)

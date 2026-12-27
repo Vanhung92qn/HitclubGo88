@@ -428,9 +428,13 @@ internal sealed partial class BauCuaMiniSession : ICc30Seat
             BauCuaMiniWire.ServiceId,
             version => BauCuaMiniFrames.Pushed(BauCuaMiniFrames.Player(frame(version))));
 
-    /// <summary>A bet names the round it is for: one for another round is refused, never placed (GS:810-822).</summary>
+    /// <summary>
+    /// A bet names the round it is for: one for another round is refused, never placed (GS:810-822). The client sends back the
+    /// very text the table frame gave it (<c>gn: this.tableState.gn</c>, GS:819 and GS:876), so the comparison is against
+    /// <see cref="BauCuaMiniFrames.GameNumber"/> — "#1333", not 1333.
+    /// </summary>
     private static bool NamesTheRound(JsonObject data, BauCuaRoundRecord round) =>
-        Cc30Session.Text(data, "gn") == round.Gn.ToString(CultureInfo.InvariantCulture);
+        Cc30Session.Text(data, "gn") == BauCuaMiniFrames.GameNumber(round.Gn);
 
     /// <summary><c>bettingDetails</c>: one to six cells, each named once, with what to ADD there (§3.2).</summary>
     private static bool TryReadStakes(JsonObject data, out IReadOnlyList<BetStake> stakes)

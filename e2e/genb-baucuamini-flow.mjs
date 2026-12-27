@@ -70,6 +70,9 @@ function query(statement) {
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
 const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
 // What the books hold of this player on one round of this game: its stake, what it was paid back, and the round's status.
+// The round's number as the client holds it is the frame's text, "#" and all (BGL:21-24): the books want the digits, taken the way
+// the client itself takes them (T360/StaticPopupController5998.js:107, Number(matchId.replace("#", ""))).
+const digitsOfGn = (gn) => Number(String(gn).replace('#', ''));
 const roundOf = (gn) => {
   const row = query(
     `SELECT r.status, coalesce(p.stake, 0), coalesce(p.returned, -1), r.die1, r.die2, r.die3, coalesce(r.jp_ticket, -1)
@@ -99,7 +102,7 @@ const books = () => {
 // at a time, taken by the next close.
 const setResult = (gate) => query(
   `INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, note)
-   VALUES (${GAME}, ${gate}, ${gate}, ${gate}, 'e2e-baucuamini', 'genb-baucuamini-flow') RETURNING id`);
+   VALUES (${GAME}, ${gate}, ${gate}, ${gate}, 'admin:e2e', 'genb-baucuamini-flow') RETURNING id`);
 const pendingResults = () => Number(query(`SELECT count(*) FROM game.baucua_result_override WHERE game_id = ${GAME} AND status = 1`));
 const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
 function worker(args) {
@@ -226,6 +229,13 @@ function installHelpers() {
         mine: typeof m.getTotalCoinBetted === 'function' ? m.getTotalCoinBetted() : null,
         chips: m.coinLayerController && m.coinLayerController.listCoin ? m.coinLayerController.listCoin.length : null,
         shown: this.seen(m.node),
+        // The reveal ran to its end: showNanResult sets this (T358/ResultLayerController5998.js:103-117), and it is reached from
+        // BauCuaMain5998.resetResult AFTER showResult - the call that throws when `gn` is a number, which also leaves the clock
+        // running (T357/BauCuaMain5998.js:355-375, T360/StaticPopupController5998.js:107).
+        revealed: m.resultLayerController ? Boolean(m.resultLayerController.isShowNanResult) : null,
+        // What the client wrote under the bowl: the very text the frame's `gn` carried (BGL:21-24; its own default is "#1333").
+        matchId: m.backGroundLayerController && m.backGroundLayerController.gameNumber
+          ? m.backGroundLayerController.gameNumber.getComponent(cc.Label).string : null,
       };
     },
     // One cell bet as the client bets it: the value waiting on the cell, then the confirm the touch would send
@@ -373,10 +383,15 @@ async function playRound(page, setGate, expectedMultiple, label) {
   const sent = await ev(page, ([i, a]) => window.__bcm.bet(i, a), [GOURD.index, STAKE]);
   const request = await until(() => cc30('out', BET_REQUEST, from)[0], 20_000);
   const mine = await until(async () => { const t = await table(page); return t && t.mine >= STAKE ? t : null; }, 20_000);
-  const inTheBooks = await until(() => (staked(round.gn) === STAKE ? true : null), 20_000);
-  const finished = await until(() => (roundOf(round.gn)?.status === 4 ? roundOf(round.gn) : null), 120_000, 500);
+  const gn = digitsOfGn(round.gn);
+  const inTheBooks = await until(() => (staked(gn) === STAKE ? true : null), 20_000);
+  const finished = await until(() => (roundOf(gn)?.status === 4 ? roundOf(gn) : null), 120_000, 500);
+  // The reveal of THIS round, watched on the client: `revealed` turns true only once showNanResult ran, so a frame the client
+  // threw on (a numeric `gn`) leaves it false and the clock running. The thrown errors are read with it, below.
+  const revealed = await until(async () => { const t = await table(page); return t?.revealed ? t : null; }, 30_000, 250);
   return {
-    label, inserted, gn: round.gn, sent, request: request?.data ?? null, mine: mine?.mine ?? null,
+    label, inserted, gn: round.gn, digits: gn, matchId: round.matchId, sent, request: request?.data ?? null,
+    mine: mine?.mine ?? null, revealed: Boolean(revealed), thrown: rec.thrown.length,
     inTheBooks: Boolean(inTheBooks), round: finished, ledgerBefore, ledgerAfter: gold(),
     due: STAKE * expectedMultiple,
   };
@@ -386,14 +401,15 @@ async function main() {
   const switched = worker(['game-switch', String(GAME), 'open', '--by', 'e2e-baucuamini', '--note', 'genb-baucuamini-flow']);
   rec.step('4012\'s switch opened on this run\'s database', switched.length > 0, { switched: switched.slice(0, 200) });
 
+  // The site's name is the portal's, the address the run's own edge: the browser is told to map one to the other, as every gen B flow
+  // does (e2e/genb-witcher-flow.mjs).
   const browser = await chromium.launch({
-    args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-certificate-errors'],
+    headless: env.E2E_HEADED !== '1',
+    executablePath: env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args: cfg.siteAddress.hostname === new URL(cfg.base).hostname ? [] : [`--host-resolver-rules=MAP ${new URL(cfg.base).hostname} ${cfg.siteAddress.hostname}`],
   });
   try {
-    const context = await browser.newContext({
-      ...devices['Galaxy S9+'], viewport: { width: 900, height: 420 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true,
-      baseURL: cfg.base,
-    });
+    const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
     const page = await context.newPage();
     rec.page = page;
     await attach(context, page);
@@ -429,6 +445,20 @@ async function main() {
     rec.step('every round the run played carries its lucky number (V910)',
       won.round?.ticket >= 0 && won.round?.ticket <= 999_999 && lost.round?.ticket >= 0 && lost.round?.ticket <= 999_999,
       { won: won.round?.ticket ?? null, lost: lost.round?.ticket ?? null });
+
+    // The reveal itself ran, and nothing threw while it did. The round's number goes on the wire as TEXT, "#" and all: the client
+    // puts `gn` straight into InfoMyResultMatch.matchId (T358/BackGroundLayerController5998.js:21-24) and the statistics popup
+    // calls matchId.replace("#", "") on it (T360/StaticPopupController5998.js:107), so a bare number throws inside showResult -
+    // and then stopClock, the next timer and showNanResult never run (T357/BauCuaMain5998.js:355-375). The run of 2026-12-27
+    // missed this because it stopped before the first reveal, on the set result the check constraint refused.
+    rec.step('the reveal of both rounds ran whole, nothing thrown, and the round\'s number reached the client as text',
+      won.revealed && lost.revealed && won.thrown === 0 && lost.thrown === 0
+      && /^#[0-9]+$/.test(String(won.gn)) && /^#[0-9]+$/.test(String(lost.gn))
+      && won.matchId === won.gn && lost.matchId === lost.gn,
+      {
+        revealed: { won: won.revealed, lost: lost.revealed }, thrown: rec.thrown.slice(0, 3),
+        gn: { won: won.gn, lost: lost.gn }, matchId: { won: won.matchId, lost: lost.matchId },
+      });
 
     // 5. Out of the mini game and back in: the table's snapshot carries the running round and the cells held in it.
     const betting = await until(async () => { const t = await table(page); return t?.phase === PHASE.betting ? t : null; }, 90_000);
