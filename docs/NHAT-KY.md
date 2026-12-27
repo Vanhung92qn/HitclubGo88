@@ -5,11 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
 
+- `789b338ee`, Hitclub 19:17, Go88 19:21, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container. 2407 và 624 vẫn đóng, chờ bài chơi thử đạt.
 - **Trang chỉnh cầu Sicbo phục vụ từng bản theo gid** (chat 37): Sicbo Dragon 2407 có trang riêng, dùng xúc xắc và chữ Tài/Xỉu của chính game đó. V1008 thay `game.sicbo_admin_period` bằng bản nhận `p_game_id`: hàm cũ ghi cứng 407 ở hai chỗ, thẻ thống kê
   theo khoảng ngày của bản nào cũng ra số của 407.
 - **2407 không có thưởng Thiềm Thừ**, nên cửa admin trả 400 cho lệnh mang thưởng và trang không vẽ khối chọn thưởng, bộ lọc "Có thưởng", chữ Thiềm Thừ. Trang đọc điều đó từ server (`hasBonus`), không ghi cứng gid. Luật chung cho các bản sau: lệnh mà client của
   bản đó không hiện được thì cửa từ chối, không lặng lẽ bỏ phần thừa.
 - **624 Ăn Khế Trả Vàng** (chat 40): khung vào lại mang `lastEvent` của bước mà phiên đang đứng (mở đồng, vòng miễn phí, hay vòng quay trả tiền). Cùng lỗi và cùng cách sửa với 625 ở lượt 29.
+- **Bài kiểm đỏ oan đã tìm ra gốc**: đồng hồ của container PostgreSQL trên máy dev trôi từ +0,8 s xuống −0,5 s so với giờ máy, mỗi nửa phút một chu kỳ. Bài đặt cược theo giờ máy ngay lúc mở cửa thì thỉnh thoảng tới sớm và bị từ chối. Các bài vòng ván giờ chờ
+  theo `clock_timestamp()` của database (`RoundDriverHarness.ReachedAsync`). Production không dính: ở đó mọi quyết định đã theo đồng hồ database.
 
 ## 2026-12-27 — Lượt 29: Bầu Cua Mini mở bát được, Sơn Tinh Thuỷ Tinh vào lại giữa phiên được (lead)
 
