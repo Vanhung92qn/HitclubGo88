@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Trang quản trị cho cả họ slot cc30, một dòng khai báo cho mỗi bản (chat 35, gói 2)
+
+- **Việc**: mục Slot của trang quản trị đã đọc họ cc30 từ V470 (`family: 'spin' | 'cc30'` chạy suốt `SlotOverview`,
+  `SlotLive`, `SlotHistory`, `SlotStats`, `SlotOps`), nhưng SPA **chưa gọi tuyến nào** của `AdminCc30SlotEndpoints`, và
+  `SLOT_GAMES` không có mục nào của họ ⇒ 620 bị rơi khỏi mọi trang gom theo khung, và không có trang riêng để đặt lệnh.
+- **Một thành phần vẽ mọi bản từ gid** (`Platform.Admin/web/src/Cc30SlotPage.tsx`): công tắc, quỹ, nhà cái giữ theo kỳ ngày
+  nghiệp vụ, phiên theo nguồn kết quả, đang chơi, lệnh cho lượt quay kế tiếp (đặt / huỷ / 30 lệnh gần nhất), phiên gần đây.
+  Bản mới vào mục **một mục trong `cc30Slots.ts`** (tên, RTP thiết kế, nghĩa từng lệnh) là có: trang riêng dưới Chỉnh cầu
+  (`gamePages.tsx` dựng mỗi gid một trang), hàng ở **Auto thua**, và tên + huy hiệu trên mọi trang mục Slot (`SlotParts.tsx`
+  nạp họ cc30 từ chính bảng ấy, khung `'cc30'`).
+- 🔴 **Auto thua không có ô chỉnh trên trang game** (chủ dự án chốt): trang chỉ hiện nó đang bao nhiêu và nói chỉnh ở đâu.
+  Hàng cc30 của `AutoLose.tsx` đọc `/api/admin/cc30-slots`, lọc theo `/api/admin/portal-games`, ghi bằng tuyến của họ (lever
+  riêng, `game.cc30_slot_lever`).
+- **`ICc30Slot.Orders`**: lệnh một bản nhận, đúng thứ tự trang hiện. `Cc30SlotAdmin` vốn đã từ chối lệnh không mức cược nào
+  nhận; giờ trang cũng không hiện được nó. `Cc30SlotOrdersTests` giữ `Orders` ⇔ `Fits` **hai chiều** (quét 32 kind × 5 tier):
+  lệnh hiện mà không áp được, và lệnh áp được mà trang bỏ sót, đều đỏ.
+- **V962** (EF `20261228162000_Cc30SlotLevers`): `game.admin_cc30_slot_levers(gids)` trả công tắc, auto thua, số lệnh đang chờ
+  và tổng quỹ của từng bản trong **một** lượt đọc. Vì sao cần: `backoffice_app` không được SELECT `game.game_switch` hay
+  `game.cc30_slot_lever` (V282 chỉ cấp EXECUTE bốn hàm), và `admin_cc30_slot_board` dựng cả bảng cho **một** game — quá nặng
+  để gọi mười ba lần chỉ để liệt kê. Hàm đọc, `STABLE`, `SECURITY DEFINER`, thuộc `admin_board_reader` như hàm bảng.
+- **Hướng dẫn `docs/cong/go88/THEM-SLOT-KTEK.md`**: mọi chỗ một bản mới phải chạm, theo thứ tự, kèm `file:dòng` — gồm hai điều
+  rút từ gói 1b (đọc `JP_NAMES` của lớp Jackpot riêng và khoá hũ của sảnh **trước** khi chốt số quỹ; bài golden phải so cả
+  `trialJpl`), và năm bẫy phép đo của e2e. Đề xuất dải V / mốc EF cho 16 chat còn lại: `KHAO-SAT-KTEK.md` §8.4 — **không chat
+  nào cần AK hay RK mới** (13 slot dùng AK 67 / RK 25 của họ; ba bảng ván của bốn game bàn đã có cột `game_id`, kỳ ký quỹ là
+  của họ) ⇒ RK 53-54 và AK 85-86 của phiếu 35 trả lại dải trống.
+- **Cạm bẫy**: `SlotParts.tsx` nạp `GAMES` của `MiniSlot.tsx` **lúc nạp module**, nên không trang nào mà `MiniSlot` nhập được
+  phép nhập `SlotParts` (vòng nhập ⇒ TDZ). Vì vậy bảng tên của họ cc30 nằm ở tệp dữ liệu riêng `cc30Slots.ts`, và trang mới
+  đăng ký ở `gamePages.tsx` chứ không nhúng vào `MiniSlot`.
+- **Kiểm**: `*Cc30SlotOrdersTests*` 3/3 (đột biến: bỏ một lệnh của The Witcher ⇒ 2 đỏ; khôi phục bằng ghi tệp mới rồi dựng
+  `--no-incremental` ⇒ xanh) · Identity `*Cc30SlotAdminTests*` 5/5 trên PostgreSQL thật · Admin `*AdminHostListing*` 2/2, hai
+  tệp `Listings/*.frozen.txt` **không đổi** (trang không thêm endpoint, không thêm service) · `npm run build` (tsc --noEmit)
+  sạch · `tools/doc_refs.py` OK.
+
 ## 2026-12-27 — The Witcher 620 có MỘT quỹ hũ, không phải năm: lượt chạy trình duyệt bắt được (chat 35, gói 1b)
 
 - **Hiện tượng**: lượt `witcher-flow` đầu tiên trên trình duyệt (Hitclub) qua hết mọi bước trừ một — nhãn hũ trong game đứng ở
