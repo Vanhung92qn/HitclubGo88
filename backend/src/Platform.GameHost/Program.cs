@@ -15,6 +15,7 @@ using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.Sicbo.Dragon;
+using Platform.GameHost.Games.Sicbo.Super;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.Slots;
@@ -54,6 +55,8 @@ IGameHostModule[] modules =
     new SicboModule(),
     // The generation-B clients' Sicbo Dragon (2407): on every host, its switch closed until the owner opens it.
     new SicboDragonModule(),
+    // …and their Sicbo Super (3407, ktek_rng_3932), the same way.
+    new SicboSuperModule(),
     new BaccaratModule(),
     // The generation-B clients' Baccarat Classic (2420): on a portal that serves it; its switch closed until the owner opens it.
     new BaccaratClassicModule(),

@@ -42,7 +42,7 @@ public sealed class WireDialectTests
         601, 602, 607, 608, 609, 610, 611, 612,
         620, 621, 623, 624, 625, 627, 628, 630, 631, 632,
         2100, 2303, 2407, 2415, 2420, 2422,
-        3012, 4012,
+        3012, 3407, 4012,
     ];
 
     /// <summary>The games only some portals serve, from the one table the game host composes them from and the admin pages them from (PortalGames).</summary>

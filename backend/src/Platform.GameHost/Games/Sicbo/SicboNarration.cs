@@ -36,6 +36,12 @@ internal sealed record SicboView(
     /// </summary>
     public IReadOnlyDictionary<long, long>? BonusWins { get; init; }
 
+    /// <summary>
+    /// The gates Tụ Phú Quý raised in this round, read once its result may be told (Sicbo Super only; empty for every
+    /// other version, which has no such draw). They ride the player frames, never the table's.
+    /// </summary>
+    public IReadOnlyList<RaisedGate> RichGates { get; init; } = [];
+
     public long StartsMilliseconds => Starts.ToUnixTimeMilliseconds();
 
     public long EndMilliseconds => End.ToUnixTimeMilliseconds();
