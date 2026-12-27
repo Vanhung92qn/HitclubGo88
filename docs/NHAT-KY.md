@@ -377,6 +377,33 @@ Mục mới nhất ở trên cùng.
   `Platform.GameHost.Tests`, `Platform.Ledger.Tests`, `Platform.Identity.Tests` đỏ ở **0 ms** kèm "Test Assembly Cleanup Failure" — trông
   như lỗi của mã mới. Chạy lại cùng lớp mà **thiếu** hai biến môi trường thì nó XANH (bài DB tự bỏ qua), đúng cái bẫy ở
   `00-CHUNG.md`. Sửa bằng `ALTER USER` trên container của làn rồi kiểm lại bằng một lần đăng nhập TCP thật.
+## 2026-12-28 — Sư Tử Hộ Vệ (634): dây, ô sảnh và lịch sử cược (chat 51, gói 2)
+
+- **Khung biến thể C** (`GuardianLionsFrames`), ô sảnh `kts_9775` đọc bốn quỹ đắt nhất, lịch sử cược mã vòng `SH`. Công tắc vẫn **ĐÓNG**.
+  Hợp đồng dây: [`docs/cong/go88/HOP-DONG-SU-TU-HO-VE.md`](cong/go88/HOP-DONG-SU-TU-HO-VE.md).
+- **Bản ghi 26 khung phát lại từng ô một** (`GuardianLionsFramesTests`): khung của ta phải có đúng tập khoá ấy, đúng giá trị ấy,
+  không thừa ô nào. Ba chỗ so lỏng: `gGbI` và `muliF` so theo **tập** (server cũ viết không theo thứ tự), `jp` so theo **số**
+  (`"5000050.0"` lối Java), `isT` là "T" vì bản ghi là phiên hướng dẫn.
+- 🔴 **Ba chỗ đọc lại client bắt được, không phải từ bản ghi**:
+  - **bàn không có nhóm GigaBlox nào làm client ném lỗi** ngay khi cuộn dừng — `SlotTableModule9775.ts:147-152` đọc
+    `playSession.reelGigaMap[cuộn]` không kiểm null, mà bản đồ ấy chỉ dựng khi khung có `rCgRl`. Luật đổi: **mỗi bàn luôn có đúng
+    một nhóm**, một bàn trong 26 có nhóm thứ hai (bản ghi: 25 bàn một nhóm, 1 bàn hai nhóm). Bảo đảm này một mình nó đưa tỉ lệ
+    trả từ 0,95 lên **2,25**, phải đặt lại cả bảng trọng số bề rộng;
+  - **bước miễn phí trong lịch sử phải luôn mang `tScC`, kể cả 0** — `MascotHistory9775.ts:78-85` gọi `t.toString()` không kiểm
+    null. Khung lúc chơi thì bỏ được (mọi chỗ đọc đều có mặc định), riêng chi tiết lịch sử thì không;
+  - **đơn vị huy hiệu của cuộn lẻ là MỘT Ô**, không phải trọn dải 3 ô: 45 trong 59 đơn vị của bản ghi là một ô lẻ, 14 là trọn
+    một khối GigaBlox — đúng tỉ lệ mà một lần bốc đều trong các khối cho. Sửa chỗ này hạ tỉ lệ trả **2,2 điểm**.
+- **Tỉ lệ góp hũ là 1 %, không phải 1,2 %** như gói 1 đoán: quỹ `9775_4_GRAND` của bản ghi đứng ở 5.000.050, hơn mầm đúng 50 xu sau
+  một lượt 5.000. Sửa cả `GuardianLionsGame.Pools` lẫn V1081.
+- **Đo lại sau ba sửa trên: 95,16 % kể cả hũ** (2.000.000 lượt, mức cược 4): nền 0,2787 · quay lại 0,3632 · miễn phí 0,2921 ·
+  hũ 0,0176. Một vòng miễn phí mỗi 31 chuỗi, 7,8 lượt một vòng; 0,79 lượt quay lại mỗi lượt; GRAND nổ ~1 lần mỗi 125.000 lượt.
+  Con số 94,84 % của gói 1 không còn đúng.
+- ⚠️ **Bề rộng nhóm trong bản ghi không phải tần suất thật**: đó là phiên hướng dẫn, bàn được chọn để khoe (14 bàn rộng 2,
+  9 bàn rộng 3, một bàn trả 25 triệu). Trả theo tần suất ấy thì tỉ lệ trả vượt 200 %. Hình dạng khối thì đọc được, tần suất
+  thì không — bài học chung cho mọi tệp `Tutorial*.json`.
+- 🔴 **`HistoryRounds.Cc30CodeOf` ném lỗi với game lạ**, nên mỗi bản mới của họ cc30 phải thêm mã hai chữ của mình cùng commit —
+  thiếu là hỏng cả trang lịch sử. 634 là `SH`.
+
 ## 2026-12-28 — Sư Tử Hộ Vệ (634): luật thuần + phép đo tỉ lệ trả (chat 51, gói 1)
 
 - **Game**: slot Ktek `ktek_slotv3_9775`, gid 634, biến thể dây C. Bàn trên dây luôn 6 cuộn × 8 hàng (48 ô, xếp **theo cột**),

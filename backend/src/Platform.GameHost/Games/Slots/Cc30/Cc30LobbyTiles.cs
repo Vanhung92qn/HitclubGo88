@@ -5,6 +5,7 @@ using Games.Slots.CungHyPhatTai;
 using Games.Slots.LinhChau;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
+using Games.Slots.GuardianLions;
 using Games.Slots.PitchRhythm;
 using Games.Slots.SacXuanChoTet;
 using Games.Slots.SonTinhThuyTinh;
@@ -17,6 +18,7 @@ using Platform.GameHost.Games.Slots.CungHyPhatTai;
 using Platform.GameHost.Games.Slots.LinhChau;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
+using Platform.GameHost.Games.Slots.GuardianLions;
 using Platform.GameHost.Games.Slots.PitchRhythm;
 using Platform.GameHost.Games.Slots.SacXuanChoTet;
 using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
@@ -101,6 +103,11 @@ internal static class Cc30LobbyTiles
         // the four bet tabs read 9906_1_GRAND, _2_, _3_ and _5_ (go88.capturedLobby.json :403, :664, :865 and hitclub.capturedLobby.json
         // :162, :399 — the tabs skip level 4), and the jackpot table reads the other three, _4_, _6_ and _7_ (jackpotConfig.json :63).
         new(SacXuanChoTetGame.Gid, "kts_9906", level => level is >= 1 and <= 7, level => Cc30SlotFrame.PoolKey(SacXuanChoTetFrames.Prefix, level, JackpotTier.Grand)),
+        // Sư Tử Hộ Vệ: its four bet tabs read the four DEAREST levels, 9775_a_GRAND, _b_, _c_ and _d_ (go88.capturedLobby.json :285,
+        // :517, :769, :961; hitclub.capturedLobby.json :291, :529, :787, :995). The client's own JackpotConfigManager names no key for
+        // kts_9775 at all, so jackpotConfig.json carries those same four and the tile's label shows the last, the dearest
+        // (LobbyViewController.ts:1170-1193 takes a[a.length - 1]). The nine cheaper levels keep pools the lobby never shows.
+        new(GuardianLionsGame.Gid, "kts_9775", level => level is >= 10 and <= 13, level => Cc30SlotFrame.PoolKey(GuardianLionsFrames.Prefix, level, JackpotTier.Grand)),
     ];
 
     /// <summary>

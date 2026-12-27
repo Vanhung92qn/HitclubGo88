@@ -77,6 +77,71 @@ public sealed class GuardianLionsRulesTests
     }
 
     /// <summary>
+    /// Every board merges at least once, and a second group is rare: a board of six lone reels throws inside the client, which
+    /// reads its map of merged reels unguarded on every reel that stops (T489/SlotTableModule9775.ts:147-152) and builds that map
+    /// only when the frame names them (GameDataStore9775v3.ts:39). The recorded session agrees: 25 boards of one group, one of two.
+    /// </summary>
+    [Fact]
+    public void Every_board_merges_at_least_one_group()
+    {
+        var random = new Xoshiro(775_001);
+        var two = 0;
+        for (var at = 0; at < 20_000; at++)
+        {
+            var groups = GuardianLionsReels.GroupsOf(GuardianLionsReels.DrawBlocks(random));
+            Assert.InRange(groups.Count, 1, 2);
+            two += groups.Count - 1;
+        }
+
+        // One board in GuardianLionsReels.SecondGroupIn draws a second, and the side it draws in must hold two reels, which all but
+        // the widest first groups leave: 20,000 boards give about 760 of them.
+        Assert.InRange(two, 500, 1_000);
+    }
+
+    /// <summary>
+    /// How the lion throws the panel's multiplier (TutorialData9775_VND.json, 25 free spins): two badged units, three one time in
+    /// three. A unit is a whole GigaBlox block — one symbol on the screen — or ONE cell of a lone reel's band, which the player
+    /// sees as its own symbols. Outside the free round no cell is badged at all.
+    /// </summary>
+    [Fact]
+    public void A_free_spin_badges_two_or_three_units_whole_blocks_and_lone_cells()
+    {
+        var random = new Xoshiro(775_002);
+        var third = 0;
+        for (var at = 0; at < 20_000; at++)
+        {
+            var spin = GuardianLionsSpin.DrawFree(random, collected: 0);
+            var badged = new HashSet<int>(spin.Badges);
+            Assert.Equal(spin.Badges.Count, badged.Count);
+
+            var units = 0;
+            var left = new HashSet<int>(badged);
+            foreach (var block in spin.Blocks)
+            {
+                var cells = block.CellsOf();
+                var on = cells.Count(left.Contains);
+                if (on == 0)
+                {
+                    continue;
+                }
+
+                // A GigaBlox block wears it whole; a lone reel's band wears it on one cell of itself.
+                Assert.Equal(block.IsGiga ? cells.Count : 1, on);
+                units++;
+                left.ExceptWith(cells);
+            }
+
+            Assert.Empty(left);
+            Assert.InRange(units, 2, 3);
+            third += units - 2;
+
+            Assert.Empty(GuardianLionsSpin.Draw(random, ShortBoard).Badges);
+        }
+
+        Assert.InRange(third, 20_000 / 4, 20_000 / 2);
+    }
+
+    /// <summary>
     /// 🔴 A Scatter of the paid game never lands where the player cannot see it. The client's own animation scans all 48 cells
     /// for Scatters (parseScatterList) while the win counts only the window, so a Scatter above the window would fly at the
     /// lion and collect nothing.

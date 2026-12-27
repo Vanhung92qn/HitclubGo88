@@ -8,6 +8,7 @@ namespace Games.Slots.GuardianLions;
 /// (Sprites/9775_Info_1.png … _Info_10.png of bundle ktek_slotv3_9775). Pure: these cells with these badges always read the same.
 /// </summary>
 /// <param name="Cells">The 48 cells, by reel, row 0 at the top: the client's <c>mx</c>. The wire always carries all eight rows; the player sees the bottom <paramref name="RowSize"/> of them.</param>
+/// <param name="Plain">The same 48 cells before the lion on the right threw its Wilds: the client's <c>mx0</c>, the board it shows the reels stopping on. Equal to <paramref name="Cells"/> where the lion threw nothing.</param>
 /// <param name="Blocks">How the reels were cut into blocks: the GigaBlox among them are the client's <c>rCgRl</c> and <c>gGbI</c>.</param>
 /// <param name="Badges">The cells wearing the panel's multiplier, ascending: the client's <c>muliF</c>. Empty outside the free round.</param>
 /// <param name="Wins">The lines that paid, in line order, each already multiplied: the client's <c>pl</c>.</param>
@@ -17,6 +18,7 @@ namespace Games.Slots.GuardianLions;
 /// <param name="Free">Whether this is a free spin.</param>
 public sealed record GuardianLionsSpin(
     IReadOnlyList<short> Cells,
+    IReadOnlyList<short> Plain,
     IReadOnlyList<GuardianLionsBlock> Blocks,
     IReadOnlyList<int> Badges,
     IReadOnlyList<PayLineWin> Wins,
@@ -74,6 +76,7 @@ public sealed record GuardianLionsSpin(
     /// the coin, <c>GuardianLionsRecordedTests</c>).
     /// </summary>
     /// <param name="cells">The 48 cells, by reel.</param>
+    /// <param name="plain">The same cells before the lion threw its Wilds; null where it threw none.</param>
     /// <param name="blocks">How the reels were cut; it must cover every cell exactly once.</param>
     /// <param name="badges">The cells wearing the multiplier; empty outside the free round.</param>
     /// <param name="rowSize">How many of the bottom rows the player sees.</param>
@@ -85,7 +88,8 @@ public sealed record GuardianLionsSpin(
         IReadOnlyList<int> badges,
         int rowSize,
         int multiplier,
-        bool free)
+        bool free,
+        IReadOnlyList<short>? plain = null)
     {
         ArgumentNullException.ThrowIfNull(cells);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -117,7 +121,8 @@ public sealed record GuardianLionsSpin(
             wins[at] = on ? win with { Coins = checked(win.Coins * multiplier) } : win;
         }
 
-        return new GuardianLionsSpin([.. cells], [.. blocks], [.. badges], wins, rowSize, SeenScatters(cells, rowSize), multiplier, free);
+        return new GuardianLionsSpin(
+            [.. cells], [.. plain ?? cells], [.. blocks], [.. badges], wins, rowSize, SeenScatters(cells, rowSize), multiplier, free);
     }
 
     /// <summary>A drawn spin of the paid chain: the board of <paramref name="rowSize"/> rows, no badges and no multiplier.</summary>
@@ -125,8 +130,8 @@ public sealed record GuardianLionsSpin(
     {
         ArgumentNullException.ThrowIfNull(random);
         var blocks = GuardianLionsReels.DrawBlocks(random);
-        var cells = GuardianLionsReels.Fill(blocks, rowSize, free: false, random, scatters, blank);
-        return Read(cells, blocks, [], rowSize, 1, free: false);
+        var (plain, cells) = GuardianLionsReels.Fill(blocks, rowSize, free: false, random, scatters, blank);
+        return Read(cells, blocks, [], rowSize, 1, free: false, plain);
     }
 
     /// <summary>
@@ -140,9 +145,9 @@ public sealed record GuardianLionsSpin(
         var blocks = GuardianLionsReels.DrawBlocks(random);
         var done = collected >= ScattersForJackpot;
         scatters &= !done;
-        var cells = GuardianLionsReels.Fill(blocks, TallBoard, free: true, random, scatters, noScatter: done);
+        var (plain, cells) = GuardianLionsReels.Fill(blocks, TallBoard, free: true, random, scatters, noScatter: done);
         var badges = GuardianLionsReels.DrawBadges(blocks, random);
-        return Read(cells, blocks, badges, TallBoard, MultiplierAt(checked(collected + SeenScatters(cells, TallBoard))), free: true);
+        return Read(cells, blocks, badges, TallBoard, MultiplierAt(checked(collected + SeenScatters(cells, TallBoard))), free: true, plain);
     }
 
     /// <summary>An operator's paid spin that opens the free round: Scatters wherever the draw allows them, until the window holds five.</summary>

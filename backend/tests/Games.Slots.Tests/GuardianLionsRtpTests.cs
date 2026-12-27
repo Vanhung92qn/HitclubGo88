@@ -27,18 +27,18 @@ public sealed class GuardianLionsRtpTests
         Assert.InRange(measured.Rtp, 0.94, 0.96);
 
         // What the return is made of, so a change that moves one part is seen for what it is, and not only in the sum. The
-        // measure is 0.3524 + 0.3561 + 0.2250 + 0.0149 on this seed; the ranges are what the shape is allowed to be.
-        Assert.InRange(measured.Base, 0.30, 0.40);     // the forty lines of the paid spins
-        Assert.InRange(measured.Respin, 0.30, 0.40);   // every respin of the growing board
-        Assert.InRange(measured.Free, 0.18, 0.28);     // every free spin, the panel's multiplier in it, without the jackpot
-        Assert.InRange(measured.Pool, 0.005, 0.030);   // the pools paid out: their share and their seeds
+        // measure is 0.2787 + 0.3632 + 0.2921 + 0.0176 on this seed; the ranges are what the shape is allowed to be.
+        Assert.InRange(measured.Base, 0.24, 0.32);     // the forty lines of the paid spins
+        Assert.InRange(measured.Respin, 0.32, 0.40);   // every respin of the growing board
+        Assert.InRange(measured.Free, 0.25, 0.34);     // every free spin, the panel's multiplier in it, without the jackpot
+        Assert.InRange(measured.Pool, 0.010, 0.028);   // the pools paid out: their share and their seeds
 
-        // A free round every 67 paid spins, of about eight spins; a respin on two spins in three; the GRAND about once in
-        // 200,000 paid spins, which a seed of a thousand bets needs if its share is to stay near one point.
-        Assert.InRange(measured.FreeRounds / (double)Spins, 0.008, 0.025);
-        Assert.InRange(measured.FreeSpins / (double)measured.FreeRounds, 5.0, 12.0);
-        Assert.InRange(measured.Respins / (double)Spins, 0.4, 0.9);
-        Assert.InRange(measured.Pops, 1, Spins / 50_000);
+        // A free round every 31 paid chains, of about eight spins; a respin on four spins in five; the GRAND about once in
+        // 125,000 paid spins, so a seed of a thousand bets adds about half a point to the pool's one.
+        Assert.InRange(measured.FreeRounds / (double)Spins, 0.025, 0.042);
+        Assert.InRange(measured.FreeSpins / (double)measured.FreeRounds, 6.0, 10.0);
+        Assert.InRange(measured.Respins / (double)Spins, 0.65, 0.95);
+        Assert.InRange(measured.Pops, 4, Spins / 50_000);
     }
 
     internal static CoinBet Bet() => GuardianLionsGame.Ladder.At(BetLevel, GuardianLionsGame.Ladder.FirstExtraKey)!.Value;

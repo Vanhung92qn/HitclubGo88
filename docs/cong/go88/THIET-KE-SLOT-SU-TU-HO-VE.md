@@ -75,10 +75,20 @@ kèm khẳng định dòng ngay sau dòng cuối **có** chạm cao hơn — nê
 
 - các cuộn được chia thành **nhóm** từ trái sang phải; nhóm rộng N ≥ 2 là một **GigaBlox**, khối của nó rộng N và
   **cao N**; cuộn lẻ (N = 1) có khối cao **3**;
+- 🔴 **mỗi bàn luôn có đúng một nhóm, và một bàn trong 26 có nhóm thứ hai** (bề rộng 2–6 theo trọng số, cuộn trái nhất
+  theo trọng số riêng). Bàn **không** có nhóm nào làm client **ném lỗi ngay khi cuộn dừng**:
+  `SlotTableModule9775.ts:147-152` `checkSoundReelStop` đọc `playSession.reelGigaMap[cuộn]` không kiểm null, mà bản đồ ấy
+  chỉ được dựng khi khung có `rCgRl` (`GameDataStore9775v3.ts:39`). Bản ghi cũng vậy: 25 bàn một nhóm, 1 bàn hai nhóm,
+  không bàn nào không có;
 - khối đầu bắt đầu ở một trong các mốc còn phủ hàng 0 (−(cao−1) … 0), nên khối trên cùng có thể bị cắt cụt — nhóm 5 cuộn
   chạy 3-5, nhóm 6 cuộn chạy 2-6, nhóm 2 cuộn chạy 1-2-2-2-1, đúng như bản ghi;
 - **một khối mang một ký hiệu**. Với nhóm N ≥ 2 client vẽ nó thành một hình lớn (`gGbI`); với cuộn lẻ người chơi thấy
   từng ô riêng, nên khối cao 3 của cuộn lẻ chỉ là cách rút ký hiệu, không lên dây.
+
+⚠️ **Bề rộng nhóm trong bản ghi KHÔNG phải tần suất thật.** Bản ghi là phiên **hướng dẫn** của nhà cung cấp — bàn được
+chọn để khoe game (26 bàn: rộng 2 có 14, rộng 3 có 9, rộng 4 có 2, rộng 5 và 6 mỗi thứ một; một bàn trả 25 triệu). Trả theo
+tần suất ấy thì tỉ lệ trả vượt 200 %. Vậy hình dạng khối đọc từ bản ghi, còn **trọng số bề rộng là chỗ tự chọn**, đặt theo
+phép đo 95 % (§5).
 
 **Scatter.** Một khối của **nhóm rộng đúng 2** có thể là Scatter (4 ô, hoặc 2 ô nếu bị cạnh cắt); một cuộn lẻ có thể
 mang **một** Scatter trên một ô. 🔴 Nhóm rộng hơn không bao giờ mang Scatter: cả bốn khối Scatter trong bản ghi đều của
@@ -123,10 +133,16 @@ Hệ số của một lượt đọc **sau khi** cộng Scatter của chính lư
 huy hiệu nằm **trên chuỗi đã trả**, huy hiệu ở xa hơn trên cùng đường đó không tính. Khung 7 của bản ghi trả 57 đường,
 trong đó có đường ×5 và có đường ×1 — nên "luôn nhân" hay "không bao giờ nhân" đều không qua được bài kiểm.
 
-**Số huy hiệu mỗi lượt: hai khối, một phần ba số lượt là ba khối** — mỗi khối mang huy hiệu **trọn khối**. Bản ghi: 25
-lượt miễn phí, lượt nào cũng là hai hoặc ba khối, không lượt nào một hay bốn (khung 15 đánh dấu cả 48 ô vì bàn hôm đó
-chỉ gồm hai khối 6×6 và 6×2). Đây là **chỗ tự chọn** — hình luật không nói số huy hiệu — nên nó được chọn cho tỉ lệ trả
-95 % (§5).
+**Số huy hiệu mỗi lượt: hai đơn vị, một phần ba số lượt là ba.** Một đơn vị rơi vào một khối của bàn, bốc đều trong tất
+cả các khối: khối của nhóm GigaBlox là **một biểu tượng trên màn hình** nên mang huy hiệu **trọn khối**, còn dải của cuộn
+lẻ được vẽ thành từng ô riêng nên chỉ **một ô** của nó mang. Bản ghi đọc được cả ba điều: 25 lượt miễn phí mang 59 đơn
+vị, 9 lượt có đơn vị thứ ba (36 %, đúng một phần ba); 14 đơn vị là trọn một khối GigaBlox và 45 là một ô lẻ — 14/59 đúng
+bằng phần mà một lần bốc đều trong các khối cho; hai đơn vị rơi cùng một cuộn lẻ là chuyện thường, và khung 6 có hai ô
+cùng **một dải** (cuộn 1, hàng 0 và hàng 2), nên không có luật nào cấm bốc trùng cuộn. Khung 15 đánh dấu cả 48 ô vì bàn
+hôm đó chỉ gồm hai khối 6×6 và 6×2.
+
+⚠️ **Một khung lệch**: khung 10 đánh dấu 12 trên 15 ô của khối. 24 khung còn lại đều trọn khối, nên ta theo số đông và
+ghi lại chỗ lệch ở đây. Số đơn vị là **chỗ tự chọn** — hình luật không nói — nên nó được chọn cho tỉ lệ trả 95 % (§5).
 
 **Hũ.** Scatter thứ **20** mà sư tử gom được trong vòng quay miễn phí thì **đổ GRAND** của mức cược ra. Sau đó không
 Scatter nào rơi nữa và vòng chơi nốt số lượt còn lại (`Info_6.png`; bản ghi: nổ ở khung 21, còn 4 lượt chơi tiếp).
@@ -140,41 +156,50 @@ Scatter nào rơi nữa và vòng chơi nốt số lượt còn lại (`Info_6.p
 **Mầm hũ = 1.000 lần tiền cược của chính mức đó** (40.000 xu). Đúng trong **cả hai** bản ghi: VND `bId` "40" mầm
 5.000.000 trên lượt 5.000; USD cùng mức mầm 2.000 trên lượt 2.00.
 
-**Tỉ lệ góp**: 120 phần vạn của mỗi lượt trả tiền (`GuardianLionsGame.Pools`), chốt sau khi đo.
+**Tỉ lệ góp: 100 phần vạn — 1 %** của mỗi lượt trả tiền (`GuardianLionsGame.Pools`), đọc thẳng từ bản ghi: quỹ
+`9775_4_GRAND` trong phiên đứng ở **5.000.050**, hơn mầm đúng **50** xu = 1 % của một lượt 5.000 mà phiên đã chơi.
 
-**Tỉ lệ trả: 94,84 %, tính cả hũ** — `GuardianLionsRtpTests`, 2.000.000 lượt trả tiền ở mức cược 4, hạt giống 97_75_634,
+**Tỉ lệ trả: 95,16 %, tính cả hũ** — `GuardianLionsRtpTests`, 2.000.000 lượt trả tiền ở mức cược 4, hạt giống 97_75_634,
 pool giữ đúng như kho giữ (mầm 40.000 xu, góp mỗi lượt, nổ thì trả trọn rồi gieo mầm lại).
 
 | Thành phần | Phần của tiền cược |
 |---|---:|
-| 40 đường của lượt trả tiền | 0,3524 |
-| mọi lượt quay lại | 0,3561 |
-| mọi lượt miễn phí (không kể hũ) | 0,2250 |
-| hũ đã trả (góp + mầm) | 0,0149 |
-| **tổng** | **0,9484** |
+| 40 đường của lượt trả tiền | 0,2787 |
+| mọi lượt quay lại | 0,3632 |
+| mọi lượt miễn phí (không kể hũ) | 0,2921 |
+| hũ đã trả (góp + mầm) | 0,0176 |
+| **tổng** | **0,9516** |
 
-Nhịp chơi đo được: một vòng quay miễn phí mỗi **67 lượt trả tiền** (29.838 vòng), mỗi vòng trung bình **8,2 lượt**;
-**0,63 lượt quay lại** trên mỗi lượt trả tiền; GRAND đổ ra **10 lần**, tức khoảng **một lần mỗi 200.000 lượt**.
+Nhịp chơi đo được: một vòng quay miễn phí mỗi **31 chuỗi trả tiền** (64.181 vòng), mỗi vòng trung bình **7,8 lượt**;
+**0,79 lượt quay lại** trên mỗi lượt trả tiền; GRAND đổ ra **16 lần**, tức khoảng **một lần mỗi 125.000 lượt** — mầm
+40.000 xu thêm khoảng nửa điểm vào phần hũ, bên cạnh một điểm của tiền góp.
+
+⚠️ **Nhiễu giữa các lượt đo**: đổi trọng số là đổi cả dòng ngẫu nhiên, nên hai lượt đo cạnh nhau lệch tới ±0,004 ở phần
+miễn phí và ±0,002 ở phần hũ (số lần nổ 8–18 trên 2 triệu lượt). Dải của bài đo đặt rộng theo đó, không ghim vào số đo.
 
 **Bộ số đã chọn** (`GuardianLionsReels`):
 
 | Số | Giá trị |
 |---|---|
-| Trọng số bề rộng nhóm (1…6) | `200, 29, 8, 2, 2, 2` |
+| Trọng số bề rộng nhóm (2…6) | `1.000, 142, 20, 5, 2` |
+| Trọng số cuộn trái nhất của nhóm (0…4) | `19, 30, 25, 20, 15` |
+| Nhóm thứ hai | 1 bàn trong 26 |
 | Trọng số ký hiệu `"2"`…`"9"` | `2, 4, 8, 18, 38, 38, 78, 78` |
 | Khối cao của cuộn lẻ | 3 |
 | Scatter: khối nhóm-2 / cuộn lẻ, lượt trả tiền | 8/200 · 14/200 |
-| Scatter: khối nhóm-2 / cuộn lẻ, lượt miễn phí | 1/150 · 1/25 |
+| Scatter: khối nhóm-2 / cuộn lẻ, lượt miễn phí | 1/200 · 1/33 |
 | Sư tử biến Wild: lượt trả tiền / lượt miễn phí | 4/1.000 · 22/1.000 |
-| Khối mang huy hiệu mỗi lượt miễn phí | 2, thêm khối thứ ba 1/3 số lượt |
+| Đơn vị mang huy hiệu mỗi lượt miễn phí | 2, thêm đơn vị thứ ba 1/3 số lượt |
 
 **Cách chọn.** Khách quan duy nhất là bảng trả, 100 đường và các nấc thanh (đều từ client / bản ghi). Những thứ còn lại
 là của máy chủ — client không giữ vòng quay nào — nên chúng được chọn theo thứ tự sau, mỗi bước đo lại:
 
 1. **Trọng số bề rộng nhóm.** Đây là cần gạt mạnh nhất: một nhóm GigaBlox rộng ≥ 3 bắt đầu từ cuộn 1 làm **mọi đường**
    khớp ba ô đầu, nên bàn trả gấp nhiều lần. Bản đầu (nhóm rộng thường xuyên) cho tỉ lệ trả **274 %**. Chốt lại ở
-   `[200, 29, 8, 2, 2, 2]` (bảng trên) — trung bình khoảng một nhóm mỗi bàn, đúng mật độ của bản ghi. Thang 200 chứ không
-   phải 100 chỉ để có nửa nấc ở bề rộng 2, nấc mà cả tỉ lệ trả lẫn mật độ nhóm nhạy nhất với nó.
+   `[1.000, 142, 20, 5, 2]` (bảng trên): gần 87 % số bàn là một nhóm rộng 2, 12 % rộng 3, còn lại hiếm. Bảo đảm mỗi bàn
+   một nhóm (§3) một mình nó đưa tỉ lệ trả lên **224 %** nếu giữ trọng số cũ, nên cả bảng được đặt lại. Thang 1.000 để
+   một nấc của bề rộng 3 chỉ đổi tỉ lệ trả khoảng 0,001 — đủ mịn, vì đây là nấc cả tỉ lệ trả lẫn mật độ nhóm nhạy nhất
+   với nó.
 2. **Trọng số ký hiệu**, lệch hẳn về hai chất rẻ, để kỳ vọng của chuỗi ba hạ xuống.
 3. **Scatter của lượt trả tiền**, chọn cho số vòng quay miễn phí.
 4. **Wild của vòng quay miễn phí**, chọn cho phần trả của vòng — cần gạt mạnh thứ hai (chỉ đổi riêng nó đã đưa phần miễn
@@ -183,11 +208,12 @@ là của máy chủ — client không giữ vòng quay nào — nên chúng đ�
    cộng một lượt, nên nếu trung bình mỗi lượt miễn phí có gần 0,5 Scatter thì vòng quay gần như không bao giờ tắt và
    16 % số vòng chạm 20 Scatter — đo ra hũ chiếm **73 %** tỉ lệ trả. Mầm 40.000 xu buộc hũ phải nổ thưa hơn **một lần
    mỗi khoảng 100.000 lượt** thì phần hũ mới nằm trong 1–2 %.
-6. **Số khối mang huy hiệu** (2 hoặc 3) giữ nguyên như bản ghi; nó không phải cần gạt để cân, mà là ràng buộc.
+6. **Số đơn vị mang huy hiệu** (2 hoặc 3) giữ nguyên như bản ghi; nó không phải cần gạt để cân, mà là ràng buộc. Sửa
+   đơn vị của cuộn lẻ từ trọn dải 3 ô xuống **một ô** — đúng bản ghi — hạ tỉ lệ trả **2,2 điểm**, bù lại ở bước 1.
 
-🔴 **Chưa ghi tên vào `Cc30Slots.All` ở gói này.** `Cc30LobbyTilesTests.Every_version_of_the_family_has_one_tile` đòi mỗi
-bản của họ có đúng một ô sảnh, mà ô sảnh cần `KeyOf` của khung — nên việc ghi tên đi cùng gói khung, không sớm hơn, để
-main không đỏ giữa chừng. Luật ở gói này đứng một mình được: bài kiểm dựng thẳng `GuardianLionsGame`.
+Đã ghi tên vào `Cc30Slots.All` ở gói khung (gói 2), không sớm hơn:
+`Cc30LobbyTilesTests.Every_version_of_the_family_has_one_tile` đòi mỗi bản của họ có đúng một ô sảnh, mà ô sảnh cần
+`KeyOf` của khung — ghi tên ở gói 1 thì main đỏ giữa chừng. Luật ở gói này đứng một mình được: bài kiểm dựng thẳng `GuardianLionsGame`.
 
 ## 6. Bảng DB
 

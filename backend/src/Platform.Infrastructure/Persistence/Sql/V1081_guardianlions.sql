@@ -20,14 +20,15 @@
 -- Live: rows of three reference tables, no lock a running session holds past its transaction.
 
 -- ---------------------------------------------------------------------------------------------------
--- Its jackpots: GRAND (tier 4) of each of the thirteen bet levels, seeded 40,000 coins of the level, fed 120 parts of ten
--- thousand. The coins are Games.Slots.GuardianLions.GuardianLionsGame.Ladder: 25, 50, 75, 125, 250, 500, 750, 1,250, 2,500,
+-- Its jackpots: GRAND (tier 4) of each of the thirteen bet levels, seeded 40,000 coins of the level, fed 100 parts of ten
+-- thousand - one per cent, which the recorded trial pool of bId "40" shows: 5,000,050, fifty over its seed, after the one spin
+-- of 5,000 the session had played. The coins are Games.Slots.GuardianLions.GuardianLionsGame.Ladder: 25, 50, 75, 125, 250, 500, 750, 1,250, 2,500,
 -- 5,000, 7,500, 12,500, 25,000. The pool a session plays for is its own bet level (ICc30Slot.PoolBet;
 -- cc30_slot_session.pool_level, V961).
 -- ---------------------------------------------------------------------------------------------------
 
 INSERT INTO game.cc30_slot_pool (game_id, bet_level, tier, seed, contribution_bp)
-SELECT 634, level.key, 4::smallint, 40000::bigint * level.coin, 120
+SELECT 634, level.key, 4::smallint, 40000::bigint * level.coin, 100
   FROM (VALUES (1::smallint, 25::bigint), (2::smallint, 50::bigint), (3::smallint, 75::bigint),
                (4::smallint, 125::bigint), (5::smallint, 250::bigint), (6::smallint, 500::bigint),
                (7::smallint, 750::bigint), (8::smallint, 1250::bigint), (9::smallint, 2500::bigint),

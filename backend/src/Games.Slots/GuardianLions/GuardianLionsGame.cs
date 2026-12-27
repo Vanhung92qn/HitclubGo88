@@ -83,11 +83,12 @@ public sealed class GuardianLionsGame : ICc30Slot
         [25, 50, 75, 125, 250, 500, 750, 1_250, 2_500, 5_000, 7_500, 12_500, 25_000], [CoinsASpin], firstExtraKey: 0);
 
     /// <summary>
-    /// One GRAND a bet level, each seeded at a thousand spins of its own level and fed a share of what is staked at it. The
-    /// recordings prove the seed in both currencies: <c>bId</c> "40" seeds 5,000,000 against a spin of 5,000 VND, and the same
-    /// level seeds 2,000 against a spin of 2.00 USD.
+    /// One GRAND a bet level, each seeded at a thousand spins of its own level and fed one per cent of what is staked at it.
+    /// The recordings prove both numbers: <c>bId</c> "40" seeds 5,000,000 against a spin of 5,000 VND and 2,000 against the same
+    /// level's 2.00 USD — 40,000 coins either way — and the recorded trial pool of that one level stands at 5,000,050, fifty over
+    /// its seed, because the session's own spin of 5,000 has fed it (TutorialData9775_VND.json, <c>tJ</c>).
     /// </summary>
-    public static readonly JackpotLadder Pools = new([(JackpotTier.Grand, 1_000 * CoinsASpin, 120)]);
+    public static readonly JackpotLadder Pools = new([(JackpotTier.Grand, 1_000 * CoinsASpin, 100)]);
 
     // Internal storage, not the wire: the version's own JSON, which only this class reads back.
     private static readonly JsonSerializerOptions Json = new() { IgnoreReadOnlyProperties = true };
