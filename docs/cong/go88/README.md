@@ -51,6 +51,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng hai ô mỗi ván, RTP 97 % | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | The Witcher (`kts_9985`, mã chuẩn 620) trên cửa cc30 — slot Ktek đầu tiên của dòng, biến thể A (tên ô dài, thân lồng); 243 cách thắng, 8 vòng miễn phí, một hũ nổ bằng 5 song kiếm (đã dựng 27/12, công tắc còn đóng) | [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md) · [`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md) |
 | Sicbo Dragon (`ktek_rng_3998`, mã chuẩn 2407) trên cửa cc30 — **game bàn đông người đầu tiên** của nhóm Ktek, khoá dài (`state-updated` lồng, ba khung kia phẳng); sảnh nhiều bàn, 52 cửa của họ `Games.Sicbo`, MD5 ràng buộc, bảng trả do server đẩy (đang dựng, phiếu 37; công tắc đóng) | [`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) |
+| Ngũ Long — "5 Dragon" (`kts_9987`, mã chuẩn 627) trên cửa cc30 — slot Ktek thứ hai của dòng, biến thể A; 243 cách thắng, wild mang chín bội số trên cuộn 2–4, vòng miễn phí `[3,4,4,4,3]` chọn một trong bảy con rồng, hai hũ KIM TÀI và NGÂN LỘC với **mười quỹ khoá theo bậc cược thêm** (đang dựng, công tắc đóng) | [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -129,7 +130,7 @@ Cột **Vào được**:
 | 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | như #27 |
 | 30 | Biệt Đội Mỹ Nữ | — · kts_9996 (:149) | không có | Không | — |
 | 31 | Tứ Linh | — · kts_9991 (:156) | ktek_slot_9991 (GBC:138) · g9991 | Có (CL:4) | như #27 |
-| 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | như #27 |
+| 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | NguLong `Cc30` (627) trên cửa cc30: [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |
 | 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |
