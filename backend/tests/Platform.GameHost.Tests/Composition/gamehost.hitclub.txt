@@ -180,12 +180,13 @@ Platform.GameHost.Games.Cc30.ICc30Game #6: Singleton factory Platform.GameHost.G
 Platform.GameHost.Games.Cc30.ICc30Game #7: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
 Platform.GameHost.Games.Cc30.ICc30Game #8: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
 Platform.GameHost.Games.Cc30.ICc30Game #9: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
-Platform.GameHost.Games.Cc30.ICc30Game #10: Singleton type Platform.GameHost.Games.Sicbo.Dragon.SicboDragonGame
-Platform.GameHost.Games.Cc30.ICc30Game #11: Singleton type Platform.GameHost.Games.Baccarat.Classic.BaccaratClassicGame
-Platform.GameHost.Games.Cc30.ICc30Game #12: Singleton type Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Game
-Platform.GameHost.Games.Cc30.ICc30Game #13: Singleton type Platform.GameHost.Games.BauCua.Mini.BauCuaMiniCc30Game
-Platform.GameHost.Games.Cc30.ICc30Game #14: Singleton type Platform.GameHost.Games.Sicbo.SicboGame
-Platform.GameHost.Games.Cc30.ICc30Game #15: Singleton type Platform.GameHost.Games.Baccarat.BaccaratGame
+Platform.GameHost.Games.Cc30.ICc30Game #10: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Cc30.ICc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #11: Singleton type Platform.GameHost.Games.Sicbo.Dragon.SicboDragonGame
+Platform.GameHost.Games.Cc30.ICc30Game #12: Singleton type Platform.GameHost.Games.Baccarat.Classic.BaccaratClassicGame
+Platform.GameHost.Games.Cc30.ICc30Game #13: Singleton type Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Game
+Platform.GameHost.Games.Cc30.ICc30Game #14: Singleton type Platform.GameHost.Games.BauCua.Mini.BauCuaMiniCc30Game
+Platform.GameHost.Games.Cc30.ICc30Game #15: Singleton type Platform.GameHost.Games.Sicbo.SicboGame
+Platform.GameHost.Games.Cc30.ICc30Game #16: Singleton type Platform.GameHost.Games.Baccarat.BaccaratGame
 Platform.GameHost.Games.Cc30.ICc30History #0: Singleton factory Platform.GameHost.Games.Sicbo.Dragon.SicboDragonRest -> Platform.GameHost.Games.Cc30.ICc30History
 Platform.GameHost.Games.Cc30.ICc30History #1: Singleton factory Platform.GameHost.Games.Baccarat.Classic.BaccaratClassicRest -> Platform.GameHost.Games.Cc30.ICc30History
 Platform.GameHost.Games.Cc30.ICc30History #2: Singleton factory Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Hosting -> Platform.GameHost.Games.Cc30.ICc30History
@@ -962,20 +963,21 @@ zone MiniGame/lobbyPlugin/10002 queue Ordered budget taixiu unsubscriptions:3/00
 ## registries: what the host resolves, in order
 ICc30Game #0: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 620 service 9985
 ICc30Game #1: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 621 service 9831
-ICc30Game #2: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 623 service 9848
-ICc30Game #3: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 624 service 9998
-ICc30Game #4: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 625 service 9999
-ICc30Game #5: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 627 service 9987
-ICc30Game #6: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 628 service 9991
-ICc30Game #7: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 630 service 9988
-ICc30Game #8: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 631 service 9710
-ICc30Game #9: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 632 service 9697
-ICc30Game #10: Platform.GameHost.Games.Sicbo.Dragon.SicboDragonGame game 2407 service 3998
-ICc30Game #11: Platform.GameHost.Games.Baccarat.Classic.BaccaratClassicGame game 2420 service 3997
-ICc30Game #12: Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Game game 2422 service 7994
-ICc30Game #13: Platform.GameHost.Games.BauCua.Mini.BauCuaMiniCc30Game game 4012 service 5998
-ICc30Game #14: Platform.GameHost.Games.Sicbo.SicboGame game 407 service 3979
-ICc30Game #15: Platform.GameHost.Games.Baccarat.BaccaratGame game 420 service 3971
+ICc30Game #2: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 622 service 9906
+ICc30Game #3: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 623 service 9848
+ICc30Game #4: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 624 service 9998
+ICc30Game #5: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 625 service 9999
+ICc30Game #6: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 627 service 9987
+ICc30Game #7: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 628 service 9991
+ICc30Game #8: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 630 service 9988
+ICc30Game #9: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 631 service 9710
+ICc30Game #10: Platform.GameHost.Games.Slots.Cc30.Cc30SlotGame game 632 service 9697
+ICc30Game #11: Platform.GameHost.Games.Sicbo.Dragon.SicboDragonGame game 2407 service 3998
+ICc30Game #12: Platform.GameHost.Games.Baccarat.Classic.BaccaratClassicGame game 2420 service 3997
+ICc30Game #13: Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Game game 2422 service 7994
+ICc30Game #14: Platform.GameHost.Games.BauCua.Mini.BauCuaMiniCc30Game game 4012 service 5998
+ICc30Game #15: Platform.GameHost.Games.Sicbo.SicboGame game 407 service 3979
+ICc30Game #16: Platform.GameHost.Games.Baccarat.BaccaratGame game 420 service 3971
 IHouseRoomGame #0: Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsGame game 2012
 IHouseRoomGame #1: Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesGame game 2009
 ILiveRoutes #0: Platform.GameHost.Games.NumberGame.NumberGameRoutes
