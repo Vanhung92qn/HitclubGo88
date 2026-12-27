@@ -147,6 +147,10 @@ public sealed class PitchRhythmFramesTests
 
         Assert.Equal(Recorded[1]["mx"]!.ToJsonString(), resumed["mx"]!.ToJsonString());
         Assert.Equal(Recorded[1]["mx0"]!.ToJsonString(), resumed["mx0"]!.ToJsonString());
+        // The paid board the round opened on and the free board played last: the normal mode reads nMx unguarded as it hands the
+        // round over, and the free mode prefers fMx (C/T494/NormalGameDirectorModule9710.js:254, FreeGameDirectorModule9710.ts:144).
+        Assert.Equal(Recorded[0]["mx"]!.ToJsonString(), resumed["nMx"]!.ToJsonString());
+        Assert.Equal(Recorded[1]["mx"]!.ToJsonString(), resumed["fMx"]!.ToJsonString());
         Assert.Equal(Recorded[1]["wFi"]!.GetValue<string>(), resumed["wFi"]!.GetValue<string>());
         Assert.Equal((7, 6), (resumed["fta"]!.GetValue<int>(), resumed["fRe"]!.GetValue<int>()));
         Assert.Equal(Recorded[1]["fa"]!.GetValue<long>(), resumed["fa"]!.GetValue<long>());
@@ -156,6 +160,34 @@ public sealed class PitchRhythmFramesTests
         Assert.Equal("F", resumed["isF"]!.GetValue<string>());
         Assert.Null(resumed["cId"]);
         Assert.Equal(session.Bar, resumed["pCL"]!.GetValue<int>());
+    }
+
+    /// <summary>
+    /// A round left before any free spin: the board shown is the paid one, which <c>nMx</c> names again, and there is no free board
+    /// yet — the free mode falls back to <c>nMx</c> for the Mascots standing (C/T494/FreeGameDirectorModule9710.ts:157-169).
+    /// </summary>
+    [Fact]
+    public void A_round_resumed_before_its_first_free_spin_names_the_paid_board_alone()
+    {
+        var paid = Recorded[0];
+        var bet = PitchRhythmGame.Ladder.Of(paid["bId"]!.GetValue<string>())!.Value;
+        var publicId = Guid.Parse(paid["id"]!.GetValue<string>());
+        var opened = PitchRhythmGame.Opened(
+            bet,
+            PitchRhythmSpin.Read(Expanded(paid), SubWilds(paid), MascotLevels.Start, free: false),
+            bar: 0,
+            forced: false,
+            OutcomeSource.Drawn,
+            new CryptoRandomSource());
+
+        var resumed = Frames.Resume(
+            new Cc30OpenSession(1, publicId, bet.BetLevel, bet.ExtraLevel, 1, PlayCommand.NormalSpin, opened.State, opened.Won),
+            UserId);
+
+        Assert.Equal(paid["mx"]!.ToJsonString(), resumed["nMx"]!.ToJsonString());
+        Assert.Equal(paid["mx"]!.ToJsonString(), resumed["mx"]!.ToJsonString());
+        Assert.Null(resumed["fMx"]);
+        Assert.Equal((7, 7), (resumed["fta"]!.GetValue<int>(), resumed["fRe"]!.GetValue<int>()));
     }
 
     /// <summary>

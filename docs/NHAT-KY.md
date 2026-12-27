@@ -13,6 +13,45 @@ Mục mới nhất ở trên cùng.
   bảng đã lưu, từng số một.
 - **Cạm bẫy**: `psql.exe` trên Windows đọc tham số theo bảng mã của máy, nên câu hỏi mang chữ có dấu (`'Miền Bắc'`) ra 0 dòng mà không báo lỗi. Hỏi theo mã số, hoặc đưa câu lệnh qua stdin.
 
+## 2026-12-27 — Nhịp Điệu Sân Cỏ 9710 (631): bản slot v3 đầu của dòng, và ô `nMx` của khung vào lại (chat 47)
+
+- **Việc**: dựng trọn game 631 (gói client `ktek_slotv3_9710`, cảnh `g9710-VI`, ô sảnh `kts_9710`) trên họ cc30 có sẵn — luật
+  thuần + RTP, dây **biến thể C**, miếng di trú, trang quản trị, e2e. Biến thể C là slot v3: khoá ngắn như biến thể B nhưng
+  **bước đi PHẲNG** (không lồng dưới `[sId].data`) và sự kiện hũ tên `jud`. Không thêm AK/RK: vẫn AK 67 / RK 25 của họ.
+- **Tệp chính**: `Games.Slots/Cc30/Lines.cs` (lớp đường cố định dùng chung, gói A), `Games.Slots/PitchRhythm/**` (luật thuần),
+  `Platform.GameHost/Games/Slots/PitchRhythm/PitchRhythmFrames.cs` (dây), `Platform.Migrator` V1060 + mốc EF `20261229070000`,
+  `Cc30LobbyTiles.cs`, `HistoryRounds.cs`, `SimmsJsonRest.AllGamesHistory.cs`, `Cc30SlotHosting.cs`, `WireDialect.cs`,
+  `Platform.Admin/web/src/cc30Slots.ts` + `web/public/cc30/631/`, `e2e/genb-pitchrhythm-flow.mjs`, `e2e/cc30slot-admin.mjs`.
+  Hợp đồng: `docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md`; thiết kế: `docs/cong/go88/THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md`.
+- **Nghiệp vụ**: 5 cuộn × 4 hàng, **20 đường cố định**, 20 xu một lượt, **10 mức cược** (1.000 … 1.000.000 xu). Ba **Linh Vật**
+  phủ kín cuộn của mình: Maple (cuộn 1) nhân thắng đường ×2 ×3 ×5 ×7, Zayu (cuộn 3) thưởng nóng 1 3 5 7 lần tổng cược, Clutch
+  (cuộn 5) rải 1 2 3 5 Wild phụ. Cấp lên bằng **số Scatter của chính lượt đó**, và chỉ tích trong vòng miễn phí. Thanh 5 điểm
+  là **của người chơi theo từng mức cược**, đọc/ghi cùng giao dịch với lượt quay (`Cc30SlotCarries`). Hai Scatter ⇒ 7 lượt miễn
+  phí, hai Scatter trong vòng ⇒ +2. **Hũ GRAND nổ khi cả ba Linh Vật cùng rơi lúc cả ba ở cấp 3** — cấp 3 chỉ tới được trong
+  vòng miễn phí, nên hũ không bao giờ nổ ở vòng tính tiền. **Mười quỹ**, một cho mỗi mức cược (`9710_<mức>_GRAND`), mầm 10.000
+  xu của chính mức, nuôi 1 % mỗi lượt trả tiền. RTP đo 2.000.000 lượt, hai hạt giống: **0,9513 và 0,9471**, kể cả hũ.
+- **Cạm bẫy**:
+  - 🔴 **Khung vào lại phải có `nMx`.** `nMx` là lưới của vòng tính tiền đã mở vòng miễn phí. Lúc chế độ thường bàn giao vòng
+    cho chế độ miễn phí, `C/T494/NormalGameDirectorModule9710.js:254-256` đọc `normalGameMatrix.indexOf("K1")` **không kiểm
+    null**; thiếu ô đó thì `TypeError` **rơi vào catch của chính người chỉ huy** (`slotlib.js:4947-4951` bắt rồi chỉ ghi log)
+    ⇒ vòng miễn phí không bao giờ chạy lại: người chơi vào lại giữa vòng chỉ thấy bàn đứng im, **không toast, không lỗi trang,
+    không khung lỗi, không dòng đỏ nào**. Bản ghi của nhà cung cấp là một phiên chơi liền mạch nên không có khung vào lại nào
+    để chép — chỉ e2e đi ra sảnh giữa vòng rồi vào lại qua ô sảnh mới bắt được. `fMx` (lưới vòng miễn phí cuối, chỉ gửi khi đã
+    quay ít nhất một vòng) thì cả hai chỗ đọc đều có kiểm null.
+  - **Nhật ký của chính client là thứ duy nhất kể được chuyện đó**, và bản build tắt nó hai lớp: `eno.logger` chỉ in tag nào
+    có trong bộ lọc (game chỉ thêm `[GameLibError]`), và mọi cấp còn hỏi `isDebug` (`sharelib.js:2224`, `:2248`). e2e bật lại
+    cả hai (`canPrintLog` → true, `isDebug` → true) và chép console vào hiện vật.
+  - **`TrialModePrefab` luôn `active`** và rỗng trong cảnh: lấy nó làm dấu "đang chơi thử" thì nút quay không bao giờ bấm
+    được. Chơi thử đọc ở `GameDataStore.isTrialMode`; nút quay đọc `SpinButtonNormal.state`, NORMAL (0) và HOVER (1) đều bấm
+    được (`C/T298/SlotButtonNormal.ts:107`).
+  - **Cảnh vẽ nút trước khi xin vào bàn** (nút quay đứng ở DISABLE): e2e phải chờ `client-join-game-result` trên dây rồi mới
+    đọc màn hình, chờ nút thì đọc sớm.
+  - **`WALLET_TYPE.NORMAL` là 1**, không phải 0 (`slotlib.js:307`): ví người chơi là `WalletData.wallets['1']`.
+  - **Trang quản trị đọc lưới trước khi ảnh kịp tải**: bước lưới của `cc30slot-admin` gọi cả 20 ảnh là hỏng ở lần đọc đầu
+    (bắt gặp ở Go88, 27/12; ảnh chụp một giây sau thì đủ). Nay chờ ảnh tải xong mới đọc; ảnh không bao giờ tải vẫn làm bước đỏ.
+- **Kiểm**: `*Cc30LineTableTests*`, `*PitchRhythmRulesTests*`, `*PitchRhythmRtpTests*`, `*PitchRhythmFramesTests*` (9 bài, ghim
+  theo bản ghi của nhà cung cấp, có cả hai trường hợp `nMx`/`fMx`), `*PitchRhythmSchemaTests*` (PG thật) đều xanh.
+
 ## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
 
 - `789b338ee`, Hitclub 19:17, Go88 19:21, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container. 2407 và 624 vẫn đóng, chờ bài chơi thử đạt.
@@ -668,6 +707,7 @@ Mục mới nhất ở trên cùng.
   15/15, `LiveMigrationTests` 16/16. **Đột biến**: bỏ khối `IF EXISTS (… unnest(OLD.opened) …)` trong V882 ⇒ bài trigger **ĐỎ**
   (`Assert.Throws: No exception was thrown`); khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi build `--no-incremental`
   ⇒ xanh lại.
+
 ## 2026-12-27 — Lượt deploy 18: mở Cò Quay Nga, khách ảo Đào Vàng, bản sửa đăng nhập OTP, lệnh nổ hũ Plinko (lead)
 
 - `958939197`, Hitclub 09:02, Go88 09:05, game-probe PASS 56 game ở cả hai cổng. Migration: V881 (cài đặt khách ảo của 607), V891 (lệnh nổ hũ và quyền đọc của trang admin 608).
@@ -865,6 +905,7 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
   lần đầu phải hỏi.
 - `e2e/genb-local.mjs` **không build**: nó chạy DLL Debug có sẵn. Đổi `PlinkoAdmin` mà quên `dotnet build src/Platform.Admin`
   ⇒ JSON thiếu trường mới ⇒ trang trắng (`board.bars[…]` của bản cũ). Lần này mất ba lượt chạy mới nhìn ra.
+
 ## 2026-12-27 — Lượt deploy 17: khách ảo Hắc Hồng, ô thưởng 3012 trên trang chỉnh cầu, Nuôi số 302, đăng nhập hỏi OTP; mở Long Tu (lead)
 
 - `2821b73a9`, Hitclub 08:20, Go88 08:23, game-probe PASS 56 game ở cả hai cổng. Migration: V921 (cài đặt khách ảo của 610), V956 (ô thưởng trong lệnh đặt kết quả của 3012).
@@ -1231,6 +1272,7 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
   `PostgresFixture` gọi `Assert.Skip` và lượt chạy vẫn in **"Passed!"**. Lần đầu `MigrationStreamTests` ra `total: 8, succeeded: 1,
   skipped: 7` mà exit 0. Chạy test có DB phải đặt **cả** `ConnectionStrings__PlatformTest` **và** `PLATFORM_REQUIRE_DATABASE=1` (biến thứ hai
   biến "bỏ qua" thành lỗi), rồi đọc dòng `skipped:`.
+
 ## 2026-12-27 — Number Game 609: trang chỉnh cầu của admin (chat 21 đợt 4, gói 4)
 
 - **Việc**: "Chỉnh cầu → Number Game 609" trong trang quản trị. Một bàn mỗi lần: ván đang chạy với ba cửa sổ và quả banh của từng cửa
@@ -1534,6 +1576,7 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
   "lịch sử có vé". Nhãn thật: `TableCellLSCLode.ts:9-28`, `LSCAllItem.ts:30-45`. Bài học: bước nào đọc giao diện cũng phải **khẳng định nội dung** (ngày, đài, kiểu, số, tiền, trạng thái), không
   chỉ "có dòng". Cùng loại: popup xác nhận đọc trước `showCallback` thì trả về giá trị mẫu của prefab (31-05-2020, 999-999-…, 5,000,000) — đọc khi `layout.node.active` mới đúng.
 - **Cạm bẫy 4**: nút tab kết quả (`onClickKetQuaTab`) chỉ bật tab; chữ "Hiện chưa có kết quả!" đến từ việc chọn đài TRONG tab, và chỉ hiện khi tab đang bật (`LodeController.ts:971-975`).
+
 ## 2026-12-27 — Đăng nhập hỏi mã Authenticator: mã 271 (chat 03, gói 1b-2)
 
 - **Việc**: ba nút radio của tab bảo mật đã lưu được từ gói 1b-1 nhưng đăng nhập chưa đọc tới. Nay tài khoản bật "hỏi lúc đăng nhập"
@@ -1921,6 +1964,7 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
 - **Kiểm**: test socket đầu–cuối mới (`SocketGatewayTests.GenerationBBauCuaBonus.Virtual.cs`) soi đúng số tiền `wm` của khách theo ô ván đó; **đột biến** đổi `shown.Paid(round,
   drawn)` thành `shown.Paid(round, [])` ⇒ đỏ (mong 200.000, nhận 40.000), khôi phục ⇒ xanh. Thêm `BauCuaBonusBotSettingsMigrationTests` (chạy trên PostgreSQL thật) và trọn bộ
   `Platform.Architecture.Tests`.
+
 ## 2026-12-27 — Number Game 609 chạy thật trên client hai cổng; hai lỗi client mới (chat 21 đợt 4, gói 2)
 
 - **Việc**: pha e2e `numbergame-flow` (`e2e/genb-numbergame-flow.mjs`, đăng ký ở `e2e/genb-local.mjs`) đi trọn một lượt chơi trên **client
@@ -2084,6 +2128,7 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
 - **Cạm bẫy**: chưa bật banner nào thì sảnh dùng 4 banner mặc định nhúng trong server; không seed chúng vào DB vì ảnh nằm ở `Platform.Api` và có bản riêng theo
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
+
 ## 2026-12-27 — Hắc Hồng 610 lên dây: ván, tiền, hũ và dòng hũ của ô sảnh (chat 23, gói 1)
 
 - **Việc**: game mới, họ mới (`Games.HacHong`). Ba lá chia ra, chín cửa ăn theo bảng in trên bàn: đỏ / đen 2,00 · sảnh 28 · đôi 5,5 ·

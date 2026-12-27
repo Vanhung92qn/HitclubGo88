@@ -71,6 +71,16 @@ const VERSIONS = {
     // V1030: one GRAND at every bet level - its key names the level's coin (STTT_JACKPOT_<coin>), so the six bets never share one.
     poolsSay: 'six, the GRAND of each of six bet levels',
   },
+  631: {
+    name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)',
+      'Vòng quay miễn phí (7 lượt)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)' },
+    // V1060: one tier, the GRAND, but a pool of its own at every one of the ten bet levels - the key names the level (9710_7_GRAND).
+    poolsSay: 'ten, the GRAND of each of the ten bet levels',
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);
@@ -319,8 +329,11 @@ async function run(page, dir) {
   step('the dial is this admin\'s in the books', psql(`SELECT changed_by FROM game.cc30_slot_lever WHERE game_id = ${GAME}`) === `admin:${process.env.E2E_ADMIN_USER}`, null);
 
   // 8. The grids of the last sessions: what the page draws against what the server sent.
-  // The grids come on a read of their own, after the board that named the sessions: wait for them before reading the rows.
-  const played = (await until(() => pageState(page).then((st) => (st.sessions.length > 0 && st.sessions.every((row) => row.codes.length > 0) ? st : null)), STEP_MS, 500))
+  // The grids come on a read of their own, after the board that named the sessions: wait for them before reading the rows. The cells
+  // are drawn before their pictures have loaded, so the loading is waited for too - otherwise the first read that sees the cells
+  // calls every picture broken (it did, 631 on Go88 2026-12-27). A picture that never loads still fails the step below.
+  const played = (await until(() => pageState(page).then((st) => (st.sessions.length > 0
+    && st.sessions.every((row) => row.codes.length > 0 && row.broken.length === 0) ? st : null)), STEP_MS, 500))
     ?? await pageState(page);
   if (played.sessions.length === 0) {
     step(`nobody has played ${GAME} in the span, so no grid is drawn (run the version's own flow in the same stack to see them)`, true, null);
