@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 14, 15, 16: bảy game mới lên production, máy dò sau deploy báo oan hai lần (lead)
+
+- **Lượt 14** (`fab58fa55`, Hitclub 06:46): Number Game 609 (V900), Cò Quay Nga 611 (V930), hũ của Tam Hoa, Hắc Hồng, Cò Quay Nga bật, mã xác thực OTP của người chơi (V821). **Lượt 15** (`fcb7cd163`,
+  Hitclub 07:16): Long Tu 612 (V940), Plinko 608 (V890), Mèo Tài Lộc 605 (V860, V861), Đào Vàng 607 (V880), trang admin và nổ hũ ảo của Tây Du Ký 606 (V871), tự xoá lịch sử cược (V843).
+  **Lượt 16** (`db9bdc600`, Hitclub 07:42, Go88 07:46): The Witcher 620, slot Ktek đầu tiên (V960), tin tức của sảnh trong hộp thư và popup sự kiện (V833, V834). Go88 nhảy thẳng từ lượt 13 sang 16. game-probe PASS 56 game ở cả hai cổng.
+- **Mở công tắc**: 605 Mèo Tài Lộc, 607 Đào Vàng, 608 Plinko ở hai cổng (Hitclub 07:43, Go88 07:47) sau khi chơi đạt bằng client thật trên màn hình ở cả hai; 609 Number Game chỉ mở ở Go88 (07:47): client Hitclub có lỗi N11 làm 4/6 bàn đứng im, mở khi gói client Z phát hành. 611, 612 chờ lượt chơi trên màn hình thật; 620 giữ đóng: nhãn hũ đứng ở 0 vì game chỉ có một quỹ dùng chung (khoá trần `TWITCHER_JP_GRAND`), sửa bằng V961.
+- 🔴 **Hai lượt đỏ ở bước cuối mà game vẫn chạy đúng**: máy dò hỏi `game-status` từng game, và câu đó (`GameSwitchStore.StatusSql`) liệt kê từng bảng ván. Hắc Hồng mở ở lượt 13, ván ra đều, nhưng
+  `game.hachong_round` chưa có trong câu ⇒ "no round", lượt 14 đỏ. Sửa: thêm 610, 611, 612; ván Cò Quay Nga chỉ có `ends_at` lúc đóng nên lấy `coalesce(ends_at, settles_at)`. Lượt 15 đỏ vì Plinko
+  không có dòng `game.session_game` ("nobody drives it", đòi cả khi game đóng) ⇒ V846.
+- **Vì sao lọt**: `GameStatusCoverageTests` có sẵn và đỏ đúng chỗ, nhưng không chat nào chạy và lượt kiểm của lead cũng không. Nay lượt kiểm của lead luôn chạy bốn lớp đếm (`GameStatusCoverage`,
+  `LobbyGameNames`, `CardTableSchema`, lời nhắc game đóng), `00-CHUNG.md` ghi bốn chỗ phải khai khi thêm bảng ván, và bài mới `Every_game_of_the_switch_has_a_lease_or_is_one_the_probe_is_told_needs_none`
+  bắt trường hợp của Plinko trước khi deploy.
+- **Hũ 602 và 610 quên bật**: hai hợp đồng ghi "lead bật cùng lúc mở game", game đã mở mà hũ còn tắt nên quỹ đứng yên và admin không có gì để nổ. Bật cùng 611 ở `&portal-env` của
+  `deploy/compose.portal.yml`. Hũ chỉ nổ khi admin bấm. `jackpot-pop` của worker cũng thiếu người hỏi của 610 (trả "không có hũ"), đã thêm.
+- **Ô sảnh của Tam Hoa có số hũ**: dòng `10000` của gid 89 và nhãn trong `jackpotConfig` (bảng mặc định của hai client không có 89); trước đây ô giữ số in sẵn, bốn dòng bảng hũ trống.
+- **Hũ bật mà quên giấu ở danh sách công khai** là lỗi dễ lặp: quỹ về mầm lúc đóng ván, trước khung kết quả, nên danh sách công khai lộ kết quả sớm. Bài mới trong `DeployConsistencyTests` đòi mọi hũ
+  bật ở compose, trừ 100 của Tài Xỉu, phải nằm trong `PublicJackpots.ToldAtTheTableAlone`.
+- **Mã xác thực OTP, nửa đầu** (chat 03): tab Bảo mật vẽ mã QR, kích hoạt, huỷ và lưu thiết lập; đăng nhập chưa hỏi mã (gói sau). Khoá `IDENTITY_TOTP_KEY` chưa có trong `.env` của hai cổng (chờ chủ
+  duyệt) nên tab báo "chưa được mở", mọi thứ khác như cũ; thêm khoá rồi tạo lại container api là chạy. `compose.yml` đưa khoá cho riêng api, có bài kiểm.
+- **Cạm bẫy của rebase**: hai game cùng thêm một khối cuối danh sách, dòng cuối giống nhau (`break;`, `.Select(...)`) thì git giữ một dòng cho cả hai và khối trước mất dòng cuối. Làn rebase xong phải
+  build cả `Platform.slnx` trước khi báo HEAD.
+- **Một lượt chạy client trên cụm PostgreSQL của lead** (55433) đổi mật khẩu vai trò `platform_app` toàn cụm ⇒ 15 bài đang chạy đỏ `28P01`. Mỗi làn trỏ `E2E_ADMIN_PG` vào cụm của mình.
+
 ## 2026-12-27 — Bầu Cua Bonus 3012: trang luật cho nút "?" (chat 28, gói 3)
 
 - **Việc**: nút FAQ của 3012 trước mở ra "Không thể kết nối đến máy chủ" vì profile không có khoá `bauCuaBonus`. Nay profile gửi một trang ngang 1200×520 vẽ sẵn:
