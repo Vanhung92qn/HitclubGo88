@@ -43,14 +43,17 @@ internal sealed class Cc30SlotGame(ICc30Slot slot, ICc30SlotFrames frames, Cc30S
             slot.ServiceId);
 
     /// <summary>
-    /// The paid spin, and a trial session's first spin: refused to a person banned from the game (part B2, Q5), as a closed game's (0029).
+    /// The paid spin, a gamble round — a session of its own, staked out of the wallet (<see cref="Cc30SlotSessionStore.GambleAsync"/>) —
+    /// and a trial session's first spin: refused to a person banned from the game (part B2, Q5), as a closed game's (0029).
     /// Every other request goes on — the session's later steps (fo, fg, mg, rg) and its glt.
     /// </summary>
     public static readonly FrozenSet<string> StakeRequests = new[]
     {
         Cc30SlotWire.NormalSpin,
+        Cc30SlotWire.GambleSpin,
         Cc30SlotWire.TrialSpin,
         Cc30SlotWire.NormalSpinLong,
+        Cc30SlotWire.GambleSpinLong,
         Cc30SlotWire.TrialSpinLong,
     }.ToFrozenSet(StringComparer.Ordinal);
 
