@@ -243,10 +243,17 @@ function installHelpers() {
           const sym = node.getComponent('SlotSymbol9998b') || node.getComponent('SlotSymbol');
           const face = sym && sym.staticSymbol ? sym.staticSymbol : null;
           const sprite = face ? face.getComponent(cc.Sprite) : null;
+          const asked = sym ? sym.symbolName ?? null : null;
           return {
-            where: `${t.isFreeMode ? 'free' : 'main'} ${col},${row}`, asked: sym ? sym.symbolName ?? null : null,
-            symbol: node.symbol ?? null, opacity: face ? face.opacity : null,
+            where: `${t.isFreeMode ? 'free' : 'main'} ${col},${row}`, asked, symbol: node.symbol ?? null,
+            opacity: face ? face.opacity : null,
             frame: sprite && sprite.spriteFrame ? sprite.spriteFrame.name || '<unnamed>' : null,
+            // The one reading that holds at any moment of a spin. symbolName is always the argument of the last changeToSymbol
+            // call — changeToBlurSymbol never sets it — so assets[symbolName] missing means exactly that that call drew nothing
+            // and dropped the opacity instead. The frame says nothing (the old one stays), and neither does asked against got
+            // (changeToBlurSymbol moves node.symbol on its own while the reels turn). Not blurAssets: changeToSymbol never
+            // looks there, so a name the blur dictionary happens to carry is still a cell with no picture.
+            missing: Boolean(sym && asked && !(sym.assets || {})[asked]),
           };
         })));
     },
@@ -354,6 +361,7 @@ function installHelpers() {
       const spinButton = spin && spin.getComponent(cc.Button);
       const last = session.lastEvent || {};
       return {
+        board: (() => { const all = this.cells(); return { seen: all.length, wrong: all.filter((c) => c.missing) }; })(),
         trialMode: Boolean(d.trialMode), mode: store.currentGameMode || null,
         wallet: this.labelAt(AT.wallet), win: this.labelAt(AT.win), betLabel: this.labelAt(AT.bet),
         jackpotLabels: {
@@ -529,7 +537,7 @@ function installHelpers() {
 class StepFailed extends Error {}
 const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [], console: [],
-  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [],
+  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], blankCells: [],
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -611,7 +619,15 @@ async function attach(context, page) {
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
-const slot = (page) => ev(page, () => window.__slot.ankhe());
+const slot = async (page) => {
+  const screen = await ev(page, () => window.__slot.ankhe());
+  // 🔴 Every screen read sweeps the board: when the bundle's dictionary has no picture under the name a cell was asked to
+  // show, the cell is drawn at opacity 0 and keeps its old symbol (patch AK1). One such cell at ANY moment of the run is a
+  // defect, whether or not a step happened to be looking at it. Opacity on its own proves nothing — a win animation hides the
+  // static sprite on purpose — so the sweep asks the dictionary, not the pixel.
+  for (const cell of screen?.board?.wrong ?? []) rec.blankCells.push({ atMs: rec.now(), ...cell });
+  return screen;
+};
 // A step of this version always rides under the service and a data (Cc30SlotDialect.Long).
 const stepOf = (told) => (told ? (told.data?.[SERVICE]?.data ?? told.data) : null);
 // The resume a join carries, under the player's own id: the one key that is not the dialect's.
@@ -727,11 +743,11 @@ async function spinThrough(page, label, watchReels = true) {
     return main && JSON.stringify(main.shown) === JSON.stringify(want) ? main : null;
   }, 25_000, 200) : null;
   const cells = want ? await ev(page, () => window.__slot.cells()).catch(() => null) : null;
-  const blankCells = (cells ?? []).filter((c) => !c.frame || !c.opacity);
+  const blankCells = (cells ?? []).filter((c) => c.missing);
   if (want && (!landed || blankCells.length)) {
     const seen = await ev(page, () => window.__slot.grids()).catch(() => null);
     console.log(`NOTE the main reels ${landed ? 'landed on' : 'NEVER landed on'} the grid the server sent for ${label}: sent ${JSON.stringify(want)}, shown ${JSON.stringify(seen?.find((g) => !g.free)?.shown ?? null)}`);
-    for (const cell of blankCells) console.log(`  a cell with no picture: ${JSON.stringify(cell)}`);
+    for (const cell of blankCells) console.log(`  a cell the bundle has no picture for: ${JSON.stringify(cell)}`);
   }
   return { label, ready: Boolean(ready), pressed, from, before, sent: sent?.data ?? null, step, session, want, landed: Boolean(landed), cells, blankCells };
 }
@@ -834,7 +850,7 @@ async function main() {
       { sent: blank.sent, step: blank.step ? { id: blank.step.id, version: blank.step.version, betDenom: blank.step.betDenom, isFinished: blank.step.isFinished, winAmount: blank.step.winAmount ?? null } : null,
         books: blank.session, ledger: gold(), wallet: (blankWallet ?? await slot(page)).wallet });
 
-    rec.step('that spin on the board: the reels land on the grid the frame carries, and every cell of the open table has a picture',
+    rec.step('that spin on the board: the reels land on the grid the frame carries, and the bundle has a picture for every symbol on the table',
       blank.landed && Array.isArray(blank.cells) && blank.cells.length >= 15 && blank.blankCells.length === 0,
       { sent: blank.want, cells: blank.cells?.length ?? null, withoutAPicture: blank.blankCells });
 
@@ -1123,6 +1139,7 @@ const checks = [
   ['the client\'s state machine never panicked, never died and never called a frame a mismatch',
     rec.console.every((m) => !DEAD.test(m.text)), rec.console.filter((m) => DEAD.test(m.text)).slice(0, 5)],
   ['every state-updated bumped its play session\'s version by exactly one', versionLadder().length === 0, versionLadder().slice(0, 5)],
+  ['the bundle had a picture for every symbol the board asked for, every time the screen was read', rec.blankCells.length === 0, rec.blankCells.slice(0, 8)],
 ];
 if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
 if (lobbySeen.lobbyJackpotTable) checks.push(['the build of the JP1 excuse serves the table reviewed', lobbySeen.lobbyJackpotTable.same, lobbySeen.lobbyJackpotTable]);
