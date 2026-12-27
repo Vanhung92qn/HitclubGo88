@@ -43,6 +43,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [2009] = LedgerReferenceKind.XocDiaRound,
         [2012] = LedgerReferenceKind.BauCuaRound,
         [3012] = LedgerReferenceKind.BauCuaRound,
+        [4012] = LedgerReferenceKind.BauCuaRound,
         [2422] = LedgerReferenceKind.XiDachRound,
         [2400] = LedgerReferenceKind.BanCaSession,
         [2001] = LedgerReferenceKind.TableRound,

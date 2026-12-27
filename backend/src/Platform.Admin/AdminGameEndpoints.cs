@@ -4,6 +4,7 @@ using Games.Aviator;
 using Games.BatMon;
 using Games.BauCua;
 using Games.BauCua.Bonus;
+using Games.BauCua.Mini;
 using Games.TaiXiu.Classic;
 using Games.TaiXiu.Md5;
 using Games.TamHoa;
@@ -741,7 +742,8 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        // Tài Xỉu pops on a side, 1 Tài or 2 Xỉu; Aviator, every version, on gate 0 alone: every bet of the round; Bát Môn on its eight
+        // Tài Xỉu pops on a side, 1 Tài or 2 Xỉu; Aviator, every version, and Bầu Cua Mini 4012, on gate 0 alone: every bet of the
+        // round — Mini's shares go by a player's TOTAL stake, not by an animal (the lead, 2026-12-27); Bát Môn on its eight
         // gates, 0..7 (the client's eid less 100); Tam Hoa on its three, 1..3 (the client's eid); Xóc Đĩa 2009 in its Phoenix room 9 alone,
         // on gate 7, "the bowl's gate" — the close pops it on the gate of the bowl as it ends (V803) —; Live Tài Xỉu 2305 on a side, 1..2, and
         // Live Xóc Đĩa 2306 on a gate, 1..7 (V811); the others on eid 0..5, Xóc Đĩa per room.
@@ -750,6 +752,8 @@ public static class AdminGameEndpoints
             ? request?.Gate is 1 or 2 && request.Room is null
             : AviatorVersions.Find(id) is not null
             ? request?.Gate == 0 && request.Room is null
+            : id == BauCuaMiniGame.GameId
+            ? request?.Gate == BauCuaMiniGame.JackpotGate && request.Room is null
             : id == BatMonGame.GameId
             ? request?.Gate is >= 0 and <= 7 && request.Room is null
             : id == TamHoaGame.GameId

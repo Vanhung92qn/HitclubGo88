@@ -56,6 +56,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Sicbo Dragon (`ktek_rng_3998`, mã chuẩn 2407) trên cửa cc30 — **game bàn đông người đầu tiên** của nhóm Ktek, khoá dài (`state-updated` lồng, ba khung kia phẳng); sảnh nhiều bàn, 52 cửa của họ `Games.Sicbo`, MD5 ràng buộc, bảng trả do server đẩy (đang dựng, phiếu 37; công tắc đóng) | [`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) |
 | Sơn Tinh Thuỷ Tinh (`kts_9999`, mã chuẩn 625) trên cửa cc30 — slot Ktek thứ hai, biến thể A; bản đầu của họ trả theo 20 dòng cố định, Wild lớn ở guồng 2 và 4, mini pick 15 rương, một quỹ hũ mỗi mức cược (gói 1 xong 27/12, công tắc vào đóng) | [`HOP-DONG-SON-TINH-THUY-TINH.md`](HOP-DONG-SON-TINH-THUY-TINH.md) · [`THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](THIET-KE-SLOT-SON-TINH-THUY-TINH.md) |
 | Ngũ Long — "5 Dragon" (`kts_9987`, mã chuẩn 627) trên cửa cc30 — slot Ktek thứ hai của dòng, biến thể A; 243 cách thắng, wild mang chín bội số trên cuộn 2–4, vòng miễn phí `[3,4,4,4,3]` chọn một trong bảy con rồng, hai hũ KIM TÀI và NGÂN LỘC với **mười quỹ khoá theo bậc cược thêm** (đang dựng, công tắc đóng) | [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
+| Bầu Cua Mini (`ktmn_5998`, mã chuẩn 4012) trên cửa cc30 — bàn game Ktek không bàn không ghế, một ván chung; sáu cửa `cellId` 1..6, bảng trả cổ điển 2×/3×/4× (RTP 199/216), hũ Đại Lộc một quỹ chỉ admin nổ, số may mắn sáu chữ số bốc mỗi ván (bản đầu 27/12, công tắc còn đóng) | [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -119,7 +120,7 @@ Cột **Vào được**:
 | 19 | Tài Xỉu | TAIXIU=100 (:100) · vgmn_100 (:146) | prefab `MiniG/TxGame2` (`scripts/T095/TXMinigameNode.ts:87`) | Có (CL:313) | TaiXiu — hợp đồng: [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | 20 | Tài Xỉu MD5 | TAIXIU_MD5=101 (:101) · vgmn_101 (:147) | prefab `MiniG/TaiXiuMD5` (`scripts/T103/TXMd5MinigameNode.ts:78`) | Có (CL:344); gid thay được qua `gameReplaceConfig.taiXiuMd5` (`scripts/T607/GameReplaceVariant.ts:8,62`) | TaiXiu, bản `Md5` (mã chuẩn 2100) — hợp đồng: [`HOP-DONG-TAI-XIU-MD5.md`](HOP-DONG-TAI-XIU-MD5.md) |
 | 21 | Trên Dưới | UP_DOWN=206 (:102) · vgmn_206 (:154) | prefab `MiniG/CaoThapGame` (`scripts/T088/CaoThapMinigameNode.ts:42`) | Có (CL:103) | TrenDuoi (206) — hợp đồng: [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
-| 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua, bản mini — Mới |
+| 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua `Mini` (4012) trên cửa cc30, dây Ktek: [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | 23 | Phúc Lộc Thọ | — · ktmn_5999 (:151) | prefab có nhưng không mã nào nạp | Không | — |
 
 **Slot và game một người**

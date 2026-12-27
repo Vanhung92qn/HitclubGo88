@@ -63,10 +63,11 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
 
     /// <summary>
     /// Bầu Cua's versions that keep a jackpot — a row in game.jackpot_pool —, asked through the family's ask function (V047): FourReels
-    /// 2012 (V640_baucua_four_reels.sql:44-45); its gid is the wire's (BauCuaFourReelsWire.cs:20). Bonus (3012) keeps none: never asked.
+    /// 2012 (V640_baucua_four_reels.sql:44-45) and Mini 4012 (V910_baucua_mini.sql); their gids are the wires'
+    /// (BauCuaFourReelsWire.cs:20, BauCuaMiniWire.cs:24). Bonus (3012) keeps none: never asked.
     /// A new version with a jackpot is added here on purpose (JackpotPopAdminSwitchTests pins the list against the pools).
     /// </summary>
-    public static ImmutableArray<short> BauCuaGameIds { get; } = [2012];
+    public static ImmutableArray<short> BauCuaGameIds { get; } = [2012, 4012];
 
     /// <summary>Whether this panel pops the game <paramref name="gameId"/>, asked with a room (Xóc Đĩa's jackpot rooms) or without.</summary>
     public static bool Pops(short gameId, bool room) => AskOf(gameId, room) is not null;

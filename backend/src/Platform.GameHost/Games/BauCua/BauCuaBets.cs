@@ -31,16 +31,26 @@ internal static class BauCuaBets
     /// The request on the round taking bets, its index the host's own (<see cref="BauCuaBetWriter.NewIndex"/>), answered once
     /// its batch's fate is known. A round not taking bets, by this host's sight, is refused at once.
     /// </summary>
-    public static async Task<Placed> PlaceAsync(
+    public static Task<Placed> PlaceAsync(
         Session session, BauCuaRoundView rounds, BauCuaBetWriter writer, IReadOnlyList<BetStake> stakes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
+        return PlaceAsync(session.LoginId, session.PlayerId, rounds, writer, stakes, cancellationToken);
+    }
+
+    /// <inheritdoc cref="PlaceAsync(Session, BauCuaRoundView, BauCuaBetWriter, IReadOnlyList{BetStake}, CancellationToken)"/>
+    /// <remarks>For a socket that holds the login and the player without a <see cref="Session"/> of its own (the cc30 seats).</remarks>
+    public static async Task<Placed> PlaceAsync(
+        long loginId, long playerId, BauCuaRoundView rounds, BauCuaBetWriter writer, IReadOnlyList<BetStake> stakes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rounds);
+        ArgumentNullException.ThrowIfNull(writer);
         if (rounds.BettingRound() is not { } round)
         {
             return new Placed(null, null, BauCuaMessages.BettingClosed);
         }
 
-        var placement = await writer.PlaceAsync(round.Id, new BetRequest(Guid.NewGuid(), session.LoginId, session.PlayerId, BauCuaBetWriter.NewIndex(), stakes))
+        var placement = await writer.PlaceAsync(round.Id, new BetRequest(Guid.NewGuid(), loginId, playerId, BauCuaBetWriter.NewIndex(), stakes))
             .WaitAsync(cancellationToken);
         // No answer: busy — the queue full, or nothing of the batch applied — or not known here: the bet may be in the round,
         // paid or refunded with it then; the player is told only what is sure (E8-h).

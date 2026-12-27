@@ -13,13 +13,16 @@ const ANIMALS: ReadonlyArray<{ name: string; key: string }> = [
   { name: 'Cua', key: 'cua' },
   { name: 'Tôm', key: 'tom' },
 ]
-const GAMES: Record<number, string> = { 2012: 'Bầu Cua 4 ô', 3012: 'Bầu Cua Bonus' }
+const GAMES: Record<number, string> = { 2012: 'Bầu Cua 4 ô', 3012: 'Bầu Cua Bonus', 4012: 'Bầu Cua Mini' }
 // 2012 is built on every portal's hosts, its switch closed where unused (docs/cong/README.md §6): always a tab.
 const GIDS = [2012]
 // The versions only some portals serve (docs/cong/README.md §6): a tab only where /api/admin/portal-games names it.
-const PORTAL_GIDS: readonly number[] = [3012]
+const PORTAL_GIDS: readonly number[] = [3012, 4012]
 // The versions without a jackpot (Bầu Cua Bonus: docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §1, "Hũ"): no pot, no pop.
 const NO_JACKPOT: readonly number[] = [3012]
+// The versions whose jackpot runs on a lucky number instead of the slot's four cells (Bầu Cua Mini:
+// docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6). Their pop lays nothing on the dice; what the operator must see is the number.
+const LUCKY_NUMBER: readonly number[] = [4012]
 const LABELS: Record<number, { name: string; cls: string }> = {
   1: { name: 'USER', cls: 'user' },
   2: { name: 'BOT', cls: 'bot' },
@@ -95,6 +98,10 @@ function tone(n: number): string {
 }
 function clock(at: string): string {
   return new Date(at).toLocaleTimeString('vi-VN')
+}
+// A lucky number as the players read it: six digits, zero-padded, the client's own RNGBaseUtil.formatJackpotNo.
+function ticket(n: number): string {
+  return String(n).padStart(6, '0')
 }
 function ms(at: string): number {
   return new Date(at).getTime()
@@ -289,7 +296,7 @@ function Reel({ gate, turning }: { gate: number | null; turning: boolean }): Rea
   )
 }
 
-function Stage({ table, skew, jackpot }: { table: Table | null; skew: number; jackpot: boolean }): ReactNode {
+function Stage({ table, skew, jackpot, lucky }: { table: Table | null; skew: number; jackpot: boolean; lucky: boolean }): ReactNode {
   const now = useClock(skew, 200)
   const round = table?.round ?? null
   const phase = phaseOf(round, now)
@@ -342,18 +349,25 @@ function Stage({ table, skew, jackpot }: { table: Table | null; skew: number; ja
             <span>Hũ Bầu Cua</span>
             <b>{table?.jackpot ? <Num value={table.jackpot.pot} /> : '—'}</b>
           </div>
-          <div className="bc-reels" aria-label="Bốn ô quay của hũ">
-            {[0, 1, 2, 3].map((i) => (
-              <Reel key={i} gate={opened && cells ? (cells[i] ?? null) : null} turning={opened && cells !== null && since < REEL_FIRST_MS + i * REEL_NEXT_MS && since >= 0} />
-            ))}
-          </div>
+          {lucky ? (
+            <div className="bc-lucky" aria-label="Mã may mắn của ván">
+              <span>Mã may mắn</span>
+              <b>{round?.jpTicket === undefined ? '—' : ticket(round.jpTicket)}</b>
+            </div>
+          ) : (
+            <div className="bc-reels" aria-label="Bốn ô quay của hũ">
+              {[0, 1, 2, 3].map((i) => (
+                <Reel key={i} gate={opened && cells ? (cells[i] ?? null) : null} turning={opened && cells !== null && since < REEL_FIRST_MS + i * REEL_NEXT_MS && since >= 0} />
+              ))}
+            </div>
+          )}
           {pop && stopped ? (
             <div className="bc-boom" key={round?.gn}>
               <img className="spark" src="/baucua/phao.png" alt="" />
               <img className="word" src="/baucua/nohu.png" alt="Nổ hũ" />
               <b>{fmt(pop.amount ?? 0)}</b>
               <small>
-                bốn {nameOf(pop.gate)} · chia {pop.shares} người, {pop.real.length} người thật
+                {lucky ? `mã ${round?.jpTicket === undefined ? '—' : ticket(round.jpTicket)}` : `bốn ${nameOf(pop.gate)}`} · chia {pop.shares} người, {pop.real.length} người thật
               </small>
             </div>
           ) : null}
@@ -929,6 +943,7 @@ function History({ table, onOpen }: { table: Table | null; onOpen: (gn: number) 
               <img src={icon(h.die3)} alt={nameOf(h.die3)} />
             </span>
             {h.reels ? <Cells cells={h.reels} /> : null}
+            {h.jpTicket === undefined ? null : <small className="bc-tn">{ticket(h.jpTicket)}</small>}
             {h.cells ? (
               <span className="bc-lits">
                 {h.cells.map((c, i) => (
@@ -996,6 +1011,7 @@ function RoundSheet({ gid, gn, onClose, onExpired }: { gid: number; gn: number; 
             <div className="bc-sheet-result">
               {dice ? dice.map((d, i) => <Die key={i} gate={d} />) : <span className="bc-dim">{detail.round.status === 4 ? 'Ván đã huỷ, cược đã hoàn.' : 'Chưa có kết quả.'}</span>}
               {detail.round.reels ? <Cells cells={detail.round.reels} /> : null}
+              {detail.round.jpTicket === undefined ? null : <span className="bc-tn">Mã may mắn {ticket(detail.round.jpTicket)}</span>}
               {detail.round.cells ? (
                 <span className="bc-lits">
                   {detail.round.cells.map((c, i) => (
@@ -1077,6 +1093,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
   const toastId = useRef(0)
   const tabs: readonly number[] = [...GIDS, ...served]
   const jackpot = !NO_JACKPOT.includes(gid)
+  const lucky = LUCKY_NUMBER.includes(gid)
 
   useEffect(() => {
     let alive = true
@@ -1229,7 +1246,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       </div>
 
       <div className="bc-top">
-        <Stage key={gid} table={table} skew={skew} jackpot={jackpot} />
+        <Stage key={gid} table={table} skew={skew} jackpot={jackpot} lucky={lucky} />
         <Setter gid={gid} table={table} total={total} busy={busy} onSet={(dice, cells) => void setCau(dice, cells)} onClear={() => void clearCau()} />
       </div>
       <Gates table={table} total={total} />

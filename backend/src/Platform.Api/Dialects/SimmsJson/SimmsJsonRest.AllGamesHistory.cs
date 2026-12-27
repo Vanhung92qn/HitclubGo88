@@ -61,6 +61,9 @@ internal static partial class SimmsJsonRest
             [2009] = new("vgcg_9", Cell: AllGamesCell.XocDia),            // :135; JSON (convertDataXD, T625/LSCAllItemXD.ts:5-36)
             [2012] = new("vgcg_14", Cell: AllGamesCell.BauCua),           // :155; JSON (convertDataBC, T625/LSCAllItemBC.ts:5-39)
             [3012] = new("vgmn_97", Cell: AllGamesCell.BauCuaBonus),      // :193; its own format (BauCuaBonusFormatHistory)
+            [4012] = new("ktmn_5998", Cell: AllGamesCell.Text),          // T589/LobbyConstants.ts; no gameNameConvert key: the name is
+                                                                          // HistoryWords'; in allowShowGameYourBet (RMCGameYourBetOK.ts:7)
+                                                                          // with no case of its own, so the default: text (LSCAllItem.ts:193-195)
             [608] = new("vgs_270", Cell: AllGamesCell.Plinko),             // :179; its own JSON (showDetailPlinko, LSCAllItem.ts:347-386)
             [601] = new("vgmn_99"),                                       // :174; not in allowShowGameYourBet
             [602] = new("vgmn_89", "Tam Hoa"),                            // :197; gameNameConvert :156; not in allowShowGameYourBet

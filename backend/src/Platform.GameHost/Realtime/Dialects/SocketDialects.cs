@@ -60,7 +60,9 @@ using MauBinhVariants = Games.MauBinh.MauBinhVariants;
 using PhomVariants = Games.Phom.PhomVariants;
 using XiToVariants = Games.XiTo.XiToVariants;
 using Games.BauCua.Bonus;
+using Games.BauCua.Mini;
 using Platform.GameHost.Games.BauCua.Bonus;
+using Platform.GameHost.Games.BauCua.Mini;
 using Platform.GameHost.Games.BauCua.FourReels;
 using Games.Slots.Cc30;
 using Platform.Infrastructure.Games.Slots.Cc30;
@@ -126,6 +128,7 @@ internal static class SocketDialects
                 TwentyOfEightyGame.GameId => services.AddKenoTwentyOfEighty(configuration),
                 XiDachVariants.AutoDrawTo21GameId => services.AddXiDachAutoDrawTo21(configuration),
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
+                BauCuaMiniGame.GameId => services.AddBauCuaMini(configuration),
                 BatMonGame.GameId => services.AddBatMon(configuration),
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
                 HacHongGame.GameId => services.AddHacHong(configuration),
@@ -349,6 +352,12 @@ internal static class SocketDialects
                 // The cc30 slots' tiles, on a portal that serves any version of the family; a version's switch is read with its pools.
                 Cc30Slots.All.Any(slot => provider.GetRequiredService<PortalGames>().Serves(slot.GameId))
                     ? provider.GetRequiredService<Cc30SlotPoolReader>()
+                    : null,
+                // Bầu Cua Mini's tile, on a portal that serves the game and while its jackpot runs; its game switch is read with its pool
+                // (docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6).
+                provider.GetRequiredService<PortalGames>().Serves(BauCuaMiniGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BauCuaMiniGame.GameId).On
+                    ? provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaMiniOptions.GameId)
                     : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.

@@ -2393,6 +2393,8 @@ export interface BauCuaTable {
     die3: number | null
     reels: number[] | null
     cells: BauCuaCell[] | null
+    // The round's six-digit lucky number (Bầu Cua Mini 4012, V913). Absent on every version that draws none.
+    jpTicket?: number
     set: boolean
     stake: number
     returned: number | null
@@ -2408,6 +2410,7 @@ export interface BauCuaTable {
     die3: number
     reels: number[] | null
     cells: BauCuaCell[] | null
+    jpTicket?: number
     set: boolean
     popped: boolean
     endedAt: string
@@ -2484,6 +2487,7 @@ export interface BauCuaRoundDetail {
     die3: number | null
     reels: number[] | null
     cells: BauCuaCell[] | null
+    jpTicket?: number
   }
   bettors: BauCuaBettor[]
   pop: (BauCuaPop & { askedBy: string; askedAt: string }) | null
