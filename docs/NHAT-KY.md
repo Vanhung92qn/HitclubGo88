@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt 28: hai game bàn Ktek, Sicbo Dragon 2407 và Bầu Cua Mini 4012 (lead)
+
+- Gộp chat 37 và 22, cả hai vào ĐÓNG; danh sách game của cổng lên 63. Mở từng game khi chat của nó chơi thử đạt ở cả hai cổng.
+- **Bầu Cua Mini 4012** (V910–V913) là bản thứ năm của họ Bầu Cua: mỗi ván có một số may mắn sáu chữ số (`game.baucua_round.jp_ticket`, rút lúc mở ván, không đổi nữa). Hũ Đại Lộc chia theo **tổng cược cả ván** của từng người, nên lệnh nổ
+  đứng ở đúng một cửa, cửa 0, và không đặt gì lên xúc xắc.
+- **Sicbo Dragon 2407** (V1005–V1007) là bản thứ hai của họ Sicbo: trần cửa bằng 1/5 của 407, nửa công khai của cam kết viết trong ngoặc (`[d1-d2-d3]`, bảy ký tự) vì cửa sổ lịch sử của client cắt đúng ở ký tự thứ bảy. Khách ảo của nó
+  lấy đúng chỗ tên mà 407 trả lại.
+- Cửa cc30 của cổng mở thêm `/history/getLastResult`, `/history/update-settings`, `/jackpothistory/rng`, `/action/3998/*`, `/action/5998/*`.
+- **Cạm bẫy**: khách ảo của game đời B được bật bằng một dòng ở `deploy/compose.portal.yml`. Máy chơi thử tự đặt biến đó, nên thiếu dòng ấy thì bài chơi thử vẫn đạt mà cổng thật bàn trống. Cả hai nhánh đều sót; giờ
+  `DeployConsistencyTests` đòi đủ, và phiếu chung của nhóm Ktek có ghi.
+
 ## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
 
 - `617eb593f`, Hitclub 17:19, Go88 17:22, game-probe PASS 61 game ở cả hai cổng, 0 lỗi ở mọi container. **627 Ngũ Long mở 17:22 ở hai cổng** (chat 42 chơi thử đạt cả hai).
@@ -20,7 +31,7 @@ Mục mới nhất ở trên cùng.
 - Kết cục từng lần nổ đọc ở `game.live_source_pop_outcome`: `pop_id` là đã chia, `reason` là vì sao không (3 = không có người thật ở cửa nổ, bình thường; 4 = không biết khách ảo, và `pay_error` mà `paid_at` trống lâu, là phải xem).
 - Lần nổ thứ tư ghi được: ván 1037443, 16:11:08, cửa 5 (`eid` 1), 33.983.005. Trước mốc bật nên không chia.
 - **Kỳ Lô Đề 302 đầu tiên**: ba đài miền Nam khoá cược 16:00:00, tới 16:39:31 hai nguồn cùng có đủ bảng, quyết toán ngay trong giây đó ở cả hai cổng. So cả bảng 18 số của ba đài với trang Minh Ngọc: trùng từng số. Hai nguồn đăng đủ sau giờ quay khoảng
-  24 phút, nên vé miền Nam có kết quả khoảng 16:40 chứ không phải 16:15. Chưa có vé nào nên đường trả thưởng thật vẫn chưa chạy trên production.
+  24 phút, nên vé miền Nam có kết quả khoảng 16:40 chứ không phải 16:15. Ba đài miền Trung cũng tự quyết toán, 17:37:52 ở Hitclub và 17:37:26 ở Go88, trùng từng số với cùng trang. Chưa có vé nào nên đường trả thưởng thật vẫn chưa chạy trên production.
 
 ## 2026-12-27 — Lượt deploy 26: phần chia hũ HITCLUB (chưa bật), slot Ăn Khế Trả Vàng (lead)
 
