@@ -260,13 +260,12 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
           <div><dt>Ngày tạo</dt><dd>{when(p.createdAt)}</dd></div>
           {detail.full ? <div><dt>IP lúc tạo</dt><dd className="pd-mono pd-line" title={p.createdIp ?? undefined}>{p.createdIp ?? '—'}</dd></div> : null}
           <div><dt>SĐT</dt><dd>{p.phone ? <button type="button" className="pd-link" onClick={() => setPhoneOpen(true)}>{p.phone.phone}</button> : <span className="pd-dim">chưa có</span>}</dd></div>
-          <div><dt>Telegram</dt><dd className="pd-mono">{p.phone ? p.phone.telegramUserId : '—'}</dd></div>
           <div>
-            <dt>SĐT (đời B)</dt>
-            <dd>
-              {p.phoneGenB?.phone
-                ? <span className="pd-mono" title={when(p.phoneGenB.activatedAt)}>{p.phoneGenB.phone}</span>
-                : <span className="pd-dim">chưa kích hoạt</span>}
+            <dt>Telegram</dt>
+            <dd className="pd-mono">
+              {p.phone?.telegramUserId != null
+                ? p.phone.telegramUserId
+                : <span className="pd-dim">{p.phone ? 'kích hoạt qua Hộp thư' : '—'}</span>}
             </dd>
           </div>
           <div><dt>Mã đang chờ</dt><dd>{phoneCode(p.phoneGenB)}</dd></div>

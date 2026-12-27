@@ -176,12 +176,15 @@ export async function listPlayers(query: PlayerQuery): Promise<Result<PlayersPag
 
 // ---- A player's verified phone (Phase 2, V491; docs/THIET-KE-XAC-MINH-SDT.md §9) ----
 
-/** kind: 1 linked · 2 unlinked by the player · 3 unlinked by an admin. notice (kind 3): 0 to tell · 1 told · 2 could not · 3 too old. */
+/**
+ * kind: 1 linked · 2 unlinked by the player · 3 unlinked by an admin. notice (kind 3): 0 to tell · 1 told · 2 could not · 3 too old.
+ * telegramUserId: null when the number went through the player's inbox, not the bot (V824).
+ */
 export interface PlayerPhoneEvent {
   id: number
   kind: number
   phone: string
-  telegramUserId: number
+  telegramUserId: number | null
   at: string
   adminId: number | null
   reason: string | null
@@ -192,7 +195,7 @@ export interface PlayerPhoneEvent {
 /** full: the numbers are in full (a superadmin) — masked otherwise. link: none when the player has no number. */
 export interface PlayerPhone {
   full: boolean
-  link: { phone: string; telegramUserId: number; linkedAt: string } | null
+  link: { phone: string; telegramUserId: number | null; linkedAt: string } | null
   events: PlayerPhoneEvent[]
 }
 

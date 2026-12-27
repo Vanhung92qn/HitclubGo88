@@ -61,18 +61,22 @@ public sealed record PhoneCodeDrawn(PhoneCodeFate Fate, string? Number = null);
 public sealed record PhoneActivation(PhoneActivationFate Fate, string? Number = null);
 
 /// <summary>
-/// <c>identity.player_phone</c> (V823): the phone number a person activates in the generation-B account popup
-/// (docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.12).
+/// The generation-B account popup's own way to a number, the one it takes while the players' Telegram bot is closed
+/// (docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.12): a code of six digits through the player's inbox, out of
+/// <c>identity.player_phone</c> (V823).
 /// <list type="bullet">
 /// <item>🔴 SANDBOX: no SMS is sent and none can be. A code is drawn and, in the SAME transaction, written into the player's own
 /// inbox (<see cref="LobbyMailbox.SendToPlayerAsync(NpgsqlConnection, NpgsqlTransaction, long, string, string, string, CancellationToken)"/>)
-/// — so "the code was sent" is never claimed unless the player can read it (CLAUDE.md rule 19). The admin's player page reads the
-/// same row. The owner asked for exactly this on 18/12: "sandbox, không SMS thật".</item>
-/// <item>The row is locked for the whole of either call (<c>FOR UPDATE</c>): the limits, the code and the number move together, so
-/// two tabs racing cannot draw two codes past the window or activate twice.</item>
-/// <item>The number is written by a conditional update that must still find the row without a number and carrying THAT code
-/// (CLAUDE.md rule 18), and <c>ux_player_phone_number</c> decides a race between two accounts over one number: the loser is told
-/// <see cref="PhoneActivationFate.NumberTaken"/>, never silently sharing it.</item>
+/// — so "the code was sent" is never claimed unless the player can read it (CLAUDE.md rule 19). The owner asked for exactly this on
+/// 18/12: "sandbox, không SMS thật".</item>
+/// <item>The number itself goes where EVERY activated number goes, by either way: <c>identity.phone_link</c> (V824). This table keeps
+/// the code in flight and the counters, and nothing that is read any more — <c>phone</c> and <c>activated_at</c> stay for the API of
+/// the version before a rolling deploy, written and read by nothing here (ticket 26 drops them).</item>
+/// <item>The player's row is locked for the whole of either call, under the lock of the player's own row that
+/// <see cref="PhoneStore"/> takes first: the limits, the code and the number move together, so neither two tabs nor the two ways to a
+/// number can draw two codes past the window or activate twice.</item>
+/// <item><c>uq_phone_link_phone</c> decides a race between two accounts over one number — in the insert, never by reading first: the
+/// loser is told <see cref="PhoneActivationFate.NumberTaken"/>, never silently sharing it.</item>
 /// <item>A code is compared in constant time, and no code, number or mail content is ever logged.</item>
 /// </list>
 /// </summary>
@@ -81,22 +85,8 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
     /// <summary>The person's kind in identity.player (V490's uq_player_id_kind): a bot and a crowd name have no account popup.</summary>
     private const short PersonKind = 1;
 
-    /// <summary>PostgreSQL's unique_violation: <c>ux_player_phone_number</c>, two accounts racing over one number.</summary>
-    private const string UniqueViolation = "23505";
-
-    /// <summary>The number this account activated, in its stored form, or null when it has none.</summary>
-    public async Task<string?> ReadAsync(long playerId, CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand(
-            """
-            SELECT phone
-              FROM identity.player_phone
-             WHERE player_id = $1 AND phone IS NOT NULL
-            """);
-        command.Parameters.Add(Id(playerId));
-        var found = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
-        return found as string;
-    }
+    /// <summary>identity.phone_event's kind 1: a number was linked (V490).</summary>
+    private const short EventLinked = 1;
 
     /// <summary>
     /// Draws a code for <paramref name="typedNumber"/> and writes it into the player's inbox, in one transaction. The player's lobbies
@@ -113,13 +103,14 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
+        await LockPlayerAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false);
         var row = await LockAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false);
-        if (row.Phone is not null)
+        if (await ReadLinkedNumberAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false) is not null)
         {
             return new PhoneCodeDrawn(PhoneCodeFate.AlreadyActive);
         }
 
-        if (await IsTakenAsync(connection, transaction, playerId, number, cancellationToken).ConfigureAwait(false))
+        if (await IsTakenAsync(connection, transaction, number, cancellationToken).ConfigureAwait(false))
         {
             return new PhoneCodeDrawn(PhoneCodeFate.NumberTaken);
         }
@@ -141,7 +132,7 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
             UPDATE identity.player_phone
                SET code = $2, code_phone = $3, code_at = $4, code_until = $5, wrong_tries = 0,
                    window_from = $6, window_codes = $7
-             WHERE player_id = $1 AND phone IS NULL
+             WHERE player_id = $1
             """,
             connection,
             transaction))
@@ -153,11 +144,8 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
             update.Parameters.Add(When(now + PhoneActivationPolicy.CodeLife));
             update.Parameters.Add(When(fresh ? now : row.WindowFrom!.Value));
             update.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)(fresh ? 1 : row.WindowCodes + 1) });
-            if (await update.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-            {
-                // The row was locked above, so only a number arriving between the lock and here can do this.
-                return new PhoneCodeDrawn(PhoneCodeFate.AlreadyActive);
-            }
+            // The row was made and locked just above, so exactly one row is this player's (CLAUDE.md rule 18).
+            await ExpectOneAsync(update, "draw a code", cancellationToken).ConfigureAwait(false);
         }
 
         // The code and the mail that carries it are one transaction: no answer says "sent" unless the player can read it.
@@ -191,8 +179,9 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
+        await LockPlayerAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false);
         var row = await LockAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false);
-        if (row.Phone is not null)
+        if (await ReadLinkedNumberAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false) is not null)
         {
             return new PhoneActivation(PhoneActivationFate.AlreadyActive);
         }
@@ -228,36 +217,78 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
             return new PhoneActivation(dead ? PhoneActivationFate.Locked : PhoneActivationFate.WrongCode);
         }
 
-        // The number and the spent code in ONE conditional update (CLAUDE.md rule 18).
-        await using (var activate = new NpgsqlCommand(
+        // The one home of an activated number, whichever way it was activated (V824). No Telegram user and no chat: this one came
+        // through the player's inbox — and uq_phone_link_phone, not a read, decides a race over the number.
+        await using (var link = new NpgsqlCommand(
             """
-            UPDATE identity.player_phone
-               SET phone = code_phone, activated_at = $3, code = NULL, code_phone = NULL, code_at = NULL, code_until = NULL,
-                   wrong_tries = 0
-             WHERE player_id = $1 AND phone IS NULL AND code = $2
+            INSERT INTO identity.phone_link (player_id, kind, phone, telegram_user_id, telegram_chat_id, linked_at)
+            VALUES ($1, $2, $3, NULL, NULL, $4)
             """,
             connection,
             transaction))
         {
-            activate.Parameters.Add(Id(playerId));
-            activate.Parameters.Add(Text(open));
-            activate.Parameters.Add(When(now));
+            link.Parameters.Add(Id(playerId));
+            link.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = PersonKind });
+            link.Parameters.Add(Text(number));
+            link.Parameters.Add(When(now));
             try
             {
-                if (await activate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-                {
-                    return new PhoneActivation(PhoneActivationFate.NoCode);
-                }
+                await ExpectOneAsync(link, "link the number", cancellationToken).ConfigureAwait(false);
             }
-            catch (PostgresException taken) when (taken.SqlState == UniqueViolation)
+            catch (PostgresException taken) when (taken.SqlState == PostgresErrorCodes.UniqueViolation)
             {
-                // ux_player_phone_number: another account activated this very number while this one was typing.
+                // uq_phone_link_phone: another account took this very number while this one was typing. The primary key cannot fire —
+                // this account's link was read under its own row's lock, just above.
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
                 return new PhoneActivation(PhoneActivationFate.NumberTaken);
             }
         }
 
+        // The admin's log of links and unlinks (V490 identity.phone_event), as the Telegram way writes it; no Telegram user here.
+        await using (var record = new NpgsqlCommand(
+            """
+            INSERT INTO identity.phone_event (player_id, kind, phone, telegram_user_id, at) VALUES ($1, $2, $3, NULL, $4)
+            """,
+            connection,
+            transaction))
+        {
+            record.Parameters.Add(Id(playerId));
+            record.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = EventLinked });
+            record.Parameters.Add(Text(number));
+            record.Parameters.Add(When(now));
+            await ExpectOneAsync(record, "record the activation", cancellationToken).ConfigureAwait(false);
+        }
+
+        // The code is spent by the same transaction, and only the code that was just read (CLAUDE.md rule 18).
+        await using (var spend = new NpgsqlCommand(
+            """
+            UPDATE identity.player_phone
+               SET code = NULL, code_phone = NULL, code_at = NULL, code_until = NULL, wrong_tries = 0
+             WHERE player_id = $1 AND code = $2
+            """,
+            connection,
+            transaction))
+        {
+            spend.Parameters.Add(Id(playerId));
+            spend.Parameters.Add(Text(open));
+            await ExpectOneAsync(spend, "spend the code", cancellationToken).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new PhoneActivation(PhoneActivationFate.Activated, number);
+    }
+
+    /// <summary>
+    /// Locks the player's own row, as <see cref="PhoneStore"/> does before anything else: ONE order for both ways to a number, so the
+    /// bot's activation and this one never interleave for one player. The kind is the foreign keys' business, not this read's.
+    /// </summary>
+    private static async Task LockPlayerAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT 1 FROM identity.player WHERE id = $1 FOR NO KEY UPDATE", connection, transaction);
+        command.Parameters.Add(Id(playerId));
+        await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -281,7 +312,7 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
 
         await using var read = new NpgsqlCommand(
             """
-            SELECT phone, code, code_phone, code_at, code_until, wrong_tries, window_from, window_codes
+            SELECT code, code_phone, code_at, code_until, wrong_tries, window_from, window_codes
               FROM identity.player_phone
              WHERE player_id = $1
                FOR UPDATE
@@ -298,27 +329,41 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
         return new PhoneRow(
             reader.IsDBNull(0) ? null : reader.GetString(0),
             reader.IsDBNull(1) ? null : reader.GetString(1),
-            reader.IsDBNull(2) ? null : reader.GetString(2),
+            reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
             reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3),
-            reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
-            reader.GetInt16(5),
-            reader.IsDBNull(6) ? null : reader.GetFieldValue<DateTimeOffset>(6),
-            reader.GetInt16(7));
+            reader.GetInt16(4),
+            reader.IsDBNull(5) ? null : reader.GetFieldValue<DateTimeOffset>(5),
+            reader.GetInt16(6));
     }
 
-    /// <summary>Whether another account holds that number already — the friendly word before the unique index has to say it.</summary>
-    private static async Task<bool> IsTakenAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, string number, CancellationToken cancellationToken)
+    /// <summary>The number this account has, in its stored form, or null — read where every activated number lives.</summary>
+    private static async Task<string?> ReadLinkedNumberAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
-            """
-            SELECT 1 FROM identity.player_phone WHERE phone = $2 AND player_id <> $1
-            """,
-            connection,
-            transaction);
+            "SELECT phone FROM identity.phone_link WHERE player_id = $1", connection, transaction);
         command.Parameters.Add(Id(playerId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
+    /// <summary>Whether that number is some account's already — the friendly word before the unique index has to say it.</summary>
+    private static async Task<bool> IsTakenAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string number, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT 1 FROM identity.phone_link WHERE phone = $1", connection, transaction);
         command.Parameters.Add(Text(number));
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
+    }
+
+    /// <summary>Runs a change that must touch exactly one row (CLAUDE.md rule 18); anything else is a broken invariant.</summary>
+    private static async Task ExpectOneAsync(NpgsqlCommand command, string what, CancellationToken cancellationToken)
+    {
+        var rows = await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        if (rows != 1)
+        {
+            throw new InvalidOperationException($"The account popup's phone: \"{what}\" touched {rows} rows instead of one.");
+        }
     }
 
     /// <summary>Two codes, compared without telling how far they agree.</summary>
@@ -332,7 +377,6 @@ public sealed class PlayerPhoneStore(NpgsqlDataSource dataSource, TimeProvider t
     private static NpgsqlParameter When(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 
     private sealed record PhoneRow(
-        string? Phone,
         string? Code,
         string? CodePhone,
         DateTimeOffset? CodeAt,

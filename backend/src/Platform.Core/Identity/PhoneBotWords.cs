@@ -4,6 +4,9 @@ namespace Platform.Core.Identity;
 
 /// <summary>
 /// What the players' Telegram bot says (docs/THIET-KE-XAC-MINH-SDT.md §11). The owner chose the bold, emoji-led style on 2026-11-25.
+/// The buttons named here are the generation-B account popup's own — <b>KÍCH HOẠT</b> asks for a code and <b>XÁC NHẬN</b> sends the one
+/// typed ([H] T613/PopupActivePhone.ts, the prefab's labels; ticket 03, package 4) —, because those are the portals this repository
+/// serves (CLAUDE.md §9).
 /// Every message is Telegram HTML (<see cref="ParseMode"/>): only <c>&lt;b&gt;</c> and <c>&lt;code&gt;</c> tags, and whatever is put into
 /// a message goes through <see cref="Html"/> — the masked number, the domain and the code too. A code sits in <c>&lt;code&gt;</c>, so a tap
 /// on it copies it. A code appears in a message only for the chat it is sent to; no message names another account.
@@ -41,7 +44,7 @@ public static class PhoneBotWords
         + "📲 <b>Cách nhận mã:</b>\n"
         + "1️⃣ Bấm nút <b>" + ShareButton + "</b> ở dưới\n"
         + "2️⃣ Bot gửi bạn mã 6 số\n"
-        + "3️⃣ Nhập mã vào game là xong ✅\n\n"
+        + "3️⃣ Nhập mã vào game rồi bấm <b>XÁC NHẬN</b> ✅\n\n"
         + "🔒 Bot chỉ nhận số của chính bạn và không bao giờ hỏi mật khẩu.";
 
     /// <summary>
@@ -53,13 +56,13 @@ public static class PhoneBotWords
         "👋 <b>Xin chào " + Html(displayName) + "!</b>\n"
         + "Bạn đang xác minh số <b>" + Html(hinted) + "</b> cho tài khoản game.\n\n"
         + "📲 Bấm nút <b>" + ShareButton + "</b> ở dưới, bot sẽ gửi mã 6 số.\n"
-        + "Rồi quay lại game, nhập mã vào ô OTP là xong ✅\n\n"
+        + "Rồi quay lại game, nhập mã rồi bấm <b>XÁC NHẬN</b> là xong ✅\n\n"
         + "🔒 Bot chỉ nhận số của chính bạn và không bao giờ hỏi mật khẩu.";
 
     /// <summary>A link of the game that opens nothing now: expired, the request done or replaced, or a code was already given through it.</summary>
     public const string StartSpent =
         "⌛ Link này <b>đã hết hạn</b> hoặc đã dùng rồi.\n"
-        + "Vào game bấm <b>Lấy mã OTP</b> để có link mới — hoặc bấm <b>" + ShareButton + "</b> ở dưới để nhận mã ngay.";
+        + "Vào game bấm <b>KÍCH HOẠT</b> để có link mới — hoặc bấm <b>" + ShareButton + "</b> ở dưới để nhận mã ngay.";
 
     /// <summary>
     /// A contact after the game's link, of another number than the one typed in the game (<paramref name="asked"/>): no code, which could
@@ -69,7 +72,7 @@ public static class PhoneBotWords
         "⚠️ <b>Số Telegram của bạn khác số đã nhập trong game.</b>\n\n"
         + "📱 Số Telegram: <b>" + Html(shared) + "</b>\n"
         + "🎮 Số trong game: <b>" + Html(asked) + "</b>\n\n"
-        + "Vào game nhập đúng số Telegram của bạn, bấm <b>Lấy mã OTP</b> rồi mở lại bot.";
+        + "Vào game nhập đúng số Telegram của bạn, bấm <b>KÍCH HOẠT</b> rồi mở lại bot.";
 
     /// <summary>
     /// The code that links the number <paramref name="hinted"/> (PhoneNumbers.Hinted) to the account that asked for it — named by its

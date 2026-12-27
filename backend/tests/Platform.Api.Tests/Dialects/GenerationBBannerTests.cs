@@ -177,7 +177,7 @@ public sealed class GenerationBBannerTests
 
         foreach (var (path, client) in new[] { ("/ahit", "hitclub"), ("/8go88", "go88"), ("/ahitdemo", "hitclub"), ("/8go88demo", "go88") })
         {
-            var info = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, shown, [], []))!["bannerInfo"]!.AsObject();
+            var info = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, shown, [], [], phoneByBot: false))!["bannerInfo"]!.AsObject();
             Assert.Equal(["config", "configBanner"], info.Select(field => field.Key));
             Assert.Equal("""{"defineMoneyOfUserVip":1000000}""", info["config"]!.ToJsonString());
 
@@ -214,7 +214,7 @@ public sealed class GenerationBBannerTests
             Assert.DoesNotContain("://", text.Replace("https://example.test/one", "link", StringComparison.Ordinal), StringComparison.Ordinal);
 
             // Seen: with none shown the same build gives the real site's four back, this client's own (the fallback is not dead).
-            var none = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], []))!["bannerInfo"]!["configBanner"]!.AsArray();
+            var none = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], [], phoneByBot: false))!["bannerInfo"]!["configBanner"]!.AsArray();
             Assert.Equal(Banners[client].Select(banner => banner.Name), none.Select(banner => (string?)banner!["namebanner"]));
         }
     }
@@ -276,7 +276,7 @@ public sealed class GenerationBBannerTests
 
         foreach (var path in SimmsJsonProfile.Paths)
         {
-            var profile = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], news, []))!;
+            var profile = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], news, [], phoneByBot: false))!;
             Assert.Equal(ApiHost.Origin + "/banner/", (string?)profile["images_url"]);
 
             var events = profile["popupEventConfig"]!["lsEvents"]!.AsArray();
@@ -296,7 +296,7 @@ public sealed class GenerationBBannerTests
             // serialized with the default encoder, which writes a Vietnamese letter as \uXXXX (every ticker line goes the same way).
             Assert.Equal(
                 """{"title":"\u1EC4","url":"7-0123456789abcdef.png","isEnable":true,"interactable":false,"indexPrefab":-1,"eventType":"","gameid":""}""",
-                JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [Event(7, "Ễ", BannerTap.Nothing, null, BannerImageType.Png)], []))!
+                JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [Event(7, "Ễ", BannerTap.Nothing, null, BannerImageType.Png)], [], phoneByBot: false))!
                     ["popupEventConfig"]!["lsEvents"]![0]!.ToJsonString());
             Assert.Equal("nap", (string?)events[1]!["eventType"]);
             Assert.Equal("", (string?)events[1]!["gameid"]);
@@ -308,7 +308,7 @@ public sealed class GenerationBBannerTests
             Assert.DoesNotContain("://", events.ToJsonString(), StringComparison.Ordinal);
 
             // With none: the key is still there, empty.
-            var empty = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], []))!;
+            var empty = JsonNode.Parse(SimmsJsonProfile.Build(origin, path, LobbyLook.Default, [], [], [], phoneByBot: false))!;
             Assert.Equal("""{"lsEvents":[]}""", empty["popupEventConfig"]!.ToJsonString());
             Assert.Equal(ApiHost.Origin + "/banner/", (string?)empty["images_url"]);
         }

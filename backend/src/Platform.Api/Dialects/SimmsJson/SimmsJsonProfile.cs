@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Platform.Core.Identity;
 using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Shell;
@@ -51,13 +52,18 @@ internal static class SimmsJsonProfile
     /// The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM, for the lobby's look, banners and ticker lines the admin
     /// set: built for each of <see cref="Paths"/>, and again when any changes (<see cref="SimmsJsonProfiles"/>).
     /// </summary>
+    /// <param name="phoneByBot">
+    /// Whether a phone code comes through the players' Telegram bot right now (V824): only the line inside the activation popup differs,
+    /// and the popup asks the server which way is open at the moment the player presses the button anyway.
+    /// </param>
     public static byte[] Build(
         PublicOrigin origin,
         string configPath,
         LobbyLook look,
         IReadOnlyList<ShownBanner> banners,
         IReadOnlyList<ShownEvent> events,
-        IReadOnlyList<string> ticker)
+        IReadOnlyList<string> ticker,
+        bool phoneByBot)
     {
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(configPath);
@@ -112,10 +118,11 @@ internal static class SimmsJsonProfile
             // The phone popup's own settings ([H] T606/GameConfigManager.ts:973-974 takes this object WHOLE over the client's
             // built-in default, so every key the popup reads unguarded belongs here).
             //   * needShowPopupActiveWithSwitchboard false opens it on tab 1, where a player types a number and gets a code
-            //     ([H] T613/PopupActivePhone.ts:111-120); the client's own default is the switchboard tab, which asks the player to
+            //     ([H] T613/PopupActivePhone.ts:111-129); the client's own default is the switchboard tab, which asks the player to
             //     text a short number — nothing serves that here, and this sandbox sends no SMS at all.
             //   * textKichHoat is the line beside the account popup's button (T627/PopupUserInfo.ts:147-149, read without a guard:
-            //     leaving it out writes the word "undefined" on the screen); textKichHoatPopup is the line inside the popup.
+            //     leaving it out writes the word "undefined" on the screen); textKichHoatPopup is the line under the number box in the
+            //     popup itself (T613/PopupActivePhone.ts:136-142), and it says which way a code comes while the page is open.
             //   * No reward: activating a number pays nothing here, so phone1/phone2/reward1/reward2 and the SMS switches are left out
             //     (every one of them is read guarded, :70-88).
             ["activePhoneNumberData"] = new JsonObject
@@ -124,7 +131,9 @@ internal static class SimmsJsonProfile
                 ["isActiveWithOTP"] = true,
                 ["isActiveSms"] = false,
                 ["textKichHoat"] = "Kích hoạt SĐT",
-                ["textKichHoatPopup"] = "Mã xác thực sẽ gửi vào Hộp thư của bạn",
+                ["textKichHoatPopup"] = phoneByBot
+                    ? PhoneActivationMessages.PopupHintByBot
+                    : PhoneActivationMessages.PopupHintByInbox,
             },
             // The security tab's authenticator (package 1b; SimmsJsonRest.Totp.cs). The client takes the whole object ([H] T606/
             // GameConfigManager.ts:764, [G] :772) and calls info/register/unbind by name; the three URLs are the buttons that send a

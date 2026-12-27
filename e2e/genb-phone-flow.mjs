@@ -54,9 +54,13 @@ function query(statement) {
 }
 const answerOf = (token) => query(
   `SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
-// The player's row of identity.player_phone, by the columns asked for. Empty when there is no row at all.
+// The player's row of identity.player_phone, by the columns asked for. Empty when there is no row at all. Since V824 that row holds the
+// code of an activation in flight only: the number itself lands in identity.phone_link, whichever way it was activated.
 const row = (columns) => query(
   `SELECT ${columns} FROM identity.player_phone f JOIN identity.player p ON p.id = f.player_id WHERE p.username = '${cfg.username}'`).split('|');
+// The player's one number (identity.phone_link, V824): its Telegram user is null when the code came through the inbox, as it does here.
+const link = (columns) => query(
+  `SELECT ${columns} FROM identity.phone_link l JOIN identity.player p ON p.id = l.player_id WHERE p.username = '${cfg.username}'`).split('|');
 // The code the database keeps for the player: read here only to type it, never printed.
 const openCode = () => row('coalesce(f.code, \'\')')[0];
 
@@ -257,7 +261,7 @@ async function main() {
     Boolean(await until(() => rest.some((r) => r.asked === '/api/pay/phone/send-otp' && r.status === 200), 10_000)), rest);
   const code = await until(() => openCode() || null, 10_000);
   if (!check('a six-digit code waits in the database, the number not yet active',
-    Boolean(code) && /^[0-9]{6}$/.test(code) && row('f.activated_at IS NULL')[0] === 't', { digits: code ? code.length : 0 })) return;
+    Boolean(code) && /^[0-9]{6}$/.test(code) && link('count(*)')[0] === '0', { digits: code ? code.length : 0 })) return;
   const mail = query(`SELECT m.title, m.sent_by, m.content LIKE '%' || f.code || '%'
     FROM lobby.mail m JOIN identity.player p ON p.id = m.player_id JOIN identity.player_phone f ON f.player_id = p.id
     WHERE p.username = '${cfg.username}' ORDER BY m.id DESC LIMIT 1`).split('|');
@@ -270,16 +274,23 @@ async function main() {
   const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0');
   check('a wrong code is handed in', await inPage((c) => window.__tp.sendCode(c), wrong));
   check('it is refused in the portal\'s words', Boolean(await sawWords('Mã xác thực không đúng hoặc đã hết hạn.')));
-  check('the number is still not active', row('f.activated_at IS NULL')[0] === 't', row('f.activated_at IS NULL'));
+  check('the number is still not active', link('count(*)')[0] === '0', link('count(*)'));
   await sleep(1_000);
   check('the right code is handed in', await inPage((c) => window.__tp.sendCode(c), code));
   check('the popup says the number is saved', Boolean(await sawWords('Cập nhật số điện thoại thành công!')));
   await shot('activated');
   check('/api/pay/phone/verify-otp answered 200 twice',
     rest.filter((r) => r.asked === '/api/pay/phone/verify-otp' && r.status === 200).length === 2, rest);
-  check('the number is active in the database, with no code left',
-    await until(() => row('f.activated_at IS NOT NULL, coalesce(f.code, \'-\')').join('|') === 't|-', 8_000),
-    row('f.activated_at IS NOT NULL, coalesce(f.code, \'-\')'));
+  // The one home of a number (V824): the link, its Telegram user null because this code came through the inbox, and the code is spent.
+  check('the number is the account\'s in identity.phone_link, with no code left',
+    await until(() => link('l.phone, l.telegram_user_id IS NULL, l.kind').join('|') === `84${MOBILE.slice(1)}|t|1`, 8_000)
+    && row('coalesce(f.code, \'-\')')[0] === '-',
+    { link: link('l.phone, l.telegram_user_id IS NULL, l.kind'), code: row('coalesce(f.code, \'-\')') });
+  // psql prints a boolean column as t/f — but ::text makes it "true", so no cast here.
+  const linkEvents = () => query(
+    `SELECT count(*), bool_and(e.telegram_user_id IS NULL) FROM identity.phone_event e`
+    + ` JOIN identity.player p ON p.id = e.player_id WHERE p.username = '${cfg.username}' AND e.kind = 1`);
+  check('the activation left one kind-1 event, with no Telegram user either', linkEvents() === '1|t', linkEvents());
   check('the popup is gone and the client holds the number',
     Boolean(await until(async () => !await inPage(() => window.__tp.phoneShown()), 10_000))
     && await inPage(() => window.__tp.held()) === MOBILE);

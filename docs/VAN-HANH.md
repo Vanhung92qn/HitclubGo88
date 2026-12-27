@@ -3130,6 +3130,19 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll promo-budget-fund <số
 Bot riêng của người chơi gửi mã 6 số để kích hoạt / hủy SĐT. Worker long-poll Telegram (không mở route công khai); Api tự gửi mã hủy.
 Token bot **không** nằm trong `.env`: chủ dán ở trang admin, lưu bọc AES-GCM trong `identity.telegram_bot`. `.env` chỉ giữ khoá bọc.
 
+🔴 **Ở cổng đời B (Hitclub, Go88) — gói 4 của phiếu 03 đợt 4, 2026-12-27.** Cùng khoá, cùng trang admin, cùng worker; chỉ khác chỗ người
+chơi bấm: popup "Kích hoạt SĐT" của client đời B gọi `/api/pay/phone/send-otp` và `/api/pay/phone/verify-otp`
+(`docs/cong/go88/HOP-DONG-DANG-NHAP.md` §2.12), không gọi `getOTPCode`/`activePhone` của dây Sunwin.
+- **Mỗi cổng một bot** (CLAUDE.md §9): token của cổng nào dán ở trang admin của cổng ấy, khoá `TELEGRAM_BOT_KEY` đặt trong `.env` của
+  **từng** stack. Một token chỉ được một worker long-poll; hai cổng dùng chung một token thì hai worker giành nhau từng update.
+- **Bot đang tắt hoặc chưa có token: tính năng KHÔNG đóng ở đời B** — `send-otp` quay về đường sandbox, mã 6 số vào **Hộp thư** của chính
+  người chơi (V823). Trang Bot Telegram nói đúng điều đó ở trạng thái "Đang tắt".
+- **Bật/tắt giữa chừng không làm ai kẹt**: mã rút trước khi bật vẫn nhập được sau khi bật (Api thử tiếp đường Hộp thư khi dây bot không có
+  yêu cầu nào), và ngược lại.
+- **Một số vẫn thuộc một tài khoản** dù đến bằng đường nào: cả hai ghi `identity.phone_link` (V824), chỉ mục `uq_phone_link_phone` phân xử.
+  Số kích hoạt qua Hộp thư **không có chat Telegram**, nên lệnh "Gỡ SĐT hộ người chơi" của admin ghi ngay trạng thái báo "không gửi được"
+  thay vì xếp hàng cho worker — trang nói thẳng câu đó trước khi bấm.
+
 1. **Khoá `TELEGRAM_BOT_KEY`** — lead tạo **một lần** trên VPS, ghi thẳng vào `.env`, không in ra:
    ```bash
    ssh varder4-deploy
