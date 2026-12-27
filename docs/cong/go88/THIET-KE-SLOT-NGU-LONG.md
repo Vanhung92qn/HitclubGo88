@@ -195,10 +195,21 @@ Lệnh nổ hũ mà cuộn bị ép không còn ô trả tiền nào thì **dừ
 
 ## 9. Danh sách hũ công khai
 
-Ô sảnh `kts_9987` của **cả hai cổng** chỉ có **hai** hàng hũ: tab "1K" → `FDRAGON_JP_4_GRAND`, tab "5K" →
-`FDRAGON_JP_5_GRAND` (bản chụp sảnh; phiếu ghi "3, 4, 5" là nhầm, lead chốt theo bản chụp). Hai khoá ấy là quỹ Grand của
-**bậc thêm** 4 và 5; nhãn "1K"/"5K" là chữ của nhà vận hành cũ (giá xu 1.000 và 5.000), không phải tên bậc thêm — giữ
-nguyên vì client đọc đúng hai khoá đó.
+Hai chỗ khác nhau, đừng lẫn:
+
+**1. Nhãn hũ trên ô sảnh — BA khoá.** `T589/LobbyViewController.ts:1117-1150` đọc
+`jackpotConfig.jackpots["kts_9987"].jackpotKeys[indexKey]`, và mặc định của chính client đã ghi sẵn ba khoá
+`["FDRAGON_JP_3_GRAND", "FDRAGON_JP_4_GRAND", "FDRAGON_JP_5_GRAND"]`, `indexKey` `"0"`
+(`Platform.Api/Dialects/SimmsJson/Lobby/jackpotConfig.json:60`) ⇒ tệp ấy **không phải sửa**, và khung 10000 (`JsKt`)
+mang **ba** hàng của ô này. `T588/JackpotContent.ts:66-71` tra `t[gameIdJackpot][jackpotMucCuoc]`, nên thiếu một khoá là
+một tab hiện rỗng. Đúng như phiếu ghi "3, 4, 5".
+
+**2. Bảng hũ của sảnh — HAI hàng.** Bản chụp sảnh (`{hitclub,go88}.capturedLobby.json`) để ô này hai hàng:
+`mucCuocJackpots[0]` → `FDRAGON_JP_4_GRAND` (nhãn "1K"), `mucCuocJackpots[1]` → `FDRAGON_JP_5_GRAND` ("5K"). Nhãn
+"1K"/"5K" là chữ của nhà vận hành cũ (giá xu 1.000 và 5.000), không phải tên bậc thêm — giữ nguyên bản chụp.
+
+🔴 Bản nháp ngày 27/12 của mục này viết "chỉ có hai khoá, phiếu ghi 3, 4, 5 là nhầm": **sai**, vì lúc ấy mới đọc bảng hũ
+mà chưa đọc `JackpotConfigManager.ts`. Phiếu đúng.
 
 ## 10. Trang quản trị
 
@@ -218,5 +229,9 @@ Theo khuôn của họ: `SimmsJsonRest.AllGamesHistory.cs` và `HistoryRounds.cs
 
 ## 13. Còn lại
 
-Gói 2: lớp khung (`NguLongFrames`), cắm vào host và sảnh, migration, lịch sử. Gói 3: trang quản trị, e2e hai cổng,
-`HOP-DONG-NGU-LONG.md` đầy đủ.
+Gói 2 (xong 27/12, `caad0fec2`): lớp khung `NguLongFrames` + bài vàng bốn phiên, migration V1035 mười quỹ, cắm vào
+lịch sử và sảnh, trang quản trị, `HOP-DONG-NGU-LONG.md` đủ mục.
+
+Còn lại, chờ chat 47 gộp `Cc30SlotHosting.Version` theo gid: đăng ký 627 vào host (một dòng trong `Version`, một dòng
+trong `WireDialect`, nới điều kiện tiêm `Cc30SlotPoolReader`), rồi `Cc30SlotGridTests`, `*Composition*` hai bộ và e2e
+hai cổng.
