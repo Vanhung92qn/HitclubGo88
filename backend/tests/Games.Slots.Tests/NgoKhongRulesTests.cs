@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.NgoKhong;
 using static Games.Slots.NgoKhong.NgoKhongSymbols;
@@ -344,6 +345,18 @@ public sealed class NgoKhongRulesTests
                 var grid = slot.ReadGrid(step.Shown)!;
                 Assert.Equal((Reels, Rows, Cells), (grid.Reels, grid.Rows, grid.Cells.Count));
                 Assert.DoesNotContain(Cc30SlotGrid.NoCell, grid.Cells);
+
+                // \U0001f534 And the same grid off a step CUT the way the admin page is served one of a session still open:
+                // game.slot_admin_seen (V470, through V963's grids) takes After, Winner and Reveals out, so a reader that went
+                // looking in After would read a null here and the page would 500 on every open session.
+                var cut = Cut(step.Shown);
+                Assert.DoesNotContain("\"After\"", cut, StringComparison.Ordinal);
+                var seen = slot.ReadGrid(cut)!;
+                Assert.Equal(grid.Cells, seen.Cells);
+                Assert.Equal(grid.Lit, seen.Lit);
+                Assert.Equal(grid.Marks, seen.Marks);
+                Assert.Equal(grid.Free, seen.Free);
+
                 if (step.Next is not { } next)
                 {
                     break;
@@ -352,6 +365,18 @@ public sealed class NgoKhongRulesTests
                 step = slot.Advance(step.State, next, 0, random)!;
             }
         }
+    }
+
+    /// <summary>A step's shown as the admin page is served it while the session is open: without After, Winner or Reveals.</summary>
+    private static string Cut(string shown)
+    {
+        var seen = JsonNode.Parse(shown)!.AsObject();
+        foreach (var key in new[] { "After", "Winner", "Reveals" })
+        {
+            seen.Remove(key);
+        }
+
+        return seen.ToJsonString();
     }
 
     private static NgoKhongBoard Struck(int kind, bool lands)
