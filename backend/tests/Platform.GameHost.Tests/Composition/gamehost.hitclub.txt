@@ -857,6 +857,7 @@ GET /volta/volta/statistics/{league}/{eventId} order 0 rate c5-live-address hand
 POST /cc30/action/3932/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.Super.SicboSuperRest.lambda
 POST /cc30/action/3971/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
 POST /cc30/action/3979/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.SicboRest.lambda
+POST /cc30/action/3997/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Baccarat.Classic.BaccaratClassicRest.lambda
 POST /cc30/action/3998/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.Dragon.SicboDragonRest.lambda
 POST /cc30/auth/token/login order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
 POST /cc30/history/update-settings order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda

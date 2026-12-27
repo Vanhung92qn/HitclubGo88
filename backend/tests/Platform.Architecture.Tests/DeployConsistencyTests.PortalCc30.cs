@@ -24,9 +24,10 @@ public sealed partial class DeployConsistencyTests
     /// T413/RoomView3998.js:178 and T413/HistoryPopup3998.js:296, the last result at T411/GameLayer3998.js:499 and T411/StatisticPanel3998.js:310,
     /// the top winners at T413/RoomView3998.js:207 and T413/TopWinners3998.js:146, the table's player list at
     /// T414/ListUserPopupController3998.js:61 and :95, and the history switch at T408/HistorySetting3998.js:120. Baccarat Classic 3997 asks
-    /// three: the statistic at scripts/T186/BTAnalytics_v2.js:75 (its own path, subgames/ktek_rng_3997/scripts/T128/ConfigBacarat.js:41), the
-    /// top winners at scripts/T200/BTPopupTopWiner.js:62 and :76, and the user history at
-    /// subgames/ktek_rng_3997/scripts/T131/PopupHistoryBacarat.js:173 — never the last result: its bundle registers the handler
+    /// four: the statistic at scripts/T186/BTAnalytics_v2.js:75 (its own path, subgames/ktek_rng_3997/scripts/T128/ConfigBacarat.js:41), the
+    /// top winners at scripts/T200/BTPopupTopWiner.js:62 and :76, the user history at
+    /// subgames/ktek_rng_3997/scripts/T131/PopupHistoryBacarat.js:173, and the table's player list at scripts/T200/BTPopupListUser.js:119
+    /// and :132 — never the last result: its bundle registers the handler
     /// (T347/Director3997.js:39) but fires it nowhere, its road reading the statistic instead.
     /// Sicbo Super's three of its own, Client/hitclub/assets/subgames/ktek_rng_3932/scripts: its top winners at
     /// T435/BTPopupTopWiner3932.js:61-67 and :75-81, its table's player list at T424/BTDirector3932.js:910-921, and the chart popup's
@@ -40,7 +41,7 @@ public sealed partial class DeployConsistencyTests
         "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
         "/history/getLastResult", "/action/5998/getTopWinnersInfo", "/jackpothistory/rng",
         "/action/3998/getTopWinnersInfo", "/action/3998/getTablePlayers", "/history/update-settings",
-        "/history/getStatisticBaccarat", "/action/3997/getTopWinnersInfo",
+        "/history/getStatisticBaccarat", "/action/3997/getTopWinnersInfo", "/action/3997/getTablePlayers",
         "/action/3932/getTopWinnersInfo", "/action/3932/getTablePlayers", "/history/getStatisticHistory",
     ];
 

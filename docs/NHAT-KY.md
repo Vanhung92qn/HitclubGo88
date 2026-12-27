@@ -206,6 +206,32 @@ Mục mới nhất ở trên cùng.
   Hitclub, 3.120 ô ở Go88). Đếm lệnh theo `cId` khác nhau, không đếm khung.
 - **Công tắc 622 vẫn đóng.** Trang quản trị có mục `622` và 14 ảnh chép nguyên byte (449.898 byte, Hitclub và Go88 băm khớp từng tệp).
 
+## 2026-12-28 — Baccarat Classic 3997 (gid 2420): trang chỉnh cầu, danh sách người trong bàn, bài chơi thử (chat 43)
+
+- **Game**: Baccarat bản Ktek, bàn đông người thứ hai của họ cc30 (sau Sicbo Dragon 2407) và bàn đầu tiên **chia bài**. Sáu ghế, bàn `3997T000001`, cảnh `R3997`/`R3997L`, bundle `subgames/ktek_rng_3997`, ô sảnh `ktrng_3997`.
+  Năm cửa: 1 Con Đôi, 2 Con, 3 Hoà, 4 Cái, 5 Cái Đôi (ô 6 của dây là hộp cái). **Một bộ bài** mỗi ván, khác Kim Tài 420. Dây tên **DÀI** (`commandId`, không phải `cId`).
+- **Giá trả riêng của bản**: hoà 1:9 và đôi 1:15 (Kim Tài: 1:8 và 1:11). `BaccaratVariants.PaytableOf` giữ hai bảng; trang admin đọc đúng bảng của bản mình.
+- **Trang chỉnh cầu là một trang cho mỗi bản** (gói 4): `Baccarat.tsx` nhận `gameId`, hai mục trong `gamePages.tsx` (“Baccarat Kim Tài” 420 và “Baccarat (Hitclub/Go88)” 2420), 19 ảnh riêng của 2420 dưới
+  `Platform.Admin/web/public/baccarat-classic/` (54 KB, có `SOURCES.md`). `paysOf()` **ném lỗi** với bản lạ thay vì lặng lẽ dùng bảng của Kim Tài. `AdminGameEndpoints` không còn ghi cứng 420:
+  mọi bản trong `BaccaratVariants` đều có cửa, và hai tay viết trả 404 **sau** kiểm superadmin và CSRF. `AdminPaytableTests` đọc thẳng hai bảng giá trong TS và so với `PaytableOf` — đột biến (đổi hoà 100.000→90.000, bỏ dòng 2420) đều đỏ.
+- 🔴 **Danh sách người trong bàn trả 404** (gói 5, do chơi thử bắt được): gói 3 viết “bundle có tay cầm nhưng không bắn” — **sai**. Danh sách không nằm trong bundle mà là
+  `scripts/T200/BTPopupListUser.js` dùng chung, gắn ở `R3997L` chỗ `Game/Right/ListUserPopupNode`. Nay có `action/3997/getTablePlayers`, và **chia trang thật**: `{currPage, totalPage, players}`, 15 dòng một trang,
+  mở xin trang 1, cuộn tới đáy xin trang kế. Khác Kim Tài 3971 (luôn đọc lại từ đầu). `GameWriterBacarat.js:926-953` **bỏ cả câu trả lời** khi thiếu `currPage` hoặc bằng 0 ⇒ ba khoá phải viết đủ.
+- 🔴 **Một nút của cảnh mang U+0008 trong tên**: `extendPlayers\bParent` (`R3997L.fire`). In cây cảnh ra không thấy ký tự đó, chép lại tên rồi `getChildByName` trả `null`. Bài chơi thử tìm theo **tên riêng**
+  rồi ghi lại đường dẫn tìm được. Ghi vào hợp đồng §11.1.
+- 🔴 **`game.baccarat_round.steered` không phải bằng chứng của lệnh đặt kết quả**: bài chia lúc MỞ ván mà đã đúng lớp người vận hành đặt thì đứng nguyên, `steered` vẫn `false`, nhưng dòng lệnh vẫn
+  được đánh dấu đã dùng. Bằng chứng đúng: `baccarat_result_override.status = 2` + `applied_round_id`. Hợp đồng §11.2.
+- 🔴 **3997 không gọi `history/getStatisticHistory`** (chat 37 hỏi): `Config3997.js:22` kế thừa `ConfigBacarat`, `ConfigBacarat.js:39-41` khai `STATISTIC: "history/getStatisticBaccarat"`, và `BTBaseConfig.js:212-225`
+  trộn theo kiểu `o[s] = o[s] || a[s]` ⇒ **con thắng**. Quét cả bundle: đúng một chuỗi `history/…`.
+- **Bài chơi thử** `e2e/genb-baccarat-flow.mjs`: ô sảnh → cảnh R3997, năm cửa với tỉ lệ khung gửi, thang chip của server, bàn đầy khách ảo, một ván đặt Cái thắng (trả 19.500 trên 10.000) và một ván đặt Con
+  thắng (thua 10.000) đọc **từng lá bài**, chat khách ảo + câu của chính mình, bốn popup, ra sảnh bằng menu của bàn rồi vào lại giữa ván, sổ cân với ví. Danh sách người: mở → trang 1, cuộn đáy → trang 2,
+  không dòng nào trùng. **Xanh cả hai cổng** trên bản client ĐANG phát hành (`*-2712z`).
+- **Bẫy đã gặp**: `isSetUpGame` của 3997 không bao giờ bật (chỉ `Director3998` bật) ⇒ đợi nó là treo; `node.emit('click')` **không** chạy `clickEvents` của `cc.Button` (phải bấm thật);
+  `_listChatItem` chứa **node**, không chứa component; `BTPopupListUser` để dòng dưới `viewList` còn `BTPopupTopWiner` dưới `content`; `players` là **chuỗi ghép phẩy**, không phải mảng; `gameNum` là `"#4"`
+  nên `Number()` ra `NaN`; **trang cuối của danh sách người ngắn hơn 15 dòng** (khách ảo ra vào nên mỗi lượt một số), đòi đủ 15 là đỏ oan. Golden của `*Composition*` nằm trong `bin` ⇒ chạy `--no-build` sau khi sửa golden thì đỏ giả: phải build lại trước.
+- **Chốt kiểm**: `Games.Baccarat.Tests` 240/240 · `*AdminAccess*` 2/2 · `*AdminHostListing*` 2/2 · `*Composition*` cả GameHost (4/4) lẫn Api (8/8) · trọn `Platform.Architecture.Tests` 129/129 · `npm run build` của trang admin · e2e
+  hitclub và go88 PASS.
+
 ## 2026-12-28 — Lượt 34: bảy game Ktek vào nền, công tắc còn đóng (lead)
 
 - **Vào main với công tắc đóng**: Baccarat Classic 2420 (chat 43), Kho Báu Tứ Linh 628 (chat 44), nửa sổ của Sicbo Super 3407 (chat 37), Thỏ Ngố 632 (chat 48), Linh Châu Ất Tỵ 623 (chat 39), Bí Mật Cleopatra 630 (chat 46), và gói 4a của Rồng Hổ
