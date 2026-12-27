@@ -234,6 +234,7 @@ public static class Cc30Slots
         new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
         new Games.Slots.NguLong.NguLongGame(),
         new Games.Slots.TuLinh.TuLinhGame(),
+        new Games.Slots.CungHyPhatTai.CungHyPhatTaiGame(),
         new Games.Slots.PitchRhythm.PitchRhythmGame(),
         new Games.Slots.ThoNgo.ThoNgoGame(),
         new Games.Slots.Cleopatra.CleopatraGame(),
