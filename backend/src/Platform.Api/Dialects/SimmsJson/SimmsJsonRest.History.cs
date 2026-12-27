@@ -10,6 +10,7 @@ using Games.TaiXiu.Md5;
 using Games.XocDia.LiveSevenGates;
 using Platform.Core.Identity;
 using Platform.Core.Live;
+using Platform.Core.Time;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.HacHong;
 using Platform.Infrastructure.Games.RussianRoulette;
@@ -135,7 +136,7 @@ internal static partial class SimmsJsonRest
             HacHongHistory => await HacHongBetsAsync(services.GetRequiredService<HacHongHistoryStore>(), session.PlayerId, skip, take, ct),
             // Cò Quay Nga is 98 to its client and runs as 611: a row a round, settled or refunded (SimmsJsonRest.RussianRouletteHistory.cs).
             RussianRouletteHistory => await RussianRouletteBetsAsync(
-                services.GetRequiredService<RussianRouletteHistoryStore>(), session.PlayerId, skip, take, ct),
+                services.GetRequiredService<RussianRouletteHistoryStore>(), services.GetRequiredService<BusinessCalendar>(), session.PlayerId, skip, take, ct),
             // Long Tu is "vgmn_203" to its client and runs as 612: a row a round, settled or refunded (SimmsJsonRest.LongTuHistory.cs).
             LongTuHistory => await LongTuBetsAsync(services.GetRequiredService<LongTuHistoryStore>(), session.PlayerId, skip, take, ct),
             // Aviator Classic is 221 to its client and runs as 2506: a row a bet of a round that ended (SimmsJsonRest.AviatorClassicHistory.cs).

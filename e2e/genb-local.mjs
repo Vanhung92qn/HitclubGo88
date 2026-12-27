@@ -94,6 +94,10 @@
 //                       vgmn_98 - docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md, step RR9): as hachong-wire for 611 (Jackpot:Games:611:Enabled,
 //                       its switch opened and closed again by the script, no admin - the game's admin page is its own package, so the
 //                       round shows the result it drew and the script checks the commitment the open published);
+//                       russianroulette-flow is genb-russianroulette-flow.mjs (a browser: Co Quay Nga 611 through the client's own
+//                       scene - the lobby tile vgmn_98, a colour gate and a chamber gate tapped by the table's own hit test, the
+//                       shooting show watched whole, the balance against the ledger, out to the lobby and in again, the bet history in
+//                       the game), the same switch and jackpot as russianroulette-wire;
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
@@ -184,7 +188,7 @@ const SCRIPTS = {
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
-  'russianroulette-wire': 'genb-russianroulette-wire.mjs',
+  'russianroulette-wire': 'genb-russianroulette-wire.mjs', 'russianroulette-flow': 'genb-russianroulette-flow.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
   'daovang-flow': 'genb-daovang-flow.mjs',
   'longtu-wire': 'genb-longtu-wire.mjs', 'longtu-flow': 'genb-longtu-flow.mjs',
@@ -244,7 +248,7 @@ const TAMHOA = phases.includes('tamhoa-wire');
 // Hắc Hồng 610 likewise (V920 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 5006.
 const HACHONG = phases.includes('hachong-wire');
 // Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
-const RUSSIANROULETTE = phases.includes('russianroulette-wire');
+const RUSSIANROULETTE = phases.includes('russianroulette-wire') || phases.includes('russianroulette-flow');
 const HACHONG_FLOW = phases.includes('hachong-flow');
 // Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
 // Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
@@ -866,6 +870,7 @@ for (const phase of code === 0 ? phases : []) {
       'russianroulette-wire': `---- ${portal}: a round of Cò Quay Nga 611 (the client's vgmn_98) without a browser, on the result it drew`,
       'longtu-wire': `---- ${portal}: a round of Long Tu 612 (the client's vgmn_203) without a browser, on the cards it drew`,
       'longtu-flow': `---- ${portal}: Long Tu 612 (the client's vgmn_203) through the page: in from the tile, a bet, the result, out and in again`,
+      'russianroulette-flow': `---- ${portal}: Cò Quay Nga 611 through the page: the tile, two gates tapped, the show, the balance, the bet history`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
