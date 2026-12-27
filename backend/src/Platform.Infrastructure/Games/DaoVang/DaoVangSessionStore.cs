@@ -477,7 +477,7 @@ public sealed partial class DaoVangSessionStore(
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT s.player_id, p.display_name, s.stake, s.held, s.mines, s.gold
+            SELECT s.player_id, p.display_name, s.stake, s.held, s.mines, s.gold, s.ended_at
               FROM game.daovang_session AS s
               JOIN identity.player AS p ON p.id = s.player_id
              WHERE s.status = {(short)SessionStatus.Taken} AND s.held > 0
@@ -494,7 +494,8 @@ public sealed partial class DaoVangSessionStore(
                 reader.GetString(1),
                 reader.GetInt64(2),
                 reader.GetInt64(3),
-                Paytable.FactorOf(reader.GetInt16(4), reader.GetInt16(5))));
+                Paytable.FactorOf(reader.GetInt16(4), reader.GetInt16(5)),
+                reader.GetFieldValue<DateTimeOffset>(6)));
         }
 
         return plays;

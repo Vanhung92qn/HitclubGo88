@@ -137,26 +137,31 @@ public sealed class PlayerTotpStore(NpgsqlDataSource dataSource, TimeProvider ti
                 null);
         }
 
-        if (Totp.Match(pending, code, time.GetUtcNow()) is not { } step)
+        if (Totp.Match(pending.Secret, code, time.GetUtcNow()) is not { } step)
         {
             return new TotpChange(TotpChangeFate.WrongCode, null);
         }
 
+        // 🔴 The sealed bytes the code was checked against are part of the WHERE: a second tab opening the security tab between the read
+        // above and this statement draws a NEW secret over the pending row, and confirming THAT one on a code from the OLD QR would
+        // register an authenticator whose code the player's phone cannot make — an account nobody could ever unbind (lead, 27/12).
         await using var confirm = dataSource.CreateCommand(
             """
             UPDATE identity.player_totp
                SET confirmed_at = $2, last_step = $3
              WHERE player_id = $1
                AND confirmed_at IS NULL
+               AND secret = $4
                AND (last_step IS NULL OR last_step < $3)
             RETURNING login_action, withdraw, withdraw_safe
             """);
         confirm.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
         confirm.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = time.GetUtcNow() });
         confirm.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = step });
+        confirm.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bytea, Value = pending.Sealed });
         return await StateOfAsync(confirm, cancellationToken).ConfigureAwait(false) is { } state
             ? new TotpChange(TotpChangeFate.Done, state)
-            // Another request confirmed it, or spent this very code, between the read and here.
+            // Another request confirmed it, spent this very code, or drew another secret between the read and here.
             : new TotpChange(TotpChangeFate.WrongCode, null);
     }
 
@@ -223,14 +228,43 @@ public sealed class PlayerTotpStore(NpgsqlDataSource dataSource, TimeProvider ti
     }
 
     /// <summary>
+    /// Whether <paramref name="code"/> is this moment's for the registered authenticator, SPENT if it is — the second factor of a password
+    /// sign-in (docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.11). False when the portal has no key, none is registered, the code is wrong, or it
+    /// was spent already: the login then owes a code still, and nothing about the account is told apart.
+    /// </summary>
+    public async Task<bool> SpendLoginCodeAsync(long playerId, string? code, CancellationToken cancellationToken)
+    {
+        if (await StepAsync(playerId, code, cancellationToken).ConfigureAwait(false) is not { } step)
+        {
+            return false;
+        }
+
+        // The spend IS the work here: one conditional update, so one code admits one sign-in.
+        await using var spend = dataSource.CreateCommand(
+            """
+            UPDATE identity.player_totp
+               SET last_step = $2
+             WHERE player_id = $1
+               AND confirmed_at IS NOT NULL
+               AND (last_step IS NULL OR last_step < $2)
+            RETURNING player_id
+            """);
+        spend.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        spend.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = step });
+        return await spend.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long;
+    }
+
+    /// <summary>
     /// The step <paramref name="code"/> matches the REGISTERED authenticator at, or null — the portal has no key, none is registered, or
     /// the code is not one of this moment's. Nothing is written: the caller SPENDS the step in the one statement that does its work,
     /// whose WHERE demands a step past the last taken.
     /// </summary>
     private async Task<long?> StepAsync(long playerId, string? code, CancellationToken cancellationToken) =>
         protector is not null
-        && await SecretAsync(playerId, confirmed: true, cancellationToken).ConfigureAwait(false) is { } secret
-            ? Totp.Match(secret, code, time.GetUtcNow())
+        && await SecretAsync(playerId, confirmed: true, cancellationToken).ConfigureAwait(false) is { } stored
+            // A registered row's secret cannot change under a caller: QrAsync writes only over a PENDING row, and an unbind deletes the
+            // row outright, which the "confirmed_at IS NOT NULL" of each statement below then finds gone.
+            ? Totp.Match(stored.Secret, code, time.GetUtcNow())
             : null;
 
     /// <summary>Why a change came back empty: the key, no authenticator, or the code itself. Asked only after one did.</summary>
@@ -246,8 +280,12 @@ public sealed class PlayerTotpStore(NpgsqlDataSource dataSource, TimeProvider ti
             null);
     }
 
-    /// <summary>The stored secret, opened — of the pending row or of the registered one; null when there is no such row.</summary>
-    private async Task<byte[]?> SecretAsync(long playerId, bool confirmed, CancellationToken cancellationToken)
+    /// <summary>
+    /// The stored secret of the pending row or of the registered one — both the sealed bytes as the row holds them and the secret they
+    /// open to; null when there is no such row. The sealed bytes go back into the WHERE of the statement that acts on what was read
+    /// (<see cref="RegisterAsync"/>), so the row cannot have become another secret in between.
+    /// </summary>
+    private async Task<(byte[] Sealed, byte[] Secret)?> SecretAsync(long playerId, bool confirmed, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             confirmed
@@ -255,7 +293,7 @@ public sealed class PlayerTotpStore(NpgsqlDataSource dataSource, TimeProvider ti
                 : "SELECT secret FROM identity.player_totp WHERE player_id = $1 AND confirmed_at IS NULL");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
         return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is byte[] stored
-            ? protector!.Open(stored)
+            ? (stored, protector!.Open(stored))
             : null;
     }
 

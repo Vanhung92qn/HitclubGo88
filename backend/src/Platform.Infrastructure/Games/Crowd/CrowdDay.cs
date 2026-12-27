@@ -74,12 +74,18 @@ public static class CrowdDay
         2506 => 100,
         // Bát Môn 601's virtual table (V985; the owner, 2026-12-26): standing guests, the table's count shown from them.
         601 => 100,
+        // Hắc Hồng 610's virtual table (V921; the lead's ticket 23 of 2026-12-27): standing guests, the table's count (tTU) shown from them.
+        610 => 100,
         // Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 (V810): standing guests, as the C5 pages'.
         2305 or 2306 => 100,
         // Siêu Tốc MD5 2303's chat (V845; the lead's ticket of 2026-12-27): standing guests, who only talk.
         2303 => 100,
+        // Đào Vàng 607 (V881; the lead's ticket of 2026-12-27): the names of its "who is playing" list, and the count beside them.
+        607 => 100,
         // Number Game 609's room (V901; the ticket of 2026-12-27): standing guests, whose tickets the page's "Vé cược" board shows.
         609 => 100,
+        // Cò Quay Nga 611's virtual table (V931; the lead's ticket 24 of 2026-12-27): standing guests, the table's count (tTU) shown from them.
+        611 => 100,
         _ => 0,
     };
 

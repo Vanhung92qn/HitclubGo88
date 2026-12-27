@@ -106,4 +106,5 @@ public sealed record DaoVangView(
 
 /// <summary>One row of the "who else is playing" list (<c>tPI</c>, and the <c>d</c> of cmd 1504; §9).</summary>
 /// <param name="Factor">What the session paid, in hundredths of the stake: the client prints it as <c>v.toFixed(2) + "x"</c>.</param>
-public sealed record DaoVangPlay(long PlayerId, string Name, long Stake, long Paid, long Factor);
+/// <param name="At">When it ended: what the list is ordered by, so a real session and a guest's turn fall in one order.</param>
+public sealed record DaoVangPlay(long PlayerId, string Name, long Stake, long Paid, long Factor, DateTimeOffset At);

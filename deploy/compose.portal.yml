@@ -99,6 +99,12 @@ x-portal-app-env: &portal-app-env
   # master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V985, page "Bot
   # & bàn ảo"). Nothing shows while 601's switch is closed. Only the gamehost reads it.
   BatMon__Bots__Enabled: "true"
+  # Hắc Hồng's virtual table (610, a generation-B game; the lead's ticket 23 of 2026-12-27, docs/cong/go88/HOP-DONG-HAC-HONG.md section 8.5):
+  # display only - the crowd's names (kind 3) in its six chairs and standing, shown betting in its entries' totals, and chatting there - never
+  # a bet, a row or a ledger entry; what they show staked goes into the jackpot's pool, which is no money either. ON, written here and not in
+  # .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V921,
+  # page "Bot & bàn ảo"). Nothing shows while 610's switch is closed. Only the gamehost reads it.
+  HacHong__Bots__Enabled: "true"
   # Siêu Tốc MD5's virtual table (2303, a generation-B game; the lead's ticket of 2026-12-27, docs/cong/go88/HOP-DONG-LO-DE.md section 9):
   # the crowd's names (kind 3) talking in its chat - words only, never a ticket, a row or a ledger entry. ON, written here and not in .env;
   # the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests and how much they say are its row of the bot settings
@@ -110,6 +116,19 @@ x-portal-app-env: &portal-app-env
   # (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests, their bet share and how much they say are its row of the bot settings
   # (V901, page "Bot & ban ao"). Nothing is drawn while no login has 609's page open. Only the gamehost reads it.
   NumberGame__Bots__Enabled: "true"
+  # Đào Vàng's virtual people (607, a generation-B game; the lead's ticket of 2026-12-27, docs/cong/go88/HOP-DONG-DAO-VANG.md section 9):
+  # display only - the crowd's names (kind 3) shown having taken money in its "who is playing" list, and the count of players beside them -
+  # never a session, a row or a ledger entry. The game has no table, no seat and no chat. ON, written here and not in .env; the master alone
+  # (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many names, how often each plays and the audience are its row of the bot settings (V881,
+  # page "Bot & bàn ảo"). Nothing shows while 607's switch is closed. Only the gamehost reads it.
+  DaoVang__Bots__Enabled: "true"
+  # Cò Quay Nga's virtual table (611, a generation-B game; the lead's ticket 24 of 2026-12-27,
+  # docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md section 8.5): display only - the crowd's names (kind 3) shown betting in its eight gates'
+  # totals, counted at the table (tTU), listed by 8016 and chatting there - never a bet, a row or a ledger entry; what they show staked
+  # goes into the jackpot's pool, which is no money either. The game has no chair, so they sit nowhere. ON, written here and not in .env;
+  # the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): its people, bet share and chat are its row of the bot settings (V931,
+  # page "Bot & bàn ảo"). Nothing shows while 611's switch is closed. Only the gamehost reads it.
+  RussianRoulette__Bots__Enabled: "true"
 
   # Live Tài Xỉu 2305's and Live Xóc Đĩa 2306's virtual tables (the owner's ticket of 2026-12-26, docs/cong/THIET-KE-LIVE-DOI-B.md section 4):
   # display only - the crowd's names (kind 3) in their rooms' count and list, their chips in the totals, their chat and gifts to the dealer -
@@ -175,7 +194,14 @@ services:
     mem_limit: 512m
 
   api:
-    environment: *portal-app-env
+    environment:
+      <<: *portal-app-env
+      # Of a hundred image captchas, how many are of the COLOUR kind - six symbols in two colours, of which the player types those of the
+      # colour the label names (docs/cong/go88/HOP-DONG-DANG-NHAP.md section 2.7); the rest are the plain four-symbol kind. Both portals
+      # alike, as the owner asked on 18/12 ("khoang nua nua"). The label is the server's text in c.message, and the client as it is
+      # released shows it above the image in all three popups. The api alone reads it; a value that is not 0 to 100 stops the host, and
+      # the code's own default (no key at all) is 0.
+      Identity__CaptchaColourShare: "50"
     mem_limit: 384m
 
   # The admin keeps its own role and pool (backoffice_app, compose.yml): only the portal and the origin change.

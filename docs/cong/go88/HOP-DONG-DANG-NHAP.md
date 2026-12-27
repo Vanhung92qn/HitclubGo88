@@ -508,7 +508,7 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
 
 | Đường | Client gọi | Server làm | Trả |
 |---|---|---|---|
-| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha; không đọc thân | `{auth: 1, c: {color: 0, token, b64, message: ""}}` |
+| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha; không đọc thân | `{auth: 1, c: {color: 0, token, b64, message}}` — `message` là nhãn của ảnh (xem mục Captcha) |
 | `POST /api/user/login` | [H] PDN | captcha trước, rồi đăng nhập | `data: [{session_id, token, token2, username, fullname}]` |
 | `POST /api/user/register` | [H] PDK | công tắc đăng ký, captcha, rồi `SignUpAsync` | như đăng nhập |
 | `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết hay bị khoá: `{status: "FAIL", code: 401, message, data: []}`; không rõ: HTTP 503 (dưới đây) |
@@ -546,13 +546,29 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
 **Captcha** (luôn hiện khi đăng nhập):
 - Chủ duyệt Q7 + Q8 (13/12, lead cổng chuyển): *"đồng ý duyệt"*. Nghĩa là:
   - ảnh kiểu A2: chữ đặc lấy từ đường viền DejaVu Sans, như bảng mẫu đã gửi chủ;
-  - 4 ký tự, gõ chữ hoa hay chữ thường đều được;
+  - 4 ký tự (loại thường), gõ chữ hoa hay chữ thường đều được;
   - bỏ các ký tự dễ nhầm `0 O o 1 l I i`;
   - bảng gập: loại một chữ cái là loại cả hai dạng ⇒ 23 chữ (a–z trừ i, l, o; mỗi chữ hiện ra dạng hoa hoặc thường) cộng các số 2–9,
     tức 31 ký hiệu (`CaptchaAlphabet.Symbols`).
-- Ảnh (`CaptchaPainter`): PNG RGBA 200×50 nền trong suốt. Mỗi ký tự một màu đậm, cỡ 40–56 px, độ cao và độ nghiêng lệch nhau, dời vào
-  trong khung nếu chạm mép; thêm 1–2 đường sóng mảnh và 170 chấm màu. Client ghép `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và
-  trình duyệt tự nhận PNG.
+- 🔴 **Hai loại ảnh** (chat 03 đợt 4, gói 3a, 27/12 — chủ báo site thật có loại "gõ các ký tự một màu"):
+
+  | Loại | Vẽ | Phải gõ | Nhãn (`c.message`) |
+  |---|---|---|---|
+  | thường | 4 ký hiệu, mỗi ký hiệu một màu | cả 4 | `Nhập các ký tự bên dưới` |
+  | màu | 6 ký hiệu đúng HAI màu | 2–3 ký hiệu của màu được gọi tên, theo đúng thứ tự trái→phải | `Hãy nhập các ký tự màu <đỏ\|xanh lá\|xanh dương\|tím>` |
+
+  - **Nhãn là chữ của server**: client chỉ hiển thị (`T024/CaptchaManager.ts`:111-124 đọc `c.message`; `T024/Captcha.ts`:42-46
+    `showMessage` đặt vào `lbMessage`). Ba popup đều nối `lbMessage` trong prefab: đăng nhập (`PopupDangNhapPublic.prefab` — popup mà
+    `showPopupDangNhap` dựng, `T642/CommonPrefabsManager.ts`:1162-1164 [H] / :1093-1095 [G]; `PopupDangNhap.prefab` không được dựng ở đâu),
+    đăng ký, đổi mật khẩu. `c.color` **không chỗ nào đọc** (chỉ gán ở CaptchaManager:116) ⇒ server vẫn gửi `0`.
+  - **Cặp màu không bao giờ đọc nhầm nhau**: (đỏ, xanh lá), (đỏ, xanh dương), (tím, xanh lá). Không có cặp xanh lá–xanh dương hay
+    đỏ–tím. Sóng và chấm nhiễu của loại màu vẽ bằng **xám**, không bao giờ bằng màu của ký hiệu.
+  - **Tỉ lệ**: khoá `Identity:CaptchaColourShare` (0–100, phần trăm số ảnh ra loại màu). Chỉ `IdentityOptions` đọc khoá; mã của captcha
+    nhận một con số qua DI (`CaptchaKinds`) — giá trị ngoài 0–100 hay không phải số ⇒ **host không khởi động**. Mặc định trong mã (không
+    có khoá) = 0; `deploy/compose.portal.yml` đặt `"50"` cho api của cả hai cổng ("khoảng nửa nửa", chủ 18/12).
+- Ảnh (`CaptchaPainter`): PNG RGBA 200×50 nền trong suốt. Mỗi ký tự một màu đậm, cỡ 40–56 px (loại màu 30–42 px, 6 ký hiệu chia đều
+  khung), độ cao và độ nghiêng lệch nhau, dời vào trong khung nếu chạm mép; thêm 1–2 đường sóng mảnh và 170 chấm. Client ghép
+  `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và trình duyệt tự nhận PNG.
   - Bộ ghi PNG tự viết (`PngEncoder`: `ZLibStream` của .NET, CRC-32 tự viết); không `System.Drawing`, không gói NuGet.
   - Vẽ chỉ bằng phép tính IEEE (hàm sin tự viết, không `Math.Sin`) và nguồn ngẫu nhiên tiêm vào (`ICaptchaRandom`; production dùng
     `RandomNumberGenerator`) ⇒ cùng nguồn thì cùng điểm ảnh trên mọi máy. Bài golden băm điểm ảnh RGBA, không băm byte PNG (byte nén có
@@ -566,13 +582,19 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
     `d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e`). Ta không phát tệp phông nào, và tên dữ liệu không chứa "Bitstream"
     hay "Vera".
 - Kho `identity.captcha` (V575): khoá chính là SHA-256 của token (token `cp_` + 32 byte ngẫu nhiên); đáp án lưu dạng rõ đã gập chữ
-  thường. Khoảng 31⁴ ≈ 0,92 triệu đáp án: băm cũng dò lại được ngay, nên băm không che gì; dòng sống 4 phút và chỉ dùng một lần.
-  Ràng buộc cột `ck_captcha_answer` và bộ sinh dùng chung MỘT bảng ký hiệu (bài test thử đủ 94 ký tự in được); ảnh chỉ vẽ dạng hoa hay
-  thường của nó.
+  thường — với loại màu là 2–3 ký hiệu của màu được gọi tên, KHÔNG phải cả 6 ký hiệu vẽ ra. Khoảng 31⁴ ≈ 0,92 triệu đáp án: băm cũng dò
+  lại được ngay, nên băm không che gì; dòng sống 4 phút và chỉ dùng một lần. Ràng buộc cột `ck_captcha_answer` và bộ sinh dùng chung MỘT
+  bảng ký hiệu (bài test thử đủ 94 ký tự in được); ảnh chỉ vẽ dạng hoa hay thường của nó. **V822** nới ràng buộc từ đúng 4 ký hiệu thành
+  2–4 (chỉ nới, không backfill, chạy được trên DB đang sống).
 - Hạn 240 s (client tự báo hết hạn sau 180 s, CAP `timeCaptchaExpired`); một lần dùng bằng cập nhật có điều kiện (kiểm số dòng = 1); so
   bằng phép so thời gian hằng; sai đáp án thì captcha VẪN đã bị tiêu. `IdentityHousekeeping` xoá dòng 1 giờ sau khi hết hạn.
-- Một loại captcha cho cả đăng nhập lẫn đăng ký: PDK:53 chỉ chạy `start()` một lần mỗi vòng đời node, và đóng popup đăng ký thì client
-  chuyển loại về Login (PDK:282). `?register=get-captcha` được nhận và bỏ qua.
+- Một đường cấp ảnh cho cả đăng nhập lẫn đăng ký: PDK:53 chỉ chạy `start()` một lần mỗi vòng đời node, và đóng popup đăng ký thì client
+  chuyển loại về Login (PDK:282). `?register=get-captcha` được nhận và bỏ qua — không chọn được loại ảnh theo đường gọi, vì cả ba popup
+  dùng chung một `CaptchaManager.data`; loại ảnh rút ngẫu nhiên từng lần cấp.
+- e2e `captcha-colour` (`e2e/genb-captcha-colour.mjs`, chạy bằng `e2e/genb-local.mjs` với `Identity__CaptchaColourShare=100`): popup đăng
+  nhập có nhãn gọi tên màu, nhãn đúng bằng `c.message`, nằm TRÊN ảnh 200×50; đáp án trong DB là 2–3 ký hiệu; sáu lần bấm làm mới đều ra
+  loại màu và không cùng một màu; popup đăng ký hiện cùng kiểu nhãn; gõ sai bị từ chối ("Mã xác thực không đúng") và client nhận ảnh mới;
+  gõ đúng các ký hiệu của màu được gọi thì vào sảnh. Xanh ở cả hai cổng 27/12.
 - Không cửa sau: không cờ bỏ captcha, không đáp án cố định, không đường test trong mã production. Bài test đọc đáp án trong DB thử.
 
 **Đăng nhập**, server xét theo thứ tự:
@@ -731,9 +753,64 @@ và bốn đường trên trả `{code:400, message:"Tính năng Authenticator c
 một QR mà không mã nào xác nhận được. Khoá có mặt nhưng sai định dạng (không phải 64 chữ hex) thì cổng **dừng** lúc khởi động: gõ nhầm
 không được phép âm thầm tắt một tính năng bảo mật.
 
-**Chưa làm (gói 1b-2)**: đăng nhập **chưa** hỏi mã, dù `login_action` đã lưu. Khi làm, `ALLOW_LOGIN_OTHER_DEVICE` sẽ xử như "hỏi mọi lần"
-(fail-closed): dây này không lưu dấu vân thiết bị nào (mục 2.7), nên "thiết bị đã thấy" là điều server không biết được; một công tắc bảo
-mật không giữ được lời hứa thì giữ theo lối chặt.
+Đăng nhập hỏi mã: mục 2.11 (gói 1b-2).
+
+### 2.11 Đăng nhập hỏi mã Authenticator — mã 271 (chat 03 đợt 4, gói 1b-2, 27/12)
+
+Client: [H] + [G] `T619/PopupDangNhap.ts` (PDN) — **cùng số dòng cả hai cổng**.
+
+**Client làm gì** (PDN:562-583): bốn mã `271 · 272 · 273 · 274` đều là "còn thiếu một bước", `272` và `274` **không** toast (`message`
+của hai mã đó không bao giờ được thấy); `o.data` đọc có chắn (`void 0 != o.data`), nên trả lời **không cần** `data`; rẽ nhánh theo ô
+`type` **ở cấp trên cùng**: `"TOTP"` (`OTP.E_AUTHENTICATOR`, [H] `T642/GetOTPButton.ts:13`, [G] `T641/…:14`) mở ô nhập 6 số
+(`processLoginWithEAuthenticator`, PDN:721-730), mặc định rơi về Telegram. Gửi lại là **cả lời đăng nhập**: cùng tên, cùng mật khẩu,
+thêm `otp_code` (PDN `requestLogin2`:442-444) và `otp_type` (:471-473), **cùng `token` và `captcha` cũ** (:448-459) — không chỗ nào gọi
+`requestNewCaptcha()` trên đường này.
+
+**Cổng trả lời**: `{status:"FAIL", code:271, message:…, type:"TOTP"}` — `271` vì ba mã kia là của Telegram/đường khác, và vì nó là mã
+duy nhất trong bốn mã **có toast** ⇒ "Vui lòng nhập mã Authenticator OTP." (lần đầu) và "Mã OTP không đúng." (mã sai) đến được mắt người
+chơi. Mã đúng ⇒ trả lời đăng nhập bình thường của mục 2.3.
+
+**Hỏi lúc nào**: ngay sau khi mật khẩu đã đúng, **trước khi** một phiên nào được mở (`PostgresIdentityService.SignInAsync`, cửa
+`LoginOtpGate`). Mật khẩu sai vẫn là mã 1 như cũ: mã 271 không bao giờ nói hộ rằng mật khẩu đúng hay sai cho một tài khoản chưa qua cửa
+mật khẩu. Vì cửa đứng trước `CreateLoginAsync`, một lần đăng nhập còn nợ mã **không** đẩy phiên đang đăng nhập ở máy khác ra
+(`uq_login_one_live`, V005) — người chơi không mất phiên vì một lời đăng nhập dở dang.
+
+🔴 **Captcha** (đo trên client thật, e2e `totp-flow` bắt được — khác với điều tôi đoán lúc đầu): mã **271 KHÔNG nằm trong danh sách
+miễn** ở PDN:516-523, nên ngay khi nhận 271 client **vứt ảnh captcha đi, xin ảnh mới (`requestNewCaptcha`) và XOÁ câu trả lời người chơi
+đã gõ**. Vậy mọi lần gửi lại đều mang **một ảnh chưa ai trả lời** ⇒ không cửa captcha nào cho qua được. Cổng mở một *challenge* trong bộ
+nhớ (`LoginOtpChallenges`) khi trả 271 và **khoá theo TÊN TÀI KHOẢN, không theo ảnh** — ảnh của lần gửi lại là ảnh khác, chẳng còn gì
+của lần đầu để nhận ra ngoài cái tên. Lời gọi **mang `otp_code`** mà tài khoản đó đang nợ mã thì **không bị đòi ảnh**; mật khẩu vẫn kiểm
+lại như mọi lần đăng nhập. Challenge **đóng** khi đăng nhập mở được **và cả khi bị từ chối vì bất cứ lý do nào khác** (mật khẩu sai,
+khoá, bảo trì) ⇒ **một ảnh vẫn chỉ đáng một lần đoán mật khẩu**, đúng như trước: muốn mở được challenge thì phải gõ đúng mật khẩu trước
+đã, và một mật khẩu sai trên đường gửi lại là đóng ngay. Challenge sống đúng bằng tuổi ảnh (`CaptchaPolicy.Lifetime`, 4 phút); cổng khởi
+động lại thì người chơi quay về một ảnh mới — popup tự xử. Mang mã mà **không** có challenge nào đứng (hết hạn, đã đóng) ⇒ `400` +
+`auth: 1` như mọi lời gọi thiếu captcha, và popup bật lại ô captcha (PDN:528-531).
+
+Đánh đổi đã cân nhắc: vì challenge khoá theo tên, một người biết tên tài khoản có thể **đóng** challenge của người khác bằng một lời gọi
+mang mã + mật khẩu sai trong 4 phút đó — người chơi phải trả lời lại một ảnh captcha, không hơn. Chiều ngược lại (không đóng khi mật khẩu
+sai) thì challenge thành giấy phép đoán mật khẩu không cần captcha: chọn phía chặt (CLAUDE.md §3 luật 16).
+
+⚠️ **Vết của client** (chưa vá, không chặn): vì ô captcha vẫn bật mà câu trả lời đã bị xoá, mỗi lần bấm OK ở ô 6 số client tự toast
+"Mã xác thực không được để trống!" (`requestLogin2`:452-456) rồi vẫn gửi đi bình thường. Muốn sạch thì phải vá client (thêm 271 vào danh
+sách miễn ở PDN:516 mà **vẫn** giữ toast `message` — hai việc đang nằm chung một điều kiện) — việc của làn client, không đổi phía cổng.
+
+🔴 **Trần mã sai**: 6 số với cửa sổ ±1 bước là không gian nhỏ khi mật khẩu đã biết ⇒ đếm **theo người chơi**, 10 mã sai trong 15 phút
+(`LoginOtpChallenges.WrongCodesAllowed`), đếm **trước** khi đọc mã (sai hay đúng đều là một lần bắn). Hết trần ⇒ mã 1 với câu chữ của
+`SignInThrottle`, hình dạng giống hệt trần mật khẩu sai.
+
+🔴 **Mã tiêu đúng một lần** cũng ở đường này (`SpendLoginCodeAsync`): bước khớp được ghi bằng chính câu lệnh cho qua, điều kiện
+`last_step IS NULL OR last_step < $step` ⇒ bắt được mã rồi thì không dùng lại được.
+
+`ALLOW_LOGIN_OTHER_DEVICE` xử như **"hỏi mọi lần"** (fail-closed): dây này không lưu dấu vân thiết bị nào (mục 2.7), nên "thiết bị đã
+thấy" là điều server không biết được; một công tắc bảo mật không giữ được lời hứa thì giữ theo lối chặt. `DISABLE_LOGIN_OTP` (và tài
+khoản chưa kích hoạt) đi thẳng như cũ — hai công tắc rút vẫn do mã canh.
+
+**Thiếu `IDENTITY_TOTP_KEY`**: `ReadAsync` đọc được công tắc mà không cần khoá, nhưng không ai kích hoạt được khi khoá vắng (mục 2.10)
+⇒ không tài khoản nào ở trạng thái "hỏi mã mà không xác nhận được mã".
+
+**Đi thật đầu–cuối**: `e2e/genb-totp-flow.mjs` (pha `totp-flow` của `e2e/genb-local.mjs`) chạy cả mục 2.10 và 2.11 qua chính client của
+cổng — mã QR vẽ được dưới CSP của cửa, kích hoạt, lưu thiết lập, đăng xuất, 271, mã sai, mã đúng, và đếm đúng **một** ảnh captcha được
+trả lời cho cả lần đăng nhập. PASS ở **cả hai cổng** (27/12).
 
 ## 3. Socket card
 

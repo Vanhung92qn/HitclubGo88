@@ -311,15 +311,26 @@ public static class MeoTaiLocTumble
     /// (<see cref="ISlotMachine.DrawJackpot"/>). None of them is ever cleared, so the spin collects at least this many. Zero for
     /// a plain draw, where the cells' own table decides.
     /// </param>
-    public static short[] Draw(IRandomSource random, WeightedSymbols cells, MeoTaiLocPays pays, int maxTiers, int multiplier, int jackpots = 0)
+    /// <param name="opening">
+    /// The first grid, thirty cells, where it is given instead of drawn: the grid an operator laid on the admin page
+    /// (<see cref="ISlotMachine.Complete"/>). What falls into it is drawn as ever, so a laid grid tumbles by the game's own
+    /// rules; null draws the first grid too.
+    /// </param>
+    public static short[] Draw(
+        IRandomSource random, WeightedSymbols cells, MeoTaiLocPays pays, int maxTiers, int multiplier, int jackpots = 0, IReadOnlyList<short>? opening = null)
     {
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(cells);
         ArgumentNullException.ThrowIfNull(pays);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(jackpots, MeoTaiLocGrid.Cells);
+        if (opening is not null && (opening.Count != MeoTaiLocGrid.Cells || opening.Any(cell => !MeoTaiLocGrid.IsSymbol(cell))))
+        {
+            throw new ArgumentException($"An opening grid is {MeoTaiLocGrid.Cells} cells of the family, not {opening.Count} numbers.", nameof(opening));
+        }
+
         for (var attempt = 0; attempt < SpinChooser.LosingDraws; attempt++)
         {
-            if (TryDraw(random, cells, maxTiers, multiplier, jackpots) is { } drawn)
+            if (TryDraw(random, cells, maxTiers, multiplier, jackpots, opening) is { } drawn)
             {
                 return drawn;
             }
@@ -329,13 +340,13 @@ public static class MeoTaiLocTumble
     }
 
     /// <summary>One attempt: null when the tumble would run deeper than the version allows.</summary>
-    private static short[]? TryDraw(IRandomSource random, WeightedSymbols cells, int maxTiers, int multiplier, int jackpots)
+    private static short[]? TryDraw(IRandomSource random, WeightedSymbols cells, int maxTiers, int multiplier, int jackpots, IReadOnlyList<short>? opening)
     {
         var drawn = new List<short>(MeoTaiLocTumble.Length(1));
         var grid = new short[MeoTaiLocGrid.Cells];
         for (var at = 0; at < grid.Length; at++)
         {
-            grid[at] = cells.Draw(random);
+            grid[at] = opening is null ? cells.Draw(random) : opening[at];
         }
 
         // Laid by a walk over the places still free, so every set of places is as likely as any other.

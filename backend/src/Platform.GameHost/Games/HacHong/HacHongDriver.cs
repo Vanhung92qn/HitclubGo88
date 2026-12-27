@@ -4,6 +4,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.GameHost.Games.HacHong;
@@ -21,7 +22,8 @@ namespace Platform.GameHost.Games.HacHong;
 ///   round's commitment — its three cards drawn, its key, the hash 5005 publishes (<see cref="IHacHongRoundStore.OpenAsync"/>; contract §7).</item>
 /// <item><b>Close</b>: at the round's close time, in the close's own transaction, the cards shown — the admin's set result, a jackpot popped
 ///   (a straight flush of the suit asked), auto-lose, or the draw of the open (<see cref="IHacHongRoundStore.CloseAsync"/>), each marked with
-///   where it came from —, said in a line here when a lever chose it. A pop's round ends five seconds later: the database set that at the open.</item>
+///   where it came from —, said in a line here when a lever chose it. A pop's round ends five seconds later: the database set that at the open.
+///   What the virtual table showed goes with it, for the jackpot alone (<see cref="HacHongVirtualTable.ShownToTheClose"/>).</item>
 /// <item><b>Settle</b>: at the round's settlement time, held to the database's clock by the statement — a popped round's shares first; the
 ///   narrator tells the result once it reads the round settled — after the COMMIT.</item>
 /// <item><b>Next</b>: once the round has ended, on the database's clock.</item>
@@ -46,6 +48,7 @@ internal sealed partial class HacHongDriver : BackgroundService, IDrainParticipa
 
     private readonly IHacHongRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly HacHongVirtualTable? _table;
     private readonly TimeProvider _time;
     private readonly HacHongMetrics _metrics;
     private readonly ILogger _logger;
@@ -69,7 +72,12 @@ internal sealed partial class HacHongDriver : BackgroundService, IDrainParticipa
     private int _disposed;
 
     public HacHongDriver(
-        IHacHongRoundStore store, IGameSwitches switches, TimeProvider time, HacHongMetrics metrics, ILogger<HacHongDriver> logger)
+        IHacHongRoundStore store,
+        IGameSwitches switches,
+        TimeProvider time,
+        HacHongMetrics metrics,
+        ILogger<HacHongDriver> logger,
+        HacHongVirtualTable table)
         : this(
             store,
             time,
@@ -77,11 +85,13 @@ internal sealed partial class HacHongDriver : BackgroundService, IDrainParticipa
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            table ?? throw new ArgumentNullException(nameof(table)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="table">The virtual table, whose shown stakes a close puts into the jackpot; null in tests.</param>
     internal HacHongDriver(
         IHacHongRoundStore store,
         TimeProvider time,
@@ -89,10 +99,12 @@ internal sealed partial class HacHongDriver : BackgroundService, IDrainParticipa
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        HacHongVirtualTable? table = null)
     {
         _store = store;
         _switches = switches;
+        _table = table;
         _time = time;
         _metrics = metrics;
         _logger = logger;
@@ -525,7 +537,7 @@ internal sealed partial class HacHongDriver : BackgroundService, IDrainParticipa
             return true;
         }
 
-        var close = await _store.CloseAsync(lease, round.Id, cancellationToken);
+        var close = await _store.CloseAsync(lease, round.Id, _table is { } table ? table.ShownToTheClose(round) : JackpotClose.Nothing, cancellationToken);
         if (close.Closed)
         {
             Log.Closed(_logger, round.Counter);

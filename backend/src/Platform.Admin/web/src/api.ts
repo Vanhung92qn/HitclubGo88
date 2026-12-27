@@ -1304,6 +1304,14 @@ export async function setAutoLose(id: number, percent: number): Promise<Result<n
 }
 
 // Bầu Cua set-result (chỉnh cầu): three animals, eid 0..5 (0 nai, 1 bầu, 2 gà, 3 cá, 4 cua, 5 tôm).
+// A bonus cell of Bầu Cua Bonus (3012, V956): the gate it lights, how many of the round's dice it names, and what it pays in profit —
+// null only in a set that left it to the close to draw from the version's table.
+export interface BauCuaCell {
+  gate: number
+  dice: number
+  payout: number | null
+}
+
 export interface BauCuaResult {
   die1: number
   die2: number
@@ -1311,6 +1319,7 @@ export interface BauCuaResult {
   createdBy: string
   createdAt: string
   note: string | null
+  cells: BauCuaCell[]
 }
 
 export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult | null>> {
@@ -1320,11 +1329,18 @@ export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult |
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function setBauCuaResult(id: number, die1: number, die2: number, die3: number, note: string | null): Promise<Result<BauCuaResult>> {
+export async function setBauCuaResult(
+  id: number,
+  die1: number,
+  die2: number,
+  die3: number,
+  note: string | null,
+  cells?: readonly BauCuaCell[],
+): Promise<Result<BauCuaResult>> {
   const res = await fetch(`/api/admin/games/${id}/baucua-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ die1, die2, die3, note }),
+    body: JSON.stringify({ die1, die2, die3, note, cells: cells && cells.length > 0 ? cells : null }),
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { result: BauCuaResult }).result }
@@ -1962,6 +1978,7 @@ export interface BauCuaTable {
     die2: number | null
     die3: number | null
     reels: number[] | null
+    cells: BauCuaCell[] | null
     set: boolean
     stake: number
     returned: number | null
@@ -1976,6 +1993,7 @@ export interface BauCuaTable {
     die2: number
     die3: number
     reels: number[] | null
+    cells: BauCuaCell[] | null
     set: boolean
     popped: boolean
     endedAt: string
@@ -1983,8 +2001,18 @@ export interface BauCuaTable {
     returned: number
     players: number
   }>
-  pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
+  pending: {
+    die1: number
+    die2: number
+    die3: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    cells: BauCuaCell[] | null
+  } | null
   jackpot: { pot: number; seed: number; cap: number | null; contributionBps: number; on: boolean; asks: BauCuaAsk[] } | null
+  // The version's bonus table (3012 alone): the lines a cell is drawn from. Absent where the version lights no cell.
+  bonus?: { cellsPerRound: number; totalWeight: number; rows: Array<{ dice: number; payout: number; weight: number }> }
 }
 
 export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
@@ -2041,6 +2069,7 @@ export interface BauCuaRoundDetail {
     die2: number | null
     die3: number | null
     reels: number[] | null
+    cells: BauCuaCell[] | null
   }
   bettors: BauCuaBettor[]
   pop: (BauCuaPop & { askedBy: string; askedAt: string }) | null

@@ -262,7 +262,30 @@ Mục của `tPI` và `d` (PIM:89-113):
 | `mX` | số | Thắng |
 | `v` | số | Hệ số, client in `v.toFixed(2) + "x"` ⇒ **phải là số**, không chuỗi |
 
-`tP` là số người đang chơi (MSC:791-795). Nguồn: người thật đang mở socket ở game + khách ảo (`CrowdDay`, gid 607).
+`tP` là số người đang chơi (MSC:791-795). Nguồn: khán giả ảo của giờ đó (`BotAudience.Count`, `audience_peak` = 100 ở V881,
+nhân hình ngày của 607) + số người thật đang mở socket ở game **trên host này**. Tắt khách ảo (`DaoVang__Bots__Enabled` = false) thì
+không gửi `tP` — client ẩn nhãn (MSC:153) thay vì hiện một con số chỉ đếm zone của một host.
+
+### 9.1 Khách ảo (gói 2)
+
+Game không có bàn, không có ghế và **không có chat** (không khung nào của dây mang chữ; bóng thoại trong cảnh là câu gợi ý
+của chính client, `MSC:277-278`, `:490-491`, `:619-620`). Thứ duy nhất người ảo làm là **đứng tên trong danh sách vừa ăn** và đếm
+vào `tP`. Hiển thị thuần: không ví, không dòng `game.daovang_session`, không bút toán, không thứ gì các cần gạt đọc.
+
+- **Tên**: `CrowdNames` cấp cho 607 ở chỗ `Guests` (V881: 80 tên lúc cao điểm, ở lại 12 phút — 0,0054 kho tên, không ghế nào).
+- **Lượt**: game không có ván, nên **một phút là một ván**. Mỗi phút, `bet_percent` % số khách chơi một lượt (V881: 80 %).
+  Một lượt rút số bom, tiền cược và số cục vàng định lấy, rồi **đào thật**: mỗi hòn thử đúng xác suất của bàn (`mines ÷ số hòn còn`).
+  Trúng bom thì **không hiện đâu cả** — danh sách chỉ có người ăn tiền (lead chốt 27/12). Nhờ vậy phân bố hệ số trên màn hình
+  đúng như người thật thấy: bàn 15 bom trả 15 038× hiện ra khoảng một lần trong mười lăm nghìn lượt.
+- **Thuần**: cùng một phút và cùng một tên cho cùng một kết quả trên mọi host và sau khi khởi động lại (`DaoVangVirtualPlan`).
+- **Đường ra dây**: 1502 trộn lượt của khách với phiên thật theo thời gian, mới nhất trước, cắt 30 dòng; `DaoVangFeeder` cứ 2 giây
+  gửi 1504 những lượt vừa xong và cứ 15 giây gửi 1304. Không ai trong game thì không gửi gì.
+- **Công tắc**: `DaoVang__Bots__Enabled` (compose của cổng). Tắt ⇒ danh sách chỉ còn phiên thật và không có `tP`.
+- **Xếp hạng**: V881 cũng cho 607 20 racer một ngày nghiệp vụ và top dẫn đầu 20–60 triệu, bằng Trên Dưới 206 (V995 cho mọi bảng đời B).
+- 🔴 **Sau deploy phải chờ tới 20 phút mới đủ người**: bản cài bot của V881 có hiệu lực sau 90 giây, và `CrowdNames` xử mỗi tên theo các chỗ
+  có hiệu lực **lúc phiên 20 phút của tên đó bắt đầu**. Nên số khách ở 607 tăng dần từ 0 tới đủ trong 20 phút đầu. `tP` thì đúng
+  ngay (khán giả không phụ thuộc chỗ). Đây cũng là lý do bài e2e lấy chỗ từ cấu hình (`BotSettings__Source=Configuration`) chứ không
+  từ DB: V881 có bài riêng chạy trên PostgreSQL thật.
 
 ## 10. REST, lịch sử cược, xếp hạng
 

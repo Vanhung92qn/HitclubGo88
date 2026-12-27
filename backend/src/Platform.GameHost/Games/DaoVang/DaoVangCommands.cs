@@ -25,7 +25,8 @@ internal static class DaoVangMessages
 /// Đào Vàng's requests on the minigame socket — <c>[6,"MiniGame","goalMachinePlugin",{cmd,…}]</c> — as the zone table declares
 /// them (docs/cong/go88/HOP-DONG-DAO-VANG.md §5). Answers go out only after the COMMIT (CLAUDE.md rule 19).
 /// </summary>
-internal sealed class DaoVangCommands(DaoVangSessionStore sessions, DaoVangNarrator narrator, DatabaseWork database, ILogger<DaoVangCommands> logger)
+internal sealed class DaoVangCommands(
+    DaoVangSessionStore sessions, DaoVangNarrator narrator, DaoVangVirtualFeed feed, DatabaseWork database, ILogger<DaoVangCommands> logger)
 {
     /// <summary>
     /// A session's moves, per player over all its sockets: 20 at once, then one every 200 ms. A rock takes the client about a
@@ -40,12 +41,12 @@ internal sealed class DaoVangCommands(DaoVangSessionStore sessions, DaoVangNarra
     [
         new ZoneCommand(
             DaoVangWire.Zone, DaoVangWire.Plugin, DaoVangWire.Subscribe, QueueClass.Foldable, Subscriptions,
-            RequiresLogin: true, new DaoVangSubscribeCommand(sessions, narrator, database, logger)),
+            RequiresLogin: true, new DaoVangSubscribeCommand(sessions, narrator, feed, database, logger)),
         // Only a turn that opens a session stakes money; breaking the next rock and taking the money go on with what is already
         // in play, and the client sends all three under 1501 (the owner's Q5).
         new ZoneCommand(
             DaoVangWire.Zone, DaoVangWire.Plugin, DaoVangWire.Spin, QueueClass.Ordered, Turns,
-            RequiresLogin: true, new DaoVangSpinCommand(sessions, narrator, database, logger),
+            RequiresLogin: true, new DaoVangSpinCommand(sessions, narrator, feed, database, logger),
             new ZoneStake(DaoVangBody.StakedGame, (_, words) => DaoVangFrames.SpinRefused(words))),
         new ZoneCommand(
             DaoVangWire.Zone, DaoVangWire.Plugin, DaoVangWire.Unsubscribe, QueueClass.Droppable, Subscriptions,
@@ -54,7 +55,8 @@ internal sealed class DaoVangCommands(DaoVangSessionStore sessions, DaoVangNarra
 }
 
 /// <summary>SUBSCRIBLE 1502: the paytable, the player's newest session and who else has been winning (§6.1).</summary>
-internal sealed class DaoVangSubscribeCommand(DaoVangSessionStore sessions, DaoVangNarrator narrator, DatabaseWork database, ILogger logger)
+internal sealed class DaoVangSubscribeCommand(
+    DaoVangSessionStore sessions, DaoVangNarrator narrator, DaoVangVirtualFeed feed, DatabaseWork database, ILogger logger)
     : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>How many rows the client's popup keeps (PopupInfoUserBetMines.ts:36-45).</summary>
@@ -76,7 +78,7 @@ internal sealed class DaoVangSubscribeCommand(DaoVangSessionStore sessions, DaoV
         try
         {
             var view = await database.BoundedAsync(ct => sessions.ClaimAsync(session.PlayerId, watch.Token, ct), cancellationToken).ConfigureAwait(false);
-            var played = await database.BoundedAsync(ct => sessions.ReadPlaysAsync(Played, ct), cancellationToken).ConfigureAwait(false);
+            var played = feed.Played(await database.BoundedAsync(ct => sessions.ReadPlaysAsync(Played, ct), cancellationToken).ConfigureAwait(false));
             return request.Reply(DaoVangFrames.Subscribed(
                 Table,
                 (long)sessions.Options.Hold.TotalMilliseconds,
@@ -87,7 +89,7 @@ internal sealed class DaoVangSubscribeCommand(DaoVangSessionStore sessions, DaoV
                     ? new DaoVangEndedShown(last.SessionId, last.Stake, last.Mines, last.AutoTaken, last.Paid)
                     : null,
                 view is null ? FirstSettings : (view.Stake, view.Mines),
-                online: null,
+                feed.Online(narrator.Watching),
                 played.Select(row => new DaoVangPlayed(row.PlayerId, row.Name, row.Stake, row.Paid, row.Factor)).ToArray(),
                 first: view is null));
         }
@@ -116,7 +118,8 @@ internal sealed class DaoVangSubscribeCommand(DaoVangSessionStore sessions, DaoV
 /// which move it is — <c>stp</c> takes the money, <c>sAPos</c> is one automatic turn, <c>sPos</c> breaks a rock (opening the
 /// session when none stands open).
 /// </summary>
-internal sealed class DaoVangSpinCommand(DaoVangSessionStore sessions, DaoVangNarrator narrator, DatabaseWork database, ILogger logger)
+internal sealed class DaoVangSpinCommand(
+    DaoVangSessionStore sessions, DaoVangNarrator narrator, DaoVangVirtualFeed feed, DatabaseWork database, ILogger logger)
     : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>Over the budget, or the zone not logged in: a toast, which puts the client back at its start (MSC:156-163).</summary>
@@ -137,7 +140,7 @@ internal sealed class DaoVangSpinCommand(DaoVangSessionStore sessions, DaoVangNa
 
             return request.Reply(move.Ended
                 ? DaoVangFrames.Ended(new DaoVangEndShown(move.SessionId, move.Opened, move.Bombs ?? [], move.Paid, move.AutoTaken))
-                : DaoVangFrames.Broken(new DaoVangBrokenShown(move.Opened, move.Held, move.RemainingMs, Steps(move), Online: null)));
+                : DaoVangFrames.Broken(new DaoVangBrokenShown(move.Opened, move.Held, move.RemainingMs, Steps(move), feed.Online(narrator.Watching))));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

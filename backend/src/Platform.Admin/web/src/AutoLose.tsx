@@ -29,16 +29,17 @@ const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012, 601, 602, 6
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
-// The gen-B portals' slots (2202, 2204, 606), each its own lever; a row for every portal until rows follow the portal.
+// The gen-B portals' slots (2202, 2204, 605, 606), each its own lever; a row for every portal until rows follow the portal.
 const SLOTS: Record<number, string> = {
   199: 'Mini Poker',
   2202: 'Kim Cương AnyTwo (Hitclub/Go88)',
   2204: 'Thần Tài WildPops (Hitclub/Go88)',
+  605: 'Mèo Tài Lộc (Hitclub/Go88)',
   606: 'Tây Du Ký (Hitclub/Go88)',
 }
-const SLOT_IDS: readonly number[] = [199, 2202, 2204, 606]
+const SLOT_IDS: readonly number[] = [199, 2202, 2204, 605, 606]
 // The big slots: a drawn-again spin takes its free spins with it, so the note says so.
-const BIG_SLOTS: readonly number[] = [2204, 606]
+const BIG_SLOTS: readonly number[] = [2204, 605, 606]
 
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
 function vietnamToday(): string {
