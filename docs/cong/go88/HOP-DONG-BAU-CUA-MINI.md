@@ -245,11 +245,28 @@ Tất cả dưới `API_URL` của `/app-config.json`, cùng cửa `@genbKtekRes
 |---|---|---|---|
 | `history/getLastResult` | `gameId=ktmn_5998`, `size=10` | `data.resultList[] {gameNum, timeMilli, symbolList[3], jpTn}` | STA:30-70 |
 | `history/getUserHistory` | `gameId=ktmn_5998`, `size=1`, `curPage` (có `Authorization`) | `data.totalPage`, `data.resultList[] {code, gameNum, timeMilli, items[]{code,value,gain}, gain, result[3], jpTns}` | HIS:134-180 |
-| `jackpothistory/rng` | `serviceId=ktmn_5998`, `from`, `size=6`, `type=DAILOC-DAICAT` | `{total, data[] {time, dn, betAmt, jpAmt, jpType}}` | JPH:69-110 |
+| `jackpothistory/rng` | `serviceId=ktmn_5998`, `from`, `size=6`, `type=DAILOC-DAICAT` | `{total, data[] {time, dn, betAmt, jpAmt, jpType}}` — **ở gốc, không bọc `data:`** | JPH:69-110 |
 | `action/5998/getTopWinnersInfo` | `size=10` (có `Authorization`) | `data.winners[] {rank, displayName, winAmount}` | TOP:30-88 |
 
+**Một dòng lịch sử hũ = một lần nổ**, mang tên người **ăn phần lớn nhất** của lần nổ đó, `betAmt` là tổng cược của người ấy
+trong ván và `jpAmt` là **phần người ấy nhận**, không phải cả quỹ (quỹ chia cho nhiều người; in cả quỹ cạnh một cái tên là
+nói sai về tiền). Cùng một quy ước với `jpwin` trên dây (§4, mục 14). Lần nổ không ai nhận phần nào thì không có dòng.
+`type` chỉ lọc theo tên bậc: Mini chỉ có `DAILOC`, nên yêu cầu không nhắc `DAILOC` được trả rỗng.
+
 `items[].code` và `result[]` của `getUserHistory` là **chuỗi tên** (`"BAU"`, `"CUA"`, `"TOM"`, `"CA"`, `"GA"`, `"NAI"`),
-không phải số — HIS:250-268 `getCubeFromCode`. `symbolList` của `getLastResult` là **số 1..6** (STA:106-112 `IconFrames[type−1]`).
+không phải số — HIS:250-268 `getCubeFromCode`.
+
+🔴 **`symbolList` là mảng ĐỐI TƯỢNG, không phải mảng số** (đọc lại 2026-12-27). STA:103 vẽ `IconFrames[o.type - 1]` với `o`
+là **phần tử** của `symbolList`, nên mỗi phần tử phải là `{"type": <ô 1..6>}`. Chính popup cũng bọc như vậy khi thêm dòng
+trực tiếp từ dây: `addResultItem` (STA:115-120) đẩy `{type: parseInt(e[n])}`. Gửi mảng số trần thì `o.type` là `undefined`
+và ba ô kết quả trắng trơn.
+
+Ba ô khác cần biết ở `getUserHistory` (HIS:158-177): `code` được chép vào mục của popup nhưng **không vẽ ở đâu** (gửi số
+phiên cho đúng hình dạng bản thật); `gain` là lãi/lỗ cả ván; `result` là **ba tên**, không phải ba số.
+
+🔴 **Lỗi của bản dịch ngược (client), không sửa ở backend**: dòng kết quả thêm tại chỗ bằng `addResultItem` không mang
+`jpTicketNo`, nên nhãn mã may mắn của dòng đó in ra chữ `undefined` cho tới khi popup gọi lại REST. Ghi vào mục "Chờ gói"
+cho làn client (chat 04).
 
 ## 8. Từ chối
 
@@ -268,6 +285,18 @@ không phải số — HIS:250-268 `getCubeFromCode`. `symbolList` của `getLas
 | `glt` | không dùng | có | có |
 | Mã lỗi | `0001/0002/0003/0010/0013/0026/0031/0099` | `0100`, `0033`, `0099` | `W2001`, `W2004`, … |
 | Thân `state-updated` | lồng `data[sid].data` | lồng | lồng |
+| Tên ô trên dây | **thô, không qua bảng ánh xạ** | khoá dài | khoá dài |
+| Lệnh chờ cùng lúc | **2** | — | — |
+
+🔴 **5998 không có bảng ánh xạ khoá.** `T362/gameState5998.js:45-47` chỉ `require` ba thứ: máy trạng thái, `EventEmitter`
+và `T240/game-network`; nó **không** kế thừa `BTGameState` và `T355`–`T362` không hề có tệp `*KeyMapping*`. Nghĩa là mọi
+tên ô trong §4 (`cs`, `version`, `csi`, `gn`, `st`, `nt`, `svt`, `rob`, `bds`, `brs`, `wam`, `le`…) là **tên đi thẳng trên
+dây** — khác Xì Dách 7994 và Sicbo Dragon 3998 (khoá dài, `Platform.Protocol/Cc30/KtekTableWire.cs`) và khác Baccarat 3997,
+Sicbo Super 3932, Rồng Hổ 3919 (khoá ngắn qua bảng ánh xạ riêng). Chép đúng từng ký tự, kể cả hoa thường (CLAUDE.md §2).
+
+`this._commandManager = new l(this.serviceId, 2)` (`T362/gameState5998.js:60`, lớp lấy ở `:48`) đặt `maxConcurrentCommand = 2` và `_commandIdFieldName =
+"commandId"` (`T240/game-network.js:246-257`): client **chỉ giữ 2 lệnh chưa có trả lời cùng lúc**, nên trần lệnh chờ của
+một socket ở server không cần lớn như Sicbo (16).
 
 ## 10. Câu đã chốt, câu còn mở
 
@@ -288,10 +317,15 @@ Lead chốt 2026-12-27 (§6 ghi đầy đủ):
 10. **Không có quỹ Đại Cát**; khoá `5998-JP-DAICAT` vẫn gửi với giá trị 0.
 11. `jpTn` bốc mỗi ván và lưu; `jpTns` chỉ gửi ở ván admin đã nổ, và ở ván đó dải vé chứa `jpTn`.
 12. Ngân sách tên khách ảo của cả game: **0,0105** (tổng nền tảng đang 0,4272 / 0,5).
+13. Dây 5998 dùng **tên ô thô**, không qua bảng ánh xạ khoá nào (§9) — đọc từ client, không phải lead chốt.
 
-Còn mở:
+Lead chốt 2026-12-27 (trả lời gói 1):
 
-- **Ai đứng tên trên `jpwin`.** Màn hình alert chỉ có **một** tên và **một** số may mắn (MAIN:754-768), còn luật nền tảng
-  chia hũ cho **nhiều** người theo tổng cược. Đang làm: `jpwin` mang người nhận **phần lớn nhất**, còn mỗi người nhận tự
-  thấy phần của mình ở `jpdlam` trong khung riêng — hai thứ không mâu thuẫn, nhưng alert chỉ kể một người. Đã báo lead
-  2026-12-27 cùng gói 1.
+14. **`jpwin` nêu tên người được chia nhiều nhất**, tính cả khách ảo đang hiện ở bàn nếu họ có phần; bằng nhau thì người
+    **đặt trước**. Ván không ai có phần thì **không gửi** `jpwin`. (Màn hình alert chỉ có một tên và một số may mắn,
+    MAIN:754-768; mỗi người nhận vẫn tự thấy phần của mình ở `jpdlam` trong khung riêng.)
+15. **Không thêm dòng `gameIdMapping`** vào `jackpotConfig.json` của client. Ô nhóm Ktek đọc hũ theo **tên ô + khoá**:
+    `jackpots["ktmn_5998"]` đã có sẵn khoá `5998-JP-DAILOC`, và server báo bằng `LobbyKeyedJackpot` ở
+    `Games/Slots/LobbyJackpotRows.cs` (`ReadKeyedAsync`) như các slot cc30 — **chỉ khi công tắc game mở**.
+
+Không còn câu nào chờ chủ hay lead.

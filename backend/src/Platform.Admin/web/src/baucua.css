@@ -115,6 +115,11 @@ button.bc-die { cursor: pointer; }
 .bc-pot > span { display: block; color: #f3d9a5; font-size: 0.78rem; }
 .bc-pot b { color: var(--leaf); font-size: clamp(1.35rem, 6.4vw, 1.9rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .bc-reels { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+/* Bầu Cua Mini's jar: a lucky number in place of the four cells (its pop lays nothing on the dice). */
+.bc-lucky { grid-column: 1 / -1; display: grid; justify-items: center; gap: 0.15rem; padding: 0.45rem 0.5rem; border-radius: var(--radius-sm); background: linear-gradient(#2c0705, #4d0f0c 50%, #2c0705); border: 1px solid rgba(240, 207, 131, 0.4); }
+.bc-lucky > span { color: #f3d9a5; font-size: 0.78rem; }
+.bc-lucky b { color: var(--warning); font-size: clamp(1.2rem, 5.6vw, 1.7rem); font-weight: 800; letter-spacing: 0.14em; font-variant-numeric: tabular-nums; }
+.bc-tn { color: var(--warning); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
 .bc-reel { position: relative; height: 66px; overflow: hidden; border-radius: var(--radius-sm); display: grid; place-items: center; background: linear-gradient(#2c0705, #4d0f0c 50%, #2c0705); border: 1px solid rgba(240, 207, 131, 0.4); }
 .bc-reel img { height: 46px; width: 80%; object-fit: contain; }
 .bc-reel i { font-style: normal; font-size: 1.5rem; color: rgba(240, 207, 131, 0.3); }
