@@ -11,6 +11,7 @@ Platform.Api.Dialects.SimmsJson.SimmsJsonProfiles #0: Singleton type Platform.Ap
 Platform.Api.Dialects.SimmsJson.SimmsJsonSite #0: Singleton instance Platform.Api.Dialects.SimmsJson.SimmsJsonSite
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
 Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek [key 2100] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Api.Dialects.SimmsJson.TaiXiuRankingWeek
+Platform.Api.Identity.LoginOtpChallenges #0: Singleton type Platform.Api.Identity.LoginOtpChallenges
 Platform.Api.Identity.SignupLimiter #0: Singleton type Platform.Api.Identity.SignupLimiter
 Platform.Api.Lobby.BannerPictureReader #0: Singleton type Platform.Api.Lobby.BannerPictureReader
 Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.BannerImageCache

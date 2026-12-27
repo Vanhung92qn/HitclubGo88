@@ -224,6 +224,113 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Opening the tab again draws a NEW secret over the pending one, and the QR before it stops counting: a code from the old picture
+    /// registers nothing. Inside the store the confirming statement also carries the sealed bytes it checked the code against, so the
+    /// same thing holds when the second QR lands between that read and the write (lead, 27/12) — an interleaving no call from outside
+    /// can force, proven by reading.
+    /// </summary>
+    [Fact]
+    public async Task A_code_from_a_replaced_qr_registers_nothing()
+    {
+        var (api, clock) = await ApiAsync();
+        await using var _ = api;
+        var client = api.CreateClient();
+        await SignUpAsync(api, "totpuser005", "totpshower005");
+        var session = await SignInAsync(api, client, "totpuser005");
+        var playerId = await PlayerIdAsync(api, "totpuser005");
+
+        using (var first = await GetAsync(client, SimmsJsonPaths.TotpQr, session))
+        {
+            Assert.Equal(200, first.RootElement.GetProperty("code").GetInt32());
+        }
+
+        var abandoned = CodeNow(await SecretAsync(api, playerId), clock);
+
+        // The tab opened again: another secret, over the pending row.
+        using (var second = await GetAsync(client, SimmsJsonPaths.TotpQr, session))
+        {
+            Assert.Equal(200, second.RootElement.GetProperty("code").GetInt32());
+        }
+
+        var standing = await SecretAsync(api, playerId);
+        using (var stale = await PostAsync(client, SimmsJsonPaths.TotpRegister, session, $$"""{"type":"TOTP","otp_code":"{{abandoned}}"}"""))
+        {
+            AssertRefused(stale, "Mã OTP không đúng.");
+        }
+
+        Assert.Equal(1L, await api.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM identity.player_totp WHERE player_id = {playerId} AND confirmed_at IS NULL"));
+
+        // The picture on screen still works: the player that rescanned is not locked out by its own second look.
+        using var registered = await PostAsync(client, SimmsJsonPaths.TotpRegister, session, $$"""{"type":"TOTP","otp_code":"{{CodeNow(standing, clock)}}"}""");
+        Assert.Equal(200, registered.RootElement.GetProperty("code").GetInt32());
+    }
+
+    /// <summary>
+    /// The second factor of the login (§2.11): the password alone answers 271, the client sends the WHOLE login again with six digits and
+    /// the SAME image, and only then does a login open. Nothing is opened while the code is owed — the session the player already holds
+    /// elsewhere is still live after the 271.
+    /// </summary>
+    [Fact]
+    public async Task A_login_of_an_account_that_asks_for_a_code_owes_271_until_the_code_comes()
+    {
+        var (api, clock) = await ApiAsync();
+        await using var _ = api;
+        var client = api.CreateClient();
+        await SignUpAsync(api, "totpuser006", "totpshower006");
+        var session = await SignInAsync(api, client, "totpuser006");
+        var playerId = await PlayerIdAsync(api, "totpuser006");
+        var secret = await RegisteredAsync(api, client, session, playerId, clock);
+
+        using (var saved = await PostAsync(
+            client, SimmsJsonPaths.OtpSetting, session, SettingBody("ALLOW_LOGIN", NextCode(secret, clock), withdraw: false, withdrawSafe: false)))
+        {
+            Assert.Equal(200, saved.RootElement.GetProperty("code").GetInt32());
+        }
+
+        // A password sign-in from another page: right password, no code.
+        var captcha = await CaptchaAsync(api, client);
+        using (var asked = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer))
+        {
+            var root = asked.RootElement;
+            AssertKeys(root, "status", "code", "message", "type");
+            Assert.Equal(("FAIL", 271, "TOTP"), (root.GetProperty("status").GetString(), root.GetProperty("code").GetInt32(), root.GetProperty("type").GetString()));
+            Assert.Equal("Vui lòng nhập mã Authenticator OTP.", root.GetProperty("message").GetString());
+        }
+
+        // No login opened, so none replaced: the page that is already signed in plays on while the player fetches six digits.
+        using (var alive = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
+        {
+            Assert.Equal("OK", alive.RootElement.GetProperty("status").GetString());
+        }
+
+        // The retry carries the SAME image and answer — the client never asks for a new one on this path. A wrong code asks again.
+        using (var wrong = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer, "000000"))
+        {
+            var root = wrong.RootElement;
+            Assert.Equal(("FAIL", 271, "TOTP"), (root.GetProperty("status").GetString(), root.GetProperty("code").GetInt32(), root.GetProperty("type").GetString()));
+            Assert.Equal("Mã OTP không đúng.", root.GetProperty("message").GetString());
+        }
+
+        using (var signedIn = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer, NextCode(secret, clock)))
+        {
+            Assert.Equal("OK", signedIn.RootElement.GetProperty("status").GetString());
+            var data = signedIn.RootElement.GetProperty("data")[0];
+            AssertRegisteredSession(data);
+            Assert.True(data.GetProperty("allow_login").GetBoolean());
+        }
+
+        // That login replaced the one above (one live login per player), and the image has nothing left to carry.
+        using (var replaced = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
+        {
+            Assert.Equal(401, replaced.RootElement.GetProperty("code").GetInt32());
+        }
+
+        using var finished = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer, NextCode(secret, clock));
+        Assert.Equal(203, finished.RootElement.GetProperty("code").GetInt32());
+    }
+
+    /// <summary>
     /// What a portal without <c>IDENTITY_TOTP_KEY</c> does: it starts, it serves everything else, and the tab is told the feature is not
     /// open — no secret is made, so no player is left holding a QR no code could confirm.
     /// </summary>
@@ -362,7 +469,8 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
             $"SELECT answer FROM identity.captcha WHERE token_hash = decode('{Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(token)))}', 'hex')"));
     }
 
-    private static async Task<JsonDocument> LoginAsync(HttpClient client, string username, string password, string token, string captcha)
+    private static async Task<JsonDocument> LoginAsync(
+        HttpClient client, string username, string password, string token, string captcha, string? otpCode = null)
     {
         var body = JsonSerializer.Serialize(new Dictionary<string, object?>
         {
@@ -371,6 +479,8 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
             ["token"] = token,
             ["captcha"] = captcha,
             ["fg"] = Fingerprint,
+            ["otp_type"] = otpCode is null ? null : "TOTP",
+            ["otp_code"] = otpCode,
         });
         return await ReadAsync(await client.PostAsync("/api/user/login", new StringContent(body, Encoding.UTF8, "application/json"), Ct));
     }
