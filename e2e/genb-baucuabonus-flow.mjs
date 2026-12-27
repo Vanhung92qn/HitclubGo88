@@ -211,11 +211,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// The release served until package X reads a lobby jackpot frame's Thần Tài row unguarded (patched in the client's source, T588/JackpotsNode.ts:88).
-// The client's own defects a run excuses: the lobby's jackpot ticker before its first number, and the shared header's
-// delayActiveButtonBack, which sets `interactable` on a button a second after the scene that held it was dropped (contract §12
-// BCB5: Hitclub assets/scripts/T639/HeaderUi.ts:327-339, Go88 assets/scripts/T638/HeaderUi.ts:375-387 — a client patch awaits).
-const KNOWN = /onUpdateJackPotMini|_updateColorTransition/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], frames: [], rounds: [], stale: [], unsure: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -494,7 +489,7 @@ async function main(browser) {
     await page.waitForTimeout(1_200);
     await shot(`popup-${open?.name ?? components[0]}`);
     step(`${what} (${open?.name ?? components.join(' or ')}) opens without an error`,
-      pressed && Boolean(open) && rec.errors.slice(before).every((e) => KNOWN.test(e)),
+      pressed && Boolean(open) && rec.errors.length === before,
       { pressed, shown: open, errors: rec.errors.slice(before, before + 3) });
     if (open) await ev((name) => window.__bcb.closePopup(name), open.name);
     await page.waitForTimeout(700);
@@ -533,7 +528,7 @@ try {
 } finally {
   await browser.close();
 }
-for (const [name, seenNow] of [['no uncaught error', rec.errors.filter((e) => !KNOWN.test(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seenNow] of [['no uncaught error', rec.errors], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seenNow.length === 0 ? 'PASS' : 'FAIL'} ${name}${seenNow.length === 0 ? '' : ` — ${JSON.stringify(seenNow.slice(0, 5))}`}`);
   ok = ok && seenNow.length === 0;
 }
