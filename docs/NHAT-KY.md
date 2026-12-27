@@ -60,10 +60,15 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: `SlotParts.tsx` nạp `GAMES` của `MiniSlot.tsx` **lúc nạp module**, nên không trang nào mà `MiniSlot` nhập được
   phép nhập `SlotParts` (vòng nhập ⇒ TDZ). Vì vậy bảng tên của họ cc30 nằm ở tệp dữ liệu riêng `cc30Slots.ts`, và trang mới
   đăng ký ở `gamePages.tsx` chứ không nhúng vào `MiniSlot`.
+- **Chạy thật trên trình duyệt**: phase e2e mới `cc30slot-admin` (`e2e/cc30slot-admin.mjs`, đăng ký trong `genb-local.mjs` như
+  `plinko-admin`) mở trang bằng Chrome trên ngăn xếp đời B cục bộ: một quỹ đọc đối chiếu `game.cc30_slot_pool`, ba lệnh đúng thứ
+  tự luật khai báo, đặt một lệnh cho người chơi của lượt chạy rồi huỷ (hàng `cc30_slot_force` **đổi trạng thái 3**, không bị xoá),
+  trang **không có** ô chỉnh auto thua, auto thua lưu ở trang Auto thua rồi đọc lại trên trang game, và trang ở 390 px.
+  **PASS 19/19 ở cả Hitclub và Go88**, đối soát sạch sau mỗi lượt. Kịch bản nhận `E2E_CC30_GAME` nên slot Ktek sau dùng lại được.
 - **Kiểm**: `*Cc30SlotOrdersTests*` 3/3 (đột biến: bỏ một lệnh của The Witcher ⇒ 2 đỏ; khôi phục bằng ghi tệp mới rồi dựng
-  `--no-incremental` ⇒ xanh) · Identity `*Cc30SlotAdminTests*` 5/5 trên PostgreSQL thật · Admin `*AdminHostListing*` 2/2, hai
-  tệp `Listings/*.frozen.txt` **không đổi** (trang không thêm endpoint, không thêm service) · `npm run build` (tsc --noEmit)
-  sạch · `tools/doc_refs.py` OK.
+  `--no-incremental` ⇒ xanh) · Identity `*Cc30SlotAdminTests*` 5/5 và `*SlotSectionAdminTests*` 5/5 trên PostgreSQL thật ·
+  Admin `*AdminHostListing*` 2/2 và `*AdminAccess*` 2/2, hai tệp `Listings/*.frozen.txt` **không đổi** (trang không thêm endpoint,
+  không thêm service) · GameHost `*Composition*` 4/4 · `npm run build` (tsc --noEmit) sạch · `tools/doc_refs.py` OK.
 
 ## 2026-12-27 — Plinko 608: bảng xếp hạng ngày, có 20 người ảo (lead, V847)
 

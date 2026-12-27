@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+// Drives the cc30 slot family's admin page on the local gen B stack (e2e/genb-local.mjs with E2E_PHASES=cc30slot-admin: the portal's
+// hosts and its admin host, nobody playing). One page draws every version of the family from its gid, so this flow drives the
+// version the lane built - The Witcher 620 - and any later one by E2E_CC30_GAME (docs/cong/go88/THEM-SLOT-KTEK.md §6):
+//   1. 620's switch opened by the worker, as the operator opens it; the admin signs in with its password and its TOTP code;
+//      "Chỉnh cầu → The Witcher (Hitclub/Go88)" opens the page;
+//   2. the page says the game is open and shows its ONE pool at its seed, the row game.cc30_slot_pool holds (V961);
+//   3. the order picker offers exactly the three orders the version takes (ICc30Slot.Orders), in its own order;
+//   4. "Nổ hũ GRAND" ordered for the player the runner made: one row waits in game.cc30_slot_force with that kind and tier, by this
+//      admin, and the page's table shows it waiting;
+//   5. "Huỷ lệnh" leaves none waiting, and the row is cancelled (status 3) rather than deleted;
+//   6. the page carries NO auto-lose control (the owner's rule: it lives on the Auto thua page alone) - it only says where to change it;
+//   7. "Auto thua" lists The Witcher (#620); 5% saved, the page's own figure follows it, then 0% put back (game.cc30_slot_lever);
+//   8. the page at 390 px no wider than the screen; no page error, no 5xx.
+// Nothing here moves money: the runner reconciles the books once the phase is over.
+//
+// Environment (set by e2e/genb-local.mjs): as plinko-admin.mjs's, plus E2E_CC30_GAME (default 620).
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const GAME = Number(process.env.E2E_CC30_GAME ?? 620);
+// The Witcher as the panel names it (Platform.Admin/web/src/cc30Slots.ts) and what it takes: the pop of its one jackpot, the free
+// game, the spin that pays nothing (Games.Slots.Witcher.WitcherOrders).
+const NAME = 'The Witcher (Hitclub/Go88)';
+const ORDERS = ['Nổ hũ GRAND', 'Vòng quay miễn phí (8 lượt)', 'Không trúng gì'];
+const POP = { kind: 1, tier: 4, label: 'Nổ hũ GRAND' };
+const WAIT_MS = 60_000;
+const STEP_MS = 30_000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const steps = [];
+const pageErrors = [];
+const httpErrors = [];
+let boardBody = '';
+function step(name, ok, detail) {
+  steps.push({ name, ok: Boolean(ok), detail });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} cc30slot-admin: ${name}${ok || detail === undefined ? '' : ` :: ${JSON.stringify(detail).slice(0, 600)}`}`);
+  return Boolean(ok);
+}
+
+function psql(sql) {
+  const run = spawnSync(process.env.E2E_PSQL ?? 'psql', [process.env.E2E_PG, '-Atc', sql], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
+  return run.stdout.trim();
+}
+
+function worker(args) {
+  const dll = process.env.E2E_WORKER_DLL;
+  const run = spawnSync('dotnet', [dll, ...args], {
+    encoding: 'utf8',
+    cwd: path.dirname(dll),
+    env: { ...process.env, ConnectionStrings__Platform: process.env.E2E_APP_CONNECTION, Platform__Portal: process.env.E2E_PORTAL, BusinessCalendar__TimeZoneId: 'Asia/Ho_Chi_Minh' },
+  });
+  if (run.status !== 0) throw new Error(`worker ${args[0]} (${run.status}): ${run.stdout} ${run.stderr}`);
+  return run.stdout.trim();
+}
+
+async function until(test, timeoutMs, everyMs = 250) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const value = await test();
+    if (value) return value;
+    await sleep(everyMs);
+  }
+  return null;
+}
+
+// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise).
+function totp(uri, at = Date.now()) {
+  const query = new URL(uri).searchParams;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of query.get('secret').replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const period = Number(query.get('period') ?? 30);
+  const digits = Number(query.get('digits') ?? 6);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / period)));
+  const mac = crypto.createHmac((query.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+
+const playerId = () => psql(`SELECT id FROM identity.player WHERE username = '${process.env.E2E_USERNAME}'`);
+const waiting = () => psql(`SELECT count(*) FROM game.cc30_slot_force WHERE game_id = ${GAME} AND status = 1`);
+const autoLose = () => psql(`SELECT coalesce((SELECT auto_lose_bp::text FROM game.cc30_slot_lever WHERE game_id = ${GAME}), 'none')`);
+// The game's newest order: its status, what it orders, whose it is and who laid it.
+const newestOrder = () => {
+  const row = psql(`SELECT id || '|' || status || '|' || kind || '|' || coalesce(tier::text, '') || '|' || player_id || '|' || created_by
+                      FROM game.cc30_slot_force WHERE game_id = ${GAME} ORDER BY id DESC LIMIT 1`);
+  if (!row) return null;
+  const [id, status, kind, tier, player, by] = row.split('|');
+  return { id: Number(id), status: Number(status), kind: Number(kind), tier, player, by };
+};
+
+async function openPage(page) {
+  // "Chỉnh cầu" is a .nav-item of its own that folds the games' pages open (App.tsx): open it, then press this game's.
+  const item = page.locator('.nav-item', { hasText: NAME }).first();
+  if (!(await item.isVisible().catch(() => false))) {
+    await page.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click().catch(() => {});
+  }
+  await item.click({ timeout: STEP_MS });
+}
+
+// The page's own state, read out of the drawing (Cc30SlotPage.tsx).
+const pageState = (page) => page.evaluate(() => {
+  const card = (heading) => [...document.querySelectorAll('.sl .sl-card')].find((c) => (c.querySelector('h2')?.textContent ?? '').includes(heading));
+  const kpis = {};
+  for (const kpi of document.querySelectorAll('.sl .sl-kpi')) kpis[kpi.querySelector('.sl-kicker')?.textContent ?? ''] = kpi.querySelector('b')?.textContent ?? '';
+  const orderCard = card('Lệnh cho lượt quay kế tiếp');
+  return {
+    title: document.querySelector('.sl .sl-hero h1')?.textContent ?? '',
+    kpis,
+    pools: [...(card('Hũ')?.querySelectorAll('tbody tr') ?? [])].map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent).join('|')),
+    kinds: [...(orderCard?.querySelectorAll('select option') ?? [])].map((o) => o.textContent ?? ''),
+    waiting: [...(orderCard?.querySelectorAll('tbody tr') ?? [])].filter((r) => (r.textContent ?? '').includes('Đang chờ lượt')).map((r) => r.textContent ?? ''),
+    // Every writable control of the page: the order form's two fields and its two buttons, and nothing else.
+    controls: [...document.querySelectorAll('.sl input, .sl select, .sl button')].map((c) => c.getAttribute('placeholder') ?? c.getAttribute('aria-label') ?? c.textContent ?? ''),
+    words: (document.querySelector('.sl')?.textContent ?? ''),
+  };
+});
+
+async function run(page, dir) {
+  const uri = process.env.E2E_ADMIN_OTPAUTH;
+
+  // 1. The switch, the sign-in, the page.
+  const switched = JSON.parse(worker(['game-switch', String(GAME), 'open', '--by', 'e2e-cc30slot', '--note', 'cc30slot-admin']));
+  if (!step(`${GAME}'s switch opened by the worker`, Boolean(switched), switched)) return;
+  await page.goto(process.env.E2E_ADMIN_URL, { waitUntil: 'load', timeout: 60_000 });
+  const signedIn = await page.evaluate(async (body) => {
+    const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    return res.status;
+  }, { username: process.env.E2E_ADMIN_USER, password: process.env.E2E_ADMIN_PASSWORD, totp: totp(uri) });
+  if (!step('the admin signs in with its password and its TOTP code', signedIn === 200, signedIn)) return;
+  await page.reload({ waitUntil: 'load' });
+  await openPage(page);
+
+  // 2. The page, its switch and its one pool.
+  // The board and the list of versions arrive on two reads of their own: wait for both, not for the "Đang tải…" row the card
+  // starts with - a page caught half-drawn reads as a closed game with no pool and no order to offer.
+  const drawn = (s) => s.title.includes(NAME) && s.kinds.length > 0 && s.pools.length > 0 && !s.pools[0].includes('Đang tải');
+  const mine = await until(() => pageState(page).then((s) => (drawn(s) ? s : null)), STEP_MS);
+  if (!mine) {
+    await page.screenshot({ path: path.join(dir, 'cc30slot-admin-nopage.png'), fullPage: true }).catch(() => {});
+    const seen = await page.evaluate(() => ({
+      url: location.href,
+      nav: [...document.querySelectorAll('.nav-item')].map((n) => n.textContent?.trim() ?? '').slice(0, 40),
+      text: (document.body.innerText ?? '').slice(0, 400),
+    }));
+    step('the page opens with the game\'s pools', false, { state: await pageState(page), seen, errors: pageErrors.slice(0, 6), board: boardBody.slice(0, 1200) });
+    return;
+  }
+  const pools = psql(`SELECT string_agg(bet_level || ':' || tier || ':' || seed, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = ${GAME}`);
+  step('the pools drawn are the rows in the books: ONE, GRAND of bet level 1, at its seed',
+    pools === '1:4:500000' && mine.pools.length === 1 && mine.pools[0] === 'mức 1|GRAND|500.000|500.000|1,00%',
+    { pools, shown: mine.pools });
+  step('the page says the game is open and holds that pool', mine.kpis['Công tắc game'] === 'Đang mở' && mine.kpis['Hũ đang giữ'] === '500K', mine.kpis);
+
+  // 3. What the version takes, as its rules declare it.
+  step('the picker offers exactly the orders the version takes, in its own order', mine.kinds.join(' / ') === ORDERS.join(' / '), mine.kinds);
+  await page.screenshot({ path: path.join(dir, 'cc30slot-admin-board.png'), fullPage: true });
+
+  // 4. An order for that player.
+  const before = newestOrder();
+  const order = page.locator('.sl-card', { hasText: 'Lệnh cho lượt quay kế tiếp' }).first();
+  await order.locator('input.input').fill(process.env.E2E_USERNAME);
+  await order.locator('select').selectOption({ label: POP.label });
+  await order.locator('button', { hasText: 'Đặt lệnh' }).click();
+  const laid = await until(() => {
+    const row = newestOrder();
+    return row && row.id !== (before?.id ?? 0) ? row : null;
+  }, WAIT_MS, 500);
+  step('the order waits in the books, for that player, by this admin, with its kind and its tier',
+    laid && laid.status === 1 && laid.kind === POP.kind && laid.tier === String(POP.tier)
+    && laid.player === playerId() && laid.by === `admin:${process.env.E2E_ADMIN_USER}`,
+    { laid, want: POP });
+  const shown = await until(() => pageState(page).then((s) => (s.waiting.length === 1 ? s : null)), STEP_MS, 500);
+  step('the page shows it waiting, named as the operator reads it',
+    shown !== null && shown.waiting[0].includes(POP.label) && shown.waiting[0].includes(process.env.E2E_USERNAME) && shown.kpis['Lệnh đang chờ'] === '1',
+    shown?.waiting ?? (await pageState(page)).waiting);
+  await page.screenshot({ path: path.join(dir, 'cc30slot-admin-order.png'), fullPage: true });
+
+  // 5. Cancelled from the page: the row is cancelled, not swept away.
+  await order.locator('button', { hasText: 'Huỷ lệnh' }).click();
+  const none = await until(() => (waiting() === '0' ? '0' : null), WAIT_MS, 500);
+  step('"Huỷ lệnh" leaves none waiting, and the order is cancelled rather than deleted',
+    none === '0' && newestOrder()?.id === laid?.id && newestOrder()?.status === 3,
+    { waiting: waiting(), newest: newestOrder() });
+
+  // 6. The owner's rule: no auto-lose control here.
+  const quiet = await pageState(page);
+  const writable = quiet.controls.filter((c) => /thua|%|Lưu/i.test(c));
+  step('the page carries no auto-lose control, and says where to change it',
+    writable.length === 0 && quiet.words.includes('đổi ở mục Auto thua'),
+    { writable, controls: quiet.controls });
+
+  // 7. Auto-lose for this game, from the auto-lose page, and the figure the game's page shows.
+  await page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
+  const row = page.locator('.tbl tbody tr', { hasText: `#${GAME}` }).first();
+  const rowShown = await row.waitFor({ timeout: STEP_MS }).then(() => true, () => false);
+  const rowText = rowShown ? await row.textContent() : '';
+  if (!step(`the auto-lose page lists the game (#${GAME}) with its own note`, rowShown && rowText.includes(NAME) && rowText.includes('Slot cc30'), rowText)) return;
+  for (const [percent, figure] of [[5, '5,00%'], [0, '0,00%']]) {
+    await row.locator('input.input').fill(String(percent));
+    await row.locator('button', { hasText: 'Lưu' }).click();
+    const want = percent > 0 ? `Đang ép ${percent}%` : 'Tắt (0%)';
+    const pill = await until(() => row.locator('.pill').textContent().then((t) => (t === want ? t : null)), STEP_MS);
+    const stored = await until(() => (autoLose() === String(percent * 100) ? autoLose() : null), WAIT_MS, 500);
+    step(`auto-lose ${percent}% saved for ${GAME}`, pill === want && stored === String(percent * 100), { pill, stored });
+    await openPage(page);
+    const followed = await until(() => pageState(page).then((s) => (s.kpis['Auto thua'] === figure ? s : null)), STEP_MS, 500);
+    step(`the game's page says auto thua stands at ${figure}`, followed !== null, (await pageState(page)).kpis);
+    if (percent > 0) await page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
+  }
+  step('the dial is this admin\'s in the books', psql(`SELECT changed_by FROM game.cc30_slot_lever WHERE game_id = ${GAME}`) === `admin:${process.env.E2E_ADMIN_USER}`, null);
+
+  // 8. On a phone.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const back = await until(() => pageState(page).then((s) => (drawn(s) && s.pools.length === 1 ? s : null)), STEP_MS, 500);
+  step('back on the page at 390 px, it reads its pool again', Boolean(back), null);
+  const narrow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+  step('at 390 px the page is no wider than the screen', narrow.page <= narrow.screen, narrow);
+  await page.screenshot({ path: path.join(dir, 'cc30slot-admin-phone.png'), fullPage: true });
+
+  step('no page error', pageErrors.length === 0, pageErrors.slice(0, 6));
+  step('no 5xx', httpErrors.length === 0, httpErrors.slice(0, 6));
+}
+
+async function main() {
+  const dir = process.env.E2E_ARTIFACTS_DIR;
+  await fs.mkdir(dir, { recursive: true });
+  const browser = await chromium.launch({
+    executablePath: process.env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    headless: true,
+  });
+  let failed = false;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => pageErrors.push(`${e.name}: ${e.message} | ${(e.stack ?? '').split('\n').slice(0, 3).join(' <- ')}`.slice(0, 700)));
+    page.on('response', (r) => { if (r.url().includes('/board?')) void r.text().then((b) => { boardBody = `${r.status()} ${b}`; }).catch(() => {}); });
+    page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) pageErrors.push(`console: ${m.text()}`.slice(0, 400)); });
+    page.on('response', (r) => { if (r.status() >= 500) httpErrors.push(`${r.status()} ${r.url()}`); });
+    await run(page, dir);
+  } catch (error) {
+    step('the run ended by an error', false, String(error?.stack ?? error));
+  } finally {
+    failed = steps.some((s) => !s.ok) || steps.length === 0;
+    await fs.writeFile(path.join(dir, 'cc30slot-admin-steps.json'), JSON.stringify(steps, null, 1)).catch(() => {});
+    await browser.close();
+  }
+  console.log(`${failed ? 'FAIL' : 'PASS'} cc30slot-admin ${steps.filter((s) => s.ok).length}/${steps.length}`);
+  process.exit(failed ? 1 : 0);
+}
+
+await main();
