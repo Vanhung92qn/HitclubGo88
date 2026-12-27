@@ -43,8 +43,11 @@ const DEER = { eid: 5, animal: 0 };
 // dice, so the round pays 1+8 and 1+2 where the family's table alone would pay 3 and 2.
 const SET = { dice: [GOURD, GOURD, DEER], cells: [{ ...GOURD, mc: 2, pm: 8 }, { ...DEER, mc: 1, pm: 2 }] };
 const POPUPS = [
-  ['the rounds (bet history)', 'onClickedLSCBtn', 'BauCuaBonusPopupLSC'],
-  ['the players', 'onClickedPlayerListBtn', 'PopupPlayerListXDLiveV2'], // the list is asked for (23016) and drawn when it answers (BCC:207-209)
+  ['the rounds (bet history)', 'onClickedLSCBtn', ['BauCuaBonusPopupLSC']],
+  // The list is asked for (23016) and the answer opens the shared popup of prefab TX/popupUserXDLiveV2 (BCC:207-209). Its component is
+  // named one thing in one client and another in the other: Hitclub CommonPrefabsManager.showPopupAllUserXDLiveV2
+  // (assets/scripts/T642/CommonPrefabsManager.ts:1142-1156) takes PopupPlayerListXDLiveV2, Go88's (T641:2126-2138) PopupUserBauCuaMoreNew.
+  ['the players', 'onClickedPlayerListBtn', ['PopupPlayerListXDLiveV2', 'PopupUserBauCuaMoreNew']],
 ];
 
 function query(statement) {
@@ -421,27 +424,45 @@ async function main(browser) {
       return held.length > 0 && sum === staked(sid) ? held : null;
     }, 20_000, 500) ?? [];
     const bet = on.reduce((sum, g) => sum + g.amount, 0);
-    const end = await until(() => Promise.resolve(seen(CMD.end).find((f) => f.sid === sid) ?? null), 90_000, 500);
-    const dice = end?.rs?.d ?? [];
-    const cells = end?.rs?.bse ?? [];
-    const owed = on.reduce((sum, g) => sum + (g.amount * returnMultiple(g.eid, dice, cells)), 0);
-    const plain = on.reduce((sum, g) => sum + (g.amount * returnMultiple(g.eid, dice, [])), 0);
-    const got = end?.p?.wm ?? 0;
-    const wanted = { dice: SET.dice.map((d) => d.eid).sort(), cells: SET.cells.map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm })) };
-    const laid = JSON.stringify([...dice].sort()) === JSON.stringify(wanted.dice)
-      && JSON.stringify([...cells].map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm })).sort((a, b) => a.eid - b.eid))
-        === JSON.stringify([...wanted.cells].sort((a, b) => a.eid - b.eid));
+    // A telling that comes late is dropped and the table told whole in its place (BauCuaBonusNarrator.ToldLateAfter), and the close that
+    // takes a set is the slowest one: what the close laid is read from the round row, and the telling held to it only when it came.
+    const end = await until(() => Promise.resolve(seen(CMD.end).find((f) => f.sid === sid) ?? null), 60_000, 500);
+    const row = query(`SELECT die1, die2, die3, bonus_gates::text, bonus_dice::text, bonus_payouts::text FROM game.baucua_round`
+      + ` WHERE game_id = ${GAME_ID} AND gn = ${sid} ORDER BY id DESC LIMIT 1`).split('|');
+    const list = (text) => text.replace(/[{}]/g, '').split(',').filter((x) => x !== '').map(Number);
+    const inBooks = {
+      dice: row.slice(0, 3).map(Number).sort(),
+      cells: list(row[3]).map((gate, at) => ({ gate, dice: list(row[4])[at], payout: list(row[5])[at] })).sort((a, b) => a.gate - b.gate),
+    };
+    // The set in the family's own numbering, which is what the row holds.
+    const wanted = {
+      dice: SET.dice.map((d) => d.animal).sort(),
+      cells: SET.cells.map((c) => ({ gate: c.animal, dice: c.mc, payout: c.pm })).sort((a, b) => a.gate - b.gate),
+    };
+    const laid = JSON.stringify(inBooks) === JSON.stringify(wanted);
     const applied = query(`SELECT r.gn FROM game.baucua_result_override AS o JOIN game.baucua_round AS r ON r.id = o.applied_round_id`
       + ` WHERE o.game_id = ${GAME_ID} AND o.status = 2 ORDER BY o.id DESC LIMIT 1`);
+    // What the client was told, when its own telling came: the same round, in the wire's numbering.
+    const sameAsSet = end && JSON.stringify([...(end.rs?.d ?? [])].sort()) === JSON.stringify(SET.dice.map((d) => d.eid).sort())
+      && JSON.stringify((end.rs?.bse ?? []).map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm })).sort((a, b) => a.eid - b.eid))
+        === JSON.stringify(SET.cells.map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm })).sort((a, b) => a.eid - b.eid));
+    const told = !end ? 'the table told whole in its place' : sameAsSet ? 'its own 23006' : 'its own 23006, saying something else';
+    // What the round owes: worked out from the set itself, not from what came back.
+    const dice = SET.dice.map((d) => d.eid);
+    const cells = SET.cells.map((c) => ({ eid: c.eid, mc: c.mc, pm: c.pm }));
+    const owed = on.reduce((sum, g) => sum + (g.amount * returnMultiple(g.eid, dice, cells)), 0);
+    const plain = on.reduce((sum, g) => sum + (g.amount * returnMultiple(g.eid, dice, [])), 0);
+    const got = end?.p?.wm ?? null;
     // The client lights its own bonus win once the bowl's animation is over, as above.
     const litMine = await until(async () => { const t = await ev(() => window.__bcb.table()).catch(() => null); return t && t.wonBonus ? t : null; }, 20_000, 250);
     const settled = await until(() => Promise.resolve(balance() === before - bet + owed ? balance() : null), 30_000, 500);
     await shot('set-result');
-    step('the admin sets the round: its three dice and its two cells are the ones it named', laid && Number(applied) === sid,
-      { sid, wanted, dice, cells, appliedToRound: applied });
-    step('a round won through a bonus cell the set lit', owed > plain && got === owed && litMine !== null && settled === before - bet + owed,
-      { sid, on, bet, dice, cells, plain, owed, got, wonBonus: litMine !== null, after: settled ?? balance() });
-    bonusWin = { sid, dice, cells, owed, plain, got, set: true };
+    step('the admin sets the round: its three dice and its two cells are the ones it named', laid && Number(applied) === sid && told !== 'its own 23006, saying something else',
+      { sid, wanted, inBooks, appliedToRound: applied, told });
+    step('a round won through a bonus cell the set lit',
+      owed > plain && settled === before - bet + owed && (!end || (got === owed && litMine !== null)),
+      { sid, on, bet, dice, cells, plain, owed, got, wonBonus: litMine !== null, told, after: settled ?? balance() });
+    bonusWin = { sid, dice, cells, owed, plain, got, set: true, told };
   } else {
     step('the admin sets the round: its three dice and its two cells are the ones it named', false, { reason: 'no betting window came' });
   }
@@ -463,14 +484,19 @@ async function main(browser) {
       kept: (box?.kept ?? []).slice(-2), shown: (box?.shown ?? []).slice(-2) });
 
   // 9.
-  for (const [what, handler, component] of POPUPS) {
+  for (const [what, handler, components] of POPUPS) {
     const before = rec.errors.length;
     const pressed = await ev((name) => window.__bcb.menu(name), handler);
-    const shown = await until(() => ev((name) => window.__bcb.popup(name), component), 30_000);
+    const open = await until(() => ev((names) => {
+      for (const name of names) { const p = window.__bcb.popup(name); if (p) return { name, ...p }; }
+      return null;
+    }, components), 30_000);
     await page.waitForTimeout(1_200);
-    await shot(`popup-${component}`);
-    step(`${what} (${component}) opens without an error`, pressed && shown && rec.errors.slice(before).every((e) => KNOWN.test(e)), { pressed, shown, errors: rec.errors.slice(before, before + 3) });
-    await ev((name) => window.__bcb.closePopup(name), component);
+    await shot(`popup-${open?.name ?? components[0]}`);
+    step(`${what} (${open?.name ?? components.join(' or ')}) opens without an error`,
+      pressed && Boolean(open) && rec.errors.slice(before).every((e) => KNOWN.test(e)),
+      { pressed, shown: open, errors: rec.errors.slice(before, before + 3) });
+    if (open) await ev((name) => window.__bcb.closePopup(name), open.name);
     await page.waitForTimeout(700);
   }
 
