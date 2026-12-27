@@ -5,6 +5,8 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-27 — Lượt 31: 621 và 631 vào lại giữa vòng được, mở Sơn Tinh Thuỷ Tinh, tìm ra gốc của các ô trống trên guồng (lead)
 
+- **LIVE** `e8677fd29`: Hitclub 21:05, Go88 21:09, game-probe đạt 63 game ở cả hai cổng, 0 lỗi ở mọi container. `history/getLastResult` không kèm đăng nhập đã trả kết quả thật ở cả hai cổng.
+- **631 Nhịp Điệu Sân Cỏ mở ở cả hai cổng 21:09** (chat 47 chơi thử đạt: 20 bước cùng 8 chốt thường trực và 21/21 bước trang admin ở mỗi cổng, đối soát sạch). Mỗi cổng giờ mở 51 trên 63 game.
 - **625 Sơn Tinh Thuỷ Tinh mở ở cả hai cổng 20:26** (chat 41 chơi thử đạt: 30/30 bước và 21/21 bước trang admin ở mỗi cổng, đối soát sạch).
 - **621** (chat 36), bốn lỗi mà bài đơn lẻ không thấy: người chơi vào lại lúc bàn còn nợ một respin thì client hỏi `fg`, server giờ chơi đúng respin đó (trước đây từ chối mãi, client hỏi hai lần mỗi giây); dòng lịch sử có `betDenom`; chi tiết một bước hết trả 503;
   lưới trang admin bỏ dấu phủ thừa. Sửa ở tầng slot cc30 dùng chung (`Cc30SlotSessionStore.AdvanceAsync`).
