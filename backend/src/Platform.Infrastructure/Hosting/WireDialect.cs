@@ -1,5 +1,6 @@
 using Games.Slots.AnKheTraVang;
 using Games.Slots.PitchRhythm;
+using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.Witcher;
 using Games.LoDe.Md5;
 using Games.NumberGame;
@@ -67,8 +68,9 @@ public static class WireDialects
     /// docs/cong/go88/HOP-DONG-PLINKO.md), Number Game (609, docs/cong/go88/HOP-DONG-NUMBER-GAME.md), Hắc Hồng (610,
     /// docs/cong/go88/HOP-DONG-HAC-HONG.md), Cò Quay Nga (611, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md), Long Tu (612,
     /// docs/cong/go88/HOP-DONG-LONG-TU.md), The Witcher (620, the Ktek bundle ktek_slot_9985, docs/cong/go88/HOP-DONG-WITCHER.md),
-    /// Ăn Khế Trả Vàng (624, the Ktek bundle ktek_slot_9998, docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md) and
-    /// Nhịp Điệu Sân Cỏ (631, the Ktek bundle ktek_slotv3_9710, docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md).
+    /// Ăn Khế Trả Vàng (624, the Ktek bundle ktek_slot_9998, docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md), Sơn Tinh Thuỷ Tinh (625, the
+    /// Ktek bundle ktek_slot_9999, docs/cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md) and Nhịp Điệu Sân Cỏ (631, the Ktek bundle
+    /// ktek_slotv3_9710, docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md).
     /// A new one is a new id here, in the commit that composes it.
     /// </summary>
     public static PortalGames GamesOf(WireDialect dialect) => dialect switch
@@ -76,7 +78,8 @@ public static class WireDialects
         WireDialect.Sunwin => PortalGames.None,
         WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, TwentyOfEightyGame.GameId, XiDachVariants.AutoDrawTo21GameId,
             BauCuaBonusGame.GameId, BatMonGame.GameId, TamHoaGame.GameId, DaoVangGame.GameId, PlinkoGame.GameId, NumberGameGame.GameId,
-            HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid, AnKheTraVangGame.Gid, PitchRhythmGame.Gid]),
+            HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid, AnKheTraVangGame.Gid,
+            SonTinhThuyTinhGame.Gid, PitchRhythmGame.Gid]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 

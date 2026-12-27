@@ -1343,6 +1343,7 @@ internal static class HistoryWords
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
+        625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         _ => "Game bài",
     };
@@ -1382,6 +1383,7 @@ internal static class HistoryWords
     {
         620 => "WT",
         624 => "AK",
+        625 => "ST",
         631 => "ND",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1401,9 +1403,34 @@ internal static class HistoryWords
     {
         620 => WitcherResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
+        625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
         631 => PitchRhythmResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Sơn Tinh Thuỷ Tinh's three extras, in the words of its own rule pictures (ktek_slot_9999/Sprites/info4.png "lượt quay free",
+    // info5.png "BONUS", and TutorialText9999b.json TEXT_WIN_JACKPOT "Nổ Hũ"): the free spins, the chests, and the one pool. The big
+    // Wilds and the lines are the spins' own; the line does not tell them.
+    private static string? SonTinhThuyTinhResult(bool picked, bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng quay miễn phí");
+        }
+
+        if (picked)
+        {
+            said.Add("Bonus mở rương");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // The Witcher's free game (Info_3.png: eight free spins) and its one jackpot, "Săn Tiền Thưởng" (Info_4.png). The twin swords,
     // the multiplier of the magic bar and Geralt's reel are the spins' own: the line does not tell them.

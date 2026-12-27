@@ -78,6 +78,10 @@
     <!-- Ăn Khế Trả Vàng's tutorial as the client holds it (ktek_slot_9998/_frompack/TutorialData9998b.json), byte for byte: the two
          sessions the vendor's server played, a free game of fourteen spins and a mini game of seven coins (Slots/AnKheTraVangFramesTests). -->
     <None Update="Slots/TutorialData9998b.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Sơn Tinh Thuỷ Tinh's tutorial as the client holds it (ktek_slot_9999/_frompack/TutorialData9999b.json, the same file in
+         both portals), byte for byte: the three sessions the vendor's server played, its mini game and its jackpot
+         (Slots/SonTinhThuyTinhFramesTests). -->
+    <None Update="Slots/TutorialData9999b.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Nhip Dieu San Co's tutorial as the client holds it (ktek_slotv3_9710/_frompack/9710-Tutorials-VND.json), byte for byte: the one
          session the vendor's server played, a paid spin and nine free spins (Slots/PitchRhythmFramesTests). -->
     <None Update="Slots/9710-Tutorials-VND.json" CopyToOutputDirectory="PreserveNewest" />

@@ -9,11 +9,13 @@ using Games.Slots;
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
 using Games.Slots.PitchRhythm;
+using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.Witcher;
-using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Games.TaiXiu.Classic;
+using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.Slots.PitchRhythm;
+using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
@@ -126,8 +128,9 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
 /// open; The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
-/// tile keeps the client's own label then (the lead's Q1, 15/12); and Nhịp Điệu Sân Cỏ's (631), whose four bet tabs read a key EACH
-/// and whose jackpot table reads a fifth (<see cref="PitchRhythmJackpotLevels"/>, the lead, 27/12).
+/// tile keeps the client's own label then (the lead's Q1, 15/12); Sơn Tinh Thuỷ Tinh's (625), whose three bet tabs read a key each, one a
+/// bet level; and Nhịp Điệu Sân Cỏ's (631), whose four bet tabs read a key EACH and whose jackpot table reads a fifth
+/// (<see cref="PitchRhythmJackpotLevels"/>, the lead, 27/12).
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
     TrenDuoiHistoryStore trenDuoi,
@@ -171,6 +174,13 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     /// lobby never shows.
     /// </summary>
     private static readonly int[] AnKheTraVangTileLevels = [2, 3, 5];
+
+    /// <summary>
+    /// Sơn Tinh Thuỷ Tinh's tile and the three keys its bet tabs read (go88.capturedLobby.json:114-118, hitclub.capturedLobby.json the
+    /// same: <c>mucCuoc</c> STTT_JACKPOT_500, _2500 and _25000 under 1K, 5K and 10K; T588/JackpotConfigManager.ts:106-109 names the same
+    /// three). Each is a pool of a bet level — the version keeps one at every level — so the tile and the game show the same numbers.
+    /// </summary>
+    public const string SonTinhThuyTinhTileId = "kts_9999";
 
     /// <summary>Nhịp Điệu Sân Cỏ's tile (T589/LobbyConstants.ts:63 SOCCER_BEAST).</summary>
     public const string PitchRhythmTileId = "kts_9710";
@@ -279,6 +289,14 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             if (pools.FirstOrDefault(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel) is { } witcher)
             {
                 keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, witcher.Amount));
+            }
+
+            // Sơn Tinh Thuỷ Tinh keeps a pool at every bet level and names the level's COIN in the key, so every pool is a key of its
+            // own (SonTinhThuyTinhFrames.PoolKeyOf) — the in-game keys again. All six go out; the client looks up the three its tile
+            // names, STTT_JACKPOT_500, _2500 and _25000 (T588/JackpotConfigManager.ts:106-109), and never reads the rest.
+            foreach (var pool in pools.Where(pool => pool.GameId == SonTinhThuyTinhGame.Gid))
+            {
+                keyed.Add(new LobbyKeyedJackpot(SonTinhThuyTinhTileId, SonTinhThuyTinhFrames.KeyOf(pool.BetLevel), pool.Amount));
             }
 
             // Nhịp Điệu Sân Cỏ keeps a GRAND at every bet level, and its tile reads five of them by name: the number a tab

@@ -1,0 +1,1197 @@
+[
+  [
+    {
+      "9999": {
+        "data": {
+          "id": "8b540542-bd21-422b-97eb-f0509035f6b2",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---5c0bdf50-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 1,
+          "betValuePerLine": 2500,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 100000,
+          "matrix": [
+            "9",
+            "8",
+            "10",
+            "R",
+            "8",
+            "3",
+            "3",
+            "3",
+            "4",
+            "2",
+            "4",
+            "6",
+            "6",
+            "7",
+            "10"
+          ],
+          "payLines": [
+            "1;3;100000.00;3"
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "lastEvent": {
+            "normalSpinResult": {
+              "matrix": [
+                "9",
+                "8",
+                "10",
+                "R",
+                "8",
+                "3",
+                "3",
+                "3",
+                "4",
+                "2",
+                "4",
+                "6",
+                "6",
+                "7",
+                "10"
+              ],
+              "winAmount": 100000,
+              "payLines": [
+                "1;3;100000.00;3"
+              ]
+            },
+            "commandId": "9999---5c0bdf50-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079672817,
+          "wallet": [
+            {
+              "amount": 9950000,
+              "availableAmount": 9950000,
+              "version": 1706079672798,
+              "pAmt": 0,
+              "pAvaiAmt": 0,
+              "pVer": 1706079499923,
+              "stateType": "wallet-type",
+              "rt": 1706079672804
+            },
+            {
+              "amount": 10050000,
+              "availableAmount": 10050000,
+              "version": 1706079672822,
+              "pAmt": 0,
+              "pAvaiAmt": 0,
+              "pVer": 1706079499923,
+              "stateType": "wallet-type",
+              "rt": 1706079672832
+            }
+          ],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9999": {
+        "data": {
+          "id": "3c52ea42-aef2-4d4f-b441-9dfeebe4e282",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---5cb93650-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 1,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "matrix": [
+            "10",
+            "R",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "R",
+            "5",
+            "6",
+            "4",
+            "R",
+            "7",
+            "7"
+          ],
+          "miniGameRemain": 3,
+          "miniGameCount": 1,
+          "miniGameMatrix": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "normalSpinResult": {
+              "matrix": [
+                "10",
+                "R",
+                "6",
+                "3",
+                "A",
+                "3",
+                "5",
+                "2",
+                "R",
+                "5",
+                "6",
+                "4",
+                "R",
+                "7",
+                "7"
+              ],
+              "miniGame": 1
+            },
+            "commandId": "9999---5cb93650-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079674083,
+          "wallet": [
+            {
+              "amount": 9550000,
+              "availableAmount": 9550000,
+              "version": 1706079674063,
+              "pAmt": 0,
+              "pAvaiAmt": 0,
+              "pVer": 1706079499923,
+              "stateType": "wallet-type",
+              "rt": 1706079674070
+            }
+          ],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250005000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "3c52ea42-aef2-4d4f-b441-9dfeebe4e282",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---5e10fe20-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 2,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 2500000,
+          "matrix": [
+            "10",
+            "R",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "R",
+            "5",
+            "6",
+            "4",
+            "R",
+            "7",
+            "7"
+          ],
+          "miniGameRemain": 2,
+          "miniGameCount": 1,
+          "miniGameMatrix": [
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "miniGameResult": 100,
+            "commandId": "9999---5e10fe20-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079676191,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250005000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "3c52ea42-aef2-4d4f-b441-9dfeebe4e282",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---5e1e4490-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 3,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 5000000,
+          "matrix": [
+            "10",
+            "R",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "R",
+            "5",
+            "6",
+            "4",
+            "R",
+            "7",
+            "7"
+          ],
+          "miniGameRemain": 1,
+          "miniGameCount": 1,
+          "miniGameMatrix": [
+            100,
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "miniGameResult": 100,
+            "commandId": "9999---5e1e4490-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079676270,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250005000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "3c52ea42-aef2-4d4f-b441-9dfeebe4e282",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---5e2c7560-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 4,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 7500000,
+          "matrix": [
+            "10",
+            "R",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "R",
+            "5",
+            "6",
+            "4",
+            "R",
+            "7",
+            "7"
+          ],
+          "miniGameCount": 1,
+          "miniGameMatrix": [
+            100,
+            100,
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "lastEvent": {
+            "miniGameResult": 100,
+            "commandId": "9999---5e2c7560-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079676364,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250005000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9999": {
+        "data": {
+          "id": "fc60156b-59c0-42fe-b37c-bc2ee19229b6",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---5e36ae90-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 1,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 1000000,
+          "matrix": [
+            "10",
+            "A",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "A",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "freeSpinRemain": 5,
+          "freeSpinCount": 5,
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "normalSpinResult": {
+              "matrix": [
+                "10",
+                "A",
+                "6",
+                "3",
+                "A",
+                "3",
+                "5",
+                "2",
+                "A",
+                "5",
+                "6",
+                "4",
+                "9",
+                "7",
+                "7"
+              ],
+              "winAmount": 1000000,
+              "freeSpin": 5
+            },
+            "commandId": "9999---5e36ae90-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079676451,
+          "wallet": [
+            {
+              "amount": 17050000,
+              "availableAmount": 17050000,
+              "version": 1706079676364,
+              "pAmt": 0,
+              "pAvaiAmt": 0,
+              "pVer": 1706079499923,
+              "stateType": "wallet-type",
+              "rt": 1706079676380
+            },
+            {
+              "amount": 16550000,
+              "availableAmount": 16550000,
+              "version": 1706079676433,
+              "pAmt": 0,
+              "pAvaiAmt": 0,
+              "pVer": 1706079499923,
+              "stateType": "wallet-type",
+              "rt": 1706079676442
+            }
+          ],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250010000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "fc60156b-59c0-42fe-b37c-bc2ee19229b6",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---601336c0-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 2,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 3500000,
+          "matrix": [
+            "10",
+            "A",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "A",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "freeSpinRemain": 4,
+          "freeSpinCount": 5,
+          "matrixFreeSpin": [
+            "10",
+            "K",
+            "6",
+            "3",
+            "R",
+            "3",
+            "K",
+            "2",
+            "A",
+            "5",
+            "6",
+            "K",
+            "6",
+            "7",
+            "7"
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "freeSpinResult": {
+              "matrix": [
+                "10",
+                "K",
+                "6",
+                "3",
+                "R",
+                "3",
+                "K",
+                "2",
+                "A",
+                "5",
+                "6",
+                "K",
+                "6",
+                "7",
+                "7"
+              ],
+              "winAmount": 2500000,
+              "payLines": [
+                "3;3;500000.00;6",
+                "5;3;500000.00;6",
+                "9;3;500000.00;6",
+                "17;3;500000.00;6",
+                "20;3;500000.00;6"
+              ]
+            },
+            "commandId": "9999---601336c0-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079679563,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250010000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "fc60156b-59c0-42fe-b37c-bc2ee19229b6",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---60bb84b0-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 3,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 3500000,
+          "matrix": [
+            "10",
+            "A",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "A",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "freeSpinRemain": 3,
+          "freeSpinCount": 5,
+          "matrixFreeSpin": [
+            "9",
+            "6",
+            "8",
+            "A",
+            "3",
+            "4",
+            "7",
+            "2",
+            "10",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "freeSpinResult": {
+              "matrix": [
+                "9",
+                "6",
+                "8",
+                "A",
+                "3",
+                "4",
+                "7",
+                "2",
+                "10",
+                "5",
+                "6",
+                "4",
+                "9",
+                "7",
+                "7"
+              ]
+            },
+            "commandId": "9999---60bb84b0-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079680669,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250010000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "fc60156b-59c0-42fe-b37c-bc2ee19229b6",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---61677c20-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 4,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 4375000,
+          "matrix": [
+            "10",
+            "A",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "A",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "freeSpinRemain": 2,
+          "freeSpinCount": 5,
+          "matrixFreeSpin": [
+            "2",
+            "9",
+            "3",
+            "K",
+            "3",
+            "4",
+            "3",
+            "2",
+            "K",
+            "5",
+            "9",
+            "7",
+            "9",
+            "K",
+            "7"
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "freeSpinResult": {
+              "matrix": [
+                "2",
+                "9",
+                "3",
+                "K",
+                "3",
+                "4",
+                "3",
+                "2",
+                "K",
+                "5",
+                "9",
+                "7",
+                "9",
+                "K",
+                "7"
+              ],
+              "winAmount": 875000,
+              "payLines": [
+                "17;4;875000.00;9"
+              ]
+            },
+            "commandId": "9999---61677c20-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079681785,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250010000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "fc60156b-59c0-42fe-b37c-bc2ee19229b6",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---620e1c60-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 5,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 5125000,
+          "matrix": [
+            "10",
+            "A",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "A",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "freeSpinRemain": 1,
+          "freeSpinCount": 5,
+          "matrixFreeSpin": [
+            "7",
+            "8",
+            "K",
+            "R",
+            "A",
+            "7",
+            "3",
+            "7",
+            "5",
+            "6",
+            "A",
+            "7",
+            "4",
+            "10",
+            "J"
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "lastEvent": {
+            "freeSpinResult": {
+              "matrix": [
+                "7",
+                "8",
+                "K",
+                "R",
+                "A",
+                "7",
+                "3",
+                "7",
+                "5",
+                "6",
+                "A",
+                "7",
+                "4",
+                "10",
+                "J"
+              ],
+              "winAmount": 750000,
+              "payLines": [
+                "7;3;375000.00;7",
+                "16;3;375000.00;7"
+              ]
+            },
+            "commandId": "9999---620e1c60-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "stateType": "9999",
+          "rt": 1706079682878,
+          "wallet": [],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250010000"
+          ]
+        }
+      }
+    },
+    {
+      "9999": {
+        "data": {
+          "id": "fc60156b-59c0-42fe-b37c-bc2ee19229b6",
+          "userId": "game_user2",
+          "serviceId": "9999",
+          "commandId": "9999---62b3f950-ba86-11ee-90b2-fbc3f1847c13",
+          "version": 6,
+          "betValuePerLine": 25000,
+          "betLines": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20
+          ],
+          "winAmount": 269635000,
+          "matrix": [
+            "10",
+            "A",
+            "6",
+            "3",
+            "A",
+            "3",
+            "5",
+            "2",
+            "A",
+            "5",
+            "6",
+            "4",
+            "9",
+            "7",
+            "7"
+          ],
+          "freeSpinCount": 5,
+          "matrixFreeSpin": [
+            "K",
+            "K",
+            "K",
+            "K",
+            "K",
+            "3",
+            "K",
+            "8",
+            "K",
+            "7",
+            "5",
+            "K",
+            "6",
+            "K",
+            "3"
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "lastEvent": {
+            "freeSpinResult": {
+              "matrix": [
+                "K",
+                "K",
+                "K",
+                "K",
+                "K",
+                "3",
+                "K",
+                "8",
+                "K",
+                "7",
+                "5",
+                "K",
+                "6",
+                "K",
+                "3"
+              ],
+              "winAmount": 14500000,
+              "payLines": [
+                "4;5;3500000.00;6",
+                "5;4;2000000.00;5",
+                "10;4;2500000.00;3",
+                "13;5;1000000.00;8",
+                "15;5;1000000.00;8",
+                "18;4;2500000.00;3",
+                "20;4;2000000.00;5"
+              ],
+              "payLineJackPot": [
+                "2;5;250010000.00;K"
+              ],
+              "jackpot": 250010000
+            },
+            "commandId": "9999---62b3f950-ba86-11ee-90b2-fbc3f1847c13"
+          },
+          "jackpot": 250010000,
+          "stateType": "9999",
+          "rt": 1706079683970,
+          "wallet": [
+            {
+              "amount": 286185000,
+              "availableAmount": 286185000,
+              "version": 1706079683972,
+              "pAmt": 0,
+              "pAvaiAmt": 0,
+              "pVer": 1706079499923,
+              "stateType": "wallet-type",
+              "rt": 1706079683977
+            }
+          ],
+          "trialJpl": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250000000"
+          ],
+          "trialJplWin": [
+            "STTT_JACKPOT_25;250000",
+            "STTT_JACKPOT_50;500000",
+            "STTT_JACKPOT_250;2500000",
+            "STTT_JACKPOT_500;5000000",
+            "STTT_JACKPOT_2500;25000500",
+            "STTT_JACKPOT_25000;250010000"
+          ],
+          "isJackpotTutorial": true,
+          "isFinishedTutorial": true
+        }
+      }
+    }
+  ]
+]
