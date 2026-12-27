@@ -40,6 +40,14 @@ const VERSIONS = {
     // V960 laid five pools down and V961 took four away: ONE GRAND, played for from every bet level.
     poolsSay: 'ONE, the GRAND of bet level 1',
   },
+  621: {
+    name: 'Hắc Thoại Ngộ Không (Hitclub/Go88)',
+    orders: ['Nổ hũ GRAND (diệt đủ sáu Yêu Vương)', 'Vòng quay miễn phí', 'Không trúng gì'],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (diệt đủ sáu Yêu Vương)' },
+    // V1001: ONE tier, but a pool a bet level - the seed is 20,000 coins OF THAT LEVEL, 400 spins at every one of the eleven,
+    // so the return does not move along the ladder (docs/cong/go88/HOP-DONG-NGO-KHONG.md §7).
+    poolsSay: 'eleven, the GRAND of each of the eleven bet levels',
+  },
   624: {
     name: 'Ăn Khế Trả Vàng (Hitclub/Go88)',
     orders: [
