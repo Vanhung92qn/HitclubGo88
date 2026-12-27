@@ -2551,8 +2551,24 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon, AK1 tên hình Ktek, NK1 rời game 9831 (27/12, phiếu 04), sau bản build `dfe04d110`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/go88-m1` (chưa push), sau
+**Đã build cả hai cổng 28/12, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/go88-m1` (chưa push), sau
 `dfe04d110`. Hitclub: cùng vá.
+
+| Bản build | Commit | Mã bản (tính ở máy) | Tệp | Byte, so với bản đang chạy |
+|---|---|---|---|---|
+| `_build/hitclub-2712b` | `735b2e534` | `89847edc2ce4db31` | 12.325 (59 tệp mới hoặc đổi) | 1.145.870.221 (−21.010) |
+| `_build/go88-2712b` | `7bbb6903e` | `ffb7f789f7de4889` | 12.308 (59 tệp mới hoặc đổi) | 1.173.730.169 (−21.006) |
+
+- Mọi tệp đổi truy được về các vá dưới đây. Engine đổi đúng một chỗ là `[NK1]`; module 232 của engine cũng khác chữ nhưng tương đương (công cụ nén đặt tên biến khác mỗi lần build).
+- Hai FAIL của phép kiểm sau build là hai mục đã biết về kho extension của các bản editor khác.
+- **AK1 trên bản build**: auto-atlas gom đủ thư mục con mới, số hình và dung lượng hình của 24 gói Ktek không đổi (3.016 hình); tên còn đuôi băm 185 → 0; đổi ký hiệu cho mọi mã 0 ô trống.
+- **NK1 trên bản build**, không server, sáu vòng vào ra 9831: sảnh lên cả sáu, 0 lỗi mới, 0 hình chết, số texture và bộ nhớ JS không đổi qua các vòng.
+- **SP1 trên bản build**, một lượt mỗi bản, máy đang đầy tải (bản đang chạy → bản mới): dựng các ô Hitclub 5.853 → 683 ms, Go88 3.739 → 245 ms; khung hình dài nhất lúc vào sảnh Hitclub 6.292 → 1.229 ms, Go88 4.077 → 493 ms.
+- BM1, SD1, HT1: từng giá trị trùng với lượt đo trên Preview.
+- **43 bài trang của gói Y và Z**, hai cổng, so từng giá trị với bản đang chạy: chỉ khác thời gian, thứ tự tải và mã ngẫu nhiên, trừ lỗi `reading 'pause'` dưới đây.
+- 🔴 **Lỗi có sẵn, chưa vá**: engine ném `reading 'pause'` khi một âm thanh bị tắt và huỷ trước lúc tệp của nó tải xong (`engine/cocos2d/audio/CCAudio.js`, `proto.stop` chạy sau `proto.destroy`). Cho tệp âm thanh về chậm
+  6 giây thì bản đang chạy và bản mới của Go88 ném đúng hai lỗi như nhau (`dot-z/next/pause.sh`); mạng nhanh thì không bản nào ném. Ở Number Game 609 lỗi rơi vào `playSfxLongQuay`, nên tiếng lồng quay của ván đó không phát.
+- Chưa kiểm ở làn này: server thật (lead chạy các bài luồng của game Ktek trên hai bản này).
 
 | Commit | Vá | Người chơi thấy gì khác |
 |---|---|---|
@@ -2639,7 +2655,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
     | Sicbo Dragon 3998, đổi sang đêm rồi về ngày | mọi hình kẹt ở bản đêm | xúc xắc, nền, biểu tượng về lại đủ |
 
   - Cố ý để nguyên: hình của phông chữ số ở 3998, 11 hình của Aviator và nhóm hình trong `_autoatlas/`: không mảng nào của script trỏ tới.
-  - **Chưa kiểm AK1**: auto-atlas có gom các thư mục con mới không, dung lượng bản build (cần bản build); vòng miễn phí của 9998 và thanh dòng thắng của 9710, 9697 (cần server).
+  - **Chưa kiểm AK1**: vòng miễn phí của 9998 và thanh dòng thắng của 9710, 9697 (cần server).
 - **NK1** `assets/subgames/ktek_slot_9831/scripts/T577/SpineMissionPanel9831.js:53-59`, `T579/WinEffect9831.js:457`, `:467`, `:477`, `T576/ReleaseAsset9831.js`, và engine `engine-patch/2.4.15-a5786-nhan213.patch`
   (`cocos2d/core/node-activator.js`, dấu `[NK1]`) (chat 36 báo 27/12 qua lead: rời game 9831 thì sảnh không lên).
   - Lỗi: **lần nào cũng gặp**. Đổi cảnh thì engine huỷ cảnh cũ trước khi chạy cảnh mới, con trước cha. `onDestroy` của hai script gán `skeletonData = null` cho Spine đã mất node, engine ném lỗi, và
