@@ -211,8 +211,8 @@ Mục mới nhất ở trên cùng.
   sổ cái `*Cc30Slot*` 39/39 + `*WitcherOnePoolMigrationTests*` 2/2 (PostgreSQL thật) · `*Reconcil*` trọn 369/369 · Identity
   `*Cc30Slot*` 5/5 và `*SlotSectionAdminTests*` 5/5 · Architecture 127/127 · GameHost `*Composition*` 4/4 (golden **không
   đổi**).
-- **Lượt trình duyệt hai cổng, PASS trọn vòng**: Hitclub `d92db989` 26/26, Go88 `b29a73f3` 27/27, đối soát của worker sạch cả
-  hai (`E2E_PHASES=witcher-flow`). Một quỹ gieo 500.000, 0 quỹ bậc khác; sảnh và khung vào bàn mang đúng `TWITCHER_JP_GRAND`;
+- **Lượt trình duyệt hai cổng, PASS trọn vòng** (chạy lại sau khi gộp main lượt 19): Hitclub `d92db989` 26/26, Go88
+  `b29a73f3` 27/27, đối soát của worker sạch cả hai (`E2E_PHASES=witcher-flow`). Một quỹ gieo 500.000, 0 quỹ bậc khác; sảnh và khung vào bàn mang đúng `TWITCHER_JP_GRAND`;
   hũ nổ 500.050 rồi quỹ về đúng mức gieo. Ba chỗ **kịch bản e2e đọc sai** (không phải lỗi backend) sửa trong gói này:
   - **nhãn ví là chữ viết tắt**, không phải số: `utils.formatWalletMoney` cắt ở hai chữ số thập phân rồi bỏ số 0 thừa
     (`assets/scripts/T249/utils.js:626-657`, `u` ở `:151-160`, giống nhau ở cả hai client) ⇒ 5.000.000 hiện **"5M"**,
@@ -223,6 +223,11 @@ Mục mới nhất ở trên cùng.
     dòng NORMAL/FREE/JACKPOT/BONUS qua `ItemWinHistory`), còn `labelTotalWin` và tiêu đề của popup là của các trang sau —
     `BetDetailHistory.renderTotalPage` xoá chúng. Mở một hàng chỉ gọi `getHistoryUserSpinSummary`; `…Details` chỉ đi khi bấm
     "next" ⇒ thêm một bước bấm sang trang một vòng quay để endpoint ấy cũng đi thật.
+  - **đếm khung trước khi khung tới**: sổ ghi xong vòng miễn phí thứ 8 trước lúc khung thứ 8 kịp vào bộ ghi (đếm ra 7/8, dù
+    `version 9` và popup đều nói 8) ⇒ chờ đủ số khung rồi mới đếm.
+  - **tiền nổ hũ ≠ tiền cả phiên**: vòng quay được đặt nổ hũ có lần trả **cả** tiền cách thắng (502.450 = 500.050 hũ +
+    2.400 dòng), mà `jpInfo`, cutscene và lịch sử hũ chỉ nói phần hũ. Phép kiểm nay tính phần hũ bằng quỹ **trước** vòng đó
+    cộng phần vòng đó nuôi (`contribution_bp` đọc thẳng từ DB), còn `won` của phiên chỉ phải **≥** nó và khớp với sổ.
 - 🔴 **Đỏ sẵn trên main, sửa luôn ở đây**: `ReconciliationTimingTests` liệt kê từng câu của một lượt đối soát và chưa có
   `Cc30SlotWaitingNoticeSql` (gói 1 thêm thông báo ấy, lượt gộp 16 chỉ sửa `ReconciliationSetsTests` 8→9).
   `ReconciliationSnapshot.cs` cũng đổi **ba dòng băm** — đúng ba câu cc30 mà gói này sửa SQL, không thêm bớt dòng nào (ghi
