@@ -28,6 +28,11 @@
 //                       tayduky-flow is genb-tayduky-flow.mjs (Tây Du Ký 218 → 606 through the client's own scene: its room chooser, a
 //                       winning spin, a losing one, the gift round of three baskets, out through "back" and in again, the bet history),
 //                       606's switch opened on this run's own database by the worker;
+//                       witcher-flow is genb-witcher-flow.mjs (The Witcher 620 — the first Ktek slot, the cc30 slot family's variant A —
+//                       through the client's own scene g9985: the lobby's keyed jackpot of the tile kts_9985, the join on the cc30 socket,
+//                       a spin that pays nothing and two the server draws, the free game of eight the client plays by itself, a jackpot
+//                       popped, both history popups and their detail, out to the lobby), 620's switch opened on this run's own database
+//                       by the script;
 //                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
 //                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
 //                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
@@ -141,7 +146,7 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
-  'tayduky-flow': 'genb-tayduky-flow.mjs',
+  'tayduky-flow': 'genb-tayduky-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs',
   cardsbots: 'genb-cards-bots.mjs',
@@ -770,6 +775,7 @@ for (const phase of code === 0 ? phases : []) {
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
+      'witcher-flow': `---- ${portal}: The Witcher 620 (the client's kts_9985) through the page: the join, spins, the free game, a jackpot, both histories`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
