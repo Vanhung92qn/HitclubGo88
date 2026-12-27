@@ -14,7 +14,7 @@ namespace Games.RongHo.Ktek;
 /// 50 % refund of a main gate on a tie, Tài = 8..13, Xỉu = 1..6 with a 7 losing both, and the suits of red and black.
 /// </para>
 /// <para>
-/// With one deck reshuffled each round the house keeps 2.94 % of the main gates, 29.41 % of the tie gate, 2.50 % of the colour
+/// With one deck reshuffled each round the house keeps 2.94 % of the main gates, 5.88 % of the tie gate, 2.50 % of the colour
 /// and suit gates and 3.08 % of Tài/Xỉu. No rake: the house's share of a round is <c>Σ stake − Σ returned</c> (CLAUDE.md §3.2
 /// rule 8), and the coins a division drops go there too — to the house account, which is named, not nowhere.
 /// </para>
@@ -30,8 +30,8 @@ public static class RongHoKtekPaytable
     /// <summary>Rồng and Hổ on a tie: half the stake back ("Hòa: Hoàn 50% tiền cược").</summary>
     public const long MainTieRefund = Unit / 2;
 
-    /// <summary>Hòa: 1 ăn 12.</summary>
-    public const long TieReturn = 12 * Unit;
+    /// <summary>Hòa: 1 ăn 16 (the lead 2026-12-27, raised from the lane's 12 — 3/51 × 16 = 94.12 %, in line with the rest of the line).</summary>
+    public const long TieReturn = 16 * Unit;
 
     /// <summary>Đỏ and Đen, each side: 1 ăn 1.95 (the gate is exactly even money, so 2 would leave the house nothing).</summary>
     public const long ColourReturn = 19_500;

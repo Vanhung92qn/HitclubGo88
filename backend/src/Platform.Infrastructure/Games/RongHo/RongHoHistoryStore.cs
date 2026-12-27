@@ -6,8 +6,11 @@ using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.RongHo;
 
-/// <summary>A round whose cards were shown, as the soi cầu and a waiting table show it: its number, its cards and its gems.</summary>
-public sealed record RongHoResultRecord(long Gn, DateTimeOffset OpensAt, Coup Coup, SlotGems Gems);
+/// <summary>
+/// A round whose cards were shown, as the soi cầu and a waiting table show it: its number, its cards, and the five gems of a
+/// version that has a slot (null for one without — the Ktek bundle, V1075).
+/// </summary>
+public sealed record RongHoResultRecord(long Gn, DateTimeOffset OpensAt, Coup Coup, SlotGems? Gems);
 
 /// <summary>What a player staked on one gate of a round, and what the settlement gave back for it.</summary>
 public sealed record RongHoGateResult(int Gate, long Stake, long Returned)
@@ -53,8 +56,16 @@ public readonly record struct RongHoCrowdName(long Id, string DisplayName, DateT
 /// an open round's would be a sure bet (CLAUDE.md rule 17). Voided rounds are never shown: they have no result.
 /// </remarks>
 /// <param name="gameId">The game whose rounds are read (the rounds' game_id); the crowd's names are every game's.</param>
-public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId)
+public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId, IRongHoBoard? board = null)
 {
+    /// <summary>
+    /// The version whose rounds this store reads. Needed only to work a settled round out again
+    /// (<see cref="ReadPlayerHistoryAsync"/>); a caller that only reads names or results may leave it out, and asking for it
+    /// then throws rather than falling back on a version's paytable that is not this game's (CLAUDE.md rule 20).
+    /// </summary>
+    private IRongHoBoard Board => board
+        ?? throw new InvalidOperationException($"The history store of game {gameId} was built without its board: it cannot work a round out again.");
+
     /// <summary>The time one read may take: what a game host gives one query (DatabaseWork.DatabaseBudget, 5 s).</summary>
     public static readonly TimeSpan ReadStatement = TimeSpan.FromSeconds(5);
 
@@ -84,7 +95,9 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            var gems = new SlotGems(reader.GetInt16(4), reader.GetInt16(5), reader.GetInt16(6), reader.GetInt16(7), reader.GetInt16(8));
+            var gems = reader.IsDBNull(4)
+                ? (SlotGems?)null
+                : new SlotGems(reader.GetInt16(4), reader.GetInt16(5), reader.GetInt16(6), reader.GetInt16(7), reader.GetInt16(8));
             results.Add(new RongHoResultRecord(reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadCoup(reader, 2), gems));
         }
 
@@ -94,8 +107,8 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
     /// <summary>
     /// The page of a player's settled rounds that skips the newest <paramref name="skip"/> and holds at most
     /// <paramref name="take"/>, newest first, among its newest <see cref="MaxPlayerRounds"/>; with how many those are. What
-    /// each gate returned is computed again from the round's bets and cards with the game's own rules
-    /// (<see cref="RoundRules.Settle"/>), and must add up to what the settlement wrote for the player — or the read fails.
+    /// each gate returned is computed again from the round's bets and cards with THIS version's rules
+    /// (<see cref="IRongHoBoard.Settle"/>), and must add up to what the settlement wrote for the player — or the read fails.
     /// </summary>
     public async Task<RongHoPlayerHistoryPage> ReadPlayerHistoryAsync(long playerId, int skip, int take, CancellationToken cancellationToken)
     {
@@ -170,7 +183,7 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
         var rounds = new List<RongHoPlayerRound>(pageRounds.Count);
         foreach (var round in pageRounds)
         {
-            var outcome = RoundRules.Settle(round.Bets, round.Coup);
+            var outcome = Board.Settle(round.Bets, round.Coup);
             if (outcome.TotalStake != round.Stake || outcome.TotalReturned != round.Returned)
             {
                 throw new InvalidOperationException(

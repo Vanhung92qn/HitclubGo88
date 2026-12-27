@@ -34,7 +34,7 @@ public sealed class RongHoKtekPaytableTests
     [Theory]
     [InlineData(RongHoKtekGate.Dragon, 25_740_000L)]
     [InlineData(RongHoKtekGate.Tiger, 25_740_000L)]
-    [InlineData(RongHoKtekGate.Tie, 18_720_000L)]
+    [InlineData(RongHoKtekGate.Tie, 24_960_000L)]
     [InlineData(RongHoKtekGate.DragonBlack, 25_857_000L)]
     [InlineData(RongHoKtekGate.DragonRed, 25_857_000L)]
     [InlineData(RongHoKtekGate.TigerBlack, 25_857_000L)]
@@ -98,7 +98,7 @@ public sealed class RongHoKtekPaytableTests
     public void The_rate_string_is_what_the_gate_box_prints()
     {
         Assert.Equal("2", RongHoKtekPaytable.Rate(RongHoKtekPaytable.MainReturn));
-        Assert.Equal("12", RongHoKtekPaytable.Rate(RongHoKtekPaytable.TieReturn));
+        Assert.Equal("16", RongHoKtekPaytable.Rate(RongHoKtekPaytable.TieReturn));
         Assert.Equal("1.95", RongHoKtekPaytable.Rate(RongHoKtekPaytable.ColourReturn));
         Assert.Equal("2.1", RongHoKtekPaytable.Rate(RongHoKtekPaytable.HighLowReturn));
         Assert.Equal("3.9", RongHoKtekPaytable.Rate(RongHoKtekPaytable.SuitReturn));
@@ -147,7 +147,7 @@ public sealed class RongHoKtekPaytableTests
         return gate switch
         {
             RongHoKtekGate.Dragon or RongHoKtekGate.Tiger => 20_000,
-            RongHoKtekGate.Tie => 120_000,
+            RongHoKtekGate.Tie => 160_000,
             RongHoKtekGate.DragonBlack or RongHoKtekGate.DragonRed or RongHoKtekGate.TigerBlack or RongHoKtekGate.TigerRed => 19_500,
             RongHoKtekGate.DragonHigh or RongHoKtekGate.DragonLow or RongHoKtekGate.TigerHigh or RongHoKtekGate.TigerLow => 21_000,
             _ => 39_000,

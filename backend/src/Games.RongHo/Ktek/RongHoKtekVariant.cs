@@ -38,6 +38,6 @@ public static class RongHoKtekVariant
     /// </summary>
     public static GateLimits Limits { get; } = GateLimits.FlatOn(Board, 100_000_000);
 
-    /// <summary>How long each phase lasts.</summary>
-    public static RongHoKtekSchedule Schedule => RongHoKtekSchedule.Default;
+    /// <summary>How long each phase lasts (the family's six instants; the bundle sees four phases).</summary>
+    public static RoundSchedule Schedule => RongHoKtekPhases.Schedule;
 }

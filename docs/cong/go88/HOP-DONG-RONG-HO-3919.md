@@ -95,13 +95,14 @@ mới đọc được).
 Ảnh luật in "+ Tỷ lệ trả thưởng" và "+ Cược tối đa" **không kèm số**: client nhận chúng từ `gr` và `mxa` (`DP:21-39`,
 `GW:388-402`, `GW:957-967`). Nên tỉ lệ là **quyết định của dự án**, như Baccarat Kim Tài và Sicbo Dragon.
 
-Tỉ lệ đề xuất (gửi lead cùng gói 1). "1 ăn N" = lấy lại N lần tiền cược, **đã gồm cả tiền cược**; mọi số tính bằng phần vạn
-(`Unit = 10 000`), vì có 0,5 và 1,95:
+Tỉ lệ **lead đã duyệt 2026-12-27** (cửa Hoà lead nâng 12 → 16 cho ngang mốc ~95 % của cả dòng; các cửa khác giữ nguyên đề
+xuất của làn). "1 ăn N" = lấy lại N lần tiền cược, **đã gồm cả tiền cược**; mọi số tính bằng phần vạn (`Unit = 10 000`), vì có
+0,5 và 1,95:
 
 | Cửa | Xác suất (1 bộ 52 lá) | 1 ăn | Trả về |
 |---|---|---|---|
 | 1 Rồng, 2 Hổ | thắng 24/51 ≈ 47,06 %; hoà 3/51 ≈ 5,88 % → hoàn **0,5** | **2** | 47,06 % × 2 + 5,88 % × 0,5 = **97,06 %** |
-| 3 Hoà | 3/51 ≈ 5,88 % | **12** | **70,59 %** |
+| 3 Hoà | 3/51 ≈ 5,88 % | **16** | **94,12 %** |
 | 4–7 Đen / Đỏ mỗi bên | 1/2 | **1,95** | **97,50 %** |
 | 8–11 Tài / Xỉu mỗi bên | 6/13 ≈ 46,15 % (7 điểm thua) | **2,1** | **96,92 %** |
 | 12–19 Bốn chất mỗi bên | 1/4 | **3,9** | **97,50 %** |
@@ -348,12 +349,12 @@ mà đổi lá ⇒ mã MD5 cũ không còn khớp. Đây là lựa chọn đã �
 
 ## 10. Những chỗ còn để ngỏ
 
-1. **Tỉ lệ trả** (§2.2): ảnh để trống, số ở trên là đề xuất của làn — chờ lead chốt.
-2. **`sc`** (§5.6): ảnh và client không nói chọn bên nào. Làn chọn **bên người chơi đặt nhiều tiền hơn** (Rồng + các cửa phụ
-   bên Rồng so với Hổ), hoà thì Rồng.
+1. ~~**Tỉ lệ trả** (§2.2)~~ — lead chốt 2026-12-27: duyệt, riêng cửa Hoà nâng 12 → 16.
+2. ~~**`sc`** (§5.6)~~ — lead duyệt 2026-12-27: **bên người chơi đặt nhiều tiền hơn** (Rồng + các cửa phụ bên Rồng so với
+   Hổ), bằng nhau thì Rồng.
 3. **`er`** ở khung vào bàn (`GW:789`): không component nào đọc tới — không gửi.
-4. **MD5 ràng buộc hay không** (§7): làn chọn **không ràng buộc** (auto-thua / admin set kết quả làm lệch mã), như các bàn
-   khác trừ Sicbo. Nếu chủ muốn ràng buộc như Sicbo Dragon thì phải bỏ auto-thua và set kết quả ở game này — chờ lead.
+4. ~~**MD5 ràng buộc hay không** (§7)~~ — lead duyệt 2026-12-27: **không ràng buộc**, như Baccarat Kim Tài; ván bị ép đặt
+   cờ `steered` và mã cũ không còn khớp.
 
 ---
 
