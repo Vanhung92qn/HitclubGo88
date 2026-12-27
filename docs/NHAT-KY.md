@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 23: mức cược thứ mười một của slot cc30, hết dòng log đỏ lúc vào game (lead)
+
+- `c90f9f05f`, Hitclub 13:14, Go88 13:18, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V963 (đọc lại lưới của một game cc30), V1000 (mức cược khoá `b` của họ slot cc30).
+- **"SKIPPED Trying to set empty mapping"** (chủ báo): client đọc khoá `nativeMapping` của profile và in lỗi khi thiếu (`T024/GameUtils.ts:67-73`, gọi ở `T592/LoadingScene.ts`). Bảng này chỉ dùng cho bản cài trên
+  điện thoại; profile nay có `nativeMapping: {}`. Kiểm trên trang thật của cả hai cổng: khoá có mặt, console không còn dòng đó.
+- **Màn đen khi vào sảnh** (chủ báo) không phải popup: client mờ màn cũ 0,25 giây rồi mới nạp cảnh sảnh, việc nạp giữ luồng chính khoảng 4,5 giây nên đứng ở màn đen 4,7 giây. Vá BL1 nằm trong bản client gộp.
+- **Tầng họ slot cc30** có thêm cho các chat Ktek: bảng dòng trả cố định (`LineTable`, `PayLineWin`), quỹ hũ lấy mầm theo đúng quỹ của nó, lưới cuộn cao thấp khác nhau (`Cc30SlotGrid.NoCell`). Danh sách ở `docs/cong/go88/THEM-SLOT-KTEK.md`.
+- Mã nhắc tên tài liệu nào thì gói đó phải có tệp đó: hai gói hôm nay nhắc hợp đồng chưa viết, `tools/doc_refs.py` đỏ trên main vài phút.
+
 ## 2026-12-27 — Trang slot cc30 vẽ lưới bằng hình của chính game, và quy ước lưới cuộn cao thấp khác nhau (chat 35, gói 3)
 
 - **Việc**: trang của họ cc30 (gói 2) đã có mọi con số nhưng **không có một hình nào** — phiên gần đây chỉ là dòng chữ. Chủ muốn
