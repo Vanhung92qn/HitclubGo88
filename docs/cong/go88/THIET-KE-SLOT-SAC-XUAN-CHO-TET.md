@@ -218,8 +218,10 @@ Của họ, không thêm câu nào: `Cc30SlotReconciliation` đọc theo `game_i
 | `Platform.GameHost.Tests` | `SacXuanChoTetFramesTests` — so từng ô với TDATA (gói C) |
 | `Platform.Ledger.Tests` | `SacXuanChoTetSchemaTests` — đọc lại bảy dòng quỹ từ PostgreSQL thật và so từng mức với `SacXuanChoTetGame.Pools` và `.Ladder`, công tắc đóng, có dòng `game.session_game` (gói D) · `WireDialectTests` (622 trong danh sách đời B) |
 | `Platform.Identity.Tests` | `*Cc30Slot*`, `GenBAllGamesGuardTests`, `SlotSectionAdminTests` (gói C, D) |
-| `e2e` | `cc30slot-admin.mjs` với `E2E_CC30_GAME=622` và `genb-reenter-flow.mjs` (gói E đã khai 622 ở cả hai) · `genb-sacxuanchotet-flow.mjs` (gói F) |
+| `e2e` | `cc30slot-admin.mjs` với `E2E_CC30_GAME=622` và `genb-reenter-flow.mjs` (gói E đã khai 622 ở cả hai) · `genb-sacxuanchotet-flow.mjs` — pha `sacxuanchotet-flow` của `genb-local.mjs`, một lượt mỗi cổng trên bản client `*-2712b` (gói F) |
 
 ## 12. Còn lại
 
-- Gói F (chơi thử trên client thật) chưa làm. Gói A, B, C, D, E xong.
+- **Xong cả sáu gói A–F.** Công tắc 622 vẫn **đóng** trong V1015.
+- Mở công tắc khi bản client `*-2712b` đã phát hành: gói `ktek_slot_9906` nằm trong danh sách AK1 (13 khung ký hiệu đổi tên ở bản cũ) — đo được ghi ở [`SOURCES.md`](../../../backend/src/Platform.Admin/web/public/cc30/622/SOURCES.md).
+- Lượt chơi thử đầu (28/12, bản `*-2712b`): Hitclub **32 PASS / 0 FAIL**, Go88 **32 PASS / 0 FAIL**; mỗi cổng 6 phiên trong sổ, 0 giao dịch lệch, mọi ký hiệu đứng trên lưới vẽ đúng ảnh của nó (12 ký hiệu trên 3.090 ô ở Hitclub, 3.120 ô ở Go88).
