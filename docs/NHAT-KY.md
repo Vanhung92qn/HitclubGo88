@@ -74,6 +74,80 @@ Mục mới nhất ở trên cùng.
 - **Test**: `LiveSourceJackpotPayTests` (báo trước, báo sau, báo hai lần, host đổi giữa chừng), bài socket 2306. Đột biến: bỏ khách ảo khỏi mẫu số ⇒ người chơi
   nhận 500 triệu thay vì 100 triệu, 5 bài đỏ.
 
+---
+
+## 2026-12-27 — Sơn Tinh Thuỷ Tinh 625: chơi thật bằng trình duyệt, và lỗi vào lại giữa phiên (chat 41, gói 3)
+
+- **Việc**: lượt chạy đầu–cuối bằng trình duyệt thật (`e2e/genb-sontinhthuytinh-flow.mjs`, pha `sontinhthuytinh-flow`) trên chính
+  cảnh `g9999` của client: vào từ ô sảnh, quay không trúng, hai vòng lead đặt, vòng miễn phí, mini game 15 rương **bỏ dở rồi vào
+  lại**, nổ hũ, hai popup lịch sử, ra sảnh — ví đối chiếu sổ cái từng bước. Phần trang admin dùng lại `cc30slot-admin.mjs`.
+- **Tệp chính**: `e2e/genb-sontinhthuytinh-flow.mjs` (mới) · `e2e/genb-local.mjs` · `e2e/cc30slot-admin.mjs` ·
+  `Platform.GameHost/Games/Slots/SonTinhThuyTinh/SonTinhThuyTinhFrames.cs` (`Resume` + `ResumeEvent`).
+  Tài liệu: [`cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md`](cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md) §4.1 ·
+  [`cong/go88/THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](cong/go88/THIET-KE-SLOT-SON-TINH-THUY-TINH.md) §11.1.
+- 🔴 **Lỗi máy chủ thật, chỉ trình duyệt mới bắt được**: khung vào lại giữa phiên **không mang `lastEvent`** ⇒ client chết scene
+  **mọi lần** vào lại. Writer của **họ** chạy trước writer của bản: `T310/Writer.js:10-15` `makeScriptResume` gọi
+  `gSlotDataStore.formatData(t)`, mà `formatData` đọc `t.lastEvent` rồi một trong `miniGameResult` / `freeSpinResult` /
+  `normalSpinResult` (`S/T537/DataStore9999b.js:42-68`); không có cái nào thì rơi nhánh cuối và ném `undefined.type`
+  ("Cannot read properties of undefined (reading 'normalSpinResult')"). Chỉ đọc writer của **bản**
+  (`MainGameWriter9999b.js:21-35`, vẽ lại từ `matrix`, `matrixFreeSpin`, `miniGameMatrix` và các bộ đếm) thì kết luận "bản này
+  không đọc `lastEvent`" — sai. `Resume` giờ gửi đúng vòng mà phiên đang đứng, cùng hình dạng một step: `freeSpinResult` +
+  `matrixFreeSpin` nếu đã quay vòng miễn phí, còn lại `normalSpinResult` + `matrix`, kèm `winAmount`, `payLines`, `miniGame`
+  khi có. **Không bao giờ** `miniGameResult` (nhánh đó để `lastEvent.matrix` undefined, `MainGameWriter9999b.js:559` đọc trúng)
+  và **không bao giờ** `freeSpin` (sẽ mở lại cutscene lần hai; số vòng còn lại đã ở `freeSpinRemain`).
+- **Cạm bẫy của chính lượt chạy** — mấy chỗ này đọc ra `null`/lệch mà bước vẫn xanh nếu chỉ hỏi "có dòng":
+  - **Ví của 9999 in số đầy đủ**: `WalletPrefab` đặt `isFormatWallet: false` (`g9999bL.fire`, component
+    `858deW8+iFA8ZFi01uixalq`) ⇒ `T322/Wallet.js:25-35` gửi `UPDATE_ANIMATE_STYLE`, nhãn đi qua `formatMoney`. 9985 không khai
+    giá trị nên mặc định `true` và rút gọn ("5M"). Chép nhãn của Witcher là so mãi không khớp.
+  - **Nhãn trong cutscene chỉ tra được qua thuộc tính mà cảnh nối** (`totalWin` / `jackpotEffect` / `winEffect` → `winAmount`,
+    `introFreeGame` → `count`, `bonusGame` → `winReward`), có cái là `cc.Node`, có cái là `cc.Label`. Đi theo đường con
+    (`Cutscene/TotalWin/Content/WinAmount`) thì lúc chạy không ra node nào.
+  - Một step mang `betValuePerLine` + **danh sách** `betLines`, **không có** `betId` (bản ghi của hãng: 0 lần `betId`, 11 lần mỗi tên kia).
+  - Popup tổng thắng của vòng miễn phí **tự đóng** sau khi đếm xong ⇒ phải đọc trang ở **mỗi nhịp** chờ và giữ số lớn nhất.
+  - Phiên đang mở nằm ở `joinResult[<userId>]`, không nằm dưới mã dịch vụ ⇒ lọc ra bằng `stateType`.
+  - Bàn rương **dựng lại một nhịp sau** khi cảnh vào lại sẵn sàng ⇒ chờ đủ 15 rương, đúng một cái đã mở.
+  - Cutscene nổ hũ **giữ màn hình tới khi chạm** (`Cutscene/JackpotWin/hideTouch`), ví chỉ được ghi sau đó ⇒ chạm tắt rồi mới đọc ví.
+- **Trang admin (tệp dùng chung)**: bước "mở một dòng" trước đây đòi **mọi** step phải vẽ ô. Một lượt bốc rương **không quay
+  guồng** nên `ICc30Slot.ReadGrid` trả `null` và trang vẽ step đó không có ô nào. Bước giờ so **từng step** với lưới mà API đã
+  phục vụ, và in cả hai danh sách khi đỏ.
+- **Test**: `SonTinhThuyTinhFramesTests` 10/10 (bài resume ghim `lastEvent`; thêm bài bỏ dở giữa mini game) ·
+  `GameHostCompositionTests` + `*Cc30*` + `*MaintenanceWords*` 103/103, skipped 0 (có `ConnectionStrings__PlatformTest` +
+  `PLATFORM_REQUIRE_DATABASE=1`; thiếu hai biến đó thì `Cc30DoorTests` bỏ 4 bài mà vẫn in PASS).
+
+---
+
+## 2026-12-27 — Sơn Tinh Thuỷ Tinh 625: khung dây, V1030, sảnh, lịch sử và trang admin (chat 41, gói 2)
+
+- **Việc**: bản slot Ktek thứ ba của dòng chạy được từ sảnh. Khung dây (`SonTinhThuyTinhFrames`, phương ngữ dài), V1030,
+  `Cc30SlotHosting.Version`, `WireDialect`, hũ ở sảnh, lịch sử, danh sách lịch sử mọi game, và mục của game ở trang admin kèm
+  15 ảnh ký hiệu. Công tắc 625 vẫn **đóng**.
+- **Tệp chính**: `Platform.GameHost/Games/Slots/SonTinhThuyTinh/SonTinhThuyTinhFrames.cs` ·
+  `Persistence/Sql/V1030_sontinhthuytinh.sql` · `Platform.GameHost/Games/Slots/Cc30/Cc30LobbyTiles.cs` (ô sảnh, một dòng) ·
+  `Platform.Infrastructure/Lobby/HistoryRounds.cs` · `Platform.Admin/web/src/cc30Slots.ts` + `web/public/cc30/625/`.
+  Tài liệu: [`cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md`](cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md) §10 ·
+  [`cong/go88/THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](cong/go88/THIET-KE-SLOT-SON-TINH-THUY-TINH.md).
+- **Nghiệp vụ**: sáu quỹ GRAND, một quỹ mỗi mức cược, mầm 10 000 xu của mức (250 000 … 250 000 000), góp 1 %; sảnh đẩy **cả
+  sáu** khoá `STTT_JACKPOT_<xu>`, client tra ba khoá ô của nó. Không xin loại tài khoản hay tham chiếu mới: dùng nguyên lớp
+  tiền của họ cc30 (AK 67, RK 25). V1030 **không có DDL**.
+- **Lead chốt 27/12**: vòng miễn phí ra 3 Scatter **vẫn trả 40 xu**; từ 6 Scatter trở lên **tính như 5**. Gộp một lần khi game
+  chơi được từ sảnh, nên trang admin đi cùng gói này.
+- **Cạm bẫy**:
+  - 🔴 **Ảnh ký hiệu của bundle này không chép nguyên byte được**: ký hiệu tĩnh nằm trong `_atlas/staticSymbols.png`, còn 15 tệp
+    `Sprites/*.png` **trùng tên y hệt** là mảng `blurSymbols` của prefab — ảnh **nhoè lúc quay**. Chép theo tên tệp là ra 15 vệt
+    mờ. Phải tra `_frompack/SlotSymbol9999b.prefab` → uuid → `.meta` như `THEM-SLOT-KTEK.md` §6.1 dặn; ở đây cả 15 uuid ra
+    subMeta của plist, nên ảnh là **ảnh cắt** (khung, băm, lệnh cắt lại: `web/public/cc30/625/SOURCES.md`).
+  - Game phủ cuộn bằng **Spine nhiều mảnh** (`Spines/STTT_Symbol_SonTinh_Wild_3o`), không có khung tĩnh nào lấy ra được; ô cao
+    của trang admin dùng ảnh tĩnh của nhân vật, và `SOURCES.md` nói rõ đó là chỗ duy nhất trang không giống game.
+  - `trialJplWin` của bản ghi mang **cả sáu** quỹ (Witcher chỉ một) — bài so khung phải lấy `.Last()`. Nhưng tầng họ
+    (`Cc30SlotTrial`) **không phải đổi**: `T309/TutorialMgr.js:525-530 getLatestJackpot` gộp một mục vào danh sách đầy đủ theo khoá.
+  - Bài so khung so `userId` bằng DeepEquals ⇒ phải dùng đúng `"game_user2"` của bản ghi, không phải một id bịa.
+  - Tầng họ: lead đã đưa `Cc30SlotHosting` dùng chung lên main (`357b03d02`) trong lúc làn đang làm bản riêng y hệt. Bỏ bản của
+    làn, rebase, và việc còn lại chỉ là **một dòng** trong bảng `Version`. Tệp vàng `Composition` ghi lại **sau** rebase.
+  - Bài `SlotSectionAdminTests` đếm ô "mọi game có quỹ": một bản cc30 là **một ô**, dù giữ bao nhiêu quỹ. 624 lên main mà không
+    nâng số (22, phải là 23) nên lớp đó đã đỏ sẵn; cùng 625 là 24. Từ lượt 27 lead tự sửa các danh sách đếm chung lúc gộp.
+
+---
+
 ## 2026-12-27 — Ngũ Long 9987 (627): slot Ktek thứ hai, hai hũ theo bậc cược thêm (chat 42)
 
 - **Việc**: dựng trọn game 627 (bundle `ktek_slot_9987`, cảnh `g9987`, ô sảnh `kts_9987`) trên họ cc30 có sẵn — luật + RTP, dây, miếng

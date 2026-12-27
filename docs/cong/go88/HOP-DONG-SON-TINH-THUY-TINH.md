@@ -1,14 +1,14 @@
 # Hợp đồng dây: Sơn Tinh Thuỷ Tinh (`kts_9999`, mã chuẩn 625)
 
-Ngày: 2026-12-27 · Trạng thái: ĐANG DỰNG (gói 1 chat 41 đợt 4 — luật thuần và bài đo đã xong và xanh). Khung, tiền,
-quản trị, lịch sử: gói 2 và 3. Công tắc `game.game_switch` 625 vào **ĐÓNG**.
+Ngày: 2026-12-27 · Trạng thái: ĐANG DỰNG (gói 1 và gói 2 chat 41 đợt 4 — luật, khung dây, V1030, sảnh, lịch sử và trang
+admin đã xong và xanh). Công tắc `game.game_switch` 625 vào **ĐÓNG**; mở khi chơi thử trên prod xong.
 
-Mục lục: 1 Phạm vi và nguồn · 2 Vào bàn · 3 Lệnh lên · 4 Khung xuống · 5 Bản ghi thật của server cũ · 6 Hai chiều ma trận ·
-7 Hũ: một quỹ mỗi mức cược · 8 Thang cược · 9 Câu đã chốt
+Mục lục: 1 Phạm vi và nguồn · 2 Vào bàn · 3 Lệnh lên · 4 Khung xuống (4.1 vào lại giữa phiên) · 5 Bản ghi thật của server cũ · 6 Hai chiều ma trận ·
+7 Hũ: một quỹ mỗi mức cược · 8 Thang cược · 9 Câu đã chốt · 10 Chỗ cắm trong nền
 
 Thiết kế (luật, tỉ lệ trả, bảng DB, quản trị): [`THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](THIET-KE-SLOT-SON-TINH-THUY-TINH.md).
 Nền chung của nhóm Ktek: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) · [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
-Bản đi trước cùng dây: [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md).
+Bản đi trước cùng dây: [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md) · [`HOP-DONG-AN-KHE-TRA-VANG.md`](HOP-DONG-AN-KHE-TRA-VANG.md).
 
 ## 1. Phạm vi và nguồn
 
@@ -76,6 +76,27 @@ Bản ghi: phiên 269 635 000 = 250 010 000 (hũ) + 19 625 000 (nhà trả).
 (`S/T537/DataStore9999b.js convertPayLine`). Bản ghi xác nhận: 3 Scatter ⇒ `winAmount` 1 000 000 (40 xu × 25 000) và
 `payLines` vắng mặt.
 
+### 4.1 Vào lại giữa phiên (`client-join-game-result`)
+
+Phiên đang mở đi kèm trả lời của lệnh vào bàn, **dưới khoá là id người chơi** (`Cc30SlotGame.JoinAsync`:
+`result[socket.UserId]`), không phải dưới mã dịch vụ và không lồng trong `data`. Khung mang đúng các ô ở §4 mà
+`MainGameWriter9999b.js:21-35` đọc để vẽ lại: `matrix`, `payLines`, `miniGameRemain`, `winAmount`, `betValuePerLine`,
+`miniGameMatrix`, `freeSpinRemain`, `matrixFreeSpin`, `freeSpinCount`.
+
+🔴 **Khung vào lại VẪN phải có `lastEvent`, và trong đó phải có một kết quả.** Đường vào lại đi qua người viết dùng
+chung của họ trước: `T310/Writer.js:10-15` `makeScriptResume` gọi `gSlotDataStore.formatData(t)` rồi mới chạy người viết
+của bản. `formatData` (`S/T537/DataStore9999b.js:42-68`) đọc `t.lastEvent` rồi lần lượt `miniGameResult`,
+`freeSpinResult`, `normalSpinResult`; không có ô nào thì nó rơi vào nhánh cuối và **ném lỗi** `undefined.type`, cảnh
+game chết ngay khi vào lại. Lượt chạy trình duyệt 27/12 bắt đúng lỗi này
+(`Cannot read properties of undefined (reading 'normalSpinResult')`).
+
+Máy chủ gửi kết quả của **vòng quay phiên đang đứng**: đã quay vòng miễn phí thì `freeSpinResult` với lưới
+`matrixFreeSpin`, còn lại `normalSpinResult` với lưới `matrix` — kèm `winAmount` và `payLines` của vòng đó khi có, và
+`miniGame: 1` khi còn rương chưa mở (đó là ô mà `FreeGameWriter9999b.js:10-30` đọc để quay lại bàn rương).
+**Không bao giờ** gửi `miniGameResult` ở đây: nhánh ấy của `formatData` giữ mỗi con số và bỏ trống `lastEvent.matrix`,
+mà `MainGameWriter9999b.js:559` có đọc. **Không bao giờ** gửi `freeSpin`: vòng quay đã mở số vòng đó một lần rồi, nói
+lại là mở cutscene lần hai; còn lại bao nhiêu thì `freeSpinRemain` đã nói.
+
 ## 5. Bản ghi thật của server cũ
 
 TDATA có **ba phiên, 11 bước** — đã chạy lại trọn vẹn qua luật thuần
@@ -137,9 +158,30 @@ Sáu mức, xu 25 / 50 / 250 / 500 / 2 500 / 25 000, tổng 500 / 1 000 / 5 000 
 | 2 | Năm Wild phải thẳng hàng? | Không — bất kỳ dòng nào trong 20 (TTEXT `TEXT_WIN_JACKPOT`) |
 | 3 | Mấy quỹ hũ? | Một quỹ mỗi mức cược, khoá theo xu mỗi dòng (`Jackpot9999b.js:25`) |
 | 4 | Rương chưa mở có lộ không? | Không, ở đâu cũng không: 15 rương chỉ nằm trong `State`, `Shown` chỉ có rương đã mở |
+| 5 | Vòng miễn phí ra 3 Scatter có trả tiền Scatter? | **Có**, 40 xu như lượt tính tiền (lead 27/12). Bản ghi không có ca nào; cùng bộ cuộn, cùng cách đọc, đã tính vào tỉ lệ trả |
+| 6 | Scatter 6 ô trở lên? | **Như 5 ô**: 200 xu, 20 vòng (lead 27/12). Ảnh luật chỉ ghi 3, 4, 5 |
 
-## 10. Còn hỏi (gói 2)
+## 10. Chỗ cắm trong nền (gói 2)
 
-- Vòng miễn phí ra 3 Scatter thì **có trả tiền Scatter** nữa không? Bản ghi không có trường hợp nào. Đang làm theo **có**
-  (cùng bộ cuộn, cùng cách đọc), đã tính vào tỉ lệ trả.
-- Scatter 6 ô trở lên: đang làm theo **như 5 ô** (200 xu, 20 vòng). Ảnh luật chỉ ghi 3, 4, 5.
+Bản này **không xin** loại tài khoản hay loại tham chiếu mới: nó dùng nguyên lớp tiền của họ cc30 — ký quỹ `AccountKind`
+67 (`Cc30SlotJackpot`), tham chiếu `LedgerReferenceKind` 25 (`Cc30SlotSession`), khoá chống trùng
+`cc30slot:<phiên>:<bước>`, bảng `game.cc30_slot_*`. V1030 **không có DDL**, chỉ ba bảng tham chiếu: sáu dòng
+`game.cc30_slot_pool` (gid 625, bậc 4 GRAND, mầm 10 000 xu của mức, góp 1 %), `game.game_switch` 625 đóng,
+`game.session_game` 625.
+
+| Chỗ | Tệp | Dòng thêm |
+|---|---|---|
+| Host | `Platform.GameHost/Games/Slots/Cc30/Cc30SlotHosting.cs` | một dòng trong bảng `Version` (tầng họ của lead, `357b03d02`) |
+| Mã hoá dây | `Platform.Infrastructure/Hosting/WireDialect.cs` | 625 vào `GamesOf(SimmsJson)` |
+| Sảnh (hũ theo khoá) | `Platform.GameHost/Games/Slots/LobbyJackpotRows.cs` | ô `kts_9999`, **mỗi quỹ một khoá** |
+| Lịch sử | `Platform.Infrastructure/Lobby/HistoryRounds.cs` | tên, mã `ST`, và ván kể gì |
+| Lịch sử mọi game | `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.AllGamesHistory.cs` | `kts_9999` ⇄ `STTT:Son Tinh Thuy Tinh` |
+| Trang admin | `Platform.Admin/web/src/cc30Slots.ts` + `web/public/cc30/625/` | một mục và 15 ảnh |
+
+Ba chỗ bản này **chứng minh được là không phải đụng**, khác với lo ban đầu:
+
+- **`Cc30SlotTrial` của tầng họ giữ nguyên** dù khung chỉ gửi **một** mục `trialJplWin`: `S/T309/TutorialMgr.js:525-530
+  getLatestJackpot` gộp mục ấy vào danh sách đầy đủ theo khoá, nên client vẫn thấy đủ sáu quỹ thử.
+- **Ma trận rương trong lịch sử**: `BetHistory.prefab:3219 `isFormatMatrix: true`` ⇒ `renderBonusTable` **hoán vị** ma trận
+  bonus trước khi vẽ. Chỉ đổi **ô nào sáng**, không đổi tiền; server gửi `Revealed` nguyên si.
+- **Bundle không có ảnh chữ tựa game** (bảng hiệu ở sảnh nằm ngoài bundle) ⇒ khối `art` của trang admin không có `title`.
