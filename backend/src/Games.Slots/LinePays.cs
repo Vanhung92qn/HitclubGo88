@@ -1,9 +1,14 @@
 namespace Games.Slots;
 
-/// <summary>What one line reads as: the rate it pays, and whether it is the jackpot's line.</summary>
+/// <summary>What one line reads as: the rate it pays, the reading that paid it, and whether it is the jackpot's line.</summary>
 /// <param name="RateBp">The best pay of the line, in parts of ten thousand of its stake. On the jackpot's line, what it pays when it does not pop.</param>
 /// <param name="Pops">Every cell is the jackpot symbol itself: the line pops the jackpot.</param>
-public readonly record struct LineRead(long RateBp, bool Pops);
+/// <param name="Symbol">The symbol of the reading that paid: the Wild where a run of Wilds alone paid best. Zero, and meaningless, when the line pays nothing.</param>
+/// <param name="Run">
+/// How far that reading runs from the first cell, the Wilds that stood in counted: the <c>run</c> of <see cref="LinePays.RateOf"/>, not
+/// the count from the symbol's own first cell. Zero when the line pays nothing.
+/// </param>
+public readonly record struct LineRead(long RateBp, bool Pops, short Symbol = 0, int Run = 0);
 
 /// <summary>
 /// A big slot's pay table read the way its lines are read (docs/THIET-KE-SLOT-LON.md §3, Q5, Q6, TC1): from the first reel
@@ -87,10 +92,27 @@ public sealed class LinePays
         return 0;
     }
 
-    /// <summary>The best a line's cells read as, from the first reel. Pure: the same cells always read the same.</summary>
+    /// <summary>
+    /// The best a line's cells read as, from the first reel, with the symbol and the run length that paid it. Pure: the same cells
+    /// always read the same. Readings that pay the same are settled the way they always were: the Wild's own run first, then the
+    /// paying symbols by their code.
+    /// </summary>
     public LineRead Read(ReadOnlySpan<short> cells)
     {
-        var best = _wild is { } wild ? At(_wildRateBp, Run(cells, wild, standsIn: false)) : 0;
+        var best = 0L;
+        short bestSymbol = 0;
+        var bestRun = 0;
+        if (_wild is { } wild)
+        {
+            var wildRun = Run(cells, wild, standsIn: false);
+            best = At(_wildRateBp, wildRun);
+            if (best > 0)
+            {
+                bestSymbol = wild;
+                bestRun = wildRun;
+            }
+        }
+
         var pops = false;
         foreach (var (symbol, rates) in _symbols)
         {
@@ -102,10 +124,16 @@ public sealed class LinePays
                 run--;
             }
 
-            best = Math.Max(best, At(rates, run));
+            var rate = At(rates, run);
+            if (rate > best)
+            {
+                best = rate;
+                bestSymbol = symbol;
+                bestRun = run;
+            }
         }
 
-        return new LineRead(best, pops);
+        return new LineRead(best, pops, bestSymbol, bestRun);
     }
 
     /// <summary>How far a symbol runs from the first cell, the Wild standing in if it may; 0 when the run holds no cell of the symbol itself.</summary>
