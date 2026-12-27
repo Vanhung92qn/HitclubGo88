@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 25: kích hoạt SĐT qua bot Telegram (lead)
+
+- `132ba1e6c`, Hitclub 15:44, Go88 15:47, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V824. Trước khi chạy, Hitclub có 1 dòng `player_phone` chưa có số, Go88 trống, `phone_link` trống ở cả hai, nên phần
+  chuyển dữ liệu không đụng dòng nào.
+- api, admin và worker của hai cổng đều đã có `Telegram__BotKey`. Trang admin *Hệ thống › Bot Telegram* chờ token của chủ dự án, mỗi cổng một bot.
+- 🔴 **Đừng bật công tắc bot trước khi bản client gộp (gói Z) được phát hành.** Bot mở thì `send-otp` trả `url` thay vì gửi mã vào Hộp thư, mà popup của client đang chạy chưa có nút MỞ TELEGRAM (vá P2): người chơi không lấy được mã.
+
 ## 2026-12-27 — Lượt deploy 24: hình dealer và hũ HITCLUB ở hai bàn Live, tầng cc30 cho mọi bản (lead)
 
 - `b1c61585a`, Hitclub 15:33, Go88 15:36, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V812 (hũ của nguồn live). `TELEGRAM_BOT_KEY` và `IDENTITY_TOTP_KEY` (thêm vào `.env` hai cổng lúc 13:42) nay
