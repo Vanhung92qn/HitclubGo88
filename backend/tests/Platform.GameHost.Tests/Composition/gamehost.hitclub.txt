@@ -690,6 +690,7 @@ GET /jackpothistory/fish order 0 rate banca-address handler Platform.GameHost.Ga
 GET /lode/lotte/all-provinces order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/categories/{region} order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/cities order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/draw-schedule order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/results order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/stats order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/user order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
@@ -724,6 +725,7 @@ POST /keno/odds order 0 rate c5-live-address handler Platform.GameHost.Games.Ken
 POST /keno/result order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.ResultsAsync
 POST /keno/result/get order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.ResultAsync
 POST /keno/user/auth order 0 rate c5-live-address handler Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyRoutes.AuthAsync
+POST /lode/lotte/auto-order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /lode/lotte/order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /lodestmd5/user/bet order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
 POST /lodestmd5/user/pre-bets order 0 rate - handler Platform.GameHost.Games.LoDe.Md5.LoDeMd5Rest.lambda
