@@ -103,9 +103,17 @@ public interface ICc30Slot
     Cc30SlotCarries TrialCarries { get; }
 
     /// <summary>
-    /// The bet whose pools a paid spin of <paramref name="bet"/> plays for. The family keeps a pool at every bet level, so the default is
-    /// the bet itself; a version whose client reads ONE jackpot key — and whose jackpot channel is shared by every level, so a key cannot
-    /// carry a number of one of them — answers the same bet always, and has that one pool (the Witcher: docs/cong/go88/HOP-DONG-WITCHER.md §7).
+    /// The bet whose pools a paid spin of <paramref name="bet"/> plays for: its <see cref="CoinBet.BetLevel"/> is the pool row the spin
+    /// moves (<c>game.cc30_slot_pool.bet_level</c>, and the session's <c>pool_level</c>), and its <see cref="CoinBet.Coin"/> prices their
+    /// seeds (<see cref="JackpotLadder.Seed"/>). The family keeps a pool at every bet level, so the default is the bet itself. Two kinds of
+    /// version answer otherwise:
+    /// <list type="bullet">
+    /// <item>one whose client reads ONE jackpot key — and whose jackpot channel is shared by every level, so a key cannot carry a number of
+    /// one of them — answers the same bet always, and has that one pool (the Witcher: docs/cong/go88/HOP-DONG-WITCHER.md §7);</item>
+    /// <item>one whose client keys its pools by something other than the bet level answers a bet of that key: Ngũ Long's are keyed by the
+    /// EXTRA level, and its answer carries that level with the coins that level stakes, so the seeds climb with it
+    /// (docs/cong/go88/HOP-DONG-NGU-LONG.md §7).</item>
+    /// </list>
     /// What a spin FEEDS the pool is always a share of what it really staked, never of this.
     /// </summary>
     CoinBet PoolBet(CoinBet bet) => bet;
