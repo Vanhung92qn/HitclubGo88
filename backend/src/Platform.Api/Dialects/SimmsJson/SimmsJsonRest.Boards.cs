@@ -3,6 +3,7 @@ using Games.Slots;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.Plinko;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TrenDuoi;
 
@@ -61,6 +62,8 @@ internal static partial class SimmsJsonRest
 
             // Mèo Tài Lộc is 224 to its client and runs as 605 (SimmsJsonRest.MeoTaiLocHistory.cs).
             MeoTaiLocPops => await MeoTaiLocPopsAsync(services.GetRequiredService<SlotHistoryStore>(), game, skip, take, ct),
+            // Plinko is 270 to its client and runs as 608 (SimmsJsonRest.PlinkoHistory.cs).
+            PlinkoPops => await PlinkoPopsAsync(services.GetRequiredService<PlinkoHistoryStore>(), game, skip, take, ct),
             TrenDuoiPops => await TrenDuoiPopsAsync(services, skip, take, ct),
             _ => new JackpotHistoryReply(Ok, OkCode, "", [], 0),
         };

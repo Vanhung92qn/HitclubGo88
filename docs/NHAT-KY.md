@@ -95,6 +95,32 @@ Mục mới nhất ở trên cùng.
   và lỗi thật biến mất. `shot` giờ trả `Promise.resolve()` khi chưa có trang.
 - **Cạm bẫy — cụm PG test dùng chung giữa các phiên**: một lượt Go88 chết ở bước cuối với `28P01 password authentication failed for user "platform_app"` — phiên khác migrate cùng cụm đã đổi mật
   khẩu vai trò toàn cụm giữa chừng. Chạy lại là xanh; mọi bước của pha đã PASS trước đó.
+
+## 2026-12-27 — Plinko 608: bảng hũ của chính cảnh (chat 34, gói 3)
+
+- **Việc**: nút lịch sử hũ trong cảnh Plinko hỏi `GET /api/history/jackpots?game_id=270&offset=&limit=` (không kèm phiên) — tuyến bảng dùng chung của mọi
+  game đời B. Trước gói này 270 rơi vào nhánh mặc định ⇒ danh sách rỗng, client in "không có dữ liệu". Giờ nó đọc **thẳng `game.plinko_spin`** có
+  `jackpot_won > 0`, mới nhất trước, qua `ix_plinko_spin_pops` (V890) — không migration mới.
+- **Tệp chính**: `Platform.Infrastructure/Games/Plinko/PlinkoHistoryStore.cs` (mới), `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.PlinkoHistory.cs` (mới),
+  nhánh `PlinkoPops = 270` trong `SimmsJsonRest.Boards.cs`, ô `totalBet` thêm vào `JackpotHistoryContent`, đăng ký trong `SimmsJsonRest.History.cs`
+  (`AddBetHistory` — KHÔNG phải `LobbyEndpoints`: tuyến này giải dịch vụ từ bộ đăng ký của dialect, đăng ký nhầm chỗ thì 500 lúc chạy, bài test bắt được).
+  Hợp đồng: [`cong/go88/HOP-DONG-PLINKO.md`](cong/go88/HOP-DONG-PLINKO.md) §13.
+- **Nghiệp vụ**: hũ Plinko **là tiền** (tài khoản `PlinkoJackpot`, nổ trong chính giao dịch lần quay), nên nó KHÔNG ghi `game.jackpot_pop` — hũ dùng chung
+  V031 ghi rõ "là con số bên cạnh game, không bao giờ là tiền", và phép kiểm `JackpotRealPlayersPaidInTime` đòi mỗi pop có phần chia ví phải được trả bằng
+  một transfer tham chiếu `JackpotPop` trong 10 phút. Trộn hai mô hình là làm đỏ một phép kiểm tiền dùng chung của mọi game; các mini slot cũng đọc bảng ván
+  của mình chứ không ghi pop. Lead chốt 2026-12-27.
+- **Cả hai loại ván lên bảng**: mini game của một "Thử Vận May" thắng (kind 2) cũng nổ hũ được và cược 0 — dòng mang `totalBet` 0, và chính ô của client đọc
+  số 0 đó để in "Thử vận may" (`T648/LSHPlinkoItem.ts:29-33`).
+- **Tin nổ hũ ở sảnh: không làm** (lead chốt). `LobbyAutoNewsStore` chỉ đọc `game.jackpot_pop`, mà tin tự động (`source <> 0`) client đời B không đọc ở đâu cả.
+- **Cạm bẫy**: chuỗi thô nội suy của C# (một dấu `$`) **không có** cách thoát bằng cách nhân đôi ngoặc nhọn — một literal `jsonb` có ngoặc nhọn làm lỗi biên
+  dịch CS9006; viết `jsonb_build_object('r', '[]'::jsonb)`. `game.plinko_spin` có trigger `trg_plinko_spin_assert_open`, nên bài test phải mở công tắc 608
+  trước khi chèn dòng.
+- **Chốt kiểm**: `GenBBoardsTests.The_jackpot_history_of_plinko_…` (API thật, PostgreSQL thật) ghim đúng bộ khoá `displayName, betting, jackpot, gameId,
+  sessionId, totalBet`, ván không nổ vắng mặt, hỏi bằng 608 thì rỗng, không byte nào mang tên đăng nhập. **Đột biến**: đổi `totalBet` → `totalbet` ⇒ ĐỎ
+  ("Expected: totalBet / Actual: totalbet"); khôi phục bằng ghi tệp mới rồi dựng `--no-incremental`, chạy lại 5/5 xanh. Golden `api.hitclub` ghi lại (thêm
+  đúng một dòng `PlinkoHistoryStore`), `Platform.Api.Tests` 194/194.
+
+---
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì

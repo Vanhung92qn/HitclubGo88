@@ -17,6 +17,7 @@ using Platform.Infrastructure.Games.LongTu;
 using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.BauCua.Bonus;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Plinko;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
@@ -83,6 +84,7 @@ internal static partial class SimmsJsonRest
         services.AddSingleton(provider => new SlotHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), provider.GetRequiredService<SlotVirtualBoards>()));
         services.AddSingleton<TrenDuoiHistoryStore>();
         services.AddSingleton<TrenDuoiVirtualPops>();
+        services.AddSingleton<PlinkoHistoryStore>();
         services.AddSingleton<LivePlayerRoundReader>();
         services.AddSingleton<C5HistoryWarnings>();
         services.TryAddSingleton<GameHistory>();
