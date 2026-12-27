@@ -306,6 +306,89 @@ public sealed class MeoTaiLocMachineTests
         }
     }
 
+    /// <summary>
+    /// What the admin page may lay: the opening grid alone, thirty cells of the family. A whole draw is taken too; anything
+    /// else - a cell no grid holds, a grid too short, a broken whole draw - is refused before it ever reaches the database.
+    /// </summary>
+    [Fact]
+    public void An_operator_lays_the_opening_grid_alone_or_a_whole_draw()
+    {
+        var opening = Fill(King);
+        Assert.True(Machine.AcceptsOrder(opening));
+        Assert.False(Machine.Accepts(opening));
+
+        var broken = Fill(King);
+        broken[17] = MeoTaiLocGrid.Empty;
+        Assert.False(Machine.AcceptsOrder(broken));
+        Assert.False(Machine.AcceptsOrder(opening[..(Cells - 1)]));
+        Assert.False(Machine.AcceptsOrder([.. opening, Jack]));
+
+        var whole = Machine.Draw(new SeededRandom(23));
+        Assert.True(Machine.AcceptsOrder(whole));
+        Assert.False(Machine.AcceptsOrder([.. whole, (short)1]));
+    }
+
+    /// <summary>
+    /// The grid an operator laid opens the spin and nothing else of it is the operator's: the tumble that follows is drawn, the
+    /// spin reads back, and a paid spin is still paid at one.
+    /// </summary>
+    [Fact]
+    public void The_grid_an_operator_laid_opens_the_spin_and_the_tumble_is_drawn()
+    {
+        var random = new SeededRandom(29);
+        var opening = Fill(Jack, (0, Queen), (7, King), (13, Gem), (19, Ace), (25, Blossom), (29, Fan));
+        for (var at = 0; at < 50; at++)
+        {
+            var symbols = Machine.Complete(random, opening, free: false);
+            Assert.Equal(opening, symbols.Take(Cells));
+            Assert.True(Machine.Accepts(symbols));
+            var read = Machine.Read(symbols, Stake);
+            Assert.Equal(1, read.Multiplier);
+
+            // Twenty-four Jacks on the opening grid: the first tier is that one symbol, at the rate of twelve cells or more.
+            Assert.Equal(Jack, read.Tiers[0].Single().Symbol);
+            Assert.Equal(24, read.Tiers[0].Single().Count);
+            Assert.Equal(PayRates.Pay(TotalBet, MeoTaiLocMachine.Rates[Jack][^1]), read.Tiers[0].Single().Amount);
+        }
+    }
+
+    /// <summary>A forced free spin draws its multiplier as a drawn one does, so the row alone still says what it paid at.</summary>
+    [Fact]
+    public void A_forced_free_spin_draws_its_multiplier()
+    {
+        var random = new SeededRandom(31);
+        var opening = Fill(King, (0, Queen), (1, Jack), (2, Gem), (3, Ace), (4, Blossom), (5, Fan), (6, Lantern), (7, Firecracker));
+        var seen = new HashSet<int>();
+        for (var at = 0; at < 200; at++)
+        {
+            var symbols = Machine.Complete(random, opening, free: true);
+            Assert.True(Machine.Accepts(symbols));
+            seen.Add(Machine.Read(symbols, Stake).Multiplier);
+        }
+
+        Assert.Equal([2, 3, 4], [.. seen.Order()]);
+    }
+
+    /// <summary>A draw that is whole already - what the tests and a spin laid again from the history hand over - is left alone.</summary>
+    [Fact]
+    public void A_whole_draw_an_operator_laid_is_left_as_it_is()
+    {
+        var whole = Machine.Draw(new SeededRandom(37), free: true);
+        Assert.Equal(whole, Machine.Complete(new SeededRandom(41), whole, free: false));
+    }
+
+    /// <summary>The chooser is what the store calls: it finishes the order and marks the spin forced.</summary>
+    [Fact]
+    public void The_chooser_opens_a_forced_spin_on_the_grid_the_operator_laid()
+    {
+        var opening = Fill(Queen, (0, Jack), (6, King), (12, Gem), (18, Ace), (24, Blossom));
+        var chosen = SpinChooser.Choose(Machine, new SeededRandom(43), Stake, TheLine, new SpinLevers(new SpinForce(opening), 0));
+        Assert.Equal(OutcomeSource.Forced, chosen.Source);
+        Assert.Equal(opening, chosen.Symbols.Take(Cells));
+        Assert.True(Machine.Accepts(chosen.Symbols));
+        Assert.Equal(25, Machine.Read(chosen.Symbols, Stake).Tiers[0].Single().Count);
+    }
+
     [Fact]
     public void The_family_is_registered_and_has_no_line_no_gamble_and_no_bonus_round()
     {

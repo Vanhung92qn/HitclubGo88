@@ -25,8 +25,8 @@ namespace Platform.GameHost.Games.RussianRoulette;
 /// the database through the betting, but the store hands a round's <see cref="RussianRouletteRoundRecord.Reveal"/> over only once it is settled, and
 /// this narrator builds a result from nothing else. A round refunded tells each of its bettors here, kept through any table.</para>
 /// <para>The table's numbers and its players are read in ONE place (<see cref="IRussianRouletteTableFigures"/>; §6.3, the lead's question 9). Its chat
-/// is the players watching here (no bot chat): a line told to every zone here, kept for a joiner (its last <see cref="ChatShown"/>) and across
-/// a deploy with the bot settings in the database.</para>
+/// is the players watching here and, with the virtual table on, its guests (<see cref="RussianRouletteGuestChatter"/>): a line told to every
+/// zone here, kept for a joiner (its last <see cref="ChatShown"/>) and across a deploy with the bot settings in the database.</para>
 /// <para>The jackpot's pool is told always, the jackpot off too (§8.4: the client reads <c>tJpV</c> unchecked), as the table
 /// shows it (<see cref="IRussianRouletteRoundStore.ReadShownPoolAsync"/>): read as a round opens and once it is paid — never at its close, and a
 /// narrator that starts between a pop's close and its payment tells the amount popped, never the seed the pool is already back at.</para>
@@ -83,8 +83,17 @@ internal sealed partial class RussianRouletteNarrator(
     /// <summary>The narrator's monotonic clock: the deadlines of the moments it offers.</summary>
     public long Timestamp => time.GetTimestamp();
 
-    /// <summary>The zones watching here.</summary>
+    /// <summary>The zones watching here: the real pages, the virtual table's guests apart (<see cref="AtTheTable"/>).</summary>
     public int Watching => _watchers.Count;
+
+    /// <summary>How many the table says are at it (<c>tTU</c>): the zones watching here and the virtual table's guests beside them (§8.5).</summary>
+    private int AtTheTable => figures.Watching(_watchers.Count);
+
+    /// <summary>The settled rounds the table shows, oldest first (<c>htr</c>) — its newest from its 8006 on; none before the first telling.</summary>
+    public IReadOnlyList<RussianRoulettePast> Road => Volatile.Read(ref _told)?.History ?? [];
+
+    /// <summary>The jackpot's pool as last told (<c>tJpV</c>), the jackpot off too — as the table shows it; null before the first telling.</summary>
+    public long? Pool => Volatile.Read(ref _told)?.Pool;
 
     /// <summary>Work loop of the zone's socket, its 8000: a watcher for the zone from now on, in place of the one it had.</summary>
     public RussianRouletteWatcher Watch(long playerId, string displayName, IZoneWatches zone)
@@ -164,7 +173,7 @@ internal sealed partial class RussianRouletteNarrator(
             me,
             RussianRouletteGates.Of(holding),
             told.Pool,
-            Watching,
+            AtTheTable,
             told.History,
             result,
             chat);
@@ -209,7 +218,8 @@ internal sealed partial class RussianRouletteNarrator(
     }
 
     /// <summary>
-    /// A chat line of the table (<see cref="RussianRouletteChatCommand"/>), told under its writer's id and name to every zone watching here — its
+    /// A chat line of the table (<see cref="RussianRouletteChatCommand"/>, <see cref="RussianRouletteGuestChatter"/>), told under its writer's
+    /// id and name to every zone watching here — its
     /// writer's too: the client shows a line only when it comes back (CHAT:208-211). Any thread. Kept for a joiner's table and across a
     /// deploy; told nowhere else.
     /// </summary>
@@ -474,7 +484,7 @@ internal sealed partial class RussianRouletteNarrator(
 
         // Nothing awaited from here.
         var told = Volatile.Read(ref _told)!;
-        var watching = Watching;
+        var watching = AtTheTable;
         if (read.Players == told.Table.Players && read.Staked == told.Table.Staked && watching == told.Watching)
         {
             return;
@@ -661,7 +671,7 @@ internal sealed partial class RussianRouletteNarrator(
     /// <param name="History">The paid rounds shown, oldest first, at most <see cref="RussianRouletteWire.HistoryShown"/>.</param>
     /// <param name="Table">The table's figures of round <paramref name="RoundId"/>, as last told.</param>
     /// <param name="Pool">The jackpot's pool as last read (at the round's open, then once it is paid).</param>
-    /// <param name="Watching">The zones watching here when the table's numbers were last told (<c>tTU</c>).</param>
+    /// <param name="Watching">How many the table said were at it when its numbers were last told (<c>tTU</c>): the zones here and its guests.</param>
     private sealed record Told(long RoundId, ImmutableArray<RussianRoulettePast> History, RussianRouletteTable Table, long Pool, int Watching = 0);
 
     /// <summary>Frames, encoded once per frame type, for every zone of that type.</summary>

@@ -249,7 +249,7 @@ public sealed partial class LedgerReconciler
     /// <summary>
     /// How far back the round checks of the house-banked games read the rounds that ended (settled or voided); live ones are read
     /// whenever they opened. As the crowd's (<see cref="CrowdCheckWindow"/>): what these checks read of a round no longer changes once it
-    /// has ended, so a round read while recent — at every run, every 5 minutes — is checked for good, and a run reads a few hours of
+    /// has ended, so a round read while recent — by every run of the job — is checked for good, and a run reads a few hours of
     /// rounds instead of the 30 days P7b keeps (a round every 65 s: ~40,000). No longer changes: a bet and a position are written only while
     /// their round is open (V009, for every role), its dice and close time once drawn never (V006), a commitment's book only while its
     /// round is open and what it committed to never (V603, for every role), and the ledger is append-only. Counted from the last run that

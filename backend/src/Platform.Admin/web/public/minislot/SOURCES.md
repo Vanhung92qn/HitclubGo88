@@ -1,12 +1,12 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 59 ảnh của Mini Poker (199) chép nguyên byte từ client cho trang admin, thêm 17 ký hiệu Kim Cương (2202) và Thần Tài (2204) cắt từ client Hitclub/Go88 (26/12, mục 5–6) và 15 ký hiệu Tây Du Ký (606) (27/12, mục 7); mỗi tệp: nguồn, sha256, hình gì, và với lá bài: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 59 ảnh của Mini Poker (199) chép nguyên byte từ client cho trang admin, thêm 17 ký hiệu Kim Cương (2202) và Thần Tài (2204) cắt từ client Hitclub/Go88 (26/12, mục 5–6), 15 ký hiệu Tây Du Ký (606) (27/12, mục 7) và 11 ký hiệu Mèo Tài Lộc (605) cắt từ Spine (27/12, mục 8); mỗi tệp: nguồn, sha256, hình gì, và với lá bài: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
 - **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 59 tệp, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 770.831 byte; tệp lớn nhất 155.197 byte.
 - **Mã = tên tệp**: lá bài đặt tên theo mã server gửi trong ô `sbs` của kết quả quay (`minipoker/cards/<mã>.png`) ⇒ trang không cần bảng tra.
 - **Không chép gì in thương hiệu nhà vận hành cũ** (mục 4).
 
-Mục lục: 1. Mini Poker · 2. Sảnh · 3. Không có ảnh rời, không chép · 4. Bỏ vì thương hiệu · 5. Kim Cương · 6. Thần Tài · 7. Tây Du Ký
+Mục lục: 1. Mini Poker · 2. Sảnh · 3. Không có ảnh rời, không chép · 4. Bỏ vì thương hiệu · 5. Kim Cương · 6. Thần Tài · 7. Tây Du Ký · 8. Mèo Tài Lộc
 
 Cột: **px** = rộng×cao · **byte** = cỡ tệp.
 
@@ -181,3 +181,36 @@ Bằng chứng:
 | 12 | 10 | `tayduky/symbol-12.png` | `symbol_1_12` | 133×101 | 22.984 | `b26bfaa76f5112d54c326d51771344b510a4550236ca5aa0fb1f56e9357eb954` |
 | 13 | Bonus (chữ BONUS) | `tayduky/symbol-13.png` | `symbol_1_13` | 172×153 | 52.611 | `df54125e8a6b04219108313d552af4ade316486729044e1982cd08db62b47791` |
 | 14 | Free (chữ FREE) | `tayduky/symbol-14.png` | `symbol_1_14` | 157×163 | 45.560 | `22e15f03c3c06f950bf29978fbdeff75211c0cb7db41838bc43aaaed23840e9d` |
+
+## 8. Mèo Tài Lộc (gid 605, client gọi 224) — `meotailoc/symbol-<mã>.png`
+
+- Mã là mã server (`MeoTaiLocGrid`), và nguồn của bảng này là **chính client**: mỗi ô là một `sp.Skeleton` chạy hoạt ảnh
+  `"<mã>_idle"` (`ItemCandy.ts:13`), nên mã → hình đọc thẳng từ hoạt ảnh đó trong `Cat_Symbol.json`, không suy đoán.
+- Không phải atlas plist như mục 5–7: đây là **Spine** `assets/Spines/Cat_Symbol/` (atlas libgdx, hai trang ảnh). Cắt lại bằng
+  `python -B tools/minislot_admin_art.py <repo client hitclub>` (bảng `SPINES`).
+- Chốt ở commit client Hitclub `fa790affa`; Go88 `e0ac4b3df` giữ **đúng các blob ấy** (`Cat_Symbol.atlas`
+  `089324435766d795a6571e82f5d207889273db79`, `Cat_Symbol.png` `dac06e337289bfab56193ead9ccf43b967043e08`, `Cat_Symbol2.png`
+  `f16757163e12380bafebb32994e2825b6198d29c`) ⇒ một bộ ảnh cho cả hai cổng.
+  - `Cat_Symbol.png` sha256 `b9d7939653b492358587cb5bb71c322ecbe3be17a06a595eda0bb7b2c4c023fc` (2048×2046)
+  - `Cat_Symbol2.png` sha256 `ab851b5e0abc3a2f99532dd45006641a70d440d7179cdd0f5e7dc0b0847049f6` (1089×1066) — chỉ `Sakura` nằm ở trang này
+- 🔴 **Hai chỗ không nguyên byte** (ghi rõ để khỏi tưởng là chép y hệt):
+  1. Ảnh gốc 200 px một cạnh, trang vẽ ở 20–60 px ⇒ **thu nhỏ về cạnh dài 128 px** (LANCZOS). 11 ảnh còn 308 KB.
+  2. Chỉ cắt **thân** ký hiệu. Hào quang, mặt nạ, chữ "JACKPOT"/"SCATTER" và lớp kính động của đèn lồng (`Lantern2`, 3 khung dưới
+     mặt nạ) do xương Spine đắp lên, một lát cắt phẳng không có. Đã mở xem cả 11, nhận ra ngay, không ảnh nào in thương hiệu
+     nhà vận hành cũ.
+- Hai vùng `EmeraldHeart` và `Fan` nằm **xoay** trong atlas (`rotate: true`): libgdx xoay **ngược** chiều cocos2d, phải xoay lại
+  **theo chiều kim đồng hồ** (đã đối chiếu bằng mắt: xoay ngược chiều thì trái tim và quạt lộn ngược).
+
+| Mã | Hình | Tệp | Vùng atlas | px | byte | sha256 |
+|---|---|---|---|---|---|---|
+| 0 | Jackpot (mặt rồng vàng) | `meotailoc/symbol-0.png` | `Jackpot/JP` | 125×128 | 38.913 | `9ecbe5cff163504730184c4c76da10e23d9e90a0911cd79c7c9f3bc80ce7bd16` |
+| 1 | Scatter (bát vàng) | `meotailoc/symbol-1.png` | `Scatter/Scatter_item` | 128×95 | 26.510 | `4339169dc016053de16052e50fe30fa18962f7c878b7ae91cdd2aa2b5b70ec72` |
+| 2 | Ngọc lục bảo (tim xanh) | `meotailoc/symbol-2.png` | `EmeraldHeart` | 128×122 | 23.331 | `0d3add465b678c64c7d4e978cc8e7a5d941d52f3a839889423474d4303d6e496` |
+| 3 | Hoa đào | `meotailoc/symbol-3.png` | `Sakura` | 128×126 | 21.325 | `1b3e93da0603f23c4505887fc6d2d422684484a7d52a88c3de6d23d45aa50a6b` |
+| 4 | Quạt | `meotailoc/symbol-4.png` | `Fan` | 128×113 | 19.743 | `55d3cdaa34b11ac47cd2f06b6af68d6fc9b68abe60462c36a1164c51c044a0a3` |
+| 5 | Đèn lồng | `meotailoc/symbol-5.png` | `Lantern` | 81×128 | 17.348 | `60f9a45359c2c0d7c5a481801866b4f52d054b79d6e70322df4920ceff628d66` |
+| 6 | Pháo | `meotailoc/symbol-6.png` | `Firecracker` | 97×128 | 20.234 | `9e7be48a899449c4c98c8d46b17e1d50baebe190eb5e7b3c735c19bb63b92f98` |
+| 7 | A | `meotailoc/symbol-7.png` | `LetterA` | 128×113 | 26.467 | `a436ba16e892aac28708b00afef0596458b0922291cc42a1567e46236da64289` |
+| 8 | K | `meotailoc/symbol-8.png` | `LetterK` | 119×128 | 34.964 | `8b98d35c44a5160bf7fcc6e01d348621d0a9112d84d4be228670f00cb9a55996` |
+| 9 | Q | `meotailoc/symbol-9.png` | `LetterQ` | 127×128 | 32.571 | `8abe8a171406c7c1bb3da10789c0b17ae4162f5dca07dcabc5c77c3dc93ca727` |
+| 10 | J | `meotailoc/symbol-10.png` | `LetterJ` | 115×128 | 29.261 | `47e1d84ac80aa5ebf6f14c9543f8089484b9474756a3a08a3c67f6bd42342fd9` |

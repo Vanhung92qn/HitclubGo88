@@ -297,7 +297,10 @@ internal sealed record BetHistorySource(
     [property: JsonPropertyName("game_your_bet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameYourBet,
     [property: JsonPropertyName("game_ticket_status")] string GameTicketStatus,
     [property: JsonPropertyName("current_result"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CurrentResult = null,
-    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null);
+    [property: JsonPropertyName("game_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameId = null,
+    // Cò Quay Nga's cell alone reads it, and it reads it before its own try: "yyyy-MM-dd HH:mm:ss" of the business zone
+    // (SimmsJsonRest.RussianRouletteWhen). Left out of every other game's row, whose cells never ask for it.
+    [property: JsonPropertyName("created_time"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CreatedTime = null);
 
 /// <summary>The all-games history's page (SimmsJsonRest.AllGamesHistory.cs): the rows and their count, the client's page count (SlotLSCView.ts:101-104).</summary>
 internal sealed record AllGamesHistoryReply(
@@ -394,6 +397,7 @@ internal sealed record JackpotHistoryRow(
 /// missing there — the detail reads its length, and <c>paylines</c> is not sent in its place (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12).
 /// </param>
 /// <param name="FreeSpin">A big slot's pop alone: true on a free spin (TCLH:74); none where the spin is no longer kept.</param>
+/// <param name="TotalBet">Plinko alone: what the spin staked in all, 0 on the mini game a won "Thử Vận May" opened.</param>
 internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("displayName")] string DisplayName,
     [property: JsonPropertyName("betting")] long Betting,
@@ -405,7 +409,9 @@ internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null,
     // Mèo Tài Lộc alone: its cell steps through the tumble and reads neither symbols nor paylines (T074/TableCellLSH.ts:59-70).
     [property: JsonPropertyName("respinSymbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<short>>? RespinSymbols = null,
-    [property: JsonPropertyName("rwls"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>>? Tiers = null);
+    [property: JsonPropertyName("rwls"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>>? Tiers = null,
+    // Plinko alone: its cell words a totalBet of 0 as "Thử vận may" and shows the figure otherwise (T648/LSHPlinkoItem.ts:29-33).
+    [property: JsonPropertyName("totalBet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? TotalBet = null);
 
 /// <summary>One symbol that paid on one tier of Mèo Tài Lộc's tumble: <c>{sbId, crd, sbC}</c> (T677/RollerCandy.ts:53-66).</summary>
 internal sealed record MeoTaiLocTierWin(

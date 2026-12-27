@@ -166,8 +166,8 @@ http://:8080 {
 	}
 
 	# Lô Đề 302 (docs/cong/go88/HOP-DONG-LO-DE.md §3): its REST alone (/lode/*, the profile's lodeConfig.urlLode), the game host's, to
-	# whichever game host colour runs, as @genbLoDeMd5. The client opens no socket here; the chat socket still under /lode/ws is the bots'
-	# own until 302's chat moves to the minigame socket (@genbSockets, /ws/mini).
+	# whichever game host colour runs, as @genbLoDeMd5. The client opens no socket here: 302's chat is on the minigame socket
+	# (@genbSockets, /ws/mini) since 27 December, and the old /lode/ws is gone.
 	# 🔴 Its URLs carry ?token= (§2.3) — this site writes NO access log at all, which is what keeps them out of one.
 	@genbLoDe path /lode/*
 	handle @genbLoDe {

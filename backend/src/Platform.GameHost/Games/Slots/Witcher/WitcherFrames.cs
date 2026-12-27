@@ -19,8 +19,17 @@ internal sealed class WitcherFrames : ICc30SlotFrames
 {
     public const string ServiceId = "9985";
 
-    /// <summary>Config9985.js JP_PREFIX_EVENT: what the client strips off a pool's key before reading the bet key and the tier.</summary>
+    /// <summary>Config9985.js JP_PREFIX_EVENT: what the client strips off a pool's key before reading the rest.</summary>
     public const string Prefix = "TWITCHER_JP_";
+
+    /// <summary>
+    /// 🔴 The one key of the one pool: the prefix and the tier's name, no bet level. Jackpot9985.renderJackpot reads
+    /// <c>jackpotData[JP_NAMES[0]]</c> — the bare "GRAND" after the prefix is stripped (T553/Jackpot9985.js:20-31, overriding
+    /// T322/Jackpot.js:98-112, which is where the family's levelled key comes from), so a key with a level in it leaves the game's
+    /// jackpot label at 0. The recorded frames spell it the same (<c>trialJpl</c> "TWITCHER_JP_GRAND;…"), and so does the lobby: all
+    /// four bet tabs of kts_9985 carry <c>mucCuoc: "TWITCHER_JP_GRAND"</c>. Found by e2e/genb-witcher-flow.mjs, 2026-12-27.
+    /// </summary>
+    public const string PoolKey = Prefix + "GRAND";
 
     /// <summary>Config9985.js TABLE_FORMAT: the rows of each reel, which every frame with a grid carries.</summary>
     private static readonly int[] Format = [Rows, Rows, Rows, Rows, Rows];
@@ -31,6 +40,11 @@ internal sealed class WitcherFrames : ICc30SlotFrames
     Cc30SlotDialect ICc30SlotFrames.Dialect => Cc30SlotDialect.Long;
 
     public string PoolPrefix => Prefix;
+
+    /// <summary>One key for every bet level: the game has one pool (<see cref="WitcherGame.PoolLevel"/>).</summary>
+    public string PoolKeyOf(int betLevel, JackpotTier tier) => tier == JackpotTier.Grand
+        ? PoolKey
+        : throw new ArgumentOutOfRangeException(nameof(tier), tier, "The Witcher has one jackpot, GRAND.");
 
     /// <summary>
     /// The join's <c>extendData</c>: the bet levels alone (Director.js:325-330 reads <c>mBet</c> and keys each entry by the first
@@ -269,7 +283,7 @@ internal sealed class WitcherFrames : ICc30SlotFrames
             {
                 pops.Add(new JsonObject
                 {
-                    ["id"] = Cc30SlotFrame.PoolKey(Prefix, played.BetLevel, tier),
+                    ["id"] = PoolKeyOf(played.BetLevel, tier),
                     ["amt"] = played.JackpotWon + played.Boost,
                 });
             }
@@ -341,7 +355,7 @@ internal sealed class WitcherFrames : ICc30SlotFrames
             // One object, not a list: the detail reads latestWinJackpotInfo.jackpotAmount (BetDetailHistory.js:265-266, 448-452).
             item["latestWinJackpotInfo"] = new JsonObject
             {
-                ["jackpotId"] = Cc30SlotFrame.PoolKey(Prefix, played.BetLevel, tier),
+                ["jackpotId"] = PoolKeyOf(played.BetLevel, tier),
                 ["jackpotAmount"] = played.JackpotWon + played.Boost,
             };
         }

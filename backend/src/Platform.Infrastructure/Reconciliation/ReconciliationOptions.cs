@@ -7,9 +7,12 @@ public sealed class ReconciliationOptions
 
     /// <summary>
     /// Pause between two runs: from the END of one to the start of the next, however long the run took — a run longer than
-    /// this is followed by the full pause, not by the next run at once.
+    /// this is followed by the full pause, not by the next run at once. Half an hour since 2026-12-27, five minutes before: a run
+    /// reads the whole ledger, and a portal's database does not fit its container's memory, so each run read it from the disk
+    /// again — 4.3 TB in ten days on each portal, and a run grown from 7 s to 46 s in a week. What it costs: a violation is told
+    /// up to half an hour after it happened.
     /// </summary>
-    public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(5);
+    public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(30);
 
     /// <summary>
     /// How long after the worker starts the first run begins. A deploy's probe reads every game's status from the database

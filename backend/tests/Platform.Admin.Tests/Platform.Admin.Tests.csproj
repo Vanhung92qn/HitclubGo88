@@ -41,6 +41,8 @@
     <Compile Include="..\Platform.Ledger.Tests\TamHoa\TamHoaWorld.cs" Link="Infrastructure\TamHoaWorld.cs" />
     <!-- Lô Đề Siêu Tốc MD5 2303's draws through the real stores, beside its admin page's endpoints (LoDeMd5LeverEndpointTests). -->
     <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
+    <!-- Plinko 608's drops through the real store, beside its order, pop and auto-lose endpoints (PlinkoLeverEndpointTests). -->
+    <Compile Include="..\Platform.Ledger.Tests\Plinko\PlinkoWorld.cs" Link="Infrastructure\PlinkoWorld.cs" />
     <!-- Aviator's rounds through the real store of each version, beside its crash lever, board and jackpot endpoints (AviatorAdminEndpointTests). -->
     <Compile Include="..\Platform.Ledger.Tests\Aviator\AviatorWorld.cs" Link="Infrastructure\AviatorWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />

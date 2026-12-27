@@ -30,8 +30,14 @@
 //                       606's switch opened on this run's own database by the worker; minislot-admin is minislot-admin.mjs (Tây Du Ký's
 //                       levers on the admin's Mini Slot page, driven in a browser as txmd5-admin is: its jackpots and symbols, a grid and a
 //                       pop ordered, the bots and the virtual jackpot history switched, auto thua saved), 606's switch opened the same way;
+//                       minislot-admin-meo is that same script with E2E_MINISLOT_GAME=605, driving Mèo Tài Lộc's levers instead;
 //                       meotailoc-flow is genb-meotailoc-flow.mjs (Mèo Tài Lộc 224 → 605 through the client's own scene: a winning round,
 //                       a losing one, out to the lobby and in again), 605's switch opened on this run's own database by the worker;
+//                       witcher-flow is genb-witcher-flow.mjs (The Witcher 620 — the first Ktek slot, the cc30 slot family's variant A —
+//                       through the client's own scene g9985: the lobby's keyed jackpot of the tile kts_9985, the join on the cc30 socket,
+//                       a spin that pays nothing and two the server draws, the free game of eight the client plays by itself, a jackpot
+//                       popped, both history popups and their detail, out to the lobby), 620's switch opened on this run's own database
+//                       by the script;
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
@@ -94,6 +100,10 @@
 //                       vgmn_98 - docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md, step RR9): as hachong-wire for 611 (Jackpot:Games:611:Enabled,
 //                       its switch opened and closed again by the script, no admin - the game's admin page is its own package, so the
 //                       round shows the result it drew and the script checks the commitment the open published);
+//                       russianroulette-flow is genb-russianroulette-flow.mjs (a browser: Co Quay Nga 611 through the client's own
+//                       scene - the lobby tile vgmn_98, a colour gate and a chamber gate tapped by the table's own hit test, the
+//                       shooting show watched whole, the balance against the ledger, out to the lobby and in again, the bet history in
+//                       the game), the same switch and jackpot as russianroulette-wire;
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
@@ -182,12 +192,13 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
-  'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs',
-  'meotailoc-flow': 'genb-meotailoc-flow.mjs',
+  'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs', 'minislot-admin-meo': 'minislot-admin.mjs',
+  'plinko-admin': 'plinko-admin.mjs',
+  'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
-  'russianroulette-wire': 'genb-russianroulette-wire.mjs',
+  'russianroulette-wire': 'genb-russianroulette-wire.mjs', 'russianroulette-flow': 'genb-russianroulette-flow.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
   'daovang-flow': 'genb-daovang-flow.mjs',
   'longtu-wire': 'genb-longtu-wire.mjs', 'longtu-flow': 'genb-longtu-flow.mjs',
@@ -244,12 +255,13 @@ if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
 const BATMON = phases.includes('batmon-wire');
 // The same table with its guests on (HOP-DONG-BAT-MON.md §8.5), seen in a browser.
 const BATMON_FLOW = phases.includes('batmon-flow');
+const DAOVANG_FLOW = phases.includes('daovang-flow');
 // Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
 const TAMHOA = phases.includes('tamhoa-wire');
 // Hắc Hồng 610 likewise (V920 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 5006.
 const HACHONG = phases.includes('hachong-wire');
 // Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
-const RUSSIANROULETTE = phases.includes('russianroulette-wire');
+const RUSSIANROULETTE = phases.includes('russianroulette-wire') || phases.includes('russianroulette-flow');
 const HACHONG_FLOW = phases.includes('hachong-flow');
 // Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
 // Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
@@ -388,7 +400,7 @@ const WORKER_PORT = lanePort(lane, 3);
 // cardswire and Catte's, for their set hands).
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin'];
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -483,7 +495,15 @@ const common = {
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
-  ...(BATMON_FLOW || BAUCUABONUS_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
+  // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
+  // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
+  // game is full of people from the first frame. 40 names of 800 at the peak, 6 minutes each.
+  ...(DAOVANG_FLOW ? {
+    DaoVang__Bots__Enabled: 'true', Crowd__Reserve: '800',
+    Crowd__Uses__607__Guests__Size: '40', Crowd__Uses__607__Guests__StayMinutes: '6',
+  } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
@@ -599,7 +619,7 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW || HACHONG_FLOW) {
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
   // (V921), about 3 % — enough names here that its felt fills.
@@ -877,13 +897,17 @@ for (const phase of code === 0 ? phases : []) {
       'russianroulette-wire': `---- ${portal}: a round of Cò Quay Nga 611 (the client's vgmn_98) without a browser, on the result it drew`,
       'longtu-wire': `---- ${portal}: a round of Long Tu 612 (the client's vgmn_203) without a browser, on the cards it drew`,
       'longtu-flow': `---- ${portal}: Long Tu 612 (the client's vgmn_203) through the page: in from the tile, a bet, the result, out and in again`,
+      'russianroulette-flow': `---- ${portal}: Cò Quay Nga 611 through the page: the tile, two gates tapped, the show, the balance, the bet history`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
+      'witcher-flow': `---- ${portal}: The Witcher 620 (the client's kts_9985) through the page: the join, spins, the free game, a jackpot, both histories`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
+      'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
       'captcha-colour': `---- ${portal}: the colour captcha through the page: its label above the image at the login and at the sign-up, answered`,
+      'plinko-admin': `---- ${portal}: Plinko 608 on its admin page: its five jackpots, an order of bins, a pop ordered at one bet level, the switch, auto thua`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -941,6 +965,8 @@ for (const phase of code === 0 ? phases : []) {
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
       ...(phase === 'totp-flow' ? { E2E_TOTP_KEY: TOTP_KEY } : {}),
+      // One script drives both big slots' levers; the phase says which (minislot-admin.mjs GAMES).
+      ...(phase === 'minislot-admin-meo' ? { E2E_MINISLOT_GAME: '605' } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }

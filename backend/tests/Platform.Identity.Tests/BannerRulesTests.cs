@@ -126,11 +126,15 @@ public sealed class BannerRulesTests
     [Fact]
     public void The_page_warns_off_the_frames_proportions_past_three_percent()
     {
-        Assert.False(BannerImages.IsOffFrame(258, 423));
-        Assert.False(BannerImages.IsOffFrame(516, 846));
-        Assert.False(BannerImages.IsOffFrame(510, 846)); // 1.2 % narrower
-        Assert.True(BannerImages.IsOffFrame(500, 846));  // 3.1 % narrower
-        Assert.True(BannerImages.IsOffFrame(846, 516));
+        Assert.False(BannerImages.IsOffFrame(253, 399)); // Hitclub's own frame
+        Assert.False(BannerImages.IsOffFrame(254, 396)); // Go88's
+        Assert.False(BannerImages.IsOffFrame(BannerImages.SuggestedWidth, BannerImages.SuggestedHeight));
+        Assert.False(BannerImages.IsOffFrame(493, 794)); // 2.95 % narrower
+        Assert.True(BannerImages.IsOffFrame(492, 794));  // 3.15 % narrower
+        Assert.False(BannerImages.IsOffFrame(523, 794)); // 2.95 % wider
+        Assert.True(BannerImages.IsOffFrame(524, 794));  // 3.15 % wider
+        Assert.True(BannerImages.IsOffFrame(258, 423));  // Sunwin's frame, 4.7 % narrower
+        Assert.True(BannerImages.IsOffFrame(794, 508));
     }
 
     private static BannerClient.Click Click(BannerAction action, string? link = null, int? game = null)

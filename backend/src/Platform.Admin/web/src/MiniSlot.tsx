@@ -13,11 +13,12 @@ import './minislot.css'
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
 //
 // Symbols are the server's codes: a Mini Poker card is 4 × rank + suit (rank 0 = A … 12 = K; suit 0 ♠ · 1 ♣ · 2 ♦ · 3 ♥), as the
-// client's decodeCard(BINH). Kim Cương (2202), Thần Tài (2204, free spins, a bonus round and X2) and Tây Du Ký (606, free spins and a
-// bonus round, no X2) stop a grid: row by row as a spin's sbs, row 0 at the BOTTOM of the screen (the machine's TheLines), so its rows
-// are drawn 2, 1, 0; their pictures are the client's own (public/minislot/SOURCES.md §5, §6, §7).
+// client's decodeCard(BINH). Kim Cương (2202), Thần Tài (2204, free spins, a bonus round and X2), Tây Du Ký (606, free spins and a
+// bonus round, no X2) and Mèo Tài Lộc (605, six by five, free spins, no bonus round and no X2) stop a grid: row by row as a spin's
+// sbs, row 0 at the BOTTOM of the screen (the machine's TheLines), so its rows are drawn from the top down; their pictures are the
+// client's own (public/minislot/SOURCES.md §5, §6, §7, §8).
 
-export type GameKey = 'minipoker' | 'kimcuong' | 'thantai' | 'tayduky'
+export type GameKey = 'minipoker' | 'kimcuong' | 'thantai' | 'tayduky' | 'meotailoc'
 
 export interface Game {
   id: number
@@ -25,13 +26,17 @@ export interface Game {
   name: string
   count: number
   reels: number
+  // How many rows the grid has: three everywhere but Mèo Tài Lộc, which is six reels of five.
+  rows: number
   // Empty: the name is the logo.
   logo: string
   // The art of a pool's stake chip and of an order's pop.
   chip: string
   popArt: string
-  // Free spins and a bonus round (Thần Tài, Tây Du Ký): the panel that counts them.
+  // Free spins (Thần Tài, Tây Du Ký, Mèo Tài Lộc): the panel that counts them.
   big: boolean
+  // A bonus round the player picks through. Mèo Tài Lộc has none (its help pages print none), so its two numbers are not drawn.
+  bonus: boolean
   // X2 and its lose lever. Tây Du Ký has no gamble at all (TayDuKyWire: the scene holds no X2 component), so the lever is not offered;
   // the server refuses it too (SlotAdmin.SetGambleLoseAsync wants a machine with Gamble).
   gamble: boolean
@@ -39,20 +44,24 @@ export interface Game {
 
 export const GAMES: readonly Game[] = [
   {
-    id: 199, key: 'minipoker', name: 'Mini Poker', count: 5, reels: 5, logo: '/minislot/minipoker/title.png',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, gamble: false,
+    id: 199, key: 'minipoker', name: 'Mini Poker', count: 5, reels: 5, rows: 1, logo: '/minislot/minipoker/title.png',
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, bonus: false, gamble: false,
   },
   {
-    id: 2202, key: 'kimcuong', name: 'Kim Cương', count: 9, reels: 3, logo: '',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, gamble: false,
+    id: 2202, key: 'kimcuong', name: 'Kim Cương', count: 9, reels: 3, rows: 3, logo: '',
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, bonus: false, gamble: false,
   },
   {
-    id: 2204, key: 'thantai', name: 'Thần Tài', count: 15, reels: 5, logo: '',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, gamble: true,
+    id: 2204, key: 'thantai', name: 'Thần Tài', count: 15, reels: 5, rows: 3, logo: '',
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, bonus: true, gamble: true,
   },
   {
-    id: 606, key: 'tayduky', name: 'Tây Du Ký', count: 15, reels: 5, logo: '',
-    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, gamble: false,
+    id: 606, key: 'tayduky', name: 'Tây Du Ký', count: 15, reels: 5, rows: 3, logo: '',
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, bonus: true, gamble: false,
+  },
+  {
+    id: 605, key: 'meotailoc', name: 'Mèo Tài Lộc', count: 30, reels: 6, rows: 5, logo: '',
+    chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: true, bonus: false, gamble: false,
   },
 ]
 
@@ -68,6 +77,12 @@ const GRID_SYMBOLS: Record<Exclude<GameKey, 'minipoker'>, readonly string[]> = {
     'Wild Ngộ Không (chỉ cuộn 2, phủ cả cuộn)', 'Wild Đường Tăng (chỉ cuộn 4, phủ cả cuộn)', 'Jackpot (chỉ cuộn 1, 3, 5)',
     'Vòng Kim Cô', 'Bát Giới', 'Sa Tăng', 'Đào', 'Sen', 'A', 'K', 'Q', 'J', '10', 'Bonus (≥4: vòng thưởng)',
     'Free (3/4/5: 5/6/7 lượt miễn phí, cũng trả dòng)',
+  ],
+  // No reel and no line: a symbol pays by how many cells show it, anywhere (≥ 8). Jackpot and Scatter are never cleared, so the
+  // tumble only adds to them.
+  meotailoc: [
+    'Jackpot (≥4 ô bất kỳ: nổ hũ)', 'Scatter (≥4 ô: 10 lượt miễn phí, cũng trả tiền)', 'Ngọc lục bảo', 'Hoa đào', 'Quạt',
+    'Đèn lồng', 'Pháo', 'A', 'K', 'Q', 'J',
   ],
 }
 
@@ -135,6 +150,53 @@ const GRID_PRESETS: Record<Exclude<GameKey, 'minipoker'>, ReadonlyArray<{ name: 
     { name: '3 Free (5 lượt miễn phí)', grid: [6, 7, 8, 14, 7, 6, 7, 14, 6, 7, 6, 7, 8, 6, 14] },
     { name: '4 Bonus (vòng thưởng)', grid: [13, 7, 8, 13, 7, 6, 7, 13, 6, 7, 6, 7, 8, 6, 13] },
     { name: 'Nổ hũ (Jackpot dòng 1)', grid: [6, 0, 8, 1, 7, 2, 0, 2, 1, 2, 6, 0, 8, 1, 7] },
+  ],
+  // Mèo Tài Lộc: no reel and no line, so a preset is only about HOW MANY of a symbol the grid shows (≥ 8 pays). Each of these
+  // reaches eight of nothing but what its name says; what falls in after a tier is the game's own draw, so a paying grid may
+  // pay again.
+  meotailoc: [
+    { name: 'Không trúng', grid: [
+      2, 3, 4, 5, 6, 7,
+      8, 9, 10, 2, 3, 4,
+      5, 6, 7, 8, 9, 10,
+      2, 3, 4, 5, 6, 7,
+      8, 9, 10, 2, 3, 4,
+    ] },
+    { name: '8 J (×0,5 tổng cược)', grid: [
+      10, 10, 10, 10, 10, 10,
+      10, 10, 2, 3, 4, 5,
+      6, 7, 8, 9, 2, 3,
+      4, 5, 6, 7, 8, 9,
+      2, 3, 4, 5, 6, 7,
+    ] },
+    { name: '8 Ngọc lục bảo (×20 tổng cược)', grid: [
+      2, 2, 2, 2, 2, 2,
+      2, 2, 3, 4, 5, 6,
+      7, 8, 9, 10, 3, 4,
+      5, 6, 7, 8, 9, 10,
+      3, 4, 5, 6, 7, 8,
+    ] },
+    { name: '12 Ngọc lục bảo (×100 tổng cược)', grid: [
+      2, 2, 2, 2, 2, 2,
+      2, 2, 2, 2, 2, 2,
+      3, 4, 5, 6, 7, 8,
+      9, 10, 3, 4, 5, 6,
+      7, 8, 9, 10, 3, 4,
+    ] },
+    { name: '4 Scatter (10 lượt miễn phí, ×6 tổng cược)', grid: [
+      1, 1, 1, 1, 2, 3,
+      4, 5, 6, 7, 8, 9,
+      10, 2, 3, 4, 5, 6,
+      7, 8, 9, 10, 2, 3,
+      4, 5, 6, 7, 8, 9,
+    ] },
+    { name: '4 Jackpot (nổ hũ)', grid: [
+      0, 0, 0, 0, 2, 3,
+      4, 5, 6, 7, 8, 9,
+      10, 2, 3, 4, 5, 6,
+      7, 8, 9, 10, 2, 3,
+      4, 5, 6, 7, 8, 9,
+    ] },
   ],
 }
 
@@ -271,13 +333,16 @@ function symbolOf(game: GameKey, code: number): { src: string; name: string } {
     : { src: `/minislot/${game}/symbol-${code}.png`, name: GRID_SYMBOLS[game][code] ?? String(code) }
 }
 
-// A grid's cells in screen order, row by row from the top: rows 2, 1, 0.
-function screenOrder(reels: number): number[] {
-  return [2, 1, 0].flatMap((row) => Array.from({ length: reels }, (_, reel) => row * reels + reel))
+// A grid's cells in screen order, row by row from the top: the top row first, row 0 last.
+function screenOrder(game: Game): number[] {
+  return Array.from({ length: game.rows }, (_, i) => game.rows - 1 - i)
+    .flatMap((row) => Array.from({ length: game.reels }, (_, reel) => (row * game.reels) + reel))
 }
 
 export function Symbols({ game, symbols }: { game: Game; symbols: number[] }): ReactNode {
-  const order = game.key === 'minipoker' ? symbols.map((_, i) => i) : screenOrder(game.reels)
+  // Mèo Tài Lộc's spin carries its whole tumble ([grid, refill …, multiplier]); the picture is the grid it opened on, which is
+  // the first thirty cells, and screenOrder reaches no further.
+  const order = game.key === 'minipoker' ? symbols.map((_, i) => i) : screenOrder(game)
   return (
     <div className={game.key === 'minipoker' ? 'ms-mini cards' : `ms-mini-grid r${game.reels}`}>
       {order.map((cell) => {
@@ -297,6 +362,7 @@ const BADGE_ART: Record<GameKey, readonly string[]> = {
   kimcuong: ['/minislot/kimcuong/symbol-2.png'],
   thantai: ['/minislot/thantai/symbol-1.png'],
   tayduky: ['/minislot/tayduky/symbol-0.png'],
+  meotailoc: ['/minislot/meotailoc/symbol-0.png'],
 }
 
 export function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
@@ -1025,9 +1091,17 @@ function BigSlotPanel({ game, board, busy, write }: {
   return (
     <section className="ms-panel bots">
       <div className="ms-panel-head">
-        <h2>{game.gamble ? '🃏 X2 · lượt miễn phí · vòng thưởng' : '🎁 Lượt miễn phí · vòng thưởng'}</h2>
+        <h2>{game.gamble ? '🃏 X2 · lượt miễn phí · vòng thưởng' : game.bonus ? '🎁 Lượt miễn phí · vòng thưởng' : '🎁 Lượt miễn phí'}</h2>
         <small>
-          {game.gamble ? (board ? (board.gambleLoseBp > 0 ? `X2 thua ${board.gambleLoseBp / 100}%` : 'X2 không can thiệp') : '…') : 'Game này không có X2'}
+          {game.gamble
+            ? board
+              ? board.gambleLoseBp > 0
+                ? `X2 thua ${board.gambleLoseBp / 100}%`
+                : 'X2 không can thiệp'
+              : '…'
+            : game.bonus
+              ? 'Game này không có X2'
+              : 'Game này không có X2, không có vòng thưởng'}
         </small>
       </div>
       {game.gamble && (
@@ -1059,14 +1133,18 @@ function BigSlotPanel({ game, board, busy, write }: {
             <b>{x2 ? `${fmt(x2.started)} · ${fmt(x2.collected)} · ${fmt(x2.lost)} · ${fmt(x2.steered)}` : '…'}</b>
           </div>
         )}
-        <div className="ms-kpi">
-          <span>Vòng thưởng: số lần</span>
-          <b>{fmt(sum((r) => r.bonusRounds ?? 0))}</b>
-        </div>
-        <div className="ms-kpi">
-          <span>Vòng thưởng: đã trả</span>
-          <b>{fmt(sum((r) => r.bonusWon ?? 0))}</b>
-        </div>
+        {game.bonus && (
+          <div className="ms-kpi">
+            <span>Vòng thưởng: số lần</span>
+            <b>{fmt(sum((r) => r.bonusRounds ?? 0))}</b>
+          </div>
+        )}
+        {game.bonus && (
+          <div className="ms-kpi">
+            <span>Vòng thưởng: đã trả</span>
+            <b>{fmt(sum((r) => r.bonusWon ?? 0))}</b>
+          </div>
+        )}
         {game.gamble && (
           <div className="ms-kpi">
             <span>X2: cược vào</span>
@@ -1241,9 +1319,10 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write }
                   <p className="ms-editor-hint">
                     Chọn ký hiệu bên dưới rồi bấm vào ô.
                     {REEL_SYMBOLS[game.key] && ' Cuộn nào không nhận ký hiệu đó thì ô không đổi; Wild phủ cả cuộn.'}
+                    {game.key === 'meotailoc' && ' Đây là lưới MỞ ĐẦU: ≥ 8 ô cùng ký hiệu là thắng, rồi ô mới rơi xuống do máy tự rải.'}
                   </p>
                   <div className={`ms-grid r${game.reels}`}>
-                    {screenOrder(game.reels).map((cell) => {
+                    {screenOrder(game).map((cell) => {
                       const s = symbolOf(game.key, grid[cell])
                       return (
                         <button key={cell} type="button" className="ms-cell" onClick={() => setGrid((g) => painted(game, g, cell, paint))} aria-label={`Ô ${cell}: ${s.name}`}>

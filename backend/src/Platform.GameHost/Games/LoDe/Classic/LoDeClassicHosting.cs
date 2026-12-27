@@ -6,6 +6,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
@@ -18,28 +19,13 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// Lô Đề (gid 302) in the game host (docs/THIET-KE-LO-DE.md §5.2, §8): the family's stores and the game's own (stations,
 /// kept sheets), the two sources over HTTP, the draw driver (a drain participant: it hands its lease over), the chat room's
 /// names (§19, <see cref="LoDeClassicBotOptions"/>), and the REST calls under <see cref="LoDeClassicRest.Prefix"/> — the
-/// generation-B wire the Go88 and Hitclub clients read (docs/cong/go88/HOP-DONG-LO-DE.md §3). Requires the realtime services
+/// generation-B wire the Go88 and Hitclub clients read (docs/cong/go88/HOP-DONG-LO-DE.md §3), and its chat on the minigame socket
+/// (<see cref="LoDeClassicChat"/>, §9; its commands declared by the dialect: ZoneCommands.ForGenerationB) — a room of the core's live
+/// chat, where the crowd's names talk while the switch is on (<see cref="LoDeClassicBotChatter"/>). Requires the realtime services
 /// (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>): the database door, the sockets' cap, the drain, the bus.
 /// </summary>
 internal static class LoDeClassicHosting
 {
-    /// <summary>The client's chat room (Define2.ts:111). Its tickets' room, "lode_ticket", the client keeps and never shows: not served.</summary>
-    public const string ChatRoom = "lode";
-
-    /// <summary>
-    /// The page's own warning: from no one, drawn red with no name (ChatController.ts:116 — the button the scene wires, LoDe.scene:521228 —
-    /// LoDeChatItem.ts:66-69). Not "SystemWarning": 302 draws that one green (LoDeChatItem.ts:58).
-    /// </summary>
-    public const string WarningName = "";
-
-    /// <summary>
-    /// The chat socket of the Sunwin client, which neither generation-B client opens (docs/cong/go88/HOP-DONG-LO-DE.md §12): 302's chat
-    /// on these portals is the minigame socket's <c>lodeChatPlugin</c> (§9), and this goes with it.
-    /// </summary>
-    public const string ChatSocketPath = Prefix + "/ws";
-
-    private const string Prefix = LoDeClassicRest.Prefix;
-
     private const string AddressPolicy = "lode-address";
 
     public static IServiceCollection AddLoDeClassic(this IServiceCollection services, IConfiguration configuration)
@@ -76,22 +62,10 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredService<ILogger<LoDeClassicDriver>>()))
             .AddHostedService(provider => provider.GetRequiredService<LoDeClassicDriver>())
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LoDeClassicDriver>())
-            .AddKeyedSingleton(LoDeClassicOptions.GameId, (provider, _) => new LoDeChatRoom(
-                ChatRoom,
-                WarningName,
-                provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<IClusterBus>(),
-                provider.GetRequiredService<ILogger<LoDeChatRoom>>(),
-                LoDeClassicOptions.GameId,
-                provider.GetRequiredService<BotChatTails>(),
-                provider.GetRequiredService<IBotKnobs>()))
-            // Not AddHostedService, which keeps one hosted service an implementation type: the room is the game's, keyed by its gid.
-            .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
-            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
-            // The login sweep checks its sockets' logins too (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3.5).
-            .AddSingleton<ISweptSocketBook>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
+            .AddSingleton(new LivestreamChatRoom(LoDeClassicChat.Game, C5RoomId: null, LoDeClassicChat.Rules))
+            .AddSingleton<LoDeClassicChat>()
             .AddSingleton(provider => new LoDeClassicBotChatter(
-                provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId),
+                provider.GetRequiredService<LoDeClassicChat>(),
                 provider.GetRequiredService<LoDeClassicBotOptions>(),
                 provider.GetRequiredService<BusinessCalendar>(),
                 provider.GetRequiredService<CrowdTimeline>(),
@@ -107,40 +81,6 @@ internal static class LoDeClassicHosting
     {
         ArgumentNullException.ThrowIfNull(app);
         app.MapLoDeClassicRest();
-        app.Map(ChatSocketPath, ServeChatAsync).RequireRateLimiting(AddressPolicy);
         return app;
-    }
-
-    /// <summary>One chat socket: its login the first message, its room this host's "lode".</summary>
-    private static async Task ServeChatAsync(
-        HttpContext http,
-        IIdentityService identity,
-        DatabaseWork database,
-        ILedgerAccounts ledger,
-        SocketCapacity capacity,
-        SocketDrain drain,
-        TimeProvider time,
-        ILoggerFactory loggers)
-    {
-        if (!http.WebSockets.IsWebSocketRequest)
-        {
-            http.Response.StatusCode = StatusCodes.Status400BadRequest;
-            return;
-        }
-
-        var room = http.RequestServices.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId);
-        using var place = capacity.TryTake();
-        if (place is null || drain.IsDraining || room.IsDraining)
-        {
-            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            return;
-        }
-
-        using var socket = await http.WebSockets.AcceptWebSocketAsync(
-            new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
-        var chat = new LoDeChatSocket(
-            socket, room, identity, database, ledger, time, loggers.CreateLogger<LoDeChatSocket>(), http.RequestServices.GetService<PlayerRestrictions>());
-        using var membership = room.Join(chat);
-        await chat.RunAsync(http.RequestAborted);
     }
 }

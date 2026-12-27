@@ -114,17 +114,21 @@ public static class MiniGameRules
     }
 
     /// <summary>One visit to the mini game at a bet of <paramref name="stake"/> on one ball.</summary>
-    public static MiniGameVisit Draw(IRandomSource random, long stake)
+    /// <param name="pop">
+    /// An operator's order that this visit pop the jackpot (docs/cong/go88/HOP-DONG-PLINKO.md §14): its first round's last level pops,
+    /// and there is no second round, exactly as a drawn pop goes. Everything else about the visit is still drawn.
+    /// </param>
+    public static MiniGameVisit Draw(IRandomSource random, long stake, bool pop = false)
     {
         ArgumentNullException.ThrowIfNull(random);
-        var first = DrawRound(random, stake);
+        var first = DrawRound(random, stake, pop);
 
         // A second round only when the first did not pop: a pop pays the pool, and the pool pays once.
-        var second = !first.Jackpot && random.NextBelow(PayRates.Scale) < SecondRoundBp ? DrawRound(random, stake) : null;
+        var second = !first.Jackpot && random.NextBelow(PayRates.Scale) < SecondRoundBp ? DrawRound(random, stake, pop: false) : null;
         return new MiniGameVisit(first, second);
     }
 
-    private static MiniGameRound DrawRound(IRandomSource random, long stake)
+    private static MiniGameRound DrawRound(IRandomSource random, long stake, bool pop)
     {
         var counts = new List<int> { FirstLevelCounts[random.NextBelow(FirstLevelCounts.Length)] };
         if (random.NextBelow(PayRates.Scale) < SecondLevelBp)
@@ -132,7 +136,9 @@ public static class MiniGameRules
             counts.Add(SecondLevelCounts[random.NextBelow(SecondLevelCounts.Length)]);
         }
 
-        var jackpot = random.NextBelow(PayRates.Scale) < JackpotBp;
+        // An ordered pop still draws its roll, so the operator's order costs the same randomness as a drawn round: the
+        // levels that follow are laid from the same stream whether the pop was ordered or drawn.
+        var jackpot = random.NextBelow(PayRates.Scale) < JackpotBp || pop;
         var levels = new List<MiniGameLevel>(counts.Count);
         for (var level = 0; level < counts.Count; level++)
         {

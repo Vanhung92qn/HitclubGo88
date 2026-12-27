@@ -99,6 +99,36 @@ public sealed class MeoTaiLocMachine(short gameId) : ISlotMachine
         MeoTaiLocTumble.TryRead(symbols, MeoTaiLocGrid.TotalBet(Stakes[0], [0])!.Value, Pays, MaxTiers, out _, out _);
 
     /// <summary>
+    /// An operator lays the opening grid alone: thirty cells, each a symbol of the family. What falls after it is no operator's
+    /// to write — every refill must match exactly what its tier cleared — so the admin page lays one grid and the tumble is
+    /// drawn when the spin comes (<see cref="Complete"/>). A whole draw is taken as well, which is what the admin's own tests and
+    /// a spin laid again from the history hand over.
+    /// </summary>
+    public bool AcceptsOrder(IReadOnlyList<short> laid)
+    {
+        ArgumentNullException.ThrowIfNull(laid);
+        return laid.Count == MeoTaiLocGrid.Cells ? laid.All(MeoTaiLocGrid.IsSymbol) : Accepts(laid);
+    }
+
+    /// <summary>
+    /// The grid an operator laid, tumbled to rest: what it clears and what pays is the laid grid's own, and the cells that fall
+    /// in are drawn as any spin's. A free spin draws its multiplier here too, so a forced free spin reads back like a drawn one.
+    /// A draw that is whole already is left as it is.
+    /// </summary>
+    public IReadOnlyList<short> Complete(IRandomSource random, IReadOnlyList<short> laid, bool free)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(laid);
+        if (laid.Count != MeoTaiLocGrid.Cells)
+        {
+            return laid;
+        }
+
+        var multiplier = free ? FreeMultipliers.Draw(random) : (short)1;
+        return MeoTaiLocTumble.Draw(random, Cells, Pays, MaxTiers, multiplier, opening: laid);
+    }
+
+    /// <summary>
     /// What a draw pays at this stake: every tier of the tumble and the Scatters it collected, the free spin's multiplier already in
     /// them; four Jackpots pop. The lines named must be the one the client sends.
     /// </summary>
