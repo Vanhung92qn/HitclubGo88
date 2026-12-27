@@ -7,6 +7,7 @@ using Games.Slots.LinhChau;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
+using Games.Slots.SacXuanChoTet;
 using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.TuLinh;
 using Games.Slots.ThoNgo;
@@ -21,6 +22,7 @@ using Platform.GameHost.Games.Slots.LinhChau;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
+using Platform.GameHost.Games.Slots.SacXuanChoTet;
 using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
 using Platform.GameHost.Games.Slots.TuLinh;
 using Platform.GameHost.Games.Slots.ThoNgo;
@@ -97,6 +99,7 @@ internal static class Cc30SlotHosting
         PitchRhythmGame.Gid => (new PitchRhythmGame(), new PitchRhythmFrames()),
         ThoNgoGame.Gid => (new ThoNgoGame(), new ThoNgoFrames()),
         CleopatraGame.Gid => (new CleopatraGame(), new CleopatraFrames()),
+        SacXuanChoTetGame.Gid => (new SacXuanChoTetGame(), new SacXuanChoTetFrames()),
         _ => throw new InvalidOperationException(
             $"The cc30 slot {gameId} has no frames in the game host (Cc30SlotHosting.Version). Refusing to start."),
     };
