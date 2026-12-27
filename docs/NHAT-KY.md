@@ -290,7 +290,14 @@ Mục mới nhất ở trên cùng.
   - 🔴 **`pfe` KHÔNG lặp lại dòng người chơi** (`SicboSuperNarrator.PlayerFrame`, GameWriter3932.js:1416-1433) ⇒ không có `mn`. Số dư sau
     quyết toán đi bằng sự kiện `wallet-updated` ngay sau đó — bài đối chiếu sổ cái với khung đó. Và câu trả lời của lệnh rời bàn gọi tên
     lệnh bằng `cId`, không phải `commandId` (TBL:920-936, so sánh ở `:927`).
-- **Chốt kiểm của gói này** (sau rebase, dựng cả `Platform.slnx`, 0 cảnh báo): `*SicboRichGate*` 7/7 (5 bài kho ván + 2 bài nén) · `*CompactionForeignKey*` 3/3 · `*LobbyGameNames*` 2/2 ·
+- **Bốn tệp golden của `*Composition*` phải ghi lại**: một `MapGet` mới ở tầng cc30 và cả cụm đăng ký `[key 3407]` của mô-đun Super
+  đều nằm trong đó. Ghi bằng `HOST_COMPOSITION_RECORD=<thư mục>` rồi chép vào `Composition/`, **dựng lại**, chạy lại không có biến đó
+  (có biến thì bài luôn xanh). 🔴 `gamehost.sunwin*.txt` cũng đổi: đường mở ở tầng cc30 nên host Sunwin của repo này cũng có nó.
+- **Chốt kiểm của nửa dây** (dựng cả `Platform.slnx`, 0 cảnh báo; mọi lượt 0 bài bị bỏ qua): `*SicboSuperGatewayTests*` 3/3 ·
+  `*SicboSuperFramesTests*` 33/33 · `*Composition*` của `Platform.GameHost.Tests` 4/4 · `Platform.Api.Tests` trọn bộ 199/199 ·
+  `*Cc30*` 104/104 · `*Sicbo*` của `Platform.GameHost.Tests` 244/244 · `*MaintenanceWords*` 3/3 · `*DeployConsistency*` 42/42 ·
+  `*WireDialect*` 13/13 · `*LedgerCompactionTests*` 20/20 · `*LobbyGameNames*` 2/2 · `*GenBAllGames*` 1/1 · `tools/doc_refs.py` OK.
+- **Chốt kiểm của gói nửa sổ** (sau rebase, dựng cả `Platform.slnx`, 0 cảnh báo): `*SicboRichGate*` 7/7 (5 bài kho ván + 2 bài nén) · `*CompactionForeignKey*` 3/3 · `*LobbyGameNames*` 2/2 ·
   `*LedgerCompactionTests*` 20/20 · `*WireDialect*` 13/13 · `*Sicbo*` của `Platform.Ledger.Tests` 64/64 · `Platform.GameHost.Tests` `*Sicbo*` 207/207 và `*MaintenanceWords*` 3/3 ·
   `Games.Sicbo.Tests` 154/154 · `Platform.Architecture.Tests` 129/129 · `*GenBAllGames*` của `Platform.Identity.Tests` 1/1. Mọi lượt 0 bài bị bỏ qua.
 
