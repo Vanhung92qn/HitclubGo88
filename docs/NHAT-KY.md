@@ -5,12 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-27 — Lượt 28: hai game bàn Ktek, Sicbo Dragon 2407 và Bầu Cua Mini 4012 (lead)
 
+- `44d331012`, Hitclub 17:54, Go88 17:58, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container.
 - Gộp chat 37 và 22, cả hai vào ĐÓNG; danh sách game của cổng lên 63. Mở từng game khi chat của nó chơi thử đạt ở cả hai cổng.
 - **Bầu Cua Mini 4012** (V910–V913) là bản thứ năm của họ Bầu Cua: mỗi ván có một số may mắn sáu chữ số (`game.baucua_round.jp_ticket`, rút lúc mở ván, không đổi nữa). Hũ Đại Lộc chia theo **tổng cược cả ván** của từng người, nên lệnh nổ
   đứng ở đúng một cửa, cửa 0, và không đặt gì lên xúc xắc.
 - **Sicbo Dragon 2407** (V1005–V1007) là bản thứ hai của họ Sicbo: trần cửa bằng 1/5 của 407, nửa công khai của cam kết viết trong ngoặc (`[d1-d2-d3]`, bảy ký tự) vì cửa sổ lịch sử của client cắt đúng ở ký tự thứ bảy. Khách ảo của nó
   lấy đúng chỗ tên mà 407 trả lại.
 - Cửa cc30 của cổng mở thêm `/history/getLastResult`, `/history/update-settings`, `/jackpothistory/rng`, `/action/3998/*`, `/action/5998/*`.
+- 🔴 **4012 chưa mở được**: khung bàn gửi `gn` là số, còn client gọi `matchId.replace("#", "")` lúc mở bát (`T360/StaticPopupController5998.js:107`) nên ném lỗi giữa chừng, đồng hồ không dừng. Các bàn Ktek khác đều gửi `"#…"`. Chat 22 sửa ở
+  server (ba chỗ của `BauCuaMiniFrames` và phép so số phiên của lệnh cược).
 - **Cạm bẫy**: khách ảo của game đời B được bật bằng một dòng ở `deploy/compose.portal.yml`. Máy chơi thử tự đặt biến đó, nên thiếu dòng ấy thì bài chơi thử vẫn đạt mà cổng thật bàn trống. Cả hai nhánh đều sót; giờ
   `DeployConsistencyTests` đòi đủ, và phiếu chung của nhóm Ktek có ghi.
 
