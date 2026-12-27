@@ -34,7 +34,7 @@ cc30: [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md). Dây: [`HOP-DONG-KHUNG-LONG.md`]
 | Kiểu trả | CLUSTER — khủng long ăn hàng xóm, không có đường trả | `GameConfig9809.ts:13` `PAY_SYSTEM` |
 | Một vòng quay | 20 xu đường | `GameConfig9809.ts:14` `TOTAL_BET_CREDIT` |
 | Hũ | **KHÔNG CÓ** | ba chứng cứ ở HOP-DONG-KHUNG-LONG.md §9 |
-| Mua tính năng | **không có trên bản build này** | HOP-DONG-KHUNG-LONG.md §10 |
+| Mua tính năng | **CÓ** — bậc phụ `1`, 340 xu (17 lần cược), mở chắc 5 vòng miễn phí | HOP-DONG-KHUNG-LONG.md §10, §5.1 |
 | Khách ảo / chat | không: slot không có bàn | họ slot không có bàn ngồi |
 | Tỉ lệ trả | **95 %**, mọi bậc cược như nhau | §5 |
 
@@ -133,8 +133,35 @@ của hai số, mỗi số đo riêng được và mỗi số đứng yên.
 ## 5. Cược và tỉ lệ trả
 
 Thang cược chép của 631: mười bậc, một xu đường là 50 · 100 · 250 · 500 · 1.000 · 2.500 · 5.000 · 10.000 · 25.000 · 50.000,
-một vòng quay 20 xu ⇒ 1.000 … 1.000.000 một vòng. Một bậc phụ duy nhất, khoá `0`. Bản ghi chứng minh bậc 7: `bId` `"70"` lấy
-ví từ 10.000.000 xuống 9.900.000, và bốn con cá cấp 1 (2 xu một ô) trả 40.000 ⇒ một xu là 5.000.
+một vòng quay 20 xu ⇒ 1.000 … 1.000.000 một vòng. Bản ghi chứng minh bậc 7: `bId` `"70"` lấy ví từ 10.000.000 xuống 9.900.000,
+và bốn con cá cấp 1 (2 xu một ô) trả 40.000 ⇒ một xu là 5.000.
+
+**Hai bậc phụ**, khoá `0` và `1`: `BetLadder([…mười xu…], [20, 340], firstExtraKey: 0)`. Khoá `0` là lượt thường, không đổi một
+con số nào. Khoá `1` là **vòng mua** (§5.1) — client gửi đúng lệnh `ng` với `bId` `"<khoá cược>1"`.
+
+### 5.1 Giá vòng mua: đo, không chọn
+
+Vòng mua **là đúng cái phiên mà game vẫn tự mở**: bàn mở có ba Scatter nằm trong bữa ăn, khủng long ăn chúng, thác chạy hết thì
+5 vòng miễn phí mở ra — cùng bảng rút, cùng `FreeRetriggerBp`, cùng mọi thứ khác (`KhungLongGame.Spin` đi đúng một nhánh, chỉ khác
+ở chỗ `KhungLongSession.Forced` được bật nên vòng đã trả tiền thì chắc chắn mở). Không có bảng riêng cho vòng mua.
+
+⇒ Cái duy nhất được chọn là **giá**, và nó được **đo**:
+
+| | |
+|---|---:|
+| Một phiên mua trả trung bình | **322,3 xu** (= 16,12 lần cược thường) |
+| 95 % của nó | 339,3 xu |
+| Làm tròn chục gần nhất ⇒ `BuyCoins` | **340 xu** = `BuyPrice` **17** lần cược thường |
+| Tỉ lệ trả đo được ở giá ấy | **94,80 %** |
+
+(40.000 phiên mua ở bậc cược 7, hạt giống `98_09_117`, chạy chính `KhungLongGame.Spin` / `Advance`.)
+
+🔴 Bài đo **ghim** giá, không chỉ kiểm nó nằm trong dải: `KhungLongRtpTests.The_bought_round_returns_ninety_five_percent` tự tính
+`round(trung bình / 0,95 / 10) × 10` và đòi đúng `KhungLongGame.BuyCoins`. Đổi một con số trong `KhungLongOdds` thì bài đo đỏ **và
+nói luôn giá mới phải là bao nhiêu**. Bài đó cũng đòi **mọi** phiên mua mở được vòng miễn phí (40.000/40.000).
+
+Bội số nguyên (17, không phải 16,5) là cố ý: client nhân `mainBets[khoá cược] × extraBets[khoá phụ]` để trừ ví, nên số nguyên thì
+ví client và sổ cái không bao giờ lệch nhau một phép làm tròn.
 
 Tỉ lệ trả **95 %**, không có hũ nên không có phần hũ. Đo bằng `KhungLongRtpTests`, chạy **chính** `KhungLongGame.Spin` và
 `KhungLongGame.Advance` — thác, cấp thức ăn, bàn lớn dần, thanh hoa và lượt miễn phí đều ra từ luật, nên phép đo không có
@@ -200,7 +227,7 @@ Không có bảng ván riêng: họ cc30 dùng `game.session_game` và `game.cc3
 
 ## 8. Can thiệp của admin (sandbox, [`../../TINH-NANG-CHO-PHEP.md`](../../TINH-NANG-CHO-PHEP.md))
 
-Hai mệnh lệnh, cả hai hợp mọi bậc cược:
+Hai mệnh lệnh, cả hai hợp mọi bậc cược **thường** (bậc phụ `0`):
 
 | Kiểu | Việc | Coi là xong khi |
 |---|---|---|
@@ -214,7 +241,49 @@ thác dù nhặt được mấy cái. Bàn chật tới mức không nhận đ�
 đó là trường hợp duy nhất nó không nổ. Lượt miễn phí **rút được** và lượt **tái kích hoạt** thì không mang cờ này: chúng
 cưỡi trên Scatter như người chơi thấy, mất một cái chỉ là phương sai và đã nằm trong số đo.
 
-Không có mệnh lệnh hũ: không có hũ. Auto-thua dùng chính đường `Nothing`.
+Không có mệnh lệnh hũ: không có hũ. Auto-thua dùng chính đường `Nothing` trên lượt thường.
+
+🔴 **Lượt MUA không nhận mệnh lệnh nào** (`KhungLongGame.Fits` đòi bậc phụ `0`). Lý do thẳng thắn: `Nothing` trên bản này
+nghĩa là *không con nào ăn gì*, nên ba Scatter chẳng bao giờ được nhặt và cái vòng người chơi vừa trả 340 xu để mua sẽ không
+mở — đó là ăn mất tiền mua. Còn `FreeGame` thì chính là việc lượt mua làm sẵn. Mệnh lệnh không hợp **không bị tiêu**: tầng họ
+để nó nằm chờ lượt thường kế tiếp (`Cc30SlotSessionStore.ReadLeversAsync` chỉ lấy khi `Fits`), và bài
+`genb-khunglong-flow.mjs` bước 7 đi đúng đường đó — đặt lệnh, mua một vòng, lệnh vẫn còn, rồi lượt thường sau ăn nó.
+
+### 8.1 Auto thua VẪN bắt lượt mua — phiên "đói" (`Starved`)
+
+🔴 Mệnh lệnh và auto-thua là hai thứ khác nhau, và chỗ này từng bị gộp nhầm (bản đầu của mục 8 viết "auto-thua cũng không
+chạm nó" — **sai**, tổ trưởng bắt 28/12). Mệnh lệnh nhắm **một lượt**, nên một lượt mua không phải lượt nó nhắm. Auto thua là
+**tỉ lệ trên mọi lượt người chơi bấm**: chủ bật 100 % mà người chơi bấm nút Mua vẫn thắng như thường thì cái công tắc ấy coi
+như hỏng. Nên lượt mua **cũng bốc** `AutoLoseBp`, bằng đúng phép bốc của lượt thường.
+
+Trúng auto thua, lượt mua không bị *lấy mất*, nó bị **bỏ đói**:
+
+| | Lượt thường trúng auto thua | Lượt MUA trúng auto thua |
+|---|---|---|
+| Vòng tính tiền | không con nào ăn, phiên hết ngay | không con nào ăn |
+| Vòng miễn phí | không có | **vẫn mở đủ 5** — đó là thứ đã bán |
+| Mỗi vòng miễn phí | — | bàn không con nào ăn được, không tái kích hoạt |
+| Phiên trả | 0 xu | **0 xu** |
+
+Cờ là `KhungLongSession.Starved`, nằm trong **trạng thái phiên** và chỉ ở đó: vào lại giữa chừng vẫn đói đúng như lúc rời đi,
+và **không khung nào của client mang nó** — người chơi thấy một vòng mua xui, không thấy công tắc
+(`KhungLongFramesTests.The_starved_flag_never_reaches_the_client`; mục đó cũng ghi rõ phép đột biến nào nó **không** bắt).
+
+🔴 Bàn của vòng đói dựng bằng `KhungLongFill.FreeCalm`, **không** phải `FreeOpening(fed: false)`. Bộ lấp thường được bảo
+"đừng cho ai ăn" vẫn cho ai đó ăn chừng một bàn trong nghìn (đường chót của `Pad`: lỗ có bốn hàng xóm là bốn con khác màu thì
+không còn màu nào vô hại để lấp). Trên lượt thường đó là một mẩu vụn; dưới auto thua 100 % đó là cái phanh trượt — và nó đã
+trượt thật: bài 2.000 phiên đầu tiên đỏ ở **1 xu**. `FreeCalm` bốc lại tới 20 lần và, nếu vẫn không được, đặt bốn con vào bốn
+**góc** (không ô nào của bàn ≥ 5 cạnh hai góc, nên mọi lỗ còn ba màu để chọn) — đúng cách `Opening` vẫn làm cho lượt thường.
+
+Phép đột biến đã chạy (CLAUDE.md §4):
+
+| Đột biến | Bài | Kết quả |
+|---|---|---|
+| lượt mua bỏ qua phép bốc auto thua | `The_auto_lose_starves_a_bought_round_without_taking_it` | **ĐỎ** |
+| vòng đói dùng `FreeOpening` thay `FreeCalm` | bài trên | **ĐỎ** — `Expected 0, Actual 1` xu |
+| khung thêm ô `starved` | `The_starved_flag_never_reaches_the_client` | **ĐỎ** |
+| khung thêm ô `q9` chỉ khi đói | bài trên | **ĐỎ** |
+| khung thêm ô `q9` cho **mọi** lượt, mang giá trị cờ | bài trên | XANH — chỗ bài không với tới, đã ghi trong chính bài |
 
 ## 9. Trang quản trị, sảnh, lịch sử (gói 3–4)
 
@@ -226,8 +295,10 @@ Theo đúng danh mục [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md), trừ những d
 
 | Bài | Chứng minh |
 |---|---|
-| `KhungLongRtpTests` | 95 % ở bậc 7 trên 2 triệu vòng; mọi bậc trả như nhau; hai cái phanh không ăn vào luật |
-| `KhungLongRulesTests` | bàn, vùng nổ khớp từng ô với cách client tính, đường đi là đi sâu có quay lui, Wild sống tới cuối bước, bữa thật khớp bữa đã định; 2.000 bàn không được nuôi **không con nào ăn**; 200 mệnh lệnh `FreeGame` mở đủ **200** lượt; mọi lần bàn lớn thêm đều có **một bước lặng mang `F33` trên bàn đầy** ngay trước nó |
+| `KhungLongRtpTests` | 95 % ở bậc 7 trên 2 triệu vòng; mọi bậc trả như nhau; hai cái phanh không ăn vào luật; **giá vòng mua ghim theo số đo** (§5.1) và 40.000/40.000 phiên mua mở được vòng |
+| `KhungLongRulesTests` | bàn, vùng nổ khớp từng ô với cách client tính, đường đi là đi sâu có quay lui, Wild sống tới cuối bước, bữa thật khớp bữa đã định; 2.000 bàn không được nuôi **không con nào ăn**; 200 mệnh lệnh `FreeGame` mở đủ **200** lượt; mọi lần bàn lớn thêm đều có **một bước lặng mang `F33` trên bàn đầy** ngay trước nó; **100 vòng mua đều mở**, không mệnh lệnh nào hợp bậc phụ 1; **2.000 phiên mua dưới auto thua 100 % đều mở đủ 5 vòng và đều trả 0 xu**, vào lại giữa chừng vẫn đói, lượt thường không bao giờ đói (§8.1) |
+| `KhungLongFramesTests` | khung từng bước khớp bản ghi; `exD` mang `mb` (một dòng một bậc cược), `eb` (`0;1,1;17`) và `ed`, và client nhân hai bảng ấy ra đúng số tiền sổ cái lấy; **cờ `Starved` không rò ra khung nào** — không ô nào mang tên nó, không ô nào chỉ phiên đói mới có |
+| `genb-khunglong-flow.mjs` | một lượt chơi thật trên client hai cổng: không quỹ, không dòng hũ ở sảnh, thác, vòng miễn phí rời giữa chừng rồi vào lại, **nút Mua bấm thật** (ví client − 340 xu, sổ khớp, lệnh admin vẫn chờ) |
 | `Cc30JackpotLadderTests` | `JackpotLadder.None` phải gọi đích danh; hàm dựng công khai vẫn từ chối danh sách rỗng |
 | `Cc30LobbyTilesTests` | có ô sảnh ⇔ có quỹ |
 
@@ -235,5 +306,25 @@ Theo đúng danh mục [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md), trừ những d
 
 - Lốc `F4` ở ảnh luật còn nói nó có thể biến thức ăn thành "biểu tượng đặc biệt ngẫu nhiên"; bản này chỉ biến thành thức ăn
   của con ăn nó. Thêm nhánh kia là đổi tỉ lệ trả ⇒ để sau, có số đo.
-- Nút mua tính năng: nếu một bản client sau cắm nó vào, thêm một bậc phụ và một luật "vòng này mở lượt miễn phí"
-  (HOP-DONG-KHUNG-LONG.md §10).
+- ~~Nút mua tính năng~~ — **đã làm** (28/12, chủ làn chốt đường (A)): cảnh chơi `g9809L.fire` **có** cắm nút ấy; bản ghi chép
+  trước đó nói không là do phép kiểm tìm uuid nguyên dạng trong `.fire`, mà Cocos ghi uuid **nén** (HOP-DONG-KHUNG-LONG.md §10).
+- 🔴 **CHẶN CÔNG TẮC — lỗi của client, không phải của server: cảnh `g9809-VI.fire` không mở được.** Bấm ô `kts_9809` là client
+  ném ngay `TypeError: Cannot read properties of null (reading '_canvasController')`, cảnh đứng lại và **không bao giờ gửi `jg`**.
+  Gốc: `scripts/T284/CustomCanvasModuleSize.ts` ở `onLoad` làm
+  `director.getScene().getComponentInChildren(CanvasModuleController)._canvasController` — không kiểm null. Node `Canvas` của
+  `g9809-VI.fire` có `CustomCanvasModuleSize` (`customDSWidth: 1560`) nhưng **thiếu `CanvasModuleController`**.
+
+  | Cảnh `-VI` | `CanvasModuleController` | `CustomCanvasModuleSize` | |
+  |---|---|---|---|
+  | `g9710-VI` | có (`isPortrait: false`, `canvas` → `cc.Canvas`, `customDSWidth: 1560`) | có | chạy được |
+  | `g9697-VI`, `g9775-VI` | không | không | chạy được |
+  | **`g9809-VI`** | **không** | **có** | **ném** |
+
+  Có ở **mọi** bản build và **cả hai cổng** (`2712z`, `2712b`, `2812`), cùng một tệp cảnh đã đóng gói
+  (`assets/ktek_slotv3_9809/import/05/0568db189.5a784.json`, 37.520 byte) ⇒ lỗi từ nguồn của hãng, chưa ai vá.
+  Cách sửa gọn nhất, đúng theo bản anh em đang chạy: thêm một `CanvasModuleController` vào node `Canvas` của `g9809-VI.fire`
+  với đúng ba thuộc tính của 9710, `canvas` trỏ vào `cc.Canvas` của chính cảnh ấy. Sửa ở **nguồn client** (CLAUDE.md §7) ⇒
+  việc của chat 04; ghi vào `docs/cong/<cổng>/VA-CLIENT.md` khi vá.
+- **Bài chơi thử mới đi tới bước 2** vì lỗi trên: bước 1 (công tắc mở, sổ **không** có dòng quỹ) và bước 2 (bảng hũ của sảnh
+  **không** có dòng `kts_9809`, trong khi `kts_9710` có đủ năm quỹ) đã XANH ở Hitclub; bước 3–10 (vào bàn, quay, vòng miễn phí,
+  **nút Mua**, lịch sử cược) chưa chạy được lần nào. **Công tắc 633 phải đóng cho tới khi client vá xong và bài chạy đủ mười bước.**

@@ -81,6 +81,13 @@ public sealed record KhungLongStage(
 /// hundred, and that Scatter is gone: the order would silently not fire. So the order is kept here and the round is opened at
 /// the cascade's end whatever was collected. Nothing else sets it: a drawn free round and a retrigger ride on the Scatters.
 /// </param>
+/// <param name="Starved">
+/// The auto-lose caught the BOUGHT spin that opened this session, so nothing in it ever eats. 🔴 The round still opens - it is
+/// what the player paid <see cref="KhungLongGame.BuyPrice"/> spins for, and a switch that took the purchase outright would be
+/// theft rather than a losing streak - but every free spin of it is filled unfed and none of them retriggers, so the whole
+/// session pays nothing. It lives in the session's own state and nowhere else: a player who comes back mid-round is still
+/// starved, and no frame the client is sent carries it (KhungLongFramesTests.The_starved_flag_never_reaches_the_client).
+/// </param>
 public sealed record KhungLongSession(
     int BetLevel,
     int ExtraLevel,
@@ -101,7 +108,8 @@ public sealed record KhungLongSession(
     int MealsLeft,
     bool Awarded,
     bool Forced,
-    bool Showed);
+    bool Showed,
+    bool Starved);
 
 /// <summary>What one step shows: the step it played and the session after it. The frame is built from this alone.</summary>
 public sealed record KhungLongShown(PlayCommand Command, KhungLongStage Stage, KhungLongSession After);
@@ -121,8 +129,10 @@ public static class KhungLongOrders
 /// four dinosaurs that walk over everything of their own colour they can reach and eat it, the cells above falling into the
 /// holes and the cascade running on; food that climbs three levels, a flower bar that scatters special symbols when it fills,
 /// and five free spins for every three Scatters. It has NO jackpot — the bundle carries no jackpot class and its lobby tile
-/// names no pool — so it keeps no pool row and pops nothing. The rules alone: no clock, no I/O, no randomness of its own
-/// (CLAUDE.md §8). The rules and the choice of odds: docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md; the wire comes with the frames.
+/// names no pool — so it keeps no pool row and pops nothing. It DOES have a buy button (<see cref="BuyExtraLevel"/>): a second
+/// extra level whose spin opens the free round for certain and otherwise plays by the very same rules, which is what lets its
+/// price be measured rather than chosen. The rules alone: no clock, no I/O, no randomness of its own (CLAUDE.md §8). The rules
+/// and the choice of odds: docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md; the wire comes with the frames.
 /// </summary>
 public sealed class KhungLongGame : ICc30Slot
 {
@@ -135,7 +145,30 @@ public sealed class KhungLongGame : ICc30Slot
     /// (_frompack/9809_Tutorial_VND.json step 0, "4O;40000.0;4;1;2"), which is a coin of 5,000.
     /// </summary>
     public static readonly BetLadder Ladder = new(
-        [50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000], [CoinsASpin], firstExtraKey: 0);
+        [50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000], [CoinsASpin, BuyCoins], firstExtraKey: 0);
+
+    /// <summary>
+    /// The extra level of a bought free round. The client's buy button sends the ordinary spin request with the two keys
+    /// joined, its own extra key being the "1" its config names (assets/scripts/T259/BuyFeatureConfig.ts PREFIX_EXTRA_BET,
+    /// BuyFeatureModule.ts:79-84 SEND_BUY_FEATURE_SPIN_REQUEST, slotlib.js:5385 and :9838) — so a bought spin of bet level 1
+    /// arrives as <c>bId</c> "11" and nothing else tells it apart.
+    /// </summary>
+    public const int BuyExtraLevel = 1;
+
+    /// <summary>
+    /// What a bought free round costs, in coins — <see cref="BuyPrice"/> times a plain spin's twenty. Measured, not chosen:
+    /// a bought round is exactly the session the game opens by itself, so its price is the mean such session pays divided by
+    /// 0.95 (<c>KhungLongRtpTests.The_bought_round_returns_ninety_five_percent</c>; the measure and its number are in
+    /// docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md §5).
+    /// </summary>
+    public const int BuyCoins = CoinsASpin * BuyPrice;
+
+    /// <summary>
+    /// What a bought round costs in plain spins, which is what the client is told (<c>eb</c> keys the extra levels by their
+    /// MULTIPLIER of the main bet, not by coins: slotlib.js:2204-2211 <c>totalBet = betValue * extraBetValue</c>). A whole
+    /// number, so the wallet the client draws and the coins the books take never differ by a rounding.
+    /// </summary>
+    public const int BuyPrice = 17;
 
     // Internal storage, not the wire: the version's own JSON, which only this class reads back.
     private static readonly JsonSerializerOptions Json = new() { IgnoreReadOnlyProperties = true };
@@ -159,18 +192,29 @@ public sealed class KhungLongGame : ICc30Slot
     /// </summary>
     public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
 
-    /// <summary>What an operator may order of a paid spin (<see cref="KhungLongOrders"/>); both fit every bet of the ladder.</summary>
+    /// <summary>What an operator may order of a paid spin (<see cref="KhungLongOrders"/>); both fit every PLAIN bet of the ladder.</summary>
     public IReadOnlyList<Cc30SlotOrder> Orders { get; } =
     [
         new(KhungLongOrders.FreeGame, null),
         new(KhungLongOrders.Nothing, null),
     ];
 
-    /// <summary>Both orders fit every bet: no bet of this version plays differently from another.</summary>
+    /// <summary>
+    /// Both orders fit every plain bet: no plain bet of this version plays differently from another. 🔴 Neither fits a BOUGHT
+    /// spin (<see cref="BuyExtraLevel"/>), and that is deliberate on both counts: the free round is what the player has just
+    /// paid <see cref="BuyPrice"/> spins for, so "pay nothing" would take the purchase, and "free round" is what the spin does
+    /// anyway. An order that does not fit is not swallowed — the family leaves it waiting for a spin it fits
+    /// (<c>Cc30SlotSessionStore.ReadLeversAsync</c>), so an operator's order is still there for the player's next plain spin.
+    ///
+    /// 🔴 This is about ORDERS, not about the auto-lose, which does reach a bought spin: see <see cref="Spin"/> and
+    /// <see cref="KhungLongSession.Starved"/>. An order names one spin and a bought one is not it; the auto-lose is a rate
+    /// over every spin the player takes, and one a buy button could step over would be a brake that does not hold.
+    /// </summary>
     public bool Fits(Cc30SlotOrder order, CoinBet bet)
     {
         ArgumentNullException.ThrowIfNull(order);
         return Ladder.At(bet.BetLevel, bet.ExtraLevel) == bet
+            && bet.ExtraLevel == Ladder.FirstExtraKey
             && order.Tier is null
             && order.Kind is KhungLongOrders.FreeGame or KhungLongOrders.Nothing;
     }
@@ -196,9 +240,32 @@ public sealed class KhungLongGame : ICc30Slot
             throw new ArgumentException("Not a bet of Khủng Long.", nameof(bet));
         }
 
+        // A bought spin takes no ORDER (see Fits), but the auto-lose reaches it like any other spin: a switch the operator set
+        // to a hundred per cent that a buy button walked past would be a broken switch. It is drawn by the very same throw as a
+        // plain spin's, and what it does to a bought one is Starved - the round opens, and pays nothing.
+        var bought = bet.ExtraLevel == BuyExtraLevel;
         var kind = (short)0;
         OutcomeSource source;
-        if (levers.Order is { } order)
+        if (bought)
+        {
+            if (levers.Order is not null)
+            {
+                // Fits says no order fits a bought bet, so the store never reads one onto this spin. One here means a caller
+                // went round the store: refuse rather than quietly drop the operator's order (CLAUDE.md §3.2 rule 16).
+                throw new InvalidOperationException("No order fits a bought spin of Khủng Long; it waits for a plain one.");
+            }
+
+            if (levers.AutoLoseBp > 0 && random.NextBelow(PayRates.Scale) < levers.AutoLoseBp)
+            {
+                kind = KhungLongOrders.Nothing;
+                source = OutcomeSource.AutoLose;
+            }
+            else
+            {
+                source = OutcomeSource.Drawn;
+            }
+        }
+        else if (levers.Order is { } order)
         {
             if (!Fits(order, bet))
             {
@@ -219,15 +286,20 @@ public sealed class KhungLongGame : ICc30Slot
         }
 
         // How long the cascade runs and whether the free round opens are both settled here, before the first board is built.
-        var opens = kind == KhungLongOrders.FreeGame
+        var starved = bought && kind == KhungLongOrders.Nothing;
+        var opens = bought
+            || kind == KhungLongOrders.FreeGame
             || (kind == 0 && KhungLongOdds.Comes(KhungLongOdds.FreeBp, random));
         var steps = kind == KhungLongOrders.Nothing ? 0 : KhungLongOdds.Pick(KhungLongOdds.StepWeights, random);
-        if (opens)
+        if (opens && kind != KhungLongOrders.Nothing)
         {
             steps = Math.Max(steps, 1);
         }
 
-        var board = KhungLongFill.Opening(random, steps > 0, opens ? KhungLongOdds.ScattersForFree : 0);
+        // 🔴 A starved board is asked for NO Scatters, and that is not a tidying: KhungLongFill.Order grows a meal when the
+        // filling claimed no cell, so asking an unfed board for three Scatters would hand a dinosaur its dinner and the spin
+        // the auto-lose caught would pay.
+        var board = KhungLongFill.Opening(random, steps > 0, opens && !starved ? KhungLongOdds.ScattersForFree : 0);
         // An ordered free round is finished the moment its three Scatters are on the board in meals: the dinosaurs eat them in
         // this very step, and the round opens when the cascade they start runs out. A board too crowded to take all three
         // leaves the order waiting for a spin it fits.
@@ -236,7 +308,13 @@ public sealed class KhungLongGame : ICc30Slot
         var opened = new KhungLongSession(
             bet.BetLevel, bet.ExtraLevel, KhungLongPhase.Finished, board.Size, board.Cells, board.Levels,
             0, 0, 0, 0, 0, 0, 0, 0, false, false, Math.Max(steps - 1, 0), false,
-            kind == KhungLongOrders.FreeGame && !unfilled, false);
+            // 🔴 A bought round is a promise the player PAID for, so it is kept whatever the board did with its Scatters -
+            // the same field an operator's order uses (see Forced). A bought spin whose three Scatters were eaten by the
+            // wrong mouth, that a crowded board could not take at all, or that the auto-lose starved, still opens its round
+            // at the cascade's end.
+            bought || (kind == KhungLongOrders.FreeGame && !unfilled),
+            false,
+            starved);
         return Played(bet, opened, PlayCommand.NormalSpin, board, [], 0, source, kind, unfilled, random);
     }
 
@@ -273,19 +351,29 @@ public sealed class KhungLongGame : ICc30Slot
                     Awarded = session.Awarded || spent > 0,
                     Showed = showing,
                 };
-                return Played(bet, spinning, command, board, rewards, spent, OutcomeSource.Drawn, 0, false, random);
+                return Played(
+                    bet, spinning, command, board, rewards, spent,
+                    session.Starved ? OutcomeSource.AutoLose : OutcomeSource.Drawn, 0, false, random);
             }
 
             case KhungLongPhase.FreeGame when command == PlayCommand.FreeSpin:
             {
-                var again = KhungLongOdds.Comes(KhungLongOdds.FreeRetriggerBp, random);
-                var steps = KhungLongOdds.Pick(KhungLongOdds.FreeStepWeights, random);
+                // 🔴 A starved session bought its round under an auto-lose: it keeps the five spins it paid for, and not one
+                // of them feeds anybody or wins another. Nothing is drawn for it at all - a draw that cannot change the board
+                // would only make a test's seeds harder to read - and its steps are booked as what they are.
+                var again = !session.Starved && KhungLongOdds.Comes(KhungLongOdds.FreeRetriggerBp, random);
+                var steps = session.Starved ? 0 : KhungLongOdds.Pick(KhungLongOdds.FreeStepWeights, random);
                 if (again)
                 {
                     steps = Math.Max(steps, 1);
                 }
 
-                var board = KhungLongFill.FreeOpening(standing, random, steps > 0, again ? KhungLongOdds.ScattersForFree : 0);
+                // 🔴 A starved spin's board is built by the filler that GUARANTEES nobody can eat, not by the ordinary one
+                // asked for no meal: that one still feeds somebody about once in a thousand (KhungLongFill.Pad's last resort),
+                // which on an ordinary spin is a crumb and under an auto-lose at a hundred per cent is the brake slipping.
+                var board = session.Starved
+                    ? KhungLongFill.FreeCalm(standing, random)
+                    : KhungLongFill.FreeOpening(standing, random, steps > 0, again ? KhungLongOdds.ScattersForFree : 0);
                 var spinning = session with
                 {
                     FreeLeft = session.FreeLeft - 1,
@@ -296,7 +384,9 @@ public sealed class KhungLongGame : ICc30Slot
                     Forced = false,
                     Showed = false,
                 };
-                return Played(bet, spinning, command, board, [], 0, OutcomeSource.Drawn, 0, false, random);
+                return Played(
+                    bet, spinning, command, board, [], 0,
+                    session.Starved ? OutcomeSource.AutoLose : OutcomeSource.Drawn, 0, false, random);
             }
 
             default:
@@ -384,7 +474,8 @@ public sealed class KhungLongGame : ICc30Slot
             // board can still feed somebody (KhungLongFill.Pad's last resort), and a volcano that waited for a board nobody
             // ate from waited for ever - the measured sessions ran straight into the brake. One quiet step an eruption, no
             // more, and if that one fed somebody the player misses this eruption's animation rather than the cascade's end.
-            turn.Board.Erupting() && (before.Showed || (!turn.Ate && bar < KhungLongOdds.BarFull)));
+            turn.Board.Erupting() && (before.Showed || (!turn.Ate && bar < KhungLongOdds.BarFull)),
+            before.Starved);
         var stage = new KhungLongStage(
             before.InFree,
             board.Size,

@@ -91,6 +91,47 @@ Mục mới nhất ở trên cùng.
 - **Deploy lượt 34 xong ở cả hai cổng (04:31–04:44)**; máy dò game báo đỏ đúng hai bàn 2305, 2306. Nguồn HITCLUB ngừng gửi ván từ 04:04:47 và 04:05:02 ở cả hai cổng, trước khi Go88 được deploy, nên không phải do bản mới. `deploy-both.sh` dừng khi một cổng báo khác 0: phải tự chạy tiếp cổng kia.
 - **Hai bài đỏ vì máy quá tải, không phải vì mã**: `BaccaratGatewayTests.A_player_joins_bets_on_player_and_banker…` và `…The_bonus_tables_guests_sit_bet…` đặt cược theo đồng hồ của ván; máy chậm thì cược rơi ngoài giờ và bài đọc khung của ván sau. Chạy riêng thì xanh.
 
+## 2026-12-28 — Khủng Long 9809 (gid 633): nút Mua đo được giá, và auto thua bắt được lượt mua (chat 49)
+
+- **Game**: bàn **vuông 5 lớn dần tới 7**, bốn con khủng long đi ăn hết thức ăn cùng màu chạm tới được, ô trên rơi xuống lấp lỗ và thác chạy tiếp; thức ăn lên ba bậc, một thanh hoa đầy thì rắc
+  ký hiệu đặc biệt, ba Scatter đổi 5 lượt miễn phí. Biến thể dây **C** (slot v3, khoá ngắn). **KHÔNG có hũ**: gói client không có lớp hũ, ô sảnh không mang quỹ nào, bản ghi chơi thử mang `"trialJpl": []`.
+  RTP **94,79 %** trên 2.000.000 lượt ở mức cược 7.
+- **Bản không có hũ là bản đầu tiên của họ**, và nó lòi ra một lỗ ở tầng họ: mục Slot của trang admin liệt kê bản cc30 bằng bảng quỹ, nên 633 mở ra mà **không có dòng nào trên trang**. Sửa ở tầng họ,
+  không ở game: bảng `game.cc30_slot_version` (V1071, đã gộp lượt 35) — mỗi bản một dòng, có quỹ hay không.
+- 🔴 **Nút Mua: kết luận "bản này không có" của chính mình là SAI, và sai vì phép kiểm.** Hợp đồng §10 bản đầu nói không có nút mua, dựa trên việc `grep` uuid **nguyên dạng** của `BuyFeatureModule9809`
+  trong `g9809-VI.fire` ra 0 kết quả. Hai chỗ sai: Cocos 2.x ghi uuid **nén** (5 ký tự hex đầu + base64 của từng 3 hex còn lại), và `g9809-VI.fire` là cảnh **tải**, không phải cảnh chơi. Giải nén ra
+  `BuyFeatureButton → e74bebRNxxP8YfemJnf1Dd5`, và cả ba lớp đều nằm trong `g9809L.fire`: nút ở `Canvas/Director/UIManager/TopButton/BuyFeatureButton` (đang bật), popup ở `PopupControl/BuyFeatureModule`.
+  Bài học: `grep` uuid trong `.fire` mà ra 0 thì **chưa kết luận được gì** — phải nén uuid trước, và phải chắc mình đang đọc đúng cảnh.
+- **Giá vòng mua là số ĐO, không phải số chọn**: vòng mua đúng bằng cái phiên game tự mở, cùng bảng, cùng `FreeRetriggerBp`, không bảng riêng — nên giá nó = giá trị trung bình phiên ấy chia 0,95. Đo trên
+  `KhungLongGame.Spin` ở bậc phụ 1: trung bình **322,3 xu**, chia 0,95 ra 339,3 ⇒ làm tròn chục gần nhất **340 xu** (17 lần một vòng quay), trả lại **94,80 %**. Bài `KhungLongRtpTests` **ghim** phép tính
+  ấy: nó tự đo rồi so với `BuyCoins`, nên đổi bảng trả mà quên đổi giá là đỏ.
+- **Dây của nút Mua không có lệnh mới**: client gửi đúng `ng` thường với hai khoá nối lại (`bId` "11" = bậc cược 1 + bậc phụ 1), ví client tự trừ `extraBets["1"]` trước khi gửi
+  (`BuyFeatureModule.ts:79-84`, `slotlib.js:5385`, `:9838`). 🔴 Nên `exD.eb` là bảng **hệ số nguyên**, không phải xu: `slotlib.js:2204-2211` tính `totalBet = betValue * extraBetValue`. Giá trị gửi đi là
+  `"0;1,1;17"`. Và `mb` phải là **một dòng một bậc cược** (10 dòng), không phải một dòng cho mỗi cặp — `Cc30SlotFrame.Ladder` chỉ có 13 khoá, 20 dòng là ném.
+- 🔴 **Auto thua phải bắt được lượt mua** (tổ trưởng bắt, 28/12 — bản đầu của mình cho lượt mua đi thẳng qua). Mệnh lệnh nhắm *một lượt*, nên lượt mua không phải lượt nó nhắm và nó **nằm chờ** lượt thường;
+  auto thua là *tỉ lệ trên mọi lượt người chơi bấm*, một cái nút bước qua được nó là cái phanh không giữ. Lượt mua trúng auto thua không bị **lấy mất** mà bị **bỏ đói** (`KhungLongSession.Starved`): vòng
+  miễn phí **vẫn mở đủ 5** vì đó là thứ đã bán, nhưng không vòng nào ăn gì và không vòng nào đẻ thêm vòng ⇒ cả phiên trả 0 xu. Cờ nằm trong trạng thái phiên (vào lại giữa chừng vẫn đói) và **không khung
+  nào của client mang nó**.
+- 🔴 **Cạm bẫy đắt nhất của gói này: "bảo bộ lấp đừng cho ai ăn" KHÔNG đủ.** `KhungLongFill.Filled(fed: false)` vẫn cho ai đó ăn chừng một bàn trong nghìn (đường chót của `Pad`: lỗ có bốn hàng xóm là bốn
+  con khác màu thì không còn màu nào vô hại). `Opening` xưa nay vẫn bốc lại tới 20 lần và cuối cùng đặt bốn con vào bốn **góc**, nhưng `FreeOpening` thì không — nên vòng miễn phí của phiên đói trả **1 xu**
+  và bài 2.000 phiên đỏ ngay lượt chạy đầu. Tách phép bảo đảm ấy ra `KhungLongFill.Calm` và thêm `FreeCalm` cho vòng đói; **đường của lượt thường không đổi một phép bốc nào** (giá 340 và 94,80 % đo lại vẫn
+  y nguyên, đó là cách kiểm).
+- Còn một chỗ nữa cùng hình dạng: `KhungLongFill.Order` **mọc thêm một bữa** khi bộ lấp chưa nhận ô nào, nên xin bàn-không-nuôi kèm ba Scatter là tự tay đưa cơm cho một con. Lượt mua bị đói xin **0** Scatter;
+  vòng vẫn mở bằng `Forced`.
+- **Tệp chính**: `Games.Slots/KhungLong/*` (luật thuần), `Platform.GameHost/Games/Slots/KhungLong/KhungLongFrames.cs` (dây), `Persistence/Sql/V1070_khunglong.sql` + EF `20261229090000`,
+  `Platform.Admin/web/src/cc30Slots.ts` mục 633, `e2e/genb-khunglong-flow.mjs` (10 bước, cả hai cổng). Thiết kế: `docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md`; hợp đồng dây: `docs/cong/go88/HOP-DONG-KHUNG-LONG.md`.
+- 🔴 **Bài chơi thử dừng ở bước 3: cảnh `g9809-VI.fire` của client không mở được** — `CustomCanvasModuleSize.onLoad` đọc
+  `getScene().getComponentInChildren(CanvasModuleController)._canvasController` không kiểm null, mà node `Canvas` của cảnh ấy
+  **thiếu** `CanvasModuleController` (9710 có cả hai; 9697 và 9775 không có cái nào). Ném `TypeError`, cảnh đứng, `jg` không bao
+  giờ gửi. Có ở mọi bản build và cả hai cổng, cùng một tệp đã đóng gói ⇒ lỗi từ nguồn của hãng. Vá ở nguồn client (việc của
+  chat 04). **Công tắc 633 đóng tới khi vá xong.** Bước 1–2 đã xanh ở Hitclub.
+- **Một bẫy của chính bài chơi thử, đáng ghi**: "sảnh không có dòng hũ cho `kts_9809`" là XANH GIẢ khi 633 là bản duy nhất mở —
+  sảnh chỉ gửi khung hũ (10000, `JsKt`) khi có bản nào đó **có quỹ**, nên server không gửi gì và phép kiểm đúng với một cái sảnh
+  câm. Nay bước 1 mở thêm 631 (có 10 quỹ) để khung ấy tồn tại; bước 2 đòi thấy `kts_9710` trên đó và **không** thấy `kts_9809`.
+- **Đột biến** (CLAUDE.md §4): lượt mua bỏ qua phép bốc auto thua ⇒ **ĐỎ**; vòng đói dùng `FreeOpening` thay `FreeCalm` ⇒ **ĐỎ** (`Expected 0, Actual 1`); khung thêm ô `starved` ⇒ **ĐỎ**; khung thêm ô `q9`
+  chỉ khi đói ⇒ **ĐỎ**. Một phép đột biến **sống sót** và đã ghi thẳng vào bài: thêm ô `q9` cho **mọi** lượt mang giá trị cờ thì bài xanh — bắt được nó phải so **giá trị** khung, mà hai phiên của bản này
+  không có khung so được với nhau.
+
 ## 2026-12-28 — Cung Hỷ Phát Tài 9968 (gid 629), slot Ktek của họ cc30 (chat 45)
 
 - **Game**: bàn 5×3 trả theo **50 dòng** cố định, sáu mức cược (20…20.000 xu một dòng), biến thể dây A (khoá dài, thân lồng dưới mã dịch vụ `9968`). Chiêng và Wild **không bao giờ rơi một ô**: chúng phủ trọn ba ô của một cuộn

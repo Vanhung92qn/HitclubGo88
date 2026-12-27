@@ -323,6 +323,130 @@ public sealed class KhungLongRulesTests
         static IEnumerable<short> Cc30LobbyTilesGids() => Cc30Slots.All.Where(slot => slot.Jackpots.Tiers.Count > 0).Select(slot => slot.GameId);
     }
 
+    /// <summary>
+    /// What the player buys, they get: a bought spin opens the free round on every draw, whatever its board did with the
+    /// three Scatters laid in it. A hundred spins is far past the odds of a Scatter being eaten by the wrong mouth (about
+    /// one spin in a hundred each) or of a board too crowded to take all three, which is why the round rides on
+    /// <see cref="KhungLongSession.Forced"/> rather than on the Scatters landing.
+    /// </summary>
+    [Fact]
+    public void A_bought_spin_always_opens_its_free_round()
+    {
+        var game = new KhungLongGame();
+        var bet = Bought();
+        var random = new Xoshiro(98_09_521);
+        for (var at = 0; at < 100; at++)
+        {
+            var session = Play(game, bet, Cc30SlotLevers.None, random);
+            Assert.True(session.FreeTotal >= KhungLongOdds.FreeSpins, $"A bought spin opened {session.FreeTotal} free spins.");
+            Assert.Equal(0, session.FreeTotal % KhungLongOdds.FreeSpins);
+            Assert.Equal(0, session.FreeLeft);
+        }
+    }
+
+    /// <summary>
+    /// 🔴 The auto-lose reaches a BOUGHT spin: an operator who sets the lever to a hundred per cent and watches the player
+    /// walk past it with the buy button has a brake that does not hold. What it does to a bought spin is
+    /// <see cref="KhungLongSession.Starved"/> — the round still opens, because those five spins are what the player paid
+    /// <see cref="KhungLongGame.BuyPrice"/> spins for and taking them would be taking the purchase, but nothing in the
+    /// session ever eats: no spin of it pays and none of them wins another.
+    ///
+    /// Two thousand bought sessions at the lever's maximum. Every one opens exactly five free spins and pays nothing at
+    /// all, which is well under the <see cref="KhungLongGame.BuyCoins"/> coins it cost.
+    /// </summary>
+    [Fact]
+    public void The_auto_lose_starves_a_bought_round_without_taking_it()
+    {
+        var game = new KhungLongGame();
+        var bet = Bought();
+        var random = new Xoshiro(98_09_522);
+        var levers = new Cc30SlotLevers(null, PayRates.Scale);
+        for (var at = 0; at < 2_000; at++)
+        {
+            var session = Play(game, bet, levers, random);
+            Assert.True(session.Starved, $"Session {at} of a bought spin under a full auto-lose was not starved.");
+            Assert.Equal(KhungLongOdds.FreeSpins, session.FreeTotal);
+            Assert.Equal(0, session.FreeLeft);
+            Assert.Equal(0, session.WonCoins);
+            Assert.True(
+                session.WonCoins < KhungLongGame.BuyCoins,
+                $"Session {at} paid {session.WonCoins} coins of the {KhungLongGame.BuyCoins} it cost.");
+        }
+    }
+
+    /// <summary>
+    /// The flag is the SESSION's, so a player who closes the client in the middle of a starved round comes back to the same
+    /// round: what the store keeps is <see cref="Cc30SlotStep.State"/>, and the flag is read back out of it at every step.
+    /// </summary>
+    [Fact]
+    public void A_starved_round_is_still_starved_after_a_reconnect()
+    {
+        var game = new KhungLongGame();
+        var random = new Xoshiro(98_09_523);
+        var step = game.Spin(Bought(), Cc30SlotCarries.None, new Cc30SlotLevers(null, PayRates.Scale), random);
+        var spins = 0;
+        while (step.Next is { } next)
+        {
+            // Nothing of the step but its state survives the reconnect, which is all the next command is given.
+            var state = step.State;
+            Assert.True(KhungLongGame.Read(state).Starved, "The state the store keeps lost the starved flag.");
+            step = game.Advance(state, next, 0, new Xoshiro((ulong)(98_09_524 + spins)))!;
+            Assert.Equal(0, step.Won);
+            spins++;
+        }
+
+        var session = KhungLongGame.Read(step.State);
+        Assert.True(session.Starved);
+        Assert.Equal(KhungLongOdds.FreeSpins, session.FreeTotal);
+        Assert.Equal(0, session.WonCoins);
+    }
+
+    /// <summary>A plain spin under no lever at all is not starved: the flag is the auto-lose's mark on a bought spin, nothing else.</summary>
+    [Fact]
+    public void A_plain_spin_is_never_starved()
+    {
+        var game = new KhungLongGame();
+        var random = new Xoshiro(98_09_525);
+        for (var at = 0; at < 50; at++)
+        {
+            Assert.False(Play(game, Bet(), Cc30SlotLevers.None, random).Starved);
+            Assert.False(Play(game, Bought(), Cc30SlotLevers.None, random).Starved);
+        }
+    }
+
+    /// <summary>
+    /// No order fits a bought bet, so the family leaves it waiting for a plain spin instead of spending it
+    /// (<c>Cc30SlotSessionStore.ReadLeversAsync</c>), and a caller that went round that refusal is refused here.
+    /// </summary>
+    [Fact]
+    public void No_order_fits_a_bought_bet()
+    {
+        var game = new KhungLongGame();
+        foreach (var order in game.Orders)
+        {
+            Assert.True(game.Fits(order, Bet()), $"Order {order.Kind} does not fit a plain bet.");
+            Assert.False(game.Fits(order, Bought()), $"Order {order.Kind} fits a bought bet.");
+        }
+
+        Assert.Throws<InvalidOperationException>(() => game.Spin(
+            Bought(), Cc30SlotCarries.None, new Cc30SlotLevers(new Cc30SlotOrder(KhungLongOrders.Nothing, null), 0), new Xoshiro(1)));
+    }
+
+    /// <summary>A whole session played out, from the paid spin to the last command it asks for.</summary>
+    private static KhungLongSession Play(KhungLongGame game, CoinBet bet, Cc30SlotLevers levers, IRandomSource random)
+    {
+        var step = game.Spin(bet, Cc30SlotCarries.None, levers, random);
+        while (step.Next is { } next)
+        {
+            step = game.Advance(step.State, next, 0, random)
+                ?? throw new InvalidOperationException($"A session of Khủng Long that would not take the {next} it asked for.");
+        }
+
+        return KhungLongGame.Read(step.State);
+    }
+
+    private static CoinBet Bought() => KhungLongGame.Ladder.At(7, KhungLongGame.BuyExtraLevel)!.Value;
+
     private static KhungLongBoard Plain(int size)
     {
         var cells = new short[size * size];
