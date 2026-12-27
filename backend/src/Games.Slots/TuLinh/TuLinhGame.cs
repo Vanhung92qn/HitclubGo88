@@ -71,8 +71,12 @@ public sealed record TuLinhSession(
     /// <summary>How many pots are still shut (<c>bonusPlayRemain</c>).</summary>
     public int BowlLeft => Open.Count(pot => pot == 0);
 
-    /// <summary>Whether a golden bowl was opened by this session at all.</summary>
-    public bool HasBowl => Bowl.Count == TuLinhBowl.Pots;
+    /// <summary>
+    /// Whether a golden bowl was opened by this session at all. Read from <see cref="Open"/>, never from <see cref="Bowl"/>: the
+    /// SHOWN session carries the lay cut out of it (<see cref="TuLinhShown"/>, so a frame can never hold a pot the player has not
+    /// opened), and the frames are built from that one — asking <c>Bowl</c> there says "no bowl" on a spin that opened one.
+    /// </summary>
+    public bool HasBowl => Open.Count == TuLinhBowl.Pots;
 }
 
 /// <summary>What one step of a session shows. The frame is built from this alone, so it never holds a pot the player has not opened.</summary>
@@ -189,9 +193,11 @@ public sealed class TuLinhGame : ICc30Slot
                 return null;
             }
 
-            var cells = board.Matrix;
+            // An empty cell of the TOP UP board is drawn as no cell at all: the admin's grid has no picture for a hole, and a
+            // hole is what it is (the client draws nothing there either).
+            var cells = board.Matrix.Select(cell => cell == Blank ? Cc30SlotGrid.NoCell : cell).ToArray();
             var marks = new SortedSet<int>(board.Blue.Concat(board.Green).Concat(board.Gold).Select(cell => cell.Cell));
-            return new Cc30SlotGrid(Reels, Rows, [.. cells], [], [.. marks], true);
+            return new Cc30SlotGrid(Reels, Rows, cells, [], [.. marks], true);
         }
 
         if (step.Spin is not { } spin)
@@ -320,7 +326,8 @@ public sealed class TuLinhGame : ICc30Slot
     public static Cc30SlotStep? Opened(TuLinhSession session, int pot)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (!session.HasBowl || pot < 0 || pot >= TuLinhBowl.Pots || session.Open[pot] != 0)
+        // The lay itself is wanted here, so this asks for it by name: only the stored state carries it, never a shown one.
+        if (session.Bowl.Count != TuLinhBowl.Pots || !session.HasBowl || pot < 0 || pot >= TuLinhBowl.Pots || session.Open[pot] != 0)
         {
             return null;
         }

@@ -1347,6 +1347,7 @@ internal static class HistoryWords
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
+        628 => "Kho Báu Tứ Linh",        // the lobby's gameName of kts_9991, "Kho báu tứ linh" (go88 and hitclub), each word capitalised
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
@@ -1391,6 +1392,7 @@ internal static class HistoryWords
         624 => "AK",
         625 => "ST",
         627 => "NL",
+        628 => "TL",
         631 => "ND",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1413,6 +1415,7 @@ internal static class HistoryWords
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
+        628 => TuLinhResult(option, freeSpins, tiers, freeSteps),
         631 => PitchRhythmResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1518,6 +1521,22 @@ internal static class HistoryWords
         }
 
         said.AddRange(tiers.Select(tier => (JackpotTier)tier == JackpotTier.Grand ? "Nổ hũ KIM TÀI" : "Nổ hũ NGÂN LỘC"));
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Kho Báu Tứ Linh's two free games, which the player chooses between (page_4.png "FREE GAME", page_5.png "TOP UP"), and its
+    // jackpots: the golden bowl a wild opens (page_0.png) and the one a round of free spins pops. The line says which free game was
+    // played and how many spins it ran; the gems, the gold beasts bought and the pots opened are the spins' own.
+    private static string? TuLinhResult(int option, bool freeSpins, short[] tiers, int freeSteps)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            var name = option == 2 ? "TOP UP" : "FREE GAME";
+            said.Add(name + " - " + freeSteps.ToString(CultureInfo.InvariantCulture) + " lượt");
+        }
+
+        said.AddRange(tiers.Select(tier => "Nổ hũ " + JackpotTiers.Name((JackpotTier)tier)));
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 

@@ -199,6 +199,7 @@ public static class Cc30Slots
         new Games.Slots.AnKheTraVang.AnKheTraVangGame(),
         new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
         new Games.Slots.NguLong.NguLongGame(),
+        new Games.Slots.TuLinh.TuLinhGame(),
         new Games.Slots.PitchRhythm.PitchRhythmGame(),
     ];
 

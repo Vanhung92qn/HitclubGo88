@@ -181,6 +181,36 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       mark: { file: 'mark.png', name: 'Biểu tượng hũ — đủ 4 cuộn nổ NGÂN LỘC, đủ 5 cuộn nổ KIM TÀI' },
     },
   },
+  628: {
+    name: 'Kho Báu Tứ Linh (Hitclub/Go88)',
+    // The gold dragon: the game's dearest symbol and the one that still reads at badge size.
+    badge: '/cc30/628/symbol-9.png',
+    rtp: 95.01,
+    rtpSource: 'TuLinhRtpTests: 95,06% ở bậc mua 1 và 95,05% ở bậc mua 5, thấp nhất 94,96% (hũ tính cả)',
+    orders: {
+      '1:4': 'Bát vàng nổ hũ GRAND (chỉ mở khoá từ bậc mua 3)',
+      '1:3': 'Bát vàng nổ hũ MAJOR (chỉ mở khoá từ bậc mua 3)',
+      '1:2': 'Bát vàng nổ hũ MINOR',
+      '1:1': 'Bát vàng nổ hũ MINI',
+      '2': 'Mở lựa chọn vòng miễn phí (FREE GAME 8 lượt hoặc TOP UP 6 lượt)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/628',
+      // The indigo of the game's own main-game art (Sprites/_6/BG_MainG.jpg, hue 263°), lightened so it reads on dark surfaces.
+      accent: '137, 87, 217',
+      symbols: {
+        1: 'Cá chép vàng (luôn là bản vàng)',
+        2: 'Rùa', 3: 'Rùa vàng', 4: 'Hổ', 5: 'Hổ vàng', 6: 'Phượng', 7: 'Phượng vàng', 8: 'Rồng', 9: 'Rồng vàng',
+        10: 'Chữ A', 11: 'Chữ K', 12: 'Chữ Q',
+        13: 'Wild — cầu lửa (chỉ cuộn 2, 3, 4; có cơ hội mở bát vàng)',
+        14: 'Scatter — cầu xanh mang giá trị (đủ 6 cái: mở lựa chọn vòng miễn phí)',
+        15: 'Ngọc xanh — vừa là Wild vừa trả cả phần Scatter của phiên (FREE GAME); ngọc xanh lá của TOP UP',
+        16: 'Ngọc vàng của TOP UP — lấy cả bàn sau khi ngọc xanh của lượt đó rơi xong',
+        17: '+1 lượt (TOP UP)',
+      },
+    },
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     // The red shirt: the game's dearest symbol and the one that still reads at badge size (the letters do not).

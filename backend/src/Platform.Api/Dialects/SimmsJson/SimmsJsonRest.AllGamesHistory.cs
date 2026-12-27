@@ -80,6 +80,7 @@ internal static partial class SimmsJsonRest
             [624] = new("kts_9998", "AKTV:An Khe Tra Vang"),              // T589/LobbyConstants.ts:21; gameNameConvert :129; not in allowShowGameYourBet
             [625] = new("kts_9999", "STTT:Son Tinh Thuy Tinh"),           // T589/LobbyConstants.ts:32; gameNameConvert :128 (Go88 :127); not in allowShowGameYourBet
             [627] = new("kts_9987"),                                      // T589/LobbyConstants.ts:51 (FIVEDRAGON), GAMEID T642:157; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [628] = new("kts_9991"),                                      // T589/LobbyConstants.ts; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [631] = new("kts_9710"),                                      // T589/LobbyConstants.ts:63; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
