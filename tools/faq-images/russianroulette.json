@@ -1,0 +1,207 @@
+{
+  "about": "Co Quay Nga 611 (generation B, both portals): the text of the one page of its remote FAQ popup (key RussianRoulette: RRPopupManager.showHelpPopup sets the id on the game's own prefab, _frompack/RRPopupFAQRemote.prefab, whose content node shows the image at RAW size in 1130x510) and every number in it, the server's own rules. The clients carry no rules image of this game: the table prints the odds alone (_atlas/RussianRouletteBetTable.plist: odd_green, odd_red 1:2, odd_1..odd_6 1:6), which is what the pays section says. render.mjs draws the image from this; Platform.GameHost.Tests RussianRouletteRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, the same in both). That the jackpot pops only in a round an operator asked for is not told to players (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md 8.4): what the page says, three reels on one picture, is so in every round that pops and in no other.",
+  "numbers": {
+    "chambers": {
+      "value": 6,
+      "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:39"
+    },
+    "gates": {
+      "value": 8,
+      "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:42"
+    },
+    "betSeconds": {
+      "value": 20,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:293"
+    },
+    "lockSeconds": {
+      "value": 3,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:312"
+    },
+    "colourPays": {
+      "value": 2,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:17"
+    },
+    "chamberPays": {
+      "value": 6,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:20"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:39"
+    },
+    "exampleReturn": {
+      "value": 60000,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:39"
+    },
+    "leastStake": {
+      "value": 500,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:181"
+    },
+    "step": {
+      "value": 500,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:183"
+    },
+    "mostPerGate": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:185"
+    },
+    "contributionBasisPoints": {
+      "value": 100,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V930_russianroulette.sql:418"
+    },
+    "seed": {
+      "value": 50000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V930_russianroulette.sql:418"
+    },
+    "reels": {
+      "value": 3,
+      "source": "repo:backend/src/Games.RussianRoulette/JackpotReels.cs:20"
+    },
+    "symbols": {
+      "value": 12,
+      "source": "repo:backend/src/Games.RussianRoulette/JackpotReels.cs:17"
+    },
+    "jackpotExample": {
+      "value": 50000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "gateExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "stakeExample": {
+      "value": 1000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "shareExample": {
+      "value": 5000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    }
+  },
+  "sections": {
+    "play": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Ổ quay có **${chambers} buồng**, trong đó đúng **một buồng** có đạn thật.",
+          "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:39; client:_frompack/Localization_RR.csv:30"
+        },
+        {
+          "text": "Đồng hồ mỗi ván **${betSeconds} giây**, **${lockSeconds} giây cuối** không đặt được nữa.",
+          "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:293,312"
+        },
+        {
+          "text": "Có **${gates} cửa**: hai tay súng __Xanh__ và __Đỏ__, sáu buồng __1__ đến __6__.",
+          "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:42"
+        },
+        {
+          "text": "Tung đồng xu chọn người bắn trước; hai tay thay nhau bóp cò, buồng 1 đến buồng 6.",
+          "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:134"
+        },
+        {
+          "kind": "lead",
+          "text": "Ai bóp trúng buồng có đạn thì thua. Người còn đứng là người thắng.",
+          "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:134"
+        },
+        {
+          "text": "Cửa màu ăn khi tay súng đó còn đứng; cửa buồng ăn khi đạn nằm đúng buồng đó.",
+          "source": "repo:backend/src/Games.RussianRoulette/Cylinder.cs:156"
+        }
+      ]
+    },
+    "pays": {
+      "label": "TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "Cửa màu thắng: nhận về **x${colourPays}** tiền cược.",
+          "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:17; client:_atlas/RussianRouletteBetTable.plist"
+        },
+        {
+          "text": "Cửa buồng thắng: nhận về **x${chamberPays}** tiền cược.",
+          "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:20; client:_atlas/RussianRouletteBetTable.plist"
+        },
+        {
+          "text": "Tiền nhận về **đã gồm tiền cược**, **không trừ phế**. Ví dụ: cược ${exampleStake} vào buồng 3, đạn ở buồng 3, nhận về **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:39"
+        },
+        {
+          "text": "Mỗi lần đặt từ **${leastStake}**, bội số của **${step}**, tối đa **${mostPerGate}** cho một cửa mỗi ván.",
+          "source": "repo:backend/src/Games.RussianRoulette/RoundRules.cs:181,183,185"
+        }
+      ]
+    },
+    "pool": {
+      "label": "HŨ CÒ QUAY NGA",
+      "lines": [
+        {
+          "text": "Mỗi ván, **${contributionBasisPoints|percent}%** tiền cược của cả bàn cộng vào hũ. Nổ xong, hũ bắt đầu lại từ **${seed}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V930_russianroulette.sql:418"
+        },
+        {
+          "text": "Mỗi ván quay **${reels} cuộn hũ**, mỗi cuộn **${symbols} hình**: sáu buồng của mỗi màu.",
+          "source": "repo:backend/src/Games.RussianRoulette/JackpotReels.cs:17,20"
+        },
+        {
+          "kind": "lead",
+          "text": "Ba cuộn cùng một hình thì nổ hũ, ở đúng buồng của hình đó.",
+          "source": "repo:backend/src/Games.RussianRoulette/JackpotReels.cs:57"
+        }
+      ]
+    },
+    "share": {
+      "label": "AI ĐƯỢC CHIA",
+      "lines": [
+        {
+          "text": "Mọi người đang cược ở cửa buồng nổ được chia theo tiền cược, cộng thêm ngoài tiền thắng của cửa.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        },
+        {
+          "kind": "fraction",
+          "text": "Tiền cược của bạn x Tiền hũ\nTổng tiền cược ở cửa buồng nổ",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        },
+        {
+          "kind": "centre",
+          "text": "Ví dụ: hũ ${jackpotExample}, cửa nổ có ${gateExample}, bạn cược ${stakeExample} thì được chia **${shareExample}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "russianroulette-rules-landscape",
+      "key": "RussianRoulette",
+      "width": 1120,
+      "height": 510,
+      "fontSize": 19,
+      "lineHeight": 1.3,
+      "lineGap": 5,
+      "labelGap": 7,
+      "sectionGap": 14,
+      "zones": [
+        {
+          "x": 24,
+          "y": 8,
+          "width": 520,
+          "height": 494,
+          "sections": [
+            "play",
+            "pays"
+          ]
+        },
+        {
+          "x": 576,
+          "y": 8,
+          "width": 520,
+          "height": 494,
+          "sections": [
+            "pool",
+            "share"
+          ]
+        }
+      ],
+      "about": "RRPopupFAQRemote.prefab, the game's own popup (RRPopupManager.showHelpPopup, T668): its content node is 1130x510 under a frame 1113x584 and the sprite's size mode is RAW, so the image is shown whole and unscaled, centred, with no mask. One page: no arrows, no page numbers. No portrait image: the game is played in landscape alone"
+    }
+  ]
+}

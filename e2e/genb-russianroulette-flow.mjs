@@ -14,6 +14,8 @@
 //   5. out to the lobby and back in: the scene again on the round running then
 //   6. the bet history inside the game (the menu's button): the round's row — its number, stake, profit, WIN or LOSE, the chamber and
 //      the gunman left standing
+//   7. the rules page (the menu's "Luật chơi"): the client asks under its own key, the api serves the very image this repository holds
+//      (its name carries the bytes' sha256) and the popup draws it whole and unscaled
 // Two pictures are kept: the table while the bets stand, and the result. Every step demands no uncaught error (the client's own throws,
 // through cc._throw, among them), no request to another origin, no HTTP 5xx.
 import { spawnSync } from 'node:child_process';
@@ -46,6 +48,12 @@ const SETTLED = 3;
 // How long the client plays the show out, by chamber (RoundSchedule.ShowMilliseconds; T661/RRConfig.ts:27): the picture of the result is
 // taken near its end, when the gunman is down and the win stands.
 const SHOW_MS = [28_000, 32_000, 36_000, 40_000, 44_500, 48_500];
+// The rules image the api embeds (tools/faq-images/russianroulette.json), and the name it is served under: <image>-<sha8 of its bytes>.png
+// (SimmsJsonFaq). Read here from the repository, so the flow proves the client was handed these very bytes.
+const RULES_PNG = fs.readFileSync(new URL('../backend/src/Platform.Api/Dialects/SimmsJson/Faq/russianroulette-rules-landscape.png', import.meta.url));
+const RULES_IMAGE = `russianroulette-rules-landscape-${crypto.createHash('sha256').update(RULES_PNG).digest('hex').slice(0, 8)}.png`;
+// What the game's own popup shows it in (_frompack/RRPopupFAQRemote.prefab): a content node 1130x510, the sprite in RAW size (2).
+const RULES_SIZE = { width: 1120, height: 510, sizeMode: 2 };
 
 function query(statement) {
   const run = spawnSync(cfg.psql, [cfg.pg, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
@@ -196,6 +204,31 @@ function installHelpers() {
     },
     openMenu() { return this.pressHandler('onClickedShowMenuBtn'); },
     openHistory() { return this.pressHandler('onClickedBetHistoryBtn'); },
+    openRules() { return this.pressHandler('onClickedFAQBtn'); },
+    closePopup(name) { const p = this.live(name); if (!p || typeof p.onCloseClicked !== 'function') return false; p.onCloseClicked(); return true; },
+    // The rules popup as the player sees it (RRPopupFAQRemote over T616/PopupFAQRemote): the key it asked under, the names it was given,
+    // and the picture actually on the sprite.
+    rules() {
+      const p = this.live('RRPopupFAQRemote');
+      if (!p || !p.node || !p.node.activeInHierarchy) return null;
+      const frame = p.contentImage ? p.contentImage.spriteFrame : null;
+      const texture = frame && typeof frame.getTexture === 'function' ? frame.getTexture() : null;
+      return {
+        id: p.id,
+        urls: p.config ? Array.from(p.config.URLs) : null,
+        shown: p.contentNode ? p.contentNode.active : null,
+        failed: p.nodeLoadingFail ? p.nodeLoadingFail.active : null,
+        loading: p.nodeLoading ? p.nodeLoading.active : null,
+        // This prefab binds no node of page numbers, so the popup never shows any; the arrows are its own and must stay down on one page.
+        pages: p.nodePages ? p.nodePages.active : null,
+        arrows: [p.arrowLeft ? p.arrowLeft.active : null, p.arrowRight ? p.arrowRight.active : null],
+        sizeMode: p.contentImage ? p.contentImage.sizeMode : null,
+        width: texture ? texture.width : null,
+        height: texture ? texture.height : null,
+        nodeWidth: p.contentImage && p.contentImage.node ? Math.round(p.contentImage.node.width) : null,
+        nodeHeight: p.contentImage && p.contentImage.node ? Math.round(p.contentImage.node.height) : null,
+      };
+    },
     leave() {
       if (this.pressHandler('onClickBackToLobbyBtn')) return 'straight';
       this.openMenu();
@@ -276,6 +309,12 @@ async function main(browser) {
   });
   context.on('response', (response) => {
     if (response.status() >= 500) rec.httpErrors.push(`${new URL(response.url()).pathname} ${response.status()}`);
+  });
+  // Every image of the remote FAQ the client asked the api for.
+  const faq = [];
+  context.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith('/faq/')) faq.push({ path: url.pathname, status: response.status() });
   });
   const login = { sent: null, got: null };
   context.on('response', async (response) => {
@@ -449,6 +488,29 @@ async function main(browser) {
       ? mine.status === `${lang}WIN` && mine.profit === `+${profitLabel}`
       : mine.status === `${lang}LOSE` && mine.lost === profitLabel),
     { rows: rows?.length ?? 0, mine, expected: { bet: stakeLabel, profit: profitLabel, chamber: settled.chamber, winner: settled.winner, date: day, time: clock, prefix: lang } });
+
+  // 7. The rules page the api draws (tools/faq-images/russianroulette.json): the menu's "Luật chơi".
+  await ev(() => window.__rr.closePopup('RRPopupBetHistory'));
+  await page.waitForTimeout(700);
+  await ev(() => window.__rr.openMenu());
+  const askedRules = await until(() => ev(() => window.__rr.openRules()).catch(() => false), 20_000);
+  const seenRules = await until(async () => {
+    const r = await ev(() => window.__rr.rules()).catch(() => null);
+    return r && r.shown && r.width ? r : null;
+  }, 30_000);
+  await page.waitForTimeout(500);
+  await shot('rules');
+  const served = faq.filter((r) => r.path === `/faq/${RULES_IMAGE}`);
+  step('the rules page: the client asks under its own key RussianRoulette, the api serves the image this repository holds — its name carries the sha256 of its bytes — and the popup draws it whole, unscaled, on one page',
+    askedRules && seenRules && seenRules.id === 'RussianRoulette' && seenRules.urls?.length === 1 && seenRules.urls[0] === RULES_IMAGE
+    && seenRules.failed === false && seenRules.loading === false && seenRules.pages === null
+    && seenRules.arrows?.every((shown) => shown === false)
+    && seenRules.sizeMode === RULES_SIZE.sizeMode
+    && seenRules.width === RULES_SIZE.width && seenRules.height === RULES_SIZE.height
+    && seenRules.nodeWidth === RULES_SIZE.width && seenRules.nodeHeight === RULES_SIZE.height
+    && served.length > 0 && served.every((r) => r.status === 200) && faq.every((r) => r.status === 200),
+    { askedRules, rules: seenRules, image: RULES_IMAGE, served: faq });
+  await ev(() => window.__rr.closePopup('RRPopupFAQRemote'));
 }
 
 let ok = true;
