@@ -22,6 +22,10 @@ Mục mới nhất ở trên cùng.
 - Bàn mở đầu của 621 do client vẽ ngẫu nhiên, ký hiệu cao hai hàng che bớt ô, nên số ô có tên mỗi lần một khác (18 rồi 16). `genb-ngokhong-flow` từng đòi lần vào thứ hai không ít hơn lần đầu và đỏ oan; nay đòi ít nhất 12 ô, ô nào cũng đúng hình.
 - `genb-reenter-flow` nhận nhầm nút về sảnh của màn tải (`Canvas/LoadingScreen/BtnHome`) là đã vào bàn; nay bỏ qua nút nằm dưới `LoadingScreen`.
 - **Hũ Xóc Đĩa Live (2306) nổ thật lần hai** lúc 02:14, phiên 1037934: 1.870.980.797 xu trên cả hai cổng, khớp số HITCLUB, không lỗi. Hũ Tài Xỉu Live (2305) chưa nổ lần nào kể từ khi theo HITCLUB, nên vẫn chưa bật trả.
+- 🔴 **Deploy lần đầu của lượt này dừng ở Hitclub lúc 04:04**: gamehost mới tự tắt ngay khi khởi động, nên không nhận người chơi; bản cũ vẫn phục vụ, Go88 chưa động tới. Nguyên nhân: `BaccaratHistoryStore` (chat 43) hỏi bảng trả thưởng của bàn ngay lúc tạo, mà kho đó
+  dùng chung với hai bàn Live 324 và 328 để đọc tên khách ảo; hai bàn đó không có bảng trả thưởng của nhà cái ⇒ dịch vụ nền ném lỗi ⇒ cả tiến trình dừng. Nay chỉ hỏi khi tính lại một ván (`RongHoHistoryStore` đã làm đúng thế từ đầu).
+  Bài của hai bàn Live vốn bắt được, nhưng chúng nằm trong `SocketGatewayTests`, lọc theo lớp `*Baccarat*` không thấy. Từ nay lượt nào chạm mã dùng chung của một họ thì chạy thêm `--filter-method "*Baccarat_Live*" "*LongBao*" "*_guests_*"`.
+  Thêm chốt `PortalStartUpTests`: dựng gamehost của từng cổng đúng với cấu hình trong hai tệp compose, mở mọi công tắc, chạy bằng đồng hồ thật, và đòi không dịch vụ nền nào hỏng.
 - **Gộp hai nhánh cùng thêm một hàm cạnh nhau**: git xen kẽ thân hai hàm giống nhau (`LinhChauResult` và `ThoNgoResult` trong `HistoryRounds.cs`) thành ba xung đột rời. Đừng giữ cả hai ở từng chỗ: viết lại trọn hai hàm.
 
 ## 2026-12-28 — Kho Báu Tứ Linh 9991 (gid 628), slot Ktek thứ bảy của họ cc30 (chat 44)
