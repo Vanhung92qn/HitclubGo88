@@ -178,7 +178,7 @@ public sealed class SacXuanChoTetRecordedTests
         //      wa 1600000, cfa 11840000, fra 26080000, wat 57920000, rta 6.
         step = Respin(step, "7", "8", "6", "4", "J", "6", "8", "6", "7", "8", "9", "6", "4", "9", "8", "4", "9", "5");
         shown = SacXuanChoTetGame.ReadShown(step.Shown);
-        Assert.Equal([new WayWin(LetterK, 3, 1, 5)], shown.Board.Right);
+        Assert.Equal([new WayWin(Nine, 3, 1, 5)], shown.Board.Right);
         Assert.Equal(8, shown.Board.Multiply);
         Assert.Equal(1_600_000, step.Won);
         after = SacXuanChoTetGame.Read(step.State);
@@ -306,7 +306,9 @@ public sealed class SacXuanChoTetRecordedTests
     private static Cc30SlotStep Respin(Cc30SlotStep step, params string[] names)
     {
         var session = SacXuanChoTetGame.Read(step.State);
-        return SacXuanChoTetGame.Respun(session, SacXuanChoTetGame.Board(Wire(names), session.Free ? session : null));
+        // The fall's own board: only what dropped into the cells the last win took away feeds a mascot.
+        return SacXuanChoTetGame.Respun(
+            session, SacXuanChoTetGame.Board(Wire(names), session.Free ? session : null, session.Fell));
     }
 
     /// <summary>

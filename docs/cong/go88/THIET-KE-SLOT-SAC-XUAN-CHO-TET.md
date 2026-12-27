@@ -1,7 +1,7 @@
 # Thiết kế: Sắc Xuân Chợ Tết (622) trên ngăn xếp slot cc30
 
 Ngày: 2026-12-28 · Trạng thái: **đang làm** (phiếu 38 — gói B: luật thuần + tỉ lệ trả; gói C dây, D migration, E trang quản trị,
-F chơi thử còn lại). Hợp đồng dây viết ở gói C. Ngăn xếp dùng chung:
+F chơi thử còn lại). Dây: [`HOP-DONG-SAC-XUAN-CHO-TET.md`](HOP-DONG-SAC-XUAN-CHO-TET.md). Ngăn xếp dùng chung:
 [`../../THIET-KE-SLOT-CC30.md`](../../THIET-KE-SLOT-CC30.md). Danh mục chỗ phải chạm: [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
 
 Mục lục: 1 Quyết định · 2 Luật thuần · 3 Phiên và bước · 4 Cược, hũ, tỉ lệ trả · 5 Chỗ ảnh luật không nói ·
@@ -71,7 +71,15 @@ Bốn điều của phiên, đọc thẳng từ bản ghi 17 khung:
   nó đứng nguyên trên mọi bàn của chuỗi rơi. Đếm lại mỗi bước thì một Scatter được trả thành bằng ấy lượt. (Lỗi này đã có thật
   trong bản đầu của lane: vòng miễn phí dài 14,1 lượt thay vì 10,6.)
 - **Hệ số của vòng miễn phí giữ qua cả chuỗi rơi**, còn hệ số của ván thường tính **lại từ 1 mỗi bước** —
-  `MultiplyResult9906.js:370-376` chỉ đọc `currentMulValues` khi `mode == "freeGame"`.
+  `MultiplyResult9906.js:370-390` `setupProjectiles` lấy mốc đầu là `currentMulValues` khi `mode == "freeGame"` và là
+  `defaultMul` (= 1) khi không.
+- 🔴 **Một bao lì xì hay túi vàng chỉ được ăn MỘT lần.** Ở bước nổ dây chuyền, chỉ những `"2"`/`"3"` **vừa rơi xuống** mới nâng
+  hệ số; cái sống sót từ bàn trước thì không. Client đánh dấu ký hiệu đã bay (`isPlayedParticle`) và chỉ xoá dấu khi ký hiệu bị
+  phá (`SlotTablePayline9906.js:311, 334`) hay khi cuộn quay lại từ đầu (`SlotReel9906.js:78`); `setupProjectiles` cộng một bậc
+  cho mỗi ký hiệu mới rồi vẽ `lmul` của SERVER lên ký hiệu cuối cùng, nên con số của server phải rơi đúng vào đó. Đếm cả ký hiệu
+  sống sót thì người chơi thấy số nhảy mà không có gì bay vào linh vật — và ảnh luật nói "tăng thêm 2", một lần, chứ không phải
+  mỗi bàn của chuỗi. Bản ghi không phân xử được chuyện này (không bàn nổ dây chuyền nào của nó có `"2"` hay `"3"`); mã client
+  thì có. Luật này nằm ở `SacXuanChoTetSymbols.Arrived`.
 
 Bốn khoản tiền phiên giữ riêng, đúng như bốn ô của khung: `fa` (chỉ **lượt miễn phí**), `fra` (nổ dây chuyền **trong** vòng miễn
 phí), `nra` (nổ dây chuyền của ván thường), `cfa` (chuỗi rơi hiện tại, tính cả lượt mở ra nó). `rta` đếm số lần nợ nổ dây chuyền.
@@ -93,28 +101,35 @@ phí), `nra` (nổ dây chuyền của ván thường), `cfa` (chuỗi rơi hi�
 
 ### 4.1 Số đo
 
-Hai lượt chạy **12 triệu vòng** mỗi lượt, ở hai đầu thang cược (mức 1 = 40 xu, mức 7 = 40.000 xu), RNG là
+Hai lượt chạy **8 triệu vòng** mỗi lượt, ở hai đầu thang cược (mức 1 = 40 xu, mức 7 = 40.000 xu), RNG là
 `RandomNumberGenerator`. Mỗi phần tính trên **tổng tiền cược**, cộng lại ra tỉ lệ trả:
 
 | Phần | Mức 1 (40 xu) | Mức 7 (40.000 xu) | Ghim trong bài đo |
 |---|---:|---:|---:|
-| Bàn tính tiền (vòng trả tiền) | 50,4033 % | 50,4850 % | 50,444 % |
-| Nổ dây chuyền của vòng ấy | 9,7347 % | 9,7526 % | 9,744 % |
-| Vòng miễn phí | 27,3375 % | 27,4902 % | 27,414 % |
-| Nổ dây chuyền trong vòng miễn phí | 5,3677 % | 5,4653 % | 5,417 % |
-| Hũ (góp 1 % + tiền nổ) | 2,0694 % | 1,9243 % | 2,000 % |
-| **Tổng** | **94,9126 %** ± 0,2437 % | **95,1173 %** ± 0,2470 % | **95,019 %** |
+| Bàn tính tiền (vòng trả tiền) | 54,8426 % | 54,8634 % | 54,853 % |
+| Nổ dây chuyền của vòng ấy | 5,9392 % | 5,9686 % | 5,954 % |
+| Vòng miễn phí | 26,9686 % | 26,9061 % | 26,937 % |
+| Nổ dây chuyền trong vòng miễn phí | 4,9356 % | 5,0176 % | 4,977 % |
+| Hũ (góp 1 % + tiền nổ) | 1,9275 % | 1,9888 % | 2,000 % |
+| **Tổng** | **94,6136 %** ± 0,2937 % | **94,7444 %** ± 0,2955 % | **94,721 %** |
 
 Phần hũ là con số duy nhất tính được bằng tay, nên bài đo **khẳng định** nó chứ không đo:
 góp 1 % + mầm 20.000 xu × tần suất nổ 1/80.000 ÷ 25 xu một vòng = 1,000 % + 1,000 % = **2,000 %**
-(`Assert.Equal(PinnedPool, (PinnedPopRate * SeedCoins / SpinCoins) + 0.01, 5)`). Tần suất nổ đo được: 300 lần nổ trên
-24 triệu vòng của cả hai lượt = **1/80.000**. Sai lệch của riêng cột hũ giữa hai mức (2,07 % với 1,92 %) chỉ là nhiễu của
-139 và 161 lần nổ — một lần nổ đáng 0,0128 % của cả lượt chạy.
+(`Assert.Equal(PinnedPool, (PinnedPopRate * SeedCoins / SpinCoins) + 0.01, 5)`). Tần suất nổ đo được: 193 lần nổ trên
+16 triệu vòng của hai lượt này, và 493 lần trên 40 triệu vòng của mọi lượt lane đã chạy = **1/81.136**, cách con số tròn
+1/80.000 nửa độ lệch. Sai lệch của riêng cột hũ giữa hai mức (1,93 % với 1,99 %) chỉ là nhiễu của 93 và 100 lần nổ.
 
-Hai con số khác được ghim vì chúng chặn đường hồi quy: **1 vòng miễn phí mở ra mỗi 151 vòng** (mức 1 đo 1/152), và mỗi lần mở
-ăn trung bình **10,62 vòng quay** — cao hơn 10 vì mỗi Scatter rơi trong một vòng quay miễn phí thêm một vòng. Chính chỗ này
-từng sai: đếm cả Scatter của các bàn nổ dây chuyền làm vòng miễn phí dài 14,1 vòng và tỉ lệ trả vọt lên 231 %
-(`SacXuanChoTetGame.Stepped`: `respin ? 0 : …`).
+Ba con số khác được ghim vì chúng chặn đường hồi quy:
+
+- **1 vòng miễn phí mở ra mỗi 151 vòng** (mức 1 đo 1/152);
+- mỗi lần mở ăn trung bình **10,62 vòng quay** — cao hơn 10 vì mỗi Scatter rơi trong một vòng QUAY miễn phí thêm một vòng.
+  Chính chỗ này từng sai: đếm cả Scatter của các bàn nổ dây chuyền làm vòng miễn phí dài 14,1 vòng và tỉ lệ trả vọt lên 231 %
+  (`SacXuanChoTetGame.Stepped`: `respin ? 0 : …`);
+- một bàn của ván thường thắng, nên rơi tiếp, **0,433 lần một vòng**.
+
+Hai trọng số được chọn để ra 95 %: bao lì xì và túi vàng cùng ở **37** phần (hai ký hiệu trả cao nhất, và cũng là thức ăn của
+hai linh vật — nên đây là cần gạt mạnh nhất: 32 → 48 kéo tỉ lệ trả từ 88 % lên 112 %), và quý ở **103 phần vạn** mỗi ô của
+cuộn 2 đến 5, cần gạt nhỏ hơn (≈ 0,2 điểm một phần) để chỉnh nốt.
 
 ## 5. Chỗ ảnh luật không nói
 

@@ -31,16 +31,16 @@ public static class SacXuanChoTetSymbols
     /// <summary>The basket of chrysanthemums ("7").</summary>
     public const short Chrysanthemum = 7;
 
-    /// <summary>The letter A ("8").</summary>
-    public const short LetterA = 8;
+    /// <summary>The card eight ("8"); not the Scatter, which the wire writes "A" (<see cref="Scatter"/>).</summary>
+    public const short Eight = 8;
 
-    /// <summary>The letter K ("9").</summary>
-    public const short LetterK = 9;
+    /// <summary>The card nine ("9"); not the wild, which the wire writes "K" (<see cref="Wild"/>).</summary>
+    public const short Nine = 9;
 
-    /// <summary>The letter J ("J").</summary>
+    /// <summary>The card jack ("J").</summary>
     public const short Jack = 10;
 
-    /// <summary>The letter Q ("Q"), with "J" the symbol worth least.</summary>
+    /// <summary>The card queen ("Q"), with "J" the symbol worth least.</summary>
     public const short Queen = 11;
 
     /// <summary>
@@ -89,7 +89,7 @@ public static class SacXuanChoTetSymbols
 
     /// <summary>The paying symbols, from the one worth most.</summary>
     public static readonly IReadOnlyList<short> Paying =
-        [Envelope, Pouch, BanhTet, BanhChung, Tangerine, Chrysanthemum, LetterA, LetterK, Jack, Queen];
+        [Envelope, Pouch, BanhTet, BanhChung, Tangerine, Chrysanthemum, Eight, Nine, Jack, Queen];
 
     /// <summary>
     /// What a run of three, four, five and SIX reels pays in coins, symbol by symbol (Info_4.png, the five cards). Seven of the
@@ -105,8 +105,8 @@ public static class SacXuanChoTetSymbols
         (BanhChung, 10, 12, 18, 20),
         (Tangerine, 6, 10, 12, 15),
         (Chrysanthemum, 6, 10, 12, 15),
-        (LetterA, 5, 8, 10, 12),
-        (LetterK, 5, 8, 10, 12),
+        (Eight, 5, 8, 10, 12),
+        (Nine, 5, 8, 10, 12),
         (Jack, 4, 6, 8, 10),
         (Queen, 4, 6, 8, 10),
     ]);
@@ -123,8 +123,8 @@ public static class SacXuanChoTetSymbols
         BanhChung => "5",
         Tangerine => "6",
         Chrysanthemum => "7",
-        LetterA => "8",
-        LetterK => "9",
+        Eight => "8",
+        Nine => "9",
         Jack => "J",
         Queen => "Q",
         Wild => "K",
@@ -173,6 +173,51 @@ public static class SacXuanChoTetSymbols
             if (cell == symbol)
             {
                 count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// 🔴 How many of <paramref name="symbol"/> ARRIVED on this board: on a fresh spin every cell of it, and on a board a fall
+    /// dropped in, only the cells that fell. A mascot eats a symbol ONCE — the client marks every symbol it has eaten
+    /// (SlotTablePayline9906.js:404-412 skips one whose <c>isPlayedParticle</c> is set, and SlotReel9906.js:78 clears the mark
+    /// only when the reel spins afresh, SlotTablePayline9906.js:311, 334 only when a win destroys the symbol), and its own count
+    /// has to land on the number the server sent: setupProjectiles (MultiplyResult9906.js:370-390) starts at what the free game
+    /// carries, or at 1 in the paid game, adds one step for each symbol it has, and draws the SERVER's <c>lmul</c> on the last of
+    /// them. Count a survivor twice and the player watches the number jump with nothing flying into the mascot.
+    /// </summary>
+    /// <param name="cells">The board as it now stands.</param>
+    /// <param name="symbol">The symbol to count.</param>
+    /// <param name="fell">
+    /// The cells the board BEFORE this one lost, which this one dropped into; null for a fresh spin, where every cell is new.
+    /// A fall refills the top of each reel (<c>SacXuanChoTetReels.Cascade</c>), so a reel's new cells are its topmost as many.
+    /// </param>
+    public static int Arrived(IReadOnlyList<short> cells, short symbol, IReadOnlyCollection<int>? fell)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        if (fell is null)
+        {
+            return Count(cells, symbol);
+        }
+
+        var dropped = new int[Reels];
+        foreach (var at in fell)
+        {
+            dropped[ReelOf(at)]++;
+        }
+
+        var count = 0;
+        for (var reel = 0; reel < Reels; reel++)
+        {
+            var rows = Math.Min(dropped[reel], Heights[reel]);
+            for (var row = 0; row < rows; row++)
+            {
+                if (cells[(reel * Rows) + row] == symbol)
+                {
+                    count++;
+                }
             }
         }
 

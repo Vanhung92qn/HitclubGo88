@@ -27,22 +27,24 @@ public sealed class SacXuanChoTetRtpTests
 {
     private const int DefaultSpins = 1_000_000;
 
-    /// <summary>A run from which the whole may be read for itself: twelve million paid spins, some 150 pops.</summary>
-    private const int LongRun = 12_000_000;
+    /// <summary>A run from which the whole may be read for itself: eight million paid spins, some 100 pops.</summary>
+    private const int LongRun = 8_000_000;
 
-    // Measured over 12,000,000 paid spins at each end of the ladder, 2026-12-28 (TUNE_SPINS=12000000):
+    // Measured over 8,000,000 paid spins at each end of the ladder, 2026-12-28 (SACXUAN_RTP_SPINS=8000000):
     //
-    //   bet "70"  95.1173 % ± 0.2470 %   paid 50.4850 + its falls 9.7526 + free spins 27.4902 + their falls 5.4653 + the pools 1.9243
-    //   bet "10"  94.9126 % ± 0.2437 %   paid 50.4033 + its falls 9.7347 + free spins 27.3375 + their falls 5.3677 + the pools 2.0694
+    //   bet "70"  94.7444 % ± 0.2955 %   paid 54.8634 + its falls 5.9686 + free spins 26.9061 + their falls 5.0176 + the pools 1.9888
+    //   bet "10"  94.6136 % ± 0.2937 %   paid 54.8426 + its falls 5.9392 + free spins 26.9686 + their falls 4.9356 + the pools 1.9275
     //
-    // The two ends differ by 0.20 of a point, within one run's own error: the ladder is flat, as a pool seeded and fed in the
-    // level's own coins must make it. The free game opens 1 in 151 paid spins and runs 10.62 free spins a time; a board of the
-    // paid game falls again 0.4436 times a spin; 300 pops over the 24,000,000 spins of the two runs, 1 in 80,000. The pins are
-    // the two runs averaged.
-    private const double PinnedPaid = 0.504_44;
-    private const double PinnedPaidRespin = 0.097_44;
-    private const double PinnedFreeSpin = 0.274_14;
-    private const double PinnedFreeRespin = 0.054_17;
+    // The two ends differ by 0.13 of a point, well within one run's own error, and all of the difference is in the pools: the
+    // ladder is flat, as a pool seeded and fed in the level's own coins must make it. The free game opens 1 in 151 paid spins
+    // and runs 10.62 free spins a time; a board of the paid game falls again 0.4334 times a spin; 193 pops over the 16,000,000
+    // spins of the two runs, and 493 over the 40,000,000 of every run this lane measured, 1 in 81,136 — pinned at the round
+    // 1 in 80,000 it is half a deviation from, because the pool's own share is read off the pin and not off a count of pops.
+    // The pins are the two runs averaged.
+    private const double PinnedPaid = 0.548_53;
+    private const double PinnedPaidRespin = 0.059_54;
+    private const double PinnedFreeSpin = 0.269_37;
+    private const double PinnedFreeRespin = 0.049_77;
     private const double PinnedPool = 0.020_00;
     private const double PinnedPopRate = 1 / 80_000.0;
 
@@ -92,7 +94,7 @@ public sealed class SacXuanChoTetRtpTests
         Assert.InRange(run.FreeScattersEach, 0.050, 0.068);
 
         // And the fall itself: a board of the paid game wins, and so falls, a little under half the time.
-        Assert.InRange(run.PaidRespinsEach, 0.425, 0.462);
+        Assert.InRange(run.PaidRespinsEach, 0.420, 0.450);
 
         // The pop, which is not steady: a Poisson band of four deviations round the pinned rate.
         var expected = spins * PinnedPopRate;

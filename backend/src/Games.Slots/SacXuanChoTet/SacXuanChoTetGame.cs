@@ -92,8 +92,9 @@ public static class SacXuanChoTetOrders
 /// three and two, read all ways from BOTH ends, twenty-five coins a spin over seven bet levels, a snake and a horse that
 /// gather the red envelopes and the gold pouches into two multipliers, a win that takes its cells away and lets the grid fall
 /// again, a free game of ten spins whose multipliers are kept to the end, and one GRAND that three jackpot symbols of that
-/// free game pop. The rules alone: no clock, no I/O, no randomness of its own (CLAUDE.md §8). The rules and the choice of
-/// odds: docs/cong/go88/THIET-KE-SLOT-SAC-XUAN-CHO-TET.md.
+/// free game pop. The rules alone: no clock, no I/O, no randomness of its own (CLAUDE.md §8). The wire:
+/// docs/cong/go88/HOP-DONG-SAC-XUAN-CHO-TET.md; the rules and the choice of odds:
+/// docs/cong/go88/THIET-KE-SLOT-SAC-XUAN-CHO-TET.md.
 /// </summary>
 public sealed class SacXuanChoTetGame : ICc30Slot
 {
@@ -290,7 +291,7 @@ public sealed class SacXuanChoTetGame : ICc30Slot
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(random);
         var cells = SacXuanChoTetReels.Cascade(session.Cells, session.Fell, random);
-        return Stepped(session, PlayCommand.Respin, Board(cells, session.Free ? session : null), session.Free, spent: 0);
+        return Stepped(session, PlayCommand.Respin, Board(cells, session.Free ? session : null, session.Fell), session.Free, spent: 0);
     }
 
     /// <summary>
@@ -331,12 +332,19 @@ public sealed class SacXuanChoTetGame : ICc30Slot
     /// the ways read at them.
     /// </summary>
     /// <param name="carried">The session whose free multipliers this board climbs from; null for a board of the paid game.</param>
-    public static SacXuanChoTetBoard Board(IReadOnlyList<short> cells, SacXuanChoTetSession? carried)
+    /// <param name="fell">
+    /// The cells the board before this one lost, when this one is a fall's; null for a fresh spin. Only what ARRIVED feeds a
+    /// mascot (<see cref="SacXuanChoTetSymbols.Arrived"/>).
+    /// </param>
+    public static SacXuanChoTetBoard Board(
+        IReadOnlyList<short> cells, SacXuanChoTetSession? carried, IReadOnlyCollection<int>? fell = null)
     {
         ArgumentNullException.ThrowIfNull(cells);
         var free = carried is not null;
-        var left = SacXuanChoTetPlay.Raise(carried?.FreeLeftMultiply ?? SacXuanChoTetPlay.NormalMultiply, Count(cells, Envelope), free);
-        var right = SacXuanChoTetPlay.Raise(carried?.FreeRightMultiply ?? SacXuanChoTetPlay.NormalMultiply, Count(cells, Pouch), free);
+        var left = SacXuanChoTetPlay.Raise(
+            carried?.FreeLeftMultiply ?? SacXuanChoTetPlay.NormalMultiply, Arrived(cells, Envelope, fell), free);
+        var right = SacXuanChoTetPlay.Raise(
+            carried?.FreeRightMultiply ?? SacXuanChoTetPlay.NormalMultiply, Arrived(cells, Pouch, fell), free);
         return SacXuanChoTetBoard.Read(cells, left, right);
     }
 

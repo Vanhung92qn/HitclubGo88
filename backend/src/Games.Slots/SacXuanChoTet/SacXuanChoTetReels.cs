@@ -26,14 +26,14 @@ public static class SacXuanChoTetReels
     /// no symbol above 46 and none below 11, and the scale keeps that shape.
     /// </summary>
     public static readonly WeightedSymbols Paying = new(
-        (Envelope, 32),
-        (Pouch, 32),
+        (Envelope, 37),
+        (Pouch, 37),
         (BanhTet, 39),
         (BanhChung, 39),
         (Tangerine, 51),
         (Chrysanthemum, 51),
-        (LetterA, 56),
-        (LetterK, 56),
+        (Eight, 56),
+        (Nine, 56),
         (Jack, 62),
         (Queen, 62));
 
@@ -41,22 +41,22 @@ public static class SacXuanChoTetReels
     public const int Whole = PayRates.Scale;
 
     /// <summary>
-    /// A cell of reels 2 to 5 is the wild 35 times in a thousand (Info_4.png keeps it off reels 1 and 6). The wild is what
+    /// A cell of reels 2 to 5 is the wild 103 times in ten thousand (Info_4.png keeps it off reels 1 and 6). The wild is what
     /// carries a run over a reel the symbol missed, and the only dial that lengthens runs without making any symbol commoner.
     /// </summary>
-    public const int WildOf = 100;
+    public const int WildOf = 103;
 
-    /// <summary>A reel of a paid spin takes a Scatter 72 times in a thousand, at most one a reel: three over the six open the free game.</summary>
+    /// <summary>A reel of a paid spin takes a Scatter 731 times in ten thousand, at most one a reel: three over the six open the free game.</summary>
     public const int ScatterOf = 731;
 
     /// <summary>
-    /// A reel of a FREE spin takes a Scatter 26 times in a thousand: each one adds a spin (Info_2.png), so this is what makes
+    /// A reel of a FREE spin takes a Scatter 100 times in ten thousand: each one adds a spin (Info_2.png), so this is what makes
     /// the free game run longer than the ten it opens with.
     /// </summary>
     public const int FreeScatterOf = 100;
 
     /// <summary>
-    /// A reel of a free spin takes a jackpot symbol 18 times in a thousand, at most one a reel, and only in the free game
+    /// A reel of a free spin takes a jackpot symbol 210 times in ten thousand, at most one a reel, and only in the free game
     /// (Config9906.js:70-77, where "JP" is in the free list alone): three over the six pop the GRAND.
     /// </summary>
     public const int JackpotOf = 210;

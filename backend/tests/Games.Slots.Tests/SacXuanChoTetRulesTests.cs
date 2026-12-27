@@ -181,8 +181,8 @@ public sealed class SacXuanChoTetRulesTests
             (BanhChung, [10, 12, 18, 20]),
             (Tangerine, [6, 10, 12, 15]),
             (Chrysanthemum, [6, 10, 12, 15]),
-            (LetterA, [5, 8, 10, 12]),
-            (LetterK, [5, 8, 10, 12]),
+            (Eight, [5, 8, 10, 12]),
+            (Nine, [5, 8, 10, 12]),
             (Jack, [4, 6, 8, 10]),
             (Queen, [4, 6, 8, 10]),
         ];
@@ -277,9 +277,9 @@ public sealed class SacXuanChoTetRulesTests
 
         var fallen = SacXuanChoTetReels.Cascade(board.Cells, board.Destroyed, new Xoshiro(7));
         Assert.Equal(BanhChung, fallen[1]);                                 // reel 1: the 5 drops to the foot
-        Assert.Equal((short)LetterA, fallen[6]);                            // reel 2: the 4 and the 8 drop by one
+        Assert.Equal((short)Eight, fallen[6]);                            // reel 2: the 4 and the 8 drop by one
         Assert.Equal(BanhTet, fallen[5]);
-        Assert.Equal([Jack, LetterA, BanhTet], new[] { fallen[9], fallen[10], fallen[11] });
+        Assert.Equal([Jack, Eight, BanhTet], new[] { fallen[9], fallen[10], fallen[11] });
         Assert.Equal(Cc30SlotGrid.NoCell, fallen[2]);                       // and the reels keep their heights
         Assert.Equal(Cc30SlotGrid.NoCell, fallen[23]);
     }
@@ -339,7 +339,7 @@ public sealed class SacXuanChoTetRulesTests
         after = SacXuanChoTetGame.Read(step.State);
         Assert.Equal(SacXuanChoTetPhase.Respin, after.Phase);
         Assert.Equal(11, after.FreeLeft);                                   // 11 − 1 spent + 1 for the Scatter
-        var respun = SacXuanChoTetGame.Respun(after, SacXuanChoTetGame.Board(after.Cells, after));
+        var respun = SacXuanChoTetGame.Respun(after, SacXuanChoTetGame.Board(after.Cells, after, after.Fell));
         Assert.Equal(1, SacXuanChoTetGame.ReadShown(respun.Shown).Board.Scatters);
         Assert.Equal(0, SacXuanChoTetGame.ReadShown(respun.Shown).FreeAwarded);
         Assert.Equal(11, SacXuanChoTetGame.Read(respun.State).FreeLeft);
@@ -357,7 +357,7 @@ public sealed class SacXuanChoTetRulesTests
         Assert.False(after.Free);
         Assert.False(SacXuanChoTetGame.ReadShown(step.Shown).Free);
 
-        var respun = SacXuanChoTetGame.Respun(after, SacXuanChoTetGame.Board(after.Cells, carried: null));
+        var respun = SacXuanChoTetGame.Respun(after, SacXuanChoTetGame.Board(after.Cells, carried: null, after.Fell));
         Assert.False(SacXuanChoTetGame.ReadShown(respun.Shown).Free);
         Assert.Equal(10, SacXuanChoTetGame.Read(respun.State).FreeLeft);
     }
