@@ -172,9 +172,11 @@ public sealed class NgoKhongFramesTests
     }
 
     /// <summary>
-    /// The history's detail of a session: its summary, the list its scroll shows, and a step itself. 🔴 The step's
-    /// <c>matrixFormat</c> was built by repeating ONE JsonNode five times, which the array's constructor refuses ("The node already
-    /// has a parent"), so every call threw and the detail answered 503 on the real client (e2e/genb-ngokhong-flow.mjs, 27/12).
+    /// The history's detail of a session: its summary, the list its scroll shows, and the steps themselves. 🔴 Three things the real
+    /// client found (e2e/genb-ngokhong-flow.mjs, 27/12): <c>matrixFormat</c> was built by repeating ONE JsonNode five times, which the
+    /// array's constructor refuses ("The node already has a parent"), so every call threw and the detail answered 503; the step carried
+    /// no <c>result.metaDataDetail</c>, which this client reads on every step with no check (TypeError, an empty page); and a respin
+    /// was named "free", which would list a free game of five as eight rows instead of folding the respins into their spin.
     /// </summary>
     [Fact]
     public void The_detail_of_a_session_answers_with_the_grids_shape()
@@ -197,16 +199,30 @@ public sealed class NgoKhongFramesTests
             0,
             step.Won,
             false);
-        var record = new Cc30SessionRecord(publicId, NgoKhongGame.Gid, Bet.TotalBet, step.Won, true, [played]);
+        // The same board played again as a RESPIN: what Wukong's blow left, the step the client must not list as a row of its own.
+        var respin = played with { Version = 2, Command = PlayCommand.Respin };
+        var record = new Cc30SessionRecord(publicId, NgoKhongGame.Gid, Bet.TotalBet, step.Won, true, [played, respin]);
 
         var summary = Frames.HistorySummary(record);
         Assert.Equal((Bet.TotalBet, Bet.Coin), (summary["totalBetAmount"]!.GetValue<long>(), summary["betDenom"]!.GetValue<long>()));
-        Assert.Equal("0:normal:0:0:0:0", Frames.HistoryScroll(record).Single()!.GetValue<string>());
+        Assert.Equal(
+            ["0:normal:0:0:0:0", "1:respin:0:0:0:0"],
+            Frames.HistoryScroll(record).Select(entry => entry!.GetValue<string>()));
 
         var item = Frames.HistoryStep(record, 0, UserId);
         Assert.NotNull(item);
-        Assert.Equal(("normal", Bet.Coin), (item["mode"]!.GetValue<string>(), item["betDenom"]!.GetValue<long>()));
+        Assert.Equal(("normal", Bet.Coin, Bet.TotalBet),
+            (item["mode"]!.GetValue<string>(), item["betDenom"]!.GetValue<long>(), item["totalBetAmount"]!.GetValue<long>()));
         Assert.Equal(NgoKhongSymbols.Cells, item["matrixResult"]!.AsArray().Count);
+        Assert.Equal("respin", Frames.HistoryStep(record, 1, UserId)!["mode"]!.GetValue<string>());
+
+        // result.metaDataDetail on EVERY step - the client reads wPs out of it before it looks at anything else, so the object has to
+        // be there even where the board holds nothing to say (this recorded step has no monster on it, hence no iCs inside).
+        Assert.NotNull(item["result"]!["metaDataDetail"]!.AsObject());
+        Assert.NotNull(Frames.HistoryStep(record, 1, UserId)!["result"]!["metaDataDetail"]);
+
+        // The ways it paid ride as a LIST, which the client turns into highlights; a string would break convertPayLineAllWays.
+        Assert.IsType<JsonArray>(item["paylines"]);
 
         // [4,4,4,4,4]: five reels, each four rows high (Config9831.js:120 TABLE_FORMAT).
         Assert.Equal(

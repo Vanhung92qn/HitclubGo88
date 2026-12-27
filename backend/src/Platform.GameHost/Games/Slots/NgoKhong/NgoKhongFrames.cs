@@ -222,7 +222,13 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
         foreach (var played in session.Steps)
         {
             var shown = NgoKhongGame.ReadShown(played.Shown);
-            var mode = played.Command == PlayCommand.NormalSpin ? "normal" : shown.After.Free ? "free" : "normal";
+            // A respin is named as one so the list folds it into the spin it belongs to, as the detail's own page does.
+            var mode = played.Command switch
+            {
+                PlayCommand.Respin => "respin",
+                PlayCommand.FreeSpin when shown.After.Free => "free",
+                _ => "normal",
+            };
             scroll.Add(string.Create(CultureInfo.InvariantCulture, $"{played.Version - 1}:{mode}:0:0:0:{(played.JackpotTier is null ? 0 : 1)}"));
         }
 
@@ -281,8 +287,16 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
     }
 
     /// <summary>
-    /// A step of the session as its detail shows it: the grid, the mode, the coin, the ways as the text of a list, and this
-    /// version's own extras — the monsters that stood on the board and the Yêu Vương already dead.
+    /// A step of the session as its detail shows it: the grid, the mode, the coin, the ways it paid, and — under
+    /// <c>result.metaDataDetail</c>, which this client reads on EVERY step — the same reading of the board the live step carries
+    /// (K/T580/SlotTableHistory9831.js:28-57 renderResult takes iCs, lGk, wPs, hPs, rFw out of it, :168-174 renderExtendData fg and
+    /// tw; K/T580/BetDetailHistory9831.js:252 updateWinAmount reads wPs with no check at all, so the object has to be there even on a
+    /// step that holds nothing). <c>latestWinJackpotInfo</c> is an ARRAY here: the same line reads <c>a[0].jackpotAmount</c>.
+    /// 🔴 One file reads that field two ways — :253 as a list, and updateTitleJP (:202-231) as an object, <c>e.jackpotId.indexOf</c>.
+    /// The second is dead in this version: it stands behind <c>titleJP &amp;&amp; listJP.length > 0</c>, and the scene that carries the
+    /// component (K/KtekGames/cc-release-slot/cc-wukong-9831/g9831L.fire) serializes neither, so both keep the defaults the base class
+    /// declares (T328/BetDetailHistory.js:29-30 <c>titleJP: cc.Node</c> = null, <c>listJP: [cc.SpriteFrame]</c> = empty). The list is
+    /// what the live page proves: e2e/genb-ngokhong-flow.mjs walks to the pop's own page, the only one this field rides on.
     /// </summary>
     public JsonObject? HistoryStep(Cc30SessionRecord session, int index, string userId)
     {
@@ -295,30 +309,43 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
         var played = session.Steps[index];
         var shown = NgoKhongGame.ReadShown(played.Shown);
         var bet = Bet(played.BetLevel, played.ExtraLevel, played.SessionId);
-        var free = played.Command != PlayCommand.NormalSpin && shown.After.Free;
-        var extra = new JsonObject
+        var board = shown.Board;
+        var after = shown.After;
+
+        // 🔴 A respin says so. The detail's left-hand list drops every step whose mode is "respin" and folds it into the spin before
+        // it, reached by the two respin arrows (BetDetailHistory9831.js:85-87 `case "respin": continue;`, :106 reads the scroll to
+        // know whether the page it is drawing is one); called "free" instead, a free game of five would list eight rows.
+        var detail = new JsonObject();
+        Monsters(detail, board, after, bet);
+        if (shown.FreeAwarded > 0)
         {
-            ["monsters"] = Credits(shown.Board, bet),
-            ["killedMonsters"] = Killed(shown.After.Killed),
-        };
+            detail["fg"] = shown.FreeAwarded;
+        }
+
+        if (after.ErlangKilled)
+        {
+            detail["wPs"] = Boost(bet);
+        }
+
         var item = new JsonObject
         {
-            ["mode"] = free ? "free" : "normal",
-            ["matrixResult"] = Names(shown.Board.Cells),
+            ["mode"] = played.Command == PlayCommand.Respin ? "respin" : played.Command == PlayCommand.FreeSpin && after.Free ? "free" : "normal",
+            ["matrixResult"] = Names(board.Cells),
             ["matrixFormat"] = Format(),
             ["betDenom"] = bet.Coin,
+            ["totalBetAmount"] = bet.TotalBet,
             ["bettingLines"] = 1,
-            ["paylines"] = "[" + string.Join(", ", Texts(shown.Board.Wins, bet)) + "]",
+            ["paylines"] = Lines(board.Wins, bet),
             ["winAmount"] = played.Won,
-            ["extraData"] = extra,
+            ["result"] = new JsonObject { ["metaDataDetail"] = detail },
         };
         if (played.JackpotTier is { } tier)
         {
-            item["latestWinJackpotInfo"] = new JsonObject
+            item["latestWinJackpotInfo"] = new JsonArray(new JsonObject
             {
                 ["jackpotId"] = ((ICc30SlotFrames)this).PoolKeyOf(played.BetLevel, tier),
                 ["jackpotAmount"] = played.JackpotWon + played.Boost,
-            };
+            });
         }
 
         return item;

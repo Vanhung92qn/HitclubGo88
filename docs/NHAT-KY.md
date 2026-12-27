@@ -50,6 +50,11 @@ Mục mới nhất ở trên cùng.
     (`T328/BetDetailHistory.js:202-232`) — mà dòng REST của họ chỉ trả `from` khi `size > 1` (vì Tây Du hỏi 20 bước), còn bản này
     hỏi `size=1` ⇒ `scroll[undefined]` ⇒ `TypeError: reading 'split'`, trang chi tiết trống. Nay mọi câu trả lời
     `getHistoryUserSpinDetails` mang `from`; ghim ở `WitcherGatewayTests` — bài cổng duy nhất gọi endpoint ấy, cũng hỏi `size=1`.
+  - 🔴 **Bước lịch sử phải mang đúng những gì bước sống mang.** `BetDetailHistory9831.js:252` đọc
+    `i.result.metaDataDetail.wPs` không kiểm gì và `SlotTableHistory9831.js:28-57` lấy `iCs`/`lGk`/`wPs`/`hPs`/`rFw` ra khỏi đó ⇒
+    thiếu ô `result.metaDataDetail` là `TypeError`, trang chi tiết trống. Cùng chỗ: `latestWinJackpotInfo` là **mảng**
+    (`a[0].jackpotAmount`), `paylines` là **danh sách** (không phải chuỗi), và bước nổ dây chuyền tên là **`respin`** — danh sách
+    bên trái **bỏ** dòng respin và gộp vào ván trước, gọi là "free" thì vòng 5 lượt liệt kê thành 8 dòng.
   - **Biến thể B khác A ở thân khung**, không chỉ ở tên ô: bước đi **phẳng** trong thân (`Short`), không lồng dưới
     `data[serviceId].data`. Client đổi tên ngắn → dài khi nhận (`T320/MsgKeyMapping`), nên tên trên trang là tên dài.
   - **Mười ký hiệu vẽ ra ô trong suốt** trong bản dịch ngược của client: `cctool` dồn ảnh tĩnh và ảnh nhoè vào cùng auto-atlas nên
@@ -58,7 +63,7 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: `*NgoKhongRulesTests*` (36/36, kèm `Assert.Empty(grid.Marks)`), `*NgoKhongRtpTests*`, `*NgoKhongFramesTests*` (7/7 —
   so từng ô với bản ghi, khung phiên dở, và bài mới cho chi tiết lịch sử), `*Cc30BetLadderTests*`, `*Cc30SlotSessionStoreTests*`
   (PG thật, kèm bài `fg` → respin), `*WitcherGatewayTests*` (dòng lịch sử có `betDenom`), `*Cc30SlotSchemaTests*`,
-  `*GenBAllGamesGuard*`, `*Composition*` (GameHost 4/4 + Api 8/8), `*Golden*` (3/3). **Năm lỗi trên đều do
+  `*GenBAllGamesGuard*`, `*Composition*` (GameHost 4/4 + Api 8/8), `*Golden*` (3/3). **Sáu lỗi trên đều do
   `e2e/genb-ngokhong-flow.mjs` chạy client thật mới lộ ra** — mọi bài đơn vẫn xanh suốt; mỗi lỗi nay có một bài ghim.
   Bài chơi thử (12 bước) chạy trên bản client `hitclub-2712z` và `go88-2712z`; `cc30slot-admin` với `E2E_CC30_GAME=621` PASS
   21/21. 🔴 **Phép kiểm "mọi ô trên bàn có hình" ĐỎ trên đúng hai bản build ấy** — lỗi client **AK1** (atlas băm đuôi tên frame)
