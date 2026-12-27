@@ -3,6 +3,60 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — The Witcher 620 có MỘT quỹ hũ, không phải năm: lượt chạy trình duyệt bắt được (chat 35, gói 1b)
+
+- **Hiện tượng**: lượt `witcher-flow` đầu tiên trên trình duyệt (Hitclub) qua hết mọi bước trừ một — nhãn hũ trong game đứng ở
+  `0` trong khi `Jackpot9985.jackpotData` đã nhận đủ `{1_GRAND … 5_GRAND}`.
+- **Nguyên nhân**: bản 9985 **ghi đè** `renderJackpot` của họ. `T553/Jackpot9985.js:20-31` đọc
+  `this.jackpotData[this.JP_Names[0]]` — chữ `"GRAND"` trơ sau khi cắt `TWITCHER_JP_` — chứ không đọc khoá theo mức cược của
+  lớp cha (`T322/Jackpot.js:98-112`). Khoá dây phải là **`TWITCHER_JP_GRAND`**, không mức cược ⇒ game có **một quỹ**, không
+  phải năm. Hai nguồn nữa nói cùng điều: bản ghi thật `TutorialDataSpin9985.json` viết `TWITCHER_JP_GRAND` 14 lần, **một ô
+  mỗi khung**, không bao giờ có mức cược (hai khoá `trialJpl`/`trialJplWin` mà bài golden cố tình bỏ ra — đó là chỗ giấu lỗi);
+  và sảnh cho cả bốn tab cược của `kts_9985` cùng `mucCuoc: "TWITCHER_JP_GRAND"`. `jud` lại đi ra cả kênh chung
+  `presence-9985-jackpot` nên một khoá trơ **không thể** mang số của riêng một bậc.
+- **Sửa**:
+  - `ICc30Slot.PoolBet(bet)` (mặc định: chính nó) nói bản này chơi cho quỹ nào; The Witcher trả quỹ bậc 1 cho mọi bậc.
+    `ICc30SlotFrames.PoolKeyOf(betLevel, tier)` (mặc định: dạng của họ) là **cửa duy nhất** sinh khoá quỹ — khung vào bàn,
+    `jud` và bản chơi thử đều đi qua đó. `WitcherFrames.PoolKey = "TWITCHER_JP_GRAND"`.
+  - **V961** (EF `20261228161000_WitcherOnePool`): cột `game.cc30_slot_session.pool_level` (khai báo, không suy từ
+    `bet_level` — CLAUDE.md §3.1 quy tắc 5), backfill `= bet_level`, `NOT NULL`, `CHECK`, `GRANT INSERT`, và cột vào bộ bất
+    biến của `trg_cc30_slot_session_guard`; thay `game.slot_admin_jackpots` của V474 (hai mối nối đọc quỹ theo `pool_level`);
+    xoá 4 quỹ bậc 2-5 sau khi **khẳng định** chưa cái nào được ghi (`RAISE EXCEPTION` nếu số dư ≠ 0 — tiền trong quỹ thì phải
+    trả về bằng giao dịch sổ cái, migration dừng deploy chứ không xoá).
+  - Ba câu đối soát (`LedgerReconciler.Cc30Slot`) nối ván với quỹ theo `pool_level`. Đọc theo `bet_level` thì ván bậc 5 hoá
+    "đụng quỹ không phải của mình" và phép kiểm bậc hũ không tìm thấy quỹ nào để đọc.
+  - Bản chơi thử (`Cc30SlotTrial`) giữ quỹ theo đúng bậc ấy: một ô `trialJpl` thay vì năm.
+- **Mức gieo giữ 500.000** (10.000 xu của bậc 1), không lấy 50.000.000 của bản chơi thử: một quỹ dùng chung mà gieo 50 triệu
+  thì bậc 1 lên ~112 % RTP. Với 500.000, hũ đóng góp 1,18 % ở bậc 1 và 1,00 % ở bậc 5 ⇒ tổng **95,12 %** và **94,94 %**, cả
+  hai trong dải 94-96 % (lead duyệt 27/12).
+- **Cạm bẫy**: `WitcherFramesTests` so khung golden **bỏ qua** `trialJpl`/`trialJplWin` vì chúng là khoá của bản chơi thử —
+  và chính hai khoá ấy là chỗ bản ghi nói ra số quỹ. Bài mới `The_recorded_trial_pools_name_one_key_with_no_bet_level` đọc
+  chúng. Luật cho 13 slot Ktek còn lại: **đọc `JP_NAMES` của lớp Jackpot riêng và `mucCuoc` của sảnh trước khi chọn số quỹ,
+  và so cả `trialJpl` trong bài golden** (ghi vào bản hướng dẫn của gói 2).
+- **Backfill thử trên DB có dòng** (CLAUDE.md §4, bài học V554): `WitcherOnePoolMigrationTests` chạy tới V960, gieo ván **mọi
+  trạng thái** (mở, đã kết thúc) ở ba bậc rồi mới chạy V961. Đột biến bỏ hai dòng `DISABLE/ENABLE TRIGGER` ⇒ **đỏ** (trigger
+  từ chối mọi thay đổi trên ván đã kết thúc); khôi phục bằng ghi tệp mới rồi dựng `--no-incremental` ⇒ **xanh**.
+- **Kiểm**: `*WitcherRtpTests*` 3/3 · `*WitcherFramesTests*` 9/9 · `*Cc30SlotFrameTests*` 2/2 · `*WitcherGatewayTests*` 2/2 ·
+  sổ cái `*Cc30Slot*` 39/39 + `*WitcherOnePoolMigrationTests*` 2/2 (PostgreSQL thật) · `*Reconcil*` trọn 369/369 · Identity
+  `*Cc30Slot*` 5/5 và `*SlotSectionAdminTests*` 5/5 · Architecture 127/127 · GameHost `*Composition*` 4/4 (golden **không
+  đổi**).
+- **Lượt trình duyệt hai cổng, PASS trọn vòng**: Hitclub `d92db989` 26/26, Go88 `b29a73f3` 27/27, đối soát của worker sạch cả
+  hai (`E2E_PHASES=witcher-flow`). Một quỹ gieo 500.000, 0 quỹ bậc khác; sảnh và khung vào bàn mang đúng `TWITCHER_JP_GRAND`;
+  hũ nổ 500.050 rồi quỹ về đúng mức gieo. Ba chỗ **kịch bản e2e đọc sai** (không phải lỗi backend) sửa trong gói này:
+  - **nhãn ví là chữ viết tắt**, không phải số: `utils.formatWalletMoney` cắt ở hai chữ số thập phân rồi bỏ số 0 thừa
+    (`assets/scripts/T249/utils.js:626-657`, `u` ở `:151-160`, giống nhau ở cả hai client) ⇒ 5.000.000 hiện **"5M"**,
+    4.999.000 hiện **"4.99M"**. So bằng `digits(...)` thì không đời nào khớp; giờ so với đúng nhãn client sẽ viết.
+  - **cutscene bật node trước khi điền số** rồi tự đóng: phép đọc đầu tiên bắt được nhãn rỗng. Giờ vòng chờ **giữ số cuối
+    cùng cutscene hiện** và đợi đúng số sổ ghi.
+  - **mỗi game có lớp tóm tắt riêng**: Witcher dùng `SlotHistorySummary9985` (nhãn `#<8 ký tự cuối>`, `totalWinLabel`, bốn
+    dòng NORMAL/FREE/JACKPOT/BONUS qua `ItemWinHistory`), còn `labelTotalWin` và tiêu đề của popup là của các trang sau —
+    `BetDetailHistory.renderTotalPage` xoá chúng. Mở một hàng chỉ gọi `getHistoryUserSpinSummary`; `…Details` chỉ đi khi bấm
+    "next" ⇒ thêm một bước bấm sang trang một vòng quay để endpoint ấy cũng đi thật.
+- 🔴 **Đỏ sẵn trên main, sửa luôn ở đây**: `ReconciliationTimingTests` liệt kê từng câu của một lượt đối soát và chưa có
+  `Cc30SlotWaitingNoticeSql` (gói 1 thêm thông báo ấy, lượt gộp 16 chỉ sửa `ReconciliationSetsTests` 8→9).
+  `ReconciliationSnapshot.cs` cũng đổi **ba dòng băm** — đúng ba câu cc30 mà gói này sửa SQL, không thêm bớt dòng nào (ghi
+  lại bằng `RECONCILIATION_SNAPSHOT_WRITE=1`).
+
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
