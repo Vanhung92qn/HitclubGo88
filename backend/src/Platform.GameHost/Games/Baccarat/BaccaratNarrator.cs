@@ -256,7 +256,7 @@ internal sealed partial class BaccaratNarrator(
         {
             // The players' wins as settled, and the virtual table's on the same coup.
             var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
-            wins = BaccaratNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], shown.Bets(round.Id));
+            wins = BaccaratNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], options.Paytable, shown.Bets(round.Id));
         }
 
         var next = new BaccaratView(round, phase, starts, end, gateTotals, _facts!, wins);

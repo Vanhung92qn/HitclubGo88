@@ -47,7 +47,7 @@ public sealed class RoundDrawTests
         var cards = DrawsFor(C(9), C(3), C(13, Suit.Diamond), C(4));
         var draws = cards.Concat(Enumerable.Repeat(0, Commitment.KeyLength)).Append(5).ToArray();
         var source = new ScriptedSource(draws);
-        var draw = RoundDraw.Draw(source);
+        var draw = RoundDraw.Draw(source, Deals.Decks);
 
         Assert.Equal(new Coup([C(9), C(13, Suit.Diamond)], [C(3), C(4)]), draw.Coup);
         Assert.Equal(new string('!', Commitment.KeyLength), draw.Key);
@@ -61,7 +61,7 @@ public sealed class RoundDrawTests
         var random = new CryptoRandomSource();
         for (var i = 0; i < 500; i++)
         {
-            var draw = RoundDraw.Draw(random);
+            var draw = RoundDraw.Draw(random, Deals.Decks);
             Assert.True(Commitment.IsKey(draw.Key));
             Assert.InRange(draw.KeyIndex, 0, Commitment.KeyLength - 1);
             Assert.Matches("^[0-9a-f]{32}$", draw.Md5);

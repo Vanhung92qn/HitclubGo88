@@ -33,6 +33,15 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
     /// <inheritdoc />
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
 
+    /// <summary>
+    /// The rates this store's rounds are settled and steered by: the version's own, picked once from its game id
+    /// (<see cref="BaccaratVariants.PaytableOf"/>), so a round of one version can never be paid by another's table.
+    /// </summary>
+    private Paytable Paytable { get; } = BaccaratVariants.PaytableOf(gameId);
+
+    /// <summary>How many decks a steered coup is searched out of: the shoe the round itself would have dealt.</summary>
+    private int Decks { get; } = BaccaratVariants.DecksOf(gameId);
+
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Sicbo's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
@@ -340,7 +349,7 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
 
                     if (AutoLose.Strikes(percent, LeverRandom.NextBelow(100)))
                     {
-                        asked = (BaccaratLever.AutoLose, AutoLose.Worst(bets));
+                        asked = (BaccaratLever.AutoLose, AutoLose.Worst(bets, Paytable));
                     }
                 }
             }
@@ -353,7 +362,7 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
                 }
                 else
                 {
-                    laid = CoupSearch.Find([.. lever.Asked], LeverRandom);
+                    laid = CoupSearch.Find([.. lever.Asked], LeverRandom, Decks);
                     steer = new BaccaratSteer(lever.Lever, lever.Asked, Steered: laid is not null, Found: laid is not null);
                     if (laid is null)
                     {
@@ -555,7 +564,7 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
                         }
 
                         return settle
-                            ? await SettlementPostingsAsync(context, roundId, positions, mains, escrow, house ?? throw new InvalidOperationException("A settlement locks the house capital."), ct).ConfigureAwait(false)
+                            ? await SettlementPostingsAsync(context, roundId, positions, mains, escrow, house ?? throw new InvalidOperationException("A settlement locks the house capital."), Paytable, ct).ConfigureAwait(false)
                             : VoidPostings(positions, mains, escrow);
                     },
                     cancellationToken)
@@ -575,6 +584,7 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
         IReadOnlyDictionary<long, AccountId> mains,
         AccountId escrow,
         AccountId house,
+        Paytable paytable,
         CancellationToken cancellationToken)
     {
         BaccaratRoundRecord round;
@@ -586,7 +596,7 @@ public sealed class BaccaratRoundStore(NpgsqlDataSource dataSource, PostgresLedg
         }
 
         var bets = await ReadBetsAsync(context.CreateCommand(RoundBetsSql), roundId, cancellationToken).ConfigureAwait(false);
-        var outcome = RoundRules.Settle(bets, round.Coup);
+        var outcome = RoundRules.Settle(bets, round.Coup, paytable);
 
         // The bets and the positions are two records of one set of stakes: they agree player by player, or nothing is paid.
         if (outcome.Players.Count != positions.Count

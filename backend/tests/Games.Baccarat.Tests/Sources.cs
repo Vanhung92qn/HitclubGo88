@@ -25,13 +25,19 @@ internal sealed class SeededSource(int seed) : IRandomSource
 
 internal static class Deals
 {
+    /// <summary>The decks the tests deal from unless they say otherwise: Kim Tài's eight (BaccaratVariants.DecksOf).</summary>
+    public const int Decks = 8;
+
     /// <summary>
     /// The draws that make a fresh shoe deal <paramref name="cards"/> in that order: each the position of the first copy of
     /// the wanted card among the cards still in the shoe, by number (<see cref="Shoe.Draw"/>).
     /// </summary>
-    public static int[] DrawsFor(params Card[] cards)
+    public static int[] DrawsFor(params Card[] cards) => DrawsFromDecks(Decks, cards);
+
+    /// <summary>The draws that make a fresh shoe of <paramref name="decks"/> decks deal <paramref name="cards"/> in order.</summary>
+    public static int[] DrawsFromDecks(int decks, params Card[] cards)
     {
-        var left = Enumerable.Repeat(Shoe.Decks, Card.Count).ToArray();
+        var left = Enumerable.Repeat(decks, Card.Count).ToArray();
         var draws = new int[cards.Length];
         for (var i = 0; i < cards.Length; i++)
         {

@@ -4,12 +4,19 @@ using System.Text.Json.Nodes;
 namespace Platform.Protocol.Cc30;
 
 /// <summary>
-/// The LONG-key dialect of the cc30 socket, which two generation-B Ktek bundles speak and only two, as measured: Xì Dách
-/// <c>ktek_rng_7994</c> (gid 2422) and Sicbo Dragon <c>ktek_rng_3998</c> (2407). 🔴 The other Ktek table bundles speak the SHORT
-/// names of <see cref="Cc30Wire"/> (<c>nlr</c>, <c>tsu</c>, <c>ep</c>…), each through its own key map: Baccarat 3997
-/// (scripts/T346/gameState3997.js:63 → T129/GameStateBacarat.js:78 → T181/BTGameState), Sicbo Super 3932
+/// The LONG-key dialect of the cc30 socket, which three generation-B Ktek bundles speak, as measured: Xì Dách
+/// <c>ktek_rng_7994</c> (gid 2422), Sicbo Dragon <c>ktek_rng_3998</c> (2407) and Baccarat <c>ktek_rng_3997</c> (2420).
+/// <para>
+/// 🔴 3997 was written down twice as speaking the SHORT names "as the Sunwin build does", and does not (ticket 43,
+/// docs/cong/go88/HOP-DONG-BACCARAT-3997.md §2, KHAO-SAT-KTEK.md §4). Its key map is EMPTY:
+/// scripts/T346/gameState3997.js:63 → T129/GameStateBacarat.js:78 → T181/BTGameState.js, whose
+/// <c>defineKeyMapping()</c> returns <c>{}</c> (:359-362), so <c>getKeyMapping</c> (:344-346) gives back the base names of
+/// T182/BTKeyMapping.js — the long ones. The short <c>ep</c> / <c>mst</c> / <c>lg</c> come only from
+/// T181/BTGameStateTable.js:84-92, which 3997 does not inherit and Sunwin's 3971 does (GameState3971.ts:11).
+/// </para>
+/// 🔴 Still on the SHORT names of <see cref="Cc30Wire"/>, each through its own key map: Sicbo Super 3932
 /// (scripts/T418/BTGameState3932.js:45 → T419/BTKeyMapping3932.js) and Rồng Hổ 3919 (scripts/T366/gameState3919.js:82-84 →
-/// T374/BTKeyMapping3919.js:11-44). Those games reuse the crowded-table BOOKKEEPING of this layer, never its names.
+/// T374/BTKeyMapping3919.js:11-44). Those two reuse the crowded-table BOOKKEEPING of this layer, never its names.
 /// One socket, one envelope
 /// (<see cref="Cc30Envelope"/>): only the event names and the shape of what rides in <c>da.da</c> differ.
 /// <para>

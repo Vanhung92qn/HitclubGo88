@@ -143,7 +143,7 @@ internal sealed class BaccaratVirtualTable(BaccaratCrowd crowd, BaccaratRoom roo
                 _money[guest.PlayerId] = stayed.TryGetValue(guest.PlayerId, out var money) ? money : StandingMoney(guest.PlayerId);
             }
 
-            // The seven richest at the table sit, a player or a guest alike (BaccaratRoom.Seat).
+            // The richest at the table sit, a player or a guest alike, as many as the version seats (BaccaratRoom.Seat).
             var (seats, standingPlayersMoney) = room.SeatsFor([.. _money.Select(guest => new Cc30Guest(guest.Key, string.Empty, guest.Value))]);
             _round = BaccaratVirtualPlan.ForRound(
                 round.Id,
@@ -152,6 +152,7 @@ internal sealed class BaccaratVirtualTable(BaccaratCrowd crowd, BaccaratRoom roo
                 guests.All,
                 fullness,
                 seats,
+                room.SeatCount,
                 standingPlayersMoney,
                 options.Limits,
                 MoneyOf,
@@ -221,7 +222,7 @@ internal sealed class BaccaratVirtualTable(BaccaratCrowd crowd, BaccaratRoom roo
         _returnedRound = round.Id;
         if (_guests.Count > 0)
         {
-            foreach (var guest in RoundRules.Settle(_guests, round.Coup).Players)
+            foreach (var guest in RoundRules.Settle(_guests, round.Coup, options.Paytable).Players)
             {
                 Move(guest.PlayerId, guest.Returned);
             }

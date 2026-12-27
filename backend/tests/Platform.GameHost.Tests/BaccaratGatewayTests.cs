@@ -97,7 +97,7 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         Assert.Equal(md5, Commitment.Md5Of(coup, key, keyIndex));
 
         var pfe = await client.NextAsync(m => m.Event == "pfe", Ct);
-        var outcome = RoundRules.Settle([new PlacedBet(1, player.PlayerId, 1, 10_000), new PlacedBet(2, player.PlayerId, 2, 20_000)], coup);
+        var outcome = RoundRules.Settle([new PlacedBet(1, player.PlayerId, 1, 10_000), new PlacedBet(2, player.PlayerId, 2, 20_000)], coup, Paytable.KimTai);
         var refunded = coup.Winner == Winner.Tie ? 30_000 : 0;
         Assert.Equal(outcome.TotalReturned - refunded, pfe.Data["wam"]!.GetValue<long>());
         Assert.Equal(refunded, pfe.Data["tam"]!.GetValue<long>());

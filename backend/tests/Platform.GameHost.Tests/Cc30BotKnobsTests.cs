@@ -12,6 +12,7 @@ using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Protocol.Baccarat;
 using Platform.Protocol.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Cc30;
@@ -308,7 +309,7 @@ public sealed class Cc30BotKnobsTests
                 case "Baccarat":
                 {
                     var options = BaccaratBotOptions.FromConfiguration(chat ? On(BaccaratBotOptions.EnabledKey, BaccaratBotOptions.ChatEnabledKey) : On(BaccaratBotOptions.EnabledKey));
-                    var room = new BaccaratRoom(cc30, BaccaratOptions.KimTai.GameId, tails, knobs);
+                    var room = new BaccaratRoom(cc30, BaccaratOptions.KimTai.GameId, BaccaratWire.ServiceId, BaccaratWire.TableId, BaccaratWire.SeatCount, tails, knobs);
                     var chatter = new BaccaratBotChatter(room, options, clock, NullLogger.Instance, new Random(7), knobs);
                     var crowd = new BaccaratCrowd(BaccaratOptions.KimTai, options, Calendar, CrowdUses.None, knobs);
                     return new Table
@@ -344,7 +345,7 @@ public sealed class Cc30BotKnobsTests
                         1, window, SicboNarrator.BettingFrame, [.. Ids().Select(id => new SicboBot(id, $"guest{id}"))], 1.0, 7, 0, Money, betPercent)
                     .Frames.Sum(frame => frame.Guests.Count),
                 "Baccarat" => BaccaratVirtualPlan.ForRound(
-                        1, window, BaccaratNarrator.BettingFrame, [.. Ids().Select(id => new BaccaratCrowdName(id, $"guest{id}", at))], 1.0, 7, 0,
+                        1, window, BaccaratNarrator.BettingFrame, [.. Ids().Select(id => new BaccaratCrowdName(id, $"guest{id}", at))], 1.0, 7, BaccaratWire.SeatCount, 0,
                         BaccaratOptions.KimTai.Limits, Money, betPercent)
                     .Frames.Sum(frame => frame.Guests.Count),
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),

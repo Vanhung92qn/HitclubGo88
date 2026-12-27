@@ -38,10 +38,11 @@ public sealed record RoundDraw
     /// Draws a round from <paramref name="random"/>, in order: the coup off a fresh shoe (<see cref="Shoe.Deal"/>), the 37
     /// characters of the key, then where the result goes into it.
     /// </summary>
-    public static RoundDraw Draw(IRandomSource random)
+    /// <param name="decks">How many decks the version's shoe holds (<see cref="BaccaratVariants.DecksOf"/>).</param>
+    public static RoundDraw Draw(IRandomSource random, int decks)
     {
         ArgumentNullException.ThrowIfNull(random);
-        var coup = Shoe.Deal(random);
+        var coup = Shoe.Deal(random, decks);
         var key = new StringBuilder(Commitment.KeyLength);
         for (var i = 0; i < Commitment.KeyLength; i++)
         {

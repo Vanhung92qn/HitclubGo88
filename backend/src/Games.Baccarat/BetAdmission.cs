@@ -101,15 +101,19 @@ public readonly record struct BetDecision(BetRequest Request, BetRefusal? Refusa
 /// <summary>
 /// The most one player may have on a gate in one round, the client's <c>mxa</c> (it refuses a bet over it on its own,
 /// bt-betting-gate.ts:72-74; the server refuses it too). The client throws when a gate is missing from <c>mxa</c>, so a
-/// table names all five. <see cref="Approved"/> is the owner's table (2026-10-28).
+/// table names all five. Every limit is read by the FAMILY's gate numbering, never a version's wire numbering.
+/// <see cref="Approved"/> is the owner's table for Kim Tài (2026-10-28); <see cref="Classic"/> is 3997's rules image.
 /// </summary>
 public sealed record GateLimits
 {
     private readonly long[] _limits;
 
-    public GateLimits(IReadOnlyList<long> limits)
+    /// <param name="limits">One limit a gate, by the family's gate id, whole coins.</param>
+    /// <param name="paytable">The version's rates: what each limit's largest possible return is checked against.</param>
+    public GateLimits(IReadOnlyList<long> limits, Paytable paytable)
     {
         ArgumentNullException.ThrowIfNull(limits);
+        ArgumentNullException.ThrowIfNull(paytable);
         if (limits.Count != Gates.Count)
         {
             throw new ArgumentException("One limit for each of the 5 gates, by id.", nameof(limits));
@@ -119,7 +123,7 @@ public sealed record GateLimits
         {
             // A whole number of chips, and every return it allows stays JavaScript-safe.
             if (limits[i] < RoundRules.StakeUnit || limits[i] % RoundRules.StakeUnit != 0
-                || RoundRules.MostReturned(i + 1, limits[i]) > MoneyLimits.MaxAbsoluteAmount)
+                || RoundRules.MostReturned(i + 1, limits[i], paytable) > MoneyLimits.MaxAbsoluteAmount)
             {
                 throw new ArgumentOutOfRangeException(nameof(limits), limits[i], $"Gate {i + 1}'s limit is out of range.");
             }
@@ -129,7 +133,14 @@ public sealed record GateLimits
     }
 
     /// <summary>Player and Banker 1,000,000,000 · Tie 120,000,000 · each pair 120,000,000 (docs/THIET-KE-BACCARAT.md §4.1).</summary>
-    public static GateLimits Approved { get; } = new([1_000_000_000, 1_000_000_000, 120_000_000, 120_000_000, 120_000_000]);
+    public static GateLimits Approved { get; } = new([1_000_000_000, 1_000_000_000, 120_000_000, 120_000_000, 120_000_000], Paytable.KimTai);
+
+    /// <summary>
+    /// Baccarat Classic's, off its rules image ("Tiền cược tối đa: Nhà Con / Nhà Cái là 200M; Hòa / Con Đôi / Cái Đôi là
+    /// 60M", docs/cong/go88/HOP-DONG-BACCARAT-3997.md §5), by the FAMILY's gate order: Player and Banker 200,000,000 ·
+    /// Tie 60,000,000 · each pair 60,000,000.
+    /// </summary>
+    public static GateLimits Classic { get; } = new([200_000_000, 200_000_000, 60_000_000, 60_000_000, 60_000_000], Paytable.Classic);
 
     public long Of(int gateId) => _limits[(int)Gates.Of(gateId) - 1];
 }
