@@ -9,23 +9,24 @@ namespace Platform.GameHost.Tests;
 /// 100, docs/cong/go88/HOP-DONG-TAI-XIU.md §6; lodest.json: Lô Đề Siêu Tốc MD5, docs/cong/go88/HOP-DONG-LO-DE.md §7.2;
 /// xocdia.json: Xóc Đĩa 2009, docs/cong/go88/HOP-DONG-XOC-DIA.md §20; aviator.json: Aviator, docs/cong/go88/HOP-DONG-AVIATOR.md §1;
 /// live.json: Live Tài Xỉu 2305 and the eight C5 tables, docs/cong/THIET-KE-C5-DOI-B.md §2.15;
-/// batmon.json: Bát Môn 601, docs/cong/go88/HOP-DONG-BAT-MON.md §2; longtu.json: Long Tu 612, docs/cong/go88/HOP-DONG-LONG-TU.md §10):
+/// batmon.json: Bát Môn 601, docs/cong/go88/HOP-DONG-BAT-MON.md §2; longtu.json: Long Tu 612, docs/cong/go88/HOP-DONG-LONG-TU.md §10;
+/// daovang.json: Đào Vàng 607, docs/cong/go88/HOP-DONG-DAO-VANG.md §16):
 /// render.mjs draws each one's images and writes its lock beside them
 /// (backend/src/Platform.Api/Dialects/SimmsJson/Faq/&lt;manifest&gt;.lock.json). Here, for each: every line names a source that exists
 /// and fills only what render.mjs fills, and the images are the ones drawn from the sources as they are now — a line, the template, the
 /// drawer or a font changed without drawing again fails. What each manifest says is pinned by its own class: Tài Xỉu MD5's, Lô Đề Siêu
 /// Tốc MD5's, Xóc Đĩa 2009's, Aviator's and Bát Môn's numbers to the code (<see cref="TaiXiuMd5RulesImageTests"/>,
 /// <see cref="LoDeMd5RulesImageTests"/>, <see cref="XocDiaRulesImageTests"/>, <see cref="AviatorRulesImageTests"/>,
-/// <see cref="BatMonRulesImageTests"/>, <see cref="LongTuRulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup
-/// (<see cref="TaiXiuRulesImageTests"/>).
+/// <see cref="BatMonRulesImageTests"/>, <see cref="LongTuRulesImageTests"/>, <see cref="DaoVangRulesImageTests"/>), Tài Xỉu 100's text to the
+/// operator's own popup (<see cref="TaiXiuRulesImageTests"/>).
 /// </summary>
 public sealed partial class FaqImagesTests
 {
     /// <summary>Every manifest, by its file's name without <c>.json</c>: one more in the folder and not here fails.</summary>
-    private static readonly string[] Names = ["aviator", "batmon", "baucuabonus", "live", "lodest", "longtu", "taixiu", "txmd5", "xocdia"];
+    private static readonly string[] Names = ["aviator", "batmon", "baucuabonus", "daovang", "live", "lodest", "longtu", "taixiu", "txmd5", "xocdia"];
 
     /// <summary>What each manifest holds at least, seen by the test: its lines, and its sources in this repository.</summary>
-    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["baucuabonus"] = (15, 20), ["live"] = (60, 150), ["lodest"] = (15, 25), ["longtu"] = (15, 40), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
+    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["baucuabonus"] = (15, 20), ["daovang"] = (16, 30), ["live"] = (60, 150), ["lodest"] = (15, 25), ["longtu"] = (15, 40), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
 
     public static TheoryData<string> Manifests() => new(Names);
 
@@ -48,6 +49,7 @@ public sealed partial class FaqImagesTests
         // Seen: every game's images were there (a folder read wrongly would pass on nothing).
         Assert.Contains("aviator-rules-landscape", drawn);
         Assert.Contains("baucuabonus-rules-landscape", drawn);
+        Assert.Contains("daovang-rules-landscape", drawn);
         Assert.Contains("live-roulette-landscape", drawn);
         Assert.Contains("longtu-rules-landscape", drawn);
         Assert.Contains("taixiu-rules-landscape", drawn);

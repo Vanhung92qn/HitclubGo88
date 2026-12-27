@@ -26,6 +26,68 @@ Mục mới nhất ở trên cùng.
 - **Tệp:** `ReconciliationOptions.cs`, `MaintenanceVerdict.cs` (chú thích), `MaintenanceVerdictTests.cs`, `CatchUpReconciliation*.cs` (câu ghi chú),
   `docs/VAN-HANH.md` §6.
 
+## 2026-12-27 — Đào Vàng 607: ảnh luật của nút "?" (chat 33 đợt 4, gói 4)
+
+- **Việc**: nút "?" trong menu thoát gọi `showPopupFAQRemote("daovang")` (`PopupBackDaoVang.ts:59-65`) **không kèm hướng** ⇒
+  client mở `PopupFAQ/PopupFAQRemote` ở ngang. Client **không có ảnh luật sẵn** cho game này (bundle `daovang` không chứa trang
+  luật nào) và bảng trả cũng là của ta, nên ảnh do ta vẽ, như Aviator và Bầu Cua Bonus. Tệp: `tools/faq-images/daovang.json`,
+  `backend/src/Platform.Api/Dialects/SimmsJson/Faq/daovang-rules-landscape.png` + `daovang.lock.json`,
+  khoá `daovang` trong `SimmsJsonRest.Faq.cs`. Hợp đồng: mục 16 của `docs/cong/go88/HOP-DONG-DAO-VANG.md`.
+- **Nghiệp vụ**: profile gửi `popupFAQRemoteConfig["daovang"]` đủ mười hai ô của lớp client, `URLs` một tên băm,
+  `URLsPortrait` rỗng (client tự lùi về `URLs`). Ảnh đi qua tuyến `/faq/<ảnh>-<sha8>.png` sẵn có — **không thêm tuyến, không
+  thêm dịch vụ**. Nội dung một trang 1200×520: cách chơi · đặt cược (1 000 – 100 000 000, 1–15 bom) · chế độ tự động · hệ số và
+  trả thưởng (97 %, ví dụ 3 bom / 3 hòn vàng ⇒ x1,62 nhận 16 200, cao nhất x179 213,32) · nhận tiền (NHẬN, dọn sạch bàn, tự nhận
+  sau 30 phút, vào lại đúng ván cũ).
+- **Cạm bẫy**:
+  - 🔴 **Manifest phải là LF.** `Path.write_text` của Python trên Windows đổi `\n` thành CRLF; `.gitattributes` ép `eol=lf` nên
+    bản trong git là LF, còn khoá `daovang.lock.json` lại băm bản CRLF ⇒ `FaqImagesTests` sẽ ĐỎ ở mọi lần checkout sạch (và trên
+    Linux). Ghi lại bằng `newline=""` rồi vẽ lại; kiểm bằng `git ls-files --eol`.
+  - `render.mjs` vẽ **mọi** manifest và chỉ ghi khi **tất cả** đạt. `txmd5-rules-portrait` (588×1584) chập chờn "two draws
+    differ" khi máy đang tải nặng — chạy lại là xong, không ghi gì ra nên không hỏng tệp nào.
+  - Chữ thường của ảnh là **màu trắng trên nền trong suốt**: mở bằng trình xem nền trắng thì chỉ thấy các từ in đậm màu vàng.
+    Đúng như mọi ảnh luật khác, popup của client có nền tối.
+  - Font chữ 22 (cỡ của Aviator) **tràn vùng**: 635 px trên 504 px. Hạ còn 20 và rút gọn vài dòng thì vừa; `render.mjs` tự báo
+    đúng số px nên không phải đoán.
+- **Chốt kiểm**: `DaoVangRulesImageTests` 2/2 (ghim **mọi** con số của ảnh vào `Board`, `BetAdmission`, `Paytable`,
+  `DaoVangOptions`; chứng minh hệ số cao nhất đúng là lớn nhất trong cả 15 bàn), `FaqImagesTests` 19/19, **trọn**
+  `Platform.Api.Tests` 195/195 (profile đời B đổi: `GenerationBFaqTests` nay đếm 26 ảnh và có nút mới).
+
+## 2026-12-27 — Đào Vàng 607: cần gạt kết quả và trang chỉnh cầu (chat 33 đợt 4, gói 3, V882)
+
+- **Việc**: bàn Đào Vàng là bàn của riêng một người, không có ván chung để "ra kết quả". Nên cần gạt đặt **số cục vàng người
+  chơi lấy được trước khi gặp bom** (`rig_gold`; `0` = nổ ngay hòn đầu, "dọn sạch bàn" = `20 − mines`). Lead chốt **phương án B**:
+  cần gạt nằm trên phiên và quyết ở **từng nhát đập** — quyết một lần lúc rút bàn thì vô nghĩa với bàn 1 bom, nơi "hòn đầu là bom"
+  vốn đã đúng 1/20 lần. Tệp: `Games.DaoVang/Rigging.cs` (thuần), `V882_daovang_admin.sql` (mốc EF `20261228082000`),
+  `Platform.Infrastructure/Games/DaoVang/DaoVangSessionStore.cs`, `Platform.Infrastructure/Backoffice/DaoVangAdmin.cs`,
+  `Platform.Admin/AdminDaoVangEndpoints.cs`, `Platform.Admin/web/src/DaoVang.tsx` + `daovang.css` + `public/daovang/`.
+  Hợp đồng dây: mục 15 của `docs/cong/go88/HOP-DONG-DAO-VANG.md`.
+- **Nghiệp vụ**:
+  - `game.daovang_force` — **một lệnh chờ cho mỗi người chơi** (chỉ mục duy nhất một phần). Lệnh có thể kén số bom và mức cược;
+    phiên không khớp thì lệnh **nằm đợi**. Phiên nhận lệnh trong **cùng giao dịch với tiền cược**
+    (`UPDATE … WHERE id = $1 AND status = 1`, đúng 1 dòng) ⇒ một lệnh không bao giờ ăn hai phiên. Gửi lại cùng `idempotency_key`
+    thì cả phần nhận lệnh nằm trong phần bị bỏ qua, bàn và lệnh y nguyên.
+  - `game.daovang_session` thêm `source` (1 rút · 2 lệnh · 3 auto thua), `rig_gold`, `rig_id`; bốn `CHECK` ép đủ ba hình.
+  - Mỗi nhát đập, phiên có cần gạt **dời đúng một quả bom** (`RandomNumberGenerator`): còn thiếu vàng thì dời khỏi ô vừa chọn,
+    đủ rồi thì dời vào. Hòn **đã đập** không đổi, số bom không đổi.
+  - Hai cửa sổ `SECURITY DEFINER` của vai `admin_board_reader`: bảng ngày và chi tiết một phiên. Đếm riêng `ordered`, `autoLost`,
+    `riggedNet` nhưng **vẫn tính vào** thống kê tiền chung — phiên bị lái không bị giấu khỏi sổ.
+  - Trang `Chỉnh cầu → Đào Vàng`: phiên đang chạy vẽ bàn thật những hòn đã đập, bảng phiên của ngày, ô đặt lệnh ba dạng, lệnh chờ
+    và lệnh cũ, thẻ chi tiết ván (cả bàn 4×5 kể cả bom chưa lộ + thang hệ số). Núm **Auto thua** vẫn chỉ ở trang `Auto thua`.
+- **Cạm bẫy và đánh đổi**:
+  - 🔴 Cổng của trigger là `rig_gold IS NULL`, **không phải** `rig_id IS NULL`: phiên auto-thua cũng viết lại bàn mà không có dòng
+    lệnh nào. Dùng `rig_id` thì mọi phiên auto-thua bị DB từ chối.
+  - Núm auto thua là **núm chung** `game.result_control.auto_lose_percent`, đơn vị **phần trăm 0–100** (không phải phần vạn), vì
+    `AutoLose.tsx` và bảng đó dùng chung cho mọi game.
+  - `layout` rút **ngoài** `WithSameKeyAsync`, nên lần gửi lại cùng khoá sinh đúng `intent` cũ; nếu rút bên trong thì `intent` khác
+    nhau ⇒ ném lỗi "cùng khoá khác nội dung" (CLAUDE.md §3.1 rule 3).
+  - `MoveAsync` giờ đòi `AND s.layout = $11` rồi mới ghi `layout = $12`: nước đi chỉ ăn khi bàn vẫn đúng bàn lúc ra quyết định
+    (rule 18), không có đường nào ghi đè bàn của một nước đi song song.
+  - Đối soát không phải đổi: `LedgerReconciler.DaoVang` chỉ so `held` với bảng trả theo (`mines`, `gold`), không đọc `layout`.
+- **Chốt kiểm**: `DaoVangRigTests` 5/5 trên PostgreSQL thật (lệnh kén số bom thì nằm đợi · lệnh cho N cục rồi bom ở hòn kế, cả
+  tay lẫn tự động · NHẬN hai lần trả một lần · núm auto thua nổ hòn đầu, không sinh dòng lệnh · trigger). `DaoVangSessionStoreTests`
+  15/15, `LiveMigrationTests` 16/16. **Đột biến**: bỏ khối `IF EXISTS (… unnest(OLD.opened) …)` trong V882 ⇒ bài trigger **ĐỎ**
+  (`Assert.Throws: No exception was thrown`); khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi build `--no-incremental`
+  ⇒ xanh lại.
 ## 2026-12-27 — Lượt deploy 18: mở Cò Quay Nga, khách ảo Đào Vàng, bản sửa đăng nhập OTP, lệnh nổ hũ Plinko (lead)
 
 - `958939197`, Hitclub 09:02, Go88 09:05, game-probe PASS 56 game ở cả hai cổng. Migration: V881 (cài đặt khách ảo của 607), V891 (lệnh nổ hũ và quyền đọc của trang admin 608).
@@ -78,43 +140,6 @@ Mục mới nhất ở trên cùng.
   PostgreSQL thật (V931 chạy trên DB có sẵn mọi version trước, mọi dòng khác **giống hệt**, host nhận được, chạy lại không tạo thêm; hạ
   kho tên xuống 15.000 thì nó **dừng** và không tạo gì). `DeployConsistencyTests` 40/40, bộ 611 của host 48/48, gateway 6/6, sổ cái 74/74.
 - **Phần kho tên**: 120 khách × 20 ÷ 10 phút = 240 tên trên 24.750 = **0,0097** — tổng vẫn dưới trần 0,5 (CrowdUses.MostPlaced).
-
-## 2026-12-27 — Đào Vàng 607: cần gạt kết quả và trang chỉnh cầu (chat 33 đợt 4, gói 3, V882)
-
-- **Việc**: bàn Đào Vàng là bàn của riêng một người, không có ván chung để "ra kết quả". Nên cần gạt đặt **số cục vàng người
-  chơi lấy được trước khi gặp bom** (`rig_gold`; `0` = nổ ngay hòn đầu, "dọn sạch bàn" = `20 − mines`). Lead chốt **phương án B**:
-  cần gạt nằm trên phiên và quyết ở **từng nhát đập** — quyết một lần lúc rút bàn thì vô nghĩa với bàn 1 bom, nơi "hòn đầu là bom"
-  vốn đã đúng 1/20 lần. Tệp: `Games.DaoVang/Rigging.cs` (thuần), `V882_daovang_admin.sql` (mốc EF `20261228082000`),
-  `Platform.Infrastructure/Games/DaoVang/DaoVangSessionStore.cs`, `Platform.Infrastructure/Backoffice/DaoVangAdmin.cs`,
-  `Platform.Admin/AdminDaoVangEndpoints.cs`, `Platform.Admin/web/src/DaoVang.tsx` + `daovang.css` + `public/daovang/`.
-  Hợp đồng dây: mục 15 của `docs/cong/go88/HOP-DONG-DAO-VANG.md`.
-- **Nghiệp vụ**:
-  - `game.daovang_force` — **một lệnh chờ cho mỗi người chơi** (chỉ mục duy nhất một phần). Lệnh có thể kén số bom và mức cược;
-    phiên không khớp thì lệnh **nằm đợi**. Phiên nhận lệnh trong **cùng giao dịch với tiền cược**
-    (`UPDATE … WHERE id = $1 AND status = 1`, đúng 1 dòng) ⇒ một lệnh không bao giờ ăn hai phiên. Gửi lại cùng `idempotency_key`
-    thì cả phần nhận lệnh nằm trong phần bị bỏ qua, bàn và lệnh y nguyên.
-  - `game.daovang_session` thêm `source` (1 rút · 2 lệnh · 3 auto thua), `rig_gold`, `rig_id`; bốn `CHECK` ép đủ ba hình.
-  - Mỗi nhát đập, phiên có cần gạt **dời đúng một quả bom** (`RandomNumberGenerator`): còn thiếu vàng thì dời khỏi ô vừa chọn,
-    đủ rồi thì dời vào. Hòn **đã đập** không đổi, số bom không đổi.
-  - Hai cửa sổ `SECURITY DEFINER` của vai `admin_board_reader`: bảng ngày và chi tiết một phiên. Đếm riêng `ordered`, `autoLost`,
-    `riggedNet` nhưng **vẫn tính vào** thống kê tiền chung — phiên bị lái không bị giấu khỏi sổ.
-  - Trang `Chỉnh cầu → Đào Vàng`: phiên đang chạy vẽ bàn thật những hòn đã đập, bảng phiên của ngày, ô đặt lệnh ba dạng, lệnh chờ
-    và lệnh cũ, thẻ chi tiết ván (cả bàn 4×5 kể cả bom chưa lộ + thang hệ số). Núm **Auto thua** vẫn chỉ ở trang `Auto thua`.
-- **Cạm bẫy và đánh đổi**:
-  - 🔴 Cổng của trigger là `rig_gold IS NULL`, **không phải** `rig_id IS NULL`: phiên auto-thua cũng viết lại bàn mà không có dòng
-    lệnh nào. Dùng `rig_id` thì mọi phiên auto-thua bị DB từ chối.
-  - Núm auto thua là **núm chung** `game.result_control.auto_lose_percent`, đơn vị **phần trăm 0–100** (không phải phần vạn), vì
-    `AutoLose.tsx` và bảng đó dùng chung cho mọi game.
-  - `layout` rút **ngoài** `WithSameKeyAsync`, nên lần gửi lại cùng khoá sinh đúng `intent` cũ; nếu rút bên trong thì `intent` khác
-    nhau ⇒ ném lỗi "cùng khoá khác nội dung" (CLAUDE.md §3.1 rule 3).
-  - `MoveAsync` giờ đòi `AND s.layout = $11` rồi mới ghi `layout = $12`: nước đi chỉ ăn khi bàn vẫn đúng bàn lúc ra quyết định
-    (rule 18), không có đường nào ghi đè bàn của một nước đi song song.
-  - Đối soát không phải đổi: `LedgerReconciler.DaoVang` chỉ so `held` với bảng trả theo (`mines`, `gold`), không đọc `layout`.
-- **Chốt kiểm**: `DaoVangRigTests` 5/5 trên PostgreSQL thật (lệnh kén số bom thì nằm đợi · lệnh cho N cục rồi bom ở hòn kế, cả
-  tay lẫn tự động · NHẬN hai lần trả một lần · núm auto thua nổ hòn đầu, không sinh dòng lệnh · trigger). `DaoVangSessionStoreTests`
-  15/15, `LiveMigrationTests` 16/16. **Đột biến**: bỏ khối `IF EXISTS (… unnest(OLD.opened) …)` trong V882 ⇒ bài trigger **ĐỎ**
-  (`Assert.Throws: No exception was thrown`); khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi build `--no-incremental`
-  ⇒ xanh lại.
 
 ## 2026-12-27 — Lô Đề 302: chat trên socket mini đời B, vé hiện trong cột vé, khách ảo mua vé (chat 27, gói 3)
 
