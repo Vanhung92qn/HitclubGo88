@@ -173,3 +173,47 @@ internal sealed class SicboWorld
               FROM game.sicbo_round WHERE id = {roundId}
             """);
 }
+
+/// <summary>
+/// A source that makes Tụ Phú Quý raise exactly the gates named, each to the step named, and no other gate — so a test
+/// can settle an exact rate. <see cref="GateBonusDraw.Draw"/> asks it once per ELIGIBLE gate, ascending, and once more
+/// for the step whenever that chance hit; the counter wraps after the last eligible gate, so one instance scripts round
+/// after round the same way.
+/// </summary>
+internal sealed class RaisingGates(params (int Gate, GateBonusBadge Badge)[] wanted) : IRandomSource
+{
+    private static readonly int[] Eligible =
+        [.. Gates.All.Where(gate => GateBonusOdds.Super.ChanceOf(gate.Id) > 0).Select(gate => gate.Id)];
+
+    private int asked;
+    private GateBonusBadge step = GateBonusBadge.None;
+
+    public int NextBelow(int exclusiveMax)
+    {
+        if (exclusiveMax != 10_000)
+        {
+            // The step, against this version's weights: the first value inside the band of the step this gate was given.
+            var weights = GateBonusOdds.Super.Weights;
+            var pick = 0;
+            for (var i = 0; i < GateBonusSteps.All.Count && GateBonusSteps.All[i] != step; i++)
+            {
+                pick += weights[i];
+            }
+
+            return pick;
+        }
+
+        var gate = Eligible[asked];
+        asked = (asked + 1) % Eligible.Length;
+        foreach (var (wantedGate, badge) in wanted)
+        {
+            if (wantedGate == gate)
+            {
+                step = badge;
+                return 0;
+            }
+        }
+
+        return 9_999;
+    }
+}

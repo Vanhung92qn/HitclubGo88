@@ -34,7 +34,7 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
             db,
             Ct,
             gameId: SicboVariants.SuperGameId,
-            richGateDraws: new Raising((DoubleTwo, GateBonusBadge.Doubled), (TotalNine, GateBonusBadge.Tripled)));
+            richGateDraws: new RaisingGates((DoubleTwo, GateBonusBadge.Doubled), (TotalNine, GateBonusBadge.Tripled)));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.BettingAsync(lease, world.DrawOf(TwoTwoFive), Ct);
 
@@ -74,7 +74,7 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
             db,
             Ct,
             gameId: SicboVariants.SuperGameId,
-            richGateDraws: new Raising((DoubleTwo, GateBonusBadge.Doubled), (TotalNine, GateBonusBadge.Tripled)));
+            richGateDraws: new RaisingGates((DoubleTwo, GateBonusBadge.Doubled), (TotalNine, GateBonusBadge.Tripled)));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.BettingAsync(lease, world.DrawOf(TwoTwoFive), Ct);
         var a = await world.Players.PlayerAsync(100_000, Ct);
@@ -111,7 +111,7 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
             db,
             Ct,
             gameId: SicboVariants.SuperGameId,
-            richGateDraws: new Raising((TotalNine, GateBonusBadge.Tripled)));
+            richGateDraws: new RaisingGates((TotalNine, GateBonusBadge.Tripled)));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.BettingAsync(lease, world.DrawOf(TwoTwoFive), Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
@@ -144,7 +144,7 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
             Ct,
             SicboWorld.SignUpClosed,
             SicboVariants.SuperGameId,
-            new Raising((TotalNine, GateBonusBadge.Tripled)));
+            new RaisingGates((TotalNine, GateBonusBadge.Tripled)));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var player = await world.Players.PlayerAsync(1_000_000, Ct);
         var raised = new RaisedGate(TotalNine, 7, 21, GateBonusBadge.Tripled);
@@ -190,7 +190,7 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
             db,
             Ct,
             gameId: SicboVariants.SuperGameId,
-            richGateDraws: new Raising((TotalNine, GateBonusBadge.Tripled)));
+            richGateDraws: new RaisingGates((TotalNine, GateBonusBadge.Tripled)));
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.BettingAsync(lease, world.DrawOf(TwoTwoFive), Ct);
 
@@ -219,22 +219,27 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
             $"INSERT INTO game.sicbo_round_rich_gate (round_id, gate, normal_payout, payout, badge) VALUES ({round.Id}, {DoubleTwo}, 11, 11, 1)"));
         Assert.Equal("ck_sicbo_round_rich_gate_payout", notARaise.ConstraintName);
 
-        // And what the close wrote never moves: the owner is refused by the trigger, the runtime role has no grant at all.
+        // And what the close wrote never moves: the owner itself is refused by the trigger.
         var rewritten = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
             db,
             $"UPDATE game.sicbo_round_rich_gate SET payout = 181 WHERE round_id = {round.Id}"));
         Assert.Equal("GAM03", rewritten.SqlState);
-        var deleted = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
-            db,
-            $"DELETE FROM game.sicbo_round_rich_gate WHERE round_id = {round.Id}"));
-        Assert.Equal("GAM03", deleted.SqlState);
 
-        var runtime = await Assert.ThrowsAsync<PostgresException>(async () =>
+        // The runtime role has neither grant: it may add a row at the close and read one, nothing else. (A DELETE is left to P7b,
+        // which takes a round's whole detail with the round; see SicboRichGateCompactionTests.)
+        foreach (var statement in new[]
+                 {
+                     $"UPDATE game.sicbo_round_rich_gate SET payout = 181 WHERE round_id = {round.Id}",
+                     $"DELETE FROM game.sicbo_round_rich_gate WHERE round_id = {round.Id}",
+                 })
         {
-            await using var command = db.App.CreateCommand($"UPDATE game.sicbo_round_rich_gate SET payout = 181 WHERE round_id = {round.Id}");
-            await command.ExecuteNonQueryAsync(Ct);
-        });
-        Assert.Equal("42501", runtime.SqlState);
+            var runtime = await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                await using var command = db.App.CreateCommand(statement);
+                await command.ExecuteNonQueryAsync(Ct);
+            });
+            Assert.Equal("42501", runtime.SqlState);
+        }
 
         Assert.Equal(
             new RaisedGate(TotalNine, 7, 21, GateBonusBadge.Tripled),
@@ -246,50 +251,6 @@ public sealed class SicboRichGateTests(PostgresFixture fixture)
     {
         await using var command = db.Admin.CreateCommand(sql);
         await command.ExecuteNonQueryAsync(Ct);
-    }
-
-    /// <summary>
-    /// A source that makes Tụ Phú Quý raise exactly the gates named, each to the step named, and no other gate — so a test
-    /// can settle an exact rate. <see cref="GateBonusDraw.Draw"/> asks it once per ELIGIBLE gate, ascending, and once more
-    /// for the step whenever that chance hit; the counter wraps after the last eligible gate, so one instance scripts round
-    /// after round the same way.
-    /// </summary>
-    private sealed class Raising(params (int Gate, GateBonusBadge Badge)[] wanted) : IRandomSource
-    {
-        private static readonly int[] Eligible =
-            [.. Gates.All.Where(gate => GateBonusOdds.Super.ChanceOf(gate.Id) > 0).Select(gate => gate.Id)];
-
-        private int asked;
-        private GateBonusBadge step = GateBonusBadge.None;
-
-        public int NextBelow(int exclusiveMax)
-        {
-            if (exclusiveMax != 10_000)
-            {
-                // The step, against this version's weights: the first value inside the band of the step this gate was given.
-                var weights = GateBonusOdds.Super.Weights;
-                var pick = 0;
-                for (var i = 0; i < GateBonusSteps.All.Count && GateBonusSteps.All[i] != step; i++)
-                {
-                    pick += weights[i];
-                }
-
-                return pick;
-            }
-
-            var gate = Eligible[asked];
-            asked = (asked + 1) % Eligible.Length;
-            foreach (var (wantedGate, badge) in wanted)
-            {
-                if (wantedGate == gate)
-                {
-                    step = badge;
-                    return 0;
-                }
-            }
-
-            return 9_999;
-        }
     }
 
     /// <summary>A source nothing may ask: handed where no draw of Tụ Phú Quý may happen at all.</summary>

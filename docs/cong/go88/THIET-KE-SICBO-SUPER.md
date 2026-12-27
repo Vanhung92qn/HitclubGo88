@@ -260,4 +260,4 @@ Còn phải có (gói dây):
 
 - Đối soát và bốn chỗ đếm của một game mới.
 - Trang chỉnh cầu của admin (mẫu Sun Rồng bản 2), ảnh chụp 390×844 và 1440×900, sáng và tối.
-- Hợp đồng dây (sẽ đặt cạnh hợp đồng của Dragon) và một dòng trong [`README.md`](README.md).
+- Khung dây theo [`HOP-DONG-SICBO-SUPER.md`](HOP-DONG-SICBO-SUPER.md) (khảo sát xong 28/12; mục 13 của nó liệt kê chỗ còn phải đọc).
