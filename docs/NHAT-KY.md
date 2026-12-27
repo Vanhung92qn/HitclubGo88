@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Plinko 608: ảnh luật của nút "Luật chơi" (chat 34, gói 5)
+
+**Việc**: vẽ trang luật cho nút **Luật chơi** trong menu phụ của cảnh Plinko, và cắm nó vào profile.
+
+**Tệp chính**: `tools/faq-images/plinko.json` · `Platform.Api/Dialects/SimmsJson/Faq/{plinko-rules-landscape.png,plinko.lock.json}` ·
+`Platform.Api/Dialects/SimmsJson/SimmsJsonRest.Faq.cs` · `Platform.GameHost.Tests/{PlinkoRulesImageTests.cs,FaqImagesTests.cs}` ·
+`Platform.Api.Tests/Dialects/GenerationBFaqTests.cs` · `docs/cong/go88/HOP-DONG-PLINKO.md` §16.
+
+**Nghiệp vụ đổi gì**
+- Nút gọi `showPopupFAQRemote("plinko")` ở cả hai cổng (Hitclub `T650/PopupBackPlinko.ts:62-68`, Go88 `T649/…:62-68`), không truyền
+  hướng ⇒ prefab ngang, một trang. Ta thêm đúng một mục `plinko` vào `popupFAQRemoteConfig`, ảnh thứ 26 trong `/faq/`.
+- Trang nói: cách chơi (mức cược 1 bi, 10/30/60 bi, 15 ô), bảng hệ số, Thử Vận May, thanh Lượt Quay + vòng quay, mini game + hũ.
+
+**Cạm bẫy**
+- 🔴 **Không ghi trọng số hay xác suất lên trang** — chúng là của nhà cái (cùng quy ước với Bầu Cua Bonus). Trang chỉ nói thứ
+  người chơi đọc được trên bàn.
+- `render.mjs` vẽ **mọi** manifest và chỉ ghi khi tất cả đều đạt: trang đầu tiên tràn khung (677 px trong 504) nên **không ảnh nào
+  được ghi**. Cắt chữ + hạ cỡ 21 → 19 mới qua. Một lượt chạy còn báo `txmd5-rules-portrait: two draws differ` rồi tự hết — vẽ lại
+  là xanh, không có tệp nào bị đổi.
+- Thêm manifest phải khai ở ba chỗ, không thì đỏ: `FaqImagesTests.Names` + `Least`, và hai con số đếm ảnh trong
+  `GenerationBFaqTests` (25 → 26).
+
 ## 2026-12-27 — Plinko 608: trang "Chỉnh cầu → Plinko" (V892) (chat 34, gói 4b)
 
 **Việc**: trang quản trị của Plinko — thống kê, năm hũ, đặt ô rơi, hẹn nổ hũ, huỷ lệnh, công tắc — cộng ô auto thua ở trang

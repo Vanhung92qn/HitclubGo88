@@ -24,6 +24,8 @@
     <ProjectReference Include="..\..\src\Platform.GameHost\Platform.GameHost.csproj" />
     <!-- The load generator is driven against the real game host here (LoadGeneratorTests). -->
     <ProjectReference Include="..\..\src\Platform.LoadGen\Platform.LoadGen.csproj" />
+    <!-- Plinko's numbers are pinned to its remote FAQ page here (PlinkoRulesImageTests); the game itself is not table-hosted. -->
+    <ProjectReference Include="..\..\src\Games.Plinko\Games.Plinko.csproj" />
     <!-- The fit check of the table seams puts Tiến Lên's pure rules behind them (Tables/TableGameFitTests). -->
     <ProjectReference Include="..\..\src\Games.TienLen\Games.TienLen.csproj" />
     <!-- Liêng's rounds are played behind the table seams with its pure rules (Lieng/). -->

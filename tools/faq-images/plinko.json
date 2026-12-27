@@ -1,0 +1,273 @@
+{
+  "about": "Plinko 608 (generation B, both portals): the text of the one page of its remote FAQ popup (key \"plinko\", the \"Luật chơi\" of its back menu: Hitclub subgames/plinko/scripts/T650/PopupBackPlinko.ts:62-68, Go88 subgames/plinko/scripts/T649/PopupBackPlinko.ts:62-68, both showPopupFAQRemote(\"plinko\")) and every number in it, the server's own rules. render.mjs draws the image from it; Platform.GameHost.Tests PlinkoRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Hitclub's lines). The page says the multipliers a player can read off the board and the wheel; the weights behind them, and every chance drawn from them, are the house's own and are not said. The game is played in landscape alone (its popup is asked for with no orientation), so there is no portrait image.",
+  "numbers": {
+    "betLeast": {
+      "value": 100,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:27; client:subgames/plinko/scripts/T650/PlinkoController.ts:96"
+    },
+    "betMost": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:27; client:subgames/plinko/scripts/T650/PlinkoController.ts:96"
+    },
+    "ballsLeast": {
+      "value": 10,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:33; client:subgames/plinko/scripts/T650/PlinkoController.ts:97"
+    },
+    "ballsMid": {
+      "value": 30,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:33"
+    },
+    "ballsMost": {
+      "value": 60,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:33"
+    },
+    "bins": {
+      "value": 15,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:47"
+    },
+    "pay1": {
+      "value": 2000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "pay2": {
+      "value": 5000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "pay3": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "pay4": {
+      "value": 60000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "pay5": {
+      "value": 250000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "pay6": {
+      "value": 1500000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "pay7": {
+      "value": 10000000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+    },
+    "bar10": {
+      "value": 5,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:70"
+    },
+    "bar30": {
+      "value": 10,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:70"
+    },
+    "bar60": {
+      "value": 16,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:70"
+    },
+    "wheel1": {
+      "value": 5000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "wheel2": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "wheel3": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "wheel4": {
+      "value": 50000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "wheel5": {
+      "value": 100000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "wheel6": {
+      "value": 200000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "wheel7": {
+      "value": 1000000,
+      "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47"
+    },
+    "miniLeast": {
+      "value": 20,
+      "source": "repo:backend/src/Games.Plinko/MiniGame.cs:78"
+    },
+    "miniMost": {
+      "value": 100,
+      "source": "repo:backend/src/Games.Plinko/MiniGame.cs:78"
+    },
+    "jackpotSeed": {
+      "value": 5000,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:48"
+    },
+    "jackpotBp": {
+      "value": 100,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:51"
+    },
+    "meterTotal": {
+      "value": 35000,
+      "source": "repo:backend/src/Games.Plinko/Meter.cs:15"
+    },
+    "meterLeast": {
+      "value": 1,
+      "source": "repo:backend/src/Games.Plinko/Meter.cs:42"
+    },
+    "exampleStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:27"
+    },
+    "exampleBalls": {
+      "value": 10,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:33"
+    },
+    "exampleTotalBet": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:40-41"
+    },
+    "examplePay": {
+      "value": 150000,
+      "source": "repo:backend/src/Games.Plinko/Board.cs:62,98"
+    }
+  },
+  "sections": {
+    "intro": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Chọn **tiền cược cho 1 bi** (**${betLeast}** → **${betMost}**) và **số bi** (**${ballsLeast}**, **${ballsMid}** hoặc **${ballsMost}**).",
+          "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:27,33; client:subgames/plinko/scripts/T650/PlinkoController.ts:96-97"
+        },
+        {
+          "text": "Mọi bi đều cược đúng số ấy: thả ${exampleBalls} bi mức ${exampleStake} là **${exampleTotalBet}** tiền cược.",
+          "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:40-41"
+        },
+        {
+          "text": "Bi rơi qua hàng đinh vào **${bins} ô**; mỗi ô trả **hệ số của ô × cược 1 bi**.",
+          "source": "repo:backend/src/Games.Plinko/Board.cs:47,92-98"
+        },
+        {
+          "text": "Ví dụ: 1 bi mức ${exampleStake} vào ô **x${pay6|ratio}** nhận **${examplePay}**.",
+          "source": "repo:backend/src/Games.Plinko/Board.cs:62,98"
+        }
+      ]
+    },
+    "table": {
+      "label": "BẢNG HỆ SỐ",
+      "lines": [
+        {
+          "text": "Ô giữa là **ô Lượt Quay**: không trả tiền, mà nạp thanh Lượt Quay.",
+          "source": "repo:backend/src/Games.Plinko/Board.cs:53,62"
+        },
+        {
+          "text": "Từ giữa ra hai bên: **x${pay1|ratio} · x${pay2|ratio} · x${pay3|ratio} · x${pay4|ratio} · x${pay5|ratio} · x${pay6|ratio} · x${pay7|ratio}**.",
+          "source": "repo:backend/src/Games.Plinko/Board.cs:62"
+        },
+        {
+          "text": "Hai bên **đối xứng**: ô trái và ô phải cùng khoảng cách trả như nhau.",
+          "source": "repo:backend/src/Games.Plinko/Board.cs:103-107"
+        }
+      ]
+    },
+    "meter": {
+      "label": "THỬ VẬN MAY",
+      "lines": [
+        {
+          "text": "Thả bi còn gom **điểm Thử Vận May**, riêng cho **từng mức cược**; đủ **${meterTotal}** điểm là chắc thắng.",
+          "source": "repo:backend/src/Games.Plinko/Meter.cs:15,30"
+        },
+        {
+          "text": "Nút bật từ **${meterLeast}%** số điểm; cơ hội thắng bằng **điểm đang có ÷ ${meterTotal}**.",
+          "source": "repo:backend/src/Games.Plinko/Meter.cs:30,42"
+        },
+        {
+          "text": "Thắng thì mở một **mini game**. Thắng hay thua, điểm đều **về 0**.",
+          "source": "repo:backend/src/Games.Plinko/Meter.cs:30"
+        }
+      ]
+    },
+    "wheel": {
+      "label": "THANH LƯỢT QUAY VÀ VÒNG QUAY",
+      "lines": [
+        {
+          "text": "Bi vào ô giữa nạp thanh Lượt Quay: thanh đầy ở **${bar10}** bi giữa khi thả ${ballsLeast} bi, **${bar30}** khi thả ${ballsMid} bi, **${bar60}** khi thả ${ballsMost} bi.",
+          "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:70"
+        },
+        {
+          "text": "Đầy ngay trong lần thả đó thì được **một vòng quay may mắn**.",
+          "source": "repo:backend/src/Games.Plinko/PlinkoRules.cs:85-101"
+        },
+        {
+          "text": "Ô vòng quay: **x${wheel1|ratio} · x${wheel2|ratio} · x${wheel3|ratio} · x${wheel4|ratio} · x${wheel5|ratio} · x${wheel6|ratio} · x${wheel7|ratio}**, nhân với cược **1 bi**.",
+          "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:33-47,120"
+        },
+        {
+          "text": "Ô **BONUS** không trả tiền mà mở **mini game**.",
+          "source": "repo:backend/src/Games.Plinko/LuckyWheel.cs:24,120"
+        }
+      ]
+    },
+    "mini": {
+      "label": "MINI GAME VÀ HŨ",
+      "lines": [
+        {
+          "text": "Mini game thả thêm **${miniLeast}–${miniMost} bi miễn phí**: bi mini game không tốn tiền cược.",
+          "source": "repo:backend/src/Games.Plinko/MiniGame.cs:78"
+        },
+        {
+          "text": "Mini game có thể có **cấp hai**, có vòng quay riêng (không ô BONUS) và có thể **nổ hũ**.",
+          "source": "repo:backend/src/Games.Plinko/MiniGame.cs:87,90,93; repo:backend/src/Games.Plinko/LuckyWheel.cs:49"
+        },
+        {
+          "text": "**Mỗi mức cược một hũ riêng**: hũ bắt đầu từ **${jackpotSeed} lần** mức cược, **${jackpotBp|percent}%** tiền cược góp vào hũ của mức đó.",
+          "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:48,51"
+        },
+        {
+          "text": "Nổ hũ là nhận **trọn hũ** của mức đang chơi; hũ được nạp lại hạt giống ngay sau đó.",
+          "source": "repo:backend/src/Games.Plinko/PlinkoGame.cs:48"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "plinko-rules-landscape",
+      "key": "plinko",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 19,
+      "lineHeight": 1.3,
+      "lineGap": 6,
+      "labelGap": 6,
+      "sectionGap": 12,
+      "zones": [
+        {
+          "x": 24,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": [
+            "intro",
+            "table",
+            "meter"
+          ]
+        },
+        {
+          "x": 620,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": [
+            "wheel",
+            "mini"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote, page 0 (the back menu's \"Luật chơi\": CommonPrefabsManager.showPopupFAQRemote(\"plinko\") with no orientation, so the landscape prefab and URLs): view 1230x530, the image RAW and centred, not scrolled, no page numbers (one page) - the size Bau Cua Bonus's page is drawn at (baucuabonus.json). No portrait image: the game is played in landscape alone, and fetchImg takes URLs when URLsPortrait is empty"
+    }
+  ]
+}
