@@ -2136,12 +2136,14 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
                     <Money value={day0.returned} />
                   </b>
                 </div>
-                <div>
-                  <span>Ván có thưởng</span>
-                  <b className="tp-gold">
-                    <Money value={day0.bonuses} />
-                  </b>
-                </div>
+                {hasBonus ? (
+                  <div>
+                    <span>Ván có thưởng</span>
+                    <b className="tp-gold">
+                      <Money value={day0.bonuses} />
+                    </b>
+                  </div>
+                ) : null}
                 <div>
                   <span>Ván can thiệp</span>
                   <b>
@@ -2244,7 +2246,7 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
                   <small>{h.gn % 1000}</small>
                 </button>
               ))}
-              {shownHistory.length === 0 ? <span className="tp-dim">Không có ván nào khớp bộ lọc.</span> : null}
+              {shownHistory.length === 0 ? <span className="tp-dim tp-road-empty">Không có ván nào khớp bộ lọc.</span> : null}
             </div>
           ) : (
             <div className="tp-tablewrap">
