@@ -156,6 +156,26 @@ RussianRoulettePopSharedEveryWalletOnItsChamber
 RussianRouletteRoundOfTheDrawKeepsItsCommitment
 RussianRouletteGameKeepsItsSchedule
 RussianRouletteRoundGotWhatItsResultSays
+LongTuEndedRoundEscrowIsEmpty
+LongTuLiveRoundEscrowHoldsItsBets
+LongTuPositionsEqualTheirBets
+LongTuRoundPaidEachPlayerItsReturn
+LongTuRoundOfTheDrawKeepsItsCommitment
+LongTuRoundShowsTheCardsItWasDealt
+LongTuGameKeepsItsSchedule
+LongTuRoundGotWhatItsResultSays
+LongTuCellsArePricedOffTheirBoard
+PlinkoSpinMovedWhatItSays
+PlinkoJackpotHoldsWhatItsSpinsLeft
+PlinkoJackpotMovesOnlyWithASpin
+PlinkoJackpotHoldsItsSeed
+PlinkoTryOpenedWhatItWon
+PlinkoSpinWonWhatItsBallsPay
+DaoVangOpenEscrowHoldsTheStake
+DaoVangEndedEscrowIsEmpty
+DaoVangMainMovedAsTheSessionSays
+DaoVangHeldIsTheTablesFactor
+DaoVangNoSessionIsLeftBehind
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -382,6 +402,26 @@ da3e4d8d235f WITH recent AS (SELECT r.id
 8c58a1443fc2 WITH recent AS (SELECT r.id
 90ad41f920a8 SELECT r.id,
 05e746d822ca SELECT r.id, coalesce(r.starter, 0), coalesce(r.chamber, 0), p.player_id, coalesce(p.retur
+c8b04d6ef433 SELECT r.id,
+acfe23150019 SELECT r.id,
+83f10cad4b04 WITH recent AS (SELECT r.id
+5dfeb0fb3f59 WITH recent AS (SELECT r.id
+2e6e628ba07b WITH recent AS (SELECT r.id
+7ad46da87dfc WITH recent AS (SELECT r.id
+56433256fd0d SELECT r.id,
+313100b07804 SELECT r.id, r.counter, coalesce(r.result, 0), r.shown_blue, r.shown_red, r.odds_blue, r.o
+313100b07804 SELECT r.id, r.counter, coalesce(r.result, 0), r.shown_blue, r.shown_red, r.odds_blue, r.o
+523315604c5d SELECT v.id,
+de3a825e346d SELECT p.id,
+66268d9eccdc SELECT a.owner_id,
+5abcf9c3f656 SELECT v.subject, v.detail, count(*) OVER ()
+22f02e127c8c SELECT v.subject, v.detail, count(*) OVER ()
+b4bc1e05d9ce SELECT s.id, s.kind, s.stake, s.balls, s.steps, s.wheel_bp, s.mini, s.bins_won, s.wheel_wo
+00b2cfebdac9 SELECT s.id,
+4c9c5235ba9d SELECT s.id,
+a2c3bddc2f7b SELECT s.id,
+82ca25bc53b0 WITH paytable (mines, gold, factor) AS (VALUES (1::smallint, 1::smallint, 102::bigint), (1
+90c81fc9fa16 SELECT s.id,
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -444,7 +484,7 @@ d417653ced3d SELECT a.owner_id,
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
 7cae2eb7a957 SELECT k.code::bigint,
-c71740a3f9f8 SELECT s.game_id::bigint,
+8d106b62f6ed SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 4adc82e4231b WITH horizon AS (
 4c1197473b5f SELECT s.id,
@@ -517,6 +557,11 @@ CompactedTableStacksNetToZero books
 CompactionBatchBalances books
 CompactionHorizonHolds books
 CrowdShownAsItBet operational
+DaoVangEndedEscrowIsEmpty books
+DaoVangHeldIsTheTablesFactor books
+DaoVangMainMovedAsTheSessionSays books
+DaoVangNoSessionIsLeftBehind operational
+DaoVangOpenEscrowHoldsTheStake books
 EndedRoundEscrowIsEmpty books
 GameHasItsSwitch operational
 GameKeepsItsSchedule operational
@@ -570,6 +615,15 @@ LoDeGameKeepsItsSchedule operational
 LoDeHouseTookWhatTheDrawLeft books
 LoDeLiveDrawEscrowHoldsItsTickets books
 LoDeTicketsGotWhatTheirSheetSays books
+LongTuCellsArePricedOffTheirBoard books
+LongTuEndedRoundEscrowIsEmpty books
+LongTuGameKeepsItsSchedule operational
+LongTuLiveRoundEscrowHoldsItsBets books
+LongTuPositionsEqualTheirBets books
+LongTuRoundGotWhatItsResultSays books
+LongTuRoundOfTheDrawKeepsItsCommitment books
+LongTuRoundPaidEachPlayerItsReturn books
+LongTuRoundShowsTheCardsItWasDealt books
 Md5BookIsItsBets books
 Md5PayoutFollowsItsDice books
 Md5RoundHasItsCommitment books
@@ -587,6 +641,12 @@ NumberGamePositionsEqualTheirBets books
 NumberGameRoundPaidEachPlayerItsReturn books
 NumberGameWindowGotWhatItsBallsSay books
 OutboxLagWithinThreshold operational
+PlinkoJackpotHoldsItsSeed books
+PlinkoJackpotHoldsWhatItsSpinsLeft books
+PlinkoJackpotMovesOnlyWithASpin books
+PlinkoSpinMovedWhatItSays books
+PlinkoSpinWonWhatItsBallsPay books
+PlinkoTryOpenedWhatItWon books
 PromoBudgetMovedAsItsMoveSays books
 PromoBudgetMovesOnlyByQuestsAndMoves books
 QuestRewardPaidAsItsClaimSays books

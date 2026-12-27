@@ -168,7 +168,7 @@ internal sealed partial class LongTuNarrator(
             betting.Of(watcher.PlayerId),
             betting.SeatBets,
             told.Seats,
-            told.Seats.Length,
+            AtTable(),
             own,
             result,
             told.History,
@@ -663,6 +663,14 @@ internal sealed partial class LongTuNarrator(
         var newestFirst = await database.BackgroundAsync(token => store.ReadPaidRoundsAsync(LongTuWire.HistoryShown, token), stop);
         return [.. newestFirst.Reverse().Select(paid => new LongTuPast(paid.Counter, (int)paid.Result, paid.BlueScores, paid.RedScores))];
     }
+
+    /// <summary>
+    /// How many are at the table (<c>tTU</c>): the players whose zones watch the game here, counted once each, the asker among them — a
+    /// zone that has just subscribed is one of them before any seat is read again, so its own table never says there is nobody
+    /// (the client shows one less, <c>setTotalUser</c> LTC:796-800). The seats told beside it (<c>tPs</c>) carry the gold a read brought,
+    /// so they can be a second behind this count.
+    /// </summary>
+    private int AtTable() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().Count();
 
     /// <summary>
     /// Who is at the table: the players whose zones watch the game here, as the table's figures have them. NOT through the database's
