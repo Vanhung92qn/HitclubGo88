@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
+using Games.Slots.Cc30;
 using Games.Slots.Witcher;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -16,42 +17,62 @@ using Platform.Protocol.Slots;
 namespace Platform.GameHost.Games.Slots.Cc30;
 
 /// <summary>
-/// The cc30 slot family in the game host (docs/THIET-KE-SLOT-CC30.md §4): its session store, one cc30 game a version (the Witcher), the
-/// pump of its jackpots' channels, and the draws of its trial play. Added before the cc30 socket (<see cref="Cc30Hosting.AddCc30"/>), as
-/// every cc30 game is; another version is one more line here.
+/// The cc30 slot family in the game host (docs/THIET-KE-SLOT-CC30.md §4): its session store, one cc30 game a version, the pump of its
+/// jackpots' channels, and the draws of its trial play. Added before the cc30 socket (<see cref="Cc30Hosting.AddCc30"/>), as every cc30
+/// game is; another version is one more line in <see cref="Version"/>.
 /// </summary>
 internal static class Cc30SlotHosting
 {
-    public static IServiceCollection AddCc30Slots(this IServiceCollection services)
+    /// <summary>
+    /// The family's own services, and the cc30 game of ONE version. A portal that serves two versions calls this once for each
+    /// (SocketDialects.AddPortalGames), so everything but the version's <see cref="ICc30Game"/> is added with TryAdd: the store, the
+    /// pools, the history, the trial's randomness and the pump are the family's, one of each however many versions a portal serves.
+    /// <see cref="ServiceCollectionHostedServiceExtensions.AddHostedService{T}"/> is itself a TryAddEnumerable of the type, so the pump
+    /// is one too.
+    /// </summary>
+    /// <param name="gameId">The gid of the version to host; it must have frames here (<see cref="Version"/>).</param>
+    public static IServiceCollection AddCc30Slots(this IServiceCollection services, short gameId)
     {
+        var (slot, frames) = Version(gameId);
         services.TryAddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
         services.TryAddSingleton(provider => new Cc30SlotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton(new Cc30SlotTrialRandom(new CryptoRandomSource()));
-        return services
-            .AddCc30Clock()
-            .AddSingleton(provider => new Cc30SlotSessionStore(
+        services.AddCc30Clock();
+        services.TryAddSingleton(provider => new Cc30SlotSessionStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<BusinessCalendar>(),
                 new CryptoRandomSource(),
                 provider.GetRequiredService<IConfiguration>(),
-                provider.GetRequiredService<ILogger<Cc30SlotSessionStore>>()))
-            .AddSingleton(provider => new Cc30SlotServices(
+                provider.GetRequiredService<ILogger<Cc30SlotSessionStore>>()));
+        services.TryAddSingleton(provider => new Cc30SlotServices(
                 provider.GetRequiredService<Cc30SlotSessionStore>(),
                 provider.GetRequiredService<Cc30SlotPoolReader>(),
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<IGameSwitches>(),
                 provider.GetRequiredService<Cc30Clock>(),
-                provider.GetRequiredService<Cc30SlotTrialRandom>().Source))
+                provider.GetRequiredService<Cc30SlotTrialRandom>().Source));
+        return services
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
-                new WitcherGame(),
-                new WitcherFrames(),
+                slot,
+                frames,
                 provider.GetRequiredService<Cc30SlotServices>(),
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
             .AddHostedService<Cc30SlotJackpotPump>();
     }
+
+    /// <summary>
+    /// A version's rules and its frames, by gid: the one place the host names either. A gid of the family with nothing here stops the
+    /// host (CLAUDE.md rule 16) — a portal would otherwise serve a game whose client is told nothing.
+    /// </summary>
+    private static (ICc30Slot Slot, ICc30SlotFrames Frames) Version(short gameId) => gameId switch
+    {
+        WitcherGame.Gid => (new WitcherGame(), new WitcherFrames()),
+        _ => throw new InvalidOperationException(
+            $"The cc30 slot {gameId} has no frames in the game host (Cc30SlotHosting.Version). Refusing to start."),
+    };
 }
 
 /// <summary>

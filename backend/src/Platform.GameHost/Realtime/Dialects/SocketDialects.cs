@@ -62,7 +62,7 @@ using XiToVariants = Games.XiTo.XiToVariants;
 using Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.FourReels;
-using Games.Slots.Witcher;
+using Games.Slots.Cc30;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.GameHost.Games.Slots.Cc30;
 using Games.BatMon;
@@ -134,7 +134,8 @@ internal static class SocketDialects
                 LongTuGame.GameId => services.AddLongTu(configuration),
                 PlinkoGame.GameId => services.AddPlinko(),
                 DaoVangGame.GameId => services.AddDaoVang(configuration),
-                WitcherGame.Gid => services.AddCc30Slots(),
+                // Every version of the cc30 slot family: the family's services once, each version's own cc30 game (AddCc30Slots).
+                _ when Cc30Slots.Of(game) is not null => services.AddCc30Slots(game),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -345,8 +346,8 @@ internal static class SocketDialects
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On,
                 // Tài Xỉu Live's and Xóc Đĩa Live's rows, as their narrators told them (docs/cong/go88/HOP-DONG-LIVE.md §4).
                 [.. provider.GetServices<ILiveGenerationBLobbyRow>()],
-                // The Witcher's tile, on a portal that serves the game; its switch is read with its pools (HOP-DONG-WITCHER.md §7).
-                provider.GetRequiredService<PortalGames>().Serves(WitcherGame.Gid)
+                // The cc30 slots' tiles, on a portal that serves any version of the family; a version's switch is read with its pools.
+                Cc30Slots.All.Any(slot => provider.GetRequiredService<PortalGames>().Serves(slot.GameId))
                     ? provider.GetRequiredService<Cc30SlotPoolReader>()
                     : null))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
