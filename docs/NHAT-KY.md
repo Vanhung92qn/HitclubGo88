@@ -39,6 +39,23 @@ Mục mới nhất ở trên cùng.
   - **`WALLET_TYPE.NORMAL` là 1**, không phải 0 (`slotlib.js:307`): ví người chơi là `WalletData.wallets['1']`.
   - **Trang quản trị đọc lưới trước khi ảnh kịp tải**: bước lưới của `cc30slot-admin` gọi cả 20 ảnh là hỏng ở lần đọc đầu
     (bắt gặp ở Go88, 27/12; ảnh chụp một giây sau thì đủ). Nay chờ ảnh tải xong mới đọc; ảnh không bao giờ tải vẫn làm bước đỏ.
+  - **Bước đi của bản này không mang `Marks`.** Dấu phụ của họ cc30 là ký hiệu con một ô đeo thêm mà **vẫn giữ hình của mình**
+    (mặt dây chuyền của Thợ Săn). Wild phụ của Clutch thì **thay hẳn ô** nó rơi vào, nên `Matrix` đã mang mã 12 ở đó và dán thêm
+    huy hiệu là vẽ đúng một hình hai lần; khối art của 631 trong `cc30Slots.ts` cũng không khai `mark` nào, nên mỗi dấu gửi đi là
+    một ô trang quản trị được bảo vẽ mà không vẽ (`Cc30SlotPage.tsx:112`). Nơi giữ chỗ wild phụ rơi xuống là `spin.SubWilds`.
+  - 🔴 **`until()` hỏi hàm kiểm NGAY**, nên chốt "lần đọc này bằng lần đọc trước" chốt sau hai lần đọc cách nhau vài mili giây và
+    **không chứng minh gì**: Playwright giao khung đã gửi sau khi socket mang đi, nên `fg` cuối cùng của vòng miễn phí vẫn còn trên
+    đường trong khi sổ đã nói ván xong — một vòng chín lượt đếm ra tám (Go88, 27/12; hiện vật có đủ chín khung). Nay đòi yên
+    **ba lần đọc liền** (1,5 s) mới đọc con số.
+  - **Lượt server tự quay được quyền mở vòng miễn phí** (hai Scatter là đủ): bước e2e không đặt lệnh nào mà đòi cả hai ván đóng là
+    đỏ oan, và vòng miễn phí để đứng đó còn làm nút quay thường không bấm được ở bước sau. Nay chơi cho hết rồi mới đọc sổ. Vòng
+    **tái kích hoạt** cũng vậy: số lượt nợ lấy từ `fta` của khung cuối, không phải hằng số bảy.
+  - **Gói client mang bản sao thứ hai của mười ảnh ký hiệu trả tiền**, tên có hậu tố 8 ký tự hệ 16 (`_autoatlas/trang_191ae6a91/9710_2.png`
+    và `9710_2_c2913d57.png`, đủ mười cặp; Scatter `A`, wild `K`, ba Linh Vật không có cặp). Ở 631 guồng vẫn lành vì tra theo `symbolCode`,
+    chỉ **thanh thông tin dòng thắng** thiếu hình nhỏ của 2, 4, 7, 8 (`PaylineInfoModule` tra theo tên) — chat 04 vá chung ở gói client sau,
+    không chặn mở 631. e2e nay đọc khung hình của mọi ô đang hiện ở **mọi lần đọc màn hình** (`SlotSymbolModule.updateSymbolFrame`,
+    `C/T279/SlotSymbolModule.ts:274-279`, gán cả khung `null` khi tra hụt và chỉ cảnh báo), không đọc `opacity` (hoạt ảnh dòng thắng tự hạ
+    `opacity` — cảnh báo của chat 40) và không so tên xin với tên nhận (`changeToBlurSymbol` dời tên giữa vòng quay).
 - **Kiểm**: `*Cc30LineTableTests*`, `*PitchRhythmRulesTests*`, `*PitchRhythmRtpTests*`, `*PitchRhythmFramesTests*` (9 bài, ghim
   theo bản ghi của nhà cung cấp, có cả hai trường hợp `nMx`/`fMx`), `*PitchRhythmSchemaTests*` (PG thật) đều xanh.
 

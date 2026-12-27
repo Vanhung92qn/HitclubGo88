@@ -86,6 +86,7 @@ const BET_ID = '10';
 const LADDER = '1;1000,2;2000,3;5000,4;10000,5;20000,6;50000,7;100000,8;200000,9;500000,a;1000000';
 const POOLS = 10; // one GRAND a bet level (V1060)
 const FREE_SPINS = 7; // PitchRhythmSpin.FreeSpins, what two Scatters open
+const BOARD = 5 * 4; // PitchRhythmSymbols.Reels x Rows: the cells one open board shows
 const JACKPOT_CHANNEL = `presence-${SERVICE}-jackpot`;
 const JACKPOT_NAMESPACE = `/p-${SERVICE}-jackpot`;
 // game.cc30_slot_force kinds (Games.Slots.PitchRhythm.PitchRhythmOrders) and the tier a pop names (JackpotTier.Grand).
@@ -337,9 +338,19 @@ function installHelpers() {
       return held ? held.gameLogic : null;
     },
     models() { const g = this.logic(); return g ? g.getDataModel() : null; },
+    // Every symbol the board is showing and whether it got its picture. The bundle of this version carries a SECOND copy of each
+    // of the ten paying symbols' png under an 8-hex suffix (_autoatlas/trang_191ae6a91/9710_2_c2913d57.png and nine more), and the
+    // client keys its sprite-frame dictionary by the file's own name: a symbol whose key the twin took draws NOTHING, while every
+    // frame, ledger and reconciliation check stays green. SlotSymbolModule.ts:275-278 only warns.
+    cells() {
+      return this.all('SlotSymbolModule')
+        .filter((c) => c.isValid && c.node && c.node.activeInHierarchy && c.symbolCode)
+        .map((c) => ({ code: c.symbolCode, drawn: Boolean(c.sprite && c.sprite.spriteFrame), opacity: c.node.opacity }));
+    },
     pitch() {
       const store = this.store();
       if (!store) return null;
+      const cells = this.cells();
       const models = this.models() || {};
       const session = store.playSession || {};
       const wallet = models.WalletData && models.WalletData.wallets ? models.WalletData.wallets : {};
@@ -373,6 +384,7 @@ function installHelpers() {
         freeWin: session.freeGameWinAmount ?? null, collected: session.collectedProgress ?? null,
         wildInfos: session.wildInfos ? { ...session.wildInfos } : null, scatterCount: session.scatterCount ?? null,
         jackpotCutscene: this.jackpotCutscene(),
+        cellsSeen: cells.length, cellsBlank: cells.filter((c) => !c.drawn).map((c) => c.code),
         totalWin: this.shownAt(AT.totalWin) ? this.textsUnder(AT.totalWin) : null,
         winEffect: this.shownAt(AT.winEffect) ? this.textsUnder(AT.winEffect) : null,
       };
@@ -380,12 +392,16 @@ function installHelpers() {
     // The pop's own cutscene (T289/JackpotWinModule): the amount it was given and the label it counts up to. Its node is a prefab the
     // director puts under CutsceneControl when the pop plays, so it is found by its component, not by a path.
     jackpotCutscene() {
-      const m = this.live('JackpotWinModule');
+      // This version's pop does NOT extend the family's JackpotWinModule (L/T289): it is JackpotWinModule9710 → JackpotWinBase9710
+      // → WinCutsceneBase9710 (C/T498/WinCutsceneModule9710.ts:413), and what it was given rides in `content`, which BaseCutscene
+      // sets as the pop starts (L/T289/BaseCutscene.ts:44) and is null before that.
+      const m = this.all('JackpotWinModule9710').find((c) => c.isValid);
       if (!m) return null;
+      const content = m.content || null;
       return {
-        shown: this.seen(m.node), type: m.jackpotType || null, value: m.jackpotValue ?? null,
-        counted: m.currentValue ?? null,
-        label: m._lbWinAmount ? m._lbWinAmount.string : (m.winAmount ? this.pathOf(m.winAmount) : null),
+        shown: this.seen(m.node), type: content ? (content.jackpotType || null) : null,
+        value: content ? Number(content.jackpotValue ?? 0) : null,
+        label: m._lbWinAmount ? m._lbWinAmount.string : null,
       };
     },
     // A button of the scene, pressed as a player presses it: the node the scene names, or - when the prefab puts cc.Button a level
@@ -510,7 +526,7 @@ function installHelpers() {
 class StepFailed extends Error {}
 const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [],
-  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], console: [],
+  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], console: [], cellsSeen: 0, cellsBlank: [],
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -599,7 +615,15 @@ const said = (from = 0, many = 60) => rec.console
   .slice(-many).map((m) => `${m.atMs} ${m.type} ${m.text}`);
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
-const slot = (page) => ev(page, () => window.__slot.pitch());
+const slot = async (page) => {
+  const screen = await ev(page, () => window.__slot.pitch());
+  // Kept from every read, so one blank symbol anywhere in the run fails the standing check below even if no step looked at it.
+  if (screen && screen.cellsSeen > 0) {
+    rec.cellsSeen += screen.cellsSeen;
+    for (const code of screen.cellsBlank) if (!rec.cellsBlank.includes(code)) rec.cellsBlank.push(code);
+  }
+  return screen;
+};
 
 // ------------------------------------------------------------------------------------------------ the steps
 async function logIn(page) {
@@ -699,7 +723,19 @@ async function playFreeRound(page, countFrom, tapFrom, sessionPublicId, timeoutM
     }
     return null;
   }, timeoutMs, 1_000);
-  return { finished, tapped, saidFrom, requests: cc30('out', FREE_REQUEST, countFrom).length };
+  // Playwright hands a sent frame over after the socket has carried it, so the round's last fg can still be on its way here when
+  // the books already say the round is over: let the count go QUIET before it is read, or it comes up one short. Quiet means the
+  // same number three polls running - until() asks its check straight away, so "this read equals the one before it" settles on two
+  // reads taken milliseconds apart and proves nothing (it let a round of nine be read as eight).
+  let counted = -1;
+  let quietReads = 0;
+  await until(() => {
+    const now = cc30('out', FREE_REQUEST, countFrom).length;
+    quietReads = now === counted ? quietReads + 1 : 0;
+    counted = now;
+    return quietReads >= 3 ? now : null;
+  }, 20_000, 500);
+  return { finished, tapped, saidFrom, requests: counted };
 }
 
 async function main() {
@@ -765,16 +801,30 @@ async function main() {
       { sent: blank.sent, step: blank.step ? { id: blank.step.id, v: blank.step.v, bId: blank.step.bId, isF: blank.step.isF, s: blank.step.s, pCL: blank.step.pCL ?? null, wa: blank.step.wa ?? null } : null,
         books: blank.session, ledger: gold(), wallet: (blankWallet ?? await slot(page)).wallet, screen: blank.screen });
 
-    // 5. Two spins the server draws by itself.
+    // 5. Two spins the server draws by itself - no order at all, its own draw end to end. Two Scatters is all the free round takes,
+    // so a drawn spin may legitimately open one: it is played out before the next spin is asked for, because a free round left
+    // standing leaves the normal spin unpressable and the step after it would read a board nobody ordered.
     const drawnBefore = gold();
     const drawn = [];
-    for (const round of [1, 2]) drawn.push(await spinThrough(page, `drawn ${round}`));
-    const paid = drawn.reduce((sum, s) => sum + (s.session?.won ?? 0), 0);
+    const drained = [];
+    for (const round of [1, 2]) {
+      const spun = await spinThrough(page, `drawn ${round}`);
+      drawn.push(spun);
+      if (spun.step?.id && sessionOf(spun.step.id)?.status === 1) {
+        const freeFrom = rec.cc30.length;
+        const played = await playFreeRound(page, freeFrom, freeFrom, spun.step.id, 240_000);
+        drained.push({ round, finished: Boolean(played.finished), tapped: played.tapped, requests: played.requests });
+      }
+    }
+    // Read back after the draining: what a free round paid lands on the session the paid spin opened.
+    const drawnRows = drawn.map((s) => (s.step?.id ? sessionOf(s.step.id) : null));
+    const paid = drawnRows.reduce((sum, row) => sum + (row?.won ?? 0), 0);
     const drawnWallet = await until(async () => { const s = await slot(page); return digits(s.wallet) === gold() ? s : null; }, 30_000);
-    rec.step('two spins the server drew by itself: two sessions in the books, the ledger = before − two bets + what they paid',
-      drawn.every((s) => s.pressed === 'pressed' && s.session?.totalBet === BET && s.session.status === 2)
+    rec.step('two spins the server drew by itself: two sessions in the books, each settled, the ledger = before − two bets + what they paid',
+      drawn.every((s) => s.pressed === 'pressed' && s.session?.totalBet === BET)
+      && drawnRows.length === 2 && drawnRows.every((row) => row?.totalBet === BET && row.status === 2)
       && gold() === drawnBefore - 2 * BET + paid && Boolean(drawnWallet),
-      { sessions: drawn.map((s) => s.session), paid, ledger: gold(), wallet: (drawnWallet ?? await slot(page)).wallet,
+      { sessions: drawnRows, freeRounds: drained, paid, ledger: gold(), wallet: (drawnWallet ?? await slot(page)).wallet,
         screens: drawn.map((s) => s.screen) });
 
     // 6. The free game, ordered - and left in the middle of, which is the only way a session of this version stands open.
@@ -1006,6 +1056,14 @@ const checks = [
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
   ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
   ['every cc30 frame read', rec.decodeErrors.length === 0, rec.decodeErrors.slice(0, 5)],
+  // The bundle of this version carries a SECOND, hash-suffixed copy of each of the ten paying symbols' png, and the client keys its
+  // sprite-frame dictionary by the file's own name: a symbol whose key the twin took draws NOTHING while every frame, ledger and
+  // reconciliation check stays green. The frame is read off the live cells at every screen read of the run, and a miss really does
+  // show (C/T279/SlotSymbolModule.ts:274-279 assigns the null frame and only warns) - the count proves the check saw cells at all.
+  // A board of this version is 5 reels x 4 rows, so a run that read fewer than twenty cells in all never saw one: without that floor
+  // a renamed component or a board that never opened would read as clean.
+  ['every symbol the board showed had its picture', rec.cellsSeen >= BOARD && rec.cellsBlank.length === 0,
+    { cellsSeen: rec.cellsSeen, blank: rec.cellsBlank }],
 ];
 if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
 if (lobbySeen.lobbyJackpotTable) checks.push(['the build of the JP1 excuse serves the table reviewed', lobbySeen.lobbyJackpotTable.same, lobbySeen.lobbyJackpotTable]);
