@@ -153,6 +153,8 @@ public sealed class Cc30TableChatChannelTests
 
         public string DisplayName => "Người chơi";
 
+        public string Avatar => "Avatar3";
+
         public void SendTable(Cc30WireMessage[] group) => Table.Add(TextOf(group));
 
         public void SendPrivate(string eventName, JsonNode data, string serviceId)
@@ -174,6 +176,8 @@ public sealed class Cc30TableChatChannelTests
         public long PlayerId => 994_158;
 
         public string DisplayName => "Người chơi";
+
+        public string Avatar => "Avatar3";
 
         public void SendTable(Cc30WireMessage[] group) => Table.Add(TextOf(group));
 
