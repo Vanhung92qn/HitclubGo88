@@ -17,13 +17,13 @@ public sealed class MaintenanceWordsTests
     /// Every game id production runs (game.game_switch on 2026-12-12, less 404, 501 and 508: V730; less 13, 402 and 408: V731; less the
     /// sixteen slot games of V732; less 415, 422 and 426: V733; less 427 and 507: V734; less 9, 12, 14, 16, 303 and 506: V735;
     /// less 305, 306, 325 and 329: V736) — and the Hitclub and Go88 versions the switch holds, from V571 to V790 (2026-12-18; the
-    /// database's own list is checked against the names by LobbyGameNamesTests).
+    /// database's own list is checked against the names by LobbyGameNamesTests), The Witcher among them from V960.
     /// </summary>
     private static readonly short[] ProductionGames =
     [
         1, 2, 4, 5, 6, 7, 8, 100, 199, 206, 302, 313, 320, 321, 322, 323, 324, 327, 328, 400, 407, 420, 435,
-        601, 602, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305, 2306, 2400, 2415, 2422, 2506,
-        3001, 3012,
+        601, 602, 603, 604, 620, 2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305, 2306, 2400, 2415, 2422,
+        2506, 3001, 3012,
     ];
 
     /// <summary>

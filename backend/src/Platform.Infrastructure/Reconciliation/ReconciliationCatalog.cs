@@ -25,6 +25,7 @@ public static class ReconciliationCatalog
         new TaiXiuJackpotReconciliation(),
         new TrenDuoiReconciliation(),
         new AviatorReconciliation(),
+        new Cc30SlotReconciliation(),
         new SlotDayReconciliation(),
         new LoDeReconciliation(),
         new BaccaratReconciliation(),
@@ -52,6 +53,7 @@ public static class ReconciliationCatalog
     [
         new GameSwitchesReconciliation(),
         new CompactedLedgerReconciliation(),
+        new Cc30SlotReconciliation(),
         new SlotDayReconciliation(),
         new BanCaReconciliation(),
         new AdminMoneyReconciliation(),
