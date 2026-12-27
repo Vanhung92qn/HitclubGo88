@@ -88,6 +88,9 @@ public static class CrowdDay
         611 => 100,
         // Long Tu 612's table (V942; ticket 25 of đợt 4): standing guests, the table's count shown from them.
         612 => 100,
+        // Sicbo Dragon 2407's table (V1006; ticket 37 of đợt 4): standing guests, the room's count (cps) and the lobby row's bar
+        // shown from them — the bar measures by 100 (RoomItem3998.js:38-72).
+        2407 => 100,
         _ => 0,
     };
 
