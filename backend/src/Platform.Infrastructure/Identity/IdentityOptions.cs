@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using Platform.Core.Identity;
 using Platform.Core.Ledger;
 
 namespace Platform.Infrastructure.Identity;
@@ -26,13 +27,21 @@ public sealed class IdentityOptions
     /// </summary>
     public const string TotpKeyConfigKey = "Identity:TotpKey";
 
+    /// <summary>
+    /// <c>Identity__CaptchaColourShare</c>: of a hundred captchas, how many are of the colour kind (<see cref="CaptchaKinds"/>). Absent
+    /// means 0 — the plain kind alone. A value that is not a whole number of 0 to 100 stops the host: a typo must not change what the
+    /// players are asked, quietly.
+    /// </summary>
+    public const string CaptchaColourShareKey = "Identity:CaptchaColourShare";
+
     private const int TotpKeyBytes = 32;
 
-    private IdentityOptions(long signupGrant, bool registrationOpen, byte[]? totpKey)
+    private IdentityOptions(long signupGrant, bool registrationOpen, byte[]? totpKey, CaptchaKinds captchaKinds)
     {
         SignupGrant = signupGrant;
         RegistrationOpen = registrationOpen;
         TotpKey = totpKey;
+        CaptchaKinds = captchaKinds;
     }
 
     /// <summary>
@@ -51,6 +60,9 @@ public sealed class IdentityOptions
 
     /// <summary>The key the players' authenticators are sealed with, or null when the portal has none (the feature is closed).</summary>
     public byte[]? TotpKey { get; }
+
+    /// <summary>How often the image captcha is of the colour kind.</summary>
+    public CaptchaKinds CaptchaKinds { get; }
 
     /// <summary>
     /// The lab gate the virtual-coin control features share (the jackpots, set-result): a feature that forges or hides the
@@ -76,7 +88,24 @@ public sealed class IdentityOptions
                 $"{SignupGrantKey} must be a whole number of coins between 1 and {MaxSignupGrant}; got '{text}'.");
         }
 
-        return new IdentityOptions(grant, RegistrationOpenFrom(configuration), TotpKeyFrom(configuration));
+        return new IdentityOptions(grant, RegistrationOpenFrom(configuration), TotpKeyFrom(configuration), CaptchaKindsFrom(configuration));
+    }
+
+    /// <summary>The colour kind's share. Absent or empty: none of it.</summary>
+    private static CaptchaKinds CaptchaKindsFrom(IConfiguration configuration)
+    {
+        var text = configuration[CaptchaColourShareKey];
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return new CaptchaKinds(0);
+        }
+
+        if (!int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var share) || share > 100)
+        {
+            throw new InvalidOperationException($"{CaptchaColourShareKey} must be a whole number from 0 to 100; got '{text}'.");
+        }
+
+        return new CaptchaKinds(share);
     }
 
     /// <summary>The sealing key, or null when the portal does not carry one. Present but unusable stops the host.</summary>

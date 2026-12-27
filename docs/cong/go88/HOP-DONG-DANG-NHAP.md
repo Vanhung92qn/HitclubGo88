@@ -508,7 +508,7 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
 
 | Đường | Client gọi | Server làm | Trả |
 |---|---|---|---|
-| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha; không đọc thân | `{auth: 1, c: {color: 0, token, b64, message: ""}}` |
+| `POST /api/user/auth` (cả `?register=get-captcha`) | nạp profile, mở popup đăng nhập / đăng ký, bấm làm mới | cấp một captcha; không đọc thân | `{auth: 1, c: {color: 0, token, b64, message}}` — `message` là nhãn của ảnh (xem mục Captcha) |
 | `POST /api/user/login` | [H] PDN | captcha trước, rồi đăng nhập | `data: [{session_id, token, token2, username, fullname}]` |
 | `POST /api/user/register` | [H] PDK | công tắc đăng ký, captcha, rồi `SignUpAsync` | như đăng nhập |
 | `GET /api/user/verify?token=&fg=` | mục 2.6 | `VerifySessionAsync` | sống: như đăng nhập; hết hay bị khoá: `{status: "FAIL", code: 401, message, data: []}`; không rõ: HTTP 503 (dưới đây) |
@@ -546,13 +546,29 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
 **Captcha** (luôn hiện khi đăng nhập):
 - Chủ duyệt Q7 + Q8 (13/12, lead cổng chuyển): *"đồng ý duyệt"*. Nghĩa là:
   - ảnh kiểu A2: chữ đặc lấy từ đường viền DejaVu Sans, như bảng mẫu đã gửi chủ;
-  - 4 ký tự, gõ chữ hoa hay chữ thường đều được;
+  - 4 ký tự (loại thường), gõ chữ hoa hay chữ thường đều được;
   - bỏ các ký tự dễ nhầm `0 O o 1 l I i`;
   - bảng gập: loại một chữ cái là loại cả hai dạng ⇒ 23 chữ (a–z trừ i, l, o; mỗi chữ hiện ra dạng hoa hoặc thường) cộng các số 2–9,
     tức 31 ký hiệu (`CaptchaAlphabet.Symbols`).
-- Ảnh (`CaptchaPainter`): PNG RGBA 200×50 nền trong suốt. Mỗi ký tự một màu đậm, cỡ 40–56 px, độ cao và độ nghiêng lệch nhau, dời vào
-  trong khung nếu chạm mép; thêm 1–2 đường sóng mảnh và 170 chấm màu. Client ghép `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và
-  trình duyệt tự nhận PNG.
+- 🔴 **Hai loại ảnh** (chat 03 đợt 4, gói 3a, 27/12 — chủ báo site thật có loại "gõ các ký tự một màu"):
+
+  | Loại | Vẽ | Phải gõ | Nhãn (`c.message`) |
+  |---|---|---|---|
+  | thường | 4 ký hiệu, mỗi ký hiệu một màu | cả 4 | `Nhập các ký tự bên dưới` |
+  | màu | 6 ký hiệu đúng HAI màu | 2–3 ký hiệu của màu được gọi tên, theo đúng thứ tự trái→phải | `Hãy nhập các ký tự màu <đỏ\|xanh lá\|xanh dương\|tím>` |
+
+  - **Nhãn là chữ của server**: client chỉ hiển thị (`T024/CaptchaManager.ts`:111-124 đọc `c.message`; `T024/Captcha.ts`:42-46
+    `showMessage` đặt vào `lbMessage`). Ba popup đều nối `lbMessage` trong prefab: đăng nhập (`PopupDangNhapPublic.prefab` — popup mà
+    `showPopupDangNhap` dựng, `T642/CommonPrefabsManager.ts`:1162-1164 [H] / :1093-1095 [G]; `PopupDangNhap.prefab` không được dựng ở đâu),
+    đăng ký, đổi mật khẩu. `c.color` **không chỗ nào đọc** (chỉ gán ở CaptchaManager:116) ⇒ server vẫn gửi `0`.
+  - **Cặp màu không bao giờ đọc nhầm nhau**: (đỏ, xanh lá), (đỏ, xanh dương), (tím, xanh lá). Không có cặp xanh lá–xanh dương hay
+    đỏ–tím. Sóng và chấm nhiễu của loại màu vẽ bằng **xám**, không bao giờ bằng màu của ký hiệu.
+  - **Tỉ lệ**: khoá `Identity:CaptchaColourShare` (0–100, phần trăm số ảnh ra loại màu). Chỉ `IdentityOptions` đọc khoá; mã của captcha
+    nhận một con số qua DI (`CaptchaKinds`) — giá trị ngoài 0–100 hay không phải số ⇒ **host không khởi động**. Mặc định trong mã (không
+    có khoá) = 0; `deploy/compose.portal.yml` đặt `"50"` cho api của cả hai cổng ("khoảng nửa nửa", chủ 18/12).
+- Ảnh (`CaptchaPainter`): PNG RGBA 200×50 nền trong suốt. Mỗi ký tự một màu đậm, cỡ 40–56 px (loại màu 30–42 px, 6 ký hiệu chia đều
+  khung), độ cao và độ nghiêng lệch nhau, dời vào trong khung nếu chạm mép; thêm 1–2 đường sóng mảnh và 170 chấm. Client ghép
+  `"data:image/jpg;base64," + b64` (`T024/Captcha.ts`) và trình duyệt tự nhận PNG.
   - Bộ ghi PNG tự viết (`PngEncoder`: `ZLibStream` của .NET, CRC-32 tự viết); không `System.Drawing`, không gói NuGet.
   - Vẽ chỉ bằng phép tính IEEE (hàm sin tự viết, không `Math.Sin`) và nguồn ngẫu nhiên tiêm vào (`ICaptchaRandom`; production dùng
     `RandomNumberGenerator`) ⇒ cùng nguồn thì cùng điểm ảnh trên mọi máy. Bài golden băm điểm ảnh RGBA, không băm byte PNG (byte nén có
@@ -566,13 +582,19 @@ vá (`C:\Hitclubgo88\Client\go88-m1`) cùng mã. PDK = `T619/PopupDangKy.ts`. Qu
     `d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e`). Ta không phát tệp phông nào, và tên dữ liệu không chứa "Bitstream"
     hay "Vera".
 - Kho `identity.captcha` (V575): khoá chính là SHA-256 của token (token `cp_` + 32 byte ngẫu nhiên); đáp án lưu dạng rõ đã gập chữ
-  thường. Khoảng 31⁴ ≈ 0,92 triệu đáp án: băm cũng dò lại được ngay, nên băm không che gì; dòng sống 4 phút và chỉ dùng một lần.
-  Ràng buộc cột `ck_captcha_answer` và bộ sinh dùng chung MỘT bảng ký hiệu (bài test thử đủ 94 ký tự in được); ảnh chỉ vẽ dạng hoa hay
-  thường của nó.
+  thường — với loại màu là 2–3 ký hiệu của màu được gọi tên, KHÔNG phải cả 6 ký hiệu vẽ ra. Khoảng 31⁴ ≈ 0,92 triệu đáp án: băm cũng dò
+  lại được ngay, nên băm không che gì; dòng sống 4 phút và chỉ dùng một lần. Ràng buộc cột `ck_captcha_answer` và bộ sinh dùng chung MỘT
+  bảng ký hiệu (bài test thử đủ 94 ký tự in được); ảnh chỉ vẽ dạng hoa hay thường của nó. **V822** nới ràng buộc từ đúng 4 ký hiệu thành
+  2–4 (chỉ nới, không backfill, chạy được trên DB đang sống).
 - Hạn 240 s (client tự báo hết hạn sau 180 s, CAP `timeCaptchaExpired`); một lần dùng bằng cập nhật có điều kiện (kiểm số dòng = 1); so
   bằng phép so thời gian hằng; sai đáp án thì captcha VẪN đã bị tiêu. `IdentityHousekeeping` xoá dòng 1 giờ sau khi hết hạn.
-- Một loại captcha cho cả đăng nhập lẫn đăng ký: PDK:53 chỉ chạy `start()` một lần mỗi vòng đời node, và đóng popup đăng ký thì client
-  chuyển loại về Login (PDK:282). `?register=get-captcha` được nhận và bỏ qua.
+- Một đường cấp ảnh cho cả đăng nhập lẫn đăng ký: PDK:53 chỉ chạy `start()` một lần mỗi vòng đời node, và đóng popup đăng ký thì client
+  chuyển loại về Login (PDK:282). `?register=get-captcha` được nhận và bỏ qua — không chọn được loại ảnh theo đường gọi, vì cả ba popup
+  dùng chung một `CaptchaManager.data`; loại ảnh rút ngẫu nhiên từng lần cấp.
+- e2e `captcha-colour` (`e2e/genb-captcha-colour.mjs`, chạy bằng `e2e/genb-local.mjs` với `Identity__CaptchaColourShare=100`): popup đăng
+  nhập có nhãn gọi tên màu, nhãn đúng bằng `c.message`, nằm TRÊN ảnh 200×50; đáp án trong DB là 2–3 ký hiệu; sáu lần bấm làm mới đều ra
+  loại màu và không cùng một màu; popup đăng ký hiện cùng kiểu nhãn; gõ sai bị từ chối ("Mã xác thực không đúng") và client nhận ảnh mới;
+  gõ đúng các ký hiệu của màu được gọi thì vào sảnh. Xanh ở cả hai cổng 27/12.
 - Không cửa sau: không cờ bỏ captcha, không đáp án cố định, không đường test trong mã production. Bài test đọc đáp án trong DB thử.
 
 **Đăng nhập**, server xét theo thứ tự:

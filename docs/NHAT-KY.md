@@ -65,6 +65,58 @@ Mục mới nhất ở trên cùng.
   15/15, `LiveMigrationTests` 16/16. **Đột biến**: bỏ khối `IF EXISTS (… unnest(OLD.opened) …)` trong V882 ⇒ bài trigger **ĐỎ**
   (`Assert.Throws: No exception was thrown`); khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi build `--no-incremental`
   ⇒ xanh lại.
+## 2026-12-27 — Lượt deploy 18: mở Cò Quay Nga, khách ảo Đào Vàng, bản sửa đăng nhập OTP, lệnh nổ hũ Plinko (lead)
+
+- `958939197`, Hitclub 09:02, Go88 09:05, game-probe PASS 56 game ở cả hai cổng. Migration: V881 (cài đặt khách ảo của 607), V891 (lệnh nổ hũ và quyền đọc của trang admin 608).
+- **Mở 611 Cò Quay Nga ở hai cổng lúc 09:06**, sau khi pha `russianroulette-flow` đạt 9/9 trên màn hình thật ở cả hai cổng. Mở sau lượt này chứ không trước: ô lịch sử cược cần `created_time` của gói này.
+  Đang mở: Hitclub 45 game, Go88 46 (609 chỉ Go88, chờ client gói Z).
+- **Khoá `IDENTITY_TOTP_KEY` từ lượt này mới được bật** (chờ chủ): bản ở lượt 17 nhớ người đang nợ mã theo ảnh captcha, mà client vứt ảnh đó khi nhận mã 271, nên tài khoản đặt "luôn hỏi mã" sẽ
+  không vào được. Nay nhớ theo tên tài khoản (`3ccf840b1`).
+- **Bốn bài kiểm đỏ sẵn trên main** (chat 03 chạy trọn `Platform.Identity.Tests` mới thấy): quyền của vai trò admin trên schema `lobby` từ V841, khung banner đời B từ V831, danh sách slot, hũ 610 và 611 chưa có
+  trang nổ. Đều là kỳ vọng cũ, không phải lỗi mã. Vì sao lọt: mỗi gói chỉ chạy lớp test của chỗ mình sửa, còn bốn bài này đếm cả cụm. Phiếu dọn dẹp cuối đợt chạy trọn bộ test một lần.
+- `JackpotPopAdminSwitchTests` có danh sách `WaitingForTheirPage` (610, 611): trang admin nào nổ được hũ thì phải rút game đó ra khỏi danh sách, không thì bài đỏ.
+- **Khách ảo của game mới tăng dần trong 20 phút sau deploy**: bản cài đặt có hiệu lực sau 90 giây, và mỗi tên chỉ đổi chỗ khi hết phiên 20 phút của nó. Vào ngay sau deploy thấy thưa là đúng.
+
+## 2026-12-27 — Client, gói Z phần hai: chat Keno 2415, thẻ khách hàng thân thiết, đăng nhập hỏi mã, chưa build (chat 04)
+
+- **Việc**: K10 và K11 (hộp chat Keno 2415: cùng hai lỗi của Number Game), LY1 (hộp tài khoản), DN1 (đăng nhập hỏi mã Authenticator), mỗi vá một commit trên hai nhánh client, thử bằng Preview, đối chứng
+  bằng bản build gói Y. Mục "Chờ gói Z" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md). K11 chờ chủ duyệt cùng N10.
+- **Khác mô tả ban đầu ở ba chỗ**:
+  - LY1 chỉ xảy ra khi trả lời tới sau khi hộp đã đóng (engine đặt mọi ô của thành phần đã huỷ về null), không phải mỗi lần mở hộp.
+  - DN1: câu "Mã xác thực không được để trống!" là của client, hiện lúc bấm OK ở ô 6 số. Miễn mã 271 như các mã kia thì hết câu đó nhưng hỏng ca đóng ô rồi đăng nhập lại, nên vá chỗ khác.
+  - Câu hướng dẫn captcha ở popup đăng nhập đã hiện sẵn: popup đang chạy là `PopupDangNhapPublic.prefab`, không phải `PopupDangNhap.prefab`. Không vá.
+- **Cạm bẫy**: tên prefab không nói prefab nào đang chạy; xem chỗ `cc.instantiate` rồi đo trên trang trước khi sửa.
+
+## 2026-12-27 — Cò Quay Nga 611: bàn ảo và chat ảo (chat 24, gói 2)
+
+- **Việc**: bước 6 của phiếu 24 — khách ảo của 611 (hợp đồng `docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md` mục 8.5). Chỉ **hiển thị**: không
+  một dòng cược, không một bút toán, không ví. Game **không có ghế** (mục 6.11) nên khách chỉ hiện ở bốn chỗ: tổng các cửa (`bs[].v`,
+  `bs[].bc` của 8000/8002/8007), số người ở bàn (`tTU`), danh sách `8016`, và chat.
+- **Tệp chính**: `Games/RussianRoulette/RussianRouletteGuests.cs` (công tắc `RussianRoulette:Bots:Enabled`, đám đông trên `CrowdNames`,
+  danh sách đọc lại mỗi 5 phút) · `…/RussianRouletteVirtualTable.cs` (kế hoạch một ván, ví tiền giả, cái bàn) ·
+  `…/RussianRouletteVirtualTableFigures.cs` (bọc quanh số thật) · `…/RussianRouletteChatComposer.cs` + `…/RussianRouletteGuestChatter.cs` ·
+  `Platform.Infrastructure/Games/RussianRoulette/RussianRouletteCrowdStore.cs` · `V931_russianroulette_bot_settings.sql` +
+  mốc EF `20261228131000` · `CrowdDay.SeedPeak` thêm 611 · `deploy/compose.portal.yml` thêm `RussianRoulette__Bots__Enabled: "true"`.
+  Khuôn: Bát Môn 601 và Hắc Hồng 610, chép theo CLAUDE.md §2.
+- **Nghiệp vụ đổi**: `IRussianRouletteRoundStore.CloseAsync` nhận thêm `JackpotClose? shown` — tiền khách ảo **góp hũ như tiền thật** và
+  tên khách được chia suất hũ ở cửa nổ, nhưng **không trả đồng nào** (`JackpotStake.Wallet = false`). 🔴 `shown` **null** khi host chưa
+  đọc xong đám đông: ván đó **bỏ qua** bước hũ hẳn — chia lúc ấy sẽ dồn cả hũ vào ví người thật.
+- 🔴 **Cạm bẫy riêng của game này — chat suýt lộ kết quả**: hàng ván mang kết quả từ lúc **quyết toán**, nhưng người chơi chỉ thấy khi
+  khẩu súng nổ, nằm **sâu trong** màn hoạt cảnh mà `8006` mở ra. Dàn bài của client (mục 4): quay ổ 4,5 s → tung xu 6,5 s → các phát súng
+  `TIME_BULLET_WIN_LIST` [4, 8, 12, 16, 20,5, 26], cộng 1,5 s toast ⇒ mốc nói được là **12,5 s + viên** kể từ `8006`, thêm 7 s nếu nổ hũ.
+  Trước mốc đó chat chỉ nói cửa mình mong (`Fire`). Cửa sổ nói kết quả còn 10–11,5 s, bài kiểm ghim đúng khoảng đó cho cả 12 trường hợp.
+- **Cạm bẫy thứ hai — `tTU` và "có ai nghe không" là hai số khác nhau**: `narrator.Watching` giữ nghĩa *zone người thật ở host này* (chat
+  đọc nó cho `talk_unwatched`), còn `tTU` gọi `figures.Watching(count)` ngay tại chỗ gửi khung. Gộp hai thứ làm một thì chat tự coi là
+  "có người nghe" nhờ chính khách ảo của nó — đúng lỗi Hắc Hồng đã tránh.
+- **Cạm bẫy thứ ba — khoá cửa trong kế hoạch**: Hắc Hồng đánh số cửa 0..8 nên chỉ số mảng **là** mã cửa. Của 611 mã cửa là 10, 11, 1..6
+  (`Entries.All`) và hũ khoá theo **mã cửa** (`game.russianroulette_bet.entry`), nên kế hoạch lưu mã cửa, mảng tra qua `Entries.IndexOf`.
+  Lưu chỉ số sẽ trả suất hũ sai cửa mà vẫn xanh ở mọi bài đếm tiền.
+- **Kiểm**: `RussianRouletteVirtualTableTests` 12/12 (cùng một ván ra cùng một bàn trên mọi host; chip đúng của bàn; mọi cược xuống trước
+  90 % pha cược; tiền khách vào hũ đúng từng tên; tắt công tắc ⇒ trống; chưa đọc đám đông ⇒ `null`; vàng của khách theo cược và theo tiền
+  trả; 12 mốc nói kết quả; đường cầu; hơn 6.000 câu chat, phần lớn đọc một lần). `RussianRouletteBotSettingsMigrationTests` trên
+  PostgreSQL thật (V931 chạy trên DB có sẵn mọi version trước, mọi dòng khác **giống hệt**, host nhận được, chạy lại không tạo thêm; hạ
+  kho tên xuống 15.000 thì nó **dừng** và không tạo gì). `DeployConsistencyTests` 40/40, bộ 611 của host 48/48, gateway 6/6, sổ cái 74/74.
+- **Phần kho tên**: 120 khách × 20 ÷ 10 phút = 240 tên trên 24.750 = **0,0097** — tổng vẫn dưới trần 0,5 (CrowdUses.MostPlaced).
 
 ## 2026-12-27 — Lượt deploy 17: khách ảo Hắc Hồng, ô thưởng 3012 trên trang chỉnh cầu, Nuôi số 302, đăng nhập hỏi OTP; mở Long Tu (lead)
 
@@ -86,6 +138,37 @@ Mục mới nhất ở trên cùng.
   lên nhau); N10 chỉ bật hai nhãn thì chữ "CHAT" nằm sau ô chọn bàn, phải dời chỗ.
 - **Cạm bẫy**: editor chỉ ghi nhận tệp đổi từ bên ngoài sau khi cửa sổ của nó được chọn một lần rồi nhường chỗ. Chưa vậy thì `/update-db` vẫn trả "Changes submitted" mà không biên dịch gì, và Preview
   chạy mã cũ: lượt thử đầu ra đúng bằng bản chưa vá. Kiểm bằng nội dung của tệp đã biên dịch, không kiểm bằng giờ.
+
+## 2026-12-27 — Captcha màu bên cạnh captcha thường, nhãn do server gửi (chat 03 đợt 4, gói 3a)
+
+- **Việc**: chủ báo site thật có loại captcha "gõ các ký tự một màu" (ảnh `login.png`), loại đang có chỉ là "gõ hết bốn ký tự"
+  (`dangky.png`). Nay server rút ngẫu nhiên giữa hai loại: **thường** (4 ký hiệu, nhãn `Nhập các ký tự bên dưới`) và **màu**
+  (6 ký hiệu đúng hai màu, chỉ gõ 2–3 ký hiệu của màu được gọi tên, nhãn `Hãy nhập các ký tự màu <đỏ|xanh lá|xanh dương|tím>`).
+  Tỉ lệ `Identity:CaptchaColourShare`, `deploy/compose.portal.yml` đặt `"50"` cho api hai cổng; mặc định trong mã là 0.
+- **Mã**: `Platform.Core/Identity/CaptchaPuzzle.cs` (mới: hai loại, bảng từ màu, cặp màu, `CaptchaKinds`), `CaptchaPainter` (bảng màu
+  có tên, 6 ký hiệu chia đều khung, nhiễu **xám**), `CaptchaAlphabet.Fold` nhận 2–4 ký hiệu, `CaptchaStore` + `IssuedCaptcha` mang cả
+  câu đố, `IdentityOptions.CaptchaKindsFrom` (chỉ chỗ này đọc khoá), `SimmsJsonRest.IssueCaptchaAsync` gửi `c.message`,
+  **V822** nới `ck_captcha_answer` từ đúng 4 thành 2–4 ký hiệu (chỉ nới, không backfill). Hợp đồng:
+  `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.7.
+- 🔴 **Không chọn được loại theo đường gọi**: ba popup (đăng nhập, đăng ký, đổi mật khẩu) dùng chung một `CaptchaManager.data` và popup
+  đăng nhập còn dùng lại ảnh chưa hết hạn ⇒ `?register=get-captcha` không nói lên gì. Loại rút từng lần cấp.
+- 🔴 **Cặp màu không bao giờ đọc nhầm nhau**: tiếng Việt gọi cả lá lẫn dương là "xanh", nên một ảnh chỉ có (đỏ, xanh lá), (đỏ, xanh
+  dương) hoặc (tím, xanh lá). Nhiễu (sóng, chấm) của loại màu vẽ xám để không ai đếm nhầm nó là ký hiệu.
+- **Không phải vá client**: `c.color` không chỗ nào đọc — nhãn phải đi bằng `c.message`. Tôi từng báo popup đăng nhập thiếu nhãn vì
+  `PopupDangNhap.prefab` không nối `lbMessage`; chat 04 đo lại bản đã phát hành: popup đăng nhập client dựng là
+  `PopupDangNhapPublic.prefab` (có nối), `PopupDangNhap.prefab` không nơi nào dựng ([H] `T642/CommonPrefabsManager.ts`:1162-1164).
+- **Cạm bẫy của e2e** (`e2e/genb-captcha-colour.mjs`, phase `captcha-colour` với tỉ lệ 100):
+  - `showPopupDangKy(t, e)` **không trả về gì** và `e = null` nghĩa là `MiniGameNode.popupNode` — node của sảnh, không có trong cảnh
+    đăng nhập ⇒ popup dựng ra mà không bao giờ hiện. Màn đăng nhập tự truyền node của cảnh ([H] `T592/LoadingScene.ts`:559-568), e2e
+    bấm đúng nút đó.
+  - `spriteFrame.getTexture()` của sprite ra **2048×2048**: đó là atlas của ảnh tạm trong prefab. Đọc `getRect()`, và **chờ** — token
+    về cùng trả lời REST, ảnh về một nhịp sau (`Captcha.showCaptcha` nạp data URI).
+  - Bấm "Đăng nhập" hai lần tạo **hai** popup; ảnh của popup bị huỷ về sau ném `TypeError … spriteFrame` (Cocos `_destruct` xoá tham
+    chiếu của component đã huỷ). Bấm một lần.
+- **Kiểm**: `CaptchaPuzzleTests` (9 bài, có "tỉ lệ nào cũng vẫn phải đọc ảnh" cho 0…100 và "nửa nửa" 400–600/1000),
+  `CaptchaPainterTests` (golden điểm ảnh của loại màu + đếm đúng hai màu có mặt, hai màu kia 0 điểm), `CaptchaStoreTests` trên
+  PostgreSQL thật (V822 nhận 2 ký hiệu, từ chối 1 và 5), `Platform.Architecture.Tests` 127/127, `Platform.Api.Tests` 195/195 (golden
+  Composition ghi lại), `*Composition*` của GameHost 4/4, e2e `captcha-colour` **xanh ở cả hai cổng**.
 
 ## 2026-12-27 — Lượt deploy 14, 15, 16: bảy game mới lên production, máy dò sau deploy báo oan hai lần (lead)
 
@@ -264,6 +347,60 @@ Mục mới nhất ở trên cùng.
   (1,21× · 1,53× · 2,02× · 3,03×), `tP` 48–50, **0 dòng `game.daovang_session`** của họ, và phiên thật của người chơi xếp đúng chỗ trong cùng danh sách.
 - **Dọn**: xoá `DaoVangModule.cs` của gói 1 — không ai đăng ký nó (`Program.cs` không có), game vào qua `SocketDialects.AddPortalGames` như Bát Môn.
 - **Chưa làm** (gói sau): trang chỉnh cầu + chi tiết ván, ảnh luật ở `SimmsJsonFaq`.
+
+## 2026-12-27 — Mèo Tài Lộc 605: trang admin, lưới ép là lưới MỞ ĐẦU, nổ hũ ảo (V862), ảnh luật (chat 31, gói 2)
+
+- **Việc**: gói 2 của 605 sau khi gói 1 vào main. Bốn phần theo phiếu: trang admin mục Slot, một dòng `game.slot_virtual_board`, đọc bốn
+  ảnh trợ giúp của client đặt cạnh mã, và trả lời "cảnh 224 có vẽ người chơi khác hay khung chat không".
+- **Tệp chính**: `Games.Slots/{SlotMachine,SpinChooser}.cs` · `Games.Slots/MeoTaiLoc/{MeoTaiLocMachine,MeoTaiLocTumble}.cs` ·
+  `Platform.Infrastructure/Backoffice/SlotAdmin.cs` · `Platform.Admin/web/src/{MiniSlot,SlotParts,AutoLose,gameNames}.tsx|ts` +
+  `minislot.css` · `web/public/minislot/meotailoc/symbol-0…10.png` (+ `SOURCES.md` mục 8) · `tools/minislot_admin_art.py` ·
+  `Persistence/Sql/V862_meotailoc_virtual_board.sql` (+ mốc EF `20261228062000_MeoTaiLocVirtualBoard`) ·
+  `e2e/minislot-admin.mjs` + pha `minislot-admin-meo`. Hợp đồng: `docs/cong/go88/HOP-DONG-SLOT-LON.md` §6.10–§6.12;
+  thiết kế trang: `docs/THIET-KE-ADMIN-SLOT.md`.
+- 🔴 **Lưới ép của 605 là lưới MỞ ĐẦU, không phải cả lượt.** Một lượt của 605 là `[lưới | lưới lấp mỗi tầng | hệ số]`, mà mỗi lưới lấp phải
+  khớp **đúng** số ô tầng trước xoá — người vận hành không viết nổi, và trang **không được phép** tự rải (đó là ngẫu nhiên quyết định tiền,
+  CLAUDE.md §3.2 quy tắc 15). Cách làm: `ISlotMachine` thêm **hai thành viên mặc định** — `AcceptsOrder(laid)` (mặc định gọi `Accepts`) và
+  `Complete(random, laid, free)` (mặc định trả nguyên) —; `SlotAdmin.OrderAsync` nhận lệnh bằng `AcceptsOrder`; `SpinChooser.Choose` gọi
+  `Complete` **ngay trong giao dịch của lượt quay** rồi **vẫn** kiểm `Accepts` như cũ. 605 cài đè cả hai: nhận đúng 30 ô thuộc họ ký hiệu, và
+  `Complete` rơi tầng + rút hệ số lượt miễn phí đúng như `Draw(random, free)` làm. Lệnh 30 ô không bao giờ lẫn với cả lượt (cả lượt ngắn nhất
+  là `30×1+1 = 31` ô). **Mọi game khác không đổi một dòng hành vi nào** (mặc định của interface = cái cũ).
+- **Trang admin**: 605 là game thứ năm của mục Slot. Hai thứ mới của chính trang:
+  - `Game` thêm `rows` (3 ở mọi game, 5 ở 605) và `bonus`; `screenOrder` đọc `rows` thay vì cứng 3 hàng; CSS thêm `.ms-grid.r6` và hai cỡ
+    nhỏ `.ms-mini-grid.r6`. 605 **không có vòng thưởng** (bốn ảnh luật không in vòng nào) nên hai số bonus của khung lớn không vẽ; không có
+    X2 thì dùng cờ `Game.gamble` 606 đã thêm.
+  - **Sáu lưới mẫu** của 605 nói theo SỐ LƯỢNG, không theo dòng: Không trúng · 8 J · 8 Ngọc lục bảo · 12 Ngọc lục bảo · 4 Scatter · 4 Jackpot.
+- 🔴 **Hai lỗi trình bày bắt được bằng chính ảnh chụp trang** (xem rồi sửa rồi xem lại, đúng quy trình phiếu):
+  - ảnh ký hiệu cao tới 128 px **tràn khỏi ô**: một ô lưới có `min-height: auto` (= chiều cao nội dung) nên `max-height: 100%` và
+    `aspect-ratio: 1` đều thua ⇒ thêm `min-width: 0; min-height: 0` cho `.ms-cell`, ảnh trong ô và ảnh trong bảng màu;
+  - **nền sân trắng**: `.ms` mang `game.key` làm lớp và chỉ lớp đó đặt `--ms-bg-1/2`; thiếu khối thì `linear-gradient(…, var(--ms-bg-1), …)`
+    không có màu nào ⇒ nền về trắng của trang và chữ kem không đọc được. Thêm `.ms.meotailoc`, màu lấy từ chính cảnh của nó
+    (`subgames/slotcandy/Sprites/_2/background.jpg`). **606 cũng thiếu khối của nó** — đã báo lead, sửa là một dòng cùng chỗ.
+- **Ký hiệu**: 11 ảnh cắt từ **Spine** `Spines/Cat_Symbol`, không phải atlas plist như bốn game trước. Mã ký hiệu → ảnh đọc từ attachment
+  thân của animation `<mã>_idle` trong `Cat_Symbol.json`, không đoán. Bẫy: atlas Spine (libgdx) `rotate: true` xoay **thuận chiều kim đồng hồ**,
+  ngược hẳn với plist cocos2d `rotated` (ngược chiều) — xoay nhầm thì trái tim và cái quạt lộn ngược. `minislot_admin_art.py` thêm bảng
+  `SPINES` và cờ `--spine-rev` vì hai PNG của Cat_Symbol ở HEAD khác bản rev mặc định cũ.
+- **V862**: bật nổ hũ ảo cho 605 y như V871 làm cho 606; `SlotVirtualBoard` đọc thẳng `ISlotMachine` nên chỉ cần thêm 605 vào theory của
+  `SlotVirtualBoardTests`. `game.slot_virtual_board WHERE enabled` là **một con số đếm toàn cụm**: 10 → 11 ở `BigSlotAdminTests`.
+- **Khách ảo và chat: KHÔNG, và đó là kết luận có bằng chứng**. Cảnh `MeoTaiLoc.fire` có 179 `cc.Node`, không nút nào tên chat/player/user/
+  avatar/rank, 0 lần xuất hiện chuỗi `chat` trong cả tệp cảnh; `SlotCandyController.ts` cũng không có. Không vẽ thì không làm — ghi vào
+  hợp đồng §6.10 kèm `file:dòng`. (Nghĩa là gid 605 **không** vào `CrowdDay.SeedPeak`, tổng ghế + khách giữ nguyên 0,349.)
+- **Ảnh luật** (4 trang, cắt và đọc cả bốn): bảng trả từng số khớp `Rates` đúng từng ô; Scatter ×6/×10/×200; mọi hệ số nhân **TỔNG CƯỢC**
+  (30 × mức cược) chứ không nhân mức cược; ≥ 4 Jackpot trên 30 ô = nổ hũ, ≥ 4 Scatter = 10 lượt miễn phí; rơi tầng không giới hạn, dừng khi
+  không còn ký hiệu nào đủ 8; lượt miễn phí có hệ số ×2–×4, tái kích +10 lượt (`SlotSpinStore.cs:363` cộng đúng), và trả theo tổng cược của
+  **lượt kích hoạt**. Bảng đối chiếu 16 dòng ở hợp đồng §6.12 — **không câu nào của ảnh trái với mã**.
+- **Một phép đột biến** (mã tiền mới): bỏ `opening` trong `MeoTaiLocMachine.Complete` ⇒ `Games.Slots.Tests` **ĐỎ 2/24** (lưới trả về không
+  phải lưới người vận hành đặt). Khôi phục bằng cách **ghi tệp mới** (`unlink` rồi viết, mtime = bây giờ) và chạy lại trên build
+  `--no-incremental` ⇒ 27/27 xanh.
+- **Đo**: `MeoTaiLocMachineTests` 24/24 · `AdminPresetGridTests` 14/14 (6 ca mới: mỗi lưới mẫu mở ra đúng cái tên nó nói) ·
+  `SlotVirtualBoardTests` 13/13 · trên PostgreSQL thật (55522) `MeoTaiLocMigrationTests` 2/2, `MigrationStreamTests` 8/8,
+  `LobbyGameNamesTests` 2/2, `BigSlotAdminTests` 4/4, `SlotAdminTests` 13/13, `SlotSectionAdminTests` 5/5 · golden composition
+  `Platform.GameHost.Tests` 4/4 và `Platform.Api.Tests` 8/8 (không dòng nào đổi) · pha e2e `minislot-admin-meo` (cùng kịch bản của 606,
+  `E2E_MINISLOT_GAME=605`) **Hitclub 28/28, Go88 28/28**, đối soát sạch cả hai.
+- 🔴 **Bẫy đã dính, ghi lại**: `dotnet test … --filter-class` **không** tự thấy PostgreSQL — thiếu `ConnectionStrings__PlatformTest` thì
+  `PostgresFixture` gọi `Assert.Skip` và lượt chạy vẫn in **"Passed!"**. Lần đầu `MigrationStreamTests` ra `total: 8, succeeded: 1,
+  skipped: 7` mà exit 0. Chạy test có DB phải đặt **cả** `ConnectionStrings__PlatformTest` **và** `PLATFORM_REQUIRE_DATABASE=1` (biến thứ hai
+  biến "bỏ qua" thành lỗi), rồi đọc dòng `skipped:`.
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì

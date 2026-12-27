@@ -12,6 +12,22 @@ Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên tra
 > `TayDuKyMachine.Accepts` đòi, nên lệnh của trang không bao giờ bị server từ chối. Ký hiệu cắt từ atlas client (`SOURCES.md` mục 7). Đo đầu–cuối:
 > pha `minislot-admin` của `e2e/genb-local.mjs`.
 
+> **Thêm Mèo Tài Lộc (605) 27/12:** mục Slot nay có **năm** game. 605 là lưới **6×5 = 30 ô**, không dòng, không X2 và **không có vòng thưởng**,
+> nên `Game` của `MiniSlot.tsx` thêm `rows` (3 ở mọi game, 5 ở 605) và `bonus`; `screenOrder` đọc `rows` thay vì cứng 3 hàng, CSS có `.ms-grid.r6`
+> và hai cỡ nhỏ `.ms-mini-grid.r6`. Ký hiệu cắt từ **Spine** của client (`SOURCES.md` mục 8), không phải atlas plist.
+>
+> 🔴 **Lưới ép của 605 là lưới MỞ ĐẦU, không phải cả lượt.** Một lượt của 605 là `[lưới | lưới lấp mỗi tầng | hệ số]`, mà lưới lấp phải khớp
+> **đúng** số ô tầng đó xoá — người vận hành không viết được, và trang không được phép tự rải (đó là ngẫu nhiên quyết định tiền). Nên:
+> `ISlotMachine` thêm hai thành viên mặc định — `AcceptsOrder(laid)` (mặc định `Accepts`) và `Complete(random, laid, free)` (mặc định trả
+> nguyên) —, `SlotAdmin.OrderAsync` nhận lệnh bằng `AcceptsOrder` và `SpinChooser.Choose` gọi `Complete` **ngay trong giao dịch của lượt
+> quay** rồi vẫn kiểm `Accepts` như cũ. 605 cài đè cả hai: nhận đúng 30 ô, rồi tumble và hệ số lượt miễn phí được rút lúc quay. Mọi game khác
+> không đổi hành vi một dòng nào. Đo đầu–cuối: pha `minislot-admin-meo` (cùng kịch bản, `E2E_MINISLOT_GAME=605`).
+>
+> **Mỗi game một khối màu.** `.ms` mang `game.key` làm lớp, và chỉ lớp đó đặt `--ms-bg-1/2`, `--ms-glow`, `--ms-edge`. Thiếu khối
+> thì `linear-gradient(160deg, var(--ms-bg-1), var(--ms-bg-2))` không có màu nào ⇒ nền sân về **trắng** của trang, và chữ kem trên
+> đó không đọc được. 605 có `.ms.meotailoc`, màu lấy từ chính cảnh của nó (`subgames/slotcandy/Sprites/_2/background.jpg`: mận
+> trên, xanh hồ dưới, hồng sakura cho quầng). 🔴 **606 chưa có khối của nó** — đã báo lead; sửa là một dòng cùng chỗ.
+
 ## Mục lục
 1 Yêu cầu và quyết định · 2 Hiện trạng · 3 Nguyên tắc · 4 Mười bảy game · 5 Các trang · 6 Bảng tổng hợp ngày · 7 Phần rút sẵn ·
 8 Ảnh ký hiệu · 9 Plan · 10 Số của làn · 11 Ngoài phạm vi

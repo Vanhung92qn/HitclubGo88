@@ -481,6 +481,18 @@ client thật ở **cả hai cổng**: `e2e/genb-russianroulette-wire.mjs`, pha 
 chạm một cửa màu và một cửa buồng bằng chính phép dò điểm của bàn, xem hết màn bắn, đối số dư trên màn với sổ, ra sảnh rồi vào lại, mở lịch
 sử cược trong game — **9/9 bước PASS mỗi cổng**, không lỗi chưa bắt, không yêu cầu ra ngoài gốc, không HTTP 5xx.
 
+**Gói 2 — đã làm** [2026-12-27]: bước 6, bàn ảo + chat ảo (mục 8.5). Công tắc cứng `RussianRoulette__Bots__Enabled` (bật ở
+`deploy/compose.portal.yml`, một dòng khẳng định ở `DeployConsistencyTests`); **V931** thêm dòng 611 vào bộ chỉnh bot
+(120 khách 10 phút, 80 % đặt mỗi ván, chat 600 câu/giờ), mọi dòng khác chép nguyên; `CrowdDay.SeedPeak` có 611.
+Mã: `Games/RussianRoulette/RussianRouletteGuests.cs` (công tắc, đám đông, danh sách đọc lại mỗi 5 phút),
+`…VirtualTable.cs` (kế hoạch ván gieo từ mã ván + id khách ⇒ mọi host ra cùng một bàn; ví tiền giả của khách;
+`ShownToTheClose` đưa tiền khách vào hũ, **null** khi host chưa đọc xong đám đông ⇒ ván bỏ qua hũ),
+`…VirtualTableFigures.cs` (CHỖ DUY NHẤT đám đông vào số của bàn: `bs[].v`, `bs[].bc`, `tTU`, danh sách `8016`),
+`…ChatComposer.cs` + `…GuestChatter.cs`. 🔴 Chat **không nói kết quả trước khi khẩu súng nổ**: mốc là
+`12,5 s + TIME_BULLET_WIN_LIST[viên − 1]` kể từ `8006` (+7 s nếu nổ hũ), đúng dàn bài của client ở mục 4.
+Kiểm: `RussianRouletteVirtualTableTests` 12/12, `RussianRouletteBotSettingsMigrationTests` trên PostgreSQL thật,
+`DeployConsistencyTests` 40/40, bộ 611 của host 48/48 + 6/6 gateway, sổ cái 611 74/74.
+
 ## 16. Lead đã chốt (2026-12-27)
 
 | # | Hỏi | Lead chốt | Ở mục |

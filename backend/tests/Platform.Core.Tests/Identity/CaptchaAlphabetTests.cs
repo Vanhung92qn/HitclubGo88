@@ -3,8 +3,8 @@ using Platform.Core.Identity;
 namespace Platform.Core.Tests.Identity;
 
 /// <summary>
-/// The captcha's answers (the owner, 2026-12-13): four symbols of a folded table — a letter left out is left out in both cases, no 0 1 i l
-/// o — typed in either case.
+/// The captcha's answers (the owner, 2026-12-13): symbols of a folded table — a letter left out is left out in both cases, no 0 1 i l
+/// o — typed in either case. Four of them in the plain kind, two or three in the colour kind (package 3a).
 /// </summary>
 public sealed class CaptchaAlphabetTests
 {
@@ -17,6 +17,9 @@ public sealed class CaptchaAlphabetTests
         Assert.Equal(23, CaptchaAlphabet.Symbols.Count(char.IsAsciiLetterLower));
         Assert.All("01ilo", c => Assert.DoesNotContain(c, CaptchaAlphabet.Symbols));
         Assert.Equal(4, CaptchaAlphabet.Length);
+        Assert.Equal((2, 4), (CaptchaAlphabet.LeastTyped, CaptchaAlphabet.MostTyped));
+        Assert.True(CaptchaAlphabet.AreSymbols(CaptchaAlphabet.Symbols));
+        Assert.All(["", "k7mW", "k0", "k mw", null], (string? text) => Assert.False(CaptchaAlphabet.AreSymbols(text)));
     }
 
     [Theory]
@@ -24,7 +27,11 @@ public sealed class CaptchaAlphabetTests
     [InlineData("K7MW", "k7mw")]
     [InlineData("kD5j", "kd5j")]
     [InlineData(" k7mw ", "k7mw")]
-    [InlineData("k7m", null)]
+    // The colour kind asks for the two or three symbols of one colour.
+    [InlineData("k7m", "k7m")]
+    [InlineData("K7", "k7")]
+    [InlineData(" Km ", "km")]
+    [InlineData("k", null)]
     [InlineData("k7mw2", null)]
     [InlineData("k0mw", null)]
     [InlineData("kOmw", null)]

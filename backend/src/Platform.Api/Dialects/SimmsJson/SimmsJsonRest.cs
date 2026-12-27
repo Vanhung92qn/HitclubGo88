@@ -231,7 +231,9 @@ internal static partial class SimmsJsonRest
     /// per node and hands the kind back to login when it closes). Always a new image: the captcha shows at every login (the owner, 13/12).
     /// The body — <c>{fg_id}</c>, or the session in <c>token</c> or <c>"x-token"</c> ([H] CaptchaManager.requestNewCaptcha) — is not
     /// read. Reply: [H] CaptchaManager reads <c>auth</c> and <c>c.{color, token, b64, message}</c>; T024/Captcha.ts shows
-    /// <c>"data:image/jpg;base64," + b64</c>, which a browser decodes as the PNG it is.
+    /// <c>"data:image/jpg;base64," + b64</c>, which a browser decodes as the PNG it is, and puts <c>message</c> in the label above it
+    /// — the puzzle's own words, which say whether all the symbols are wanted or only those of one colour
+    /// (<see cref="CaptchaPuzzle"/>).
     /// </summary>
     private static async Task<object> IssueCaptchaAsync(HttpContext http, SimmsJsonSite site, CancellationToken ct)
     {
@@ -242,8 +244,8 @@ internal static partial class SimmsJsonRest
 
         var services = http.RequestServices;
         var issued = await services.GetRequiredService<ICaptchaStore>().IssueAsync(ct);
-        var image = CaptchaPainter.Png(issued.Answer, services.GetRequiredService<ICaptchaRandom>());
-        return new CaptchaReply(1, new CaptchaImage(0, issued.Token, Convert.ToBase64String(image), ""));
+        var image = CaptchaPainter.Png(issued.Puzzle, services.GetRequiredService<ICaptchaRandom>());
+        return new CaptchaReply(1, new CaptchaImage(0, issued.Token, Convert.ToBase64String(image), issued.Puzzle.Message));
     }
 
     /// <summary>

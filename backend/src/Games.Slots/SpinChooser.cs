@@ -46,7 +46,9 @@ public static class SpinChooser
 
         if (levers.Force is { } force)
         {
-            var symbols = force.Symbols ?? machine.DrawJackpot(random, lines);
+            // What an operator laid is the version's to finish: a pop is drawn here, and so is whatever the version draws beyond
+            // the grid the operator laid (Mèo Tài Lộc's tumble). Either way the check below is what the spin is taken on.
+            var symbols = force.Symbols is { } laid ? machine.Complete(random, laid, free) : machine.DrawJackpot(random, lines);
             if (!machine.Accepts(symbols))
             {
                 throw new InvalidOperationException($"The forced symbols are not symbols of game {machine.GameId}.");

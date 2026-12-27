@@ -234,13 +234,14 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
 
     /// <summary>
     /// Orders a player's next spin of a game: these symbols, or a pop when null. Replaces the one waiting. Whether a spin's
-    /// bet can read them as anything is the machine's: a pop lands on a line the spin plays.
+    /// bet can read them as anything is the machine's: a pop lands on a line the spin plays, and a version that draws more than
+    /// the grid an operator lays (Mèo Tài Lộc's tumble) takes the grid alone and finishes it when the spin comes.
     /// </summary>
     public async Task<SlotOrderResult> OrderAsync(
         short gameId, string username, IReadOnlyList<short>? symbols, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(username);
-        if (SlotMachines.Of(gameId) is not { } machine || (symbols is not null && !machine.Accepts(symbols)))
+        if (SlotMachines.Of(gameId) is not { } machine || (symbols is not null && !machine.AcceptsOrder(symbols)))
         {
             return SlotOrderResult.Refused;
         }
