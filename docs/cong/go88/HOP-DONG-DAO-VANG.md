@@ -5,7 +5,8 @@ Ngày: 2026-12-27 · Trạng thái: **bản nháp của làn** (đợt 4, chat 3
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật · 2 Bảng trả · 3 Socket và định tuyến · 4 Vòng đời phiên · 5 Lệnh lên · 6 Khung xuống ·
 7 Không lộ ô chưa mở · 8 Tiền · 9 Người chơi khác và số người online · 10 REST, lịch sử cược, xếp hạng · 11 Ô sảnh ·
-12 Lỗi sẵn của client · 13 Không có bản Sunwin · 14 Câu hỏi cho lead
+12 Lỗi sẵn của client · 13 Không có bản Sunwin · 14 Câu hỏi cho lead · 15 Cần gạt kết quả và trang chỉnh cầu ·
+16 Ảnh luật
 
 **Nguồn** (đọc ngày 2026-12-27):
 - Hitclub: `Client/hitclub`, nhánh `portal/hitclub-m1`, HEAD `fa790affa`;
@@ -297,8 +298,8 @@ vào `tP`. Hiển thị thuần: không ví, không dòng `game.daovang_session`
   `game_stake` = cược, `game_winlost` = lãi/lỗ ròng, `amount_after` = số dư sau.
 - **Xếp hạng**: `showPopupXepHangGame(GAME.DAO_VANG)` (PBD:76); `T611/PopupXepHangGame.ts:221-222, :361` xếp Đào Vàng cùng
   nhóm Aviator/Plinko ⇒ bảng **có bộ chọn ngày** (`gid=vgmn_230&date=dd/MM/yyyy`), như Aviator §10.1.
-- **Luật chơi**: `showPopupFAQRemote("daovang")` (PBD:62) đọc `popupFAQRemoteConfig["daovang"]` của profile. Profile của ta
-  chưa gửi khoá này ⇒ popup báo lỗi (vá client đã có, `T642/CommonPrefabsManager.ts:2132-2134`). Việc riêng, mục 14.
+- **Luật chơi**: `showPopupFAQRemote("daovang")` (PBD:62) đọc `popupFAQRemoteConfig["daovang"]` của profile. Profile **đã gửi**
+  khoá này từ gói 4 — một trang ngang, mục 16.
 
 ## 11. Ô sảnh
 
@@ -330,7 +331,7 @@ Client Sunwin không có game này (không có `T091`, không có bundle `daovan
 3. **Hạn tự nhận** 30 phút (mục 4). Ngắn hơn (vd. 5 phút) thì ký quỹ không treo lâu, nhưng người chơi rời máy sẽ bị nhận sớm.
 4. **Danh sách người chơi khác** (mục 9): đề xuất chỉ liệt kê phiên **có thắng** (`mX > 0`) — ô hệ số của client in
    `v.toFixed(2)`, phiên thua sẽ là "0.00x". Hay liệt kê cả phiên thua?
-5. **Trang luật** `popupFAQRemoteConfig["daovang"]` (mục 10): chưa cổng nào gửi khoá này cho game nào. Làm riêng một đợt?
+5. ~~**Trang luật** `popupFAQRemoteConfig["daovang"]` (mục 10)~~ — **xong ở gói 4**, mục 16.
 
 ## 15. Cần gạt kết quả và trang chỉnh cầu (gói 3)
 
@@ -393,3 +394,25 @@ kê tiền chung chứ không bị giấu đi.
 bảng phiên đã xong của một ngày nghiệp vụ, ô đặt lệnh (nổ hòn đầu · cho lấy N cục · dọn sạch bàn), danh sách lệnh chờ và lệnh cũ,
 và thẻ **chi tiết ván**: cả bàn 4×5 kể cả bom chưa lộ, nguồn kết quả, và thang hệ số từng cục. Núm **Auto thua** vẫn chỉ ở trang
 `Auto thua` (quy ước chung), 607 đã có trong danh sách của trang đó.
+
+## 16. Ảnh luật (gói 4)
+
+Nút "?" trong menu thoát gọi `showPopupFAQRemote("daovang")` (PBD:59-65) **không kèm hướng**, nên client mở
+`PopupFAQ/PopupFAQRemote` ở **ngang** (mặc định của `showPopupFAQRemote`, Hitclub `T642/CommonPrefabsManager.ts:2131`, Go88
+`T641/CommonPrefabsManager.ts:1983`). Một trang, không có bản dọc.
+
+Client **không có ảnh luật sẵn**: bundle `daovang` không chứa trang luật nào, và bảng trả cũng là của ta (mục 2). Nên ảnh này do
+ta vẽ, như Aviator và Bầu Cua Bonus:
+
+- **Nguồn chữ và số**: `tools/faq-images/daovang.json` — mỗi dòng ghi `source` trỏ `file:dòng` của chính mã luật, mỗi con số là một
+  mục trong `numbers`. `node tools/faq-images/render.mjs` vẽ ra
+  `backend/src/Platform.Api/Dialects/SimmsJson/Faq/daovang-rules-landscape.png` (1200×520, nền trong suốt, chỉ hai phông đi kèm) và
+  khoá lại bằng `daovang.lock.json` (sha256 của mọi nguồn và của ảnh).
+- **Đường phục vụ**: khoá `daovang` trong `SimmsJsonFaq.Entries` ⇒ profile gửi `popupFAQRemoteConfig["daovang"]` đủ mười hai ô của
+  lớp client, `URLs` một tên băm, `URLsPortrait` rỗng (client tự lùi về `URLs`). Ảnh đi qua
+  `GET /faq/daovang-rules-landscape-<sha8>.png` sẵn có — **không thêm tuyến nào**.
+- **Nội dung**: cách chơi · đặt cược (1 000 – 100 000 000, 1–15 bom) · chế độ tự động · hệ số và trả thưởng (97 %, ví dụ 3 bom /
+  3 hòn vàng, hệ số cao nhất x179 213,32) · nhận tiền (NHẬN, dọn sạch bàn, tự nhận sau 30 phút, vào lại đúng ván cũ).
+- **Chốt kiểm**: `DaoVangRulesImageTests` ghim **mọi** con số của ảnh vào mã (`Board`, `BetAdmission`, `Paytable`, `DaoVangOptions`) và
+  chứng minh hệ số cao nhất đúng là lớn nhất trong mọi bàn; `FaqImagesTests` kiểm mọi `source` có thật và khoá khớp từng byte;
+  `GenerationBFaqTests` kiểm api phục vụ đủ 26 ảnh và profile trỏ đúng từng nút.
