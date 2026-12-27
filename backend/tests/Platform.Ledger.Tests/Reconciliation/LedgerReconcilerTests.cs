@@ -203,7 +203,9 @@ public sealed class LedgerReconcilerTests(PostgresFixture fixture)
             await service.StartAsync(Ct);
             await EventuallyAsync(
                 () => log.Records.Count(r => r.Message.StartsWith("Reconciliation clean", StringComparison.Ordinal)) >= 3,
-                "three reconciliation runs");
+                "three reconciliation runs",
+                // A run reads every table of every game; on a machine that builds beside the tests three took more than the default 15 s.
+                TimeSpan.FromSeconds(90));
             await service.StopAsync(Ct);
         }
 
