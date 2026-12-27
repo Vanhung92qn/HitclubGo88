@@ -5,7 +5,11 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.Slots.Cc30;
+using Games.Slots.NgoKhong;
 using Games.Slots.Witcher;
+using Platform.GameHost.Games.Slots.Cc30;
+using Platform.GameHost.Games.Slots.NgoKhong;
 using Games.TaiXiu.Classic;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
@@ -118,8 +122,8 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
-/// open; and The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
-/// tile keeps the client's own label then (the lead's Q1, 15/12).
+/// open; and the cc30 slots' tiles (<paramref name="cc30Slots"/>) — The Witcher's (620), whose four bet tabs read ONE key, and Hắc Thoại
+/// Ngộ Không's (621), one key a bet level — none else, never a 0 made up: a tile keeps the client's own label then (the lead's Q1, 15/12).
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
     TrenDuoiHistoryStore trenDuoi,
@@ -150,6 +154,14 @@ internal sealed class SimmsJsonLobbyJackpotRows(
 
     /// <inheritdoc cref="WitcherTileId"/>
     public const string WitcherJackpotKey = "TWITCHER_JP_GRAND";
+
+    /// <summary>
+    /// Hắc Thoại Ngộ Không's tile (go88.capturedLobby.json, hitclub.capturedLobby.json: four <c>mucCuocJackpots</c> rows under
+    /// <c>kts_9831</c>, keyed 9831_7_GRAND, 9831_8_GRAND, 9831_a_GRAND and 9831_b_GRAND; jackpotConfig.json names 9, a and b).
+    /// Unlike the Witcher, this version keeps a pool at EVERY bet level, and the key carries the level
+    /// (<c>Cc30SlotFrame.PoolKey</c>): every level's is told, and the client reads the ones its own config names.
+    /// </summary>
+    public const string NgoKhongTileId = "kts_9831";
 
     /// <summary>C5 Baccarat BigWin, 324: the one C5 table whose tile reads a jackpot (its <c>baccarat2</c> entry of the profile).</summary>
     public static C5GenerationBTable BaccaratBigWin { get; } = C5GenerationBTables.All.Single(table => table.ConfigKey == "baccarat2");
@@ -240,12 +252,20 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             // The number four tabs read is the one pool itself (WitcherGame.PoolLevel): the Witcher keeps a single GRAND for every bet
             // level, and the tile's key is the in-game key. A closed game has no row (Cc30SlotPoolReader.ReadIconPoolsAsync reads the
             // open games alone), and so no made-up 0.
-            var pools = (await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
-                .Where(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel)
-                .ToList();
-            if (pools.Count > 0)
+            // One reading for both tiles: the reader tells each open game's GRAND, one entry a bet level.
+            var pools = await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false);
+            foreach (var pool in pools)
             {
-                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools[0].Amount));
+                if (pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel)
+                {
+                    keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pool.Amount));
+                }
+                else if (pool.GameId == NgoKhongGame.Gid)
+                {
+                    // Hắc Thoại Ngộ Không: one row a bet level, each under the key the game itself writes.
+                    keyed.Add(new LobbyKeyedJackpot(
+                        NgoKhongTileId, Cc30SlotFrame.PoolKey(NgoKhongFrames.Prefix, pool.BetLevel, JackpotTier.Grand), pool.Amount));
+                }
             }
         }
 

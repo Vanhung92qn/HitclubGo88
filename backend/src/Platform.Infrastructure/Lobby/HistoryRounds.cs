@@ -1341,6 +1341,7 @@ internal static class HistoryWords
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
+        621 => "Hắc Thoại Ngộ Không", // the lobby's gameName of kts_9831, its line break taken out (go88 :192, hitclub :182)
         _ => "Game bài",
     };
 
@@ -1378,6 +1379,7 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         620 => "WT",
+        621 => "NK",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1395,8 +1397,28 @@ internal static class HistoryWords
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
+        621 => NgoKhongResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Hắc Thoại Ngộ Không's free game ("Vòng Quay Miễn Phí", 9831_Info_2.png) and its one jackpot, won by killing all six Yêu Vương
+    // ("Thu thập đủ Lục Căn: NỔ HŨ", 9831_Info_3.png). The monsters killed, the clones and Erlang Shen's prize are the spins' own:
+    // the line does not tell them.
+    private static string? NgoKhongResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng Quay Miễn Phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Lục Căn - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // The Witcher's free game (Info_3.png: eight free spins) and its one jackpot, "Săn Tiền Thưởng" (Info_4.png). The twin swords,
     // the multiplier of the magic bar and Geralt's reel are the spins' own: the line does not tell them.

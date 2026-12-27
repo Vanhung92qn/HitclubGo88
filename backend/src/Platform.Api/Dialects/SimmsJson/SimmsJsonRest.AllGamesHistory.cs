@@ -73,6 +73,7 @@ internal static partial class SimmsJsonRest
             [609] = new("vgnb_1002", Cell: AllGamesCell.Text),            // :170; in allowShowGameYourBet (RMCGameYourBetOK.ts:16); the default: text
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
             [620] = new("kts_9985", "TW:The Witcher"),                    // T589/LobbyConstants.ts:49; gameNameConvert :135; not in allowShowGameYourBet
+            [621] = new("kts_9831"),                                      // T589/LobbyConstants.ts:61 (WUKONG); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131
