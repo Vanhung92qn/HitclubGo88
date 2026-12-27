@@ -23,6 +23,15 @@ public static class Cc30SlotWire
     /// </summary>
     public const string Respin = "rg";
 
+    /// <summary>
+    /// A gamble round (GSS:669-693, request names at :153): the client sends the hand it picked as <c>openCell</c> and what it
+    /// stakes as <c>totalBet</c> — and a <c>totalBet</c> of 0 is the player COLLECTING instead, which stakes nothing. The
+    /// server never believes either number: the stake it books is read off the player's newest session under their account
+    /// lock, and the client's is read only for whether it is zero. Bí Mật Cleopatra is the first version of this line to gamble
+    /// (docs/cong/go88/HOP-DONG-BI-MAT-CLEOPATRA.md §8).
+    /// </summary>
+    public const string GambleSpin = "gg";
+
     /// <summary>The panic's catch-up (GSS:608-619, 696-708): answered with the newest step as <see cref="StatePushed"/>.</summary>
     public const string LatestState = "glt";
 
@@ -33,6 +42,9 @@ public static class Cc30SlotWire
     public const string TrialFreeSpin = "fgt";
     public const string TrialMiniGame = "mgt";
     public const string TrialRespin = "rgt";
+
+    /// <summary>A gamble round of trial play (GSS:237-243, 669-682): the same two keys, no money, no row.</summary>
+    public const string TrialGamble = "ggt";
 
     /// <summary>Leaving trial play (GSS:571-576): answered <see cref="TrialLeft"/> (GSS:825, 963-967). The client waits for nothing (GSS:252-258, 752).</summary>
     public const string TrialLeave = "lgt";
@@ -65,6 +77,13 @@ public static class Cc30SlotWire
     public const string CellLongKey = "openCell";
 
     /// <summary>
+    /// What a gamble request says it stakes (GSS:688-691). 🔴 Read for ONE thing: whether it is zero, which is the player
+    /// collecting. There is no short spelling — GSS's short-name map (:302-316) has no gamble entry at all, so no client sends
+    /// one short.
+    /// </summary>
+    public const string StakeLongKey = "totalBet";
+
+    /// <summary>
     /// The short name of a request: a client with USE_SHORT_PARAM sends it already short, one without it sends the long name
     /// (GSS:302-316, mapped only under useShortParam at :947-949). <c>glt</c> is in neither map and is sent as itself (GSS:725).
     /// A name that is neither is given back as it came.
@@ -77,11 +96,13 @@ public static class Cc30SlotWire
         "client-free-spin-option-request" => FreeSpinOption,
         "client-mini-game-request" => MiniGame,
         "client-respin-request" => Respin,
+        "client-gamble-spin-request" => GambleSpin,
         "client-normal-game-trial-request" => TrialSpin,
         "client-free-game-trial-request" => TrialFreeSpin,
         "client-free-game-option-trial-request" => TrialFreeSpinOption,
         "client-bonus-game-trial-request" => TrialMiniGame,
         "client-respin-trial-request" => TrialRespin,
+        "client-gamble-game-trial-request" => TrialGamble,
         "client-leave-game-trial-request" => TrialLeave,
         _ => request,
     };
@@ -90,6 +111,11 @@ public static class Cc30SlotWire
     public const string NormalSpinLong = "client-normal-spin-request";
 
     public const string TrialSpinLong = "client-normal-game-trial-request";
+
+    /// <summary>The long names of the gamble, which no client spells short.</summary>
+    public const string GambleSpinLong = "client-gamble-spin-request";
+
+    public const string TrialGambleLong = "client-gamble-game-trial-request";
 
     // Messages (GN:388-394; GSS:387-394): the long names, which both stacks of the family read (slotlib reads jud only).
     public const string JoinResult = "client-join-game-result";
