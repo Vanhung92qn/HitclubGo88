@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 17: khách ảo Hắc Hồng, ô thưởng 3012 trên trang chỉnh cầu, Nuôi số 302, đăng nhập hỏi OTP; mở Long Tu (lead)
+
+- `2821b73a9`, Hitclub 08:20, Go88 08:23, game-probe PASS 56 game ở cả hai cổng. Migration: V921 (cài đặt khách ảo của 610), V956 (ô thưởng trong lệnh đặt kết quả của 3012).
+- **Mở 612 Long Tu ở hai cổng lúc 07:52**, trước lượt này: mã đã lên từ lượt 16, còn thiếu một lượt chơi trên màn hình thật; pha `longtu-flow` đạt 7/7 ở cả hai cổng.
+- **Công tắc 302 nay chặn được bán vé** (chat 27, lead đọc phần tiền cũng gặp): trước đó đóng game chỉ ngừng mở kỳ mới, mà 302 mở sẵn kỳ cả tuần nên vẫn bán tiếp nhiều ngày. Game nào mở ván
+  dài hơn vài phút thì đường đặt cược phải tự hỏi công tắc, không dựa vào việc driver ngừng mở ván.
+- **Khách ảo mới mà quên dòng bật ở `deploy/compose.portal.yml`**: gói 610 có đủ mã và cài đặt nhưng thiếu `HacHong__Bots__Enabled`, lên production thì bàn vẫn vắng. Lead thêm lúc gộp, kèm dòng khẳng định
+  trong `DeployConsistencyTests`; các phiếu còn lại đã được nhắc.
+- **Một dòng Error vô hại lúc đổi máy**: host cũ đọc bản cài đặt khách ảo mới (có 610) và từ chối áp vì mã của nó chưa có khách cho 610 ("version 16 breaks a rule and is never applied here"). Host mới áp
+  bình thường. Dòng này chỉ có ở gamehost sắp tắt; thấy ở gamehost đang chạy mới là lỗi.
+
 ## 2026-12-27 — Lượt deploy 14, 15, 16: bảy game mới lên production, máy dò sau deploy báo oan hai lần (lead)
 
 - **Lượt 14** (`fab58fa55`, Hitclub 06:46): Number Game 609 (V900), Cò Quay Nga 611 (V930), hũ của Tam Hoa, Hắc Hồng, Cò Quay Nga bật, mã xác thực OTP của người chơi (V821). **Lượt 15** (`fcb7cd163`,
