@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Number Game 609: trang chỉnh cầu của admin (chat 21 đợt 4, gói 4)
+
+- **Việc**: "Chỉnh cầu → Number Game 609" trong trang quản trị. Một bàn mỗi lần: ván đang chạy với ba cửa sổ và quả banh của từng cửa
+  sổ, tiền thật trên từng cửa theo phân đoạn quyết toán, bảng người chơi thật (số dư, lãi/lỗ đời, IP, cược từng cửa), cầu 60 ván đã
+  quyết toán — bên cạnh **set kết quả**: chọn 1–3 banh cho ván **kế tiếp** của bàn, thử xem bộ banh đó để lại cho nhà cái bao nhiêu,
+  và nút "Nhà lời nhất" cân đúng phép auto thua (`NumberGameAutoLose.Worst`) qua ba cửa sổ. Auto thua vẫn ở trang **Auto thua** (609
+  thêm vào `GAMES` + `PORTAL_SUPPORTED` của `AutoLose.tsx`), công tắc ở trang Games.
+- **Tệp chính**: `backend/src/Platform.Infrastructure/Persistence/Sql/V902_number_game_admin_table.sql` + migration
+  `20261228100200_NumberGameAdminTable`; `backend/src/Platform.Infrastructure/Backoffice/NumberGameResultAdmin.cs`;
+  `backend/src/Platform.Admin/AdminNumberGameEndpoints.cs` + `Program.cs`; `backend/src/Platform.Admin/web/src/NumberGame.tsx`,
+  `numbergame.css`, `api.ts`, `gamePages.tsx`, `AutoLose.tsx`; `backend/tests/Platform.Admin.Tests/NumberGameLeverEndpointTests.cs`.
+- **Nghiệp vụ**: không đổi đồng nào của người chơi. Set kết quả đi đúng đường V900 đã có: một bộ banh **chờ** của bàn, ván kế **gắn**
+  nó ở lần đóng đầu tiên (`applied_round_id`), các cửa sổ sau đọc lại theo ván. Set bị **từ chối (409)** khi cổng còn mở đăng ký —
+  cổng phòng thí nghiệm — và cả lần từ chối cũng ghi `audit.event`; mọi set/clear đều ghi audit trong cùng giao dịch.
+- **Cạm bẫy**:
+  - **Phần nhà cái giữ được tính bằng luật của chính bản** (`NumberGameRules.SettleSegment` trên tiền của bảng), không phải bản sao
+    luật trong SQL hay trong trang React — V902 chỉ đưa ra **tiền theo cửa và tỉ lệ đã chốt**, phần còn lại là C#.
+  - **Nhãn cửa trên trang đi theo (kind, index)**, không theo tên dây: ba kind dùng chung `next_h` và ba kind dùng chung `next_l`
+    (`NumberGameBetTypes.WireName`) nên tên dây là nhập nhằng.
+  - **Quả banh trên bảng admin lấy từ lúc ĐÓNG (status 2), không phải lúc quyết toán**: đây là bảng của người vận hành, khác dây
+    client (§3.4 — client chỉ thấy banh khi phân đoạn đã trả). Trang nói rõ điều đó.
+  - V902 là một hàm `SECURITY DEFINER` của `admin_board_reader`, `backoffice_app` **chỉ** được EXECUTE: `BackofficeSchemaTests`
+    (162 bài) vẫn xanh, tức vai admin không chạm thẳng bảng ván/lệnh.
+- **Phép kiểm**: `NumberGameLeverEndpointTests` (3 bài, PostgreSQL thật) đi **qua chính các endpoint**: 404 cho game khác, 403 khi
+  thiếu CSRF, 400 cho bàn thứ bảy / banh ngoài bàn Mini / một banh hai lần, rồi set → bảng chờ → thử tiền (10 K Tài trên banh 40 trả
+  19 100) → "Nhà lời nhất" không bao giờ ra banh Tài thắng → đóng (`SetResult`, banh 40) → quyết toán đúng số → cửa sổ 2 lấy banh 60
+  của bộ đã gắn; auto thua 100 % đặt qua trang làm người chơi thật thua và bảng ghi `steered`; và cổng mở đăng ký thì set bị 409.
+  Thêm: `AdminHostListing` ghi lại (5 đường + 1 dịch vụ), `*Composition*` hai host, 127 bài Architecture, 162 bài Identity.
+
 ## 2026-12-27 — Number Game 609: khách ảo đặt vé và nói chuyện (chat 21 đợt 4, gói 3)
 
 - **Việc**: trang 609 có bảng "Vé cược" hiện vé của người khác và một hộp chat — bàn rỗng thì trông như game chết. Thêm lớp khách ảo:

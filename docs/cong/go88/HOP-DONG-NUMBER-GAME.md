@@ -586,7 +586,12 @@ Không khác trên dây [ĐO, mục 0]. Khác: tên thuộc tính `l3nd` / `l3rd
 3. ~~Kho ván + sổ cái + đối soát (`ReconciliationCatalog`).~~ **xong** (gói 1).
 4. ~~Dây: REST `/numbergame/*`, socket `/ws/numbergame`, driver 6 bàn, tuyến Caddy, hai khoá profile.~~ **xong** (gói 1; gói 2 chạy thật trên client hai cổng, `e2e/genb-numbergame-flow.mjs`).
 5. ~~Người chơi ảo và chat ảo~~ **xong 2026-12-27** (gói 3: `NumberGameGuests` + V901 + master compose).
-6. Trang admin: thống kê, chỉnh kết quả, tỉ lệ, công tắc (auto thua ở mục Auto thua).
+6. ~~Trang admin: thống kê, chỉnh kết quả, tỉ lệ, công tắc (auto thua ở mục Auto thua).~~ **xong 2026-12-27** (gói 4): "Chỉnh cầu → Number Game 609" (`Platform.Admin/web/src/NumberGame.tsx`) trên bốn đường
+   `GET/POST/DELETE /api/admin/games/609/numbergame-{table,preview,best,result}` + ô đọc `game.number_game_admin_table` (V902,
+   `SECURITY DEFINER` của `admin_board_reader`). Sáu tab bàn, ba cửa sổ của ván đang chạy, tiền từng cửa theo phân đoạn quyết toán,
+   bảng người chơi thật, cầu 60 ván, chọn 1–3 banh cho ván kế kèm thử tiền và nút "Nhà lời nhất" (đúng phép auto thua cân). Phần
+   nhà cái giữ được tính bằng `NumberGameRules.SettleSegment` ở server, không phải bản sao luật trong SQL hay trong trang. Auto thua
+   nằm ở trang **Auto thua** (609 thêm vào `PORTAL_SUPPORTED`), công tắc ở trang Games.
 7. Lịch sử cược và chi tiết ván.
 
 ## 12. Câu hỏi cho lead

@@ -43,6 +43,8 @@
     <Compile Include="..\Platform.Ledger.Tests\LoDe\LoDeWorld.cs" Link="Infrastructure\LoDeWorld.cs" />
     <!-- Aviator's rounds through the real store of each version, beside its crash lever, board and jackpot endpoints (AviatorAdminEndpointTests). -->
     <Compile Include="..\Platform.Ledger.Tests\Aviator\AviatorWorld.cs" Link="Infrastructure\AviatorWorld.cs" />
+    <!-- Number Game 609's rounds through the real store, beside its chỉnh cầu and auto-lose endpoints (NumberGameLeverEndpointTests). -->
+    <Compile Include="..\Platform.Ledger.Tests\NumberGame\NumberGameWorld.cs" Link="Infrastructure\NumberGameWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Outbox\OutboxTestSupport.cs" Link="Infrastructure\OutboxTestSupport.cs" />

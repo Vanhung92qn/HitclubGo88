@@ -44,6 +44,7 @@ Platform.Infrastructure.Backoffice.LobbyPostingAdmin -> Platform.Infrastructure.
 Platform.Infrastructure.Backoffice.MaintenanceAdmin -> Platform.Infrastructure.Backoffice.MaintenanceAdmin | Singleton
 Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin -> Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin | Singleton
 Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin -> Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin | Singleton
+Platform.Infrastructure.Backoffice.NumberGameResultAdmin -> Platform.Infrastructure.Backoffice.NumberGameResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.OpsAlertAdmin -> Platform.Infrastructure.Backoffice.OpsAlertAdmin | Singleton
 Platform.Infrastructure.Backoffice.PhoneAdmin -> Platform.Infrastructure.Backoffice.PhoneAdmin | Singleton
 Platform.Infrastructure.Backoffice.PlayerAccountAdmin -> Platform.Infrastructure.Backoffice.PlayerAccountAdmin | Singleton

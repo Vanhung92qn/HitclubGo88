@@ -18,6 +18,7 @@ IAdminModule[] games =
     new XocDiaAdminModule(),
     new BaccaratAdminModule(),
     new KenoTwentyOfEightyAdminModule(),
+    new NumberGameAdminModule(),
     new BatMonAdminModule(),
     new LiveJackpotAdminModule(),
     new TamHoaAdminModule(),
