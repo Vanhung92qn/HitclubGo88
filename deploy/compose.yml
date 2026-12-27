@@ -50,6 +50,10 @@ x-app: &app
     # a ledger entry. OFF by default; staging keeps it off (e2e/sicbo-flow counts only its own players' money). Turn on with
     # SICBO_BOTS_ENABLED=true + switch. house_capital is topped up from coin_issuance either way.
     Sicbo__Bots__Enabled: "${SICBO_BOTS_ENABLED:-false}"
+    # Sicbo Dragon's virtual table (2407, the generation-B bundle ktek_rng_3998): the same display-only guests, crowd and chat as Tài Phú's,
+    # switched apart from them because the two versions run in one host and show two different tables
+    # (SicboBotOptions.DragonSection). OFF by default; nothing shows while 2407's game switch is closed either (no round opens).
+    Sicbo__Dragon__Bots__Enabled: "${SICBO_DRAGON_BOTS_ENABLED:-false}"
     # Rồng Hổ Live's virtual table (game 320; owner's R6 2026-11-17, as 323's: "người ta + bot bàn ảo", docs/THIET-KE-RONG-HO-LIVE.md section
     # 4.5): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats.
     # Guests 200 at the evening's peak (15 minutes each) - owner 2026-11-17, after round #2: "mấy game C5 tầm 100-200 là vừa"; 305/306 keep

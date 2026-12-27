@@ -76,6 +76,8 @@ using Games.HacHong;
 using Games.RussianRoulette;
 using Games.Plinko;
 using Platform.GameHost.Games.Plinko;
+using Platform.GameHost.Games.Sicbo.Dragon;
+using Games.Sicbo;
 using Games.TamHoa;
 using Platform.GameHost.Games.HacHong;
 using Platform.GameHost.Games.RussianRoulette;
@@ -135,6 +137,7 @@ internal static class SocketDialects
                 PlinkoGame.GameId => services.AddPlinko(),
                 DaoVangGame.GameId => services.AddDaoVang(configuration),
                 WitcherGame.Gid => services.AddCc30Slots(),
+                SicboVariants.DragonGameId => services.AddSicboDragon(configuration),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };

@@ -17,6 +17,14 @@ public sealed record SicboVariant(short GameId, RoundSchedule Schedule, long Min
 {
     /// <summary>Whether a round of this version can carry the toad's bonus at all: the frames of a version without one never mention it.</summary>
     public bool HasBonus => Bonus.ChanceBasisPoints > 0;
+
+    /// <summary>
+    /// The version commits to its dice written in brackets, <c>"[d1-d2-d3]"</c>, because that is what its client shows and
+    /// copies (<see cref="Commitment.BracketedKeyRLength"/>). It changes the SPELLING of the commitment's visible half and
+    /// nothing else: the hash is still <c>MD5(keyR + "|" + key)</c> and the dice are still in it, so the commitment binds
+    /// exactly as before. Fixed at the open (<see cref="RoundDraw.Draw"/>) and never rewritten.
+    /// </summary>
+    public bool BracketedKeyR { get; init; }
 }
 
 /// <summary>
@@ -53,10 +61,11 @@ public static class SicboVariants
     /// from its bundle's help popup), the least its client lets a player stake (Config3998.js:26-28 BETTING_VALUE.min
     /// 1,000), and NO bonus — the bundle has no gate bonus of any kind (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §11).
     /// The schedule is Tài Phú's measured one: nothing of the former operator's timing survives in the bundle, and the
-    /// client counts down to whatever a frame's <c>nt</c> says (§3.2), so the round owns the lengths.
+    /// client counts down to whatever a frame's <c>nt</c> says (§3.2), so the round owns the lengths. Its commitment is
+    /// written in brackets (<see cref="SicboVariant.BracketedKeyR"/>, contract §7.2-7.3).
     /// </summary>
     public static SicboVariant Dragon { get; } =
-        new(DragonGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Dragon, BonusOdds.Never);
+        new(DragonGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Dragon, BonusOdds.Never) { BracketedKeyR = true };
 
     /// <summary>Every version, each id once.</summary>
     public static ImmutableArray<SicboVariant> All { get; } = [TaiPhu, Dragon];

@@ -96,6 +96,14 @@ public static class SicboDragonWire
 
     /// <summary>CFG:300 LIMIT_CHAT_MONEY: under this the client will not even send a line.</summary>
     public const long ChatLeastBalance = 50_000;
+
+    /// <summary>
+    /// What the family's commitment joins its two halves with — <c>Games.Sicbo.Commitment.Separator</c>, repeated here because
+    /// this project references no game's rules (Platform.Protocol.csproj). A test holds the two to each other
+    /// (SicboDragonFramesTests). The client reads this character nowhere: it shows the halves and copies them joined
+    /// (BTMD5.js:180), which is why the separator can ride in <see cref="SicboDragonFrames.WireKey"/>.
+    /// </summary>
+    public const string KeySeparator = "|";
 }
 
 /// <summary>
@@ -255,6 +263,24 @@ public static class SicboDragonFrames
     /// </summary>
     public static string GameNumber(long round) =>
         "#" + round.ToString("D7", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The wire's <c>key</c>, the secret half with the separator in front, so that the copy button's <c>keyR + key</c> —
+    /// joined with nothing of the client's own (BTMD5.js:180) — is exactly the string the family's constraint hashed
+    /// (contract §7.3). <paramref name="resultKey"/> is the round's stored key.
+    /// </summary>
+    public static string WireKey(string resultKey) => SicboDragonWire.KeySeparator + resultKey;
+
+    /// <summary>
+    /// The history popup's single <c>key</c>: the whole hashed string. It splits the field itself at exactly 7 characters —
+    /// <c>slice(0, 7)</c> the result, <c>slice(7)</c> the key (HistoryPopup3998.js:551-559) — which is why this version's keyR
+    /// is bracketed and so seven characters long (Games.Sicbo.Commitment.BracketedKeyRLength).
+    /// </summary>
+    public static string HistoryKey(string keyR, string resultKey)
+    {
+        ArgumentNullException.ThrowIfNull(keyR);
+        return keyR + WireKey(resultKey);
+    }
 
     /// <summary>
     /// Whole coins as hundredths, shortest form. 🔴 The player's own <c>bds</c> is re-read with <c>parseInt</c>

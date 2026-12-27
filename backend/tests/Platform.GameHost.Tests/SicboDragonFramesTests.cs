@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Sicbo;
 using Platform.Protocol.Sicbo.Dragon;
+using SicboCommitment = Games.Sicbo.Commitment;
 using SicboPaytable = Games.Sicbo.Paytable;
 
 namespace Platform.GameHost.Tests;
@@ -21,6 +22,26 @@ public sealed class SicboDragonFramesTests
         [2, 3, 4],
         "1.0.0",
         [1_000, 5_000]);
+
+    [Fact]
+    public void The_wire_joins_the_two_halves_of_the_commitment_as_the_family_hashed_them()
+    {
+        // The protocol project references no game's rules, so it repeats the separator; this holds the two to each other.
+        Assert.Equal(SicboCommitment.Separator, SicboDragonWire.KeySeparator);
+
+        // BTMD5.js:180 copies keyR + key with nothing of its own between them, so the separator rides in the key half: what the
+        // player copies is character for character the string the family hashed, keyR + "|" + key.
+        const string Key = "b%S;94wj1w@CjUAxp]V8IGl3av[!SD-&ERhte";
+        var keyR = SicboCommitment.KeyROf(new Dice(5, 3, 6), bracketed: true);
+        Assert.Equal("|" + Key, SicboDragonFrames.WireKey(Key));
+        Assert.Equal(keyR + SicboCommitment.Separator + Key, keyR + SicboDragonFrames.WireKey(Key));
+
+        // HistoryPopup3998.js:551-559 splits the one field at 7: the result, then the key the copy button yields whole.
+        var history = SicboDragonFrames.HistoryKey(keyR, Key);
+        Assert.Equal(keyR + SicboCommitment.Separator + Key, history);
+        Assert.Equal(keyR, history[..SicboCommitment.BracketedKeyRLength]);
+        Assert.Equal(SicboDragonFrames.WireKey(Key), history[SicboCommitment.BracketedKeyRLength..]);
+    }
 
     private static SicboDragonTable ATable(Action<SicboDragonTableBuilder>? change = null)
     {

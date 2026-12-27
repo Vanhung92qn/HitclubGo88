@@ -628,7 +628,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
     /// </summary>
     private async Task<TimeSpan> OpenAsync(SicboLease lease, CancellationToken stop)
     {
-        var draw = RoundDraw.Draw(_random, _options.Bonus);
+        var draw = RoundDraw.Draw(_random, _options.Bonus, _options.BracketedKeyR);
         if (await _store.OpenAsync(lease, _options.Schedule, _options.MinimumStake, draw, stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;

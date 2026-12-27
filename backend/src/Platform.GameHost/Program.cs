@@ -12,6 +12,7 @@ using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.Sicbo;
+using Platform.GameHost.Games.Sicbo.Dragon;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.Slots;
@@ -49,6 +50,8 @@ IGameHostModule[] modules =
     // The card tables, behind their one switch (Tables:Slot): none of their blocks without it.
     .. CardTableModules.Of(builder.Configuration),
     new SicboModule(),
+    // The generation-B clients' Sicbo Dragon (2407): on every host, its switch closed until the owner opens it.
+    new SicboDragonModule(),
     new BaccaratModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
