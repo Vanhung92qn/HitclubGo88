@@ -110,6 +110,13 @@ public interface ICc30Slot
     /// </summary>
     CoinBet PoolBet(CoinBet bet) => bet;
 
+    /// <summary>
+    /// The orders an operator may give this version, in the order a page should offer them: every one of them fits at least one of
+    /// the version's bets (<see cref="Fits"/>), so none can wait for a spin that never comes. A version declares its own; the family
+    /// has no list of its own, because a kind means whatever the version reads it as.
+    /// </summary>
+    IReadOnlyList<Cc30SlotOrder> Orders { get; }
+
     /// <summary>Whether an order can be laid on a paid spin of this bet. One that cannot waits for a spin it fits.</summary>
     bool Fits(Cc30SlotOrder order, CoinBet bet);
 

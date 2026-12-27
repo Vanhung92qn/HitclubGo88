@@ -103,6 +103,17 @@ public sealed class WitcherGame : ICc30Slot
     /// <summary>The Witcher carries nothing from one session to the next.</summary>
     public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
 
+    /// <summary>
+    /// What an operator may order of a paid spin (<see cref="WitcherOrders"/>): the pop of the one jackpot, the free game, or a spin
+    /// that pays nothing. Every one of them fits every bet of the ladder.
+    /// </summary>
+    public IReadOnlyList<Cc30SlotOrder> Orders { get; } =
+    [
+        new(WitcherOrders.Jackpot, JackpotTier.Grand),
+        new(WitcherOrders.FreeGame, null),
+        new(WitcherOrders.Nothing, null),
+    ];
+
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
     /// <summary>The one pool every bet level plays for (<see cref="PoolLevel"/>).</summary>

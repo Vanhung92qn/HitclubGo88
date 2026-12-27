@@ -43,6 +43,8 @@ import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
 import PlinkoPage from './Plinko'
+import Cc30SlotPage from './Cc30SlotPage'
+import { CC30_SLOT_IDS, cc30SlotName } from './cc30Slots'
 
 /* ---------------------------------------------------------------------------
    The games' pages of the admin panel, block by block (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each game block says its
@@ -333,5 +335,16 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         render: (page) => <LoDeMd5Page onExpired={page.onExpired} />,
       },
     ],
+  },
+  // The cc30 slot family (Ktek), one page a version, all drawn by the same component from its gid alone: a version joins the panel
+  // with its one entry in cc30Slots.ts and nothing here (docs/cong/go88/THEM-SLOT-KTEK.md §6). Only the portals whose hosts serve
+  // a version see its item, as the gen-B games' do.
+  {
+    name: 'Cc30Slots',
+    pages: CC30_SLOT_IDS.map((gid) => ({
+      view: `cc30slot${gid}`,
+      control: { label: cc30SlotName(gid), icon: 'trophy', portalGame: gid },
+      render: (page: PageContext) => <Cc30SlotPage key={gid} gid={gid} onExpired={page.onExpired} />,
+    })),
   },
 ]

@@ -349,6 +349,52 @@ Game bàn: theo quy tắc "2000 + gid họ ở Sunwin" (`cong/README.md` §5):
 
 Cả bốn đều < 4096 nên qua được `PoolNumber.MostGames`; `3407` và `2507` không trùng số nào trong bảng đăng ký.
 
+### 8.4 Đề xuất dải số cho 16 chat còn lại
+
+Lead hỏi ngày 27/12, sau khi 620 lên LIVE. Dải trống lead cho: V **847–849** và từ **V1000**; mốc EF từ **20261228190000**;
+RK từ **55**, AK từ **87**; mã game **621–639**. Cổng PG vẫn do lead cấp lúc mở chat.
+
+🔴 Hai số trong dải ấy **đã bị tiêu** trước khi đề xuất này viết xong: V847 và mốc `20261228190000` là của
+`V847_plinko_ranking_racers.sql` (lead, cùng ngày). Bảng dưới vì vậy bắt đầu từ **V1000** và từ mốc **20261228200000**; V848–V849
+để trống làm số vá.
+
+🔴 **Không chat nào cần AK hay RK mới** — đây là phần đáng nói nhất của đề xuất:
+
+- **13 slot**: ký quỹ hũ dùng `AccountKind.Cc30SlotJackpot = 67`, tham chiếu dùng `LedgerReferenceKind.Cc30SlotSession = 25`
+  (`Platform.Core/Ledger/LedgerPrimitives.cs`), cả hai của **họ** và đã có cột `game_id` — đúng như 620 đang chạy.
+- **4 game bàn**: ba bảng ván chép từ Sunwin đều **đã có `game_id`** (`V014_sicbo.sql:28`, `V100_rongho.sql:28`,
+  `V150_baccarat.sql:34`), và kỳ ký quỹ của chúng là của họ, không của một bản (`BaccaratRoundEscrow = 24`: "every version of the
+  family"). Sicbo Dragon và Sicbo Super là **bản** của họ Sicbo, Baccarat 3997 của họ Baccarat, Rồng Hổ 3919 của họ Rồng Hổ.
+- ⇒ **RK 53–54 và AK 85–86 mà phiếu 35 giữ, trả lại dải trống.** Nếu khi làm thật một game bàn hoá ra cần ký quỹ riêng (bảng cửa
+  khác hẳn, không nhét được vào bảng của họ) thì mới xin, và xin đúng một cặp: RK 55 / AK 87.
+
+Mốc EF cấp mỗi chat một dải 10.000 (đủ 10 migration). Hết giờ 22 của 28/12 thì đi tiếp sang 29/12 (giờ 24 không có).
+
+| # | Chat | Mã game | V | Mốc EF |
+|---|---|---|---|---|
+| 1 | Hắc Thoại Ngộ Không 9831 (B) | 621 | V1000–V1001 | 20261228200000–20261228210000 |
+| 2 | Sicbo Dragon 3998 + Sicbo Super 3932 (một chat, §9.3) | 2407, 3407 | V1002–V1004 | 20261228210000–20261228220000 |
+| 3 | Sắc Xuân Chợ Tết 9906 (B) | 622 | V1005–V1006 | 20261228220000–20261229000000 |
+| 4 | Linh Châu Ất Tỵ 9848 (B) | 623 | V1007–V1008 | 20261229000000–20261229010000 |
+| 5 | Ăn Khế Trả Vàng 9998 (A) | 624 | V1009–V1010 | 20261229010000–20261229020000 |
+| 6 | Sơn Tinh Thuỷ Tinh 9999 (A) | 625 | V1011–V1012 | 20261229020000–20261229030000 |
+| 7 | Ngũ Long 9987 (A) | 627 | V1013–V1014 | 20261229030000–20261229040000 |
+| 8 | Baccarat 3997 | 2420 | V1015–V1017 | 20261229040000–20261229050000 |
+| 9 | Kho Báu Tứ Linh 9991 (A, lớn) | 628 | V1018–V1019 | 20261229050000–20261229060000 |
+| 10 | Cung Hỷ Phát Tài 9968 (A, lớn) | 629 | V1020–V1021 | 20261229060000–20261229070000 |
+| 11 | Bí Mật Cleopatra 9988 (A, lớn) | 630 | V1022–V1023 | 20261229070000–20261229080000 |
+| 12 | Nhịp Điệu Sân Cỏ 9710 (C) | 631 | V1024–V1025 | 20261229080000–20261229090000 |
+| 13 | Thỏ Ngố 9697 (C, lớn) | 632 | V1026–V1027 | 20261229090000–20261229100000 |
+| 14 | Khủng Long 9809 (C, lớn) | 633 | V1028–V1029 | 20261229100000–20261229110000 |
+| 15 | Rồng Hổ 3919 | 2507 | V1030–V1032 | 20261229110000–20261229120000 |
+| 16 | Sư Tử Hộ Vệ 9775 (C, lớn) — chỉ khi lead mở nó khỏi `gameremove` (§9.1) | 634 | V1033–V1034 | 20261229120000–20261229130000 |
+
+Vì sao hai V cho một slot và ba cho một game bàn: 620 tiêu đúng một V cho phần dựng (`V960_witcher.sql`: hàng quỹ hũ + công tắc)
+và một V nữa cho bản sửa sau khi chơi thử (`V961`, gộp bốn quỹ thành một). Game bàn còn phải nạp bảng cửa nên cho thêm một số.
+Dư thì trả, thiếu thì xin — đừng mượn số của chat khác.
+
+Phần còn lại của một chat slot: xem [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
+
 ## 9. Việc phải hỏi
 
 1. **9775 có mở không** (§6.3): đang trong `gameremove` đúng như site thật. Mở thì phải bỏ nó khỏi

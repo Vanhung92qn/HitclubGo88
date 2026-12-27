@@ -4,14 +4,16 @@ import type { Result } from './api'
 import './slot.css'
 import { GAMES as SPIN_GAMES, Symbols as SpinSymbols } from './MiniSlot'
 import type { GameKey } from './MiniSlot'
+import { CC30_SLOTS } from './cc30Slots'
 
 // The Slot section's shared parts (docs/THIET-KE-ADMIN-SLOT.md): the slot games as the pages know them — the server never names one
 // (§3) — and how a spin of each is drawn with the client's own images (§8), as the Mini Slot page draws it.
 
-export type Frame = 'mini'
+export type Frame = 'mini' | 'cc30'
 
 export const FRAMES: ReadonlyArray<{ frame: Frame; name: string }> = [
   { frame: 'mini', name: 'Mini Slot' },
+  { frame: 'cc30', name: 'Slot cc30 (Ktek)' },
 ]
 
 export interface SlotGame {
@@ -22,8 +24,8 @@ export interface SlotGame {
   // The design return, jackpot included, in percent (§4.1), and where it is written.
   rtp: number
   rtpSource: string
-  // A picture of its own for its badge.
-  badge: string
+  // A picture of its own for its badge; none: the badge draws its initials.
+  badge?: string
   // The Mini Slot page's key (spin games).
   spinKey?: GameKey
 }
@@ -39,6 +41,17 @@ export const SLOT_GAMES: readonly SlotGame[] = [
   spin(2204, 'mini', 93.582, 'ThanTaiWildPopsRtpTests', '/minislot/thantai/symbol-1.png'),
   spin(606, 'mini', 94.567, 'TayDuKyRtpTests', '/minislot/tayduky/symbol-0.png'),
   spin(605, 'mini', 94.904, 'MeoTaiLocRtpTests', '/minislot/meotailoc/symbol-0.png'),
+  // The cc30 family from its one table (cc30Slots.ts): the Slot pages have read cc30 sessions since V470, so a version joins them
+  // with the entry that gives it its page, and no line here.
+  ...Object.entries(CC30_SLOTS).map(([id, slot]): SlotGame => ({
+    id: Number(id),
+    name: slot.name,
+    frame: 'cc30',
+    family: 'cc30',
+    rtp: slot.rtp,
+    rtpSource: slot.rtpSource,
+    badge: slot.badge,
+  })),
 ]
 
 export function slotGame(id: number): SlotGame | undefined {
@@ -52,7 +65,7 @@ export function SlotBadge({ game, size = 40 }: { game: SlotGame | undefined; siz
 
   return (
     <span className={`sl-badge f-${game.frame}`} style={{ width: size, height: size }} title={game.name}>
-      <img src={game.badge} alt="" />
+      {game.badge ? <img src={game.badge} alt="" /> : <b style={{ fontSize: `${Math.round(size * 0.4)}px` }}>{initials(game.name)}</b>}
     </span>
   )
 }
@@ -60,6 +73,11 @@ export function SlotBadge({ game, size = 40 }: { game: SlotGame | undefined; siz
 // ---------------------------------------------------------------------------------------------------------------------------
 // Money and time.
 // ---------------------------------------------------------------------------------------------------------------------------
+// A game with no picture: the first letters of its name, two at the most.
+function initials(name: string): string {
+  return name.split(/[\s(]+/u).filter((word) => word.length > 0).slice(0, 2).map((word) => word[0]!.toUpperCase()).join('')
+}
+
 const NUMBER = new Intl.NumberFormat('vi-VN')
 
 export function money(n: number | null | undefined): string {

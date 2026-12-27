@@ -131,13 +131,55 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(today, DateOnly.ParseExact(page.RootElement.GetProperty("today").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
+    /// <summary>
+    /// The levers of the versions the caller names, in one read (V962): what the family's page and the Auto thua page open with. A
+    /// board is a whole game's; this is the little that a list of versions needs, and the only read of the switch and the lever
+    /// backoffice_app has.
+    /// </summary>
+    [Fact]
+    public async Task The_levers_tell_each_versions_switch_auto_lose_waiting_orders_and_pool()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetAutoLoseAsync(WitcherGame.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(WitcherGame.Gid, player.Username, WitcherOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+
+        using var before = JsonDocument.Parse(await h.Admin.LeversAsync([WitcherGame.Gid], Ct));
+        var line = Assert.Single(before.RootElement.EnumerateArray());
+        Assert.Equal(WitcherGame.Gid, line.GetProperty("gameId").GetInt16());
+        Assert.True(line.GetProperty("open").GetBoolean());
+        Assert.Equal(2_500, line.GetProperty("autoLoseBp").GetInt32());
+        Assert.Equal(1, line.GetProperty("waitingOrders").GetInt32());
+        // The one pool holds its seed before a spin has fed it: what a player is shown is what a pop would pay.
+        Assert.Equal(500_000, line.GetProperty("pool").GetInt64());
+
+        // The spin spends the order and feeds the pool its 1 % of the 100,000 staked.
+        Assert.True((await h.SpinAsync(player, "50")).Finished);
+        using var after = JsonDocument.Parse(await h.Admin.LeversAsync([WitcherGame.Gid], Ct));
+        var spent = Assert.Single(after.RootElement.EnumerateArray());
+        Assert.Equal(0, spent.GetProperty("waitingOrders").GetInt32());
+        Assert.Equal(501_000, spent.GetProperty("pool").GetInt64());
+
+        // A gid of no version of the family: a line of its own with everything off, never a missing one (the page reads by gid).
+        using var unknown = JsonDocument.Parse(await h.Admin.LeversAsync([999], Ct));
+        var none = Assert.Single(unknown.RootElement.EnumerateArray());
+        Assert.Equal((999, false, 0, 0, 0L), (
+            none.GetProperty("gameId").GetInt16(),
+            none.GetProperty("open").GetBoolean(),
+            none.GetProperty("autoLoseBp").GetInt32(),
+            none.GetProperty("waitingOrders").GetInt32(),
+            none.GetProperty("pool").GetInt64()));
+    }
+
     [Fact]
     public async Task The_panels_functions_belong_to_their_nologin_roles_and_to_backoffice_app_alone()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.Equal(
-            "admin_cancel_cc30_slot_orders:result_setter,admin_cc30_slot_board:admin_board_reader,admin_order_cc30_slot_spin:result_setter,admin_set_cc30_slot_auto_lose:result_setter",
+            "admin_cancel_cc30_slot_orders:result_setter,admin_cc30_slot_board:admin_board_reader,admin_cc30_slot_levers:admin_board_reader,"
+                + "admin_order_cc30_slot_spin:result_setter,admin_set_cc30_slot_auto_lose:result_setter",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)

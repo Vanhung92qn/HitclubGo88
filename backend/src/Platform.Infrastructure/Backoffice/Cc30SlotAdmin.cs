@@ -62,6 +62,20 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
+    /// <summary>
+    /// The levers of the versions <paramref name="gameIds"/> name, one JSON array (V962): each one's switch, auto-lose, how many
+    /// orders wait and what its pools hold. The list the family's page and the Auto thua page open with; a board is read for one
+    /// game at a time.
+    /// </summary>
+    public async Task<string> LeversAsync(IReadOnlyList<short> gameIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(gameIds);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.admin_cc30_slot_levers($1)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = gameIds.ToArray() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
+    }
+
     /// <summary>Parts of ten thousand of a game's paid spins drawn again until they open nothing; 0 for none.</summary>
     public async Task<SlotOrderResult> SetAutoLoseAsync(short gameId, int bp, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
