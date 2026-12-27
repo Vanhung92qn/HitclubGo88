@@ -71,7 +71,7 @@ người thật, chủ dự án chốt Q7); dòng Lô Đề trong popup "Lịch 
  ┌─────┴────────────── gamehost giữ quyền lái ─┴──────────────────────┐   ┌── gamehost khác ──┐
  │ LoDeDriver (mỗi bản một lease): mở kỳ · đóng+rút · quyết toán      │   │ REST + WS chat    │
  │ REST /lodesieutoc/* · /lode/*  (minimal API, như SicboRest)        │   │ (đọc DB)          │
- │ WS chat /lodesieutoc/ws · /lode/ws ; WS live /lode/live (302)      │   └───────────────────┘
+ │ Chat 302: socket mini đời B (lodeChatPlugin), phòng chat live lõi  │   └───────────────────┘
  └────────────────────────────────────────────────────────────────────┘
    sau COMMIT: outbox ⇒ worker ⇒ PlayerBalancesChanged ⇒ 310 sảnh (client Lô Đề nghe 310 — hợp đồng §1.5)
 ```
@@ -284,10 +284,10 @@ lái đọc mỗi nhịp, đối soát đọc) và `ix_lode_draw_day` (kỳ củ
   đọc DB qua `DatabaseWork.BoundedAsync`; mọi ô `[JsonPropertyName]`, khung vàng mỗi trả lời.
 - Cấu hình từ xa: `GET /lodesieutoc/config` và `GET /lode/config` = base64 của `{sport_domain, ws_sport_domain, api_domain}`.
 - get-bid: thêm `lodeConfigs {lodeEndpoint, lodesieutocEndpoint, lodeWsEndpoint}` vào `BootWireModels` (`Platform.Api`) + test vàng.
-- WS chat: `/lodesieutoc/ws`, `/lode/ws` — `login` xác thực một lần (khung đầu, trong 10 s), sau đó phiên theo bus (`login.ended`,
-  `player.locked` ⇒ đóng socket — chat không đụng tiền); phát lại tin cho mọi socket trong phòng, cả người viết; bỏ qua `{c:"p"}`.
-  Phòng và 30 dòng gần nhất nằm **trong bộ nhớ host** (`LoDeChatRoom`, như `SicboRoom`): dòng chỉ tới socket của host nói ra nó,
-  khởi động lại là phòng trống. WS live 302: `/lode/live`.
+- Chat 302 (27/12, chat 27 gói 3): **socket mini đời B**, plugin `lodeChatPlugin` (1105 / 1106 / 1111 / 1112), phòng của chat live lõi
+  (`game.live_chat`, gid 302) — xem [`cong/go88/HOP-DONG-LO-DE.md`](cong/go88/HOP-DONG-LO-DE.md) §9. Dây chat và live cũ của Sunwin
+  (`/lode/ws`, `/lode/live`, `LoDeChatSocket`, `LoDeChatRoom`) đã **xoá hẳn**: không client nào ở repo này mở chúng. `/lodesieutoc/*` của
+  303 cũng không còn ở gamehost này; 2303 đời B có chat riêng (`LoDeMd5Chat`).
 - Công tắc đóng ⇒ người lái không mở kỳ mới (kỳ đang mở vẫn bán tới giờ đóng, được rút và quyết toán như thường); `POST /order` cho một
   kỳ không nhận vé trả "Trò chơi đang bảo trì" khi công tắc đóng; đọc vẫn chạy (`/time-left` báo kỳ theo lịch).
 - **Đặt vé (bước 3):** mã yêu cầu sinh MỘT lần khi POST tới; kết quả không rõ (COMMIT không trả lời, DB mất, hết ngân sách một lần đọc)
