@@ -925,13 +925,18 @@ async function main() {
     // A guest's TICKET is the same 1312 frame a player's is, so the page prints it on the "Vé cược" board beside the player's own —
     // that board is what the step reads. A guest's LINE is a 1311 the page drops while it watches (defect N7), so for those the step
     // reads what the browser's own socket was told. Nothing of either is in the books: the guests' tickets are told and kept nowhere.
+    // The board was emptied by the table just picked, and it keeps the last eight rows: the step waits for the guests to fill it
+    // rather than reading it once, so a thin minute of the crowd's day cannot colour the run.
+    await ev(page, () => window.__ng.ticketTab());
+    const others = (rows) => (rows ?? []).filter((row) => row.user && row.user !== displayName);
+    const board = await until(async () => {
+      const rows = await ev(page, () => window.__ng.tickets()).catch(() => null);
+      return new Set(others(rows).map((row) => row.user)).size > 1 ? rows : null;
+    }, 60_000, 500) ?? await ev(page, () => window.__ng.tickets()).catch(() => null);
+    const guestRows = others(board);
+    const guestNames = new Set(guestRows.map((row) => row.user));
     const guestTicketsTold = chatFrames('received', 1312, 0).map((f) => f.body).filter((b) => b && b.fu !== displayName);
     const guestLinesTold = chatFrames('received', 1311, 0).map((f) => f.body).filter((b) => b && b.fu !== displayName);
-    await ev(page, () => window.__ng.ticketTab());
-    await page.waitForTimeout(500);
-    const board = await ev(page, () => window.__ng.tickets());
-    const guestRows = (board ?? []).filter((row) => row.user && row.user !== displayName);
-    const guestNames = new Set(guestRows.map((row) => row.user));
     await shot(page, 'guests');
     rec.step('the guests: their tickets on the page\'s own board and their lines told to it, none of them in the books',
       guestRows.length > 0 && guestNames.size > 1 && guestLinesTold.length > 0 && chatOfOthers(GAME) === 0,
