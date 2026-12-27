@@ -43,6 +43,11 @@
 //                       a spin that pays nothing and two the server draws, the free game of eight the client plays by itself, a jackpot
 //                       popped, both history popups and their detail, out to the lobby), 620's switch opened on this run's own database
 //                       by the script;
+//                       ankhe-flow is genb-ankhe-flow.mjs (Ăn Khế Trả Vàng 624 — the second Ktek slot, variant A — through the client's own
+//                       scene g9998: the lobby's three keyed jackpots of the tile kts_9998, the join carrying all twenty pools keyed by
+//                       the spin's coin, a spin that pays nothing and two the server draws, the free game with the red bird pressed, the
+//                       mini game opened coin by coin until the GRAND pops, with the board half open come back in, both history popups,
+//                       out to the lobby), 624's switch opened on this run's own database by the script;
 //                       ngulong-flow is genb-ngulong-flow.mjs (Ngũ Long 627 — the second Ktek slot, and the first of the family with more
 //                       than one pool — through the client's own scene g9987: the lobby's THREE keyed jackpots of the tile kts_9987, the
 //                       join on the cc30 socket, a spin that pays nothing and two the server draws, the free game whose dragon the player
@@ -54,9 +59,10 @@
 //                       game of five, the mini game of fifteen chests LEFT mid-way and resumed, a jackpot popped, both history popups, out
 //                       to the lobby), 625's switch opened on this run's own database by the script;
 //                       cc30slot-admin is cc30slot-admin.mjs (the cc30 slot family's admin page, driven in a browser as plinko-admin is,
-//                       for the version E2E_CC30_GAME names — 620 by default: its one pool at its seed, the three orders the version
+//                       for the version E2E_CC30_GAME names — 620 by default: every pool of it at its seed, the orders the version
 //                       takes, one laid for the runner's player and cancelled again, no auto-lose control on the page, auto thua saved
-//                       from its own page and read back here), 620's switch opened on this run's own database by the worker;
+//                       from its own page and read back here), that game's switch opened on this run's own database by the worker;
+//                       cc30slot-admin-ankhe is that same script with E2E_CC30_GAME=624, driving Ăn Khế Trả Vàng's twenty pools instead;
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
@@ -218,9 +224,9 @@ const SCRIPTS = {
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs', 'minislot-admin-meo': 'minislot-admin.mjs',
-  'plinko-admin': 'plinko-admin.mjs', 'cc30slot-admin': 'cc30slot-admin.mjs',
-  'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ngulong-flow': 'genb-ngulong-flow.mjs',
-  'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
+  'plinko-admin': 'plinko-admin.mjs', 'cc30slot-admin': 'cc30slot-admin.mjs', 'cc30slot-admin-ankhe': 'cc30slot-admin.mjs',
+  'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ankhe-flow': 'genb-ankhe-flow.mjs',
+  'ngulong-flow': 'genb-ngulong-flow.mjs', 'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
@@ -433,7 +439,7 @@ const WORKER_PORT = lanePort(lane, 3);
 // cardswire and Catte's, for their set hands).
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin'];
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin', 'cc30slot-admin-ankhe'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -968,6 +974,8 @@ for (const phase of code === 0 ? phases : []) {
       'captcha-colour': `---- ${portal}: the colour captcha through the page: its label above the image at the login and at the sign-up, answered`,
       'plinko-admin': `---- ${portal}: Plinko 608 on its admin page: its five jackpots, an order of bins, a pop ordered at one bet level, the switch, auto thua`,
       'cc30slot-admin': `---- ${portal}: The Witcher 620 on the cc30 slot family's admin page: its one pool, the orders it takes, one laid and cancelled, auto thua`,
+      'ankhe-flow': `---- ${portal}: Ăn Khế Trả Vàng 624 (the client's kts_9998) through the page: the join with twenty pools, spins, the free game's bird, the mini game's coins, a jackpot, both histories`,
+      'cc30slot-admin-ankhe': `---- ${portal}: Ăn Khế Trả Vàng 624 on the cc30 slot family's admin page: its twenty pools, the seven orders it takes, one laid and cancelled, auto thua`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -1027,6 +1035,8 @@ for (const phase of code === 0 ? phases : []) {
       ...(phase === 'totp-flow' ? { E2E_TOTP_KEY: TOTP_KEY } : {}),
       // One script drives both big slots' levers; the phase says which (minislot-admin.mjs GAMES).
       ...(phase === 'minislot-admin-meo' ? { E2E_MINISLOT_GAME: '605' } : {}),
+      // One script drives every cc30 slot's admin page; the phase says which version (cc30slot-admin.mjs VERSIONS).
+      ...(phase === 'cc30slot-admin-ankhe' ? { E2E_CC30_GAME: '624' } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
