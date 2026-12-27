@@ -2391,7 +2391,7 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 | Popup "CÀI ĐẶT" trong game | ô chọn giờ, "XÓA TOÀN BỘ", "LƯU" | LƯU báo "Không thể kết nối đến máy chủ, xin hãy thử lại." (đã bấm); XÓA TOÀN BỘ cũng vậy [đọc mã] |
 | Popup lịch sử cược của mọi game | thùng rác cạnh ô đen | hỏi "Bạn có chắc chắn muốn xóa lịch sử cược không?", XOÁ thì báo lỗi kết nối [đọc mã] |
 
-### Chờ gói Z — Number Game 609, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã và nút Back (27/12, phiếu 04), sau bản build `e0ac4b3df`
+### Chờ gói Z — Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back (27/12, phiếu 04), sau bản build `e0ac4b3df`
 
 **Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Gói Z build sau khi gói Y phát hành. Commit trên `portal/go88-m1` (chưa push),
 sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
@@ -2411,6 +2411,10 @@ Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 | `ca3035044` | LY1: thẻ khách hàng thân thiết trong hộp tài khoản | không gì; hết một lỗi trong F12 khi đóng hộp tài khoản trước lúc server trả lời |
 | `a35fa1223` | DN1: đăng nhập của tài khoản bật Authenticator | mỗi câu báo hiện một lần, không còn câu "Mã xác thực không được để trống!" lúc bấm OK ở ô 6 số |
 | `7a5e9cf71` | LT1: hộp chat Long Tu 612 | hộp tự cuộn xuống dòng vừa tới, của mình cũng vậy; trước đây phải tự kéo |
+| `c81ef394c` | HH1: bàn Hắc Hồng 610 lúc còn ít ván (gồm cả HH2) | bảng cầu hiện từ ván đầu; chip được trả và số dư trên bàn cộng đúng; trang hai của ô "Lịch sử phiên" không còn đầy chấm đỏ giả |
+| `ea8627888` | RB1: bảng cầu Tài Xỉu, MD5, xí ngầu live, Xóc Đĩa live | bảng cầu hiện khi lịch sử dưới khoảng 50 ván; trước đây trống |
+| `0c346d0df` | V-TH-2: lịch sử Tam Hoa 602 | vào bàn lúc chưa có ván nào thì bảng cầu dài dần; trước đây trống cả buổi |
+| `da9a7cfc5` | P1: popup "Kích hoạt SĐT" | câu báo theo server: mã nằm trong Hộp thư, không phải SMS |
 
 Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) §8. Gốc `assets/scripts/`, popup và cảnh ở `assets/subgames/numbergame/`. Dòng sau vá:
 - **N7** `T644/NumberGameController.ts:651-661`: `1311` vẽ như Keno vẽ `1211` (vá K5): cùng `tst` thì một lần, tên mình vàng, tên khác cam.
@@ -2434,6 +2438,14 @@ Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md)
 - **LT1** `assets/subgames/longtu/scripts/`: `T596/TempChatController.ts:207-209`, `T593/FPCChatController.ts:63-65`, `T595/LongTuController.ts:380-382`. `loadChat` đọc `rawData`, tham số thứ bảy
   mất lúc dịch ngược và không nơi nào khai báo: mỗi khung `15008` ném `ReferenceError`, nên hộp không cuộn và hàng không được cất. Không chỗ gọi nào truyền sẵn, nên nay `processChat` đưa dòng gốc
   của server vào. Dòng của nhà cái (`c` khác 0) không cất, như lịch sử vốn bỏ dòng không tên.
+- **HH1** `assets/subgames/hachong/scripts/T122/`: `HHDragonTail.ts:46-47`, `:284-290`; `HHStatistic.ts:65-67`, `:84-87`, `:91-104`.
+  - Lỗi: lịch sử có 0 hoặc 1 ván thì `showPopUp` đọc quá cuối mảng và ném `reading 'd'`. Lá thứ ba lật xong thì `T120/HHCardResult.ts:42-65` báo bảng cầu trước, báo trả chip sau, nên lỗi này chặn
+    luôn chip bay về và lệnh vẽ lại số dư. **Đó là toàn bộ HH2**: server gửi đủ khung, `317` tới trước hay sau `5006` đều được.
+  - Vá: không có ván thì không vẽ; lịch sử không lấp đầy bảng thì vẽ hết (bản gốc bỏ ván cũ nhất); lần vẽ sau lại bắt đầu từ cột trái; lịch sử dài dần tới 96 ván rồi mới bỏ ván cũ, như V-BCB-2.
+  - Trang hai của ô đó (96 chỗ) bật cả 96 chỗ dù lịch sử ngắn, chỗ trống hiện biểu tượng ĐỎ của ô mẫu. Nay chỉ bật chỗ có ván, ván mới nhất nằm cạnh chữ "Mới". Đủ 96 ván thì như cũ.
+- **RB1** `T094/TaiXiuDragonTail.ts:296-298` (hai bảng của Xóc Đĩa live kế thừa), `T743/TXSTLiveDragonTail.ts:264-266`: cùng chỗ đọc với HH1. Nay chưa tới ván đầu thì bảng lùi tiếp thay vì ném lỗi.
+- **V-TH-2** `T053/DWController.ts:481-484`: mỗi ván mới đẩy ván cũ nhất ra dù lịch sử ngắn. Nay chỉ bỏ khi quá 100 ván, số ván server gửi.
+- **P1** `T613/PopupActivePhone.ts:223-225` ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §2.12): có `msg` thì hiện `msg`, không có thì giữ câu gốc.
 
 #### Kiểm bằng Preview (27/12)
 
@@ -2459,11 +2471,23 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 | DN1, đóng ô 6 số rồi đăng nhập lại; sai mật khẩu; mã 209, 264, 270, 272, 273, 274, 552 | — | như trước |
 | LT1, hộp đủ 30 dòng đang kéo lên đầu, thêm hai dòng | dòng mới nằm khuất dưới 360 px; mỗi dòng ném `rawData is not defined` | hộp ở đúng dòng cuối; 0 lỗi |
 | LT1, thêm 23 dòng rồi ẩn chat của một người | chỉ còn 30 dòng lịch sử, mất cả dòng mới của người khác | bỏ đúng 20 dòng của người đó, dòng của người khác còn |
+| HH1, vào bàn có 0 hoặc 1 ván, đặt 3 × 500, thắng 1.840 | ném `reading 'd'`; bảng cầu trống; chip không trả; nhãn đứng ở 4,998,500 | 0 lỗi; 1 rồi 2 dấu; nhãn lên 5,000,340 |
+| HH1, vào bàn có 2, 30, 96 ván; `317` tới sau khi chip bay xong; ván thua | nhãn vốn đã đúng; 2 ván chỉ thấy 1 dấu | nhãn vẫn đúng; đủ 2 dấu |
+| HH1, trang hai với 2 ván | 96 biểu tượng, 94 cái giả | 2 biểu tượng, ở đầu "Mới" |
+| HH1 và RB1, bảy bảng cầu riêng lẻ, mỗi độ dài 0–130 ván 12 lịch sử ngẫu nhiên | Hắc Hồng ném ở 36 lịch sử; bốn bảng Tài Xỉu, xí ngầu, Xóc Đĩa live ném ở 668 trên 1.572, tới 49 ván (cầu bệt: 104) | 0 lỗi |
+| cùng phép đo, những lịch sử vốn vẽ được | — | bốn bảng RB1 không đổi một ô; Hắc Hồng chỉ thêm các ván cũ từng bị bỏ, dài hơn 69 ván thì không đổi; Xóc Đĩa 2009 và Võ (không vá) không đổi |
+| V-TH-2, vào lúc chưa có ván nào, một ván xong | lịch sử 0 ván, 0 dấu | 1 ván, 1 dấu |
+| P1, `msg` có; rỗng; thiếu; bị từ chối | — | câu của server; câu gốc; câu gốc; lý do từ chối, ở lại ô nhập số |
+
+**Cùng khuôn với HH1 và HH2, đã xem** (đặt cược, thắng và thua, lịch sử 0, 1 và 30 ván, hai cổng). Bát Môn 601, Tam Hoa 602, Long Tu 612, Cò Quay Nga 611: nhãn trừ lúc đặt và cộng khi màn kết quả xong
+(khoảng 15, 19, 6 và 27 giây sau khung kết quả), 0 lỗi. Bảng cầu của bốn bàn đó không có chỗ đọc quá cuối mảng. Bầu Cua Bonus 3012: chỉ đọc mã, đã vá từ V-BCB-2.
 
 - Kiểm cú pháp TypeScript mọi tệp đã sửa: 0 lỗi. Editor biên dịch đủ (đếm ghi chú "Portal patch" trong bản biên dịch).
+- Ảnh của HH1 và P1 cũng ở thư mục dưới: `hh1-hac-hong-truoc-va.png`, `hh1-hac-hong-sau-va.png`, `hh1-trang-hai-truoc-sau.png`, `p1-popup-sdt-sau-va.png`.
 - Ảnh: `Client/_anh-preview/goi-z-2712/` (ngoài repo). `n10-bon-anh.png` và `k11-bon-anh-keno.png` để chủ xem: hiện nay, chỉ bật nhãn, sau vá, bảng chat.
 - **Chưa kiểm**: pha e2e `numbergame-flow`, và `e2e/genb-baucuabonus-flow.mjs` sau khi bỏ `_updateColorTransition` khỏi `KNOWN`. Cả hai chạy trên bản build, nên chờ gói Z. Pha `totp-flow` cũng vậy (bỏ được ô
-  miễn LY1), và `e2e/genb-longtu-flow.mjs` (bỏ `rawData is not defined` khỏi `KNOWN`). Mọi thứ sau đăng nhập trên server thật cũng chưa. Máy chủ giả của bài DN1 làm theo luật server trong hợp đồng, không phải server thật.
+  miễn LY1), `e2e/genb-longtu-flow.mjs` (bỏ `rawData is not defined` khỏi `KNOWN`), `e2e/genb-hachong-flow.mjs` (bỏ `showPopUp` và
+  `_updateColorTransition`) và `e2e/genb-phone-flow.mjs`. Mọi thứ sau đăng nhập trên server thật cũng chưa. Máy chủ giả của bài DN1 làm theo luật server trong hợp đồng, không phải server thật.
 
 #### Không vá trong gói Z
 
