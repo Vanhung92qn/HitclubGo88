@@ -185,7 +185,7 @@ Khi lệnh hỏng, client **trả chip về tay người chơi** chỉ với cá
 | `le` | việc vừa xảy ra, §6.1 | `DIR:393` |
 | `tw` | người cược nhiều nhất từng cửa: `"cửa:tên,…"` | `GL:374-390` |
 | `dr` | kết quả: `"d1,d2,d3:tổng:loại"` — loại `3` Tài, `4` Xỉu, `11` Bão (`CFG.TYPE_RESULT`) | `GL:218`, `GL:231-236` |
-| `rh` | soi cầu: `"<lịch sử>;<kết quả cuối>"` | `DIR:783`, `DIR:799` |
+| `rh` | soi cầu: `"<lịch sử>;<kết quả MỚI NHẤT ĐÃ HIỆN>"` — nửa sau là `dr` của ván trước cho tới khi ván này ra kết quả, vì **người vào giữa ván chỉ đọc nửa đó** (`GL:551-559` lấy `split(";")[1]` rồi in "tổng / loại"). Bàn chưa hiện ván nào thì **không gửi `rh`**: chuỗi cụt `"…;"` làm client in "UNDEFINED / UNDEFINED" | `DIR:783`, `DIR:799`, `GL:551-559`, `BottomResultPanel3998.js:27-32` |
 | `gwrs` | cửa thắng: `"cửa:…,"` | `GL:237-239` |
 | `mxa` | trần mỗi cửa: `"cửa:trần,…"` → sự kiện `UPDATE_MAX_BET` | `DIR:414-419`, `HPC:38` |
 | `gr` | tỉ lệ trả mỗi cửa: `"cửa:a:b,…"`, hiện ra "a:b" → `UPDATE_GATE_RATE` | `DIR:420-426`, `HPC:39` |
@@ -311,6 +311,14 @@ Năm đường, tìm bằng `grep -rn "url:"` cả bundle:
 
 Lịch sử trả `key` là **một chuỗi** (§7.3), không tách `keyR`/`key`.
 
+🔴 **`history/getLastResult` KHÔNG mang token.** Client gọi nó bằng `serviceRest.get`, hàm này không đặt header
+`Authorization` (`T256/serviceRest.js:50-67`), và cả hai chỗ gọi của bundle đều đi qua đó (`GL:497-508`,
+`StatisticPanel3998.js:304-319`). Bốn đường kia có token thật (`getWithHeader` / `postWithHeader`). Cửa cc30 vì vậy phải
+trả lời đường này **không cần phiên** (`Cc30Rest.PublicAsync`: không header thì không phiên, có header thì vẫn xác thực và
+token chết vẫn `401`) — dữ liệu là kết quả công khai của bàn, đúng thứ mọi client ở bàn được bắn qua socket. Bọc nó bằng
+`AuthenticatedAsync` ⇒ `401` ⇒ client chạy `callbackErr` ⇒ **popup thống kê không bao giờ mở**, chỉ hiện toast lỗi. Đường
+này dùng chung cho mọi bundle Ktek (`ICc30History`), nên Bầu Cua Mini 5998 cũng vậy.
+
 🔴 **Việc triển khai**: `deploy/portal/Caddyfile:254` (`@genbKtekRest`) hôm nay cho qua `/auth/token/login`,
 `/history/getUserHistory`, `/action/7994/*` và bốn đường của slot. Dragon cần thêm **`/action/3998/*`**,
 **`/history/getLastResult`** và **`/history/update-settings`**. Thiếu ⇒ bốn popup kia im lặng không có dữ liệu,
@@ -338,7 +346,8 @@ Tên lệnh của những thứ chết vẫn giữ trong `KtekTableWire` cho gam
 
 | Mã | Câu | Chốt |
 |---|---|---|
-| L-D1 | Bao nhiêu bàn công khai, và trần nào? Bàn công khai phân biệt nhau bằng **trần** (§2), không bằng mức cược. `CFG.BETTING_VALUE` là `{min: 1.000, max: 1.000.000.000}`, `CFG.CHIPS.rob` có 10 mệnh giá 1.000 → 50.000.000. | **Một bàn công khai**, mức cược tối thiểu 1.000, trần `GateLimits.Measured` của họ. `tl` (bàn mật khẩu) để trống. Số người ngồi và số người đứng đi theo khách ảo của game. |
+| L-D1 | Bao nhiêu bàn công khai, và trần nào? Bàn công khai phân biệt nhau bằng **trần** (§2), không bằng mức cược. `CFG.BETTING_VALUE` là `{min: 1.000, max: 1.000.000.000}`, `CFG.CHIPS.rob` có 10 mệnh giá 1.000 → 50.000.000. | **Một bàn công khai**, mức cược tối thiểu 1.000, trần `GateLimits.Dragon` — của riêng bản này, đọc từ popup luật của chính bundle (`HelpPopup.prefab`): bằng **một phần năm**
+trần Tài Phú ở mọi dòng (Tài/Xỉu/Chẵn/Lẻ 200.000.000…). `tl` (bàn mật khẩu) để trống. Số người ngồi và số người đứng đi theo khách ảo của game. |
 | L-D2 | Khuôn MD5 của Super 3407 (§7.4) — `keyR` chèn giữa `key` ở vị trí `keyI`. | Chốt ở gói 2, không đoán trước ở đây. |
 | L-D3 | Cam kết ràng buộc ⇒ ván bị lái không khớp khi băm lại (§7.4). | Giữ nguyên, giống 407 và Tài Xỉu MD5 đang chạy; không hỏi chủ. Trang admin phải ghi rõ câu đó **cạnh nút đặt kết quả**, như `apps/admin/src/pages/TaiXiuMd5.tsx:31`. |
 | L-D4 | Ba đường REST thiếu ở `@genbKtekRest` (§10). | Chat này tự thêm vào `deploy/portal/Caddyfile` trong gói của mình, **kèm bài test canh tệp đó**. Lead không sửa tay lúc deploy. |
