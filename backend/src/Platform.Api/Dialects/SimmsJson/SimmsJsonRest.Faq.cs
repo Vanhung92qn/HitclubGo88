@@ -77,6 +77,9 @@ internal static class SimmsJsonFaq
     /// played in landscape alone.</item>
     /// <item><c>daovang</c>: Đào Vàng 607's one page, the "?" of its back menu (subgames/daovang/scripts/T047/PopupBackDaoVang.ts
     /// onClickFaq, the same lines on both portals), asked for with no orientation, so the popup of <c>taixiuBalance</c> in landscape.</item>
+    /// <item><c>plinko</c>: Plinko 608's one page, the "Luật chơi" of its back menu (Hitclub subgames/plinko/scripts/T650/PopupBackPlinko.ts:62-68,
+    /// Go88 subgames/plinko/scripts/T649/PopupBackPlinko.ts:62-68), asked for with no orientation, so the popup of <c>taixiuBalance</c> in
+    /// landscape. The game is played in landscape alone.</item>
     /// <item><c>8Gates</c>: Bát Môn's two pages, the rules and the jackpot, in a popup of its own (8Gates/PopupFAQ, the same prefab on both
     /// portals; the "?", T058/EightGateController.ts), which shows an image 1140 wide as it is. In landscape alone.</item>
     /// <item><c>taixiuLive</c>: Live Tài Xỉu 2305's "?" (TXLiveController.ts, Go88 T099 :604, Hitclub :602), in the popup of <c>taixiuBalance</c>.
@@ -100,6 +103,7 @@ internal static class SimmsJsonFaq
         ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["aviator-rules-landscape"], []),
         ("bauCuaBonus", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["baucuabonus-rules-landscape"], []),
         ("daovang", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["daovang-rules-landscape"], []),
+        ("plinko", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["plinko-rules-landscape"], []),
         ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", ["batmon-rules-landscape", "batmon-hu-landscape"], []),
         ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-landscape"], ["live-taixiu-portrait"]),
         ("vgmn_203", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["longtu-rules-landscape"], []),

@@ -374,7 +374,26 @@ viết "Slot ·" trước tiêu đề), trang giữ `page-head` của khung.
 
 ---
 
-## 16. Câu hỏi mở
+## 16. Ảnh luật — "Luật chơi" của menu phụ
 
-1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
-2. Bảng xếp hạng `vgs_270`: chưa có mục 608 trong `SimmsJsonRest.RankingGames.cs`.
+Nút **Luật chơi** trong menu phụ của cảnh gọi `showPopupFAQRemote("plinko")` — Hitclub
+`subgames/plinko/scripts/T650/PopupBackPlinko.ts:62-68`, Go88 `subgames/plinko/scripts/T649/PopupBackPlinko.ts:62-68`. Không truyền
+hướng ⇒ prefab ngang `PopupFAQ/PopupFAQRemote` (game chỉ chơi ngang), **một trang**, không số trang.
+
+- Nhà vận hành cũ giữ ảnh ở máy chủ của họ, ta **tự vẽ**: `tools/faq-images/plinko.json` → `render.mjs` →
+  `Platform.Api/Dialects/SimmsJson/Faq/plinko-rules-landscape.png` + `plinko.lock.json`. Profile gửi
+  `popupFAQRemoteConfig.plinko` (`SimmsJsonRest.Faq.cs`), ảnh phục vụ ở `/faq/plinko-rules-landscape-<sha8>.png`.
+- Trang gồm năm khối: **Cách chơi · Bảng hệ số · Thử Vận May** (cột trái) và **Thanh Lượt Quay và vòng quay · Mini game và hũ**
+  (cột phải).
+- 🔴 Trang chỉ nói thứ người chơi **đọc được trên bàn**: hệ số ô, hệ số vòng quay, ngưỡng thanh, hạt giống hũ, phần góp 1 %,
+  mốc 35.000 điểm. **Trọng số và mọi xác suất rút ra từ chúng là của nhà cái, không ghi lên trang** (giống Bầu Cua Bonus).
+- Chốt: `PlinkoRulesImageTests` — mọi số trên ảnh đúng bằng mã (và **chỉ** những số ấy: thêm một số mà không ghim là đỏ), dãy hệ
+  số trang liệt kê đúng là bàn (`Board.PayBpOf(1..7)`) và vòng quay (`LuckyWheel.MainGame` trừ BONUS). `FaqImagesTests` — nguồn
+  từng dòng có thật, khoá sha256 khớp ảnh đã vẽ. `GenerationBFaqTests` — 26 ảnh phục vụ được, khoá `plinko` trong profile đúng
+  thứ tự và đủ mười hai ô của lớp client.
+
+---
+
+## 17. Câu hỏi mở
+
+1. Bảng xếp hạng `vgs_270`: chưa có mục 608 trong `SimmsJsonRest.RankingGames.cs`.
