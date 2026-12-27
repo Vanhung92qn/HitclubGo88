@@ -1719,6 +1719,135 @@ export async function askTamHoaJackpot(id: number, gate: number, note: string | 
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Long Tu 612's board (the gen-B portals' two sides of four cards, 1 xanh · 2 đỏ · 3 hoà; game.longtu_admin_table, V941, with what
+// LongTuResultAdmin adds by the game's rules): the newest round (or the one asked by number) — the cards TURNED OVER on each side (three
+// at the most while it runs: the fourth of each side is the one a lever may still swap, and the board never holds it), the six quotes it
+// published at its open, its result and the result's source (1 the deal · 2 chỉnh cầu · 3 auto thua) once its bets are closed (status 2
+// closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, the real money on each of its six cells, its real bettors, the newest 100 settled
+// rounds, the set result waiting with how many closes have passed it by, and the newest ten set results.
+export interface LongTuTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    /** The betting turn the database's clock is in, 0 first; null once the round takes no more bets. */
+    turn: number | null
+    /** The cards turned over, in order (0..51: suit = code % 4 + 1, rank = ⌊code / 4⌋ + 1); all four once they are shown. */
+    blue: number[]
+    red: number[]
+    /** The three quotes of each side in hundredths, turn 1 first; 0 for a cell the round takes no bets on. */
+    oddsBlue: number[]
+    oddsRed: number[]
+    result: number | null
+    source: number | null
+    players: number
+    /** What the cards on the table score (the ace one, the king thirteen) — the rules', counted by the server. */
+    blueScore: number
+    redScore: number
+    staked: number
+    paid?: number
+    houseNet?: number
+    /**
+     * What each result would leave the house on the money in the round, and whether a lever can still lay it: null until all three cards
+     * of each side are up, because only then is it known which pairs are left to deal (contract §8.3).
+     */
+    weighed: Array<{ result: number; reachable: boolean | null; paid: number; houseNet: number }>
+  } | null
+  cells: Array<{ turn: number; side: number; odds: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    cells: Array<{ turn: number; side: number; stake: number; odds: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{
+    counter: number
+    result: number
+    source: number
+    blue: number[]
+    red: number[]
+    settledAt: string
+    players: number
+    stake: number
+    returned: number
+  }>
+  pending: { result: number; createdBy: string; createdAt: string; note: string | null; missed: number } | null
+  sets: Array<{
+    id: number
+    result: number
+    status: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    missed: number
+    appliedAt: string | null
+    appliedCounter: number | null
+  }>
+}
+
+// What a result would do to Long Tu 612's newest round (LongTuResultAdmin, by RoundRules.Settle), and whether a lever can still reach it.
+export interface LongTuPreview {
+  result: number
+  reachable: boolean | null
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export interface LongTuSetResult {
+  result: number
+  createdBy: string
+  createdAt: string
+  note: string | null
+  missed: number
+}
+
+export async function getLongTuTable(id: number, counter: number | null = null): Promise<Result<LongTuTable>> {
+  const query = counter === null ? '' : `?counter=${counter}`
+  const res = await fetch(`/api/admin/games/${id}/longtu-table${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LongTuTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewLongTu(id: number, result: number): Promise<Result<LongTuPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/longtu-preview?result=${result}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as LongTuPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setLongTuResult(id: number, result: number, note: string | null): Promise<Result<LongTuSetResult>> {
+  const res = await fetch(`/api/admin/games/${id}/longtu-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ result, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: LongTuSetResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearLongTuResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/longtu-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.
