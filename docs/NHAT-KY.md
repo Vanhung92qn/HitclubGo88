@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Sicbo Dragon 2407 chơi thử bằng chính client, hai cổng (chat 37)
+
+- `e2e/genb-sicbodragon-flow.mjs`: lái thẳng component của bundle 3998 trong trình duyệt — ô sảnh mở cảnh R3998, bấm dòng bàn công khai, vào bàn bằng dây tên DÀI, bàn đầy khách ảo, một ván lái 6-5-4 trả gấp đôi và một ván 1-2-3 mất trắng,
+  mở cam kết, chat, bốn popup, ra sảnh bàn rồi vào lại giữa ván, cuối cùng đối chiếu sổ với ví. PASS cả hai cổng.
+- **Hai lỗi thật bài này bắt được, đều ở server** (đã vào lượt 31): `history/getLastResult` client gọi KHÔNG kèm token (`serviceRest.get` không đặt `Authorization`) nên cửa cc30 bọc `AuthenticatedAsync` trả 401 ⇒ popup thống kê của mọi
+  bundle Ktek không bao giờ mở; và `rh` của Dragon bỏ trống nửa sau trước khi ván có kết quả ⇒ bảng cạnh bàn in "UNDEFINED / UNDEFINED" cho người vào giữa ván.
+- **Cạm bẫy của bài e2e** (mỗi cái là một lượt chạy đỏ): đường REST phải là đường TRÌNH DUYỆT gọi (`/history/getLastResult`), không phải `/cc30/...` mà cửa rewrite sang — nhìn nhầm thì bài "không thấy" cả năm lệnh mà vẫn xanh ở chốt
+  "mọi REST 200"; popup chỉ mở khi server trả CÓ DÒNG, nên mỗi popup phải đếm số dòng trong thân câu trả lời, không chỉ nhìn mã 200; `Crowd__Uses__<gid>__Racers__Size` phải đặt bằng số racers trong hàng bot settings của game (V1006: 20),
+  thiếu thì bảng xếp hạng rỗng; cửa cược đi trên dây là CHUỖI; khung kết thúc của ván thua không mang `brs` lẫn `wam`; ván bị lái giữ `keyR` của xúc xắc đã bốc; hộp chat phải đóng trước khi mở popup; và tên hàm ở tầng tệp trùng tên biến
+  trong `main()` thì bị che (`opened` ⇒ "is not a function").
+
 ## 2026-12-27 — Lượt 31: 621 và 631 vào lại giữa vòng được, mở Sơn Tinh Thuỷ Tinh, tìm ra gốc của các ô trống trên guồng (lead)
 
 - **625 Sơn Tinh Thuỷ Tinh mở ở cả hai cổng 20:26** (chat 41 chơi thử đạt: 30/30 bước và 21/21 bước trang admin ở mỗi cổng, đối soát sạch).
