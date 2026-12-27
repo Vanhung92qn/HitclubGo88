@@ -1361,6 +1361,11 @@ Chưa kiểm: mọi thứ sau đăng nhập ngoài mười pha đó, P2 với bo
 Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
 dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở sảnh từ 316 MB còn 70 MB.
 
+### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `735b2e534`
+
+**Bản xin phát hành từ nay là `_build/hitclub-2812` (mã bản `dd62484d8ba8a517`), thay `hitclub-2712b`; chưa phát hành.** Lỗi, bước vá `tools/client_subasset_names.py` (chạy sau khi build, trước khi làm bảng băm), chốt chặn
+ở công cụ phát hành, số đo của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `735b2e534`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành.** `1b8d29666` trên `portal/hitclub-m1` (chưa push), chỉ đổi engine-patch. Lỗi, vá và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).

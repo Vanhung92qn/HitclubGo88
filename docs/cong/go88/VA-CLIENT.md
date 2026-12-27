@@ -2670,6 +2670,22 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - **CB1, không phải vá mới** (chat 41 báo 27/12 qua lead: `reading 'color'` ở `_updateColorTransition` khi rời game 9999). Đó là lỗi BCB5 của gói Z: lần chạy đó dùng bản `hitclub-2612`, chưa có vá. Cảnh và prefab của 9999
   không có nút nào dùng hiệu ứng màu, và nút không khai `target` thì engine dùng chính node của nó. Trên hai bản build gói Z, cùng tình huống: 0 lỗi.
 
+### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `7bbb6903e`
+
+**Bản xin phát hành từ nay là `_build/go88-2812` và `_build/hitclub-2812`**, thay `*-2712b`; chưa phát hành, phát hành thì hỏi chủ.
+
+- **Lỗi** (chat 48 thấy 28/12: vào Thỏ Ngố 632 là màn chơi không mở, engine báo lỗi 1210). Trình dựng của Cocos 2.4 có `md5Cache` ghi một hình cắt từ ảnh, nếu hình đó không nằm trong gói nào, thành
+  `<uuid>.<md5>@6c48a.json`, và ghi md5 ấy vào `config.json` dưới uuid của **ảnh gốc**. Engine thì hỏi `<uuid>@6c48a.json` ⇒ 404 ⇒ cả màn chơi không nạp.
+- Sáu tệp, giống hệt nhau ở **mọi** bản build trước đây của hai cổng: năm tệp của `game_chung`, một tệp của `ktek_common`. Chưa game nào đang mở dùng tới chúng.
+- **Vá**: `tools/client_subasset_names.py <bản>/web-mobile` đọc `config.json` của từng bundle rồi đổi tên; chạy lần hai không đổi gì. Chạy **sau khi build, trước khi làm bảng băm**.
+- **Chốt chặn**: `tools/client_release.py` từ chối bản của một cổng còn tệp sai tên và nói tên bước phải chạy (`tools/test_client_release.py`, `MisnamedPartTests`). Thử thật: bản `hitclub-2712b` bị từ chối.
+- So hai bảng băm: mỗi cổng 6 tên cũ mất, 6 tên mới có, cùng byte; không tệp nào khác đổi. `build-info.json` thêm ô `afterBuild` ghi bước này.
+
+| Bản | Mã bản | Tệp | Bảng băm |
+|---|---|---|---|
+| `_build/hitclub-2812` | `dd62484d8ba8a517` | 12.325 | `9753f1ddc7c952609547098587cfd0ffd790c34ac0001ec3ab20c8e99ed1182c` |
+| `_build/go88-2812` | `9f00486fbf151d3d` | 12.308 | `8e01147b932a182d265a4f5d0fb0abab3016ebf4179e53708514b894674ffb5c` |
+
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `7bbb6903e`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
