@@ -61,7 +61,7 @@ internal sealed class CleopatraFrames : ICc30SlotFrames
     /// (A/T517/BetCellHistory9988.js:55). PAY_LINE_LENGTH 50 of A/T511/Config9988.js:86 is dead for this — nothing of the client
     /// reads it as a line count, and Sprites/Info_Page1.png says "Game 243".
     /// </summary>
-    int? ICc30SlotFrames.BettingLines => null;
+    JsonNode? ICc30SlotFrames.BettingLines => null;
 
     /// <summary>
     /// The join's <c>extendData</c>: the five bet levels alone (T310/Director.js:326-332 reads <c>mBet</c> and keys each entry by

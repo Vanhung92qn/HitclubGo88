@@ -87,6 +87,12 @@
 //                       server draws, the bonus bar's credits collected by the Gong, a free round LEFT mid-way and resumed, a GRAND popped by the
 //                       wheel that round leaves owed — the page frozen and reloaded there too — both history popups, out to the lobby), 629's
 //                       switch opened on this run's own database by the script;
+//                       linhchau-flow is genb-linhchau-flow.mjs (Linh Châu Ất Tỵ 623 — variant B as well, but with jg, ng and fg
+//                       alone: no respin, no mini game, no free-game option — through the client's own scene g9848: the lobby's FOUR
+//                       keyed jackpots of the tile kts_9848 (levels 7 to 10) against the TEN the join carries, a spin that pays
+//                       nothing and two the server draws, the eight-spin free round the client plays by itself, that round left
+//                       mid-way and resumed after a reload, a GRAND popped INSIDE a round that then plays on, both history popups,
+//                       out to the lobby and in again), 623's switch opened on this run's own database by the script;
 //                       reenter-flow is genb-reenter-flow.mjs (every Ktek game with a scene of its own, on a login of its own: in from
 //                       its tile, out through its back button, in again with every picture alive, out again; E2E_REENTER names some of
 //                       them), each switch opened on this run's own database by the script;
@@ -269,6 +275,7 @@ const SCRIPTS = {
   'thongo-flow': 'genb-thongo-flow.mjs',
   'ngokhong-flow': 'genb-ngokhong-flow.mjs',
   'cunghyphattai-flow': 'genb-cunghyphattai-flow.mjs',
+  'linhchau-flow': 'genb-linhchau-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
@@ -1034,6 +1041,7 @@ for (const phase of code === 0 ? phases : []) {
       'thongo-flow': `---- ${portal}: Thỏ Ngố 632 (the client's kts_9697) through the page: four keyed jackpots, the join, spins, a free round the page was stopped inside and resumed, every pop of one round, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
       'cunghyphattai-flow': `---- ${portal}: Cung Hỷ Phát Tài 629 (the client's kts_9968) through the page: twenty-four pools, spins, the bar's credits, a free round left and resumed, the wheel owed and resumed, the GRAND, both histories`,
+      'linhchau-flow': `---- ${portal}: Linh Châu Ất Tỵ 623 (the client's kts_9848) through the page: four keyed jackpots of ten pools, the short dialect, spins, the eight-spin free round left and resumed, the GRAND inside it, both histories`,
       'sicbodragon-flow': `---- ${portal}: Sicbo Dragon 2407 (the client's ktrng_3998) through the page: the table on screen from the tile, a round won on Tài and one lost, the commitment, the chat, the popups, out to the lobby and back in`,
       'reenter-flow': `---- ${portal}: every Ktek game with a scene of its own, through the page: in from its tile, out through its back button, in again, out again`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,

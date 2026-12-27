@@ -47,8 +47,13 @@ internal sealed class LinhChauFrames : ICc30SlotFrames
 
     public string PoolPrefix => Prefix;
 
-    /// <summary>Twenty fixed lines (Config9848.js:176 <c>PAY_LINE_ALLWAYS: false</c>), which the history's cell prints.</summary>
-    public int? BettingLines => LinhChauSymbols.Lines;
+    /// <summary>
+    /// Twenty fixed lines (Config9848.js:176 <c>PAY_LINE_ALLWAYS: false</c>), which the history's cell prints as it stands here.
+    /// 🔴 TEXT, not a number, unlike every other version of the family: T568/BetCellHistory9848.js:8 calls its base before writing its own
+    /// label, and that base is the old cc-common cell, which counts the commas of a list (<c>t.bettingLines.match(/,/g)</c>,
+    /// T244/BetCellHistory.js:59). A JSON number there is <c>match is not a function</c> — the whole bet history draws no row at all.
+    /// </summary>
+    public JsonNode? BettingLines => JsonValue.Create(LinhChauSymbols.Lines.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
     /// The join's <c>exD</c>: the ten bet levels (<c>mb</c>, which Director.js:326-333 keys by the first character of each entry)
