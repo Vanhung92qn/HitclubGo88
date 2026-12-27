@@ -14,8 +14,16 @@ namespace Platform.Identity.Tests;
 /// </summary>
 public sealed class LoDeResultAdminTests(PostgresFixture fixture)
 {
-    // The South's Đề Đặc Biệt row (V132).
+    // The catalog rows of V132 these tests buy: the South's Đề Đặc Biệt, and the North's and the Centre's.
     private const short SouthSpecial2Row = 10;
+
+    private const short NorthAnyPrize2Row = 1;
+
+    private const short NorthSpecial2Row = 9;
+
+    private const short NorthSpecial3Row = 10;
+
+    private const short CentralAnyPrize2Row = 1;
 
     private static readonly DateOnly Day = LoDeWorld.Day;
 
@@ -72,6 +80,83 @@ public sealed class LoDeResultAdminTests(PostgresFixture fixture)
                 $"{d.GetProperty("stream").GetString()} {d.GetProperty("name").GetString()} {d.GetProperty("region").GetInt32()} {d.GetProperty("drawKey").GetString()} "
                 + $"{d.GetProperty("status").GetInt32()} {d.GetProperty("tickets").GetInt32()} {d.GetProperty("cost").GetInt64()}")));
         Assert.Empty(root.GetProperty("overrides").EnumerateArray());
+    }
+
+    /// <summary>
+    /// The money of every draw not settled yet, number by number (V852's groups, mapped by Games.LoDe.Exposure): a draw of each
+    /// region with tickets of its own — the North's đề, lô 2 số and 3 càng, the Centre's lô 2 số, the South's đề —, each one's
+    /// stake and what it pays if the special prize ends in that number; a draw nobody bought a ticket of carries no map; none of
+    /// it is cut short.
+    /// </summary>
+    [Fact]
+    public async Task The_board_maps_the_money_of_each_draw_not_settled_yet_number_by_number()
+    {
+        await using var h = await Harness.CreateAsync(fixture);
+        var world = await LoDeWorld.CreateAsync(h.Db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var north = await world.OpenAsync(lease, LoDeWorld.Plan(station: LoDeWorld.North, region: Region.North), Ct);
+        var centre = await world.OpenAsync(lease, LoDeWorld.Plan(station: "hue", region: Region.Central), Ct);
+        var south = await world.OpenAsync(lease, LoDeWorld.Plan(station: "cantho", region: Region.South), Ct);
+        var empty = await world.OpenAsync(lease, LoDeWorld.Plan(station: "dongnai", region: Region.South), Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+
+        // North: đề đặc biệt 45 (1 ăn 98), lô 2 số 45 (27 numbers of the sheet, 1 ăn 98 a match), 3 càng 345 (1 ăn 950).
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, north.Id, NorthSpecial2Row, 1_000, 1_000, "45"), Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, north.Id, NorthAnyPrize2Row, 1_000, 27_000, "45"), Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, north.Id, NorthSpecial3Row, 1_000, 1_000, "345"), Ct)).IsSold);
+        // The Centre's sheet has 18 numbers: the same lô 2 số costs 18 units.
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, centre.Id, CentralAnyPrize2Row, 1_000, 18_000, "07"), Ct)).IsSold);
+        Assert.True((await world.Store.SellAsync(LoDeWorld.Order(player, south.Id, SouthSpecial2Row, 2_000, 2_000, "55"), Ct)).IsSold);
+        await world.MakeDueAsync(south.Id, cancellationToken: Ct);
+        Assert.True(await world.Store.CloseAsync(lease, south.Id, chooser: null, Ct));
+
+        using var board = JsonDocument.Parse(await h.Admin.BoardAsync(LoDeWorld.Classic, Day, Day, Ct));
+        var live = board.RootElement.GetProperty("live").EnumerateArray().ToList();
+        JsonElement Draw(string stream) => live.Single(d => d.GetProperty("stream").GetString() == stream);
+
+        // Nobody bought a ticket of Đồng Nai's draw: nothing to map.
+        Assert.Equal("dongnai", empty.Stream);
+        Assert.False(Draw(empty.Stream).TryGetProperty("exposure", out _));
+
+        var mapped = Draw(LoDeWorld.North).GetProperty("exposure");
+        Assert.Equal(
+            (3, 29_000L, 1_000L, 1_000L, false),
+            (mapped.GetProperty("tickets").GetInt32(), mapped.GetProperty("cost").GetInt64(), mapped.GetProperty("specialCost").GetInt64(),
+             mapped.GetProperty("tripleCost").GetInt64(), mapped.GetProperty("partial").GetBoolean()));
+        Assert.Equal(
+            """{"loPaysPerMatch":98000,"loStaked":27000,"number":"45","paysIfSpecial":98000,"staked":1000}""",
+            Canonical(Assert.Single(mapped.GetProperty("numbers").EnumerateArray())));
+        Assert.Equal(
+            """{"number":"345","paysIfSpecial":950000,"staked":1000}""",
+            Canonical(Assert.Single(mapped.GetProperty("triples").EnumerateArray())));
+        Assert.Equal(
+            "1 1 27000 | 11 1 1000 | 14 1 1000",
+            string.Join(" | ", mapped.GetProperty("kinds").EnumerateArray().Select(k =>
+                $"{k.GetProperty("kind").GetInt32()} {k.GetProperty("tickets").GetInt32()} {k.GetProperty("cost").GetInt64()}")));
+
+        // The Centre: a lô 2 số alone — nothing staked on the special prize, so nothing is paid if it ends in 07.
+        var central = Draw("hue").GetProperty("exposure");
+        Assert.Equal((1, 18_000L, 0L), (central.GetProperty("tickets").GetInt32(), central.GetProperty("cost").GetInt64(), central.GetProperty("specialCost").GetInt64()));
+        Assert.Equal(
+            """{"loPaysPerMatch":98000,"loStaked":18000,"number":"07","paysIfSpecial":0,"staked":0}""",
+            Canonical(Assert.Single(central.GetProperty("numbers").EnumerateArray())));
+
+        // The South's draw is closed, waiting for the state's results: its tickets are frozen and still mapped.
+        var southern = Draw("cantho").GetProperty("exposure");
+        Assert.Equal(2, Draw("cantho").GetProperty("status").GetInt32());
+        Assert.Equal(
+            """{"loPaysPerMatch":0,"loStaked":0,"number":"55","paysIfSpecial":196000,"staked":2000}""",
+            Canonical(Assert.Single(southern.GetProperty("numbers").EnumerateArray())));
+        Assert.Empty(southern.GetProperty("triples").EnumerateArray());
+
+        // The cap is the function's (V852's p_rows): asked for one group of the North's three, it gives the dearest and still says
+        // how many the draw has — which is what makes the page say "đang cắt" instead of showing a part as the whole.
+        await using var cut = h.Backoffice.CreateCommand(
+            "SELECT bet_kind, cost, draw_groups, draw_tickets FROM game.lode_admin_exposure_classic(1) WHERE stream = 'mienbac'");
+        await using var reader = await cut.ExecuteReaderAsync(Ct);
+        Assert.True(await reader.ReadAsync(Ct));
+        Assert.Equal((1, 27_000L, 3L, 3L), (reader.GetInt16(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3)));
+        Assert.False(await reader.ReadAsync(Ct));
     }
 
     // An object's properties in name order: jsonb keeps its own order, not the one the function wrote.

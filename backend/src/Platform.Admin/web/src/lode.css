@@ -279,5 +279,19 @@ button.ldc-station:hover { border-color: rgba(var(--ld-gold-rgb), .5); }
 .ldc-row.on td { background: rgba(var(--accent-rgb), .08); }
 .ldc-sp { color: var(--danger); letter-spacing: .05em; }
 
+/* the sale's countdown, next to the clock chip: it runs on the server's clock (the board's now), never on this browser's */
+.ldc-left { font-size: .72rem; font-weight: 800; color: var(--ld-gold-ink); white-space: nowrap; }
+.ldc-st-foot .ldc-left { margin-left: auto; }
+
+/* the money on each number of a draw still taking tickets (V852 + Games.LoDe.Exposure) */
+.ldc-money { margin-top: 1rem; }
+.ldc-money-pick { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ldc-money-pick .ld-btn.on { border-color: var(--ld-gold); box-shadow: 0 0 0 2px rgba(var(--ld-gold-rgb), .28); }
+.ldc-money-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; margin-bottom: .6rem; }
+.ldc-cut { font-size: .74rem; font-weight: 800; color: var(--danger); }
+.ldc-triples { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .6rem; }
+.ldc-triple { display: inline-flex; gap: .35rem; align-items: baseline; font-size: .74rem; padding: .16rem .5rem; border-radius: 999px; background: var(--ld-inset); border: 1px solid var(--ld-line); }
+.ldc-triple b { color: var(--danger); letter-spacing: .05em; }
+
 @keyframes ldPulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .ldc-live, .ldc-status.wait { animation: none !important; transition: none !important; } }
