@@ -111,6 +111,16 @@ const VERSIONS = {
     // the eight bet levels holds four (docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md §7).
     poolsSay: 'thirty-two, four tiers at each of eight bet levels',
   },
+  632: {
+    name: 'Thỏ Ngố (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi ném bánh vào Hộp May Mắn tới khi nổ, có thể nổ nhiều lần)',
+      'Vòng quay miễn phí (6 lượt)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi ném bánh vào Hộp May Mắn tới khi nổ, có thể nổ nhiều lần)' },
+    // V1065: one tier, the GRAND, and a pool of its own at each of the ten bet levels - the key names the level (9697_7_GRAND).
+    poolsSay: 'ten, the GRAND of each of the ten bet levels',
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);

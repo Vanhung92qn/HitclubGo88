@@ -262,6 +262,35 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       tall: [13, 14, 15],
     },
   },
+  632: {
+    name: 'Thỏ Ngố (Hitclub/Go88)',
+    // The orange Thập Cẩm mooncake: the game's own sign, and a symbol that still reads at badge size (the letters do not).
+    badge: '/cc30/632/symbol-11.png',
+    rtp: 95.09,
+    rtpSource: 'ThoNgoRtpTests: 95,09 % trên 2.000.000 lượt ở mức cược 7 (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí rồi ném bánh vào Hộp May Mắn tới khi nổ, có thể nổ nhiều lần)',
+      '2': 'Vòng quay miễn phí (6 lượt)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/632',
+      title: '/cc30/632/title.png',
+      // The gold of the game's own title art and of its Thập Cẩm mooncake (rgb 237, 162, 39).
+      accent: '237, 162, 39',
+      symbols: {
+        1: 'Lân', 2: 'Đèn lồng', 3: 'Trống', 4: 'Ấm trà',
+        5: 'Chữ A', 6: 'Chữ K', 7: 'Chữ Q', 8: 'Chữ J',
+        9: 'Scatter — hộp quà đỏ in mặt trăng vàng (3 cái trở lên: 6 lượt miễn phí; 4 cái thêm 3×, 5 cái thêm 10× tổng cược)',
+        10: 'Cột WILD — hộp quà đủ bốn bánh thì cả cuộn thành WILD (hệ số 1 + số bánh Matcha)',
+        11: 'Bánh Thập Cẩm — thưởng nóng 0,5× tổng cược',
+        12: 'Bánh Khoai Môn — ở lại trên bàn thêm 1 lượt',
+        13: 'Bánh Matcha — hệ số ×2 cho dòng có nó',
+        14: 'Bánh Tuyết — WILD thường',
+      },
+      tall: [10],
+    },
+  },
 }
 
 /** The gids of the family the panel knows a name for, ascending. */
