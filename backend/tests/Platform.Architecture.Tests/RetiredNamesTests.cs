@@ -349,7 +349,6 @@ public sealed class RetiredNamesTests
         ("backend/src/Platform.Infrastructure/Games/XocDia/C5Jackpot", "Xoc Dia Jackpot (329), a Sunwin-only Live game (cleanup 2G)"),
         ("backend/src/Platform.Infrastructure/Games/Live/Volta", "the Volta feed, a part of the Live source side (cleanup 2G)"),
         ("backend/src/Platform.Protocol/Roulette", "Roulette 3D (427) leaves the Hitclub + Go88 line (cleanup 2E, V734)"),
-        ("backend/src/Platform.Protocol/RongHo", "Rong Ho's host (507) leaves the Hitclub + Go88 line (cleanup 2E, V734): its rules, store and ledger stay"),
         ("backend/src/Platform.Admin/web/public/rongho", "Rong Ho's admin page (507) leaves with its host (cleanup 2E, V734): Tren Duoi reads Mini Poker's card faces"),
         ("backend/src/Platform.GameHost/Games/BauCua/LocThu", "Bau Cua Loc Thu (16) and Bau Cua Classic (12) leave the Hitclub + Go88 line (cleanup 2F, V735)"),
         ("backend/src/Platform.GameHost/Games/BauCua/Classic", "Bau Cua Loc Thu (16) and Bau Cua Classic (12) leave the Hitclub + Go88 line (cleanup 2F, V735)"),

@@ -148,8 +148,9 @@ public sealed class LiveCompactionTests(PostgresFixture fixture)
     private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
 
     /// <summary>
-    /// The roles that read a round for the statistics and the compaction read its money — not a bet's login, not the result, not
-    /// the feed's conflicts —, and each of them reads every position the statistics read: the whole union runs as the role.
+    /// The roles that read a round for the statistics and the compaction read its money — not a bet's login, not the feed's
+    /// conflicts —, and each of them reads every position the statistics read: the whole union runs as the role. The result is the
+    /// admin board's alone, since its jackpot page lists the newest rounds with what they came to (V811, live_jackpot_admin_table).
     /// </summary>
     [Fact]
     public async Task The_roles_that_read_a_round_for_the_statistics_read_its_money_only()
@@ -166,7 +167,7 @@ public sealed class LiveCompactionTests(PostgresFixture fixture)
         {
             Assert.True(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.live_bet_player', 'returned', 'SELECT')"), role);
             Assert.False(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.live_bet', 'login_id', 'SELECT')"), role);
-            Assert.False(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.live_bet_round', 'result_raw', 'SELECT')"), role);
+            Assert.Equal(role == "admin_board_reader", await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.live_bet_round', 'result_raw', 'SELECT')"));
             Assert.False(await db.ScalarAsync<bool>($"SELECT has_table_privilege('{role}', 'game.live_round_conflict', 'SELECT')"), role);
             Assert.Equal(1L, await LivePositionsAsAsync(db, role));
         }

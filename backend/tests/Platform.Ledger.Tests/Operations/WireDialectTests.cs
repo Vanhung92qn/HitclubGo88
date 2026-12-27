@@ -32,18 +32,27 @@ public sealed class WireDialectTests
     }
 
     /// <summary>
-    /// The games only some portals serve, from the one table the game host composes them from and the admin pages them from (PortalGames):
-    /// Bát Môn (601), Tam Hoa (602), Tài Xỉu MD5 (2100), Lô Đề Siêu Tốc MD5 (2303), Keno 2415, Xì Dách AutoDrawTo21 (2422) and Bầu Cua Bonus
-    /// (3012) on the generation-B portals alone.
+    /// The games of the generation-B portals alone, both of them the same: a game that comes in adds its id here and in
+    /// <see cref="WireDialects.GamesOf"/>, in the same commit. Bát Môn, Tam Hoa, Đào Vàng, Plinko, Number Game, Hắc Hồng, Cò Quay Nga, Long
+    /// Tu; the cc30 slots 620–631; Tài Xỉu MD5, Lô Đề Siêu Tốc MD5, Sicbo Dragon, Keno 2415, Xì Dách AutoDrawTo21; Bầu Cua Bonus and Mini.
     /// </summary>
+    private static readonly short[] GenerationB =
+    [
+        601, 602, 607, 608, 609, 610, 611, 612,
+        620, 621, 624, 625, 627, 631,
+        2100, 2303, 2407, 2415, 2422,
+        3012, 4012,
+    ];
+
+    /// <summary>The games only some portals serve, from the one table the game host composes them from and the admin pages them from (PortalGames).</summary>
     [Theory]
-    [InlineData(null, new short[0])]
-    [InlineData("sunwin", new short[0])]
-    [InlineData("hitclub", new short[] { 601, 602, 2100, 2303, 2415, 2422, 3012 })]
-    [InlineData("go88", new short[] { 601, 602, 2100, 2303, 2415, 2422, 3012 })]
-    public void Each_portal_serves_its_own_games_and_no_other_portals(string? portal, short[] games)
+    [InlineData(null, false)]
+    [InlineData("sunwin", false)]
+    [InlineData("hitclub", true)]
+    [InlineData("go88", true)]
+    public void Each_portal_serves_its_own_games_and_no_other_portals(string? portal, bool generationB)
     {
-        Assert.Equal(games, WireDialects.GamesOf(WireDialects.From(Configuration(portal))).Ids);
+        Assert.Equal(generationB ? GenerationB : [], WireDialects.GamesOf(WireDialects.From(Configuration(portal))).Ids);
     }
 
     [Fact]
