@@ -377,6 +377,40 @@ Mục mới nhất ở trên cùng.
   `Platform.GameHost.Tests`, `Platform.Ledger.Tests`, `Platform.Identity.Tests` đỏ ở **0 ms** kèm "Test Assembly Cleanup Failure" — trông
   như lỗi của mã mới. Chạy lại cùng lớp mà **thiếu** hai biến môi trường thì nó XANH (bài DB tự bỏ qua), đúng cái bẫy ở
   `00-CHUNG.md`. Sửa bằng `ALTER USER` trên container của làn rồi kiểm lại bằng một lần đăng nhập TCP thật.
+## 2026-12-28 — Sư Tử Hộ Vệ (634): luật thuần + phép đo tỉ lệ trả (chat 51, gói 1)
+
+- **Game**: slot Ktek `ktek_slotv3_9775`, gid 634, biến thể dây C. Bàn trên dây luôn 6 cuộn × 8 hàng (48 ô, xếp **theo cột**),
+  nhưng người chơi chỉ thấy **4 hàng dưới** ở lượt trả tiền; mỗi lượt quay lại thêm một hàng (40 → 55 → 70 → 85 → 100 đường),
+  vòng quay miễn phí luôn 8 hàng. Tệp chính: `backend/src/Games.Slots/GuardianLions/**`, thiết kế
+  [`docs/cong/go88/THIET-KE-SLOT-SU-TU-HO-VE.md`](cong/go88/THIET-KE-SLOT-SU-TU-HO-VE.md).
+- **Phiếu nói sai một điều**: "không có tệp `GameConfig9775.ts`" — có, ở cây script dùng chung `scripts/T481/`, 707 dòng. Nhờ nó
+  lấy thẳng 100 dòng `PAY_LINE_MATRIX` mà không phải mở cảnh `.fire`. Đã báo lead.
+- **Bản ghi 26 khung của nhà cung cấp phát lại khớp tuyệt đối** (`GuardianLionsRecordedTests`): từng đường của `pl`, từng số
+  tiền `wa`, `fRe` · `fta` · `tScC` · `mul` · `fa`, và hũ nổ đúng ở Scatter thứ 20 với 4 lượt còn lại chơi nốt. Khung 15 (cả bàn
+  thành Wild) trả 25.000.000 = 100 đường × 200 xu × ×10 × 125 — chính nó chốt luôn giá trị một xu của `bId` "40".
+- **Đọc ra từ bản ghi, không đoán**:
+  - **mọi cuộn đều chia khối dọc**: cuộn ngoài nhóm GigaBlox chạy 3-3-2 / 2-3-3 / 1-3-3-1 và **không bao giờ có chuỗi bốn**
+    (267 lần đặt ký hiệu trên 82 cột); nhóm rộng N có khối rộng N **cao N** (nhóm 5 chạy 3-5, nhóm 6 chạy 2-6);
+  - **Wild không có trên vòng quay**: không ô `mx0` nào là `"K"` — Wild chỉ do sư tử biến đổi, và biến **cả khối**;
+  - 🔴 **hệ số nhân theo TỪNG ĐƯỜNG**: chỉ nhân khi huy hiệu nằm trên chuỗi đã trả. Khung 7 trả 57 đường, có đường ×5 có
+    đường ×1 — nên "luôn nhân" hay "không bao giờ nhân" đều không qua được bài.
+- **Đột biến thử**: đổi luật thành "nhân mọi đường" ⇒ cả hai bài bản ghi **ĐỎ** (75 ra 225, 50 ra 250). Khôi phục bằng cách
+  **ghi tệp mới** (không `cp -p`), build `--no-incremental`, xanh lại.
+- **Tỉ lệ trả 94,84 % kể cả hũ** (2.000.000 lượt, mức cược 4): nền 0,3524 · quay lại 0,3561 · miễn phí 0,2250 · hũ 0,0149.
+  Một vòng miễn phí mỗi 67 lượt, 8,2 lượt một vòng; 0,63 lượt quay lại mỗi lượt; GRAND nổ ~1 lần mỗi 200.000 lượt.
+- **Cạm bẫy của chính việc chỉnh số** (13 vòng đo):
+  - **nhóm GigaBlox rộng ≥ 3 bắt đầu từ cuộn 1 làm gần như mọi đường khớp ba ô đầu** ⇒ bản đầu đo ra **274 %**. Trọng số bề
+    rộng nhóm là cần gạt mạnh nhất, không phải bảng trả.
+  - **đẩy trọng số về ký hiệu rẻ lại LÀM TĂNG tỉ lệ trả**: thắng rẻ vẫn mua được một lượt quay lại, mà quay lại thì bàn cao
+    thêm — tỉ lệ trúng mới là thứ khuếch đại, không phải cỡ tiền thắng.
+  - **mỗi Scatter của lượt miễn phí vừa cộng nấc vừa cộng một lượt** ⇒ tỉ lệ gần 0,5 Scatter/lượt làm vòng gần như không tắt,
+    16 % số vòng chạm 20 Scatter, hũ chiếm **73 %** tỉ lệ trả. Mầm 1.000 lần cược buộc GRAND phải nổ thưa hơn ~1/100.000 lượt.
+  - **script sed chỉnh hằng số nuốt dấu gạch dưới**: `\d+` trên `1_000` chỉ khớp `1`, biến `WildFreeIn = 1_000` thành
+    `1000_000`. Ba vòng đo sau đó chạy với vòng miễn phí gần như không có Wild mà vẫn "hợp lý". Đo hằng số nào thì in lại
+    hằng số đó.
+  - **phần hũ ở 300.000 lượt là nhiễu**: 3 lần nổ so với 0 lần đổi tổng 1,8 điểm. Chỉ 2.000.000 lượt mới chốt được.
+- **Bộ dùng chung**: mức cược 12 và 13 (`c`, `d`) đã nới ở `948a79f16` + `V1080`, lead gộp lượt 32.
+- Chạy: `*GuardianLions*` 23/23 xanh, bỏ qua 0.
 
 ## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
