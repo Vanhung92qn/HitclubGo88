@@ -134,6 +134,59 @@ Mục mới nhất ở trên cùng.
 - **Số đã cấp**: V910–V913 · mốc EF `20261228110000`–`…110300` · PG 55532 · gid 4012. Không thêm `AccountKind` hay
   `LedgerReferenceKind` nào.
 
+## 2026-12-27 — Hắc Thoại Ngộ Không 9831 (621): bản đầu của biến thể dây B, mức cược thứ mười một, nổ dây chuyền (chat 36)
+
+- **Việc**: dựng trọn game 621 (bundle `ktek_slot_9831`, cảnh `g9831`, ô sảnh `kts_9831`) trên họ cc30 có sẵn — luật + RTP, dây,
+  hai miếng di trú, trang quản trị, e2e. Bản **đầu tiên của biến thể dây B** (`USE_SHORT_PARAM`) và bản **đầu tiên của họ chơi
+  nổ dây chuyền** (`rg`); cũng là bản mang về cho cả họ **mức cược thứ mười một** (`b`, V1000).
+- **Tệp chính**: `Games.Slots/NgoKhong/**` (luật thuần: `NgoKhongSymbols`, `NgoKhongReels`, `NgoKhongSpin`, `NgoKhongGame`),
+  `Games.Slots/Cc30/{Cc30Slot,CoinBet}.cs` (mức thứ 11), `Platform.GameHost/Games/Slots/NgoKhong/NgoKhongFrames.cs` (dây),
+  `Games/Slots/Cc30/ICc30SlotFrames.cs` (`Cc30SlotDialect.Short`), `Platform.Migrator` V1000 + V1001 + mốc EF `20261228200000`,
+  `20261228201000`, `Cc30LobbyTiles.cs`/`LobbyJackpotRows.cs`, `HistoryRounds.cs`, `SimmsJsonRest.AllGamesHistory.cs`,
+  `Cc30SlotHosting.cs`, `WireDialect.cs`, `Platform.Admin/web/src/cc30Slots.ts` + `web/public/cc30/621/` (18 ảnh),
+  `e2e/genb-ngokhong-flow.mjs`. Hợp đồng: `docs/cong/go88/HOP-DONG-NGO-KHONG.md`; thiết kế:
+  `docs/cong/go88/THIET-KE-SLOT-NGO-KHONG.md`.
+- **Nghiệp vụ**: 5×4 thắng mọi hướng (**1.024 cách**), 50 xu một lượt, **mười một** bậc giá xu (20 … 20.000) và **một** bậc cược
+  thêm ⇒ 11 `betId`. Vòng miễn phí 5/7/10 lượt; Ngộ Không (wild, chỉ cuộn 2-3-4) đánh là phá sạch tiểu yêu, ô trên rơi xuống ⇒
+  **nổ dây chuyền**; sáu Yêu Vương lần lượt, mỗi con 3 máu, giết đủ sáu ("Lục Căn") thì **nổ hũ**. Nhị Lang Thần chết thì người
+  chơi nhận gấp ba mầm (hũ + 2 × mầm nhà cái chịu, `JackpotPop.Boost`). Một tầng GRAND nhưng **một quỹ MỖI mức cược** ⇒ 11 quỹ
+  `9831_<mức>_GRAND`, mầm 20.000 xu của chính mức ấy, góp 1 % ⇒ **tỉ lệ trả như nhau ở cả mười một mức** (đo 95,3475 % ở mức đắt
+  nhất và 95,3411 % ở mức rẻ nhất, 30 triệu lượt mỗi đầu). Không thêm AK/RK: vẫn AK 67 / RK 25 của họ.
+- **Cạm bẫy**:
+  - 🔴 **Phá thì không trả dòng.** Ảnh luật không nói; bản ghi thật của server cũ (`TutorialData9831.json`, 43 bước) nói: `pl` và
+    `tw` không bao giờ cùng có mặt. Đọc ra điều này **sau** khi thang đã đặt 95 % kéo tỉ lệ xuống 87,4 %; bù lại bằng trọng số
+    cuộn — thứ duy nhất client không ấn định — lấy theo 757 ô ký hiệu đếm được trong chính bản ghi.
+  - 🔴 **Lệnh nổ hũ của admin phải ÉP ĐÒN, không chỉ đặt Ngộ Không lên bàn.** Bản đầu chỉ đặt; khi vòng miễn phí ngắn lại thì lệnh
+    không nổ nữa. Bài cũ chạy MỘT hạt giống nên suýt bỏ lọt — giờ chạy **50 hạt giống** (xem "Đột biến đã thử" của thiết kế §11).
+  - 🔴 **Vào lại giữa vòng miễn phí: client xin `fg` cho bàn đang nợ NỔ DÂY CHUYỀN.** Kịch bản resume của client nhánh theo
+    "còn lượt miễn phí" (`MainGameWriter9831.js:12-85` → `makeScriptEnterFree` khi `subState` 82) và kết bằng một `fg`; chỉ bàn
+    **hết** lượt miễn phí mới đi nhánh `makeScriptRespinGame` (`rg`). Server từ chối `fg` ⇒ phiên treo mở và client xin lại **hai
+    lần mỗi giây mãi mãi**. Sửa ở cửa chung của họ: `Cc30SlotSessionStore.AdvanceAsync` — **phiên nợ gì mới là sự thật**, tên lệnh
+    chỉ là ý client; `fg` hỏi một phiên đang nợ respin thì **chơi respin**, và bước ghi đúng là respin (lịch sử, nén, trang admin
+    đọc ra respin). `Answered` nhận respin là câu trả lời cho `fg` để lần gửi lại cùng `cId` không bị từ chối. Chỉ e2e vào lại thật
+    mới bắt được.
+  - **Ô "mark" của trang admin không dành cho game này**: `ReadGrid` từng đánh dấu ô có tiểu yêu, nhưng tiểu yêu (21/22/23), Yêu
+    Vương (31–36) và Nhị Lang Thần (40) **là ký hiệu riêng** — ô đã tự vẽ chúng. `mark` là ký hiệu phụ chồng lên ô khác (kiếm đôi
+    của The Witcher); `cc30Slots.ts` không khai mark cho 621 nên trang vẽ 0 dấu và `cc30slot-admin` đỏ. Nay lưới không trả mark nào.
+  - 🔴 **`matrixFormat` dựng bằng `Enumerable.Repeat((JsonNode)4, 5)` ném lỗi MỌI lần gọi**: một `JsonValue` không đứng hai chỗ
+    trong cùng mảng ("The node already has a parent") ⇒ chi tiết từng bước của lịch sử trả **503**. Nay là `int[]` rồi `Select`
+    thành node mới, giống `Rows3()`/`Rows4()` của các bản khác; đã quét cả repo, chỉ có một chỗ hình dạng này.
+  - **Dòng lịch sử thiếu `betDenom`** ⇒ ô "giá xu" vẽ ra `NaN`. `T244/BetCellHistory.js:51-52` đọc thẳng `parseInt(t.betDenom)`
+    của dòng `getHistoryUserSpins`, không tự chia; prefab của The Witcher không nối ô ấy nên không ai thấy. Sửa ở họ:
+    `Cc30SessionLine` đọc thêm cột `s.coin`, dòng REST gửi `betDenom`; `Cc30HistoryRows.AssertAsync` (bài dùng chung của mọi bản)
+    ghim nó bằng chính cột của sổ.
+  - **Biến thể B khác A ở thân khung**, không chỉ ở tên ô: bước đi **phẳng** trong thân (`Short`), không lồng dưới
+    `data[serviceId].data`. Client đổi tên ngắn → dài khi nhận (`T320/MsgKeyMapping`), nên tên trên trang là tên dài.
+  - **Mười ký hiệu vẽ ra ô trong suốt** trong bản dịch ngược của client: `cctool` dồn ảnh tĩnh và ảnh nhoè vào cùng auto-atlas nên
+    tên frame bị thêm đuôi băm. Lỗi của bản đục bundle, không phải của dây — chat 04 sửa (`HOP-DONG-NGO-KHONG.md` §10). Ảnh của
+    trang admin lấy theo mảng `symbols` nên không dính.
+- **Kiểm**: `*NgoKhongRulesTests*` (36/36, kèm `Assert.Empty(grid.Marks)`), `*NgoKhongRtpTests*`, `*NgoKhongFramesTests*` (7/7 —
+  so từng ô với bản ghi, khung phiên dở, và bài mới cho chi tiết lịch sử), `*Cc30BetLadderTests*`, `*Cc30SlotSessionStoreTests*`
+  (PG thật, kèm bài `fg` → respin), `*WitcherGatewayTests*` (dòng lịch sử có `betDenom`), `*Cc30SlotSchemaTests*`,
+  `*GenBAllGamesGuard*`, `*Composition*`. **Bốn lỗi trên đều do `e2e/genb-ngokhong-flow.mjs` chạy client thật mới lộ ra** — mọi bài
+  đơn vẫn xanh suốt. Bài chơi thử (12 bước) đang chạy trên bản client `hitclub-2712z` và `go88-2712z`; `cc30slot-admin` với
+  `E2E_CC30_GAME=621` đã PASS 21/21 ở Hitclub. Công tắc game đóng trong V1001, lead mở sau khi chơi thử đạt ở cả hai cổng.
+
 ## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
 
 - `617eb593f`, Hitclub 17:19, Go88 17:22, game-probe PASS 61 game ở cả hai cổng, 0 lỗi ở mọi container. **627 Ngũ Long mở 17:22 ở hai cổng** (chat 42 chơi thử đạt cả hai).

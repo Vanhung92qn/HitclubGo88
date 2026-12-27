@@ -171,6 +171,52 @@ public sealed class NgoKhongFramesTests
         Assert.Null(resumed["cId"]);
     }
 
+    /// <summary>
+    /// The history's detail of a session: its summary, the list its scroll shows, and a step itself. 🔴 The step's
+    /// <c>matrixFormat</c> was built by repeating ONE JsonNode five times, which the array's constructor refuses ("The node already
+    /// has a parent"), so every call threw and the detail answered 503 on the real client (e2e/genb-ngokhong-flow.mjs, 27/12).
+    /// </summary>
+    [Fact]
+    public void The_detail_of_a_session_answers_with_the_grids_shape()
+    {
+        var publicId = Guid.Parse(Recorded[0]["id"]!.GetValue<string>());
+        var step = NgoKhongGame.Opened(Bet, Board(Recorded[0], 0), OutcomeSource.Drawn);
+        var played = new Cc30SlotPlayed(
+            1,
+            publicId,
+            NgoKhongGame.Gid,
+            Bet.BetLevel,
+            Bet.ExtraLevel,
+            1,
+            Recorded[0]["cId"]!.GetValue<string>(),
+            PlayCommand.NormalSpin,
+            step.Shown,
+            step.Won,
+            step.Pop?.Tier,
+            0,
+            0,
+            step.Won,
+            false);
+        var record = new Cc30SessionRecord(publicId, NgoKhongGame.Gid, Bet.TotalBet, step.Won, true, [played]);
+
+        var summary = Frames.HistorySummary(record);
+        Assert.Equal((Bet.TotalBet, Bet.Coin), (summary["totalBetAmount"]!.GetValue<long>(), summary["betDenom"]!.GetValue<long>()));
+        Assert.Equal("0:normal:0:0:0:0", Frames.HistoryScroll(record).Single()!.GetValue<string>());
+
+        var item = Frames.HistoryStep(record, 0, UserId);
+        Assert.NotNull(item);
+        Assert.Equal(("normal", Bet.Coin), (item["mode"]!.GetValue<string>(), item["betDenom"]!.GetValue<long>()));
+        Assert.Equal(NgoKhongSymbols.Cells, item["matrixResult"]!.AsArray().Count);
+
+        // [4,4,4,4,4]: five reels, each four rows high (Config9831.js:120 TABLE_FORMAT).
+        Assert.Equal(
+            Enumerable.Repeat(NgoKhongSymbols.Rows, NgoKhongSymbols.Reels),
+            item["matrixFormat"]!.AsArray().Select(rows => rows!.GetValue<int>()));
+
+        // And again: a shape cached as nodes would throw the second time even if it survived the first.
+        Assert.NotNull(Frames.HistoryStep(record, 0, UserId));
+    }
+
     // The board a recorded step shows: its cells, the monsters standing on it with their lives and credits, and Wukong's blows.
     private static NgoKhongBoard Board(JsonObject frame, int carriedBossHp)
     {

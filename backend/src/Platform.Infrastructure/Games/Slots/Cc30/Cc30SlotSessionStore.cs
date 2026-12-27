@@ -182,24 +182,38 @@ public sealed partial class Cc30SlotSessionStore(
                 return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.NoSession, cancellationToken).ConfigureAwait(false);
             }
 
-            if (session.Next != order.Command)
+            // 🔴 What the session owes is the truth; the request only NAMES the step the client believes is next. A client that
+            // comes back to an open session reads the board off the join and, whenever free spins are left, enters the free game
+            // and asks for a free spin - even when the board owes a respin first (K/T578/MainGameWriter9831.js:12-85: the resume
+            // script branches on `freeGameRemain > 0 || subState == 2 || subState == 82` into makeScriptEnterFree, which ends in
+            // a fg; only a board with NO free spins left takes makeScriptRespinGame and its rg). Refusing it left the session
+            // open and the client asking fg twice a second for ever (e2e/genb-ngokhong-flow.mjs, step 6b). So a free spin asked
+            // of a session that owes a respin plays the RESPIN, and the step is written as the respin it is.
+            var command = order.Command == PlayCommand.FreeSpin && session.Next == PlayCommand.Respin
+                ? PlayCommand.Respin
+                : order.Command;
+            if (session.Next != command)
             {
                 return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.OutOfTurn, cancellationToken).ConfigureAwait(false);
             }
+
+            // A per-attempt order: `order` itself stays as the client sent it, so a retry of this loop reads the session afresh and
+            // names the step THAT session owes.
+            var stepOrder = order with { Command = command };
 
             var bet = slot.Bets.At(session.BetLevel, session.ExtraLevel)
                 ?? throw new InvalidOperationException($"Session {session.SessionId} is of no bet of game {order.GameId}.");
 
             // Decided on the session as read, outside any transaction: the write below takes it only where the session still
             // stands. The draws are made once: a request asked again on an unknown outcome carries the same step.
-            if (slot.Advance(session.State, order.Command, order.Argument, random) is not { } step)
+            if (slot.Advance(session.State, stepOrder.Command, stepOrder.Argument, random) is not { } step)
             {
                 return await RefusedUnlessPlayedAsync(order, Cc30SlotRefusal.OutOfTurn, cancellationToken).ConfigureAwait(false);
             }
 
             var played = step.Won == 0 && step.Pop is null
-                ? await MoveWithoutMoneyAsync(order, session, step, cancellationToken).ConfigureAwait(false)
-                : await MoveWithMoneyAsync(slot, bet, order, session, step, cancellationToken).ConfigureAwait(false);
+                ? await MoveWithoutMoneyAsync(stepOrder, session, step, cancellationToken).ConfigureAwait(false)
+                : await MoveWithMoneyAsync(slot, bet, stepOrder, session, step, cancellationToken).ConfigureAwait(false);
             if (played is not null)
             {
                 return Cc30SlotResult.Of(played);
@@ -808,9 +822,14 @@ public sealed partial class Cc30SlotSessionStore(
             : null;
     }
 
-    /// <summary>A command's step read back for a command of this game and kind; another game's or kind's under the same id is refused.</summary>
+    /// <summary>
+    /// A command's step read back for a command of this game and kind; another game's or kind's under the same id is refused. A respin
+    /// answers a free spin asked for: that is the step a resumed client's fg plays when the board owes a respin (AdvanceAsync), and the
+    /// same request sent again - a socket back from a drop resends it - must be answered with the step it played, not refused.
+    /// </summary>
     private static Cc30SlotResult Answered(Cc30SlotPlayed played, short gameId, PlayCommand command) =>
-        played.GameId == gameId && played.Command == command
+        played.GameId == gameId
+        && (played.Command == command || (command == PlayCommand.FreeSpin && played.Command == PlayCommand.Respin))
             ? Cc30SlotResult.Of(played)
             : Cc30SlotResult.Refused(Cc30SlotRefusal.OutOfTurn);
 

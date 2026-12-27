@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.Cc30;
+using Games.Slots.NgoKhong;
 using Games.Slots.Witcher;
 using Npgsql;
 using Platform.Core.Ledger;
@@ -488,6 +489,52 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
 
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE player_id = {player.Id} AND status = 1"));
         Assert.Equal((short)1, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.cc30_slot_session WHERE id = {drawn.SessionId}"));
+        await world.AssertBooksBalanceAsync();
+    }
+
+    /// <summary>
+    /// 🔴 A free spin asked for by a session that owes a RESPIN plays the respin, and the step is written as the respin it is. That
+    /// is what a client that comes back to an open session asks for: it reads the board off the join and, with free spins left,
+    /// enters the free game and asks fg even where the board owes a respin first (K/T578/MainGameWriter9831.js:12-85 branches into
+    /// makeScriptEnterFree on subState 82; only a board with no free spins left takes makeScriptRespinGame and its rg). Refused, the
+    /// session stayed open and the client asked twice a second for ever (e2e/genb-ngokhong-flow.mjs, step 6b).
+    /// </summary>
+    [Fact]
+    public async Task A_free_spin_asked_of_a_session_that_owes_a_respin_plays_the_respin()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: NgoKhongGame.Gid);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+
+        // The ordered jackpot's free game kills all six Yêu Vương, and every blow that kills one destroys its cell, so the board
+        // owes a respin (NgoKhongSpin.Cascades). "10" is the cheapest rung: a spin of 1,000.
+        await world.OrderAsync(player, NgoKhongOrders.Jackpot, JackpotTier.Grand);
+        var spun = await world.SpinAsync(player, "10", Ct);
+        var open = await world.Store.OpenSessionOfAsync(player.Id, NgoKhongGame.Gid, Ct);
+        while (open is { Next: not PlayCommand.Respin })
+        {
+            Assert.NotNull((await world.StepAsync(player, open.Next, 0, Ct)).Played);
+            open = await world.Store.OpenSessionOfAsync(player.Id, NgoKhongGame.Gid, Ct);
+        }
+
+        Assert.NotNull(open);
+        var owed = open.Version;
+        var commandId = Cc30SlotWorld.NewCommandId();
+        var played = (await world.StepAsync(player, PlayCommand.FreeSpin, 0, Ct, commandId)).Played;
+
+        Assert.NotNull(played);
+        Assert.Equal((spun.SessionId, owed + 1, PlayCommand.Respin), (played.SessionId, played.Version, played.Command));
+        Assert.Equal((short)PlayCommand.Respin, await db.ScalarAsync<short>(
+            $"SELECT command FROM game.cc30_slot_step WHERE session_id = {played.SessionId} AND version = {played.Version}"));
+
+        // And the same request sent again - a socket back from a drop resends it - is answered with the step it played, not refused.
+        var again = await world.StepAsync(player, PlayCommand.FreeSpin, 0, Ct, commandId);
+        Assert.Equal(played.Version, again.Played?.Version);
+        Assert.Null(again.Refusal);
+
+        // The session is playable to its end from there, and its books balance.
+        await world.PlayOutAsync(player, 0, Ct);
+        Assert.Null(await world.Store.OpenSessionOfAsync(player.Id, NgoKhongGame.Gid, Ct));
         await world.AssertBooksBalanceAsync();
     }
 
