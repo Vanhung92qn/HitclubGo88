@@ -30,6 +30,24 @@ public enum PlayCommand : short
 /// <param name="Tier">The jackpot an order names, for a kind that names one.</param>
 public sealed record Cc30SlotOrder(short Kind, JackpotTier? Tier);
 
+/// <summary>
+/// A grid one step of a play session showed, as an operator's page draws it (docs/cong/go88/THEM-SLOT-KTEK.md §6). Only numbers
+/// leave here: the page draws them with the art it declares for the version, so no version's own JSON ever reaches a browser.
+/// </summary>
+/// <param name="Reels">How many reels the grid shows.</param>
+/// <param name="Rows">How many rows a reel shows.</param>
+/// <param name="Cells">
+/// The cells by reel, <paramref name="Rows"/> a reel, in the version's own symbol codes: cell (reel, row) is
+/// <c>Cells[(reel * Rows) + row]</c>, row 0 at the top.
+/// </param>
+/// <param name="Lit">The cells a win covers, ascending, each once.</param>
+/// <param name="Marks">
+/// The cells carrying the version's sub-symbol (the Witcher's twin swords, which pop the jackpot), ascending; empty for a version
+/// that shows none.
+/// </param>
+/// <param name="Free">Whether this grid is a free spin's rather than the paid spin's.</param>
+public sealed record Cc30SlotGrid(int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free);
+
 /// <summary>What a paid spin meets, read in its transaction (docs/THIET-KE-SLOT-CC30.md §9): an order first, then the auto-lose.</summary>
 /// <param name="Order">The order this spin consumes; null when none waits, or the one waiting does not fit this spin's bet.</param>
 /// <param name="AutoLoseBp">The game's auto-lose, in parts of ten thousand of its paid spins.</param>
@@ -119,6 +137,13 @@ public interface ICc30Slot
 
     /// <summary>Whether an order can be laid on a paid spin of this bet. One that cannot waits for a spin it fits.</summary>
     bool Fits(Cc30SlotOrder order, CoinBet bet);
+
+    /// <summary>
+    /// The grid a step of this version showed, read back from the <see cref="Cc30SlotStep.Shown"/> the version itself wrote: what an
+    /// operator's page draws. Null for a step that shows no grid (a pick of a mini game, a choice among free options). Pure.
+    /// </summary>
+    /// <param name="shown">A <see cref="Cc30SlotStep.Shown"/> of this version, whole or with what a player may not yet see cut out.</param>
+    Cc30SlotGrid? ReadGrid(string shown);
 
     /// <summary>
     /// The paid spin that opens a session, by a player who carries this of the version: every level's, read in the spin's transaction

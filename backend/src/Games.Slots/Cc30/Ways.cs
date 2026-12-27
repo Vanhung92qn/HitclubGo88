@@ -125,6 +125,62 @@ public sealed class WaysTable
             ? (IReadOnlyList<WayWin>?)Wins(cells, rows, []) ?? []
             : throw new InvalidOperationException("This table takes the read's wild: read it with Read(cells, rows, wild).");
 
+    /// <summary>
+    /// The cells a win covers: on each of the reels its run reaches, every cell that is the symbol itself or one of the wilds that
+    /// stood for it, ascending. Pure, and it reads the same wilds the <see cref="Read(ReadOnlySpan{short}, int, ReadOnlySpan{WildCount})"/>
+    /// that told the win read: a symbol with its own wilds takes those, every other the read's.
+    /// </summary>
+    /// <param name="cells">The grid the win was read from, by reel, <paramref name="rows"/> cells a reel.</param>
+    /// <param name="wilds">The wilds of that read; empty when the table names its wilds per symbol.</param>
+    public IReadOnlyList<int> Lit(ReadOnlySpan<short> cells, int rows, WayWin win, ReadOnlySpan<WildCount> wilds)
+    {
+        if (rows < 1 || cells.Length != rows * 5)
+        {
+            throw new ArgumentException("Five reels of the given rows.", nameof(cells));
+        }
+
+        if (win.Reels < 1 || win.Reels > 5)
+        {
+            throw new ArgumentOutOfRangeException(nameof(win), win.Reels, "A win runs over one to five reels.");
+        }
+
+        var own = wilds;
+        foreach (var (symbol, _, entry) in _symbols)
+        {
+            if (symbol == win.Symbol && entry is not null)
+            {
+                own = entry;
+                break;
+            }
+        }
+
+        var lit = new List<int>();
+        for (var reel = 0; reel < win.Reels; reel++)
+        {
+            for (var row = 0; row < rows; row++)
+            {
+                var at = (reel * rows) + row;
+                var cell = cells[at];
+                if (cell == win.Symbol)
+                {
+                    lit.Add(at);
+                    continue;
+                }
+
+                foreach (var wild in own)
+                {
+                    if (wild.Symbol == cell)
+                    {
+                        lit.Add(at);
+                        break;
+                    }
+                }
+            }
+        }
+
+        return lit;
+    }
+
     // Built from WaysPay: every symbol has its own wilds (Entries); from the tuples: none has.
     private bool PerSymbol => _symbols[0].Wilds is not null;
 
