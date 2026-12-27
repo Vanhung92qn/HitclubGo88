@@ -21,9 +21,14 @@ using Platform.GameHost.Games.Aviator.Classic;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BatMon;
 using Platform.GameHost.Games.HacHong;
+using Platform.GameHost.Games.RussianRoulette;
+using Platform.GameHost.Games.LongTu;
 using Platform.GameHost.Games.TamHoa;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.LoDe.Md5;
+using Platform.GameHost.Games.NumberGame;
+using Platform.GameHost.Games.Plinko;
+using Platform.GameHost.Games.DaoVang;
 
 namespace Platform.GameHost.Realtime;
 
@@ -286,9 +291,30 @@ internal sealed class ZoneCommands
     /// Hắc Hồng's (610) requests, "redBlackPlugin" (<see cref="HacHongCommands"/>, docs/cong/go88/HOP-DONG-HAC-HONG.md §5), on a portal
     /// that serves the game. Null: none of them.
     /// </param>
+    /// <param name="russianRoulette">
+    /// Cò Quay Nga's (611) requests, "roulettePlugin" (<see cref="RussianRouletteCommands"/>, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §5), on
+    /// a portal that serves the game. Null: none of them.
+    /// </param>
+    /// <param name="longTu">
+    /// Long Tu's (612) requests, "longTuPlugin" (<see cref="LongTuCommands"/>, docs/cong/go88/HOP-DONG-LONG-TU.md §5), on a portal that
+    /// serves the game. Null: none of them.
+    /// </param>
     /// <param name="loDeMd5Chat">
     /// Siêu Tốc MD5's (2303) chat, "numberGameChatPlugin" (<see cref="LoDeMd5Chat"/>, docs/cong/go88/HOP-DONG-LO-DE.md §9), on a portal that
     /// serves the game: its page never asks to listen, so it is the zones' <see cref="Follower"/> too. Null: none of it.
+    /// </param>
+    /// <param name="numberGameChat">
+    /// Number Game 609's chat, on Lô Đề Siêu Tốc MD5's very plugin (<see cref="NumberGameChat"/>, docs/cong/go88/HOP-DONG-NUMBER-GAME.md
+    /// §6), on a portal that serves the game: its 1305, 1306 and 1312 — never 1311, which Lô Đề declares for both and splits by the page
+    /// the login has open. Null: none of it.
+    /// </param>
+    /// <param name="plinko">
+    /// Plinko's (608) three requests (<see cref="PlinkoCommands"/>, docs/cong/go88/HOP-DONG-PLINKO.md), on a portal that serves the game.
+    /// Null: none of them.
+    /// </param>
+    /// <param name="daoVang">
+    /// Đào Vàng's (607) requests, "goalMachinePlugin" (<see cref="DaoVangCommands"/>, docs/cong/go88/HOP-DONG-DAO-VANG.md §5), on a portal
+    /// that serves the game. Null: none of them.
     /// </param>
     public static ZoneCommands ForGenerationB(
         BalanceReader balances,
@@ -309,7 +335,12 @@ internal sealed class ZoneCommands
         BatMonCommands? batMon = null,
         TamHoaCommands? tamHoa = null,
         HacHongCommands? hacHong = null,
-        LoDeMd5Chat? loDeMd5Chat = null)
+        RussianRouletteCommands? russianRoulette = null,
+        LongTuCommands? longTu = null,
+        LoDeMd5Chat? loDeMd5Chat = null,
+        NumberGameChat? numberGameChat = null,
+        PlinkoCommands? plinko = null,
+        DaoVangCommands? daoVang = null)
     {
         ArgumentNullException.ThrowIfNull(bauCuaBonus);
         ArgumentNullException.ThrowIfNull(slots);
@@ -354,7 +385,12 @@ internal sealed class ZoneCommands
             .. batMon is null ? [] : batMon.Declared,
             .. tamHoa is null ? [] : tamHoa.Declared,
             .. hacHong is null ? [] : hacHong.Declared,
+            .. russianRoulette is null ? [] : russianRoulette.Declared,
+            .. longTu is null ? [] : longTu.Declared,
             .. loDeMd5Chat is null ? [] : loDeMd5Chat.Declared,
+            .. numberGameChat is null ? [] : numberGameChat.Declared,
+            .. plinko is null ? [] : plinko.Declared,
+            .. daoVang is null ? [] : daoVang.Declared,
             .. aviator.Declared,
             new ZoneCommand(
                 SlotWire.Zone, SlotWire.LobbyPlugin, SlotWire.LobbyUnsubscribe, QueueClass.Ordered, TaiXiuClassicCommands.Unsubscriptions,

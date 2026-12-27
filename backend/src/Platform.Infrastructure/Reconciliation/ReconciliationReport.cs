@@ -575,6 +575,38 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck KenoTwentyOfEightyRoundGotWhatItsBallsSay = new(nameof(KenoTwentyOfEightyRoundGotWhatItsBallsSay));
 
+    /// <summary>A Number Game 609 round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-NUMBER-GAME.md §3).</summary>
+    public static readonly ReconciliationCheck NumberGameEndedRoundEscrowIsEmpty = new(nameof(NumberGameEndedRoundEscrowIsEmpty));
+
+    /// <summary>
+    /// A live Number Game 609 round's escrow holds exactly the stakes of its positions that have not been paid: a round pays one window at a
+    /// time, so the stakes of the windows still to come stay in it.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGameLiveRoundEscrowHoldsItsBets = new(nameof(NumberGameLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>
+    /// Every Number Game 609 position's stake is the sum of the bets its window SETTLES — a Warrior bet of the first window among the third's —
+    /// and no bet is without its position.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGamePositionsEqualTheirBets = new(nameof(NumberGamePositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Number Game 609 round as its rows say: debited all they staked; credited what each window of it stored
+    /// for them (a settled window its return, a voided one the stake). And the other way, of the transactions made in the window: a round's
+    /// transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a round.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGameRoundPaidEachPlayerItsReturn = new(nameof(NumberGameRoundPaidEachPlayerItsReturn));
+
+    /// <summary>No Number Game 609 round is still live past its last window's close and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck NumberGameKeepsItsSchedule = new(nameof(NumberGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Number Game 609 window settled lately stores as its return is what the rules give for the bets that window
+    /// settles — each at the rate it was taken at — and the balls the round had drawn by then: the other checks compare the money with the
+    /// stored returns; only this one says whether those returns are the balls'.
+    /// </summary>
+    public static readonly ReconciliationCheck NumberGameWindowGotWhatItsBallsSay = new(nameof(NumberGameWindowGotWhatItsBallsSay));
+
     /// <summary>A Bát Môn round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-BAT-MON.md §8.2).</summary>
     public static readonly ReconciliationCheck BatMonEndedRoundEscrowIsEmpty = new(nameof(BatMonEndedRoundEscrowIsEmpty));
 
@@ -692,6 +724,111 @@ public readonly record struct ReconciliationCheck
     /// </summary>
     public static readonly ReconciliationCheck HacHongRoundGotWhatItsCardsSay = new(nameof(HacHongRoundGotWhatItsCardsSay));
 
+    /// <summary>A Long Tu round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-LONG-TU.md §8.2).</summary>
+    public static readonly ReconciliationCheck LongTuEndedRoundEscrowIsEmpty = new(nameof(LongTuEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Long Tu round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck LongTuLiveRoundEscrowHoldsItsBets = new(nameof(LongTuLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Long Tu position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck LongTuPositionsEqualTheirBets = new(nameof(LongTuPositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Long Tu round as its rows say: debited all they staked; credited what the round stored for them (a
+    /// settled round its return, a refunded one the stake). And the other way: a round's transaction moves no account but its players' main
+    /// accounts, its own escrow and the house's capital, and names a round.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundPaidEachPlayerItsReturn = new(nameof(LongTuRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// 🔴 A settled Long Tu round of the deal (result_source 1) shows the cards its hash was made of:
+    /// '#&lt;counter&gt;{&lt;blue codes&gt;|&lt;red codes&gt;}&lt;key&gt;' hashes to the md5 its open published
+    /// (docs/cong/go88/HOP-DONG-LONG-TU.md §7). A round a lever chose is skipped by its mark alone (result_source 2, 3), never by the cards
+    /// it shows: a steered round without its mark is reported.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundOfTheDrawKeepsItsCommitment = new(nameof(LongTuRoundOfTheDrawKeepsItsCommitment));
+
+    /// <summary>
+    /// 🔴 A settled Long Tu round shows eight cards of one deck, KEEPS THE THREE A SIDE IT DEALT — a lever may swap the fourth alone,
+    /// because the first three were face up and the turns were priced off them — and calls the winner its cards give.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundShowsTheCardsItWasDealt = new(nameof(LongTuRoundShowsTheCardsItWasDealt));
+
+    /// <summary>No Long Tu round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck LongTuGameKeepsItsSchedule = new(nameof(LongTuGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Long Tu round settled lately stores as its return is what the game's rules give for its bets, the quote each
+    /// was taken at and the winner the round showed: the other checks compare the money with the stored returns; only this one says whether
+    /// those returns are the result's.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuRoundGotWhatItsResultSays = new(nameof(LongTuRoundGotWhatItsResultSays));
+
+    /// <summary>
+    /// 🔴 Every cell of a Long Tu round settled lately is quoted at what the board in front of it is worth — the quotes counted again from
+    /// the cards the round shows (Games.LongTu.Odds) — and every bet of it was taken at its cell's quote. Long Tu prices each cell off its
+    /// board instead of paying a fixed table, so this is what holds the price a bet was paid at to something nobody chose.
+    /// </summary>
+    public static readonly ReconciliationCheck LongTuCellsArePricedOffTheirBoard = new(nameof(LongTuCellsArePricedOffTheirBoard));
+
+    /// <summary>A Russian Roulette round settled or refunded has emptied its escrow (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §8.2).</summary>
+    public static readonly ReconciliationCheck RussianRouletteEndedRoundEscrowIsEmpty = new(nameof(RussianRouletteEndedRoundEscrowIsEmpty));
+
+    /// <summary>A live Russian Roulette round's escrow, its bets and its positions hold the same stakes.</summary>
+    public static readonly ReconciliationCheck RussianRouletteLiveRoundEscrowHoldsItsBets = new(nameof(RussianRouletteLiveRoundEscrowHoldsItsBets));
+
+    /// <summary>Every Russian Roulette position's stake is the sum of its player's bets, and no bet is without its position.</summary>
+    public static readonly ReconciliationCheck RussianRoulettePositionsEqualTheirBets = new(nameof(RussianRoulettePositionsEqualTheirBets));
+
+    /// <summary>
+    /// The ledger moved each player of a Russian Roulette round as its rows say: debited all they staked; credited what the round stored for
+    /// them (a settled round its return, a refunded one the stake). A pop's share is the jackpot's own transaction, not the round's. And the
+    /// other way: a round's transaction moves no account but its players' main accounts, its own escrow and the house's capital, and names a
+    /// round.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRouletteRoundPaidEachPlayerItsReturn = new(nameof(RussianRouletteRoundPaidEachPlayerItsReturn));
+
+    /// <summary>
+    /// A popped Russian Roulette jackpot shared every player that bet its chamber, each with all it staked there, and no one else
+    /// (docs/THIET-KE-HU.md §5; as <see cref="TamHoaPopSharedEveryWalletOnItsGate"/>) — read while its round is recent. The subject is the pop.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRoulettePopSharedEveryWalletOnItsChamber = new(nameof(RussianRoulettePopSharedEveryWalletOnItsChamber));
+
+    /// <summary>
+    /// 🔴 A settled Russian Roulette round of the draw (result_source 1) shows the outcome its hash was made of:
+    /// '#&lt;counter&gt;:___[RED|GREEN - Viên đạn &lt;chamber&gt;]___[&lt;key&gt;]' hashes to the md5 its open published
+    /// (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §7). A round a lever chose is skipped by its mark alone (result_source 2, 3, 4), never by the
+    /// outcome it shows: a steered round without its mark is reported.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRouletteRoundOfTheDrawKeepsItsCommitment = new(nameof(RussianRouletteRoundOfTheDrawKeepsItsCommitment));
+
+    /// <summary>No Russian Roulette round is still live past its settlement time and the grace: its stakes would sit in its escrow.</summary>
+    public static readonly ReconciliationCheck RussianRouletteGameKeepsItsSchedule = new(nameof(RussianRouletteGameKeepsItsSchedule), isOperational: true);
+
+    /// <summary>
+    /// What each player of a Russian Roulette round settled lately stores as its return is what the game's rules give for its bets and the
+    /// outcome the round showed (twice the stake on the colour left standing, six times the stake on the live chamber): the other checks
+    /// compare the money with the stored returns; only this one says whether those returns are the outcome's.
+    /// </summary>
+    public static readonly ReconciliationCheck RussianRouletteRoundGotWhatItsResultSays = new(nameof(RussianRouletteRoundGotWhatItsResultSays));
+
+    // Đào Vàng (docs/cong/go88/HOP-DONG-DAO-VANG.md §8): one player's session, its own escrow, no round and no table.
+
+    /// <summary>An open Đào Vàng session's escrow holds exactly its stake: the money is there the whole time the board is being broken.</summary>
+    public static readonly ReconciliationCheck DaoVangOpenEscrowHoldsTheStake = new(nameof(DaoVangOpenEscrowHoldsTheStake));
+
+    /// <summary>A Đào Vàng session that was taken or blown has emptied its escrow.</summary>
+    public static readonly ReconciliationCheck DaoVangEndedEscrowIsEmpty = new(nameof(DaoVangEndedEscrowIsEmpty));
+
+    /// <summary>The ledger moved each Đào Vàng player as the session says: the stake out, and what a session taken paid back in.</summary>
+    public static readonly ReconciliationCheck DaoVangMainMovedAsTheSessionSays = new(nameof(DaoVangMainMovedAsTheSessionSays));
+
+    /// <summary>What a Đào Vàng session holds is its stake at the factor of the gold it broke, from the one paytable the player was shown.</summary>
+    public static readonly ReconciliationCheck DaoVangHeldIsTheTablesFactor = new(nameof(DaoVangHeldIsTheTablesFactor));
+
+    /// <summary>A Đào Vàng session whose clock ran out is taken within seconds, from any host: one this late means no host is sweeping.</summary>
+    public static readonly ReconciliationCheck DaoVangNoSessionIsLeftBehind = new(nameof(DaoVangNoSessionIsLeftBehind), isOperational: true);
+
     /// <summary>A Xì Dách round settled, ended with no main stake or refunded has emptied its escrow (docs/THIET-KE-XI-HOANG-GIA.md §9).</summary>
     public static readonly ReconciliationCheck XiDachEndedRoundEscrowIsEmpty = new(nameof(XiDachEndedRoundEscrowIsEmpty));
 
@@ -727,6 +864,7 @@ public readonly record struct ReconciliationCheck
     /// every hand dealt is a position's or a guest's.
     /// </summary>
     public static readonly ReconciliationCheck XiDachGuestsStakeNothing = new(nameof(XiDachGuestsStakeNothing));
+
     /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
     public static readonly ReconciliationCheck BanCaEscrowHoldsWhatTheSessionSays = new(nameof(BanCaEscrowHoldsWhatTheSessionSays));
 
@@ -780,6 +918,33 @@ public readonly record struct ReconciliationCheck
 
     /// <summary>A Bắn Cá item of the golden god only at a desk of a room of the gods, Hải Thần's room 4 (docs/THIET-KE-BAN-CA.md §2.9, V605).</summary>
     public static readonly ReconciliationCheck BanCaGodItemOfItsRoom = new(nameof(BanCaGodItemOfItsRoom));
+
+    // Plinko 608 (docs/cong/go88/HOP-DONG-PLINKO.md §8): a spin writes its row and its one ledger transaction together, so each is
+    // the other's check, and the "Thử Vận May" meter is spent by the tries alone.
+
+    /// <summary>
+    /// A Plinko spin moved exactly what its row says on each of the three accounts: the player's main, the jackpot of its bet level and the
+    /// house's capital. A spin with no transaction at all is one that says it moved money and did not.
+    /// </summary>
+    public static readonly ReconciliationCheck PlinkoSpinMovedWhatItSays = new(nameof(PlinkoSpinMovedWhatItSays));
+
+    /// <summary>What a Plinko spin's row says it won is what its bins, its lucky wheel and its mini game pay at its bet level, by the game's own rules.</summary>
+    public static readonly ReconciliationCheck PlinkoSpinWonWhatItsBallsPay = new(nameof(PlinkoSpinWonWhatItsBallsPay));
+
+    /// <summary>A Plinko jackpot holds what its spins left in it, the compacted ones' by what the compactions recorded.</summary>
+    public static readonly ReconciliationCheck PlinkoJackpotHoldsWhatItsSpinsLeft = new(nameof(PlinkoJackpotHoldsWhatItsSpinsLeft));
+
+    /// <summary>Only a Plinko spin moves a Plinko jackpot: a transaction of its account naming anything else came through some other door.</summary>
+    public static readonly ReconciliationCheck PlinkoJackpotMovesOnlyWithASpin = new(nameof(PlinkoJackpotMovesOnlyWithASpin));
+
+    /// <summary>What a player sees is what a pop pays: a Plinko jackpot that has had its first spin holds its seed at the least, and a pop left it at exactly its seed.</summary>
+    public static readonly ReconciliationCheck PlinkoJackpotHoldsItsSeed = new(nameof(PlinkoJackpotHoldsItsSeed));
+
+    /// <summary>
+    /// A Plinko "Thử Vận May" won exactly when it opened a mini game, and the mini game it opened bet nothing, dropped no balls of its own
+    /// and belongs to the player and bet level that pressed.
+    /// </summary>
+    public static readonly ReconciliationCheck PlinkoTryOpenedWhatItWon = new(nameof(PlinkoTryOpenedWhatItWon));
 
     // The live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9; "Livestream", for "LiveRound" already says "a round not ended").
 

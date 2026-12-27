@@ -34,6 +34,11 @@
     <ProjectReference Include="..\Games.BatMon\Games.BatMon.csproj" />
     <ProjectReference Include="..\Games.TamHoa\Games.TamHoa.csproj" />
     <ProjectReference Include="..\Games.HacHong\Games.HacHong.csproj" />
+    <ProjectReference Include="..\Games.NumberGame\Games.NumberGame.csproj" />
+    <ProjectReference Include="..\Games.RussianRoulette\Games.RussianRoulette.csproj" />
+    <ProjectReference Include="..\Games.LongTu\Games.LongTu.csproj" />
+    <ProjectReference Include="..\Games.Plinko\Games.Plinko.csproj" />
+    <ProjectReference Include="..\Games.DaoVang\Games.DaoVang.csproj" />
   </ItemGroup>
 
   <ItemGroup>

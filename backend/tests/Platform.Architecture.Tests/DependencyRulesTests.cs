@@ -45,6 +45,12 @@ public sealed class DependencyRulesTests
         "src/Games.BatMon/Games.BatMon.csproj",
         "src/Games.CaoRua/Games.CaoRua.csproj",
         "src/Games.TamHoa/Games.TamHoa.csproj",
+        "src/Games.HacHong/Games.HacHong.csproj",
+        "src/Games.NumberGame/Games.NumberGame.csproj",
+        "src/Games.RussianRoulette/Games.RussianRoulette.csproj",
+        "src/Games.LongTu/Games.LongTu.csproj",
+        "src/Games.Plinko/Games.Plinko.csproj",
+        "src/Games.DaoVang/Games.DaoVang.csproj",
     ];
 
     [Fact]

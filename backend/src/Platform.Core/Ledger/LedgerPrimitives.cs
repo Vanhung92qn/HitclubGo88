@@ -89,6 +89,20 @@ public enum AccountKind : short
     TamHoaRoundEscrow = 78,
     /// <summary>A Hắc Hồng round's escrow (gid 610, a family of its own: the Hitclub and Go88 vgmn_88): owned by its <c>game.hachong_round.id</c> (V920). Holds the round's bets until it settles or is voided (the lead, 2026-12-27; 79–81 are batch four's other lanes').</summary>
     HacHongRoundEscrow = 82,
+    /// <summary>A Number Game round's escrow (gid 609, a family of its own: the Hitclub and Go88 vgnb_1002): owned by its <c>game.number_game_round.id</c> (V900). Holds the round's bets until they settle or are voided — one a round, not one a segment, because a segment's settlement pays its own positions and leaves the rest of the round's stakes where they are (the lead, 2026-12-27; 79 and 80 are other lanes').</summary>
+    NumberGameRoundEscrow = 81,
+    /// <summary>A Russian Roulette round's escrow (gid 611, a family of its own: the Hitclub and Go88 vgmn_98): owned by its <c>game.russianroulette_round.id</c> (V930). Holds the round's bets until it settles or is voided (the ticket's number, the lead confirmed it free on 2026-12-27; 79-82 are other lanes').</summary>
+    RussianRouletteRoundEscrow = 83,
+    /// <summary>A Long Tu round's escrow (gid 612, a family of its own: the Hitclub and Go88 vgmn_203): owned by its <c>game.longtu_round.id</c> (V940). Holds the round's bets until it settles or is voided (the lead, ticket 25 of đợt 4, 2026-12-27).</summary>
+    LongTuRoundEscrow = 84,
+    /// <summary>
+    /// A Plinko jackpot (gid 608, a family of its own: the Hitclub and Go88 vgs_270): owned by its <c>game.plinko_pool.id</c>
+    /// (V890), one pool per bet level, as the client shows one for each (<c>Js[{b,J}]</c>). A pop pays all of it and the house
+    /// brings it back to its seed in the same transaction.
+    /// </summary>
+    PlinkoJackpot = 80,
+    /// <summary>A Đào Vàng session's escrow (gid 607, a family of its own: the Hitclub and Go88 vgmn_230): owned by its <c>game.daovang_session.id</c> (V880). Holds the session's stake while the player is breaking rocks, until the player takes the money, hits a bomb or the session is auto-taken (the lead, 2026-12-27).</summary>
+    DaoVangSessionEscrow = 79,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -296,6 +310,8 @@ public static class LedgerReferenceKind
 
     /// <summary>A Hắc Hồng round (<c>game.hachong_round.id</c>, V920): each of its bet requests, its settlement or its void (the lead, 2026-12-27; 43–49 are batch four's other lanes').</summary>
     public const short HacHongRound = 50;
+    /// <summary>A Long Tu round (<c>game.longtu_round.id</c>, V940): each of its bet requests, its settlement or its void (the lead, ticket 25 of đợt 4, 2026-12-27).</summary>
+    public const short LongTuRound = 52;
 
     /// <summary>
     /// A generation-B quest's reward paid to a player (<c>lobby.quest.id</c>, V775; docs/cong/go88/HOP-DONG-DANG-NHAP.md §4.8): its one
@@ -311,6 +327,22 @@ public static class LedgerReferenceKind
     /// A standalone transaction, like a safe move: never compacted.
     /// </summary>
     public const short PromoBudgetMove = 42;
+
+    /// <summary>A Number Game round (<c>game.number_game_round.id</c>, V900): each of its bet requests, each of its three segments' settlements, or its void. The round, not the segment, so a round's money is all under one reference (the lead, 2026-12-27; 43–48 are other lanes').</summary>
+    public const short NumberGameRound = 49;
+    /// <summary>A Russian Roulette round (<c>game.russianroulette_round.id</c>, V930): each of its bet requests, its settlement or its void (the ticket's number, the lead confirmed it free on 2026-12-27; 43-50 are other lanes').</summary>
+    public const short RussianRouletteRound = 51;
+    /// <summary>
+    /// One Plinko payout (<c>game.plinko_spin.id</c>, V890): a paid spin with its balls, its lucky wheel and the mini game that
+    /// wheel opened, or the mini game a won "Thử Vận May" opened, which bets nothing. One <see cref="TransactionKind.Settle"/>,
+    /// keyed <c>pk:spin:&lt;request&gt;</c> or <c>pk:try:&lt;request&gt;</c>.
+    /// </summary>
+    public const short PlinkoSpin = 48;
+    /// <summary>
+    /// A Đào Vàng session (<c>game.daovang_session.id</c>, V880): its opening (the stake into escrow) and its ending — the money taken, the
+    /// bomb, or the auto-take (the lead, 2026-12-27). One reference for the whole session: breaking a rock moves no money.
+    /// </summary>
+    public const short DaoVangSession = 47;
 }
 
 public static class MoneyLimits

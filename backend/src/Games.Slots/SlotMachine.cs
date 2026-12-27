@@ -90,6 +90,14 @@ public interface ISlotMachine
     /// <summary>A fresh draw of every symbol.</summary>
     IReadOnlyList<short> Draw(IRandomSource random);
 
+    /// <summary>
+    /// A fresh draw, told whether it is spending one of the player's free spins. By default the version's plain draw: a version
+    /// draws its free spins as its paid ones unless its free spins carry something of their own that the draw alone must say —
+    /// Mèo Tài Lộc's ×2 to ×4, which its draw keeps so the spin's row reads back at the multiplier it paid at
+    /// (docs/cong/go88/HOP-DONG-SLOT-LON.md §6.8).
+    /// </summary>
+    IReadOnlyList<short> Draw(IRandomSource random, bool free) => Draw(random);
+
     /// <summary>A draw that pops the jackpot on one of <paramref name="lines"/>: what an operator's forced pop lays.</summary>
     IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines);
 
@@ -145,6 +153,7 @@ public static class SlotMachines
         new KimCuong.AnyTwo.KimCuongAnyTwoMachine(KimCuongAnyTwoGid),
         new ThanTai.WildPops.ThanTaiWildPopsMachine(ThanTaiWildPopsGid),
         new TayDuKy.TayDuKyMachine(TayDuKyGid),
+        new MeoTaiLoc.MeoTaiLocMachine(MeoTaiLocGid),
     ];
 
     /// <summary>
@@ -165,6 +174,13 @@ public static class SlotMachines
     /// also 218 and whose free spins, Free pays and line order differ (Games.Slots/Avenger): its own version, its own id.
     /// </summary>
     public const short TayDuKyGid = 606;
+
+    /// <summary>
+    /// Mèo Tài Lộc as the Hitclub and Go88 clients play it (docs/cong/go88/HOP-DONG-SLOT-LON.md §6): the canonical id the lead
+    /// registered for it (ticket 31, 2026-12-27). Their clients send 224, which their wire maps to this id; the Sunwin wire serves
+    /// no such game.
+    /// </summary>
+    public const short MeoTaiLocGid = 605;
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>
     public static ISlotMachine? Of(long gameId) => All.FirstOrDefault(machine => machine.GameId == gameId);

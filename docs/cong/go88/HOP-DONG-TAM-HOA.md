@@ -356,7 +356,8 @@ vào `AutoLose.tsx`, trang Tam Hoa không có ô auto thua.
 - Hũ ảo, ngoài sổ cái, không bao giờ tự nổ (chỉ admin nổ). Dòng `game.jackpot_pool` gid 602 [ĐỊNH NGHĨA; câu 6 — **lead chốt**]: mầm
   **5.000.000** (đúng `jackPotDefault` của mục `vgmn_89` ở ô sảnh thật: `backend/src/Platform.Api/Dialects/SimmsJson/Lobby/
   go88.capturedLobby.json:2276-2277`, `hitclub.capturedLobby.json:2369-2370`), góp **100 phần vạn** tổng cược, không trần.
-- Công tắc `Jackpot:Games:602:Enabled` tạo **Tắt**; lead bật cùng lúc mở game. 🔴 Bài kiểm hũ chạy với công tắc **BẬT** (tắt thì hũ không
+- Công tắc `Jackpot:Games:602:Enabled` tạo **Tắt**; lead **bật** ở cả hai cổng 27/12/2026 (`&portal-env` của `deploy/compose.portal.yml`;
+  game đã mở từ trước đó mà quên bật hũ). 🔴 Bài kiểm hũ chạy với công tắc **BẬT** (tắt thì hũ không
   góp, không nổ: bài xanh mà không chứng minh gì).
 - Mẫu nổ = kết quả g và slot `[g, g, g, g]` (màn chúc mừng theo màu `rs`, DWC:739-748; lịch sử hũ chia ba loại theo `rs[0]` 1..3,
   DLH:38-44). Lệnh nổ của admin (cửa g) áp vào ván đang nhận cược.
@@ -399,12 +400,14 @@ thứ tự `317`/`11006` như pha `batmon-wire`].
 
 ## 11. Ô sảnh và bảng hũ sảnh
 
-- **Ô sảnh**: cả hai cổng **bỏ ô** `vgmn_89` — thiếu frame `TQ` trong atlas sảnh 3.26, sảnh đóng gói không có ô Tam Hoa
-  (`THIET-KE-SANH-DOI-B.md` dòng 83, 95; backend `SimmsJsonLobby.cs:123`, :144 `ArtMissing`) ⇒ **chưa vào được game từ sảnh**. `TQ` là một
-  trong 12 frame mà ảnh 3.27 thêm (`THIET-KE-SANH-DOI-B.md` dòng 280); khi gói client mang các frame đó phát hành, làn sảnh gửi lại ô thật
-  (như Bát Môn câu 9). Làn này không sửa bản sao sảnh. Câu 12.
-- **Bảng hũ sảnh**: hai cổng đã bỏ bốn dòng `vgmn_89` của bảng hũ (`THIET-KE-SANH-DOI-B.md` dòng 101) ⇒ không thêm dòng `10000` nào bây
-  giờ. Khi làn sảnh trả các dòng đó về (`{gameIdJackpot: "89", mucCuoc: ""}`), dòng `10000` `{gid: 89, b: 0, aid: 1, J}` theo khuôn Bát Môn.
+- **Ô sảnh** `vgmn_89`: có ở cả hai cổng từ gói client X (26/12/2026), gói mang frame `TQ` mà atlas sảnh 3.26 thiếu; trước đó cả hai cổng
+  bỏ ô này (`THIET-KE-SANH-DOI-B.md` dòng 83, 95, 280). Câu 12.
+- **Bảng hũ sảnh**: bốn dòng `{gameIdJackpot: "89", mucCuoc: ""}` cũng có lại từ gói X (tên game ghi trong bảng là "Tam Quốc", chữ gốc của
+  client). Dòng `10000` `{gid: 89, b: 0, aid: 1, J}` từ 27/12/2026, theo khuôn Bát Môn: gửi khi cổng phục vụ game, hũ đang chạy và game đang
+  mở; `J` là quỹ như bàn đã kể (`ITamHoaRoundStore.ReadLobbyPoolAsync`: còn giữ số đã nổ tới khi ván được trả), không `lRs`
+  (`Platform.GameHost/Games/Slots/LobbyJackpotRows.cs`).
+- **Nhãn của ô**: bảng mặc định của client không có 89 ở cả `gameIdMapping` lẫn `jackpots` (`T588/JackpotConfigManager.ts:6-163`) ⇒ hồ sơ của
+  ta khai cả hai (`Platform.Api/Dialects/SimmsJson/Lobby/jackpotConfig.json`), như Bát Môn và Hắc Hồng; thiếu thì nhãn giữ số in sẵn.
 
 ## 12. Lỗi sẵn của client và vá
 

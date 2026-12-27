@@ -42,8 +42,14 @@ internal enum AllGamesCell
     /// <summary>Bầu Cua Bonus's own history JSON (BauCuaBonusFormatHistory, G T010/BauCuaBonusUtils.ts:146-217).</summary>
     BauCuaBonus,
 
+    /// <summary><c>{sessionId, currOdd}</c> and <c>aco</c>, the factor a session ended at (showDetailDaoVang, :256-273).</summary>
+    DaoVang,
+
     /// <summary>A Lô Đề Siêu Tốc draw's tickets as the cell cuts them (:144-154).</summary>
     LoDe,
+
+    /// <summary>A Plinko spin: <c>sm</c> and the figures the cell's other branch writes its own words from (showDetailPlinko, :347-386).</summary>
+    Plinko,
 
     /// <summary>"Cược: …; Kết quả: …" and <c>current_result</c>, as the C5 tables' own history writes them (showDetailGameC5, :449-488).</summary>
     C5,
@@ -86,10 +92,58 @@ internal static partial class SimmsJsonRest
             line, round, faces => [.. faces.Select(AnimalWord)], AnimalWord, gate => BauCuaFourReelsWire.EidOf(gate)), null),
         (AllGamesCell.BauCua, PopDetail pop) => (PopJson(line, AnimalWord(pop.Gate)), null),
         (AllGamesCell.BauCuaBonus, BauCuaBonusDetail bonus) => (BauCuaBonusYourBet(bonus.Round), null),
+        (AllGamesCell.DaoVang, DaoVangDetail session) => (DaoVangYourBet(session.Session), null),
         (AllGamesCell.LoDe, LoDeTicketsDetail draw) => (LoDeTicketsText(draw.Tickets), null),
+        (AllGamesCell.Plinko, PlinkoDetail spin) => (PlinkoYourBet(line, spin), null),
         (AllGamesCell.C5, LiveGatesDetail live) => C5Detail(line.Game, live),
         _ => (null, null),
     };
+
+    /// <summary>
+    /// A Plinko spin as its cell reads it (showDetailPlinko, G T625/LSCAllItem.ts:347-386, H T626 the same). The cell has two branches and
+    /// this sends what both of them read:
+    /// <list type="bullet">
+    /// <item><c>sm</c>, the words the cell prints as they stand - the branch it takes while <c>plinkoConfig.isGYBUseFE</c> is off
+    /// (T607/RMCPlinkoConfig.ts:3-7: off by default, and no <c>plinkoConfig</c> is sent).</item>
+    /// <item>the figures the other branch writes its own words from: <c>b</c> the bet level, <c>nB</c> the balls (0 for the mini game a won
+    /// "Thử Vận May" opened - the branch that says "Thử vận may" and reads <c>tWA</c> for won or lost), <c>mG.wA</c> and <c>mG.wALw</c> what
+    /// the main game's bins and its lucky wheel paid, <c>tWA</c> what the spin paid in all, <c>mNs.mNG1</c> and <c>mNs.mNG2</c> a pay for
+    /// every level of each mini game round ("Thắng Bonus" is their sum), and <c>jpa</c> the jackpot.</item>
+    /// </list>
+    /// </summary>
+    private static string PlinkoYourBet(AllGamesLine line, PlinkoDetail spin)
+    {
+        var mini = spin.FirstMiniGame.Sum() + spin.SecondMiniGame.Sum();
+        var json = new JsonObject
+        {
+            ["sm"] = AllGamesYourBet(line),
+            ["b"] = spin.Stake,
+            ["nB"] = spin.Balls,
+            ["tWA"] = spin.BinsWon + spin.WheelWon + mini + spin.JackpotWon,
+            ["mG"] = new JsonObject { ["wA"] = spin.BinsWon, ["wALw"] = spin.WheelWon },
+        };
+        if (spin.FirstMiniGame.Count > 0)
+        {
+            var rounds = new JsonObject { ["mNG1"] = PlinkoLevels(spin.FirstMiniGame) };
+            if (spin.SecondMiniGame.Count > 0)
+            {
+                rounds["mNG2"] = PlinkoLevels(spin.SecondMiniGame);
+            }
+
+            json["mNs"] = rounds;
+        }
+
+        if (spin.JackpotWon > 0)
+        {
+            json["jpa"] = spin.JackpotWon;
+        }
+
+        return AllGamesJson(json);
+    }
+
+    /// <summary>One mini game round's levels, each with what it paid: what the cell adds up for its "Thắng Bonus" (:362-375).</summary>
+    private static JsonArray PlinkoLevels(IReadOnlyList<long> levels) =>
+        new([.. levels.Select(pay => new JsonObject { ["wA"] = pay })]);
 
     /// <summary>
     /// A gated round: <c>r</c> its result in words (none when voided), <c>pBS</c> each gate the player bet on in the client's order with its

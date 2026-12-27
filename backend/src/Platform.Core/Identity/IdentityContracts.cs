@@ -244,6 +244,32 @@ public sealed record VerifiedSession(long PlayerId, string Username, string Disp
     public short? AvatarId { get; init; }
 }
 
+/// <summary>
+/// A player's authenticator as the generation-B security tab has it (docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.10): whether an
+/// authenticator is registered, and the three switches it carries. The client reads them from <c>data[0]</c> of the login and the
+/// session check (GameConfigManager.updateOTPInfo, [H] GCM:515-528) and from every answer of the security tab.
+/// </summary>
+/// <param name="LoginAsk">When the login asks for a code.</param>
+/// <param name="Withdraw">Ask for a code before a cashier withdrawal (<c>allow_withdraw</c>, the popup's type 99).</param>
+/// <param name="WithdrawSafe">Ask for a code before taking coins out of the safe (<c>allow_withdraw_safe</c>, type 101).</param>
+public sealed record OtpState(OtpLoginAsk LoginAsk, bool Withdraw, bool WithdrawSafe);
+
+/// <summary>
+/// When a registered authenticator is asked for at login — the security tab's three radio buttons, stored as the smallint of
+/// <c>identity.player_totp.login_action</c> ([H] T627/LayerUserSecurityEAuthen.ts:18-22, [G] T626/…:18-22).
+/// </summary>
+public enum OtpLoginAsk : short
+{
+    /// <summary><c>DISABLE_LOGIN_OTP</c>: never at login (the code still guards what the other two switches guard).</summary>
+    Never = 0,
+
+    /// <summary><c>ALLOW_LOGIN</c>: every login.</summary>
+    Always = 1,
+
+    /// <summary><c>ALLOW_LOGIN_OTHER_DEVICE</c>: a device the player has not signed in from before.</summary>
+    OtherDevice = 2,
+}
+
 /// <summary>An authenticated caller: the player, and the login its credential belongs to.</summary>
 public sealed record Session(long PlayerId, long LoginId, string Username, string DisplayName)
 {

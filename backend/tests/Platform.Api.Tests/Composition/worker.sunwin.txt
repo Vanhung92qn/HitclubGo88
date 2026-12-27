@@ -52,6 +52,7 @@ Platform.Infrastructure.Lobby.LobbyGoldenBoardStore #0: Singleton type Platform.
 Platform.Infrastructure.Lobby.LobbyMoneyMailStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyMoneyMailStore
 Platform.Infrastructure.Lobby.LobbyNews #0: Singleton type Platform.Infrastructure.Lobby.LobbyNews
 Platform.Infrastructure.Lobby.LobbyPostingStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyPostingStore
+Platform.Infrastructure.Lobby.PromoBudgetStore #0: Singleton type Platform.Infrastructure.Lobby.PromoBudgetStore
 Platform.Infrastructure.Maintenance.BackgroundTaskStore #0: Singleton type Platform.Infrastructure.Maintenance.BackgroundTaskStore
 Platform.Infrastructure.Maintenance.HostSampleStore #0: Singleton type Platform.Infrastructure.Maintenance.HostSampleStore
 Platform.Infrastructure.Maintenance.MaintenanceWindowService #0: Singleton type Platform.Infrastructure.Maintenance.MaintenanceWindowService
@@ -85,21 +86,26 @@ Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #14: Singleton in
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #15: Singleton instance Platform.Infrastructure.Reconciliation.BaccaratReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #16: Singleton instance Platform.Infrastructure.Reconciliation.SlotsReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #17: Singleton instance Platform.Infrastructure.Reconciliation.KenoTwentyOfEightyReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #18: Singleton instance Platform.Infrastructure.Reconciliation.BatMonReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #19: Singleton instance Platform.Infrastructure.Reconciliation.TamHoaReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #20: Singleton instance Platform.Infrastructure.Reconciliation.HacHongReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #21: Singleton instance Platform.Infrastructure.Reconciliation.LiveReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #22: Singleton instance Platform.Infrastructure.Reconciliation.LiveTipsReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #23: Singleton instance Platform.Infrastructure.Reconciliation.LiveJackpotReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #24: Singleton instance Platform.Infrastructure.Reconciliation.XiDachReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #25: Singleton instance Platform.Infrastructure.Reconciliation.BanCaReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #26: Singleton instance Platform.Infrastructure.Reconciliation.CrowdReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #27: Singleton instance Platform.Infrastructure.Reconciliation.SafeReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #28: Singleton instance Platform.Infrastructure.Reconciliation.AdminMoneyReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #29: Singleton instance Platform.Infrastructure.Reconciliation.GiftcodeReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #30: Singleton instance Platform.Infrastructure.Reconciliation.QuestRewardReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #31: Singleton instance Platform.Infrastructure.Reconciliation.PromoBudgetMoveReconciliation
-Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #32: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #18: Singleton instance Platform.Infrastructure.Reconciliation.NumberGameReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #19: Singleton instance Platform.Infrastructure.Reconciliation.BatMonReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #20: Singleton instance Platform.Infrastructure.Reconciliation.TamHoaReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #21: Singleton instance Platform.Infrastructure.Reconciliation.HacHongReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #22: Singleton instance Platform.Infrastructure.Reconciliation.RussianRouletteReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #23: Singleton instance Platform.Infrastructure.Reconciliation.LongTuReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #24: Singleton instance Platform.Infrastructure.Reconciliation.PlinkoReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #25: Singleton instance Platform.Infrastructure.Reconciliation.DaoVangReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #26: Singleton instance Platform.Infrastructure.Reconciliation.LiveReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #27: Singleton instance Platform.Infrastructure.Reconciliation.LiveTipsReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #28: Singleton instance Platform.Infrastructure.Reconciliation.LiveJackpotReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #29: Singleton instance Platform.Infrastructure.Reconciliation.XiDachReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #30: Singleton instance Platform.Infrastructure.Reconciliation.BanCaReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #31: Singleton instance Platform.Infrastructure.Reconciliation.CrowdReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #32: Singleton instance Platform.Infrastructure.Reconciliation.SafeReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #33: Singleton instance Platform.Infrastructure.Reconciliation.AdminMoneyReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #34: Singleton instance Platform.Infrastructure.Reconciliation.GiftcodeReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #35: Singleton instance Platform.Infrastructure.Reconciliation.QuestRewardReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #36: Singleton instance Platform.Infrastructure.Reconciliation.PromoBudgetMoveReconciliation
+Platform.Infrastructure.Reconciliation.IReconciliationCheckSet #37: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #0: Singleton instance Platform.Infrastructure.Reconciliation.GameSwitchesReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #1: Singleton instance Platform.Infrastructure.Reconciliation.CompactedLedgerReconciliation
 Platform.Infrastructure.Reconciliation.IReconciliationNoticeSet #2: Singleton instance Platform.Infrastructure.Reconciliation.SlotDayReconciliation
@@ -130,21 +136,22 @@ Platform.Infrastructure.Tables.ITableSlots #0: Singleton factory Platform.Infras
 #11: type Platform.Infrastructure.Tables.DoubtResolverService
 #12: type Platform.Infrastructure.Tables.CardVoidOrderService
 #13: type Platform.Infrastructure.MoneyAdjustments.MoneyAdjustmentService
-#14: type Platform.Infrastructure.Lobby.LobbyPostingService
-#15: type Platform.Infrastructure.Lobby.LobbyNewsScheduleService
-#16: type Platform.Infrastructure.Lobby.LobbyAutoNewsService
-#17: type Platform.Infrastructure.Lobby.LobbyMoneyMailService
-#18: type Platform.Infrastructure.Lobby.LobbyAutoMailService
-#19: type Platform.Infrastructure.Identity.IdentityHousekeeping
-#20: factory Platform.Infrastructure.Identity.PlayerLockExpiryServiceCollectionExtensions -> Platform.Infrastructure.Identity.PlayerLockExpiry
-#21: factory Platform.Infrastructure.Maintenance.MaintenanceWindowServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.MaintenanceWindowService
-#22: factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBotService
-#23: factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsAlertService
-#24: type Platform.Infrastructure.Identity.BotLoginKeeper
-#25: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
-#26: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
-#27: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
-#28: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#14: type Platform.Infrastructure.Lobby.PromoBudgetService
+#15: type Platform.Infrastructure.Lobby.LobbyPostingService
+#16: type Platform.Infrastructure.Lobby.LobbyNewsScheduleService
+#17: type Platform.Infrastructure.Lobby.LobbyAutoNewsService
+#18: type Platform.Infrastructure.Lobby.LobbyMoneyMailService
+#19: type Platform.Infrastructure.Lobby.LobbyAutoMailService
+#20: type Platform.Infrastructure.Identity.IdentityHousekeeping
+#21: factory Platform.Infrastructure.Identity.PlayerLockExpiryServiceCollectionExtensions -> Platform.Infrastructure.Identity.PlayerLockExpiry
+#22: factory Platform.Infrastructure.Maintenance.MaintenanceWindowServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.MaintenanceWindowService
+#23: factory Platform.Infrastructure.Identity.TelegramServiceCollectionExtensions -> Platform.Infrastructure.Identity.TelegramPlayerBotService
+#24: factory Platform.Infrastructure.Maintenance.OpsAlertServiceCollectionExtensions -> Platform.Infrastructure.Maintenance.OpsAlertService
+#25: type Platform.Infrastructure.Identity.BotLoginKeeper
+#26: type Platform.Infrastructure.Games.Live.LiveAgentTicketSweep
+#27: type Platform.Infrastructure.Games.Live.Chat.LivestreamChatSweep
+#28: type Platform.Infrastructure.Games.Slots.SlotDayBuilder
+#29: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync

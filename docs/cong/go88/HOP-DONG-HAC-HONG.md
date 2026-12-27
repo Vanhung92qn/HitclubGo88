@@ -407,7 +407,8 @@ Lịch sử cược trả mỗi dòng `{created_time_ts, game_stake, game_winlos
 "-", như 601 và 602. Tên hiện của game lấy từ server (`[610] = ("vgmn_88", "Hắc Hồng")` trong `SimmsJsonRest.AllGamesHistory.cs`):
 `GamePlayManager.gameNameConvert` của hai client **không có** khoá cho `vgmn_88` [ĐO].
 
-Cấu hình: `Games__610__…` cho lịch; `Jackpot__Games__610__Enabled` bật quỹ (vào production **tắt**); công tắc game 610 do lead mở.
+Cấu hình: `Games__610__…` cho lịch; `Jackpot__Games__610__Enabled` bật quỹ (vào production tắt, lead **bật** ở cả hai
+cổng 27/12/2026); công tắc game 610 do lead mở (27/12/2026).
 
 ## 11. Ô sảnh và bảng hũ sảnh
 

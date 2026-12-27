@@ -19,10 +19,20 @@ public sealed class IdentityOptions
     /// </summary>
     public const long MaxSignupGrant = 1_000_000_000;
 
-    private IdentityOptions(long signupGrant, bool registrationOpen)
+    /// <summary>
+    /// <c>Identity__TotpKey</c> in the environment — 32 bytes as 64 hex chars, from the VPS .env, never the repo. OPTIONAL, unlike the
+    /// admin's: with no key the api cannot seal a player's authenticator, so the security tab answers "chưa mở" and every other part of
+    /// the host runs as before. A key that is there but malformed still stops the host: a typo must not close a feature quietly.
+    /// </summary>
+    public const string TotpKeyConfigKey = "Identity:TotpKey";
+
+    private const int TotpKeyBytes = 32;
+
+    private IdentityOptions(long signupGrant, bool registrationOpen, byte[]? totpKey)
     {
         SignupGrant = signupGrant;
         RegistrationOpen = registrationOpen;
+        TotpKey = totpKey;
     }
 
     /// <summary>
@@ -38,6 +48,9 @@ public sealed class IdentityOptions
     /// worker's create-account command, which does not go through that endpoint. Only the API's register endpoint reads it.
     /// </summary>
     public bool RegistrationOpen { get; }
+
+    /// <summary>The key the players' authenticators are sealed with, or null when the portal has none (the feature is closed).</summary>
+    public byte[]? TotpKey { get; }
 
     /// <summary>
     /// The lab gate the virtual-coin control features share (the jackpots, set-result): a feature that forges or hides the
@@ -63,7 +76,32 @@ public sealed class IdentityOptions
                 $"{SignupGrantKey} must be a whole number of coins between 1 and {MaxSignupGrant}; got '{text}'.");
         }
 
-        return new IdentityOptions(grant, RegistrationOpenFrom(configuration));
+        return new IdentityOptions(grant, RegistrationOpenFrom(configuration), TotpKeyFrom(configuration));
+    }
+
+    /// <summary>The sealing key, or null when the portal does not carry one. Present but unusable stops the host.</summary>
+    private static byte[]? TotpKeyFrom(IConfiguration configuration)
+    {
+        var hex = configuration[TotpKeyConfigKey];
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return null;
+        }
+
+        byte[] key;
+        try
+        {
+            key = Convert.FromHexString(hex.Trim());
+        }
+        catch (FormatException)
+        {
+            throw new InvalidOperationException($"{TotpKeyConfigKey} must be hexadecimal, or absent to close the feature.");
+        }
+
+        return key.Length == TotpKeyBytes
+            ? key
+            : throw new InvalidOperationException(
+                $"{TotpKeyConfigKey} must be {TotpKeyBytes} bytes ({TotpKeyBytes * 2} hex chars); got {key.Length}.");
     }
 
     private static bool RegistrationOpenFrom(IConfiguration configuration)

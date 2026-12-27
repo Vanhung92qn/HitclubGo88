@@ -7,6 +7,7 @@ using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.Slots;
 using Platform.GameHost.Games.Slots.KimCuong.AnyTwo;
+using Platform.GameHost.Games.Slots.MeoTaiLoc;
 using Platform.GameHost.Games.Slots.MiniPoker;
 using Platform.GameHost.Games.Slots.TayDuKy;
 using Platform.GameHost.Games.Slots.ThanTai.WildPops;
@@ -15,6 +16,8 @@ using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.TaiXiu.Md5;
 using Platform.GameHost.Games.LoDe.Md5;
 using Games.LoDe.Md5;
+using Games.NumberGame;
+using Platform.GameHost.Games.NumberGame;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Live.Money;
@@ -62,12 +65,22 @@ using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Infrastructure.Games.BauCua;
 using Games.HacHong;
+using Games.RussianRoulette;
+using Games.Plinko;
+using Platform.GameHost.Games.Plinko;
 using Games.TamHoa;
 using Platform.GameHost.Games.HacHong;
+using Platform.GameHost.Games.RussianRoulette;
 using Platform.GameHost.Games.TamHoa;
+using Games.LongTu;
+using Platform.GameHost.Games.LongTu;
+using Platform.GameHost.Games.DaoVang;
 using Games.Aviator;
+using Games.DaoVang;
 using Platform.Infrastructure.Games.Aviator;
 
 namespace Platform.GameHost.Realtime.Dialects;
@@ -112,6 +125,11 @@ internal static class SocketDialects
                 BatMonGame.GameId => services.AddBatMon(configuration),
                 TamHoaGame.GameId => services.AddTamHoa(configuration),
                 HacHongGame.GameId => services.AddHacHong(configuration),
+                NumberGameGame.GameId => services.AddNumberGame(configuration),
+                RussianRouletteGame.GameId => services.AddRussianRoulette(configuration),
+                LongTuGame.GameId => services.AddLongTu(configuration),
+                PlinkoGame.GameId => services.AddPlinko(),
+                DaoVangGame.GameId => services.AddDaoVang(),
                 _ => throw new InvalidOperationException(
                     $"The portal game {game} has no composition in the game host (SocketDialects.AddPortalGames). Refusing to start."),
             };
@@ -128,14 +146,14 @@ internal static class SocketDialects
     /// under the client's 202; each spin tells its id.
     /// </summary>
     /// <remarks>
-    /// Its big slots (docs/cong/go88/HOP-DONG-SLOT-LON.md): Thần Tài WildPops — 2204 — under the client's 204, and Tây Du Ký — 606 — under
-    /// the client's 218. Bóng Đá (205) and Mèo Tài Lộc (224) have no wire yet: their scenes open and spin, and each reads a refusal
-    /// <c>{cmd, gid, mgs}</c> as Thần Tài's does (T679/SFController.ts:347-354, T676/SlotCandyController.ts:568-576 of Go88; Hitclub's the
-    /// same), so a spin of one is told the game is paused.
+    /// Its big slots (docs/cong/go88/HOP-DONG-SLOT-LON.md): Thần Tài WildPops — 2204 — under the client's 204, Tây Du Ký — 606 — under the
+    /// client's 218, and Mèo Tài Lộc — 605 — under the client's 224 (§6), which pays by count and tumbles. Bóng Đá (205) has no wire yet:
+    /// its scene opens and spins, and reads a refusal <c>{cmd, gid, mgs}</c> as Thần Tài's does (T679/SFController.ts:347-354 of Go88;
+    /// Hitclub's the same), so a spin of it is told the game is paused.
     /// </remarks>
     internal static SlotWireTable SimmsJsonSlots { get; } = new(
-        [new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire(), new ThanTaiWildPopsWire(), new TayDuKyWire()],
-        unwired: [205, 224]);
+        [new MiniPokerSimmsJsonWire(), new KimCuongAnyTwoWire(), new ThanTaiWildPopsWire(), new TayDuKyWire(), new MeoTaiLocWire()],
+        unwired: [205]);
 
     /// <summary>Sunwin's card games, each under its own id, drawn as they always were (docs/cong/go88/THIET-KE-BAN-CHOI.md §3.2, §3.6).</summary>
     internal static TableWireTable SunwinTables { get; } = new(
@@ -296,6 +314,11 @@ internal static class SocketDialects
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BatMonGame.GameId).On
                     ? provider.GetRequiredService<IBatMonRoundStore>()
                     : null,
+                // Cò Quay Nga's row while its jackpot runs, on a portal that serves the game (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(RussianRouletteGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), RussianRouletteGame.GameId).On
+                    ? provider.GetRequiredService<IRussianRouletteRoundStore>()
+                    : null,
                 // Xóc Đĩa 2009's tile, the Phoenix room's road (the wire's house game: SimmsJsonHouses; its switch read in the statement).
                 new XocDiaLobbyResults(
                     provider.GetRequiredService<NpgsqlDataSource>(), (short)XocDiaVariants.SevenGatesGameId, SimmsJsonLobbyJackpotRows.XocDiaRoadTable),
@@ -307,6 +330,11 @@ internal static class SocketDialects
                 provider.GetRequiredService<PortalGames>().Serves(HacHongGame.GameId)
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), HacHongGame.GameId).On
                     ? provider.GetRequiredService<IHacHongRoundStore>()
+                    : null,
+                // Tam Hoa's the same (docs/cong/go88/HOP-DONG-TAM-HOA.md §11).
+                provider.GetRequiredService<PortalGames>().Serves(TamHoaGame.GameId)
+                    && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), TamHoaGame.GameId).On
+                    ? provider.GetRequiredService<ITamHoaRoundStore>()
                     : null,
                 // ... and "Hũ Phụng" on that tile while it runs (docs/cong/go88/HOP-DONG-XOC-DIA.md §2.3).
                 JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), XocDiaSevenGatesJackpotRoom.GameId).On,
@@ -343,7 +371,12 @@ internal static class SocketDialects
                 provider.GetService<BatMonCommands>(),
                 provider.GetService<TamHoaCommands>(),
                 provider.GetService<HacHongCommands>(),
-                provider.GetService<LoDeMd5Chat>()))
+                provider.GetService<RussianRouletteCommands>(),
+                provider.GetService<LongTuCommands>(),
+                provider.GetService<LoDeMd5Chat>(),
+                provider.GetService<NumberGameChat>(),
+                provider.GetService<PlinkoCommands>(),
+                provider.GetService<DaoVangCommands>()))
             .AddKeyedSingleton(SimmsJsonHousesKey, (provider, _) => provider.GetRequiredService<HouseRooms>().ForWire(SimmsJsonHouses, SimmsJsonTables))
             .AddSingleton(HouseSocketPaths.None)
             .AddSingleton(provider => new SocketServices(

@@ -19,7 +19,8 @@ public sealed class ReconciliationSetsTests
     {
         var sets = ReconciliationSets.Of(ReconciliationCatalog.CheckSets(), ReconciliationCatalog.NoticeSets());
 
-        Assert.Equal(32, sets.CheckSets.Count);
+        // At least, not exactly: every new game brings a set, and ReconciliationSnapshot names each check of each of them.
+        Assert.True(sets.CheckSets.Count >= 32, $"{sets.CheckSets.Count} check sets");
         Assert.Equal(8, sets.NoticeSets.Count);
         Assert.Equal(sets.Checks.Count, sets.Checks.Select(check => check.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(LedgerReconciler.OwnChecks, sets.Checks.Take(LedgerReconciler.OwnChecks.Length));
