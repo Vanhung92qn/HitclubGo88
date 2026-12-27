@@ -1,9 +1,13 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.NumberGame;
 using Platform.Infrastructure.Ledger;
 
@@ -22,6 +26,10 @@ namespace Platform.GameHost.Games.NumberGame;
 /// 🔴 The chat is also registered as an <see cref="ISharedChatPluginRoom"/>: its plugin is Lô Đề Siêu Tốc MD5's (2303), which declared the
 /// plugin's 1311 first, and hands a line here when the login has THIS game's page open (§6).
 /// </para>
+/// <para>
+/// Its guests (<see cref="NumberGameGuests"/>, off unless <c>NumberGame:Bots:Enabled</c>) are shown placing tickets on the page's
+/// board and talking in its chat: told and nothing else — no bet, no row, no ledger entry.
+/// </para>
 /// Registered by the portal's games alone (<see cref="Realtime.Dialects.SocketDialects"/>): Sunwin's host has no 609.
 /// </summary>
 internal static class NumberGameHosting
@@ -31,6 +39,14 @@ internal static class NumberGameHosting
         ArgumentNullException.ThrowIfNull(configuration);
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         return services
+            .AddCrowdTimeline()
+            .AddSingleton(NumberGameBotOptions.From(configuration))
+            .AddSingleton(provider => new NumberGameCrowd(
+                provider.GetRequiredService<NumberGameBotOptions>(),
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<IBotKnobs>()))
+            .AddHostedService<NumberGameGuests>()
             .AddSingleton<NumberGameMetrics>()
             .AddSingleton<INumberGameRoundStore>(provider => new NumberGameRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),

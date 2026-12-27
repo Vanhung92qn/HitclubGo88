@@ -228,6 +228,10 @@ const HACHONG = phases.includes('hachong-wire');
 // Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
 const RUSSIANROULETTE = phases.includes('russianroulette-wire');
 // Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
+// Number Game 609 with its guests on (HOP-DONG-NUMBER-GAME.md §6.1): its master, and names enough that the settings' share of them
+// (V901: 40 guests of 10 minutes = 80 places of a reserve of 25,000) is a roomful.
+const NUMBERGAME_FLOW = phases.includes('numbergame-flow');
+const NUMBERGAME_NAMES = 6000;
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
 const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
 if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -430,6 +434,7 @@ const common = {
   ...(BATMON_FLOW ? {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
+  ...(NUMBERGAME_FLOW ? { NumberGame__Bots__Enabled: 'true' } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
   ...(HACHONG ? { Jackpot__Games__610__Enabled: 'true' } : {}),
   ...(RUSSIANROULETTE ? { Jackpot__Games__611__Enabled: 'true' } : {}),
@@ -556,6 +561,40 @@ if (BATMON_FLOW) {
   const names = worker('create-crowd', '800');
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd 800 ${(names.stdout ?? '').trim().slice(0, 200)}`);
   if (names.status !== 0) process.exit(1);
+}
+
+if (NUMBERGAME_FLOW) {
+  // 609's guests are a share of ALL the names (CrowdNames draws each name for a place; it does not number them), so a run with a few
+  // thousand names where production has tens of thousands shows a fraction of the guests. The names first:
+  const names = worker('create-crowd', String(NUMBERGAME_NAMES));
+  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${NUMBERGAME_NAMES} ${(names.stdout ?? '').trim().slice(0, 200)}`);
+  if (names.status !== 0) process.exit(1);
+  // …then a bot settings version of the run's own, saved as the admin page saves one (every game's row as it stands, 609's turned up):
+  // 609 given 400 guests of ten minutes and a quarter of its windows bet on, so a few minutes at the table show a roomful rather than
+  // the one guest V901's production row leaves in a 6,000-name reserve. Everything else of the version is untouched, and the share of
+  // the names the places take stays well under the half every host refuses above (CrowdUses.MostPlaced).
+  // 🔴 Held from half an hour BACK, not from now: a name is judged by the places of the version in force when ITS stint began
+  // (CrowdNames, stints of 20 minutes staggered per name), so a version held from the run's own start would reach only the few names
+  // whose stint turns over during the run — the rest would still be judged by the seed, which has no 609 at all. A version of nobody's
+  // (created_by null) may be held at any time: the minute's notice is the admin page's rule (V440's trigger).
+  const standing = Number(sql(DATABASE, 'SELECT max(version) FROM game.bot_settings_version'));
+  const knobs = 'visible, seats_size, seats_stay, guests_size, guests_stay, day_permille, racers, per_desk_most, bet_percent, '
+    + 'audience_peak, chat_on, chat_per_hour, icon_permille, talk_unwatched, history_lines, tip_every_seconds, tips_per_minute, '
+    + 'top_on, leader_least, leader_most';
+  sql(DATABASE, `
+    INSERT INTO game.bot_settings_version (version, base_version, effective_at, reserve, created_by, note)
+    SELECT ${standing + 1}, ${standing}, now() - interval '30 minutes', reserve, NULL, 'numbergame-flow: 609 turned up'
+      FROM game.bot_settings_version WHERE version = ${standing};
+    INSERT INTO game.bot_game_settings (version, game_id, ${knobs})
+    SELECT ${standing + 1}, game_id, ${knobs} FROM game.bot_game_settings WHERE version = ${standing} AND game_id <> 609;
+    INSERT INTO game.bot_game_settings (version, game_id, ${knobs})
+    SELECT ${standing + 1}, 609, visible, seats_size, seats_stay, 400, 10, day_permille, racers, per_desk_most, 25,
+           audience_peak, chat_on, 900, icon_permille, talk_unwatched, history_lines, tip_every_seconds, tips_per_minute,
+           top_on, leader_least, leader_most
+      FROM game.bot_game_settings WHERE version = ${standing} AND game_id = 609`);
+  const turned = sql(DATABASE, `SELECT guests_size || '/' || bet_percent FROM game.bot_game_settings WHERE version = ${standing + 1} AND game_id = 609`);
+  console.log(`${turned === '400/25' ? 'ok  ' : 'FAIL'} the run's bot settings version ${standing + 1}: 609 guests/bet_percent ${turned || '-'}`);
+  if (turned !== '400/25') process.exit(1);
 }
 
 // ---- The door (deploy/portal/Caddyfile, its game site :8080), read from the file itself.

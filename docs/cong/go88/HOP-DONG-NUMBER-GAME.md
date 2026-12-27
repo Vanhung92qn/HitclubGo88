@@ -488,6 +488,9 @@ Phong bì `["6","MiniGame","numberGameChatPlugin",{cmd,…}]` (NCH:21-51).
 | 1312 | vé vừa đặt `{mgs: {money, dai, type}}` (NCH:45-51; NGC:358) | `{mgs: {money, dai, type}, fu}` → bảng "Vé cược" (NGC:657-658, 665-691) |
 
 - `bH[].iB` 0 ⇒ dòng chat `fu: mgs`; khác 0 ⇒ `mgs` là **chuỗi JSON** của một vé (CNC:93-100). Khoá là `bH` (Keno cũng `bH`, Lô Đề `cH`).
+  🔴 **Thứ tự trong `bH`: vé trước, dòng chat sau** (`NumberGameChatFrames.Box`). 14 mục mới nhất chọn theo thời gian, rồi xếp lại
+  theo loại: client chỉ đọc **vài mục cuối** vào hộp chat (lỗi N7, chat 04 đo 2026-12-27) nên bàn đông vé sẽ để hộp chat trống nếu
+  trộn lẫn. Thứ tự **giữa hai loại** không client nào đọc — mỗi mục về bảng của nó theo `iB`.
 - 1312 server tự phát sau COMMIT của mỗi lệnh cược: `money` = chuỗi xu định dạng `"50,000"` (client bỏ dấu phẩy rồi định dạng lại,
   NGC:669), `dai` = `"(Turbo Game)"`, `type` = nhãn cửa như client viết (PDN:70-760), `fu` = tên hiển thị. Bảng vé giữ 8 dòng (NGC:687).
 - 🔴 **Cùng plugin, cùng mã 1311 / 1305 với Lô Đề Siêu Tốc MD5 (2303)**: `LoDeMd5Chat.Plugin == "numberGameChatPlugin"`
@@ -499,14 +502,19 @@ Phong bì `["6","MiniGame","numberGameChatPlugin",{cmd,…}]` (NCH:21-51).
 
 ### 6.1 Khách ảo
 
-Công tắc `NumberGame:Bots:Enabled` (master của compose), hàng cài đặt bot của game 609 (V901: 40 khách, mỗi người 10 phút, đỉnh 100,
-`bet_percent` 3, chat 240 dòng/giờ, `talk_unwatched` **false**, 14 dòng lịch sử). Ba điều cố định:
+Công tắc `NumberGame:Bots:Enabled` — master viết thẳng trong `deploy/compose.portal.yml` (`NumberGame__Bots__Enabled: "true"`, không
+ở `.env`; `DeployConsistencyTests` ghim dòng đó), chỉ gamehost đọc. Hàng cài đặt bot của game 609 (V901: 40 khách, mỗi người 10 phút, ngày
+dùng chung, đỉnh 100, `bet_percent` 3, chat 240 dòng/giờ, `talk_unwatched` **false**, 14 dòng lịch sử — bằng `NumberGameChat.HistoryLines`;
+40 khách × 10 phút = 80 chỗ, 0,0032 kho tên, trần 0,5). Ba điều cố định:
 
 - **Vé của khách chỉ được KỂ, không ghi đâu cả**: không cược, không dòng ván, không ký quỹ, không bút toán — Number Game là nhà cái
   đối ứng nên tiền người chơi không phụ thuộc tiền ai khác (khuôn `BauCuaVirtualTable`). Lịch sử hộp chat (1305) vì thế chỉ có vé của
   **người thật**.
 - **Không vẽ gì khi không ai xem**: host chỉ rút vé và nói khi có trang 609 đang nghe nó (`NumberGameChat.Listening`), nên host không
   có người chơi 609 thì không đọc bàn, không tốn gì. Hạt giống `talk_unwatched = false` nói đúng điều mã làm.
+- **Bảng "Vé cược" giữ 8 hàng**: `addVecuocOnChat` xoá hàng cũ nhất khi đã đủ 8 (`NumberGameController.ts:696-699`, cả hai client) ⇒ vé
+  của khách đẩy vé cũ ra khỏi bảng. Phép kiểm phải tìm vé **theo tên**, không bao giờ theo "bảng dài thêm một hàng" (e2e bước 6 từng
+  đếm như vậy và đỏ ngay khi có khách ảo). Tên dài hơn 8 ký tự bị cắt còn `8 ký tự + "…"` (`:683-685`).
 - **Nhãn cửa của khách là nhãn client tự viết** (`bet_desc`, PDN:521-756 / PDS:462-696 / PDM:287-413) và **giống hệt nhau ở hai cổng**:
   "Banh thứ 2", "High", "Tài", "1~15"… Khác biệt "3nd"/"3rd" chỉ ở **nút trên bàn**, không bao giờ vào `bet_desc` ⇒ vé của khách đọc
   đúng ở cả Hitclub lẫn Go88.
@@ -527,13 +535,25 @@ của mỗi quyết toán phân đoạn: outbox sổ cái (`LedgerBalancePublish
 | N4 | 🔴 Bàn Mini: nút Warrior "2nd" và "3rd" **cùng** gửi `bet_type = "next_l"` | PDM:405-415 | vá cho "2nd" gửi `next_h`. Cho tới khi vá: server đọc nhãn ở `bet_desc` (mục 4.4). Hai tỉ lệ đã bằng nhau (1.94) nên chữ trên màn vẫn đúng |
 | N5 | `user/authenticate` lỗi ⇒ màn tải không tắt, không thử lại | NGC:462-474 | ghi nhận: chỉ xảy ra khi công tắc đóng hay DB hỏng; người chơi thoát bằng nút Back |
 | N6 | Mọi từ chối cược hiện cùng một chữ "Đã có lỗi xảy ra, vui lòng thử lại!" | NGC:347-350 | vá: đọc `message` của server như Keno. Thấp |
-| N7 | Chat không bao giờ hiện lúc đang xem: 1311 nhận bị bỏ qua | NGC:651-652 | vá: xử 1311 như Lô Đề xử 1311 (`T590/LodeController.ts`). Giống hệt lỗi K5 của Keno |
+| N7 | Chat không bao giờ hiện lúc đang xem: 1311 nhận bị bỏ qua. **Và** `loadChatHistory` cắt `chatArray` còn 8 hàng ⇒ 22 dòng còn lại của `bH` ghi đè cùng một hàng (chat 04 đo 2026-12-27) | NGC:651-652; `ChatNumberGameController.loadChatHistory` | vá: xử 1311 như Lô Đề xử 1311 (`T590/LodeController.ts`), và giữ đủ 30 hàng. Giống hệt lỗi K5 của Keno. **Đã vá ở nguồn** (gói Z) |
 | N8 | Nhãn "đã cược" của từng cửa chỉ ở máy, mất khi vào lại | TNU:468-476 | ghi nhận; người chơi xem ở "Kết quả cược" |
 | N9 | Bản Supper in **tỉ lệ** thay vì ngưỡng trong nhãn Next Combo: `"Tài " + odds.over + "/Chẵn"` | PDS:654-673 | vá: dùng `odds.ouvalue` như PDN:714. Thấp |
-| N10 | 🔴 **Không mở được hộp chat**: cảnh mở ở bảng "Vé cược" (`ChatTab._active = false`) mà HAI nhãn tab của bảng đó (`CuocTab/TongOn`, `CuocTab/ChatOff`) cũng `_active: false` ⇒ không có nút nào gọi `onClickChatTab` được | `assets/subgames/numbergame/NumberGame/NumberGame.fire` nút 258/262 (cả hai client, [ĐO] 2026-12-27) | vá: bật hai nút đó trong scene. Đi cùng N7 — vá một mình N7 cũng vô ích vì người chơi không mở được chat. e2e gọi thẳng `onClickChatTab` của trang và ghi rõ đã gọi |
-| N11 | 🔴 **Chỉ Hitclub — bảng Mini và Supper không bao giờ hiện**: `TableNumberGameUI` của Hitclub khai `l3rd` / `l3rdBtn`, nhưng hai lớp con trong bundle vẫn ghi `this.l3nd` / `this.l3ndBtn` ⇒ `loadData` ném `TypeError: Cannot set properties of undefined` ngay lần `odds` đầu của 4 bàn Mini/Supper. **Nặng hơn vẻ**: lệnh đặt hẹn hỏi tiếp nằm **sau** `loadData` (NGC:831-834) mà hẹn cũ đã bị `clearInterval` ở đầu hàm (NGC:760) ⇒ bàn đó **ngừng hỏi odds vĩnh viễn**, bảng đứng im ở ván cũ, tỉ lệ in `undefined` | `T645/TableMiniNumberGameUI.ts:115,117,121,123`, `T645/TableSupperNumberGameUI.ts:83,85` so với `T645/TableNumberGameUI.ts:138,142` ([ĐO] 2026-12-27, e2e `numbergame-flow` cổng hitclub: 4 lỗi mỗi lượt `odds`) | vá: đổi `l3nd`→`l3rd`, `l3ndBtn`→`l3rdBtn` trong hai tệp đó của Hitclub (lớp con không khai `@property` nào tên đó, prefab gắn vào của lớp cha ⇒ không đứt liên kết). Go88 không dính. **Cần cho lần phát hành client tới** — tới khi đó Mini/Supper ở Hitclub không chơi được |
+| N10 | 🔴 **Không mở được hộp chat**: cảnh mở ở bảng "Vé cược" (`ChatTab._active = false`) mà HAI nhãn tab của bảng đó (`CuocTab/TongOn`, `CuocTab/ChatOff`) cũng `_active: false` ⇒ không có nút nào gọi `onClickChatTab` được | `assets/subgames/numbergame/NumberGame/NumberGame.fire` nút 258/262 (cả hai client, [ĐO] 2026-12-27) | vá: bật hai nút đó trong scene **và dời chúng** — chỗ gốc nằm sau ô chọn bàn nên bật không cũng không bấm được (chat 04). Đi cùng N7 — vá một mình N7 cũng vô ích vì người chơi không mở được chat. **Đã vá ở nguồn** (gói Z, chờ chủ duyệt vì người chơi thấy khác). e2e gọi thẳng `onClickChatTab` của trang và ghi rõ đã gọi |
+| N11 | 🔴 **Chỉ Hitclub — bảng Mini và Supper không bao giờ hiện**: `TableNumberGameUI` của Hitclub khai `l3rd` / `l3rdBtn`, nhưng hai lớp con trong bundle vẫn ghi `this.l3nd` / `this.l3ndBtn` ⇒ `loadData` ném `TypeError: Cannot set properties of undefined` ngay lần `odds` đầu của 4 bàn Mini/Supper. **Nặng hơn vẻ**: lệnh đặt hẹn hỏi tiếp nằm **sau** `loadData` (NGC:831-834) mà hẹn cũ đã bị `clearInterval` ở đầu hàm (NGC:760) ⇒ bàn đó **ngừng hỏi odds vĩnh viễn**, bảng đứng im ở ván cũ, tỉ lệ in `undefined` | `T645/TableMiniNumberGameUI.ts:115,117,121,123`, `T645/TableSupperNumberGameUI.ts:83,85` so với `T645/TableNumberGameUI.ts:138,142` ([ĐO] 2026-12-27, e2e `numbergame-flow` cổng hitclub: 4 lỗi mỗi lượt `odds`) | vá: đổi `l3nd`→`l3rd`, `l3ndBtn`→`l3rdBtn` trong hai tệp đó của Hitclub **và gắn hai ô ấy trong hai prefab** `TableMiniNumberGameContent`, `TableSupperNumberGameContent` — prefab Hitclub KHÔNG gắn `l3rd`/`l3rdBtn`, đổi tên không thì vẫn ném lỗi vì ô rỗng (chat 04 đo 2026-12-27). **Đã vá ở nguồn** (gói Z). Go88 không dính. 🔴 **VÁ CHẶN MỞ GAME** (lead chốt 2026-12-27): công tắc 609 ở Hitclub giữ ĐÓNG tới khi bản vá này phát hành — khác các vá "đẹp" ở bảng này. **Phép kiểm sau khi vá**: bước đổi bàn của `numbergame-flow` ở cổng hitclub đi đủ **sáu** bàn và mỗi bàn đo được ít nhất **hai** lần `odds` (hẹn `ngInterval` còn sống), không còn `TypeError` nào ⇒ bỏ luôn ô ngoại lệ `MINI_SUPPER_LABEL_DEFECT` trong `e2e/genb-numbergame-flow.mjs` |
 
-N2 và N4 đáng một gói vá client; N11 đi cùng (Hitclub không chơi được 4/6 bàn); N6, N7 + N10, N9 gom sau. Mỗi cổng ghi ở `VA-CLIENT.md`.
+N11 là **vá chặn mở game** ở Hitclub (4/6 bàn không chơi được) ⇒ đi đầu gói vá client tới, cùng N2 và N4; N6, N7 + N10, N9 gom sau.
+Mỗi cổng ghi ở `VA-CLIENT.md`.
+
+**Trạng thái vá (chat 04 báo 2026-12-27)**: bảy vá (N2, N4, N6, N7, N9, N10; N11 chỉ Hitclub) đã xong ở **nguồn** hai client, thử bằng
+Preview đạt, **chưa build** — nhánh `client/goi-x` HEAD `2c38f9c77`, chi tiết ở mục "Chờ gói Z" của `docs/cong/<cổng>/VA-CLIENT.md`. Bản
+client đang chạy và gói Y **chưa có** các vá này ⇒ công tắc 609 ở Hitclub giữ ĐÓNG tới khi gói Z phát hành. Hai việc của server chờ đúng
+lúc đó:
+
+- **N4**: client gói Z gửi đúng `next_h` cho nút "2nd". Nhánh đọc nhãn ở `bet_desc` (mục 4.4) bỏ được **sau khi gói Z lên**, không sớm hơn
+  — client cũ vẫn gửi `next_l`.
+- **N6**: client gói Z in nguyên `message` của server ⇒ mọi lý do từ chối phải là câu tiếng Việt. Đã đúng sẵn: `NumberGameBodies`
+  `Maintenance` · `BetsClosed` · `NotEnoughCoins` · `RateChanged` · `GateInvalid` · `Malformed` · `NoTable` · `SessionEnded` · `Busy` ·
+  `BetUnknown` · `NoRound` đều là câu tiếng Việt cho người chơi đọc; không có đường nào trả `message` rỗng.
 
 ## 9. So với Keno 2415
 
@@ -561,11 +581,11 @@ Không khác trên dây [ĐO, mục 0]. Khác: tên thuộc tính `l3nd` / `l3rd
 
 ## 11. Việc phải làm
 
-1. Luật thuần `Games.NumberGame` + bài đo RTP qua nhiều ván.
-2. Migration V900+ (bảng ván, phân đoạn, lệnh, vị thế, set kết quả), AK 81, RK 49, công tắc 609 **đóng**.
-3. Kho ván + sổ cái + đối soát (`ReconciliationCatalog`).
-4. Dây: REST `/numbergame/*`, socket `/ws/numbergame`, driver 6 bàn, tuyến Caddy, hai khoá profile.
-5. Người chơi ảo và chat ảo (client hiện vé cược của người khác ⇒ cần).
+1. ~~Luật thuần `Games.NumberGame` + bài đo RTP qua nhiều ván.~~ **xong** (gói 1).
+2. ~~Migration V900+ (bảng ván, phân đoạn, lệnh, vị thế, set kết quả), AK 81, RK 49, công tắc 609 **đóng**.~~ **xong** (gói 1, V900).
+3. ~~Kho ván + sổ cái + đối soát (`ReconciliationCatalog`).~~ **xong** (gói 1).
+4. ~~Dây: REST `/numbergame/*`, socket `/ws/numbergame`, driver 6 bàn, tuyến Caddy, hai khoá profile.~~ **xong** (gói 1; gói 2 chạy thật trên client hai cổng, `e2e/genb-numbergame-flow.mjs`).
+5. ~~Người chơi ảo và chat ảo~~ **xong 2026-12-27** (gói 3: `NumberGameGuests` + V901 + master compose).
 6. Trang admin: thống kê, chỉnh kết quả, tỉ lệ, công tắc (auto thua ở mục Auto thua).
 7. Lịch sử cược và chi tiết ván.
 

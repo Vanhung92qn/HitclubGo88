@@ -78,6 +78,8 @@ public static class CrowdDay
         2305 or 2306 => 100,
         // Siêu Tốc MD5 2303's chat (V845; the lead's ticket of 2026-12-27): standing guests, who only talk.
         2303 => 100,
+        // Number Game 609's room (V901; the ticket of 2026-12-27): standing guests, whose tickets the page's "Vé cược" board shows.
+        609 => 100,
         _ => 0,
     };
 
