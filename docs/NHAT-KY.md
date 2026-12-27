@@ -5,6 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-27 — Lượt 29: Bầu Cua Mini mở bát được, Sơn Tinh Thuỷ Tinh vào lại giữa phiên được (lead)
 
+- `8024de91a`, Hitclub 18:44, Go88 18:47, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container. **4012 Bầu Cua Mini mở** 18:45 ở Hitclub, 18:47 ở Go88 (chat 22 chơi thử đạt cả hai). 625 vẫn đóng, chờ bài chơi thử của chat 41 đạt.
 - **4012**: số phiên đi ra dây là chuỗi `"#1333"` ở khung bàn, `le.gn` và khung người chơi; lệnh cược so với cùng chuỗi đó. Gửi số thì client ném lỗi giữa lúc mở kết quả.
 - **625**: khung vào lại mang `lastEvent` của vòng quay mà phiên đang đứng. Thiếu nó thì người viết chung của họ (`T310/Writer.js`) ném lỗi và cảnh game chết khi người chơi quay lại giữa mini game.
 - Hai lỗi này chỉ bài chơi thử bằng trình duyệt bắt được: bài kiểm của khung ghim đúng hình dạng sai. Phiếu chung của nhóm Ktek đã ghi cả hai để các bản sau không lặp.
@@ -27,7 +28,7 @@ Mục mới nhất ở trên cùng.
 - **Sicbo Dragon 2407** (V1005–V1007) là bản thứ hai của họ Sicbo: trần cửa bằng 1/5 của 407, nửa công khai của cam kết viết trong ngoặc (`[d1-d2-d3]`, bảy ký tự) vì cửa sổ lịch sử của client cắt đúng ở ký tự thứ bảy. Khách ảo của nó
   lấy đúng chỗ tên mà 407 trả lại.
 - Cửa cc30 của cổng mở thêm `/history/getLastResult`, `/history/update-settings`, `/jackpothistory/rng`, `/action/3998/*`, `/action/5998/*`.
-- 🔴 **4012 chưa mở được**: khung bàn gửi `gn` là số, còn client gọi `matchId.replace("#", "")` lúc mở bát (`T360/StaticPopupController5998.js:107`) nên ném lỗi giữa chừng, đồng hồ không dừng. Các bàn Ktek khác đều gửi `"#…"`. Chat 22 sửa ở
+- 🔴 **4012 chưa mở được ở lượt này** (sửa ở lượt 29): khung bàn gửi `gn` là số, còn client gọi `matchId.replace("#", "")` lúc mở bát (`T360/StaticPopupController5998.js:107`) nên ném lỗi giữa chừng, đồng hồ không dừng. Các bàn Ktek khác đều gửi `"#…"`. Chat 22 sửa ở
   server (ba chỗ của `BauCuaMiniFrames` và phép so số phiên của lệnh cược).
 - **Cạm bẫy**: khách ảo của game đời B được bật bằng một dòng ở `deploy/compose.portal.yml`. Máy chơi thử tự đặt biến đó, nên thiếu dòng ấy thì bài chơi thử vẫn đạt mà cổng thật bàn trống. Cả hai nhánh đều sót; giờ
   `DeployConsistencyTests` đòi đủ, và phiếu chung của nhóm Ktek có ghi.
