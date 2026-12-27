@@ -264,9 +264,15 @@ Mục mới nhất ở trên cùng.
   là `presence-<tableId>` **không** hậu tố ngôn ngữ (3919 thì có — đừng chép).
 - 🔴 **Số liệu chat lấy ở `CHAT_CONFIG` của `Config3932.js:181-187`, không phải `BTBaseConfig3932`**: 14 biểu tượng, 3 s một câu, giữ 40 câu,
   số dư tối thiểu 20.000. Hai nơi cùng khai, chỉ một nơi được đọc.
-- 🔴 **`history/getStatisticHistory` chưa có đường nào phục vụ.** Bảng cầu của 3932 gọi nó và đọc **đúng dạng** của `getLastResult`
-  (`PopupAnalytic3932.js:177` gắn cùng một `updateUI` vào sự kiện last-result). Mở ở **tầng cc30** (`Cc30Rest.StatisticHistoryPath` → cùng bộ
-  xử lý `LastResultsAsync`) vì Rồng Hổ 3919 và Baccarat 3997 cũng gọi nó. Thêm `/action/3932/*` và `/history/getStatisticHistory` vào
+- 🔴 **`history/getStatisticHistory` chưa có đường nào phục vụ** — mở ở **tầng cc30** (`Cc30Rest.StatisticHistoryPath` → cùng bộ xử lý
+  `LastResultsAsync`) vì Rồng Hổ 3919 và Baccarat 3997 cũng gọi nó. 🔴 **Nhưng 3932 thì KHAI mà không gọi**: chỗ duy nhất gọi là
+  `updateRealTimeAnalyticPopup` (`T435/BTPopupController3932.js:141-153`, `T448/PopupController3932.js:49-62`), gắn vào `UPDATE_STATISTIC`
+  — sự kiện **không chỗ nào trong cây 3932 bắn** (quét cả client: chỉ `GameDirectorBar.js:362`, `GameDirectorRongHo.js:407`,
+  `GameDirectorSicbo.js:454`, `GameDirectorStudPoker.js:460` bắn, mỗi cái trong bundle của game khác). Biểu đồ lấy dữ liệu từ
+  `getLastResult`: `PopupAnalytic3932.js:293-311 callApiGetPage` bắn `CALL_API_GET_LAST_RESULT`, `:177` gắn `updateUI` vào
+  `ON_GET_LAST_RESULT_SUCCESS`, `onGetData` đọc `t.data.resultList`. Đường mở **để triển khai khớp cấu hình** (`BTBaseConfig3932.js:188`),
+  không phải vì bundle cần — và ai mở nó cho một bundle **có gọi thật** phải đọc lại: `BTDirector3932.js:852-868` canh `data.results`
+  rồi `reverse()`, không phải `data.resultList`. Ghi ở hợp đồng §3 và ở doc của hằng. Thêm `/action/3932/*` và `/history/getStatisticHistory` vào
   `@genbKtekRest` của `deploy/portal/Caddyfile`, cùng hai mảng và `KtekRestAsked` của `DeployConsistencyTests.PortalCc30.cs`.
 - **Mười mã lỗi, không phải một** (`BTGameState3932.js:1008-1012`): client chỉ trả chip khi `ep` mang `0031`, `W2001`, `W2004`, `W2008`,
   `W2408`, `W2500`, `W29999`, `0101`, `0030` hoặc `W2005`. Mã khác ⇒ lệnh nằm lại `_mapPendingMapNumber` tới hết ván và ví bị khoá. Ta dùng
@@ -325,7 +331,29 @@ Mục mới nhất ở trên cùng.
 - **Soi main** (tổ trưởng đã sửa cả sáu trên `1fe2c895f`): chạy trọn `Platform.Ledger.Tests` thấy main đỏ sẵn 6 bài không thuộc làn này (`WireDialectTests` ×2 — `PortalGames` 21 id vs `[InlineData]` 7; `LedgerCompactionTests` — `Kinds` 18 vs mảng 17;
   `JackpotCommandsTests` ×2 — V980 nâng quỹ 2012 lên 50 triệu; `LiveCompactionTests` — V811 cấp `result_raw` cho `admin_board_reader`). Đã báo tổ trưởng, **không tự sửa** — bài học: làn chạy lọc theo tên game
   thì con số toàn cụm không ai nhìn, trọn bộ mới thấy.
-- **Chốt kiểm của gói này** (sau rebase, dựng cả `Platform.slnx`, 0 cảnh báo): `*SicboRichGate*` 7/7 (5 bài kho ván + 2 bài nén) · `*CompactionForeignKey*` 3/3 · `*LobbyGameNames*` 2/2 ·
+- **Ba bài đầu–cuối trên host thật + DB thật** (`SicboSuperGatewayTests`, cổng `go88`, lịch ngắn): một ván trọn vẹn (vào game = vào bàn,
+  đặt cược, gửi lại, nâng TỔNG, cam kết, quyết toán đối chiếu sổ cái, rời bàn) · bắt kịp trên socket mới + chat giữ lại · bốn đường REST.
+  Bốn chỗ bài test đoán sai, máy chủ đúng — ghi lại để làn sau khỏi mất một vòng:
+  - 🔴 **Gửi lại cùng lệnh thì MÁY CHỦ IM**, không trả lời lần hai (`SicboSuperSession.BetAsync` → `CopyLeftToTheFirst`): bản sao để lại cho câu
+    trả lời đầu tiên. Bài chép từ Dragon đợi một `cbr` thứ hai nên treo đến hết giờ. Giờ `AnswerAsync(cmd, never:)` đọc tiếp các `cbr`
+    và **đổ nếu** có cái nào gọi tên lệnh cũ — chứng minh được sự im lặng, chứ không phải bỏ qua nó.
+  - 🔴 **Token đi ở header `Authorization` trần, không phải tham số `token=` trên URL** (`Cc30Rest.AuthenticatedAsync`, BGS:1654-1656):
+    đặt vào query thì `getUserHistory` / `getTopWinnersInfo` / `getTablePlayers` trả **401**, không phải 200 rỗng.
+  - 🔴 **`md5` phải đối với khung MỞ VÁN của chính ván đó**, không phải `md5` trong khung `nlr` lúc vào game: lúc vào game cam kết là của ván
+    đang mở, ván đó quyết toán xong từ lâu trước khi bài đặt cược.
+  - 🔴 **`pfe` KHÔNG lặp lại dòng người chơi** (`SicboSuperNarrator.PlayerFrame`, GameWriter3932.js:1416-1433) ⇒ không có `mn`. Số dư sau
+    quyết toán đi bằng sự kiện `wallet-updated` ngay sau đó — bài đối chiếu sổ cái với khung đó. Và câu trả lời của lệnh rời bàn gọi tên
+    lệnh bằng `cId`, không phải `commandId` (TBL:920-936, so sánh ở `:927`).
+- **Bốn tệp golden của `*Composition*` đổi theo gói này**: một `MapGet` mới ở tầng cc30 và cả cụm đăng ký `[key 3407]` của mô-đun Super
+  đều nằm trong đó. Ghi bằng `HOST_COMPOSITION_RECORD=<thư mục>` rồi chép vào `Composition/`, **dựng lại**, chạy lại không có biến đó
+  (có biến thì bài luôn xanh). 🔴 `gamehost.sunwin*.txt` cũng đổi: đường mở ở tầng cc30 nên host Sunwin của repo này cũng có nó.
+  (Tổ trưởng đã ghi lại bốn tệp này khi gộp nửa sổ, nên lần rebase cuối làn chỉ lấy bản của main — **đừng trộn tay tệp sinh ra**, ghi lại từ host.)
+  🔴 Bẫy: khi rebase, hai tệp golden của hitclub xung đột vì làn khác cũng thêm game — lấy `--ours` (main) rồi ghi lại từ host, không gỡ dấu xung đột bằng tay.
+- **Chốt kiểm của nửa dây** (dựng cả `Platform.slnx`, 0 cảnh báo; mọi lượt 0 bài bị bỏ qua): `*SicboSuperGatewayTests*` 3/3 ·
+  `*SicboSuperFramesTests*` 33/33 · `*Composition*` của `Platform.GameHost.Tests` 4/4 · `Platform.Api.Tests` trọn bộ 199/199 ·
+  `*Cc30*` 104/104 · `*Sicbo*` của `Platform.GameHost.Tests` 244/244 · `*MaintenanceWords*` 3/3 · `*DeployConsistency*` 42/42 ·
+  `*WireDialect*` 13/13 · `*LedgerCompactionTests*` 20/20 · `*LobbyGameNames*` 2/2 · `*GenBAllGames*` 1/1 · `tools/doc_refs.py` OK.
+- **Chốt kiểm của gói nửa sổ** (sau rebase, dựng cả `Platform.slnx`, 0 cảnh báo): `*SicboRichGate*` 7/7 (5 bài kho ván + 2 bài nén) · `*CompactionForeignKey*` 3/3 · `*LobbyGameNames*` 2/2 ·
   `*LedgerCompactionTests*` 20/20 · `*WireDialect*` 13/13 · `*Sicbo*` của `Platform.Ledger.Tests` 64/64 · `Platform.GameHost.Tests` `*Sicbo*` 207/207 và `*MaintenanceWords*` 3/3 ·
   `Games.Sicbo.Tests` 154/154 · `Platform.Architecture.Tests` 129/129 · `*GenBAllGames*` của `Platform.Identity.Tests` 1/1. Mọi lượt 0 bài bị bỏ qua.
 
