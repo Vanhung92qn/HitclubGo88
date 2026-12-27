@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 26: phần chia hũ HITCLUB (chưa bật), slot Ăn Khế Trả Vàng (lead)
+
+- `15fa80a22`, Hitclub 16:05, Go88 16:08, game-probe PASS 57 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V813 (chia hũ của nguồn live), V1025 (Ăn Khế Trả Vàng 624, 20 quỹ, công tắc đóng).
+- 🔴 **Chia hũ chưa bật ở game nào**: `game.live_source_pay.since` của 2305 và 2306 vẫn là `infinity` ở cả hai cổng. Bật là bắt đầu trả tiền từ vốn nhà cái, chờ chủ dự án nói; đưa câu `UPDATE` đó vào một migration cũng là cùng một việc, nên
+  cũng phải chờ.
+- **Lần nổ thật thứ hai đo được ở 2306**: ván 1037435 của HITCLUB nổ 16:01:42, cửa 7 (`eid` 2), 502.742.049, đúng bằng hũ ở kết quả ván 1037434. Cửa tới cùng kết quả ván; dòng lịch sử hũ có số tiền tới sau 76 giây. Cùng luật với ván 1037321.
+- Cửa cc30 trả lời `POST /cc30/history/update-settings` (chat 37). Đường ngoài chưa mở: Caddyfile của cổng chưa có nó, tới cùng gói Sicbo Dragon.
+- `e2e/cc30slot-admin.mjs` chạy cho mọi bản slot cc30: chọn bằng `E2E_CC30_GAME`, mỗi bản một mục trong `VERSIONS` (chat 40).
+
 ## 2026-12-27 — Lượt deploy 25: kích hoạt SĐT qua bot Telegram (lead)
 
 - `132ba1e6c`, Hitclub 15:44, Go88 15:47, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V824. Trước khi chạy, Hitclub có 1 dòng `player_phone` chưa có số, Go88 trống, `phone_link` trống ở cả hai, nên phần
