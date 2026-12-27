@@ -130,18 +130,26 @@ dùng tên `TutorialDataSpin9985.json`). Đây là đặc tả sống của khun
 
 ## 4. Dây game bàn (3997, 3998, 3932, 3919)
 
-🔴 **Sửa 2026-12-27 (phiếu 37).** Mục này trước đây nói cả bốn game bàn dùng chung tập lệnh khoá dài của 7994. Sai:
-chỉ đo trên 3998 rồi suy ra cho ba game kia. Đọc lại từng máy trạng thái thì **chỉ 3998** nói khoá dài; ba game còn lại
-dùng khung "BT" tên NGẮN, đúng bộ của Sunwin:
+🔴 **Sửa 2026-12-27 (phiếu 37), rồi sửa lại 2026-12-28 (phiếu 43).** Mục này trước đây nói cả bốn game bàn dùng
+chung tập lệnh khoá dài của 7994 — sai, vì chỉ đo trên 3998. Bản sửa của phiếu 37 thì nói ba game kia **đều** nói tên
+ngắn — cũng sai cho 3997. Đo lại từng máy trạng thái:
 
-| Game | Máy trạng thái | Khung |
-|---|---|---|
-| **3998** Sicbo Dragon | `scripts/T412/gameState3998.js` (riêng, 1.701 dòng) | **khoá dài**: `client-join-game-result`, `state-updated`, `multi-state-pushed`, `error-pushed` |
-| 3997 | `scripts/T346/gameState3997.js:63` kế thừa `scripts/T129/GameStateBacarat.js:78` → `scripts/T181/BTGameState.js` | **tên ngắn** (khung BT) |
-| 3932 Sicbo Super | `scripts/T418/BTGameState3932.js:45` dùng `scripts/T419/BTKeyMapping3932.js` | **tên ngắn** |
-| 3919 | `scripts/T366/gameState3919.js:82-84` dùng `scripts/T374/BTKeyMapping3919.js` | **tên ngắn** (`nlr`, `tsu`, `tbr`, `psu`, `cbr`, `pse`, `jgs`, :11-44) |
+| Game | Máy trạng thái | Bảng đè tên | Khung |
+|---|---|---|---|
+| **3998** Sicbo Dragon | `scripts/T412/gameState3998.js` (riêng, 1.701 dòng) | — | **khoá dài** |
+| **3997** Baccarat | `scripts/T346/gameState3997.js:63` → `scripts/T129/GameStateBacarat.js:78` → `scripts/T181/BTGameState.js` | **rỗng** (`BTGameState.js:359-362` trả `{}`) | 🔴 **khoá dài** — tên gốc của `scripts/T182/BTKeyMapping.js` |
+| 3932 Sicbo Super | `scripts/T418/BTGameState3932.js:45` dùng `scripts/T419/BTKeyMapping3932.js` | có | **tên ngắn** |
+| 3919 Rồng Hổ | `scripts/T366/gameState3919.js:82-84` dùng `scripts/T374/BTKeyMapping3919.js` | có | **tên ngắn** (`nlr`, `tsu`, `tbr`, `psu`, `cbr`, `pse`, `jgs`, :11-44) |
 
-Nên bộ khung ngắn của Sunwin (`Cc30Wire.cs:47-55`) **dùng lại được** cho 3997, 3932 và 3919 — không xoá nó. Ba khác biệt
+🔴 **3997 nói khoá dài như 3998.** Bảng đè của nó rỗng, nên `getKeyMapping` (`BTGameState.js:344-346`) trả về chính
+tên gốc: `client-join-game-result`, `state-updated`, `multi-state-pushed`, `error-pushed`,
+`client-leave-game-result`. Bộ tên ngắn `ep` / `mst` / `lg` chỉ sinh ra ở `scripts/T181/BTGameStateTable.js:84-92`,
+mà 3997 **không** kế thừa — bản Sunwin thì có
+(`C:\Sunwin\Client\assets\cc30-bacc-kimtai-3971/_restored_scripts/r000/GameState3971.ts:11` nhập `BTGameStateTable`).
+Nên 3997 khác 3971 **đúng ba tên** đó, và dùng lại nguyên `Platform.Protocol/Cc30/KtekTableWire.cs`.
+Chi tiết: [`HOP-DONG-BACCARAT-3997.md`](HOP-DONG-BACCARAT-3997.md) §2.
+
+Bộ khung ngắn của Sunwin (`Cc30Wire.cs:47-55`) vẫn **dùng lại được** cho 3932 và 3919 — không xoá nó. Ba khác biệt
 đã đo ở 3932 so với `Cc30Wire`: `pfe` → `player-finish-event`, `mst` → `multi-state-pushed`, `ep` → `error-pushed`
 (`scripts/T419/BTKeyMapping3932.js`).
 
