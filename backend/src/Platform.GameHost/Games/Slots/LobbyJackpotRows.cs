@@ -7,10 +7,13 @@ using Platform.Protocol.Slots;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
 using Games.Slots;
 using Games.Slots.AnKheTraVang;
-using Games.Slots.Witcher;
 using Games.Slots.Cc30;
+using Games.Slots.PitchRhythm;
+using Games.Slots.Witcher;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Games.TaiXiu.Classic;
+using Platform.GameHost.Games.Slots.Cc30;
+using Platform.GameHost.Games.Slots.PitchRhythm;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
@@ -122,8 +125,9 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
-/// open; and The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
-/// tile keeps the client's own label then (the lead's Q1, 15/12).
+/// open; The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
+/// tile keeps the client's own label then (the lead's Q1, 15/12); and Nhịp Điệu Sân Cỏ's (631), whose four bet tabs read a key EACH
+/// and whose jackpot table reads a fifth (<see cref="PitchRhythmJackpotLevels"/>, the lead, 27/12).
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
     TrenDuoiHistoryStore trenDuoi,
@@ -167,6 +171,18 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     /// lobby never shows.
     /// </summary>
     private static readonly int[] AnKheTraVangTileLevels = [2, 3, 5];
+
+    /// <summary>Nhịp Điệu Sân Cỏ's tile (T589/LobbyConstants.ts:63 SOCCER_BEAST).</summary>
+    public const string PitchRhythmTileId = "kts_9710";
+
+    /// <summary>
+    /// The bet levels of Nhịp Điệu Sân Cỏ whose GRAND a client reads, each under its own key
+    /// (<see cref="Cc30SlotFrame.PoolKey"/>): its four bet tabs read 6, 7, 8 and 9 — <c>9710_6_GRAND</c> to <c>9710_9_GRAND</c>
+    /// (go88.capturedLobby.json :268, :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) — and the jackpot table reads
+    /// the tenth, <c>9710_a_GRAND</c> (jackpotConfig.json :69, T588/JackpotConfigManager.ts:154-157). The levels this version has no
+    /// reader for are left out: a key nothing reads is a row nothing shows.
+    /// </summary>
+    public static readonly IReadOnlyList<int> PitchRhythmJackpotLevels = [6, 7, 8, 9, 10];
 
     /// <summary>C5 Baccarat BigWin, 324: the one C5 table whose tile reads a jackpot (its <c>baccarat2</c> entry of the profile).</summary>
     public static C5GenerationBTable BaccaratBigWin { get; } = C5GenerationBTables.All.Single(table => table.ConfigKey == "baccarat2");
@@ -254,7 +270,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             .ToList();
         if (cc30Slots is not null)
         {
-            // A closed game has no pool here (Cc30SlotPoolReader.ReadIconPoolsAsync reads the open games alone), and so no made-up 0.
+            // One reading for the whole family. A closed game has no pool here (Cc30SlotPoolReader.ReadIconPoolsAsync reads the open
+            // games alone), and so no made-up 0.
             var pools = await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false);
 
             // The number the Witcher's four tabs read is the one pool itself (WitcherGame.PoolLevel): it keeps a single GRAND for every
@@ -262,6 +279,18 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             if (pools.FirstOrDefault(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel) is { } witcher)
             {
                 keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, witcher.Amount));
+            }
+
+            // Nhịp Điệu Sân Cỏ keeps a GRAND at every bet level, and its tile reads five of them by name: the number a tab
+            // shows is the pool its own bet plays for, the same number the game shows in its own jackpot label.
+            foreach (var pool in pools
+                .Where(pool => pool.GameId == PitchRhythmGame.Gid && PitchRhythmJackpotLevels.Contains(pool.BetLevel))
+                .OrderBy(pool => pool.BetLevel))
+            {
+                keyed.Add(new LobbyKeyedJackpot(
+                    PitchRhythmTileId,
+                    Cc30SlotFrame.PoolKey(PitchRhythmFrames.Prefix, pool.BetLevel, JackpotTier.Grand),
+                    pool.Amount));
             }
 
             keyed.AddRange(pools

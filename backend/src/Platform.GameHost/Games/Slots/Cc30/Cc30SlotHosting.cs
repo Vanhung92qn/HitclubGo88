@@ -2,12 +2,14 @@ using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
+using Games.Slots.PitchRhythm;
 using Games.Slots.Witcher;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
+using Platform.GameHost.Games.Slots.PitchRhythm;
 using Platform.GameHost.Games.Slots.Witcher;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -73,6 +75,7 @@ internal static class Cc30SlotHosting
     {
         WitcherGame.Gid => (new WitcherGame(), new WitcherFrames()),
         AnKheTraVangGame.Gid => (new AnKheTraVangGame(), new AnKheTraVangFrames()),
+        PitchRhythmGame.Gid => (new PitchRhythmGame(), new PitchRhythmFrames()),
         _ => throw new InvalidOperationException(
             $"The cc30 slot {gameId} has no frames in the game host (Cc30SlotHosting.Version). Refusing to start."),
     };

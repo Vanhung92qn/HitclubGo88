@@ -100,6 +100,34 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       },
     },
   },
+  631: {
+    name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
+    // The red shirt: the game's dearest symbol and the one that still reads at badge size (the letters do not).
+    badge: '/cc30/631/symbol-1.png',
+    rtp: 95.13,
+    rtpSource: 'PitchRhythmRtpTests: 95,13% trên 2.000.000 lượt ở mức cược 7 (hũ tính cả)',
+    orders: {
+      '1': 'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)',
+      '2': 'Vòng quay miễn phí (7 lượt)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/631',
+      title: '/cc30/631/title.png',
+      // The pitch's own green (Sprites/9710_BG_WCMM.png, the turf inside the reel frame).
+      accent: '50, 191, 95',
+      symbols: {
+        1: 'Áo đỏ', 2: 'Găng thủ môn', 3: 'Giày đinh', 4: 'Thẻ đỏ', 5: 'Bình nước', 6: 'Còi trọng tài',
+        7: 'Chữ A', 8: 'Chữ K', 9: 'Chữ Q', 10: 'Chữ J',
+        11: 'Scatter — bóng lửa (2 quả: 7 lượt miễn phí; mỗi quả 1 điểm thanh)',
+        12: 'Wild phụ (Clutch rắc ra, đứng một mình cũng trả)',
+        13: 'Wild Maple — hươu, phủ cả cuộn 1 (hệ số nhân ×2–×7)',
+        14: 'Wild Zayu — báo, phủ cả cuộn 3 (thưởng nóng ×1–×7 tổng cược)',
+        15: 'Wild Clutch — đại bàng, phủ cả cuộn 5 (1–5 Wild phụ)',
+      },
+      tall: [13, 14, 15],
+    },
+  },
 }
 
 /** The gids of the family the panel knows a name for, ascending. */
