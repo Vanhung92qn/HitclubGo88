@@ -22,7 +22,12 @@ public enum OutcomeSource
 /// exactly as many as the spin drops, or the order is not for this spin and is left waiting.
 /// </param>
 /// <param name="AutoLoseBp">Parts of ten thousand of spins the auto-lose takes.</param>
-public sealed record SpinLevers(IReadOnlyList<int>? Steps, int AutoLoseBp)
+/// <param name="Pop">
+/// An operator's order that this spin pop the jackpot (docs/cong/go88/HOP-DONG-PLINKO.md §14). It comes with <see cref="Steps"/>
+/// that put every ball in the middle bin, so the Spin Bonus bar fills as the client watches; the wheel is then held on its BONUS
+/// slice and the mini game it opens pops. Ordered without such steps, the spin is refused rather than drawn another way (rule 16).
+/// </param>
+public sealed record SpinLevers(IReadOnlyList<int>? Steps, int AutoLoseBp, bool Pop = false)
 {
     public static SpinLevers None { get; } = new(null, 0);
 }
@@ -79,17 +84,27 @@ public static class PlinkoRules
         var (steps, source) = Lay(random, balls, levers);
         var threshold = LuckyWheel.BarThreshold(balls);
         var falls = Fill(random, stake, steps);
+        var barFull = falls.Count(fall => fall.Step == Board.Middle) >= threshold;
+
+        // 🔴 An ordered pop whose balls do not fill the bar would have the client show a pop with no wheel to open it: nothing is
+        // drawn (CLAUDE.md rule 16). The order is written with middle-bin balls, so this says the writer and the rules agree.
+        if (levers.Pop && !barFull)
+        {
+            throw new ArgumentException(
+                $"A Plinko pop was ordered for a spin of {balls} balls whose bins do not fill the Spin Bonus bar.", nameof(levers));
+        }
 
         // The bar truly counts: the wheel comes when the spin's middle-bin balls reach the bar's mark, and never otherwise.
         // An auto-lost spin takes no wheel, whatever its balls did.
         WheelSlice? wheel = null;
         MiniGameVisit? mini = null;
-        if (source != OutcomeSource.AutoLost && falls.Count(fall => fall.Step == Board.Middle) >= threshold)
+        if (source != OutcomeSource.AutoLost && barFull)
         {
-            wheel = LuckyWheel.Spin(LuckyWheel.MainGame, random);
+            // An ordered pop holds the wheel on BONUS - the one slice that opens the mini game, where the jackpot lives.
+            wheel = levers.Pop ? LuckyWheel.SliceOf(LuckyWheel.BonusBp, mainGame: true) : LuckyWheel.Spin(LuckyWheel.MainGame, random);
             if (wheel.Value.PayBp == LuckyWheel.BonusBp)
             {
-                mini = MiniGameRules.Draw(random, stake);
+                mini = MiniGameRules.Draw(random, stake, levers.Pop);
             }
         }
 

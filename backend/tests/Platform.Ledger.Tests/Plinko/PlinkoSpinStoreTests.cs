@@ -24,6 +24,9 @@ public sealed class PlinkoSpinStoreTests(PostgresFixture fixture)
 
     private const int Balls = 10;
 
+    /// <summary>The balls of an ordered pop: every one in the middle bin, which is what fills the Spin Bonus bar (V891).</summary>
+    private static readonly int[] AllMiddle = [.. Enumerable.Repeat(Board.Middle, Balls)];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -97,6 +100,69 @@ public sealed class PlinkoSpinStoreTests(PostgresFixture fixture)
 
         // And the order it applied is consumed: the next spin is the board's own.
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.plinko_force WHERE status = 2 AND applied_spin_id = {first.SpinId}"));
+    }
+
+    /// <summary>
+    /// An operator's ordered pop (V891, docs/cong/go88/HOP-DONG-PLINKO.md §14): every ball in the middle bin, so the Spin Bonus bar
+    /// fills; the wheel is then held on BONUS, the mini game it opens pops, and the pool of THAT bet level pays all it holds, this
+    /// spin's contribution with it — in the spin's one transaction, with the house bringing the pool back to its seed in the same
+    /// breath. The books stay at zero; the player's wallet grows by exactly what the spin paid, less what it bet.
+    /// </summary>
+    [Fact]
+    public async Task An_ordered_pop_pays_the_pool_of_its_bet_level_and_the_house_puts_the_seed_back_in_one_transaction()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await PlinkoWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+
+        // One spin first, so the pool holds more than its seed and a pop has something of the players' in it.
+        await world.OrderAsync(player, PlinkoWorld.TenSmall, Ct);
+        await world.SpinAsync(player, Stake, Balls, Ct);
+        var pool = await world.PoolAsync(Stake, Ct);
+        var other = await world.PoolAsync(500, Ct);
+        var seed = await db.ScalarAsync<long>($"SELECT seed FROM game.plinko_pool WHERE game_id = 608 AND stake = {Stake}");
+        Assert.True(pool > seed);
+
+        var walletBefore = await world.MainAsync(player, Ct);
+        var booksBefore = await world.BooksAsync();
+
+        await world.OrderAsync(player, AllMiddle, Ct, pop: true, stake: Stake);
+        var taken = (await world.SpinAsync(player, Stake, Balls, Ct)).Taken!;
+
+        // It popped, and it paid the pool as it stood plus this spin's own contribution.
+        var contribution = await db.ScalarAsync<long>($"SELECT contribution FROM game.plinko_spin WHERE id = {taken.SpinId}");
+        Assert.True(taken.Jackpot);
+        Assert.Equal(pool + contribution, taken.JackpotWon);
+        Assert.Equal(taken.JackpotWon, await db.ScalarAsync<long>($"SELECT jackpot_won FROM game.plinko_spin WHERE id = {taken.SpinId}"));
+
+        // The wheel was held on BONUS - the one slice that opens the mini game - and the mini game is written with it.
+        Assert.Equal(LuckyWheel.BonusBp, await db.ScalarAsync<int>($"SELECT wheel_bp FROM game.plinko_spin WHERE id = {taken.SpinId}"));
+        Assert.True(taken.MiniGame!.Jackpot);
+        Assert.Equal((short)OutcomeSource.Forced, await db.ScalarAsync<short>($"SELECT outcome_from FROM game.plinko_spin WHERE id = {taken.SpinId}"));
+
+        // The pool is back to its seed, the other level's is untouched, the wallet moved by the spin's net, the books are level.
+        Assert.Equal(seed, await world.PoolAsync(Stake, Ct));
+        Assert.Equal(other, await world.PoolAsync(500, Ct));
+        Assert.Equal(walletBefore + taken.Paid - taken.TotalBet, await world.MainAsync(player, Ct));
+        Assert.Equal(booksBefore, await world.BooksAsync());
+        Assert.Equal(1L, await world.LedgerTransactionsAsync(taken.SpinId));
+        Assert.Equal(1L, await world.AppliedOrdersAsync(taken.SpinId));
+    }
+
+    /// <summary>An order of a bet level is for that level alone: a spin at another level leaves it waiting and is drawn.</summary>
+    [Fact]
+    public async Task An_order_of_one_bet_level_is_not_an_order_for_a_spin_of_another()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await PlinkoWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        await world.OrderAsync(player, AllMiddle, Ct, pop: true, stake: 500);
+
+        var taken = (await world.SpinAsync(player, Stake, Balls, Ct)).Taken!;
+
+        Assert.False(taken.Jackpot);
+        Assert.Equal(0L, await world.AppliedOrdersAsync(taken.SpinId));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.plinko_force WHERE status = 1"));
     }
 
     [Theory]

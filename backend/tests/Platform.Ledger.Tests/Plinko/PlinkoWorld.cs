@@ -64,15 +64,25 @@ internal sealed class PlinkoWorld
     public async Task<PlinkoTryOrder> TryOrderAsync(TestPlayer player, long stake, CancellationToken cancellationToken) =>
         new(await Store.NextSpinIdAsync(cancellationToken), Guid.NewGuid(), PlinkoGame.GameId, player.Id, player.LoginId, stake);
 
-    /// <summary>An operator's order for where every ball of the player's next spin falls, as distances from the middle bin.</summary>
-    public async Task OrderAsync(TestPlayer player, int[] steps, CancellationToken cancellationToken)
+    /// <summary>
+    /// An operator's order for where every ball of the player's next spin falls, as distances from the middle bin; with
+    /// <paramref name="pop"/>, an order that the spin pop the jackpot of <paramref name="stake"/> (V891).
+    /// </summary>
+    public async Task OrderAsync(TestPlayer player, int[] steps, CancellationToken cancellationToken, bool pop = false, long? stake = null)
     {
-        await using var insert = Db.Admin.CreateCommand("INSERT INTO game.plinko_force (game_id, player_id, steps, created_by) VALUES ($1, $2, $3, 'the tests')");
+        await using var insert = Db.Admin.CreateCommand(
+            "INSERT INTO game.plinko_force (game_id, player_id, steps, pop, stake, created_by) VALUES ($1, $2, $3, $4, $5, 'the tests')");
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = PlinkoGame.GameId });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = player.Id });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = steps.Select(step => (short)step).ToArray() });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = pop });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (object?)stake ?? DBNull.Value });
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
+
+    /// <summary>The order waiting for this player, as its row stands: its status and the spin it was applied to.</summary>
+    public Task<long> AppliedOrdersAsync(long spinId) =>
+        Db.ScalarAsync<long>($"SELECT count(*) FROM game.plinko_force WHERE status = 2 AND applied_spin_id = {spinId}");
 
     /// <summary>The player's "Thử Vận May" meter at a bet level, as their spins would have filled it.</summary>
     public async Task SetMeterAsync(TestPlayer player, long stake, int points, CancellationToken cancellationToken)
