@@ -5,7 +5,6 @@ using MessagePack;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.BanCa.HaiThan;
 using Platform.GameHost.Games.BanCa.ThiemThu;
-using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol;
 using Platform.Protocol.BanCa;
@@ -99,14 +98,16 @@ public sealed class BanCaHaiThanFramesTests
     }
 
     /// <summary>
-    /// The player's avatar has ONE source (<see cref="AvatarUrls.IdFor"/>): the one it chose (1..20), else the default its id gives — the
-    /// least chosen "Avatar0", the most "Avatar19"; a choice outside 1..20 is no choice, as for every other game's url.
+    /// The player's avatar has ONE source (<see cref="AvatarNames.IdFor"/>): the one it picked (1..60), else the default its id gives — the
+    /// least "Avatar0", the most "Avatar59"; a pick outside 1..60 is no pick.
     /// </summary>
     [Theory]
     [InlineData(9_001L, null, "Avatar1")]
     [InlineData(9_001L, (short)1, "Avatar0")]
     [InlineData(9_001L, (short)20, "Avatar19")]
-    [InlineData(9_001L, (short)21, "Avatar1")]
+    [InlineData(9_001L, (short)21, "Avatar20")]
+    [InlineData(9_001L, (short)60, "Avatar59")]
+    [InlineData(9_001L, (short)61, "Avatar1")]
     [InlineData(9_001L, (short)0, "Avatar1")]
     [InlineData(9_001L, (short)-1, "Avatar1")]
     [InlineData(9_019L, null, "Avatar19")]
@@ -117,14 +118,17 @@ public sealed class BanCaHaiThanFramesTests
         Assert.Equal(name, HaiThan.AvatarOf(playerId, chosen));
     }
 
-    /// <summary>The same index as the url every other game sends: "Avatar{NN−1}" of "avatar_NN", for every choice and none.</summary>
+    /// <summary>
+    /// The same index as the url the older games send, "Avatar{NN−1}" of "avatar_NN", for every choice that url's catalogue of twenty holds
+    /// and for none; past twenty only the atlas has a face (the theory above).
+    /// </summary>
     [Fact]
     public void Hai_Thans_avatar_and_the_url_name_the_same_avatar()
     {
         var checkedCount = 0;
         foreach (var playerId in new long[] { 1, 19, 20, 9_001, 123_456_789 })
         {
-            foreach (var chosen in Enumerable.Range(-1, 23).Select(id => (short?)id).Append(null))
+            foreach (var chosen in Enumerable.Range(-1, 22).Select(id => (short?)id).Append(null))
             {
                 var url = AvatarUrls.UrlFor(playerId, chosen);
                 var number = int.Parse(url.AsSpan(url.Length - 6, 2), CultureInfo.InvariantCulture);
@@ -133,7 +137,7 @@ public sealed class BanCaHaiThanFramesTests
             }
         }
 
-        Assert.Equal(5 * 24, checkedCount);
+        Assert.Equal(5 * 23, checkedCount);
     }
 
     /// <summary>
@@ -164,10 +168,9 @@ public sealed class BanCaHaiThanFramesTests
 
         foreach (short? chosen in new short?[] { null, 1, 20 })
         {
-            Assert.Equal(Cc30Rest.AvatarOf(9_001), ThiemThu.AvatarOf(9_001, chosen));
+            Assert.Equal("avatar_02", ThiemThu.AvatarOf(9_001, chosen));
         }
 
-        Assert.Equal("avatar_02", ThiemThu.AvatarOf(9_001, 20));
         Assert.Null(ThiemThu.AutoBot());
     }
 
