@@ -1329,13 +1329,28 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
 
 #### Kết quả build và kiểm gói Z (bản build `e8e90d79e`, 27/12)
 
-**Trạng thái: đã build, chưa phát hành.** Build bằng dòng lệnh như gói Y, 13:35–15:50 (máy bận nên lâu), exit 0, ra `Client/_build/hitclub-2712z/web-mobile` (thư mục mới).
+**Trạng thái: đã build và kiểm, chưa phát hành.** Mã bản phát hành `2f2efab19781e0c3`. Build bằng dòng lệnh như gói Y, 13:35–15:50 (máy bận nên lâu), exit 0, ra `Client/_build/hitclub-2712z/web-mobile` (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 325 tệp, 8 `script src`, không profile). Tệp nhật ký của editor không đọc được vì editor Go88 mở sẵn đang giữ nó, nên phần nhật ký kiểm trên đầu ra dòng lệnh
   (`dot-y/post-stdout.py`), như Go88 ở gói Y: 0 dòng lỗi, 58 gói. Ba dòng FAIL đã biết: kho của các bản editor khác (hai dòng), và ba dòng `Load profile failed: local://settings.json` chỉ có ở đầu ra dòng lệnh.
 - Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/hitclub-2712z/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
   ⇒ `b8977a4caefb511cbb838d1a1fcaa9b122833e9e14e67111637610ea1292846f`.
 - So với bản đang chạy (`hitclub-2612`): 12 245 tệp trùng từng byte, 80 tệp mới hoặc đổi, 79 tên cũ bỏ đi. So với bản gói Y (`hitclub-2712`): 17 tệp mới hoặc đổi. Truy hai chiều: tệp nào cũng về một
   tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong bản build. Engine không đổi (`cocos2d-js-min.46407.js`).
+
+Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, so từng số với Preview hoặc với bản gói Y:
+
+| Việc | Bản mới |
+|---|---|
+| 28 bài của gói Z (609, Keno, Long Tu, Hắc Hồng, bảng cầu, đăng nhập, hộp tài khoản, P1, P2, BL1) | như cột "Sau" của bảng Preview |
+| BL1, đăng nhập → sảnh | đen 0,33 giây, một khung hình (cùng bộ đo, bản gói Y 8,5 giây); màn đứng hình như trước |
+| BL1, vào game; về sảnh; tải game bị từ chối | đen 0–0,1 giây; 0,1–0,4 giây; sảnh còn nguyên, "Tải game thất bại!" |
+| 15 bài của gói Y, trong đó F-1 trên 34 prefab | trùng bản gói Y |
+| Các bài của gói X: sảnh, 21 popup luật, Bát Môn, Tam Hoa, Aviator, phòng Xóc Đĩa, ẩn/hiện trang 10 lần | trùng bản gói Y; `lobby_art_check` 0 MISSING, 0 MISFIT, 3 DEFAULT |
+
+Cạm bẫy: **mã thoát 0 của một bài trang không có nghĩa là bài đã chạy.** Máy đầy tải thì trang không vào được cảnh (`timeout …` nằm trong kết quả) mà kịch bản vẫn in `exit=0`: tám bài phải chạy lại. Luôn so từng số
+với một lượt đã biết là đúng.
+
+Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha e2e của lead, P2 với bot thật.
 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm (27/12, phiếu 04), sau bản build `e8e90d79e`
 
