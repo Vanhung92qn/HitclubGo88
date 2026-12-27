@@ -7,6 +7,7 @@ import { KNOWN_DEFECTS, excuseOf } from './genb-phone-defects.mjs';
 const HITCLUB_2612 = ['5ae4efb7b8da40632ed9662b429c95f28407ade8', '423e43711caa82ca9402e00b7c53ccf2f2210a6a6cef9e7c8024339db183ad4b'];
 const GO88_2712 = ['e0ac4b3df1abd5f66628291b976a16190ae50cf5', '36dc8171192731f35c8a65d9a2c6daa6d5fc646ced960e0315ce35a8e3289d0b'];
 const HITCLUB_2712Z = ['e8e90d79ebc2db06a4d14e8309bfe79921e28f19', 'b8977a4caefb511cbb838d1a1fcaa9b122833e9e14e67111637610ea1292846f'];
+const GO88_2712Z = ['dfe04d110b9a71b6e2391b8d5ea5737453032d9a', 'f4365153303acca3fd15d367c4484a94b6a7ad1d1bc93d91000819164cd26bc2'];
 
 // As Playwright's pageerror gave them (the first four stack lines, joined by " | "), with the site's own origin.
 const SEEN = {
@@ -32,6 +33,8 @@ test('a build that carries a patch loses that excuse: package Z has LY1 patched,
   assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.HT1safe), 'HT1');
   assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.HT1qr), 'HT1');
   assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.HT1qrLate), 'HT1');
+  assert.equal(excuseOf(...GO88_2712Z, SEEN.LY1), null);
+  assert.equal(excuseOf(...GO88_2712Z, SEEN.HT1qrLate), 'HT1');
 });
 
 test('nothing is excused on a build nobody has looked at: another commit, or the same commit built again', () => {
@@ -62,7 +65,7 @@ test('an error of another shape fails the phase, however much it looks like one 
 });
 
 test('every build named carries its commit and its table, and every key has a signature', () => {
-  assert.equal(KNOWN_DEFECTS.size, 5);
+  assert.equal(KNOWN_DEFECTS.size, 6);
   for (const [build, keys] of KNOWN_DEFECTS) {
     const [commit, table, ...rest] = build.split(' ');
     assert.deepEqual(rest, []);
