@@ -222,6 +222,30 @@ Dùng chung của họ, không thêm gì: `ReconciliationSnapshot.cs` và golden
 đỉnh ⇒ **3 trên 8 bài `LinhChauFramesTests` ĐỎ** (khung bản ghi dừng ngay ở `v2` vì `pl` sai số lẻ; khung resume và lịch sử cũng
 đỏ), xanh lại 8/8. Mỗi lần khôi phục đều **ghi tệp mới** rồi `dotnet build --no-incremental`.
 
+**Chạy thử trên client thật** (gói 5, 28/12). Bản client `hitclub-2712b` và `go88-2712b` (`E2E_CLIENT_ROLE=candidate`),
+PostgreSQL của làn, công tắc 623 do worker mở trên chính cơ sở dữ liệu của lượt chạy:
+
+| Lượt | Hitclub | Go88 |
+|---|---|---|
+| `e2e/genb-linhchau-flow.mjs` — 19 bước + 7 phép kiểm cuối | XANH | XANH |
+| `e2e/cc30slot-admin.mjs` (`E2E_CC30_GAME=623`) | 21/21 | 21/21 |
+| `e2e/genb-reenter-flow.mjs` (9 game, có 623) | — | 9/9 |
+
+Số của lượt nổ hũ, giống nhau ở cả hai cổng: quỹ trước 500.050 + phần góp của chính lượt quay trả tiền (1.000 × 100 phần vạn
+= 10) = **500.060** trả ra; quỹ về **đúng mầm 500.000**; vòng miễn phí vẫn chạy hết 8 lượt sau khi nổ (9 bước một phiên);
+`unbalanced = 0` trên mọi giao dịch loại tham chiếu 25; 6 phiên × 1.000 xu, ví cuối = ví đầu − tổng cược + tổng trả.
+
+🔴 **Lượt chạy bắt một lỗi thật mà không bài kiểm nào thấy**: dòng lịch sử cược gửi `bettingLines` là **số**, và
+`T568/BetCellHistory9848.js:8` gọi lớp cha cũ trước khi tự ghi nhãn — lớp cha đếm dấu phẩy của một danh sách
+(`t.bettingLines.match(/,/g)`, `T244/BetCellHistory.js:59`) ⇒ `match is not a function`, popup lịch sử **không vẽ dòng nào**.
+Nay ô đó là `JsonNode?` để mỗi bản tự nói cách viết của mình: 623 gửi chữ `"20"`, các bản khác giữ nguyên số từng byte. Bài
+`LinhChauFramesTests` thêm một dòng khẳng định đúng chỗ này.
+
+**Một lỗi của engine được đặt sang bên**, đếm ra số trong chính tên phép kiểm: trên trang vừa tải lại, một clip âm thanh còn
+đang tải thì bị gọi dừng; lúc tải xong clip đã bị thu hồi nên `cocos2d-js-min` ném `reading 'pause'` trong callback của chính
+nó. Rơi đúng một lần, cùng một chỗ, ở cả ba lượt chạy (lượt quay đầu sau khi tải lại ở bước 6b), và mọi phép đọc sau đó đều
+đạt, kể cả tiền. Là phía client, không phải dây — đã báo lead cho làn client. Chưa chỉ đích danh được clip nào.
+
 ## 12. Còn lại
 
 - `posK` / `posK_JP` / near-win hũ là **client tự tính** từ `mx` (`T565/DataStore9848.js:33-35`, `:109-116`) — khung không gửi.
@@ -231,3 +255,6 @@ Dùng chung của họ, không thêm gì: `ReconciliationSnapshot.cs` và golden
 - Golden Composition của host (`gamehost.hitclub.txt`, `gamehost.hitclub-slot1.txt`) nhận thêm một `ICc30Game` 623/9848 và đánh số
   lại các dòng sau nó — **lead ghi lại lúc gộp**.
 - Công tắc game để **đóng** ở migration; lead mở sau khi chủ chơi thử.
+- 🔴 **Lỗi âm thanh của engine** (xem §11): clip còn đang tải bị gọi dừng, `cocos2d-js-min` ném `reading 'pause'` ra ngoài. Phía
+  client, làn client quyết. Bài chơi thử đặt riêng đúng chuỗi lỗi đó và **đếm ra số** trong tên phép kiểm; mọi lỗi hình dạng khác
+  vẫn làm đỏ. Chưa biết clip nào: chỗ gọi dừng không đi qua `cc.audioEngine` nên bộ ghi của bài không thấy.
