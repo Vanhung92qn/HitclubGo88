@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.BauCua.Mini;
 using Platform.GameHost.Games.Baccarat;
+using Platform.GameHost.Games.Baccarat.Classic;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Live;
@@ -54,6 +55,8 @@ IGameHostModule[] modules =
     // The generation-B clients' Sicbo Dragon (2407): on every host, its switch closed until the owner opens it.
     new SicboDragonModule(),
     new BaccaratModule(),
+    // The generation-B clients' Baccarat Classic (2420): on a portal that serves it; its switch closed until the owner opens it.
+    new BaccaratClassicModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
     new Cc30SlotsModule(),

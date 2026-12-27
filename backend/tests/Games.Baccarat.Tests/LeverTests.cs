@@ -38,6 +38,51 @@ public sealed class LeverTests
         Assert.Throws<ArgumentOutOfRangeException>(() => CoupSearch.Find(OutcomeClass.All, new SeededSource(1), Decks, mostDeals: 0));
     }
 
+    /// <summary>
+    /// 🔴 Both levers deal the VERSION's own shoe (the lead, ticket 43): auto thua and the admin's set result meet in the one
+    /// <see cref="CoupSearch.Find"/> call of BaccaratRoundStore, which passes <see cref="BaccaratVariants.DecksOf"/> of the round's
+    /// game id — so a coup laid for Baccarat Classic comes off ONE deck and can never hold the same card twice. A lever handed the
+    /// family's other count would deal Kim Tài's eight, where a coup repeats a card about one time in six; the second half draws
+    /// that shoe and demands the repeats, so a green first half is not a check that saw nothing.
+    /// </summary>
+    [Fact]
+    public void A_lever_of_a_one_deck_version_lays_no_coup_holding_the_same_card_twice()
+    {
+        Assert.Equal(1, BaccaratVariants.DecksOf(BaccaratVariants.ClassicGameId));
+        var random = new SeededSource(11);
+        var laid = 0;
+        foreach (var target in OutcomeClass.All)
+        {
+            for (var again = 0; again < 20; again++)
+            {
+                var coup = CoupSearch.Find([target], random, BaccaratVariants.DecksOf(BaccaratVariants.ClassicGameId));
+                Assert.NotNull(coup);
+                Assert.Equal(target, OutcomeClass.Of(coup));
+                var cards = Codes(coup);
+                Assert.Equal(cards.Count, cards.Distinct().Count());
+                laid++;
+            }
+        }
+
+        // It saw every class of coup, the rarest among them, and enough of each for a repeat to have shown.
+        Assert.Equal(OutcomeClass.All.Count * 20, laid);
+
+        // And it saw the fault it is guarding against: out of Kim Tài's eight decks the same demand is false, often.
+        var repeats = 0;
+        for (var again = 0; again < 600; again++)
+        {
+            var cards = Codes(CoupSearch.Find(OutcomeClass.All, random, BaccaratVariants.DecksOf(BaccaratVariants.KimTaiGameId))!);
+            if (cards.Count != cards.Distinct().Count())
+            {
+                repeats++;
+            }
+        }
+
+        Assert.True(repeats > 0, "Out of eight decks not one coup repeated a card: the demand above proves nothing.");
+    }
+
+    private static List<int> Codes(Coup coup) => [.. coup.Player.Select(card => card.Code), .. coup.Banker.Select(card => card.Code)];
+
     [Fact]
     public void Auto_lose_lets_the_gate_with_the_least_money_win()
     {

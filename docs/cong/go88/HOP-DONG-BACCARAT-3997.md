@@ -287,10 +287,10 @@ Thân khung bàn (`GW97:153-361` `makeScriptResume`, `GW97:626-806` `makeScriptJ
 | `rob` | chuỗi | dải mức cược, `minBet` là mục đầu (§5) |
 | `gr` | chuỗi | tỉ lệ cửa, **theo thứ tự**, 5 mục: `"1:15,1:1,1:9,1:0.95,1:15"` (§7.1) |
 | `er` | bất kỳ khác rỗng | 🔴 `GW:451-461` đòi `mxa && gr && er` **đều** thật thì mới cập nhật bảng trả |
-| `mxa` | chuỗi | trần mỗi cửa: `"cửa:trần,…"`; `_getMaxBet` lấy **mục lớn nhất** làm `maxBet` chung |
+| `mxa` | chuỗi | trần mỗi cửa: `"cửa:trần,…"`, **xu nguyên** (`_getMaxBet` không nhân 100, và lấy **mục lớn nhất** làm `maxBet` chung) |
 | `tbds` | chuỗi | tiền mỗi cửa của cả bàn: `"cửa:tiền100[:số người],…"` |
-| `rh` | chuỗi | lịch sử kết quả, danh sách id cửa thắng ngăn bằng `,` (§8) |
-| `lhr` | chuỗi | kết quả mới nhất cho popup thống kê: `"rs,pair,score"` (`GW:304-316`) |
+| `rh` | chuỗi | lịch sử kết quả, id cửa thắng ngăn bằng `,`, **mới nhất trước** (`TH:29-48` xếp từ `rh[length−1]` sang trái, `rh[0]` là ô nảy); client vẽ tối đa 12 (§10.3) |
+| `lhr` | chuỗi | kết quả mới nhất: `"rs,pair,score"` (`GW:304-316`). 🔴 Client **không đọc nội dung** — `BTAnalytics_v2.js:70-84` vứt tham số và gọi lại REST thống kê; ô này chỉ là cái hích. Chưa có ván nào kết thúc thì bỏ hẳn |
 | `le` | đối tượng | biến động người và cược của người khác (§7.2) |
 | `gv` | chuỗi | phiên bản game hiện ở góc màn hình; rỗng được |
 
@@ -321,15 +321,15 @@ người mới vào) và `le.cps`.
 | `pi` | chuỗi | chính mình: `"id:tên:avatar:tiền100:uenv:"` |
 | `version`, `cs`, `st`, `nt`, `svt`, `clt`, `gn` | | như khung bàn |
 | `pbds` | chuỗi | tiền mình đã cược mỗi cửa: `"cửa:tiền100,…"` |
-| `ttbam` | số | tổng tiền mình đã cược trong ván (đơn vị 100) |
+| `ttbam` | số | tổng tiền mình đã cược trong ván — 🔴 **xu nguyên**, không chia 100 (`BettingStateBacarat.js:191-196` in thẳng `convertNumberToK(t)`) |
 | `gc` | số | cửa được bóp bài: **2** bóp Nhà Con, **4** bóp Nhà Cái (`NAN:71-79`) |
 | `cif` | chuỗi | bài của ván (§8.1) |
 | `gwrs` | chuỗi | id cửa thắng, ngăn `,`; hoà thì gửi `"3"` — client tự thêm `",2,4"` (`FIN:65-124`) |
 | `tbrs` | chuỗi | tiền trả mỗi cửa của cả bàn: `"cửa:tiền100,…"` |
 | `brs` | chuỗi | tiền mình được mỗi cửa: `"cửa:tiền100,…"` |
-| `pwrs` | chuỗi | người khác được bao nhiêu: `"id:được100[:hoàn100],…"` |
-| `wam` | số | mình được bao nhiêu (100) |
-| `tam` | số | mình được hoàn bao nhiêu (100) |
+| `pwrs` | chuỗi | **người khác** được bao nhiêu: `"id:được100[:hoàn100],…"`; 🔴 không ghi dòng của chính mình (`GW:154` bỏ qua `contextPlayerId`, phần của mình đi bằng `wam`/`tam`) |
+| `wam` | số | mình được bao nhiêu — 🔴 **xu nguyên** (`GW:143-174` nhân 100 cho `pwrs` nhưng lấy `wam`/`tam` nguyên; cả hai vào chung `showWonAmountFor`, `FIN:126-140`) |
+| `tam` | số | mình được hoàn bao nhiêu — 🔴 **xu nguyên**, như `wam` |
 | `prd` | chuỗi | chi tiết cược từng người: `"<id>:<cửa>\|<tiền>;<cửa>\|<tiền>,…"` (`FIN:65-124`) |
 | `commandId` | chuỗi | chỉ ở khung riêng tư trả lời một lệnh |
 
@@ -355,7 +355,16 @@ client **nhân lại 100**. Nên mọi ô tiền của khung là `xu / 100`.
 🔴 Hệ quả: mọi số tiền phải chia hết cho 100. Mức cược nhỏ nhất 1 000 và mọi tỉ lệ (2 · 1,95 · 10 · 16) cho bội của
 100, nên điều này tự đúng — nhưng mọi bản vá bảng trả phải kiểm lại.
 
-Riêng `bettingDetails` **đi lên** thì là **xu nguyên** (`BGM` dựng từ giá trị chip), không chia 100.
+🔴 **Năm ô KHÔNG chia 100**, nằm ngay cạnh những ô có chia:
+
+| Ô | Vì sao | Nguồn |
+|---|---|---|
+| `mxa` | `_getMaxBet` không nhân | `GW:204-217` |
+| `rob` | khay chip là xu nguyên | `GW:525-526` |
+| `ttbam` | in thẳng `convertNumberToK(t)` | `BettingStateBacarat.js:191-196` |
+| `wam`, `tam` | `_parseWinnerResult` nhân 100 cho `pwrs` nhưng **không** cho hai ô này | `GW:143-174` |
+
+Riêng `bettingDetails` **đi lên** cũng là **xu nguyên** (`BGM` dựng từ giá trị chip).
 
 ---
 
