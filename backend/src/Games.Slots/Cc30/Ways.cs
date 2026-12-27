@@ -22,6 +22,13 @@ public readonly record struct WayWin(short Symbol, int Reels, int Ways, int Pay)
 public sealed record WaysPay(short Symbol, int Two, int Three, int Four, int Five, IReadOnlyList<short> Wilds);
 
 /// <summary>
+/// A wild of a read, and how many of the symbol one of its cells stands for: 1 for an ordinary wild; more for a wild that counts
+/// for several, as the Witcher's Triss and Yennefer count for the free game's multiplier (Info_3.png; TDATA free spins, where a
+/// reel of two of them takes 2 × the multiplier of the ways).
+/// </summary>
+public readonly record struct WildCount(short Symbol, int Counts);
+
+/// <summary>
 /// The family's "all ways" reading (Na Tra's IMG 1: 243 ways on five reels of three): a paying symbol wins when it runs
 /// from the first reel over three reels or more — two, for a symbol whose table pays a run of two — each reel showing it or
 /// one of its wilds at least once; it takes as many ways as the product of those counts, and pays its table's coins for the
@@ -33,7 +40,7 @@ public sealed record WaysPay(short Symbol, int Two, int Three, int Four, int Fiv
 /// </summary>
 public sealed class WaysTable
 {
-    private readonly (short Symbol, int[] Pays, short[]? Wilds)[] _symbols;
+    private readonly (short Symbol, int[] Pays, WildCount[]? Wilds)[] _symbols;
 
     /// <param name="pays">
     /// Each paying symbol, in the order its wins are told, with its coins for a run of 3, 4 and 5 reels. A run of two pays nothing,
@@ -50,26 +57,26 @@ public sealed class WaysTable
     {
     }
 
-    private WaysTable((short Symbol, int[] Pays, short[]? Wilds)[] symbols)
+    private WaysTable((short Symbol, int[] Pays, WildCount[]? Wilds)[] symbols)
     {
         _symbols = symbols;
         if (_symbols.Length == 0 || _symbols.Select(entry => entry.Symbol).Distinct().Count() != _symbols.Length
-            || _symbols.Any(entry => entry.Pays.Any(pay => pay < 0) || (entry.Wilds?.Contains(entry.Symbol) ?? false)))
+            || _symbols.Any(entry => entry.Pays.Any(pay => pay < 0) || (entry.Wilds?.Any(wild => wild.Symbol == entry.Symbol) ?? false)))
         {
             throw new ArgumentException("Each paying symbol once, with pays not below zero and not a wild of itself.", nameof(symbols));
         }
     }
 
-    private static (short Symbol, int[] Pays, short[]? Wilds)[] Entries(IEnumerable<(short Symbol, int Three, int Four, int Five)> pays)
+    private static (short Symbol, int[] Pays, WildCount[]? Wilds)[] Entries(IEnumerable<(short Symbol, int Three, int Four, int Five)> pays)
     {
         ArgumentNullException.ThrowIfNull(pays);
-        return [.. pays.Select(entry => (entry.Symbol, new[] { 0, entry.Three, entry.Four, entry.Five }, (short[]?)null))];
+        return [.. pays.Select(entry => (entry.Symbol, new[] { 0, entry.Three, entry.Four, entry.Five }, (WildCount[]?)null))];
     }
 
-    private static (short Symbol, int[] Pays, short[]? Wilds)[] Entries(IEnumerable<WaysPay> pays)
+    private static (short Symbol, int[] Pays, WildCount[]? Wilds)[] Entries(IEnumerable<WaysPay> pays)
     {
         ArgumentNullException.ThrowIfNull(pays);
-        return [.. pays.Select(entry => (entry.Symbol, new[] { entry.Two, entry.Three, entry.Four, entry.Five }, (short[]?)[.. entry.Wilds]))];
+        return [.. pays.Select(entry => (entry.Symbol, new[] { entry.Two, entry.Three, entry.Four, entry.Five }, (WildCount[]?)[.. entry.Wilds.Select(wild => new WildCount(wild, 1))]))];
     }
 
     /// <summary>The paying symbols, in the order their wins are told.</summary>
@@ -96,7 +103,19 @@ public sealed class WaysTable
     public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows, short wild) =>
         PerSymbol
             ? throw new InvalidOperationException("This table names its wilds per symbol: read it with Read(cells, rows).")
-            : (IReadOnlyList<WayWin>?)Wins(cells, rows, [wild]) ?? [];
+            : (IReadOnlyList<WayWin>?)Wins(cells, rows, [new WildCount(wild, 1)]) ?? [];
+
+    /// <summary>
+    /// What these cells win when a wild cell stands for more than one of the symbol (<see cref="WildCount"/>): a reel's count is
+    /// the symbol's own cells plus each wild cell's <see cref="WildCount.Counts"/>. Pure.
+    /// </summary>
+    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
+    /// <param name="wilds">The wilds that stand for every paying symbol, each with what one of its cells counts for.</param>
+    /// <exception cref="InvalidOperationException">The table names its wilds per symbol: the read's would be ignored.</exception>
+    public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<WildCount> wilds) =>
+        PerSymbol
+            ? throw new InvalidOperationException("This table names its wilds per symbol: read it with Read(cells, rows).")
+            : (IReadOnlyList<WayWin>?)Wins(cells, rows, wilds) ?? [];
 
     /// <summary>What these cells win, symbol by symbol in the table's order, each symbol taking its own wilds (<see cref="WaysPay.Wilds"/>).</summary>
     /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
@@ -110,7 +129,7 @@ public sealed class WaysTable
     private bool PerSymbol => _symbols[0].Wilds is not null;
 
     // Every symbol takes its own wilds when it has them, the read's otherwise; null for no win.
-    private List<WayWin>? Wins(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<short> wildOfTheRead)
+    private List<WayWin>? Wins(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<WildCount> wildOfTheRead)
     {
         if (rows < 1 || cells.Length != rows * 5)
         {
@@ -135,9 +154,16 @@ public sealed class WaysTable
                         count++;
                         shown = true;
                     }
-                    else if (wilds.Contains(cell))
+                    else
                     {
-                        count++;
+                        foreach (var wild in wilds)
+                        {
+                            if (wild.Symbol == cell)
+                            {
+                                count += wild.Counts;
+                                break;
+                            }
+                        }
                     }
                 }
 

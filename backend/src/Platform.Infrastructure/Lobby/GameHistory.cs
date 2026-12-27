@@ -3,6 +3,7 @@ using NpgsqlTypes;
 using Games.BauCua.Bonus;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BauCua.Bonus;
+using Platform.Infrastructure.Games.DaoVang;
 using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -103,6 +104,23 @@ public sealed record LoDeTicketsDetail(IReadOnlyList<LoDeTicketLine> Tickets) : 
 
 /// <summary>A Bầu Cua Bonus round, as its own history reads it (<see cref="BauCuaBonusHistoryStore"/>).</summary>
 public sealed record BauCuaBonusDetail(BauCuaBonusPlayerRound Round) : RoundDetail;
+
+/// <summary>
+/// A Plinko spin (game.plinko_spin, V890): the bet level it played, how many balls it dropped (0 for the mini game a won "Thử Vận May"
+/// opened), what its bins and its lucky wheel paid, what each level of its mini game paid - the first round's levels, then a second round's -
+/// and what its jackpot paid.
+/// </summary>
+public sealed record PlinkoDetail(
+    long Stake,
+    int Balls,
+    long BinsWon,
+    long WheelWon,
+    IReadOnlyList<long> FirstMiniGame,
+    IReadOnlyList<long> SecondMiniGame,
+    long JackpotWon) : RoundDetail;
+
+/// <summary>An Đào Vàng session, as its own history reads it (<see cref="DaoVangHistoryStore"/>): the factor it ended at and how.</summary>
+public sealed record DaoVangDetail(DaoVangSessionLine Session) : RoundDetail;
 
 /// <summary>A jackpot pop: its round's number and the gate it popped on.</summary>
 public sealed record PopDetail(long Gn, short Gate) : RoundDetail;
@@ -814,6 +832,7 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.RongHoRound or LedgerReferenceKind.BaccaratRound or LedgerReferenceKind.SlotSpin or LedgerReferenceKind.SlotGamble or LedgerReferenceKind.TrenDuoiSession or LedgerReferenceKind.RouletteRound or LedgerReferenceKind.AviatorRound
         or LedgerReferenceKind.KenoRound
         or LedgerReferenceKind.XiDachRound
+        or LedgerReferenceKind.Cc30SlotSession
         or LedgerReferenceKind.BanCaSession
         or LedgerReferenceKind.LiveRound
         or LedgerReferenceKind.JackpotPop
@@ -821,9 +840,16 @@ internal readonly record struct RoundRef(short Kind, long Id)
         // count them too, once their switches are on). Lô Đề's kind is every version's (302, 303, 2303).
         or LedgerReferenceKind.BatMonRound
         or LedgerReferenceKind.TamHoaRound
+        or LedgerReferenceKind.HacHongRound
+        or LedgerReferenceKind.RussianRouletteRound
+        or LedgerReferenceKind.LongTuRound
         or LedgerReferenceKind.LoDeDraw
         or LedgerReferenceKind.KenoTwentyOfEightyRound
         or LedgerReferenceKind.NumberGameRound
+        // A Plinko spin: one transaction holds its bet, its balls, its wheel, its mini games and its jackpot (docs/cong/go88/HOP-DONG-PLINKO.md
+        // §9), so the spin's own row says what was staked - its SpinStake, as a slot spin's does.
+        or LedgerReferenceKind.PlinkoSpin
+        or LedgerReferenceKind.DaoVangSession
         // A table-stack card round (2005, 2007, 6) moves the seats' table stacks, never a main account (V050): only a read of the
         // player's table stack meets it — the all-games history's (C2a Q-A).
         or LedgerReferenceKind.TableStackRound;

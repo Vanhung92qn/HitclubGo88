@@ -37,6 +37,7 @@ export const SLOT_GAMES: readonly SlotGame[] = [
   spin(199, 'mini', 98.0, 'THIET-KE-MINI-SLOT.md:42', '/minislot/lobby/top-jackpot-199-minipoker.png'),
   spin(2202, 'mini', 93.498, 'KimCuongAnyTwoRtpTests', '/minislot/kimcuong/symbol-2.png'),
   spin(2204, 'mini', 93.582, 'ThanTaiWildPopsRtpTests', '/minislot/thantai/symbol-1.png'),
+  spin(606, 'mini', 94.567, 'TayDuKyRtpTests', '/minislot/tayduky/symbol-0.png'),
 ]
 
 export function slotGame(id: number): SlotGame | undefined {

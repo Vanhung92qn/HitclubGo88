@@ -46,6 +46,9 @@ public sealed class GameStatusCoverageTests(PostgresFixture fixture)
         Assert.Contains("game.keno_twenty_of_eighty_round", tables);
         Assert.Contains("game.batmon_round", tables);
         Assert.Contains("game.tamhoa_round", tables);
+        Assert.Contains("game.hachong_round", tables);
+        Assert.Contains("game.russianroulette_round", tables);
+        Assert.Contains("game.longtu_round", tables);
         Assert.Contains("game.xidach_round", tables);
         Assert.Contains("game.live_bet_round", tables);
         Assert.DoesNotContain("game.card_round", tables);
@@ -56,5 +59,27 @@ public sealed class GameStatusCoverageTests(PostgresFixture fixture)
                 $"{table} holds a driver's rounds and game-status does not read it: its game, once opened, says \"no round\" and the "
                 + "deploy's game probe fails. Read its newest round in GameSwitchStore.StatusSql, in the shape of the others.");
         }
+    }
+
+    /// <summary>
+    /// The probe judges a game by its driver and its rounds, unless the database says that none drives it: hosted by its tables, played spin by
+    /// spin, or served by each player's own session (the two questions of deploy/scripts/game-probe.sh). A game with no lease row that is none
+    /// of these is "driven by nobody" once it is opened, and the deploy ends red: Plinko 608 came that way, and was closed still (V846).
+    /// </summary>
+    [Fact]
+    public async Task Every_game_of_the_switch_has_a_lease_or_is_one_the_probe_is_told_needs_none()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        var unjudged = await db.ScalarAsync<string>(
+            """
+            SELECT coalesce(string_agg(s.game_id::text, ', ' ORDER BY s.game_id), 'none')
+              FROM game.game_switch AS s
+             WHERE s.game_id NOT IN (SELECT game_id FROM game.lease
+                                     UNION SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.poker_level
+                                     UNION SELECT game_id FROM game.slot_pool UNION SELECT game_id FROM game.session_game)
+            """);
+
+        Assert.Equal("none", unjudged);
     }
 }

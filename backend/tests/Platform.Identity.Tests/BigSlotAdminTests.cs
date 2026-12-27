@@ -68,7 +68,7 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A slot's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3): on from V350 (2202 and 2204 from V996) for every slot game; off and on
+    /// A slot's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3): on from V350 (2202 and 2204 from V996, 606 from V871) for every slot game; off and on
     /// again by a superadmin, audited, the board telling it as virtualOn; turning it on refused while public sign-up is open, as a
     /// lever; its setter result_setter's, its read admin_board_reader's, neither the runtime role's.
     /// </summary>
@@ -78,7 +78,7 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
         var day = new DateOnly(2026, 11, 8);
-        Assert.Equal(9L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_virtual_board WHERE enabled"));
+        Assert.Equal(10L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_virtual_board WHERE enabled"));
 
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetVirtualBoardAsync(SlotMachines.ThanTaiWildPopsGid, false, actor, "smokeadmin", Ip, Ct));
         using (var board = JsonDocument.Parse(await h.Admin.BoardAsync(SlotMachines.ThanTaiWildPopsGid, day, day, Ct)))

@@ -29,7 +29,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// (ticket C, C1) <c>inbox</c>, the inbox's five calls; and (C3a) <c>quest</c>, the quests' three calls, and <c>popupEventConfig</c>, no
 /// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone, and <c>jackpotConfig</c>, the lobby's jackpot labels; and (27/12) the
 /// season of <c>themeConfig</c> is the admin's, and so are four links, each sent while it is set (V830: <c>live_chat_url</c>,
-/// <c>hotlines</c>, <c>support_telegram_url</c>, <c>facebook_url</c>). Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
+/// <c>hotlines</c>, <c>support_telegram_url</c>, <c>facebook_url</c>); and (ticket 06 item 5) <c>deleteLSCConfig</c>, the one URL the
+/// client asks its own bet history's window at. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
 /// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
 /// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
 /// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
@@ -50,12 +51,19 @@ internal static class SimmsJsonProfile
     /// The profile's JSON at <paramref name="configPath"/>, UTF-8 without a BOM, for the lobby's look, banners and ticker lines the admin
     /// set: built for each of <see cref="Paths"/>, and again when any changes (<see cref="SimmsJsonProfiles"/>).
     /// </summary>
-    public static byte[] Build(PublicOrigin origin, string configPath, LobbyLook look, IReadOnlyList<ShownBanner> banners, IReadOnlyList<string> ticker)
+    public static byte[] Build(
+        PublicOrigin origin,
+        string configPath,
+        LobbyLook look,
+        IReadOnlyList<ShownBanner> banners,
+        IReadOnlyList<ShownEvent> events,
+        IReadOnlyList<string> ticker)
     {
         ArgumentNullException.ThrowIfNull(origin);
         ArgumentNullException.ThrowIfNull(configPath);
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(banners);
+        ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(ticker);
         var profile = new JsonObject
         {
@@ -97,10 +105,37 @@ internal static class SimmsJsonProfile
                     ["postVerifyDeviceWithdraw"] = origin.Https(SimmsJsonRest.VerifyDeviceWithdrawPath),
                 },
             },
+            // The security tab's authenticator (package 1b; SimmsJsonRest.Totp.cs). The client takes the whole object ([H] T606/
+            // GameConfigManager.ts:764, [G] :772) and calls info/register/unbind by name; the three URLs are the buttons that send a
+            // player to the app itself.
+            ["eAuthenticator"] = new JsonObject
+            {
+                ["info"] = origin.Https(SimmsJsonRest.TotpQrPath),
+                ["register"] = origin.Https(SimmsJsonRest.TotpRegisterPath),
+                ["unbind"] = origin.Https(SimmsJsonRest.TotpUnbindPath),
+                ["androidURL"] = SimmsJsonRest.AuthenticatorAndroidUrl,
+                ["iosURL"] = SimmsJsonRest.AuthenticatorIosUrl,
+                ["webURL"] = SimmsJsonRest.AuthenticatorWebUrl,
+            },
+            // The tab's three radio buttons and two switches. "get-otp" is left out on purpose (the client asks for it with
+            // hasOwnProperty: it is the Telegram and SMS code this server does not send), and so is "info" — requestGetOTPInfo has no
+            // caller in either client, and the switches travel with the login and the session check.
+            ["otp"] = new JsonObject
+            {
+                ["register"] = origin.Https(SimmsJsonRest.TotpRegisterPath),
+                ["unbind"] = origin.Https(SimmsJsonRest.TotpUnbindPath),
+                ["setting"] = origin.Https(SimmsJsonRest.OtpSettingPath),
+            },
             ["isEnableRecaptcha"] = 0,
             // The mini games' history button (Pha 3, C7a): SlotLSCView reads it as getSlotsTransactionURL (GCM:754) and appends
             // "/?from=…&size=…&game_id=vgmn_N".
             ["bet_history_url"] = origin.Https(SimmsJsonRest.BetHistoryPath),
+            // "Tự xoá lịch sử cược" (ticket 06 item 5): the one URL of the button and of the settings popup's two dropdowns
+            // (SimmsJsonRest.HistorySetting.cs). The client merges this object over its own defaults (T607/RMCDeleteLSCConfig.ts:11-13), which
+            // hold the ten windows and their words but no URL at all: without this key both calls go to "undefined" — the GET fails, so the
+            // popup shows the first window, and the button's label hides itself (T628/AutoDeleteHistory.ts:44-62). Only the URL is sent: the
+            // windows, their words, the games whose popup hides the button and the first window of a new install are the client's own.
+            ["deleteLSCConfig"] = new JsonObject { ["url"] = origin.Https(SimmsJsonRest.HistorySettingPath) },
             // Their jackpot history and ranking (Pha 3, C7b): SlotLSHView appends "?game_id=N&offset=…&limit=…" (GCM:754 jackpot_history_url),
             // PopupXepHangGame "?type=turnover&from=0&size=20&gid=vgmn_N" (GCM:754 dua_top_tx, duatopTxURL).
             ["jackpot_history_url"] = origin.Https(SimmsJsonRest.JackpotHistoryPath),
@@ -123,10 +158,14 @@ internal static class SimmsJsonProfile
                 ["reward"] = origin.Https(SimmsJsonRest.QuestRewardPath),
                 ["count"] = origin.Https(SimmsJsonRest.QuestCountPath),
             },
-            // The same popup's "Sự kiện" tab, no event: getEventPopupConfig copies this key into a new object (T607/RMCPopupEventConfig.ts:14-16)
-            // and TabEventController.initData reads its lsEvents.length unguarded (T587/TabEventController.ts:42-52), so without the key the
-            // tab throws. An empty list shows the tab's "no event" node.
-            ["popupEventConfig"] = new JsonObject { ["lsEvents"] = new JsonArray() },
+            // The same popup's "Sự kiện" tab, the admin's news (V834, below): getEventPopupConfig copies this key into a new object
+            // (T607/RMCPopupEventConfig.ts:14-16) and TabEventController.initData reads its lsEvents.length unguarded
+            // (T587/TabEventController.ts:42-52), so without the key the tab throws. An empty list shows the tab's "no event" node.
+            ["popupEventConfig"] = new JsonObject { ["lsEvents"] = EventsOf(events) },
+            // Where the tab loads an event's picture from: getImageURLConfig() + the event's url, loaded whole
+            // (T587/ItemEventMainContentController.ts:20-24). Without the key the client would ask for "null<name>" and paint
+            // "Chi tiết sẽ được cập nhật sớm." The banners' own folder: the pictures are rows of the one table (V834).
+            ["images_url"] = origin.Https(SimmsJsonRest.BannerPath),
             // Tài Xỉu's ranking (Pha 3, C7c): PopupXepHangGame appends "top/vgmn_100/daily|weekly/win" or "top-jp/vgmn_100/daily|weekly"
             // to urlRanking (GCM:1283-1284). Only urlRanking: the popup opens on the client's own tabs (Tổng thắng, the week; PXH:111-125).
             ["rankingConfig"] = new JsonObject { ["urlRanking"] = origin.Https(SimmsJsonRest.RankingRoot) },
@@ -288,6 +327,48 @@ internal static class SimmsJsonProfile
         }
 
         return JsonSerializer.SerializeToUtf8Bytes(profile);
+    }
+
+    /// <summary>
+    /// The news the admin shows in the lobby's event popup (V834, "Sự kiện" tab), in their order, each a line on the left and a picture
+    /// on the right (T587/TabEventController.ts initEventButton :57-74, ItemEventTitleData.init, ItemEventMainContentController
+    /// setCurrentEventContent). The tab builds a button only for an event whose <c>isEnable</c> is true, so the ones whose window has
+    /// not come are left out here rather than sent off: the tab's "no event" node then shows by itself.
+    /// <list type="bullet">
+    /// <item><c>url</c> is the picture's name under <c>images_url</c> — the popup draws it at its own pixels (sprite sizeMode RAW,
+    /// PopupEventsDaily.prefab node 58), which is why one past the frame is refused when it is uploaded (BannerImages.EventHeight).</item>
+    /// <item><c>interactable</c> is the button under the picture: false leaves it dead and grey (setupCurrentEvent :129-139). A tap that
+    /// does nothing sends "" as the type and no game, which the click reads as neither (:72) and so opens nothing — but the button would
+    /// still look alive, so it is sent off.</item>
+    /// <item><c>indexPrefab</c> is -1: a custom layout is one of the client's own packed prefabs, and ours is the normal one (:62-71).</item>
+    /// </list>
+    /// </summary>
+    private static JsonArray EventsOf(IReadOnlyList<ShownEvent> events)
+    {
+        var list = new JsonArray();
+        foreach (var shown in events)
+        {
+            // A tap the popup's button cannot do is left out, picture and all, as a banner's is: a profile every page reads must not fall
+            // over on one row the table's CHECK does not allow today.
+            if (BannerTapTargets.EventRefusal(shown.Tap, shown.TapArgument) is not null)
+            {
+                continue;
+            }
+
+            var opens = shown.Tap != BannerTap.Nothing;
+            list.Add(new JsonObject
+            {
+                ["title"] = shown.Title,
+                ["url"] = shown.FileName,
+                ["isEnable"] = true,
+                ["interactable"] = opens,
+                ["indexPrefab"] = -1,
+                ["eventType"] = shown.EventType,
+                ["gameid"] = shown.GameId ?? string.Empty,
+            });
+        }
+
+        return list;
     }
 
     /// <summary>The brand code of both clients' G0 group (BRAND_CODE.BC102, T117/GbBrandChecker.ts:2).</summary>

@@ -34,6 +34,7 @@
   "vgs_218": 218,
   "vgs_270": 270,
   "vgmn_88": 88,
+  "vgmn_89": 89,
   "vgmn_98": 98,
   "vgmn_99": 99
  },
@@ -67,6 +68,9 @@
   "ktmn_5998": {"jackpotKeys": ["5998-JP-DAILOC"], "indexKey": "0"},
   "kts_9710": {"jackpotKeys": ["9710_a_GRAND"], "indexKey": "0"},
   "lctp_baccarat_77778": {"jackpotKeys": ["BCR_BIGWIN_JP_GRAND"], "indexKey": "0"},
-  "vgmn_99": {"jackpotKeys": [], "indexKey": "0"}
+  "vgmn_99": {"jackpotKeys": [], "indexKey": "0"},
+  "vgmn_88": {"jackpotKeys": [], "indexKey": "0"},
+  "vgmn_89": {"jackpotKeys": [], "indexKey": "0"},
+  "vgmn_98": {"jackpotKeys": [], "indexKey": "0"}
  }
 }

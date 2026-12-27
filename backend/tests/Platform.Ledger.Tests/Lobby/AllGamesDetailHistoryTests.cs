@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Games.BauCua;
 using Games.BauCua.Bonus;
+using Games.Plinko;
 using Games.Slots;
 using Games.Slots.ThanTai;
 using Games.XocDia.SevenGates;
@@ -14,6 +15,7 @@ using Platform.Ledger.Tests.Aviator;
 using Platform.Ledger.Tests.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Live.Money;
+using Platform.Ledger.Tests.Plinko;
 using Platform.Ledger.Tests.Slots;
 using Platform.Ledger.Tests.XocDia;
 using XocDiaGate = Games.XocDia.Gate;
@@ -168,6 +170,56 @@ public sealed class AllGamesDetailHistoryTests(PostgresFixture fixture)
         Assert.Equal(JsonSerializer.Serialize(own), JsonSerializer.Serialize(detail.Round));
         Assert.Equal((round.Gn, 12_000L, 110_000L), (detail.Round.Gn, detail.Round.Stake, detail.Round.Returned));
         Assert.Equal(2, detail.Round.Cells.Count);
+    }
+
+    /// <summary>
+    /// Plinko 608: a spin whose balls an operator laid — ten at 100, one of them in the 150× bin — and the mini game a won "Thử Vận May"
+    /// opened. A spin's bet and its win are ONE ledger transaction (docs/cong/go88/HOP-DONG-PLINKO.md §9), so the main account moves by the
+    /// net alone: the line's "Cược" must be the spin's own total bet, never what moved. Its cell carries the bet level, the balls, what the
+    /// bins and the lucky wheel paid (none here: no ball in the middle bin, so no wheel), every mini game level's pay and the jackpot's. The
+    /// won try is a line of its own that staked nothing — no quest counts it — and paid what its mini game came to.
+    /// </summary>
+    [Fact]
+    public async Task A_plinko_line_stakes_the_whole_spin_and_carries_what_its_bins_its_wheel_and_its_mini_game_paid()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await PlinkoWorld.CreateAsync(db, Ct);
+        var me = await world.Players.PlayerAsync(Funds, Ct);
+        var history = new GameHistory(db.App);
+        var from = DateTimeOffset.UtcNow - TimeSpan.FromMinutes(1);
+        const long stake = 100;
+
+        await world.OrderAsync(me, PlinkoWorld.TenWithA150, Ct);
+        var spin = (await world.SpinAsync(me, stake, 10, Ct)).Taken!;
+        await world.SetMeterAsync(me, stake, Meter.Total, Ct);
+        var won = (await world.Store.TryAsync(await world.TryOrderAsync(me, stake, Ct), Ct)).Taken!;
+        var opened = won.Opened!;
+        Assert.True(won.Won);
+
+        var lines = (await history.ReadAllGamesAsync(me.Id, from, 0, 50, Ct)).Lines;
+        Assert.Equal(2, lines.Count);
+
+        // 150× and nine 0.2× on 100: 15,000 + 180. The whole bet is the line's stake, though only the net left the wallet.
+        var bins = Board.Pay(6, stake) + (9 * Board.Pay(1, stake));
+        var line = Line(lines, LedgerReferenceKind.PlinkoSpin, spin.SpinId);
+        Assert.Equal((spin.TotalBet, spin.Paid - spin.TotalBet, "Cược 1,000", "10 bi: 1 ô 150×, 9 ô 0.2×"), (line.Stake, line.Net, line.Played, line.Result));
+        var spun = Assert.IsType<PlinkoDetail>(line.Detail);
+        Assert.Equal((stake, 10, bins, 0L, 0L), (spun.Stake, spun.Balls, spun.BinsWon, spun.WheelWon, spun.JackpotWon));
+        Assert.Empty(spun.FirstMiniGame);
+        Assert.Empty(spun.SecondMiniGame);
+        Assert.Equal((bins, 0L), (spin.BallsPaid, spin.WheelPay));
+        Assert.Equal("Plinko", line.Service);
+
+        // The won try: a mini game of one or two levels, as the game drew it; what each level paid, level by level.
+        var mini = Line(lines, LedgerReferenceKind.PlinkoSpin, opened.SpinId);
+        var detail = Assert.IsType<PlinkoDetail>(mini.Detail);
+        Assert.Equal((0L, opened.Paid, "Thử vận may"), (mini.Stake, mini.Net, mini.Played));
+        Assert.Equal((stake, 0, 0L, 0L), (detail.Stake, detail.Balls, detail.BinsWon, detail.WheelWon));
+        Assert.Equal([.. opened.MiniGame!.First.Levels.Select(level => level.Paid)], detail.FirstMiniGame);
+        Assert.Equal([.. opened.MiniGame.Second?.Levels.Select(level => level.Paid) ?? []], detail.SecondMiniGame);
+        Assert.Equal(opened.JackpotWon, detail.JackpotWon);
+        Assert.Equal(detail.FirstMiniGame.Sum() + detail.SecondMiniGame.Sum() + detail.JackpotWon, opened.Paid);
+        Assert.StartsWith("mini game ", mini.Result);
     }
 
     /// <summary>

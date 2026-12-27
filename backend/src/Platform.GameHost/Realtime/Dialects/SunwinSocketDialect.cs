@@ -185,6 +185,9 @@ internal sealed class SunwinSocketDialect : ISocketDialect
     /// <summary>None: cmd 104's <c>ur</c> is this client's bell (docs/HOP-DONG-TAI-KHOAN-SANH.md §3.4).</summary>
     public JsonArray? MailArrived() => null;
 
+    /// <summary>cmd 104 carries the bell and the news mark itself (<see cref="MessagesAndNews"/>).</summary>
+    public bool CountsInboxByItself => false;
+
     /// <summary>None: this client draws the ticker from the cmd 104 it is sent.</summary>
     public JsonArray[] TickerShown(IReadOnlyList<string> tickerLines) => [];
 

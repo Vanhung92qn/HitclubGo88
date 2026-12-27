@@ -48,7 +48,9 @@
     <Compile Include="..\Platform.Ledger.Tests\Keno\TwentyOfEighty\KenoTwentyOfEightyWorld.cs" Link="Infrastructure\KenoTwentyOfEightyWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\BatMon\BatMonWorld.cs" Link="Infrastructure\BatMonWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\TamHoa\TamHoaWorld.cs" Link="Infrastructure\TamHoaWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\RussianRoulette\RussianRouletteWorld.cs" Link="Infrastructure\RussianRouletteWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Slots\SlotWorld.cs" Link="Infrastructure\SlotWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Cc30Slot\Cc30SlotWorld.cs" Link="Infrastructure\Cc30SlotWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\TrenDuoi\TrenDuoiWorld.cs" Link="Infrastructure\TrenDuoiWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Live\Money\LiveWorld.cs" Link="Infrastructure\LiveWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
@@ -68,6 +70,9 @@
     <None Include="..\..\..\e2e\testdata\tienlen-money.jsonl" Link="TestData\tienlen-money.jsonl" CopyToOutputDirectory="PreserveNewest" />
     <!-- The state lottery's results as the two sources served them (LoDeSheetReaderTests), gzipped byte for byte. -->
     <None Update="LoDe\Classic\Pages\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Witcher's tutorial as the client holds it (ktek_slot_9985/_frompack/TutorialDataSpin9985.json), byte for byte: the five
+         sessions the vendor's server played, its paid frames and its free game (Slots/WitcherFramesTests). -->
+    <None Update="Slots/TutorialDataSpin9985.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -1,0 +1,287 @@
+# Hợp đồng dây — Plinko (608, client 270) đời B (Go88, Hitclub)
+
+Ngày: 2026-12-27 · Trạng thái: HIỆN HÀNH — dây Plinko trong client đời B (Go88, Hitclub). Họ game mới, chưa có ở Sunwin.
+
+Mục lục: 1 Phong bì và định tuyến · 2 Lệnh client gửi · 3 Khung server gửi · 4 Bàn đinh và thanh Lượt Quay ·
+5 Vòng quay may mắn · 6 Mini game · 7 Thử Vận May · 8 Hũ · 9 Tiền: một lần quay là một giao dịch · 10 Hitclub khác gì ·
+11 🔴 Bẫy của client — bất biến phải giữ · 12 Câu hỏi mở
+
+**Nguồn** (HEAD lúc đọc):
+- Go88 `Client/go88-m1`, HEAD `e0ac4b3df`, gốc `assets/scripts/`, Plinko ở `T649/`;
+- Hitclub `Client/hitclub`, HEAD `fa790affa`: **cùng tệp từng byte**, chỉ khác số thư mục import (Plinko ở `T650/`) — đo ở §10;
+- backend: làn `game/plinko` trên `main daf1856f6`.
+
+Ký hiệu: **[ĐỌC]** — mở đúng dòng đó ngày 2026-12-27; **[ĐO]** — phép đo trên tệp, có nêu cách; **[CHỌN]** — ta chọn, client
+không ép (luật, trọng số, tỉ lệ trả).
+
+Viết tắt — client Go88 dưới `assets/scripts/T649/` (trừ khi ghi khác):
+
+| Viết tắt | Tệp | Viết tắt | Tệp |
+|---|---|---|---|
+| PM | `PlinkoMessage.ts` | PMGD | `PlinkoMiniGameData.ts` |
+| PRH | `PlinkoRequestHandle.ts` | PMGC | `PlinkoMiniGameController.ts` |
+| PC | `PlinkoController.ts` | PW | `PlinkoWheel.ts` |
+| PCM | `PlinkoCommon.ts` | MCH | `../T642/MessageCardGameHandler.ts` |
+
+Mã của ta, dưới `backend/src/`:
+
+| Viết tắt | Tệp |
+|---|---|
+| PWI | `Platform.Protocol/Plinko/PlinkoWire.cs` |
+| PF | `Platform.Protocol/Plinko/PlinkoFrames.cs` |
+| PWR | `Platform.GameHost/Games/Plinko/PlinkoWires.cs` |
+| PCMD | `Platform.GameHost/Games/Plinko/PlinkoCommands.cs` |
+| PSS | `Platform.Infrastructure/Games/Plinko/PlinkoSpinStore.cs` |
+| BOARD · WHEEL · MINI · METER | `Games.Plinko/Board.cs` · `LuckyWheel.cs` · `MiniGame.cs` · `Meter.cs` |
+
+---
+
+## 1. Phong bì và định tuyến
+
+| Hạng mục | Dây | Nguồn |
+|---|---|---|
+| Socket | Socket mini, zone `"MiniGame"` — chung với Tài Xỉu và các mini slot. Đăng nhập, ping/pong: `HOP-DONG-TAI-XIU.md` §1 | PRH:12-14 [ĐỌC] |
+| Khung lên | `["6","MiniGame","plinkoPlugin",{cmd,…}]`, gửi bằng `JSON.stringify` (chỉ JSON văn bản) | PRH:20-26, 31-34, 38-42 [ĐỌC] |
+| Kiểu `[0]` | **Chuỗi** `"6"` (khác mini slot, nơi `[0]` là số 6) | PRH:20 [ĐỌC] |
+| Khung xuống | `[5,{cmd,…}]` → `onReceiveMessageMiniGame(t,e,i)`, rẽ theo `i.cmd` | PC:258-304 [ĐỌC] |
+| Lọc game | Chỉ 1304 kiểm `i.gid == GAME.PLINKO`; **1902, 1901, 1903, 1907, 1908, 1302 KHÔNG mang `gid`** và không bị lọc | PC:281 [ĐỌC] |
+| gid của client | `GAME.PLINKO = 270`; ô sảnh `vgs_270`; bundle `subgames/plinko`; scene `Plinko` | MCH:116, 179 [ĐỌC] |
+| gid chuẩn của ta | **608**, họ mới. Dây đời B ánh xạ 270 ⇄ 608 ở một chỗ: `PlinkoWire.ClientGameId` | PWI; PlinkoGame.cs:18-21 |
+| Định tuyến phía ta | Theo (zone, plugin, cmd) như mọi lệnh khác: `ZoneCommand` ở PCMD, không bao giờ theo `cmd` trần (CLAUDE.md §8) | PCMD |
+
+**1302 dùng chung với mini slot.** Ở client, 1302 là ERROR_MESSAGE của Plinko (PM:8) nhưng cũng là trả lời SPIN của mini slot.
+Hai game khác plugin (`plinkoPlugin` ≠ `slotMachinePlugin`), nên định tuyến theo (zone, plugin, cmd) không lẫn. Ta trả lỗi của một
+lần quay **trên chính lệnh đã hỏi** (1901 hoặc 1903) kèm ô `mgs`, vì chỉ đường đó mới mở lại nút cho người chơi (§3.6).
+
+---
+
+## 2. Lệnh client gửi — đúng ba lệnh
+
+| cmd | Tên | Thân | Khi nào | Nguồn |
+|---|---|---|---|---|
+| 1902 | SUBSCRIBLE | `{cmd, gid:270}` | Vào scene | PRH:30-36 [ĐỌC] |
+| 1901 | SPIN_NORMAL | `{cmd, b, nB, aid:1, gid:270}` | Bấm thả bi; `b` là **tiền cược một bi**, `nB` là số bi | PRH:18-29 [ĐỌC] |
+| 1903 | TEST_LUCKY | `{cmd, b, gid:270}` | Bấm "Thử Vận May" | PRH:37-44 [ĐỌC] |
+
+- `b` ∈ `lsBetLevel = [100, 500, 1000, 5000, 10000]` (PC:96) · `nB` ∈ `lsCountBallDropsPerSpin = [10, 30, 60]` (PC:97) [ĐỌC].
+  Một lần quay cược `b × nB` (PC:193-195 `TotalBet`) [ĐỌC].
+- Client chặn `b <= 0` trước khi gửi (PRH:19) nhưng **không** chặn gì khác: ta kiểm lại cả hai và từ chối `InvalidBet`.
+- `aid:1` ghi cứng, ta bỏ qua.
+- Client **không gửi gì khác**: không có lệnh xin lịch sử, không có lệnh rời bàn, không có lệnh cho mini game — mini game chạy
+  hoàn toàn bằng dữ liệu đã nhận (§6). [ĐO] `grep -n "PlinkoRequestHandle.getInstance()" T649/*.ts` ra đúng ba hàm được gọi:
+  `subscribe` (PC:249, 368, 372, 401 — vào scene và mỗi lần nối lại), `testLuckySpin` (PC:446), `spin` (PC:510).
+
+---
+
+## 3. Khung server gửi
+
+### 3.1 1902 — trả lời subscribe
+
+```json
+[5, {"cmd":1902, "sid":0, "iF":true, "aBn":[0,0.2,0.5,2,6,25,150,1000],
+     "bs":[{"b":100,"cP":0,"tP":35000}, …], "Js":[{"b":100,"J":500000}, …]}]
+```
+
+| Ô | Nghĩa | Nguồn |
+|---|---|---|
+| `aBn` | **Mọi hệ số của bàn**, client tự sắp tăng dần và giữ làm `lsHeSoConfig` | PC:324-326 [ĐỌC] |
+| `bs` | Thanh "Thử Vận May" từng mức cược: `b` mức cược, `cP` điểm đang có, `tP` điểm đầy | PC:714-731 [ĐỌC] |
+| `Js` | Hũ từng mức cược: `b` mức cược, `J` số tiền | PC:732-745 [ĐỌC] |
+| `iF` | Bật ba thẻ hướng dẫn — chỉ lần đầu người chơi vào game | PC:267 [ĐỌC] |
+| `sid` | Client gán vào `sessionID`; không dùng lại ở lệnh nào | PC:265 [ĐỌC] |
+
+### 3.2 1901 — trả lời một lần quay
+
+```json
+[5, {"cmd":1901, "sid":12345, "iLw":false, "mLw":0, "wALw":0, "wMn1":false, "wMn2":false,
+     "tWA":1200, "rs":[{"bn":0.2,"sP":0,"wA":20,"p":0}, …]}]
+```
+
+| Ô | Nghĩa | Nguồn |
+|---|---|---|
+| `rs[]` | Một phần tử mỗi bi, **đúng `nB` phần tử**, theo thứ tự rơi | PC:519-542 [ĐỌC] |
+| `rs[].bn` | Hệ số ô bi rơi vào. 🔴 Phải là **một phần tử của `aBn`**, so bằng `===` | PCM:229-263 [ĐỌC] |
+| `rs[].wA` | Tiền bi đó trả | PC:481-500 [ĐỌC] |
+| `rs[].p` | Điểm bi đó cộng vào thanh Thử Vận May; `> 0` làm client chọn đường đi qua đinh thưởng | PC:481-500; PCM:229-263 [ĐỌC] |
+| `rs[].sP` | Phần bi đó nạp vào thanh **Lượt Quay** — **phân số của 1**, không phải phần trăm | PCM:264-292 [ĐỌC] |
+| `iLw` | Có vòng quay may mắn sau khi bi rơi hết | PC:519-525; 601-647 [ĐỌC] |
+| `mLw` | Hệ số vòng quay dừng lại (0 = ô BONUS) | PC:521; PW:59-100 [ĐỌC] |
+| `wALw` | **Tiền** vòng quay trả. Client KHÔNG nhân: nó hiện đúng số này | PC:522, 615 [ĐỌC] |
+| `wMn1`, `wMn2` | Có mini game vòng 1 / vòng 2 | PC:523-524, 620-646 [ĐỌC] |
+| `tWA` | **Tổng tiền cả lần quay** — bi + vòng quay + mini game + hũ. Client đếm số dư lên tới đây và so với `10 × TotalBet` để bật Big Win | PC:526-531, 649-657 [ĐỌC] |
+| `sid` | Mã lần quay; client gán vào `sessionID` | PC:276 [ĐỌC] |
+
+### 3.3 1908 — cả mini game
+
+```json
+[5, {"cmd":1908, "sid":12345,
+     "1":[{"sid":12345,"cLv":1,"nLv":2,"iLw":true,"mLw":2,"wALw":2000,"tP":35000,"tWA":9000,"iJ":false,"jpM":0,"nB":40}, …],
+     "2":[ … ]}]
+```
+
+- Khoá là **chuỗi** `"1"` (vòng một) và `"2"` (vòng hai); client hỏi bằng `hasOwnProperty("1")` / `("2")` — PMGD:21, 47 [ĐỌC].
+- Mỗi phần tử là một **cấp**: `cLv` đếm **từ 1** (client đọc bi vào `lsLevels[cLv - 1]`, PMGD:77-90) [ĐỌC]; `nLv` là cấp kế
+  (0 nếu hết); `nB` số bi của cấp; `tP` vòng điểm của cấp (mặc định client 35000 nếu thiếu, PMGD:33) [ĐỌC]; `iLw`/`mLw`/`wALw`
+  vòng quay của cấp; `iJ`/`jpM` nổ hũ; `tWA` tiền cấp đó trả.
+
+### 3.4 1907 — bi của một cấp
+
+```json
+[5, {"cmd":1907, "id":1, "cLv":1, "rs":[{"wA":100,"p":0,"sP":0,"bn":0.5}, …]}]
+```
+
+`id` 1 hay 2 là vòng; `cLv` cấp (đếm từ 1); `rs[]` như §3.2 — PMGD:77-92 [ĐỌC].
+
+🔴 **Mọi 1907 phải đi cùng lượt với 1908.** Khi một cấp bắt đầu, client thả **đúng những bi nó đang giữ** và không hỏi thêm
+(PMGC:152-161) [ĐỌC]; cấp nào chưa có bi thì màn hình đứng im. Ta gửi `[1901, 1908, 1907 × số cấp, 1304]` trong một lượt
+(PWR `Spun`).
+
+### 3.5 1304 — hũ
+
+```json
+[5, {"cmd":1304, "gid":270, "Js":[{"b":100,"J":500123}, …]}]
+```
+
+Chỉ khung này mang `gid`; thiếu hoặc sai gid thì client bỏ im lặng — PC:280-281 [ĐỌC].
+
+### 3.6 Từ chối và lỗi
+
+- Từ chối một lần quay: trả **trên chính cmd đã hỏi** kèm `mgs` — 1901 có `mgs` ⇒ client hiện hộp thoại, bật lại nút thả bi và
+  nút mũi tên, xoá dữ liệu phiên (PC:269-275); 1903 có `mgs` ⇒ tương tự (PC:293-305) [ĐỌC].
+- 1302 chỉ dùng cho lỗi ngoài hai lệnh đó: client hiện hộp thoại rồi mở lại nút (PC:261-263) [ĐỌC].
+- Câu chữ tiếng Việt gom ở `PlinkoMessages` (PWI).
+
+| Từ chối | Câu |
+|---|---|
+| `InvalidBet` | "Mức cược không hợp lệ." |
+| `GameClosed` | "Trò chơi đang bảo trì." |
+| `InsufficientFunds` | "Số dư không đủ." |
+| `SessionEnded` | "Phiên đăng nhập đã kết thúc." |
+| `NotEnoughPoints` | "Chưa đủ điểm để thử vận may." |
+| `MeterChanged` | "Vui lòng thử lại." |
+
+---
+
+## 4. Bàn đinh và thanh Lượt Quay [CHỌN]
+
+- 8 bậc, 15 ô: hệ số `[0, 0.2, 0.5, 2, 6, 25, 150, 1000]`, ô giữa (bậc 0) là **0 và là ô Lượt Quay** — BOARD.
+- Trọng số một bi (phần triệu): `225326, 183289, 122192, 61096, 18000, 2500, 250, 10` cho bậc 0…7, hai bên bậc > 0 chia đôi.
+  Tổng **đúng 1 000 000**, khẳng định ngay trong `static Board()` — hỏng là ném lúc nạp lớp (BOARD).
+- Bi vào ô giữa nạp thanh Lượt Quay. Ngưỡng đầy: **5** bi ở 10 bi/lần quay, **10** ở 30, **16** ở 60 (WHEEL `BarThresholds`).
+  Ta gửi `sP = 1/ngưỡng` cho mỗi bi giữa, **bi thứ ngưỡng lấy phần dư** để tổng đúng 1 — client chỉ nổ khi
+  `progress >= .9999999` (PCM:264-292) [ĐỌC]; cộng dồn số thập phân thiếu một phần tỉ là thanh không bao giờ đầy.
+- Bi không vào ô giữa gửi `sP = 0`.
+
+---
+
+## 5. Vòng quay may mắn [CHỌN]
+
+- Chỉ quay khi thanh Lượt Quay đầy trong chính lần quay đó.
+- Ô dừng được của client: `0.5, 1, 2, 5, 10, 20, 100` và **BONUS** (`mLw = 0`) — PW:59-100 [ĐỌC]. Trọng số ta đặt:
+  `300, 280, 200, 120, 55, 24, 1` và BONUS `20`.
+- `wALw` = `mLw × b` (cược **một bi**), ô BONUS trả 0 và mở mini game.
+- 🔴 Hệ số ngoài bảy ô đó (và khác 0) ⇒ không có animation dừng ⇒ `rollDoneFunction` không bao giờ chạy ⇒ treo màn hình
+  (PW:47-55 bỏ qua animation tên chứa "appear") [ĐỌC]. `LuckyWheel.IsDrawable` chặn ở tầng luật.
+
+---
+
+## 6. Mini game [CHỌN]
+
+- Vào bằng ô BONUS của vòng quay chính, hoặc bằng "Thử Vận May" thắng (§7).
+- Vòng một: 1 hoặc 2 cấp (cấp hai 40 %). Vòng hai: 10 %. Số bi cấp một bốc trong `20, 30, … 100`; cấp hai trong `40, 60, 80, 100`.
+- 🔴 Bánh xe bi thưởng vẽ **`nB / 2^(cLv−1)`** và chỉ có animation cho `20, 30, … 100` (PMGC:314-338; PW:101-142) [ĐỌC].
+  Vì vậy cấp hai chỉ nhận số bi chia hết cho 2 và thương vẫn trong bảng. `MiniGameRules.IsDrawableBallCount` giữ điều này, có test
+  đi hết mọi thang server sinh được.
+- Mỗi cấp có 25 % vòng quay (bảng ô **không có BONUS** — PW:143-177 [ĐỌC]), 0,2 % nổ hũ.
+- Bi mini game **không cược gì**: chúng không góp hũ và không tính vào tiền cược.
+- 🔴 Một lượt mini game **không trả gì cả** thì không có bút toán nào để ghi (sổ cái đòi ≥ 2 bút toán, `LDG02`). Luật đặt một sàn:
+  bi cuối của cấp một rơi ra ngoài ô giữa nếu mọi bi đều vào ô giữa (MINI `DrawFalls`, một lần trong 10¹³).
+
+---
+
+## 7. Thử Vận May
+
+- Vòng điểm: `tP = 35 000` mỗi mức cược, lưu **theo người chơi × mức cược** (`game.plinko_meter`).
+- Mỗi bi có 12,5 % mang `p = 134` điểm (METER). Client bật nút khi `cP/tP ≥ 1 %` (PC:574) [ĐỌC].
+- Bấm nút: ta tung một lần, xác suất thắng = `cP / tP`, rồi **xoá sạch điểm** dù thắng hay thua (PC:430-440 cũng đặt
+  `currentPoint = 0` ngay) [ĐỌC]. Thắng ⇒ mở một mini game (gửi 1903 `w:true`, rồi 1908 + 1907).
+- Chống bấm hai lần: xoá điểm bằng `UPDATE … WHERE points = <giá trị đã đọc>` và đòi đúng 1 dòng; lần thứ hai nhận
+  `MeterChanged`. Cùng `request_id` thì đọc lại kết quả cũ từ `game.plinko_try` (PSS).
+- Lượt **thua** không chuyển đồng nào nên chạy trong giao dịch thường, không qua sổ cái; lượt **thắng** là một giao dịch sổ cái
+  đầy đủ (§9).
+
+---
+
+## 8. Hũ
+
+- Một hũ cho mỗi mức cược, tài khoản sổ cái `AccountKind.PlinkoJackpot = 80`, hạt giống `5 000 × mức cược`, góp **1 %** tiền cược
+  (`JackpotContributionBp = 100`).
+- Nổ trong mini game (0,2 % mỗi cấp): trả cả hũ, rồi hũ được nạp lại hạt giống trong **cùng** giao dịch.
+- Admin ép nổ: trang P8 (gói 4).
+
+---
+
+## 9. Tiền: một lần quay là một giao dịch
+
+- Một 1901 = **một** giao dịch sổ cái: cược, mọi bi, vòng quay, cả hai mini game và hũ. Khoá chống trùng
+  `pk:spin:<request_id>`; tham chiếu `(LedgerReferenceKind.PlinkoSpin = 48, spin_id)`; khoá dòng: ví người chơi, quỹ nhà, hũ của
+  mức cược.
+- 1907/1908 chỉ là trình bày, gửi **sau COMMIT** (PCMD).
+- Bút toán: `ví = trả − cược` · `hũ = góp + nạp lại − trả hũ` · `quỹ nhà = cược − góp − trả − nạp lại`. Tổng bằng 0.
+- Đọc lại một `request_id` đã quay trả **đúng khung cũ**: chỉ phần ngẫu nhiên được lưu (`steps`, `meter_points`, `wheel_bp`,
+  `mini`), mọi thứ còn lại tính lại bằng chính hàm luật đã sinh ra nó (PSS `ReadTakenAsync`).
+
+---
+
+## 10. Hitclub khác gì
+
+Không khác gì. [ĐO] `diff` bảy tệp Plinko của hai client sau khi che số thư mục import (`sed 's#\.\./T[0-9]\{3\}/#../TXXX/#g'`)
+ra **0 dòng** cho `PlinkoController`, `PlinkoCommon`, `PlinkoMiniGameData`, `PlinkoMessage`, `PlinkoRequestHandle`, `PlinkoWheel`,
+`PlinkoMiniGameController`. Nên mọi `file:dòng` ở trên đúng cho cả hai; chỉ đổi `T649/` → `T650/`.
+
+---
+
+## 11. 🔴 Bẫy của client — bất biến phải giữ
+
+| Bẫy | Hậu quả | Chốt |
+|---|---|---|
+| `bn` không có trong `aBn` | Client **bỏ bi**, không đếm ⇒ lần quay không bao giờ kết thúc, nút khoá vĩnh viễn (PC:481-500 kiểm `null != s`) | `Board.Multipliers` là nguồn duy nhất của cả `aBn` lẫn `bn` |
+| `mLw` ngoài bảy ô (và ≠ 0) | Vòng quay không có animation dừng ⇒ treo | `LuckyWheel.IsDrawable` |
+| `nB / 2^(cLv−1)` ngoài `20…100` | Bánh xe bi thưởng không dừng ⇒ treo | `MiniGameRules.IsDrawableBallCount` + CHECK trong V890 |
+| Tổng `sP` < 1 | Thanh Lượt Quay không đầy dù đủ bi | bi cuối lấy phần dư |
+| 1907 đến sau khi cấp bắt đầu | Cấp không có bi, màn hình đứng | gửi mọi 1907 cùng lượt với 1908 |
+| Thiếu `gid` ở 1304 | Hũ không cập nhật, im lặng | `PlinkoFrames.Jackpots` luôn ghi `gid` |
+| Đặt tên tự động (`camelCase`) | `aBn` → `abn`, client đọc `undefined` | mọi ô viết tay trong `PlinkoFrames` |
+
+---
+
+## 12. Lịch sử mọi game
+
+Cảnh Plinko **không có** nút lịch sử của riêng nó (không tệp nào trong `T649/` nhắc tới LSC hay popup lịch sử; chỉ có nhãn hũ `lbJackpot`,
+`PlinkoController.ts`:93). Lần quay hiện ở tab "Lịch sử cược" của hộp hồ sơ — lịch sử mọi game
+([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.9) — và ô "Cược" ĐỌC chi tiết vì `vgs_270` nằm trong `allowShowGameYourBet`
+(`T607/RMCGameYourBetOK.ts`:32, Hitclub cùng dòng).
+
+- **Một dòng một lần quay**, khoá sổ cái `LedgerReferenceKind.PlinkoSpin` (48): `HistoryRounds.PlinkoSpinsAsync` đọc thẳng `game.plinko_spin`.
+  Ván quyết toán ngay khi dòng được ghi (§9) nên không có lần quay "chưa xong" và không bao giờ có huỷ-hoàn.
+- **"Cược" lấy từ dòng của chính lần quay** (`SpinStake` = `total_bet`), không lấy cử động trên ví: cược và trả là MỘT bút toán nên ví chỉ
+  đổi bằng phần ròng — y như slot. Mini game của một "Thử Vận May" thắng (kind 2) cược 0 ⇒ **không nhiệm vụ nào đếm nó**
+  (`GameHistory.ReadEndedRoundsAsync` bỏ ván cược 0), nhưng vẫn là một dòng lịch sử.
+- **Chữ**: `Cược <tiền>` · `<n> bi: <k> ô <hệ số>×, …` (ô trả cao trước), rồi `vòng quay <hệ số>×` / `vòng quay BONUS`, `mini game <n> cấp`
+  (`+ <n> cấp` nếu có vòng hai), `nổ hũ`. Lần "Thử Vận May": `Thử vận may` + `mini game …`. Tên game: `Plinko`
+  (`HistoryWords.ServiceOf`, đúng `gameName` của ô sảnh `vgs_270`); `gameNameConvert` không có khoá nào cho nó nên client in thẳng.
+- **`game_your_bet`**: `AllGamesCell.Plinko` → JSON mang **cả hai** nhánh của ô (bảng ở §4.9). Mặc định `isGYBUseFE` tắt nên ô in `sm`;
+  nếu cổng bật nó, các số `b`, `nB`, `tWA`, `mG`, `mNs`, `jpa` đủ để ô tự viết chữ.
+- Chốt: `GenBAllGamesGuardTests` (608 ⇒ `PlinkoSpin`, ô phải khác `None`) · `AllGamesDetailHistoryTests` (ván ép 150×: "Cược" = cả tiền cược
+  dù ví chỉ đổi phần ròng).
+
+🔴 Còn thiếu (gói sau): lần **nổ hũ** không ghi `game.jackpot_pop` (hũ Plinko nổ trong chính giao dịch lần quay, `plinko_spin.jackpot_won`),
+nên bảng vàng và tin nổ hũ ở sảnh chưa thấy nó. Chỉ là trình bày, không chạm tiền.
+
+---
+
+## 13. Câu hỏi mở
+
+1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
+2. Bảng xếp hạng `vgs_270`: gói 3.
+3. Trang quản trị (đặt kết quả, chỉnh tỉ lệ, ép nổ hũ, auto thua): gói 4.

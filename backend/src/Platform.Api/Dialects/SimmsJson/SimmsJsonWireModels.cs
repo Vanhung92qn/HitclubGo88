@@ -46,13 +46,37 @@ internal sealed record SessionReply(
 /// The frame of the avatar the player picked ("Avatar0".."Avatar59", <c>AvatarNames</c>); left out when it picked none, so the page keeps
 /// the one it remembers (T592/LoadingScene.ts:458, T619/PopupDangNhap.ts:659 both read it only when it is there).
 /// </param>
+/// <param name="Otps">
+/// The authenticators the player has registered, each <c>{type, enable}</c> — only <c>"TOTP"</c> is served. The security tab lives on this:
+/// the client clears every flag and then reads this array ([H] T592/LoadingScene.ts:429-444, T619/PopupDangNhap.ts:610-623; [G] T592/
+/// LoadingScene.ts:416-431, T619/PopupDangNhap.ts:610-623). Left out for a player with none, which those loops read as none.
+/// </param>
+/// <param name="AllowLogin">
+/// <c>allow_login</c> and the three below: the switches of the registered authenticator, read into <c>OTPInfo</c> straight from
+/// <c>data[0]</c> ([H] T606/GameConfigManager.ts:515-528, [G] :515-528) and shown as the tab's check marks (UserSecurityOTPActive.
+/// updateSetting). Left out with the array: the client's own defaults are then all off.
+/// </param>
 internal sealed record SessionData(
     [property: JsonPropertyName("session_id")] string SessionId,
     [property: JsonPropertyName("token")] string Token,
     [property: JsonPropertyName("token2")] string Token2,
     [property: JsonPropertyName("username")] string Username,
     [property: JsonPropertyName("fullname")] string Fullname,
-    [property: JsonPropertyName("avatar"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Avatar = null);
+    [property: JsonPropertyName("avatar"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Avatar = null,
+    [property: JsonPropertyName("otps"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<OtpTypeState>? Otps = null,
+    [property: JsonPropertyName("allow_login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowLogin = null,
+    [property: JsonPropertyName("allow_login_other_device"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowLoginOtherDevice = null,
+    [property: JsonPropertyName("allow_withdraw"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowWithdraw = null,
+    [property: JsonPropertyName("allow_withdraw_safe"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowWithdrawSafe = null);
+
+/// <summary>
+/// One entry of <c>otps</c>: the kind of authenticator and whether it is on. <c>type</c> is the client's own spelling,
+/// <c>OTP.E_AUTHENTICATOR = "TOTP"</c> ([H] T642/GetOTPButton.ts:13, [G] T641/GetOTPButton.ts:14); "TELEGRAM" and "SMS" are kinds this
+/// server does not serve.
+/// </summary>
+internal sealed record OtpTypeState(
+    [property: JsonPropertyName("type")] string Type,
+    [property: JsonPropertyName("enable")] bool Enable);
 
 /// <summary>
 /// The profile popup's one command, <c>user.update_info_url</c> (SimmsJsonRest.Account.cs): only what the server reads. <c>avatar</c> is a
@@ -137,6 +161,66 @@ internal sealed record SafeBalances(
 internal sealed record SafeTransferForm(
     [property: JsonPropertyName("amount")] long? Amount,
     [property: JsonPropertyName("type")] string? Type);
+
+/// <summary>
+/// The QR of a pending authenticator ([H] T627/LayerUserSecurityEAuthen.ts:141-147, [G] T626/…:147-153 read <c>data[0]</c> whenever
+/// <c>code</c> is 200, unguarded): ONE string, the <c>data:image/png;base64,…</c> the client hands to an <c>Image</c>.
+/// </summary>
+internal sealed record TotpQrReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<string> Data);
+
+/// <summary>
+/// Every answer of the security tab that carries the switches: registering ([H] LayerUserSecurityEAuthen:106-114 takes <c>data[0]</c> for
+/// <c>OTPInfo</c>) and the settings ([H] T628/UserSecurityOTPActive.ts:84-89, which reads <c>data[0]</c> when <c>status</c> is "OK"). The
+/// list is empty when no authenticator stands — an unbind, or a refusal: both popups guard the entry, and neither reads <c>data</c>
+/// unless it is there.
+/// </summary>
+internal sealed record OtpStateReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<OtpSwitches> Data);
+
+/// <summary>
+/// The switches as <c>GameConfigManager.updateOTPInfo</c> reads them ([H] T606/GameConfigManager.ts:515-528): the same four keys the
+/// login and the session check carry in <c>data[0]</c>.
+/// </summary>
+internal sealed record OtpSwitches(
+    [property: JsonPropertyName("allow_login")] bool AllowLogin,
+    [property: JsonPropertyName("allow_login_other_device")] bool AllowLoginOtherDevice,
+    [property: JsonPropertyName("allow_withdraw")] bool AllowWithdraw,
+    [property: JsonPropertyName("allow_withdraw_safe")] bool AllowWithdrawSafe);
+
+/// <summary>
+/// Registering an authenticator ([H] LayerUserSecurityEAuthen:101-105): the kind — "TOTP", the only one served — and a code from the app
+/// that scanned the QR. <c>fg_id</c> is sent along and not read.
+/// </summary>
+internal sealed record TotpRegisterForm(
+    [property: JsonPropertyName("type")] string? Type,
+    [property: JsonPropertyName("otp_code")] string? OtpCode);
+
+/// <summary>An unbind ([H] LayerUserSecurityEAuthen:60-62): a code from the authenticator being taken away, and nothing else.</summary>
+internal sealed record TotpCodeForm(
+    [property: JsonPropertyName("otp_code")] string? OtpCode);
+
+/// <summary>
+/// The security tab's switches as it sends them ([H] T628/UserSecurityOTPActive.ts:141-171, [G] T627/…:141-171): <c>login_action</c> one
+/// of "ALLOW_LOGIN", "ALLOW_LOGIN_OTHER_DEVICE", "DISABLE_LOGIN_OTP"; <c>withdraw_actions</c> the two numbered switches; <c>otp_code</c> a
+/// code from the registered authenticator. <c>otp_type</c>, <c>fg_id</c> and <c>browser</c> are sent along and not read.
+/// </summary>
+internal sealed record OtpSettingForm(
+    [property: JsonPropertyName("login_action")] string? LoginAction,
+    [property: JsonPropertyName("otp_code")] string? OtpCode,
+    [property: JsonPropertyName("withdraw_actions")] IReadOnlyList<OtpWithdrawAction>? WithdrawActions);
+
+/// <param name="Type">99 a cashier withdrawal, 101 taking coins out of the safe (UserSecurityOTPActive.generateData).</param>
+/// <param name="IsEnable">Whether a code is asked for it.</param>
+internal sealed record OtpWithdrawAction(
+    [property: JsonPropertyName("type")] int Type,
+    [property: JsonPropertyName("is_enable")] bool IsEnable);
 
 /// <summary>
 /// [H] T075/SlotLSCView.reloadWithData: <c>data</c>, a page of rows, and <c>total</c>, every row there is (the page count). Pha 3, C7a.
@@ -277,7 +361,35 @@ internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("sessionId")] long SessionId,
     [property: JsonPropertyName("symbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<short>? Symbols,
     [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines = null,
-    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null);
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null,
+    // Mèo Tài Lộc alone: its cell steps through the tumble and reads neither symbols nor paylines (T074/TableCellLSH.ts:59-70).
+    [property: JsonPropertyName("respinSymbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<short>>? RespinSymbols = null,
+    [property: JsonPropertyName("rwls"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>>? Tiers = null);
+
+/// <summary>One symbol that paid on one tier of Mèo Tài Lộc's tumble: <c>{sbId, crd, sbC}</c> (T677/RollerCandy.ts:53-66).</summary>
+internal sealed record MeoTaiLocTierWin(
+    [property: JsonPropertyName("sbId")] short Symbol,
+    [property: JsonPropertyName("crd")] long Amount,
+    [property: JsonPropertyName("sbC")] int Count);
+
+/// <summary>Mèo Tài Lộc's free spin multiplier as its history cell reads it: <c>MG.rate</c> (T073/TableCellLSC_Slot.ts:102-107).</summary>
+internal sealed record MeoTaiLocRateShown([property: JsonPropertyName("rate")] int Rate);
+
+/// <summary>
+/// A spin of Mèo Tài Lộc as its bet-history cell reads it (T073/TableCellLSC_Slot.ts:53-107): the tumble's grids and tiers, and the
+/// figures every slot's cell reads before it takes this game's branch. 🔴 No key here may hold the text <c>symbols</c> in lower case:
+/// the cell takes the other games' branch on <c>game_your_bet.indexOf("symbols") &gt;= 0</c> (:53).
+/// </summary>
+internal sealed record MeoTaiLocYourBet(
+    [property: JsonPropertyName("respinSymbols")] IReadOnlyList<IReadOnlyList<short>> RespinSymbols,
+    [property: JsonPropertyName("rwls")] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>> Tiers,
+    [property: JsonPropertyName("betlines")] IReadOnlyList<short> BetLines,
+    [property: JsonPropertyName("paylines")] IReadOnlyList<short> PayLines,
+    [property: JsonPropertyName("wls")] IReadOnlyList<long> LineWins,
+    [property: JsonPropertyName("MG"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MeoTaiLocRateShown? Multiplier,
+    [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines,
+    [property: JsonPropertyName("hFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpinsWon,
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin);
 
 /// <summary>
 /// T611/PopupXepHangGame.requestRanking → showRank (:755-835): <c>data</c>, the ranked players. No <c>event</c>: with one the client draws

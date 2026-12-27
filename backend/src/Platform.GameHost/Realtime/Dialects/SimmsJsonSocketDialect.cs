@@ -254,6 +254,13 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     public JsonArray? MailArrived() => Extension(new JsonObject { ["cmd"] = Int(ServerMessageCommand), ["t"] = Int(MailNotification) });
 
     /// <summary>
+    /// The inbox's REST count is this wire's only bell: both clients drop cmd 104's <c>ur</c> and <c>na</c> on the floor (Hitclub
+    /// T643/WSCardGameHandle.ts:349-353, Go88 T642:350-354 — <c>e.na; e.ur;</c>), and the lobby shows <c>inbox_user + inbox_system</c>
+    /// as the count answers them ([H] T589/LobbyViewController.ts:1433).
+    /// </summary>
+    public bool CountsInboxByItself => true;
+
+    /// <summary>
     /// cmd 10 BROADCAST_MESSAGE, one frame a line (MCH:216; T602/BroadCastBigWin.ts:29-32 sets the handler on the card socket and on
     /// the minigame socket, T602/BroadCast.ts:98-111 queues the line and shows it). The cmd 104 of the same change is stored and never
     /// drawn: both clients put its <c>bcm</c> in <c>BroadCast.listBroadCastMessage</c> (Hitclub T070/BaseScene.ts:330,

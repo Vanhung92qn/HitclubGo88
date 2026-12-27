@@ -5,14 +5,22 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.Slots.Witcher;
 using Games.TaiXiu.Classic;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.TamHoa;
+using Platform.Infrastructure.Games.RussianRoulette;
+using Platform.Protocol.RussianRoulette;
 using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
+using Platform.Protocol.HacHong;
+using Platform.Protocol.TamHoa;
+using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Protocol.XocDia.SevenGates;
 
@@ -85,10 +93,24 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// told (<see cref="IBatMonRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed between the close
 /// and the 6006), no <c>lRs</c> — for Hitclub's jackpot table line of gid 99, whose <c>mucCuoc</c> is empty; Go88's has none
 /// (docs/cong/go88/HOP-DONG-BAT-MON.md §11).</item>
+/// <item>Cò Quay Nga (611, the client's gid 98 — the row is written under it), on a portal that serves it and only while its jackpot runs
+/// (<paramref name="russianRoulette"/>: its round store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> what an 8000 or an
+/// 8006 has told (<see cref="IRussianRouletteRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed
+/// between the close and the 8006), no <c>lRs</c> — for both clients' jackpot table line of gid 98, whose <c>mucCuoc</c> is empty
+/// (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11).</item>
 /// <item>Bầu Cua FourReels (2012, the client's gid 14 — the row is written under it), only while its jackpot runs (<paramref name="bauCua"/>:
 /// its history store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> the pool as its table has told it
 /// (<see cref="BauCuaHistoryStore.ReadLobbyPoolAsync"/>), no <c>lRs</c> — for both clients' tile (<c>indexKey "0"</c>) and their jackpot
 /// table's line of gid 14, which hides itself under 50,000,000 (docs/cong/go88/HOP-DONG-BAU-CUA.md §9.1).</item>
+/// <item>Hắc Hồng (610, the client's gid 88 — the row is written under it), on a portal that serves it and only while its jackpot runs
+/// (<paramref name="hacHong"/>: its round store, else null) and its game is open: one row, <c>b</c> 0, <c>J</c> what a 5000 or a 5006 has
+/// told (<see cref="IHacHongRoundStore.ReadLobbyPoolAsync"/>: the amount popped until its round is paid — never the seed between the close
+/// and the 5006), no <c>lRs</c> — for the tile's label (<c>jackPotType "SingleMini"</c>, whose <c>jackPotDefault</c> is "0,000,000" on both
+/// clients) and Hitclub's jackpot table lines of gid 88, whose <c>mucCuoc</c> is empty; Go88's table has none
+/// (docs/cong/go88/HOP-DONG-HAC-HONG.md §11).</item>
+/// <item>Tam Hoa (602, the client's gid 89 — the row is written under it), as Bát Môn's (<paramref name="tamHoa"/>: its round store, else
+/// null; <see cref="ITamHoaRoundStore.ReadLobbyPoolAsync"/>): for the tile's label (<c>jackPotType "SingleMini"</c>) and both clients' jackpot
+/// table lines of gid 89, whose <c>mucCuoc</c> is empty (docs/cong/go88/HOP-DONG-TAM-HOA.md §11).</item>
 /// <item>Tài Xỉu Live (2305, the clients' gid 10110) and Xóc Đĩa Live (2306, 10109), while the game is open and its table told
 /// (<paramref name="live"/>: their narrators' — no read of the database here): one row, <c>b</c> 0, <c>J</c> the pool as the game's pages were
 /// last told it, 0 while its jackpot is off, for the jackpot table's lines of those gids, whose <c>mucCuoc</c> is empty; <c>lRs</c> the last
@@ -96,7 +118,8 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
-/// open; none else — never a 0 made up: the tile keeps the client's own label then (the lead's Q1, 15/12).
+/// open; and The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
+/// tile keeps the client's own label then (the lead's Q1, 15/12).
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
     TrenDuoiHistoryStore trenDuoi,
@@ -106,13 +129,27 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     LiveJackpotIcons liveJackpots,
     AviatorHistoryStore? aviatorClassic = null,
     IBatMonRoundStore? batMon = null,
+    IRussianRouletteRoundStore? russianRoulette = null,
     XocDiaLobbyResults? xocDia = null,
     BauCuaHistoryStore? bauCua = null,
+    IHacHongRoundStore? hacHong = null,
+    ITamHoaRoundStore? tamHoa = null,
     bool xocDiaJackpot = false,
-    IReadOnlyList<ILiveGenerationBLobbyRow>? live = null) : ILobbyJackpotRows
+    IReadOnlyList<ILiveGenerationBLobbyRow>? live = null,
+    Cc30SlotPoolReader? cc30Slots = null) : ILobbyJackpotRows
 {
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
+
+    /// <summary>
+    /// The Witcher's tile and the one key its four bet tabs read (go88.capturedLobby.json:104-108, hitclub.capturedLobby.json:104-108: the
+    /// same <c>gameIdJackpot</c> and <c>mucCuoc</c> under 1K, 5K, 10K and 100K) — the in-game pools are keyed by bet level besides
+    /// (Cc30SlotFrame.PoolKey), which the lobby's table has no column for.
+    /// </summary>
+    public const string WitcherTileId = "kts_9985";
+
+    /// <inheritdoc cref="WitcherTileId"/>
+    public const string WitcherJackpotKey = "TWITCHER_JP_GRAND";
 
     /// <summary>C5 Baccarat BigWin, 324: the one C5 table whose tile reads a jackpot (its <c>baccarat2</c> entry of the profile).</summary>
     public static C5GenerationBTable BaccaratBigWin { get; } = C5GenerationBTables.All.Single(table => table.ConfigKey == "baccarat2");
@@ -167,9 +204,24 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             rows.Add(new LobbyJackpotShown(BatMonWire.ClientGameId, 0, batMonPool));
         }
 
+        if (russianRoulette is not null && await russianRoulette.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } roulettePool)
+        {
+            rows.Add(new LobbyJackpotShown(RussianRouletteWire.ClientGameId, 0, roulettePool));
+        }
+
         if (bauCua is not null && await bauCua.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } bauCuaPool)
         {
             rows.Add(new LobbyJackpotShown((short)BauCuaFourReelsWire.ClientGameId, 0, bauCuaPool));
+        }
+
+        if (hacHong is not null && await hacHong.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } hacHongPool)
+        {
+            rows.Add(new LobbyJackpotShown(HacHongWire.ClientGameId, 0, hacHongPool));
+        }
+
+        if (tamHoa is not null && await tamHoa.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } tamHoaPool)
+        {
+            rows.Add(new LobbyJackpotShown(TamHoaWire.ClientGameId, 0, tamHoaPool));
         }
 
         rows.AddRange((live ?? []).Select(table => table.LobbyRow).OfType<LobbyJackpotShown>());
@@ -177,8 +229,26 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         return rows;
     }
 
-    public async Task<IReadOnlyList<LobbyKeyedJackpot>> ReadKeyedAsync(CancellationToken cancellationToken) =>
-        [.. (await liveJackpots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
+    public async Task<IReadOnlyList<LobbyKeyedJackpot>> ReadKeyedAsync(CancellationToken cancellationToken)
+    {
+        var keyed = (await liveJackpots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
             .Where(icon => icon.GameId == BaccaratBigWin.GameId)
-            .Select(icon => new LobbyKeyedJackpot(BaccaratBigWin.PageId, BaccaratBigWinKey, icon.Amount))];
+            .Select(icon => new LobbyKeyedJackpot(BaccaratBigWin.PageId, BaccaratBigWinKey, icon.Amount))
+            .ToList();
+        if (cc30Slots is not null)
+        {
+            // The one number four tabs read is the headline one: the GRAND of the largest bet, which the client's own label shows before
+            // the host answers (Config9985.js DEFAULT_TRIAL_JACKPOT 5e7, the tile's jackPotDefault "55,000,000"). A closed game has no row
+            // (Cc30SlotPoolReader.ReadIconPoolsAsync reads the open games alone), and so no made-up 0.
+            var pools = (await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
+                .Where(pool => pool.GameId == WitcherGame.Gid)
+                .ToList();
+            if (pools.Count > 0)
+            {
+                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools.MaxBy(pool => pool.BetLevel).Amount));
+            }
+        }
+
+        return keyed;
+    }
 }

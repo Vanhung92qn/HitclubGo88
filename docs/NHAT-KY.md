@@ -3,6 +3,266 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
+
+- **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
+  quay vòng may mắn; ô BONUS của vòng quay mở mini game nhiều cấp (bi thưởng, vòng quay riêng, hũ); nút "Thử Vận May" đổi điểm lấy một mini game. Mỗi mức cược
+  một hũ. Hợp đồng dây: [`cong/go88/HOP-DONG-PLINKO.md`](cong/go88/HOP-DONG-PLINKO.md).
+- **Tệp chính**: `Games.Plinko/*` (luật thuần: `Board`, `LuckyWheel`, `MiniGame`, `Meter`, `PlinkoRules`; **mọi hằng số chỉnh game ở MỘT chỗ** — `PlinkoGame`);
+  `V890_plinko.sql` + mốc EF `20261228090000`; `Platform.Infrastructure/Games/Plinko/*` (`PlinkoSpinStore` là đường tiền, `PlinkoPoolReader`, `PlinkoMiniJson`);
+  `Reconciliation/LedgerReconciler.Plinko.cs` (6 phép); `Platform.Protocol/Plinko/*`; `Platform.GameHost/Games/Plinko/*`; `e2e/genb-plinko-flow.mjs` + pha
+  `plinko-flow` của `genb-local.mjs`.
+- **Nghiệp vụ**: một lần quay = **MỘT giao dịch sổ cái** (cược, mọi bi, vòng quay, cả hai vòng mini game, hũ) — lead chốt 27/12. `1907`/`1908` chỉ là trình bày,
+  gửi **sau COMMIT**. Tỉ lệ trả đo trên 20 triệu bi mỗi cỡ: **95,71 %** (10 bi) · **94,97 %** (30) · **95,09 %** (60), trong dải 94,5–96 % lead duyệt. Hũ: hạt
+  giống 5.000 lần mức cược, góp 1 % tiền cược, nổ trong mini game (0,2 % mỗi cấp) — trả hết pool rồi nhà cái nạp lại hạt giống **trong cùng giao dịch**.
+  "Thử Vận May": điểm lưu theo người chơi × mức cược; tiêu đúng một lần dù bấm hai lần (`UPDATE … WHERE points = <giá trị đã đọc>`, đòi 1 dòng), lượt thua không
+  đi qua sổ cái vì không chuyển đồng nào.
+- **Kiểm**: `Games.Plinko.Tests` 33/33 · `PlinkoSpinStoreTests` 11/11 trên PostgreSQL thật (gồm nổ hũ + đối soát sạch) · `PlinkoWireTests` 17/17 ·
+  `LiveMigrationTests` 16/16 (V890 chạy thật) · `*Reconcil*` 350 · `Platform.Api.Tests` 180/180 · `Platform.Architecture.Tests` 120/120 · golden composition
+  ghi lại (9 dòng Plinko ở hai tệp `gamehost.hitclub*`, danh sách đối soát của worker dời số).
+- **Bốn phép đột biến**: (1) bảng trọng số bàn đinh `10 → 20` và `SecondLevelCounts 60 → 50` ⇒ test luật ĐỎ; (2) khoá chống trùng của lần quay thành duy nhất mỗi
+  lần thử ⇒ `One_order_is_one_spin_however_often_it_is_asked` ĐỎ (trùng khoá chính `plinko_spin_pkey`); (3) `Guid.NewGuid()` trở lại trong vòng thử lại ⇒ hai
+  bài `PlinkoWireTests` ĐỎ; (4) `SpinStake` của lần quay thành `null` ⇒ `A_plinko_line_stakes_the_whole_spin…` ĐỎ với đúng cái sai nó canh: "Cược" đọc ra
+  **0** trên ván thắng (không đồng nào ra khỏi ví) thay vì 1.000. Khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi chạy lại trên build `--no-incremental`.
+- **Một ván trên client thật** (`e2e/genb-local.mjs` pha `plinko-flow`, client Go88 build `b29a73f31`): vào từ ô sảnh `vgs_270`, "Thử Vận May" thắng mở mini game
+  **hai cấp** (40 bi rồi 60 bi, mỗi cấp một bánh xe `0,5×` và `1×`, trả 10.320) — client chạy hết, nút mở lại; rồi hai lần quay operator ra lệnh
+  (`game.plinko_force`): mười bi vào cặp `0,2×` (trả 200), và năm bi ô giữa làm đầy thanh (năm nhịp `0,2` cộng đúng 1) ⇒ `iLw` true, `mLw` `0,5×`, trả 150. Ví
+  5.000.000 → 5.010.320 → 5.009.520 → 5.008.670, mỗi mốc khớp sổ cái; hũ 500.000 → 500.010 → 500.020 (góp 1 %); đối soát sau cùng **sạch** (26 tài khoản,
+  5 giao dịch, 13 bút toán); không vi phạm CSP, không lỗi trang, mọi socket trên site. Ràng buộc `nB / 2^(cLv−1) ∈ 20…100` đúng trên ván thật: 40/1 và 60/2.
+- **Lịch sử mọi game** (gói 3a, lead yêu cầu trước khi gộp): `vgs_270` nằm trong `allowShowGameYourBet` (`T607/RMCGameYourBetOK.ts`:32) nên ô "Cược" của hộp hồ sơ ĐỌC
+  chi tiết. Thêm khoá `LedgerReferenceKind.PlinkoSpin` vào `GameHistory.IsRound` + nhánh `HistoryRounds.PlinkoSpinsAsync`, `PlinkoDetail`, `HistoryWords.ServiceOf(608)`
+  = "Plinko" (đúng `gameName` của ô sảnh), `HistoryWords.PlinkoResult` (chữ: `10 bi: 1 ô 150×, 9 ô 0.2×, vòng quay 0.5×, mini game 2 cấp, nổ hũ`), ô
+  `AllGamesCell.Plinko` và `[608] = new("vgs_270", …)`. **"Cược" lấy từ dòng của chính lần quay** (`SpinStake` = `total_bet`) chứ không lấy cử động trên ví: cược và
+  trả là MỘT bút toán nên ván thắng không có đồng nào đi ra — y như slot. Mini game của "Thử Vận May" thắng cược 0 ⇒ không nhiệm vụ nào đếm, vẫn là một dòng.
+  `showDetailPlinko` rẽ theo `plinkoConfig.isGYBUseFE` (`T607/RMCPlinkoConfig.ts`:3-7, mặc định TẮT, cổng không gửi `plinkoConfig`) nên JSON mang **cả hai** nhánh:
+  `sm` cho nhánh đang chạy, cộng `b`/`nB`/`tWA`/`mG`/`mNs`/`jpa` cho nhánh kia. Hợp đồng: §12. Cảnh Plinko **không có** nút lịch sử riêng (chỉ nhãn hũ) nên không
+  có popup nào phải làm. Còn thiếu, đã báo lead: hũ nổ trong chính giao dịch lần quay nên không có dòng `game.jackpot_pop` ⇒ bảng vàng và tin nổ hũ ở sảnh chưa
+  thấy — trình bày, không chạm tiền.
+- **Cạm bẫy** (đều thành bất biến có chốt kiểm, hợp đồng §11):
+  - hệ số `bn` không có trong `aBn` ⇒ client **bỏ bi mà không đếm** ⇒ lần quay không bao giờ kết thúc, nút khoá vĩnh viễn (`PlinkoController.ts:481-500`);
+  - `mLw` ngoài bảy ô (và ≠ 0), hay `nB / 2^(cLv−1)` ngoài `20…100` ⇒ bánh xe không có animation dừng ⇒ `rollDoneFunction` không chạy ⇒ treo
+    (`PlinkoWheel.ts:47-55, 101-142`);
+  - `sP` là **phân số của 1**, client chỉ nổ thanh khi `>= .9999999` ⇒ bi giữa cuối cùng lấy phần dư để tổng đúng 1;
+  - mọi `1907` phải đi **cùng lượt** với `1908`: client thả đúng những bi nó đang giữ và không hỏi thêm (`PlinkoMiniGameController.ts:152-161`);
+  - một lượt mini game trả 0 đồng thì **không có bút toán nào để ghi** (sổ cái đòi ≥ 2 bút toán): luật đặt sàn ở bi cuối cấp một;
+  - **lỗi tự tìm ra lúc soi lại**: vòng thử lại của lệnh tạo `Guid` mới mỗi lần ⇒ khoá chống trùng khác nhau giữa các lần thử (CLAUDE.md quy tắc 10 cấm đúng
+    điều này). Khoá chính của bảng `plinko_spin` chặn được lần trả thứ hai, nhưng người chơi bị báo "hệ thống bận" trên một lần quay đã trừ tiền. Đã sửa: mã
+    lần quay **và** mã yêu cầu lấy một lần, trước lần thử đầu tiên.
+  - `GuardAsync` nối `identity.player` mà quên đặt nó vào `FROM` ⇒ mọi lần quay ném `42P01`; chính bộ test tiền bắt được.
+
+## 2026-12-27 — Cò Quay Nga 611 chơi được trên client thật ở cả hai cổng (chat 24, gói 1 verify)
+
+- **Việc**: pha `russianroulette-wire` của `e2e/genb-local.mjs` (`e2e/genb-russianroulette-wire.mjs`, mới) chơi một ván Cò Quay Nga qua đúng
+  các khung client gửi, trên site mà lượt chạy dựng (cửa cổng thật, Origin của site), không trình duyệt. **20/20 PASS cả Go88 lẫn Hitclub**;
+  đối soát của worker sạch sau mỗi lượt (26 tài khoản, 5 giao dịch, 11 bút toán; outbox 0).
+- **Khẳng định nội dung, không chỉ "có khung"**: sid = `counter` của ván trong DB · `tFB` 20000 / `tFD` 3000 · tám cửa đúng thứ tự
+  `10, 11, 1..6` · `md5` = cột `md5` của ván · `rs.t` dựng lại từ `result_key` đọc thẳng DB và `sha256(rs.t)` = `md5` đã công bố lúc mở ·
+  `result_source` = 1 (ván rút, chưa có trang admin) · `wm` tính lại từ bảng trả (200 / 600 phần trăm) · sổ: `player_main` −18.000 + `wm`,
+  ký quỹ về 0, `house_capital` đối ứng, đúng 4 giao dịch (3 cược + 1 quyết toán) và **không tài khoản nào khác động** · hũ 50.000.000 →
+  50.000.180 (góp 100 phần vạn của 18.000) trên dây, trong DB và ở dòng sảnh `gid 98` · lịch sử `vgmn_98`: `game_your_bet` mang đúng
+  `{sid, md5, rs, bs, jpV, tB}`, `bs` ba cửa đã đánh với `wm` từng cửa · xếp hạng `top/vgmn_98/daily/win` mang `fullname` + `total`.
+- **Bất biến ổ quay được kiểm trên dây**: `rs.d` phải là `[tay bắn trước, tay còn sống, viên]` với tay còn sống = tay bắn trước khi viên
+  **chẵn**, tay kia khi **lẻ**. Go88 ra `[10,10,4]`, Hitclub `[11,10,5]` — hai nhánh của bất biến, cùng một bài.
+- **Không lộ kết quả**: mọi khung của ván giữa lúc mở và 8006 được quét, không khung nào mang `rs`, `jpr` hay `ljprs` (0 khung).
+- **Cạm bẫy của chính bài e2e**: 8002 **không đọc `sid`** (client gửi mỗi con chip), nên lời từ chối "đã hết giờ" phải thử bằng **8010**
+  mang `sid` của ván trước; thử bằng 8002 thì nó được NHẬN. Ván kế chỉ mở sau cả màn diễn (28–48,5 s theo viên), nên chỗ chờ 8005 để 90 s.
+- **Đột biến**: đổi hệ số màu 200 → 300 trong bài ⇒ bước "the payment" ĐỎ (`wm` server 10.000 ≠ 15.000 bài chờ). Khôi phục bằng ghi tệp mới
+  rồi chạy lại Go88: xanh.
+- **Tệp chính**: `e2e/genb-russianroulette-wire.mjs` (mới); `e2e/genb-local.mjs` (pha `russianroulette-wire`, `Jackpot__Games__611__Enabled`).
+
+## 2026-12-27 — Tây Du Ký 606: trang admin, nổ hũ ảo (V871), ảnh luật (chat 32, gói 2)
+
+- **Việc**: gói 2 của 606 sau khi gói 1 LIVE ở hai cổng. Ba phần: trang admin, một dòng `game.slot_virtual_board`, và đọc năm ảnh trợ giúp
+  của client đặt cạnh mã.
+- **Tệp chính**: `Platform.Admin/web/src/{MiniSlot,SlotParts,AutoLose,gameNames}.tsx|ts` · `web/public/minislot/tayduky/symbol-0…14.png`
+  (+ `SOURCES.md` mục 7) · `tools/minislot_admin_art.py` · `Persistence/Sql/V871_tayduky_virtual_board.sql` (+ migration
+  `20261228071000_TayDuKyVirtualBoard`) · `tests/Platform.Ledger.Tests/Slots/TayDuKySchemaTests.cs` · `e2e/minislot-admin.mjs` (pha
+  `minislot-admin`). Hợp đồng: `docs/cong/go88/HOP-DONG-SLOT-LON.md` §4.1, §4.3, §4.4.
+- **Trang admin**: 606 là game thứ tư của mục Slot. Hai thứ mới của chính trang, không riêng 606:
+  - **cờ `Game.gamble`**: trước đây khung X2 bật theo `game.big`, mà 606 là slot lớn **không có X2** ⇒ tách cờ riêng; 606 không hiện ô X2,
+    ba số X2 và câu ghi chú X2, 2204 vẫn đủ;
+  - **bộ kiểm lưới theo cuộn** (`REEL_SYMBOLS`, `COVERS`, `painted`, `gridOk`): ô chỉ nhận ký hiệu cuộn đó có, Wild phủ cả cuộn. Đây đúng
+    là điều `TayDuKyMachine.Accepts` đòi ⇒ lưới trang gửi không bao giờ bị server từ chối (trước đó trang có thể dựng lưới chết).
+- **Ký hiệu**: 15 ảnh cắt từ atlas client. Bẫy: plist `symbols_bad09d30.plist` **trỏ sang ảnh tên khác** (`symbols_4ce66ae5.png`) ⇒
+  `minislot_admin_art.py` đổi `SETS` thành bộ bốn (thư mục, plist, ảnh, khung). Hai client giống từng byte.
+- **V871**: bật nổ hũ ảo cho 606 như V996 làm cho 2202/2204. **Không cần tham số riêng**: `SlotVirtualBoard` đọc thẳng `ISlotMachine` và ba
+  dòng `game.slot_pool`; cho 606 vào theory của `SlotVirtualBoardTests` là chạy được ngay (418 / 160 / 57 lần nổ trong 600 ngày, 82 lần
+  thắng lớn trong 30 ngày — đều trong dải của chính bộ kiểm). **Tin sảnh thì không**: `LobbyAutoNewsService` chỉ đăng game mà
+  `SlotGameNames.NameOf` có tên, bảng đó chỉ còn 199 từ gói dọn 2C ⇒ 2202 và 2204 cũng không lên tin; 606 giống 2204, không thêm gì
+  (đã báo lead).
+- 🔴 **Hai bài đếm toàn cụm đỏ vì gói 1, bắt được ở gói này**: V870 thêm ba dòng `game.slot_pool` và một dòng `game.game_switch` cho 606 ⇒
+  `SlotSectionAdminTests` (ô của mục Slot: 19 → 20) và `GameSwitchTests.BaseStreamSwitches` (47 → 48) đỏ **trên main**. Lead đã sửa cái thứ
+  hai lúc gộp; cái thứ nhất thì chưa ai thấy. **Bài học**: gói thêm một game phải chạy cả `*SlotSectionAdmin*` và `*BigSlotAdmin*`
+  (`game.slot_virtual_board WHERE enabled` cũng là một con số đếm toàn cụm: 9 → 10 vì V871), không chỉ `*GameSwitch*` và
+  `*GenBAllGamesGuard*`.
+- **Ảnh luật** (`PopupHelpTayDuKy.prefab`, 5 trang trong `_atlas/huongdan.plist`): đã cắt và đọc cả năm. Bẫy: **thứ tự trang không theo tên
+  khung** (`page1`→`trang2`, `page2`→`trang1`), một tên khung **có dấu cách ở đầu** (`' trang3'`), và hai khung bị xoay. Mọi câu của ảnh khớp
+  mã: bảng trả từng số, Wild theo cuộn, Jackpot cuộn 1/3/5, bonus từ ≥ 4 ký hiệu với trần 5 lần tổng cược (ta 4,8), lượt miễn phí 5/6/7 đếm
+  Free **thật** ("không tính WILD và JACKPOT" — mã đã đúng), và **cả 20 ảnh dòng khớp từng ô** với `ClientLines`. Bảng đối chiếu ở hợp đồng §4.4.
+- **Một câu của ảnh đọc được hai cách** (đã hỏi lead, đang chạy theo cách đọc của ta): "Biểu tượng WILD JACKPOT có thể thay thế tất cả các
+  biểu tượng khác" — ta đọc là **Wild** thay, Jackpot không; nếu Jackpot cũng thay thì mỗi lần ba Jackpot trên một dòng vừa nổ hũ vừa trả
+  thêm tổ hợp và RTP vọt khỏi dải 94–95 %.
+- **Đo**: pha e2e mới `minislot-admin` lái chính trang admin trong trình duyệt (28 bước): ba hũ = `game.slot_pool`, 15 ký hiệu, không X2 ở
+  606 mà Thần Tài có, lưới mẫu đặt lệnh ⇒ dòng chờ `game.slot_force` đúng 15 ký hiệu, nổ hũ rồi huỷ, bật/tắt bot và nổ hũ ảo, Auto thua
+  5 % rồi 0 %, trang ở 400 px. Hitclub 28/28, Go88 28/28, đối soát sạch.
+
+## 2026-12-27 — Tin tức đời B: chữ vào hộp thư, ảnh vào popup sự kiện; nút "Tin tức" của client là nút chết (chat 01, gói 4 + 5)
+
+- **Nút "Tin tức" chết ở cả hai cổng**: đầu sảnh (Hitclub `T639/HeaderUi.ts:258-266`, Go88 `T638:310-318`) và trong bàn (`T639/RoomController.ts:217`,
+  `T638:227`) — **cả nhánh `if` lẫn `else`** đều `showPopupMessageUtil("Tính năng sắp ra mắt !")`, không hồ sơ nào bật lại được. Nên tin đi hai
+  đường client thật sự vẽ: **hộp thư** (chữ) và **popup sự kiện** (ảnh + nút). Bảng đối chiếu: `docs/cong/THIET-KE-SANH-DOI-B.md` §3.4–3.5.
+- **Gói 4 — tin chữ vào hộp thư** (V833 `lobby.news_state`): `/api/inbox/system` trả tin của admin (`source = 0`) như thư người gửi `SYSTEM`,
+  **id tin = id news + 1e15** nên không bao giờ đụng id thư (đọc/xoá định tuyến theo ngưỡng; vẫn dưới 2^53 − 1). Hộp thư client nối hai danh
+  sách thành một (`T621/PopupMail.ts:64-109`) nên không có "tab system" nhìn thấy được — tin nằm trên cùng như tin ghim. Tin tự sinh (nổ hũ,
+  bảng vàng) **không** vào hộp thư. Trạng thái đọc/xoá theo từng người; "xoá" là ẩn riêng người đó.
+- **Chuông cho mỗi tin**: `ISocketDialect.CountsInboxByItself` — dây đời B tự đếm hộp thư bằng lời gọi riêng, nên mỗi lần đăng tin đều được huých
+  `cmd 7 t=3` để client hỏi lại; dấu `NewNews` của cmd 104 chỉ bật **một lần** nên không nói gì về tin thứ hai. **Một lần kể cho một tin, không
+  bao giờ hai**: tin đầu đi theo đường badge đổi, các tin sau theo `ILobbyListener.NewsPublished()` (gửi cả hai thì socket nhận thừa một 104).
+  Dây Sunwin không đổi một byte.
+- **Gói 5 — ảnh vào popup sự kiện** (V834): `game.lobby_banner` thêm `spot` (0 băng banner, 1 popup) và `title`; hai danh sách đánh số và đếm
+  trần riêng, mọi hàm ghi đều có `AND spot = …`. Hồ sơ gửi `popupEventConfig.lsEvents` + `images_url`. Popup vẽ ảnh **đúng kích thước gốc**
+  (sprite RAW, khung 706 × 441) nên trang từ chối ảnh quá khung (`past_event_frame`) thay vì kéo giãn — ngược với banner sảnh.
+- **Đã kiểm**: `SocketProtocolTests` **285/285**; `GenerationB*` (Api) **76/76**; `LobbyBannerSchemaTests` **9/9**, `LobbyEventPopupMigrationTests`
+  **1/1**, `LobbyBannerEndpointTests` (admin) **5/5**, `AdminHostListingTests` 2/2, `ApiCompositionTests` 7/7, `GenBInboxTests` 6/6,
+  `LobbyDirectoryTests` 8/8 — trên PostgreSQL thật. Trang admin chụp ở 390 × 844 và 1440 × 900, sáng và tối: không tràn ngang, không ô nhập
+  < 16 px, không nút < 44 px.
+- **Cạm bẫy**:
+  - **Mốc "đã kể tới đâu" phải lấy lúc ĐĂNG NHẬP, không phải lúc đẩy lần đầu**: lấy lúc đẩy thì tin đăng ngay sau khi đăng nhập bị nuốt (cú huých
+    đó chính là lần đẩy đầu tiên). `SocketSession._newsAtJoin`.
+  - **Migration thử trên template rỗng là xanh giả** (CLAUDE.md §4): `LobbyEventPopupMigrationTests` seed một hàng mỗi hình dạng rồi mới chạy V834.
+  - `python ... write_text()` trên Windows đổi LF thành CRLF — repo ép `eol=lf`, phải mở/ghi bằng `newline=""`.
+  - Golden hồ sơ đời B (`GenerationBRestTests`) liệt kê từng khoá: thêm `images_url` là phải thêm một dòng.
+  - `JsonSerializer` mặc định escape chữ có dấu (`\u1EBF`) — so chuỗi byte-for-byte phải tính điều đó.
+
+## 2026-12-27 — The Witcher 620: ngăn xếp slot cc30 dựng lại + slot Ktek đầu tiên (chat 35, gói 1)
+
+- **Việc**: lấy lại nguyên khối ngăn xếp slot cc30 mà gói dọn 2C bỏ (`17a58ee9b~1`), sửa cho đủ The Witcher `kts_9985`
+  (mã chuẩn 620, biến thể A): luật thuần, dây, tiền, quản trị, lịch sử, đối soát, nén. Tài liệu:
+  `docs/cong/go88/HOP-DONG-WITCHER.md`, `docs/cong/go88/THIET-KE-SLOT-WITCHER.md`.
+- **Phương ngữ khung ở MỘT chỗ**: `Cc30SlotDialect` (`Short` / `Long`) giữ tên ô và việc có lồng `data[serviceId].data` hay
+  không; `ICc30SlotFrames.Dialect` chọn một lần cho mỗi bản, game không rẽ nhánh. Khoá quỹ mang tiền tố của bản
+  (`PoolPrefix`, `TWITCHER_JP_`) thay vì ghép từ `ServiceId` — 13 slot còn lại chỉ còn phần riêng của bản.
+- **Ba điều chỉ bản ghi thật mới nói ra** (`TutorialDataSpin9985.json`, chép vào `Platform.GameHost.Tests/Slots/`):
+  (1) lá K1 **đếm thành `fwm` bản sao** của ký hiệu trên guồng đó, không "nở ra 3 ô" — dòng `'8;600000.00;3;12;10;2.0'` ra 18
+  nếu nở ra, ra 12 nếu đếm, server nói 12; (2) `payLines` mang nhân **trước** khi vạch tăng, còn `fwm`/`fmbl` là **sau**;
+  (3) `lastEvent.*.winAmount` của vòng tính tiền gồm **cả hũ** trong khi `normalGameWinAmount` ở tầng khung chỉ là tiền cách
+  thắng — chỗ (3) là **lỗi khung bài golden bắt được**, đã sửa trong cùng gói.
+- **Hũ hai khoá, đừng lẫn**: trong game `TWITCHER_JP_<mức cược>_GRAND` (một quỹ mỗi bậc); trên sảnh **một** khoá
+  `TWITCHER_JP_GRAND` cho cả bốn tab, host gửi số của bậc lớn nhất qua khung 10000 keyed. Game đóng thì không dòng nào —
+  không bao giờ 0 bịa.
+- **Composition theo cổng**: `Cc30SlotsModule.AddServices` để rỗng, REST chặn bằng `PortalGames.Serves(620)`, dịch vụ compose
+  trong `SocketDialects.AddPortalGames`. Cạm bẫy: bản đầu để `AddServices` compose vô điều kiện ⇒ **hai golden `sunwin` đổi
+  theo**; sau khi chặn theo cổng, chỉ hai golden `hitclub` đổi, `sunwin` không một dòng.
+- **RTP**: 95,1180 % tính chính xác (cách thắng 64,0301 % · vòng miễn phí 29,9121 % · hũ 1,1758 %), mô phỏng 2.000.000 vòng
+  khớp — trong dải 94–96 % lead chốt.
+- **Cửa**: `@genbKtekRest` mở thêm bốn tuyến REST của họ slot; `DeployConsistencyTests.PortalCc30` ghim cả danh sách.
+- **Deploy**: V960 (EF `20261228160000_Witcher`) chỉ thêm 5 quỹ, một công tắc **ĐÓNG** và một hàng `session_game` cho 620 —
+  không backfill, không `ALTER TABLE`. Mở công tắc và nạp lại cửa khi deploy.
+- **Đầu–cuối qua socket thật** (`WitcherGatewayTests`, CLAUDE.md §4): host game thật của cổng đời B + DB thật + cửa cc30 thật —
+  kênh hũ `jud`, khung vào bàn, vòng tính tiền, vòng miễn phí mở bằng lệnh rồi chơi trọn 8 lượt, **socket mở lại** nối phiên từ
+  khung vào bàn, `glt`, hũ nổ bằng lệnh kèm `wallet-updated`, bốn tuyến REST, ba mã từ chối `0029`/`0001`/`0007` — hết bằng tên ô
+  dài, và mỗi lần đều kiểm ví = quỹ + tiền trả − tiền cược, quỹ về đúng hạt giống, mọi giao dịch RK 25 tổng 0.
+- **Ghế slot khai báo lại cược** (`Cc30StakeDeclarationTests`): cửa so `request.Event` **nguyên văn** với `ICc30Game.Stakes`, mà
+  biến thể A gửi tên dài ⇒ `StakeRequests` phải có **cả hai cách viết** của vòng tính tiền, nếu không người bị cấm game vẫn quay
+  được trên client này. Bài mới đọc thẳng bản đồ `Cc30SlotWire.ShortRequest` và bắt mọi cặp lệch.
+- **Kiểm**: `*Witcher*` của luật 74/74 · `*Cc30Slot*` của sổ cái 36/36 (PostgreSQL thật) · Identity `*Cc30Slot*` 5/5 ·
+  Architecture 121/121 · `*AdminHostListing*` 2/2 (chép lại 2 tệp frozen) · GameHost `*Composition*` 4/4 (ghi lại 2 golden
+  `hitclub`, hai golden `sunwin` **không đổi một byte**), `*Witcher*` 10/10, `*Cc30*` 89/89, `*MaintenanceWords*` 3/3 ·
+  `Platform.Api.Tests` trọn 193/193 (ghi lại 2 golden `worker.*`: bộ đối soát thêm `Cc30SlotReconciliation`, dùng chung hai dây
+  như mọi game khác). Tất cả chạy lại **sau khi rebase lên main `ce1c57dc1`**.
+  Đột biến: bảng trả `Ciri` 688→680 ⇒ 2 bài đỏ; `Túi tiền` 12→11 ⇒ 6 bài đỏ; khôi phục bằng **ghi tệp mới** (mtime = bây giờ)
+  rồi chạy lại trên bản dựng `--no-incremental`.
+- 🔴 **Đỏ sẵn trên main, không phải của gói này**: `LobbyGameNamesTests.Every_jackpot_of_a_game_the_switch_holds_is_named_as_its_game`
+  đỏ vì V811 thêm quỹ `game.jackpot_pool` cho 2305 và 2306 mà `JackpotCodes.Names` chưa có hai dòng ấy ("Tài Xỉu Livestream",
+  "Xóc Đĩa Livestream"). Đã báo lead; không sửa ở đây (game của làn khác).
+
+## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
+
+- **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.
+- **Mở công tắc**: 610 Hitclub 05:50:32, Go88 05:53:47; 302 Hitclub 05:50:33, Go88 05:53:49. Cả hai đã chơi đạt trên client thật ở hai cổng trước khi mở. Lô Đề mở kỳ tới 03/01; hai nguồn kết quả
+  (xskt, Minh Ngọc) trả 200 từ VPS. Kỳ xổ đầu tiên: chiều 27/12, Nam 16:15, Trung 17:15, Bắc 18:15.
+- **Ba khai báo một game mới hay quên**, lượt kiểm của lead bắt ở Hắc Hồng: dự án `Games.<X>` trong `GameRuleProjects` (`DependencyRulesTests`), tên trong `AllGamesHistory` phải là khoá có thật của
+  `gameNameConvert`, và `ReconciliationSnapshot.cs`. Lead ghi lại bản chụp đối soát lúc gộp bằng `RECONCILIATION_SNAPSHOT_WRITE=1`; số bộ kiểm trong `ReconciliationSetsTests` đổi thành "ít nhất 32" vì
+  con số đúng y chỉ làm hai game bất kỳ xung đột nhau.
+
+## 2026-12-27 — Lô Đề 302 chơi được trên client thật ở cả hai cổng (chat 27, gói 1 verify)
+
+- **Việc**: pha `lode-flow` của `e2e/genb-local.mjs` (`e2e/genb-lode-flow.mjs`) chơi 302 qua chính client của cổng: từ sảnh bấm ô `vgld_1005`, đọc ba danh mục miền, bấm hết mọi tab cược và mọi
+  kiểu đánh của từng miền, mua một vé hai bước, đọc lịch sử của game và lịch sử cược chung, xin một vé vượt số dư, mở tab kết quả và tab thống kê khi chưa có bảng nào. **XANH TRỌN cả Hitclub lẫn
+  Go88**; đối soát của worker sạch sau mỗi lượt.
+- **V851 được chứng minh trên client**: bộ tab của ba miền khác nhau đúng như client ẩn hiện (bac 1-6 / 13 kiểu, trung 1,2,4,5,6,9 / 15 kiểu, nam 1,4,6,7,8,10 / 16 kiểu), mỗi lần bấm đều ra một
+  mục của danh mục — `loxien_*`, `xiuchu_*`, `da_*` đúng tên mới. Thiếu một nhóm là `setDanhDeData` ném lỗi và **treo màn**, nên đây là phép kiểm mà bài HTTP không thay được.
+- **Vé thật**: popup xác nhận đúng chữ người chơi đọc (28-12-2026 · XỔ SỐ HỒ CHÍ MINH · LÔ 2 SỐ · 55 · 18,000), bước một không ghi gì vào sổ, bán xong sổ có `18000 55`, số dư sảnh 5.000.000 →
+  4.982.000, lịch sử của game hiện `1,000/con` và "Đang chờ". Vé vượt số dư (nâng `GamePlayManager.gold` lên 9 tỉ rồi xin 360.000.000): server từ chối đúng chữ, màn không treo, sổ vẫn một vé.
+- **Lịch sử cược chung KHÔNG có dòng cho vé chưa xổ** — đúng thiết kế, `Platform.Infrastructure/Lobby/GameHistory.cs:405-409` chỉ cho một dòng với ván ĐÃ kết thúc, luật chung mọi game; ván Lô Đề
+  kết thúc khi có bảng kết quả xổ số nhà nước nên không lượt chạy nào ép được (worker không có lệnh quyết toán/huỷ ván Lô Đề, và ghi tay DB là đi vòng qua sổ cái — CLAUDE.md §3 quy tắc 9). Pha
+  đòi đúng điều đó: tuyến `game_id=vgld_1005` trả 200 và không có dòng. Lead chốt tính ĐẠT, dòng đã xổ lead tự xem trên production sau kỳ xổ đầu.
+- **Cạm bẫy 1 — mỗi worktree phải tự `npm ci` trong `e2e/`**: `node_modules` nằm trong `.gitignore` nên làn mới chết ngay ở `import { chromium } from 'playwright'`.
+- **Cạm bẫy 2 — danh sách đài bị ghi đè giữa chừng**: trang xin đài của HÔM NAY lúc mở (`callBackGetStartDay`), nên đọc ngay sau khi bấm sang ngày khác thì được danh sách CŨ; câu trả lời của
+  ngày mới về sau mới ghi đè VÀ chọn lại đài đầu tiên (`callBackGetListCitiesDanhDe` gọi `onItemClick(0,…)`). Chỉ miền Bắc thật sự được vào, mà bước miền Trung vẫn "đọc được 6 tab" — của miền Bắc.
+  Pha giờ chờ đúng câu trả lời `/lotte/cities?date=<ngày đã bấm>` rồi mới đọc, và đọc lại danh sách cho từng miền.
+- 🔴 **Cạm bẫy 3 — phép kiểm đọc nhầm tên nhãn thì XANH GIẢ**: bốn chỗ của pha gọi nhãn theo tên tôi đoán (`x.ngay`, `x.lbGameName`…) nên trả `null` hết, và một dòng toàn `null` vẫn qua được bước
+  "lịch sử có vé". Nhãn thật: `TableCellLSCLode.ts:9-28`, `LSCAllItem.ts:30-45`. Bài học: bước nào đọc giao diện cũng phải **khẳng định nội dung** (ngày, đài, kiểu, số, tiền, trạng thái), không
+  chỉ "có dòng". Cùng loại: popup xác nhận đọc trước `showCallback` thì trả về giá trị mẫu của prefab (31-05-2020, 999-999-…, 5,000,000) — đọc khi `layout.node.active` mới đúng.
+- **Cạm bẫy 4**: nút tab kết quả (`onClickKetQuaTab`) chỉ bật tab; chữ "Hiện chưa có kết quả!" đến từ việc chọn đài TRONG tab, và chỉ hiện khi tab đang bật (`LodeController.ts:971-975`).
+## 2026-12-27 — Tab bảo mật đời B: Authenticator OTP của người chơi (chat 03, gói 1b-1)
+
+- **Việc**: tab "Bảo mật" của hộp thông tin tài khoản chưa có đường nào nên không vẽ được mã QR, không kích hoạt được, không lưu được
+  thiết lập. Nay đủ bốn lệnh (hợp đồng [`docs/cong/go88/HOP-DONG-DANG-NHAP.md`](cong/go88/HOP-DONG-DANG-NHAP.md) mục 2.10):
+  `GET /api/user/totp` (mã QR), `POST /api/user/totp/register`, `…/totp/unbind`, `POST /api/user/otp/setting`. Hai nhóm khoá profile mới:
+  `eAuthenticator` (info, register, unbind + ba trang tải app) và `otp` (register, unbind, setting). Cửa Caddy **không phải sửa**:
+  `/api/user/*` đã là dấu sao.
+- **V821 `identity.player_totp`**: một hàng một người. Bí mật niêm phong AES-256-GCM dưới `IDENTITY_TOTP_KEY` (`TotpSecretProtector`, dùng
+  lại của trang admin — khoá ở môi trường, không bao giờ trong DB); `confirmed_at` phân biệt bí mật đang chờ với authenticator đã bật;
+  `login_action` 0/1/2 là ba nút radio.
+- 🔴 **Mỗi mã tiêu đúng một lần**: bước (step) mà mã khớp được ghi bằng **chính câu lệnh làm việc** (DELETE của hủy, UPDATE của thiết
+  lập), điều kiện `last_step IS NULL OR last_step < $step` (CLAUDE.md §3 luật 18). Bản đầu tiên tiêu mã ở một câu riêng rồi mới làm việc ở
+  câu sau — hai câu, hai cuộc đua; đã gộp lại.
+- **Khoá TUỲ CHỌN** (lead chốt, chủ chưa thêm vào `.env`): `Identity:TotpKey` thiếu ⇒ cổng khởi động bình thường và bốn đường trả "Tính
+  năng Authenticator chưa được mở."; có mặt mà không phải 64 chữ hex ⇒ **dừng lúc khởi động** (gõ nhầm không được âm thầm tắt một tính
+  năng bảo mật). Đọc bằng `IdentityOptions.TotpKeyFrom`.
+- **Trả lời đăng nhập và xác thực phiên** nay mang `otps: [{"type":"TOTP","enable":true}]` + bốn công tắc **khi và chỉ khi** người chơi đã
+  kích hoạt — đó là thứ duy nhất giúp tab sống sót qua một lần tải lại trang ([H] `T592/LoadingScene.ts`:429-444, `T619/PopupDangNhap.ts`:610-623).
+  Trạng thái đọc ở API (`PlayerTotpStore.ReadAsync`, một lần tra khoá chính) chứ **không** nối thêm vào SQL của đường đăng nhập.
+- **Cố tình không phục vụ**: `otp.info` (`requestGetOTPInfo` không có chỗ gọi nào trong cả hai client) và `eAuthenticator.getSecretNumber`
+  / `.result` (`PopupVerifyEAuthenticator.checkStatusUI` luôn bật `layer6Digit`, mà `btnResend` nằm trong `layer2Digit` ⇒ không với tới).
+- **Chưa làm (1b-2)**: đăng nhập chưa hỏi mã. `ALLOW_LOGIN_OTHER_DEVICE` sẽ xử như "hỏi mọi lần" — dây này không lưu dấu vân thiết bị nào.
+- **Kiểm** (PG 55511): `GenBTotpTests` 4 bài trên HTTP thật (mã sinh y như app xác thực: mở bí mật server đã niêm phong bằng khoá test, nên
+  cả vòng niêm phong cũng được đi qua); `DeployConsistencyTests` 34; `LiveMigrationTests` 16; trọn `Platform.Api.Tests` 185 (gói thêm tuyến
+  API). Golden `api.hitclub.txt` +5 dòng (1 dịch vụ, 4 tuyến), `restPaths.Count` 26 → 30.
+- **Đột biến** (CLAUDE.md §4) trên chốt chặn duy nhất đáng kể: bỏ điều kiện `last_step < $step` khỏi DELETE của hủy ⇒ mã đã tiêu lúc kích
+  hoạt **hủy được** authenticator, `A_code_works_once_…` ĐỎ; khôi phục (ghi tệp mới, mtime = bây giờ) rồi dựng `--no-incremental` ⇒ 4/4 xanh.
+- **Cạm bẫy**: (a) đồng hồ — một mã chỉ khớp trong ±1 bước 30 giây, nên một bài cần ba mã liên tiếp thì phải **dời đồng hồ**, không chờ
+  thật; bài này thay **riêng** `TimeProvider` của `PlayerTotpStore` trong DI (đăng ký sau của API thì thắng) và đặt mốc = `UtcNow` chứ
+  không phải ngày cố định, vì DB tự đóng dấu `clock_timestamp()`. (b) đăng nhập bằng mật khẩu thu hồi phiên đang dùng (một login sống một
+  người, V005) ⇒ mọi lời gọi dùng phiên cũ phải nằm **trước** lần đăng nhập lại trong cùng một bài.
+
+## 2026-12-27 — Mèo Tài Lộc 605: họ máy rơi tầng đầu tiên, trả theo số lượng (chat 31, gói 1 + dây)
+
+- **Việc**: game thứ tư của slot lớn đời B (client 224 ⇒ 605). Khác mọi máy đang có: lưới 6×5 (30 ô), **không có dòng**, một ký hiệu thắng khi
+  **đủ 8 ô** ở bất kỳ đâu; ô thắng bị xoá **theo mã**, ô còn lại rơi xuống, ô mới lấp từ trên, lặp tới khi không ký hiệu nào đạt 8.
+  Luật thuần `Games.Slots/MeoTaiLoc/*`; dây `Platform.GameHost/Games/Slots/MeoTaiLoc/MeoTaiLocWire.cs` + `Platform.Protocol/Slots/SimmsJsonMeoTaiLocFrames.cs`;
+  lịch sử `Platform.Api/.../SimmsJsonRest.MeoTaiLocHistory.cs`. Hợp đồng dây: `docs/cong/go88/HOP-DONG-SLOT-LON.md` mục 6 (mục 6.9: trọng số,
+  trần tầng, RTP đo được). V860 (5 hũ theo mức cược, công tắc đóng, nới `ck_slot_spin_symbols`), V861 (VALIDATE riêng).
+- **Một lượt nằm gọn trong một mảng**: `[lưới (30) | lưới lấp mỗi tầng (30) … | hệ số]`. Đọc lại ván cũ không cần RNG, kể cả hệ số lượt miễn phí —
+  `IFreeSpinChain` không dùng được (`SlotSpinStore` cấm lượt chuỗi nổ hũ hay kích thêm), nên hệ số nằm ở **ô cuối**; `ISlotMachine` thêm thành
+  viên mặc định `Draw(random, free)` và `SpinChooser` chuyển cờ `free` đi — không máy nào khác đổi.
+- **Số đo**: 5.000.000 lượt trả tiền, hạt giống 20261227 → **94,904 %** (± 0,187 %), trong đó hũ 2,046 % (1 lần nổ / 17.116 lượt), quay miễn phí
+  0,0372 lượt / lượt trả tiền. Tầng sâu nhất chạm 12 đúng một lần ⇒ trần `MaxTiers = 16` chưa bao giờ bị chạm (điều kiện lead: chọn trần theo số đo).
+- **Cạm bẫy 1 — tầng 0 đồng làm client diễn "thua"**: `RollerCandy.checkWinItems` chạy hoạt ảnh THUA khi cả `idsItemWin` lẫn `moneyItemWin` rỗng, mà
+  `moneyItemWin` chỉ nhận tầng **có tiền** còn `idsItemWin` nhận **mọi** tầng ⇒ lượt chỉ trúng SCATTER hoặc chỉ nổ hũ sẽ hiện ra như thua, và một tầng
+  0 đồng làm lệch chỉ số bong bóng. `MeoTaiLocScreen.Of` gộp SCATTER và hũ vào **tầng cuối**, hoặc cho chúng một tầng riêng kèm một lưới lấp toàn `−1`:
+  mã 0 và 1 không bao giờ bị xoá (`ItemCandy.ts:20-23`) nên lưới thừa đó client không bao giờ đọc. Mọi tầng trên dây vì thế đều có tiền.
+- **Cạm bẫy 2 — `ck_slot_spin_symbols` chỉ biết ba độ dài cố định**: nới thành `BETWEEN 31 AND 511 AND % 30 = 1`, thêm `NOT VALID` rồi `VALIDATE`
+  ở migration riêng để lần quét dài không giữ khoá lúc deploy.
+- **Cạm bẫy 3 — `respinSymbols` có chữ S hoa** nên KHÔNG chứa `"symbols"`: nhánh LSC của client gác bằng `indexOf("respinSymbols")`, tên ô phải đúng
+  từng ký tự. Ô "Chi tiết chơi" của lịch sử **mọi game** thì in `"-"` cho `vgmn_224` dù id này nằm trong `allowShowGameYourBet`
+  (`LSCAllItem.ts:158-160`) ⇒ không gửi chi tiết cho nó (`GenBAllGamesGuardTests.PrintsDashAnyway`).
+- **Ảnh luật nằm xoay trong atlas**: `Page_2`, `Page_4` của `popupFAQ.png` có `rotated: true`; lượt khảo sát 15/12 đọc nhầm bảng trả vì chưa xoay lại.
+  Cách cắt lại ghi ở mục 6.5 của hợp đồng.
+- **e2e trên client thật** (`e2e/genb-meotailoc-flow.mjs`, pha `meotailoc-flow`): từ ô sảnh vào cảnh, một ván thắng và một ván thua do admin đặt, ra
+  sảnh bằng nút Back rồi vào lại — mọi con số so với sổ, không chỉ nhãn. PASS cả hai cổng; đối soát của worker sạch.
+
 ## 2026-12-27 — Chạy client thật ba lượt cùng lúc trên một máy, và lượt deploy 11, 12 của đợt 4 (lead)
 
 - **Việc**: mười bốn chat dùng chung một khoá `127.0.0.1:18699` nên mỗi lượt chạy thử với client thật chờ 10–30 phút. `e2e/genb-local.mjs` giờ có ba làn, mỗi làn cổng, tên DB và khoá riêng; hai lượt
@@ -103,6 +363,71 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: `db.ScalarAsync<DateTimeOffset>` ném `InvalidCastException` (Npgsql trả `System.DateTime`) — đọc `to_char(... AT TIME ZONE 'UTC')`.
   Bảng "Thư đã gửi" ở 390 px rộng hơn màn hình nhưng nằm trong `.nm-tablewrap` (`overflow-x: auto`), trang không trôi ngang.
 
+## 2026-12-27 — Tự xoá lịch sử cược: client bấm thật, server ẩn dòng, không xoá dòng nào (phiếu 06, mục 5)
+
+- **Việc gì:** nút "xoá lịch sử cược" trong popup lịch sử và hai ô chọn thời gian trong popup cài đặt của cả hai client đời B trước nay gọi
+  vào địa chỉ rỗng (profile không gửi `deleteLSCConfig`). Nay profile gửi `deleteLSCConfig.url` và cổng phục vụ **một** URL
+  `/api/history/settings`: GET trả hai mốc (giây), POST nhận `{bet_retention_time[, inv_retention_time]}` hoặc `{clear_bet_history: true}`.
+  Hợp đồng đầy đủ: `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 4.10.
+- **Cắt ở MỘT chỗ** (lead chốt cách C): `HideOldAsync` ngay sau switch của `BetHistoryAsync` bỏ các dòng của chính người chơi đặt **tại hoặc
+  trước** mốc cắt = muộn hơn giữa mốc "đã xoá" và `hiện tại − mốc đã chọn`. Áp cho mọi game và cho tab "Lịch sử cược" mọi game; **không sửa
+  từng game**, không đụng kho ván nào.
+- 🔴 **Không xoá dòng nào**: ván, vé, ký quỹ, sổ cái, nhiệm vụ, xếp hạng, trang admin đều nguyên vẹn — chỉ trang lịch sử của chính người chơi
+  bớt dòng, và chỉ của họ (bài kiểm đếm lại `game.round_player` và `ledger.entry` sau khi xoá, và đọc lịch sử của người cùng ván).
+- **Chưa chọn thì không ẩn gì:** người chơi chưa bấm gì thì **không có dòng** trong `lobby.history_setting` ⇒ lịch sử nguyên vẹn (đúng chữ của
+  lead: "ẩn theo mốc người chơi chọn"). GET khi đó trả 86400 — mốc dài nhất client vẽ được; client không có mốc "giữ mãi" nên đó là chỗ duy
+  nhất server rộng hơn ô đang hiện. Muốn đổi thì sửa một hằng (`HistoryWindowStore.UnchosenSeconds`).
+- **Từ chối rõ ràng, không "OK" rỗng:** mốc ngoài mười giá trị của client ⇒ 400 "Cài đặt không hợp lệ", **không ghi gì** (CHECK của bảng là
+  chốt chặn); `clear_inv_history` (popup xoá lịch sử giao dịch) ⇒ 400 "Lịch sử giao dịch chưa có trên máy chủ này", vì dây này không phục vụ
+  lịch sử giao dịch. `inv_retention_time` vẫn lưu và trả lại cho ô thứ hai của popup, chưa ẩn gì.
+- **Tệp chính:** `V843_history_window.sql` + `20261228020300_HistoryWindow`; `Lobby/HistoryWindowStore.cs`;
+  `SimmsJsonRest.HistorySetting.cs` (2 tuyến) + `SimmsJsonRest.History.cs`; `SimmsJsonProfile.cs`; `GenBBetHistoryTests.Window.cs` (5 bài,
+  API thật trên PostgreSQL thật).
+- **Cạm bẫy:**
+  - Lời gọi GET lúc vào sảnh (`LobbyViewController` → `AutoDeleteHistory.ts:201`) **không gửi `X-TOKEN`** ⇒ phải trả 401 và không bao giờ đoán
+    người chơi; client giữ nguyên thứ đang có.
+  - Hễ `code === 200` là client đọc `data[0].bet_retention_time` **không chặn** ⇒ mọi lời đáp 200 phải đủ hai ô.
+  - Trang bị cắt phải trả `total = from + số dòng còn lại`, nếu không nút "trang sau" vẫn sáng (`totalPage = ceil(total / numItemPerPage)`).
+  - Test: `ck_round_closes_at` đòi `closes_at = opens_at + bet_ms` đúng từng mili giây, mà `clock_timestamp()` gọi hai lần trong **một** INSERT
+    cho hai giá trị khác nhau ⇒ gieo ván bằng `now()` (cố định suốt giao dịch). Ván gieo theo mốc tương đối phải có **id tăng theo thời gian**:
+    các kho đọc mới-nhất-trước theo `round_id DESC`, không theo giờ.
+  - Các lớp bài lịch sử cũ gieo ván vào ngày cố định (2026-12-14): nếu mặc định mà ẩn theo 24 giờ thì cả lớp đỏ — thêm một lý do cho "chưa chọn
+    thì không ẩn".
+
+## 2026-12-27 — Trang admin "Quỹ khuyến mãi": xem quỹ, nạp, rút — trang ghi lệnh, worker chuyển xu (phiếu 06, mục 3)
+
+- **Việc gì:** quỹ trả thưởng nhiệm vụ trước giờ chỉ đầy/vơi bằng lệnh worker `promo-budget-fund`. Nay có trang admin `Quỹ khuyến mãi`:
+  quỹ đang có, xu đã trả cho nhiệm vụ (tổng + hôm nay), số lệnh đang chờ; ô nạp (+) / rút (−) kèm ghi chú; lịch sử nạp rút kèm lý do nếu
+  bị từ chối. Lệnh worker vẫn chạy được, cùng một bảng và cùng một đường tiền.
+- **Trang KHÔNG chuyển xu** (y như trang Cộng/trừ tiền và quỹ nhà cái V581): trang ghi **bốn cột** của lệnh + dòng `BackofficeAudit` trong
+  một giao dịch, rồi lượt quét của worker (`PromoBudgetService`, 1 giây, 20 lệnh một lượt, chép nhịp `HouseFundMoveService`) chuyển xu và
+  trả lời lệnh trong **một** giao dịch sổ cái dưới khoá của chính lệnh. `backoffice_app` chỉ được `INSERT (request_key, amount,
+  requested_by, note)` và `SELECT` năm cột đó, nên trang **không bao giờ** đặt được `status`, `budget_after`, `answer`, `done_at` — có bài
+  kiểm thật: `UPDATE … SET status = 1` của vai đó trả `42501`.
+- **Chống chuyển hai lần:** khoá = mã lệnh của trang (`admin-<guid>`), một mã cho một lần mở form. Bấm hai lần, trình duyệt gửi lại, hay
+  nhập TOTP rồi gửi lại ⇒ `UNIQUE (request_key)` biến lần sau thành **cùng một lệnh**; cùng mã mà khác số tiền hay ghi chú ⇒ 409
+  `request_conflict`, không ghi gì. Mã đang được một yêu cầu khác ghi (chưa đọc được) ⇒ 503 `try_again` — gửi lại **đúng mã cũ**, không bao
+  giờ mã mới.
+- **Tệp chính:** `V842_promo_budget_admin.sql` + `20261228020200_PromoBudgetAdmin`; `Backoffice/PromoBudgetAdmin.cs`;
+  `Lobby/PromoBudgetService.cs`; `Platform.Admin/AdminPromoBudgetEndpoints.cs` (4 tuyến); SPA `PromoBudget.tsx` + `promobudget.css`;
+  `Platform.Worker/Program.cs` (`AddPromoBudgetMoves`).
+- **Tách `PromoBudgetStore`** (mã đường tiền, giữ nguyên mọi hợp đồng lỗi): `MoveAsync` = ghi lệnh + `CarryOutAsync(move)`; thêm
+  `ReadWaitingAsync(limit)` cho lượt quét. Chỗ "đọc lại kết cục" chuyển từ tra theo khoá sang tra theo id, nên không cần biết khoá của người
+  đã ghi lệnh. Lệnh `promo-budget-fund` không đổi hành vi (6 bài cũ xanh nguyên).
+- **Cạm bẫy:**
+  - `INSERT … RETURNING id` **cần quyền SELECT** trên cột trả về: cấp `INSERT` bốn cột mà quên `SELECT` thì vai ghi nhận `42501` (bắt được
+    lúc chạy test, không phải lúc biên dịch).
+  - Hàm đọc một lệnh không có thật trả `NULL` ⇒ `ExecuteScalarAsync` cho `DBNull`, ép `(string?)` là `InvalidCastException`; phải `as string`.
+  - Mốc "hôm nay" của KPI lấy qua `BusinessCalendar` (`Asia/Ho_Chi_Minh`), không `CURRENT_DATE`.
+- **Hai chỗ sửa nhỏ của trang Nhiệm vụ, lead giao đi kèm gói này:** `gameNames.ts` có tên mọi game đời B (601–604, 2001…3012) lấy đúng như ô
+  sảnh — sáu game bài của dây Sunwin trùng tên (1, 2, 4, 5, 7, 8) thì ghi "(dây Sunwin)" để không hai dòng đọc giống nhau; và ở 390 px số
+  thưởng có **một chỗ cố định** (dòng riêng ngay dưới tiêu đề) thay vì lúc bên phải lúc rớt xuống tuỳ độ dài tiêu đề.
+- **Đã chạy:** Ledger `*PromoBudget*` 12 (6 bài mới trên PostgreSQL thật: lệnh của trang được lượt quét SAU chuyển và chỉ một lần, kể cả khi
+  một lượt khác giữ lại lệnh cũ · cùng mã gửi lại ba lần ⇒ một lệnh, một bút toán, một dòng audit · năm lần gửi cùng lúc ⇒ một lệnh · cùng mã
+  khác nội dung ⇒ từ chối, không ghi gì · rút quá quỹ ⇒ trả lời từ chối, không bút toán nào, rồi rút hết thì được · trang đọc đúng quỹ, xu đã
+  trả và lịch sử keyset; cộng 6 bài cũ của lệnh worker), `*Quest*` 56, `*LiveMigrationTests*` 16, Admin `*AdminHostListing*` 2 (đóng băng lại
+  `Listings/Admin*`), Architecture 120, `npm run build` xanh, `doc_refs` OK.
+
 ## 2026-12-27 — Lô Đề truyền thống 302 lên dây đời B: REST, profile, cửa Caddy, lịch sử (chat 27, gói 1)
 
 - **Việc**: 302 có đủ luật, bảng, người lái, đối soát và trang admin từ tháng 10, nhưng dây là dây Sunwin (`Authorization`, `/lode/live`,
@@ -164,6 +489,49 @@ Mục mới nhất ở trên cùng.
   nhiệm vụ chưa ai nhận thì xoá được; thứ tự trong nhóm đổi được mà nhóm kia đứng yên; trang đọc danh mục kèm số đã trả và bảng ai đã nhận
   mới nhất trước, phân trang keyset), `*LiveMigrationTests*` 16, Admin `*AdminHostListing*` 2 (đã đóng băng lại hai tệp `Listings/Admin*`),
   `npm run build` (tsc + vite) xanh, `doc_refs` OK.
+
+## 2026-12-27 — Đào Vàng 607 chơi được từ ô sảnh ở hai cổng (chat 33 đợt 4, gói 1)
+
+- **Việc**: ô `vgmn_230` của hai sảnh mở cảnh `DaoVang` nhưng chưa có server. Giờ có: 20 hòn đá, người chơi chọn 1–15 bom, đập từng hòn
+  rồi NHẬN, hoặc một lượt tự động chạy sẵn một nhóm ô. Luật thuần `Games.DaoVang` (`Board.cs`, `Paytable.cs`, `SessionRules.cs`,
+  `BetAdmission.cs`); phiên ở `Platform.Infrastructure/Games/DaoVang/DaoVangSessionStore.cs`; dây ở
+  `Platform.GameHost/Games/DaoVang/` (`MiniGame` / `goalMachinePlugin`, lệnh 1501 · 1502 · 1503); hợp đồng dây:
+  [`cong/go88/HOP-DONG-DAO-VANG.md`](cong/go88/HOP-DONG-DAO-VANG.md).
+- **Tiền (V880)**: phiên LÀ dòng DB (`game.daovang_session`). Ký quỹ (loại 79, tham chiếu 47) giữ **đúng** tiền cược suốt lúc phiên mở;
+  đập trúng vàng **không** đi tiền, nên ván 19 hòn tốn hai giao dịch sổ cái chứ không phải hai mươi. Lượt mở-và-kết-thúc trong một nhịp
+  (tự động, hoặc hòn đầu là bom) là MỘT giao dịch: hai bút toán ký quỹ triệt tiêu nhau. Mọi nước đi là `UPDATE` có điều kiện trên đúng
+  số hòn đã đập, đếm 1 dòng, cùng giao dịch với tiền (luật 18). Trigger của bảng chỉ khẳng định bất biến: một hòn không đập hai lần, bom
+  là hòn cuối, phiên đã kết thúc không đổi nữa. Năm phép đối soát đã vào `ReconciliationCatalog`.
+- **Lỗ tiền đã bịt** (lead soi ra 27/12): lượt mở-và-kết-thúc trong một nhịp ghi bút toán **ròng** `trả − cược` lên tài khoản chính, nên
+  trước đó không phép nào kiểm số dư ≥ tiền cược — ví 0 xu đặt 100 triệu ở chế độ tự động: bàn thắng ra số dương, CHECK không âm cho qua
+  (tiền từ hư không); bàn thua bị từ chối và không ghi gì (đào miễn phí, chỉ ăn không thua). `OpenAsync` nay tạo ký quỹ (và quỹ nhà, khi
+  lượt kết thúc ngay) **trước** giao dịch, khoá tài khoản chính cùng chúng, rồi đọc số dư **trong** giao dịch (luật 11) — thiếu tiền thì
+  `InsufficientFunds`, không dòng phiên, không bút toán, ở **mọi** nhánh kể cả nhánh mở thường.
+- **Bảng trả**: `hệ số = 97 % × C(20,k) / C(20−m,k)`, cắt xuống phần trăm nguyên. Tính MỘT lần (`Paytable.Rows`): `al` của 1502 gửi đi và
+  tiền trả ra đọc cùng một bảng — chủ thấy số nào thì được trả số đó. Cao nhất ×179.213,32 (10 bom, dọn 10 hòn vàng).
+- **Hết giờ 30 phút**: `DaoVangSweeper` ở mọi host quét 5 giây một lần, nên host khởi động lại không bỏ sót phiên nào; câu `UPDATE` của
+  nó vẫn đòi phiên đang mở, đúng số hòn, và đã quá hạn — NHẬN của người chơi xen vào thì nó không ghi gì.
+- **Lịch sử cược**: phiên đã kết thúc là một ván của cửa sổ lịch sử (`DaoVangSession` vào `RoundRef.IsRound`); phiên đang mở không hiện
+  dòng nào. Ô của lịch sử "tất cả game" gửi `vgmn_230` kèm `{sessionId, currOdd, aco}` đúng như `showDetailDaoVang` đọc
+  (`T626/LSCAllItem.ts:256-273`); tên game lấy chữ của chính client (`T091/MineSweeperController.ts:642`, cả hai cổng).
+- **Cạm bẫy**:
+  - `GameDefine.ts:41` ghi `MINE_SWEEPER = 230` còn ô sảnh mở cảnh `DaoVang`: hai tên, một game. `DaoVangController` giữ
+    `@property(MineSweeperController)` và chuyển mọi khung minigame cho nó.
+  - Client gửi kèm tiền cược và số bom ở **mọi** cú bấm, kể cả khi phiên đã mở. Server lấy của dòng DB, không bao giờ của khung — nếu
+    không, đổi số bom giữa ván là đổi bảng trả.
+  - Không bao giờ gửi ô chưa mở: bom chỉ ra dây trong khung kết thúc phiên.
+  - `dotnet test --no-build` đọc golden ở `bin/.../Composition`, nên chép tệp golden mới vào `tests/` xong mà không build lại thì lần
+    chạy sau vẫn đỏ với bản cũ.
+- **Kiểm**: `Games.DaoVang.Tests` 20/20 (có đo tỉ lệ trả 100.000 phiên); `DaoVangSessionStoreTests` 15/15 trên PostgreSQL thật (V880 chạy
+  thật); `Platform.Api.Tests` 185/185; `*Composition*` của gamehost 4/4 và của api 7/7 sau khi ghi lại golden; `*Reconcil*` 350/350;
+  `Platform.Architecture.Tests` 120/120; `*GenBAllGamesGuard*`, `*AllGames*` 10/10, `*GameHistoryTests*` 54/54. **Hai phép đột biến**:
+  (1) bỏ `AND s.status = 1 AND cardinality(s.opened) = $2` khỏi câu `UPDATE` ⇒ bài "quét và NHẬN cùng lúc" ĐỎ (`23514`, trigger bắt
+  "phiên đã kết thúc không đổi nữa"); (2) bỏ `if (balances[main] < stake)` ⇒ cả hai ca của bài "lượt tự động thắng bị từ chối khi ví
+  thiếu" ĐỎ. Khôi phục cả hai lần bằng cách ghi tệp mới (mtime mới) + build `--no-incremental` ⇒ xanh lại.
+- **Client thật**: `node genb-local.mjs daovang-flow` chạy XANH ở cả hai cổng — vào từ ô sảnh, thắng một ván và NHẬN, 15 bom tới khi nổ,
+  rớt socket giữa phiên rồi vào lại thấy đúng phiên cũ, ra sảnh và vào lại. Mỗi bước đối chiếu `game.daovang_session` và `ledger.account`
+  bằng psql; đối soát của worker sạch.
+- **Chưa làm** (gói sau): người chơi ảo và số người đang chơi (1504, `tP` còn `null`), trang chỉnh cầu, ảnh luật ở `SimmsJsonFaq`.
 
 ## 2026-12-27 — Bầu Cua Bonus 3012: bàn ảo, khách đặt cược, trả thưởng theo ô và chat (chat 28, gói 1)
 
@@ -344,6 +712,38 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy**: chưa bật banner nào thì sảnh dùng 4 banner mặc định nhúng trong server; không seed chúng vào DB vì ảnh nằm ở `Platform.Api` và có bản riêng theo
   cổng, migration không biết mình đang chạy ở cổng nào. Gói 2 làm đường quay về đó.
 - **Đã kiểm**: `LobbyBannerSchemaTests` (7, PostgreSQL thật), `GenerationBBannerTests` (8), `AdminHostListingTests` (2), `LiveMigrationTests` (16).
+## 2026-12-27 — Hắc Hồng 610 lên dây: ván, tiền, hũ và dòng hũ của ô sảnh (chat 23, gói 1)
+
+- **Việc**: game mới, họ mới (`Games.HacHong`). Ba lá chia ra, chín cửa ăn theo bảng in trên bàn: đỏ / đen 2,00 · sảnh 28 · đôi 5,5 ·
+  thùng 19 · bốn chất 1,68 (số lấy thẳng từ ảnh luật `BlackRed_Animation.png`, không đoán). Phế 0. Ván 30 giây: 15 giây cược, đóng
+  trước 3 giây, 15 giây kết quả.
+- **Tệp chính**: `Games.HacHong/**` (luật thuần + 86 bài kiểm RTP), `Platform.Infrastructure/Persistence/Sql/V920_hachong.sql` +
+  EF `20261228120000_HacHong`, `Platform.Infrastructure/Games/HacHong/**`, `Platform.Protocol/HacHong/**`,
+  `Platform.GameHost/Games/HacHong/**`, `Platform.Api/.../SimmsJsonRest.HacHongHistory.cs`, hợp đồng dây
+  `docs/cong/go88/HOP-DONG-HAC-HONG.md`, e2e `e2e/genb-hachong-wire.mjs`.
+- **Cam kết**: mở ván là rút ba lá, sinh khoá 32 ký tự, công bố `sha256('#sid{c1,c2,c3}key')` trong `5005` — client hiện nó dưới nhãn
+  "SHA256". Ràng buộc `ck_hachong_round_commitment` tự tính lại hàm băm trong DB, nên không ai ghi được một cam kết không khớp. Không
+  đường đọc nào trả `drawn` hay `result_key` trước khi ván quyết toán.
+- **Hũ**: mẫu A v2 — chỉ admin nổ, nổ ra **sảnh đồng chất của đúng chất admin chọn** (vì thế chỉ nổ được ở bốn cửa chất). Một ván chia
+  tự nhiên ra sảnh đồng chất thì **trả bình thường, không nổ** (`ck_hachong_round_jackpot` + `result_source`). Ván nổ dài 35 giây thay
+  vì 30: `ends_at` dời thêm 5 giây **ngay trong giao dịch đóng**, chỗ duy nhất của lịch được phép đổi — trước lúc đóng không khung nào
+  mang `ends_at` nên không ai bị đổi giờ dưới chân. Lý do 20 giây: đo hoạt cảnh người chia + màn chúc mừng (≈14,5 s, hợp đồng mục 4).
+- **Ô sảnh**: ô `vgmn_88` là `jackPotType "SingleMini"` nên số hũ phải đi bằng khung `10000` của sảnh — trước đó không có dòng nào.
+  Thêm vào `SimmsJsonLobbyJackpotRows` (như Bát Môn) **và** thêm `"vgmn_88"` vào `jackpotConfig` của hồ sơ: bảng mặc định 29 nhãn của
+  client không có khoá này, thiếu thì nhãn đứng nguyên số của prefab.
+- **Kiểm**: `HacHongRoundStoreTests` 8/8 trên PostgreSQL thật + một phép đột biến (quyết toán đọc `drawn` thay `result` ⇒ đỏ đúng một
+  bài, khôi phục bằng tệp mới rồi xanh lại trên build `--no-incremental`). `GenerationBRestTests` 12/12, `*Composition*` 4/4.
+  `e2e/genb-local` pha `hachong-wire` PASS 16/16 trên client thật (Go88): ván #1 ra `[23,39,19]` — ba lá cơ ⇒ đỏ, thùng, cơ —,
+  `sha256(rs.t)` khớp `md5` lúc mở, sổ cái lệch đúng 8.000, đối soát sạch (26 tài khoản, 5 giao dịch, 11 bút toán).
+- **Cạm bẫy**:
+  - Ảnh chụp `5000` lấy số người nghe **đã công bố trước đó**, nên người vừa vào bàn trống đọc `tTU: 0` trong khi `5016` đã đếm cả
+    mình. E2e bắt được; giờ đếm sống lúc trả lời.
+  - `5002` của game này **không mang `sid`** (HRH:25-33): phải nhận vào ván đang mở lúc khung tới, không thể kiểm bằng `sid` như các
+    game khác. Chỗ kiểm "hết giờ" chỉ còn `5010`.
+  - Hợp đồng viết trước lệch mã ba chỗ, đã sửa theo mã (CLAUDE.md §5): `p` của `5000` không có `m` (số dư đi bằng `317` của socket
+    bài) và luôn gửi; `5006` mang thêm `tJpV` và `md5`; `jpTpIds` của `5011` **có** gửi.
+  - Client Sunwin không có game này (không có bundle `hachong`, không có `redBlackPlugin`) [ĐO]: không có phần dùng chung nào.
+- **Còn lại**: gói 2 bàn ảo + chat ảo, gói 3 trang admin (V922).
 
 ## 2026-12-27 — Ảnh đại diện đã chọn hiện cả ở ghế bàn game đời B (chat 03, gói 1c)
 
@@ -392,6 +792,20 @@ Mục mới nhất ở trên cùng.
   phải là 2: 1 là giá trị duy nhất khiến popup không cho đóng. Popup avatar coi MỌI mã khác 400/500 là thành công, nên ảnh lạ cũng trả 400.
 - **Chưa làm ở gói này**: bảo mật/xác thực (TOTP), két sắt, số điện thoại, captcha màu — gói 1b, 2, 3. Ghế bàn game đời B vẫn lấy avatar
   mặc định theo id người chơi (`BatMonNarrator.cs:200`, `BauCuaBonusNarrator.cs:631`, `TamHoaTableFigures.cs:37`), chưa đọc ảnh người chơi chọn.
+
+## 2026-12-27 — Gói Y đã build và kiểm ở hai cổng, chưa phát hành (chat 04)
+
+- **Bản build:** Hitclub `fa790affa` ⇒ `_build/hitclub-2712`, bản phát hành sẽ là `34f3d4ff7db81ee3` (71 tệp khác bản đang chạy). Go88 `e0ac4b3df` ⇒ `_build/go88-2712`,
+  `cdd10fc228b15297` (72 tệp). Bảng băm và các bài kiểm: VA-CLIENT của từng cổng, mục "Kết quả build và kiểm gói Y".
+- **Thứ tự lúc phát hành (lead):** client hai cổng cùng một lượt, rồi server có Keno `KRe` 4. Phát hành chờ chủ.
+- **Nút tự xoá lịch sử cược:** chốt không ẩn; server làm ở chat 06 (`deleteLSCConfig.url`).
+- **Mã bản phát hành tính được ở máy**, không cần VPS: `build_portal_release` trong `tools/client_release.py` chỉ đọc bản build, `sha256.txt` và `build-info.json`. Hai bản 26/12 ra đúng
+  mã đang chạy. Ghi lại `build-info.json` là mã đổi.
+- **Cạm bẫy:**
+  - Editor thứ hai khởi động lúc đang build thì xoá nhật ký của lần build đó. Go88 mất nhật ký vì vậy; phần đó kiểm lại trên đầu ra dòng lệnh đã lưu.
+  - Cùng mã nguồn engine mà bộ nén ra tệp khác ở Go88 (`.0cbd6.js` thay cho `.46407.js`), chưa rõ vì sao. Đã chứng minh hai bản là một chương trình. Lần build nào engine đổi mà không có
+    vá thì phải so trước khi báo đạt; chỉ nhìn "tệp nào cũng truy được về vá" là bỏ sót.
+  - Kịch bản kiểm prefab chọn danh sách theo cổng mạng nên lấy nhầm danh sách của Hitclub cho Go88 mà vẫn exit 0. Đọc số tệp nạp hỏng, đừng đọc mã thoát.
 
 ## 2026-12-27 — Chat trong bàn Lô Đề Siêu Tốc 2303: người thật và khách ảo (chat 12, gói 3)
 

@@ -3,12 +3,16 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.DaoVang;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Plinko;
+using Games.Plinko;
 using Games.Slots;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
 using BaccaratOutcome = Games.Baccarat.OutcomeClass;
+using PlinkoPayRates = Games.Plinko.PayRates;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
@@ -158,6 +162,12 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.TrenDuoiSession:
                     played.AddRange(await TrenDuoiAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.DaoVangSession:
+                    played.AddRange(await DaoVangAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.Cc30SlotSession:
+                    played.AddRange(await Cc30SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.BanCaSession:
                     played.AddRange(await BanCaAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -183,6 +193,16 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.TamHoaRound:
                     played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, TamHoaRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.HacHongRound:
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, HacHongRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.RussianRouletteRound:
+                    played.AddRange(await StakedRoundsAsync(
+                        connection, transaction, playerId, family.Key, RussianRouletteRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.LongTuRound:
+                    played.AddRange(await StakedRoundsAsync(connection, transaction, playerId, family.Key, LongTuRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.KenoTwentyOfEightyRound:
                     played.AddRange(await StakedRoundsAsync(
                         connection, transaction, playerId, family.Key, KenoTwentyOfEightyRounds, ids, withVoided, cancellationToken).ConfigureAwait(false));
@@ -190,6 +210,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.NumberGameRound:
                     played.AddRange(await NumberGameRoundsAsync(
                         connection, transaction, playerId, family.Key, ids, withVoided, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.PlinkoSpin:
+                    played.AddRange(await PlinkoSpinsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.LoDeDraw:
                     played.AddRange(await LoDeDrawsAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
@@ -501,6 +524,64 @@ internal static class HistoryRounds
         return spins;
     }
 
+    // game.plinko_spin.kind (V890): 1 a paid spin, 2 the mini game a won "Thử Vận May" opened.
+    private const short PlinkoPaidSpin = 1;
+
+    // Plinko (game.plinko_spin, V890): a spin is ONE ledger transaction - its bet, its balls, its lucky wheel, its mini games and its
+    // jackpot (docs/cong/go88/HOP-DONG-PLINKO.md §9) - so a row exists only once the spin has settled: there is no spin to wait for and
+    // none is ever voided. A spin's stake comes from its own row, as a slot spin's does, because the ledger nets the bet and the win on
+    // the main account. The mini game a won "Thử Vận May" opened (kind 2) staked nothing: its SpinStake is 0, so no quest counts it
+    // (GameHistory.ReadEndedRoundsAsync), while the all-games history shows what it paid.
+    private static async Task<List<PlayedRound>> PlinkoSpinsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var spins = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.kind, s.stake, s.balls, s.total_bet, s.steps, s.wheel_bp, s.mini, s.bins_won, s.wheel_won, s.jackpot_won
+              FROM game.plinko_spin AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            var paid = reader.GetInt16(2) == PlinkoPaidSpin;
+            var stake = reader.GetInt64(3);
+            var totalBet = reader.GetInt64(5);
+            var wheelBp = await reader.IsDBNullAsync(7, cancellationToken).ConfigureAwait(false) ? (int?)null : reader.GetInt32(7);
+            var mini = await reader.IsDBNullAsync(8, cancellationToken).ConfigureAwait(false)
+                ? null
+                : PlinkoMiniJson.Rebuild(PlinkoMiniJson.Read(reader.GetString(8)), stake);
+            var jackpot = reader.GetInt64(11);
+            spins.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.PlinkoSpin, id),
+                reader.GetInt16(1),
+                "PK" + Number(id),
+                Number(id),
+                paid ? "Cược " + HistoryWords.Money(totalBet) : "Thử vận may",
+                HistoryWords.PlinkoResult(reader.GetFieldValue<short[]>(6), wheelBp, mini, jackpot > 0),
+                0)
+            {
+                SpinStake = paid ? totalBet : 0,
+                Detail = new PlinkoDetail(
+                    stake,
+                    reader.GetInt16(4),
+                    reader.GetInt64(9),
+                    reader.GetInt64(10),
+                    [.. mini?.First.Levels.Select(level => level.Paid) ?? []],
+                    [.. mini?.Second?.Levels.Select(level => level.Paid) ?? []],
+                    jackpot),
+            });
+        }
+
+        return spins;
+    }
+
     // The big slots' X2 (game.slot_gamble): a gamble that ended, told under its spin's code so the two lines read together - the
     // win it gambled and how many picks it made; what came of it is the line's net. One that plays has no result yet.
     private static async Task<List<PlayedRound>> GamblesAsync(
@@ -564,6 +645,98 @@ internal static class HistoryRounds
         }
 
         return rounds;
+    }
+
+    // The cc30 slot family (game.cc30_slot_session): one line a finished session (docs/THIET-KE-SLOT-CC30.md Q13) - its bet, and what it
+    // opened in the version's words, read off its steps: the pick, the free option chosen, the free spins played, the pools that popped.
+    // An open one has no result yet.
+    private static async Task<List<PlayedRound>> Cc30SlotsAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var sessions = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.total_bet,
+                   bool_or(t.command = 4),
+                   coalesce(max(t.argument) FILTER (WHERE t.command = 2), 0),
+                   coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}'),
+                   bool_or(t.command = 3),
+                   count(*) FILTER (WHERE t.command = 5)::int,
+                   count(*) FILTER (WHERE t.command = 3)::int,
+                   s.extra_level
+              FROM game.cc30_slot_session AS s
+              JOIN game.cc30_slot_step AS t ON t.session_id = s.id
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
+             GROUP BY s.id
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            var game = reader.GetInt16(1);
+            sessions.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.Cc30SlotSession, id),
+                game,
+                HistoryWords.Cc30CodeOf(game) + Number(id),
+                Number(id),
+                "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt16(9)),
+                0));
+        }
+
+        return sessions;
+    }
+
+    // Đào Vàng (game.daovang_session: 607): sessions that ended; an open one has no result yet. Its line carries the session as its own
+    // history reads it, so the all-games cell can print the factor the player ended at (showDetailDaoVang, T626/LSCAllItem.ts:256-273).
+    private static async Task<List<PlayedRound>> DaoVangAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var sessions = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT s.id, s.game_id, s.stake, s.mines, s.gold, s.held, s.status, s.auto_taken, s.started_at
+              FROM game.daovang_session AS s
+             WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status <> 1
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var id = reader.GetInt64(0);
+            var blown = reader.GetInt16(6) == 3;
+            var gold = reader.GetInt16(4);
+            var autoTaken = reader.GetBoolean(7);
+            var line = new DaoVangSessionLine(
+                id,
+                reader.GetInt64(2),
+                reader.GetInt16(3),
+                gold,
+                reader.GetInt64(5),
+                blown,
+                autoTaken,
+                reader.GetFieldValue<DateTimeOffset>(8));
+            sessions.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.DaoVangSession, id),
+                reader.GetInt16(1),
+                "DV" + Number(id),
+                Number(id),
+                "Đặt " + HistoryWords.Money(line.Stake),
+                blown ? "trúng bom" : Number(gold) + " cục vàng" + (autoTaken ? ", nhận tự động" : ""),
+                0)
+            {
+                Detail = new DaoVangDetail(line),
+            });
+        }
+
+        return sessions;
     }
 
     // Bắn Cá (game.banca_session: 400): one line a closed session (docs/THIET-KE-BAN-CA.md §13, code CA - BC is Bầu Cua's) - the
@@ -937,14 +1110,20 @@ internal static class HistoryRounds
     /// <param name="Voided">The round table's status of a voided round.</param>
     private sealed record StakedFamily(string Rounds, string Players, short Settled, short Voided);
 
-    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Keno 2415 (V690): status 3 is settled in each, 4 voided.
+    // Bát Môn 601 (V750), Tam Hoa 602 (V790), Hắc Hồng 610 (V920), Cò Quay Nga 611 (V930), Long Tu 612 (V940), Keno 2415 (V690):
+    // status 3 is settled in each, 4 voided.
     private static readonly StakedFamily BatMonRounds = new("game.batmon_round", "game.batmon_round_player", 3, 4);
     private static readonly StakedFamily TamHoaRounds = new("game.tamhoa_round", "game.tamhoa_round_player", 3, 4);
+    private static readonly StakedFamily HacHongRounds = new("game.hachong_round", "game.hachong_round_player", 3, 4);
+    private static readonly StakedFamily RussianRouletteRounds = new("game.russianroulette_round", "game.russianroulette_round_player", 3, 4);
+    private static readonly StakedFamily LongTuRounds = new("game.longtu_round", "game.longtu_round_player", 3, 4);
     private static readonly StakedFamily KenoTwentyOfEightyRounds = new("game.keno_twenty_of_eighty_round", "game.keno_twenty_of_eighty_round_player", 3, 4);
 
-    // The generation-B games of one stake a round — Bát Môn, Tam Hoa, Keno 2415: settled rounds the player staked on, the round's number
-    // as its game shows it (its counter). Their lines say what was staked and no result: the all-games history shows none of their
-    // text (their client ids are not in its allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33), and no other history reads them.
+    // The generation-B games of one stake a round — Bát Môn, Tam Hoa, Hắc Hồng, Cò Quay Nga, Long Tu, Keno 2415: settled rounds the player
+    // staked on, the round's number as its game shows it (its counter). Their lines say what was staked and no result: the all-games
+    // history shows none of their text (their client ids are not in its allowShowGameYourBet, T607/RMCGameYourBetOK.ts:4-33). Long Tu's own
+    // history reads its rounds again, cell by cell, for the game's popup (SimmsJsonRest.LongTuHistory.cs); this line is the lobby's
+    // one-liner for them.
     private static async Task<List<PlayedRound>> StakedRoundsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -1094,6 +1273,22 @@ internal static class HistoryWords
         7 => "Xì Tố",       // the client's own name for the game (textclient.ts:243, xito_name)
         8 => "Phỏm",
         199 => "Mini Poker",  // the mini slots' help images name them; the client has no such words in text
+        202 => "Kim Cương",
+        219 => "Dragon Ball",
+        204 => "Thần Tài",  // the project's name for the big slot; the client has none in text either
+        205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
+        218 => "Avenger",    // the same: its bundle is slot_avenger (AV13)
+        217 => "Hải Tặc",    // the same: its bundle is slot_haitac (HT16)
+        421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
+        418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
+        429 => "Bí Ngô Ma Quái",    // the same: cc30-haunted-pumpkins-9801, ico_bingomaquai (deploy/client/available-games.json:49)
+        411 => "Tứ Thần Thú",    // the same: cc30-tuthanthu-9948, ico_tuthantu (deploy/client/available-games.json:44)
+        330 => "Lân Sinh Phú Quý",    // its rule image names it (9738_View_Info_5.jpg: "Lân Sinh Phú Quý có 1024 cách thắng")
+        433 => "Frankenstein",    // the same: cc30-frankenstein-9765, ico_frankenstein (deploy/client/available-games.json:46)
+        412 => "Tây Du",    // the project's: the client names it only in its assets (cc30-tayduthankhi2-9947, ico_taydu)
+        431 => "Santa Hậu Đậu",    // the project's: cc30-the-xmas-bag-9780, ico_santa_haudau (deploy/client/available-games.json:47)
+        432 => "Momotaro",    // the same: cc30-momotaro-9812, ico_momotaro (deploy/client/available-games.json:48)
+        333 => "Lộc Mã Như Ý",    // its rule image names it (9756 Info_7: "LỘC MÃ NHƯ Ý có tổng cộng 20 dòng"); LOCMANHUY, ico_locmanhuy
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
         // the C5 Xóc Đĩa (321) "Techplay".
@@ -1129,16 +1324,23 @@ internal static class HistoryWords
         2305 => "Tài Xỉu Livestream",    // gameNameConvert "Tài Xỉu Live" (Go88 :150)
         2306 => "Xóc Đĩa Livestream",    // gameNameConvert "Xóc Đĩa Live" (Go88 :149)
         602 => "Tam Quốc Đại Chiến",     // gameNameConvert "Tam Hoa" (Go88 :156); the lobby's tile says "Tam Quốc"
+        610 => "Hắc Hồng",               // the client writes the name nowhere (its tile is the sprite "hachong"): the lead's, 2026-12-27
+        612 => "Long Tu",                // the client writes the name nowhere either (its tile is the sprite "longtu", go88.capturedLobby.json :2319)
         2400 => "Tỷ Phú Đại Dương",      // gameNameConvert "TiPhuDaiDuong" (Go88 :132); the lobby's gameName of ktf_1999 (go88 :15)
         2202 => "Kim Cương",             // T089/KimCuongController.ts:366; the lobby's gameName of vgmn_202 (go88 :65)
         2204 => "Thần Tài",              // the lobby's gameName of vgs_204 (go88 :49)
         606 => "Tây Du Ký",              // the lobby jackpot table's gameName of vgs_218, "Tây du ký" (both captures)
+        605 => "Mèo Tài Lộc",            // the lobby's tile vgmn_224, name "MeoTaiLoc" (go88 :908, hitclub :941)
         2506 => "Aviator",               // the lobby's gameName of vgmn_221 (go88 :202, hitclub :192)
         601 => "Bát Môn",                // the lobby's gameName of vgmn_99 (hitclub :248)
+        611 => "Cò Quay Nga",            // the lobby's gameName of vgmn_98 (go88 :258, hitclub :264); gameNameConvert has no key for it
         2415 => "Keno",                  // T063/GameDefine.ts:86
         2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
+        607 => "Đào Vàng",               // the client's own words for the game (T091/MineSweeperController.ts:642, both portals)
+        608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
+        620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
         _ => "Game bài",
     };
 
@@ -1164,8 +1366,55 @@ internal static class HistoryWords
     public static string SlotCodeOf(long gameId) => gameId switch
     {
         199 => "MP",
+        202 => "KC",
+        204 => "TT",
+        205 => "TC",
+        218 => "AG",
+        217 => "HT",
         _ => "DB",
     };
+
+    /// <summary>The two letters of a cc30 slot's session code (Q13: the history's own, one for each version of the family).</summary>
+    public static string Cc30CodeOf(long gameId) => gameId switch
+    {
+        620 => "WT",
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
+    };
+
+    /// <summary>
+    /// What a cc30 slot session opened, in its version's words (Info_3.png and Info_4.png of the Witcher: its free game and
+    /// "Săn Tiền Thưởng"), or null for a session that opened nothing and popped nothing: its bet and its net say it all.
+    /// </summary>
+    /// <param name="picked">A pick was played (mg): a version with a mini game of its own.</param>
+    /// <param name="option">The free option chosen (fo), 0 for none.</param>
+    /// <param name="freeSpins">A free spin was played (fg).</param>
+    /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
+    /// <param name="respins">The respins played (rg).</param>
+    /// <param name="freeSteps">The free spins played (fg), for a version that counts them.</param>
+    /// <param name="extraLevel">The session's extra level, for a version whose levels mean something of their own.</param>
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
+    {
+        620 => WitcherResult(freeSpins, tiers),
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
+    };
+
+    // The Witcher's free game (Info_3.png: eight free spins) and its one jackpot, "Săn Tiền Thưởng" (Info_4.png). The twin swords,
+    // the multiplier of the magic bar and Geralt's reel are the spins' own: the line does not tell them.
+    private static string? WitcherResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Săn Tiền Thưởng - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     /// <summary>
     /// What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won - "×2" after them
@@ -1174,6 +1423,48 @@ internal static class HistoryWords
     public static string SlotExtras(bool bonus, short freeSpinsWon, int chainMultiplier = 1) =>
         (bonus ? ", vòng thưởng" : "")
         + (freeSpinsWon > 0 ? ", +" + freeSpinsWon.ToString(CultureInfo.InvariantCulture) + " lượt miễn phí" + Times(chainMultiplier) : "");
+
+    /// <summary>
+    /// What a Plinko spin came to, in the words of the board the player watched (<see cref="Board"/>: the multipliers of its bins, the
+    /// client's <c>aBn</c>) - its balls by bin, the most paying first - then the lucky wheel its Spin Bonus bar earned, the mini game it
+    /// opened and its jackpot. The mini game a won "Thử Vận May" opened drops no ball of its own, so its line says the mini game alone.
+    /// </summary>
+    public static string PlinkoResult(IReadOnlyList<short> steps, int? wheelBp, MiniGameVisit? mini, bool jackpot)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        var words = new List<string>();
+        if (steps.Count > 0)
+        {
+            words.Add(steps.Count.ToString(CultureInfo.InvariantCulture) + " bi: " + string.Join(
+                ", ",
+                steps.GroupBy(step => (int)step)
+                    .OrderByDescending(bin => bin.Key)
+                    .Select(bin => bin.Count().ToString(CultureInfo.InvariantCulture) + " ô " + PlinkoRate(Board.MultiplierOf(bin.Key)))));
+        }
+
+        if (wheelBp is { } bp)
+        {
+            words.Add("vòng quay " + (bp == LuckyWheel.BonusBp ? "BONUS" : PlinkoRate(bp / (decimal)PlinkoPayRates.Scale)));
+        }
+
+        if (mini is { } visit)
+        {
+            words.Add("mini game " + PlinkoLevels(visit.First) + (visit.Second is { } second ? " + " + PlinkoLevels(second) : ""));
+        }
+
+        if (jackpot)
+        {
+            words.Add("nổ hũ");
+        }
+
+        return string.Join(", ", words);
+    }
+
+    /// <summary>A mini game round in the history's words: how many levels its ladder came to.</summary>
+    private static string PlinkoLevels(MiniGameRound round) => round.Levels.Count.ToString(CultureInfo.InvariantCulture) + " cấp";
+
+    /// <summary>A multiplier as the board prints it, the client's own number (aBn): "0.2×", "1000×".</summary>
+    private static string PlinkoRate(decimal multiplier) => multiplier.ToString("0.####", CultureInfo.InvariantCulture) + "×";
 
     /// <summary>" ×2" for what a chain pays twice; nothing at ×1.</summary>
     public static string Times(int multiplier) => multiplier > 1 ? " ×" + multiplier.ToString(CultureInfo.InvariantCulture) : "";

@@ -653,12 +653,15 @@ export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => pos
 export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
 
 /**
- * One lobby banner ("Banner sảnh", V530, V831) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
+ * One row of "Banner sảnh" (V530, V831, V834) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
  * 0 nothing · 1 link · 2 a lobby tile · 3..17 a popup) and `tapArg` its one argument; `action`, `link` and `gameId` are Sunwin's, which no
- * portal of this line serves.
+ * portal of this line serves. `spot` says which list the row is in — 0 the lobby's banner strip, 1 the event popup's news, which alone
+ * carries a `title`.
  */
 export interface LobbyBanner {
   id: number
+  spot: 0 | 1
+  title: string | null
   imageType: 1 | 2
   imageHash: string
   bytes: number
@@ -700,6 +703,14 @@ export interface LobbyBannerRules {
   settingKeys: string[]
   /** Sunwin's full-screen games: no page of this line reads it. */
   lobbyGames: number[]
+  /** News the event popup holds, and how long one line may be (V834). */
+  mostEvents: number
+  mostTitleLength: number
+  /** The popup's frame: a picture is drawn there at its own pixels, so one bigger is refused. */
+  eventWidth: number
+  eventHeight: number
+  /** The taps the popup's button knows, a subset of a banner's. */
+  eventTaps: number[]
 }
 
 /** The live-chat button's links (V531); null = unset. */
@@ -735,6 +746,24 @@ async function postBannerPicture(path: string, file: File): Promise<Result<{ id:
 
 export const addLobbyBanner = (file: File): Promise<Result<{ id: number }>> => postBannerPicture('/api/admin/lobby/banners', file)
 export const setLobbyBannerImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/banners/${id}/image`, file)
+
+/** A news item of the event popup: the picture is the body, the line comes in the query (V834). */
+export const addLobbyEvent = (file: File, title: string): Promise<Result<{ id: number }>> =>
+  postBannerPicture(`/api/admin/lobby/events?title=${encodeURIComponent(title)}`, file)
+export const setLobbyEventImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/events/${id}/image`, file)
+
+/** The line, what the button opens, the switch and the window — what the event popup's rows save. */
+export interface LobbyEventSettings {
+  title: string
+  tap: number
+  argument: string | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+}
+
+export const setLobbyEvent = (id: number, settings: LobbyEventSettings): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/lobby/events/${id}/update`, settings)
 
 export interface LobbyBannerSettings {
   action: number
@@ -901,6 +930,73 @@ export const updateQuest = (id: number, fields: AdminQuestFields): Promise<Resul
 export const setQuestEnabled = (id: number, enabled: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/enabled`, { enabled })
 export const moveQuest = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/move`, { up })
 export const deleteQuest = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/quests/${id}/delete`, {})
+
+// ---- The promotion budget ("Quỹ khuyến mãi", V842: the page writes the move, the worker moves the coins, the page asks the move) ----
+
+/** What the page shows at the top. Every number is coins but `claims` and `waiting`, which are counts. */
+export interface AdminPromoBudget {
+  budget: number
+  paid: number
+  paidToday: number
+  claims: number
+  waiting: number
+  filled: number
+  taken: number
+}
+
+/** One move. status 0 waiting for the worker · 1 done (budgetAfter says what the budget held after it) · 2 refused (answer says why). */
+export interface AdminPromoMove {
+  id: number
+  amount: number
+  requestedBy: string
+  note: string
+  requestedAt: string
+  status: number
+  budgetAfter: number | null
+  answer: string | null
+  doneAt: string | null
+}
+
+export interface AdminPromoBudgetBoard {
+  board: AdminPromoBudget
+  moves: AdminPromoMove[]
+  /** The most a move may be, either way (what the client can read: 2^53 − 1). */
+  mostMove: number
+}
+
+export async function getPromoBudget(): Promise<Result<AdminPromoBudgetBoard>> {
+  const res = await fetch('/api/admin/promo-budget', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AdminPromoBudgetBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The moves before `before` (null: the newest), newest first. */
+export async function getPromoMoves(before: number | null, limit: number): Promise<Result<AdminPromoMove[]>> {
+  const query = new URLSearchParams({ limit: String(limit) })
+  if (before != null) query.set('before', String(before))
+  const res = await fetch(`/api/admin/promo-budget/moves?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { moves: AdminPromoMove[] }).moves }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** One move, for the page to ask until the worker has answered it. */
+export async function getPromoMove(id: number): Promise<Result<AdminPromoMove>> {
+  const res = await fetch(`/api/admin/promo-budget/moves/${id}`, { headers: { Accept: 'application/json' } })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { move: AdminPromoMove }).move }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Orders `amount` coins into the budget (> 0) or back out of it (< 0). The same requestId is the same move: sent twice, the coins move
+ *  once. A large one asks a code (B6), then goes again with the same requestId. */
+export async function movePromoBudget(requestId: string, amount: number, note: string): Promise<Result<{ id: number }>> {
+  const res = await guarded('/api/admin/promo-budget/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, amount, note }),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { id: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
 
 export interface AdminGame {
   id: number

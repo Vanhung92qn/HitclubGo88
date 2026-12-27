@@ -340,13 +340,16 @@ public sealed partial class DeployConsistencyTests
 
     [Theory]
     [InlineData(601)]
+    [InlineData(602)]
+    [InlineData(610)]
+    [InlineData(611)]
     [InlineData(2009)]
     [InlineData(2012)]
     [InlineData(2506)]
     public void The_portals_turn_on_a_table_s_jackpot_for_every_process_alike(int gameId)
     {
         // Xóc Đĩa 2009's "Hũ Phụng" (the lead, 2026-12-18), Bầu Cua 2012's, Bát Môn 601's and Aviator Classic 2506's (the owner,
-        // 2026-12-26): on in the portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker
+        // 2026-12-26), Tam Hoa 602's, Hắc Hồng 610's and Cò Quay Nga 611's (the lead, 2026-12-27): on in the portal's own map, which every process takes — the gamehost shows and closes it, the admin and the worker
         // pop it, the api names it — not in the hosts' map alone: a process that read it off would refuse what another one shows.
         var portal = ReadLines("deploy/compose.portal.yml");
         var opens = portal.IndexOf("x-portal-env: &portal-env");
@@ -355,6 +358,27 @@ public sealed partial class DeployConsistencyTests
         Assert.True(opens >= 0 && ends > opens);
         Assert.Contains($"Jackpot__Games__{gameId}__Enabled: \"true\"", portal.GetRange(opens, ends - opens));
         Assert.Single(portal, l => l.StartsWith($"Jackpot__Games__{gameId}__", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A jackpot decided at its round's close is told by its table, never by the api's public list, which would show the pool back at its seed
+    /// seconds before the result: every jackpot a portal turns on but Tài Xỉu's (told masked there) is one of PublicJackpots' exceptions.
+    /// </summary>
+    [Fact]
+    public void Every_jackpot_a_portal_turns_on_but_tai_xius_is_told_at_its_table_alone()
+    {
+        var on = ReadLines("deploy/compose.portal.yml")
+            .Select(line => Regex.Match(line, @"^Jackpot__Games__(\d+)__Enabled: ""true""$"))
+            .Where(match => match.Success)
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        var alone = Assert.Single(
+            ReadLines("backend/src/Platform.Api/ClientConfig/PublicJackpots.cs"), line => line.Contains("> ToldAtTheTableAlone = ", StringComparison.Ordinal));
+        var told = Regex.Matches(alone, @"\b\d+\b").Select(match => match.Value).ToList();
+
+        Assert.Contains("601", on);
+        Assert.Contains("601", told);
+        Assert.Equal(["100"], on.Except(told));
     }
 
     [Fact]
@@ -405,6 +429,21 @@ public sealed partial class DeployConsistencyTests
         // The runtime role reads identity.telegram_bot.token_sealed, and the game hosts run as that role too: the key is what keeps the
         // players' bot token from them (docs/THIET-KE-XAC-MINH-SDT.md §6.1). It goes to the admin (seals), the api and the worker (open)
         // — never in the shared x-app anchor, never in a gamehost — and unset it is "" (the feature closed), not a refused start.
+        Assert.Equal(["admin", "api", "worker"], HoldersOf("Telegram__BotKey", "TELEGRAM_BOT_KEY"));
+        Assert.Contains("# TELEGRAM_BOT_KEY=", ReadLines("deploy/.env.example"));
+    }
+
+    [Fact]
+    public void Only_the_api_gets_the_key_of_the_players_authenticators()
+    {
+        // As the bot's: the game hosts and the worker run as the role that reads identity.player_totp (V821), and no key of theirs opens it.
+        Assert.Equal(["api"], HoldersOf("Identity__TotpKey", "IDENTITY_TOTP_KEY"));
+        Assert.Contains("# IDENTITY_TOTP_KEY=", ReadLines("deploy/.env.example"));
+    }
+
+    /// <summary>The services of deploy/compose.yml a key goes to, each as <c>{setting}: "${VARIABLE:-}"</c>: optional, "" when unset.</summary>
+    private static List<string> HoldersOf(string setting, string variable)
+    {
         var lines = File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.yml"));
         var holders = new List<string>();
         string? top = null;
@@ -423,15 +462,14 @@ public sealed partial class DeployConsistencyTests
             }
 
             if (!line.TrimStart().StartsWith('#')
-                && (line.Contains("Telegram__BotKey", StringComparison.Ordinal) || line.Contains("TELEGRAM_BOT_KEY", StringComparison.Ordinal)))
+                && (line.Contains(setting, StringComparison.Ordinal) || line.Contains(variable, StringComparison.Ordinal)))
             {
-                Assert.Equal("Telegram__BotKey: \"${TELEGRAM_BOT_KEY:-}\"", line.Trim());
+                Assert.Equal($"{setting}: \"${{{variable}:-}}\"", line.Trim());
                 holders.Add(service ?? top ?? "?");
             }
         }
 
-        Assert.Equal(["admin", "api", "worker"], holders.Order(StringComparer.Ordinal));
-        Assert.Contains("# TELEGRAM_BOT_KEY=", ReadLines("deploy/.env.example"));
+        return [.. holders.Order(StringComparer.Ordinal)];
     }
 
     [Fact]

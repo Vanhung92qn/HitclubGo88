@@ -1,12 +1,12 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 59 ảnh của Mini Poker (199) chép nguyên byte từ client cho trang admin, thêm 17 ký hiệu Kim Cương (2202) và Thần Tài (2204) cắt từ client Hitclub/Go88 (26/12, mục 5–6); mỗi tệp: nguồn, sha256, hình gì, và với lá bài: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 59 ảnh của Mini Poker (199) chép nguyên byte từ client cho trang admin, thêm 17 ký hiệu Kim Cương (2202) và Thần Tài (2204) cắt từ client Hitclub/Go88 (26/12, mục 5–6) và 15 ký hiệu Tây Du Ký (606) (27/12, mục 7); mỗi tệp: nguồn, sha256, hình gì, và với lá bài: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
 - **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 59 tệp, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 770.831 byte; tệp lớn nhất 155.197 byte.
 - **Mã = tên tệp**: lá bài đặt tên theo mã server gửi trong ô `sbs` của kết quả quay (`minipoker/cards/<mã>.png`) ⇒ trang không cần bảng tra.
 - **Không chép gì in thương hiệu nhà vận hành cũ** (mục 4).
 
-Mục lục: 1. Mini Poker · 2. Sảnh · 3. Không có ảnh rời, không chép · 4. Bỏ vì thương hiệu · 5. Kim Cương · 6. Thần Tài
+Mục lục: 1. Mini Poker · 2. Sảnh · 3. Không có ảnh rời, không chép · 4. Bỏ vì thương hiệu · 5. Kim Cương · 6. Thần Tài · 7. Tây Du Ký
 
 Cột: **px** = rộng×cao · **byte** = cỡ tệp.
 
@@ -121,7 +121,7 @@ Bằng chứng:
 
 ## 5. Kim Cương (gid 2202, client gọi 202) — `kimcuong/symbol-<mã>.png`
 
-- **Nguồn** của mục 5 và 6: repo client Hitclub (`Client/hitclub`), commit `bd5b8c747`, `assets/_atlas/`. Hai atlas của client Go88 giống từng byte.
+- **Nguồn** của mục 5, 6 và 7: repo client Hitclub (`Client/hitclub`), commit `bd5b8c747`, `assets/_atlas/`. Các atlas của client Go88 giống từng byte.
 - **Cắt** theo khung của tệp `.plist`, xoay lại khung bị xoay, đặt về đúng cỡ chưa cắt viền. **Dựng lại**: `python -B tools/minislot_admin_art.py <repo client Hitclub>`
   ghi lại đúng các byte này. 17 ảnh, 404.599 byte; đã mở xem cả 17, không ảnh nào in thương hiệu nhà vận hành cũ.
 - Mã là mã server (`KimCuongAnyTwoMachine`); client đổi 0 thành khung `Wild` (`T089/KimCuongController.ts`, `T075/RollerController.ts:142`).
@@ -154,3 +154,30 @@ Bằng chứng:
 | 8 | J | `thantai/symbol-8.png` | `thantai_symbol_1_8` | 180×180 | 12.219 | `839fa205eaa5629aaa58f2d0171b95b5e9e55a30708eff29083b3311147278a0` |
 | 9 | Scatter (đầu lân) | `thantai/symbol-9.png` | `thantai_symbol_1_9` | 180×180 | 50.837 | `b841fbac6b2b16a1c73557af7b8666db97e1c217142808229381e9f9b98be067` |
 | 10 | Bonus (em bé) | `thantai/symbol-10.png` | `thantai_symbol_1_10` | 180×180 | 48.319 | `4021ef0304e514dec20db87b1da9ae6c0224510d4179a652c9c1581189f5d02f` |
+
+## 7. Tây Du Ký (gid 606, client gọi 218) — `tayduky/symbol-<mã>.png`
+
+- Mã là mã server (`TayDuKyMachine`), bằng số cuối của tên khung (`symbol_<mức>_<mã>`; ba mức cùng một bộ ảnh).
+- Tệp `.plist` là `symbols_bad09d30.plist` (sha256 `28d6629b4af068695919dd0d92b076a175f98a599c1b3eca9d86d2454a5e1090`) và nó **trỏ sang
+  ảnh tên khác**: `symbols_4ce66ae5.png` sha256 `134970b9188fe4277675ddcc39d1318d1e7ab6b468fbe2a83898876f83da3e91`.
+- 15 ảnh, 457.292 byte; đã mở xem cả 15, không ảnh nào in thương hiệu nhà vận hành cũ.
+- Hai Wild dùng chung một mã trả thưởng (`ReadLine` đổi Wild Đường Tăng về Wild Ngộ Không) nhưng là hai ảnh khác nhau: cuộn 2 là
+  Ngộ Không, cuộn 4 là Đường Tăng (`TayDuKyMachine.Reels`).
+
+| Mã | Hình | Tệp | Khung | px | byte | sha256 |
+|---|---|---|---|---|---|---|
+| 0 | Wild Ngộ Không (Tôn Ngộ Không) | `tayduky/symbol-0.png` | `symbol_1_0` | 150×151 | 47.632 | `a437524511ba202a2e725346b7cd3025fe8bbd79056d162a8b85b5012d7ab557` |
+| 1 | Wild Đường Tăng | `tayduky/symbol-1.png` | `symbol_1_1` | 150×150 | 43.309 | `a70b861792c70e6e72388c4079fc7089ab152cfd49cb9b3b7828897722305f7c` |
+| 2 | Jackpot (chữ JACKPOT) | `tayduky/symbol-2.png` | `symbol_1_2` | 206×130 | 38.134 | `fc5836a351c6cbe866cd41d98335bb5a4f5c112d28052ca92fef50d6e834560e` |
+| 3 | Vòng Kim Cô | `tayduky/symbol-3.png` | `symbol_1_3` | 121×74 | 16.470 | `7203ae3087239f89992f0e2f352e47113980e3d0c802ce60eed8ff5c8bfdd13d` |
+| 4 | Trư Bát Giới | `tayduky/symbol-4.png` | `symbol_1_4` | 149×149 | 44.067 | `e9248a488df1dcf33f3a3565666728320c4237f9fb8078a19acc27a1b41f9db1` |
+| 5 | Sa Tăng | `tayduky/symbol-5.png` | `symbol_1_5` | 149×149 | 46.244 | `03fdbef9a53b89ea4125c1174358aa5a8d91627f336365700b633950efe6b538` |
+| 6 | Đào tiên | `tayduky/symbol-6.png` | `symbol_1_6` | 113×117 | 12.747 | `d1fbbb9177bbedd47123f18c0d2be1618fac8ee734e7ee38161e97ac8a44c807` |
+| 7 | Đài sen | `tayduky/symbol-7.png` | `symbol_1_7` | 128×91 | 16.428 | `f07933544e3086ab770346113130a668a588944abd354e0e360d75cee74c1090` |
+| 8 | A | `tayduky/symbol-8.png` | `symbol_1_8` | 113×108 | 17.917 | `ea9453350fa2899d474be5a60ff2899227fec2acafc13c2d09c4227bef95fc40` |
+| 9 | K | `tayduky/symbol-9.png` | `symbol_1_9` | 111×107 | 21.088 | `777ef1428148e842e70f156edcfd65954963a5e47b26d83c29dc2ee3c98d9ed6` |
+| 10 | Q | `tayduky/symbol-10.png` | `symbol_1_10` | 106×102 | 18.624 | `1bc1a2827c452a124a03f18b00300100acf5743eddd813616c6bc8ec1a2489b0` |
+| 11 | J | `tayduky/symbol-11.png` | `symbol_1_11` | 105×101 | 13.477 | `c83513fcd9553ba78ee6d4a4c9aef6b0d530d8962b48c054c53403b1a22434dc` |
+| 12 | 10 | `tayduky/symbol-12.png` | `symbol_1_12` | 133×101 | 22.984 | `b26bfaa76f5112d54c326d51771344b510a4550236ca5aa0fb1f56e9357eb954` |
+| 13 | Bonus (chữ BONUS) | `tayduky/symbol-13.png` | `symbol_1_13` | 172×153 | 52.611 | `df54125e8a6b04219108313d552af4ade316486729044e1982cd08db62b47791` |
+| 14 | Free (chữ FREE) | `tayduky/symbol-14.png` | `symbol_1_14` | 157×163 | 45.560 | `22e15f03c3c06f950bf29978fbdeff75211c0cb7db41838bc43aaaed23840e9d` |

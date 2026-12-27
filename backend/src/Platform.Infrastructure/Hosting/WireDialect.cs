@@ -1,3 +1,4 @@
+using Games.Slots.Witcher;
 using Games.LoDe.Md5;
 using Games.NumberGame;
 using Games.Keno.TwentyOfEighty;
@@ -7,7 +8,12 @@ using Microsoft.Extensions.Configuration;
 using Platform.Core.Cluster;
 using Games.BauCua.Bonus;
 using Games.BatMon;
+using Games.HacHong;
+using Games.RussianRoulette;
 using Games.TamHoa;
+using Games.LongTu;
+using Games.Plinko;
+using Games.DaoVang;
 
 namespace Platform.Infrastructure.Hosting;
 
@@ -55,14 +61,18 @@ public static class WireDialects
     /// client has none; the generation-B clients' Tài Xỉu MD5 (2100, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md), Lô Đề Siêu Tốc MD5 (2303,
     /// docs/cong/go88/HOP-DONG-LO-DE.md), Keno 2415 (docs/cong/go88/HOP-DONG-KENO.md), Xì Dách AutoDrawTo21 (2422, the Ktek bundle 7994,
     /// docs/cong/go88/HOP-DONG-XI-DACH.md), Bầu Cua Bonus (3012), Bát Môn (601, docs/cong/go88/HOP-DONG-BAT-MON.md), Tam Hoa (602,
-    /// docs/cong/go88/HOP-DONG-TAM-HOA.md) and Number Game (609, docs/cong/go88/HOP-DONG-NUMBER-GAME.md). A new one is a new id here, in
-    /// the commit that composes it.
+    /// docs/cong/go88/HOP-DONG-TAM-HOA.md), Đào Vàng (607, docs/cong/go88/HOP-DONG-DAO-VANG.md), Plinko (608,
+    /// docs/cong/go88/HOP-DONG-PLINKO.md), Number Game (609, docs/cong/go88/HOP-DONG-NUMBER-GAME.md), Hắc Hồng (610,
+    /// docs/cong/go88/HOP-DONG-HAC-HONG.md), Cò Quay Nga (611, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md), Long Tu (612,
+    /// docs/cong/go88/HOP-DONG-LONG-TU.md) and The Witcher (620, the Ktek bundle ktek_slot_9985, docs/cong/go88/HOP-DONG-WITCHER.md).
+    /// A new one is a new id here, in the commit that composes it.
     /// </summary>
     public static PortalGames GamesOf(WireDialect dialect) => dialect switch
     {
         WireDialect.Sunwin => PortalGames.None,
         WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, TwentyOfEightyGame.GameId, XiDachVariants.AutoDrawTo21GameId,
-            BauCuaBonusGame.GameId, BatMonGame.GameId, TamHoaGame.GameId, NumberGameGame.GameId]),
+            BauCuaBonusGame.GameId, BatMonGame.GameId, TamHoaGame.GameId, DaoVangGame.GameId, PlinkoGame.GameId, NumberGameGame.GameId,
+            HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 
