@@ -1,11 +1,16 @@
 namespace Platform.Core.Identity;
 
 /// <summary>
-/// The image of a captcha answer (docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; option A2, the owner 2026-12-13): 200 × 50 on a
-/// transparent background, the four symbols as solid DejaVu Sans glyphs — each letter in upper or lower case, each symbol its own
+/// The image of a captcha (docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; option A2, the owner 2026-12-13): 200 × 50 on a
+/// transparent background, the symbols as solid DejaVu Sans glyphs — each letter in upper or lower case, each symbol its own
 /// colour, size, height and tilt — over one or two thin waves and scattered dots, as the owner's samples of the real Hitclub show.
 /// Pure: the layout comes from <see cref="ICaptchaRandom"/>, and only IEEE arithmetic is used (no <see cref="Math.Sin"/>, whose last
 /// bit differs between C runtimes), so a fixed source paints the same pixels on every machine.
+/// <para>
+/// The colour kind (<see cref="CaptchaPuzzle"/>) paints the same way with two differences: six narrower symbols instead of four, each in
+/// the colour the puzzle gives it — from <see cref="Named"/>, brighter than the palette below, since the player has to name it — and
+/// its waves and dots in grey, so nothing but a symbol carries a named colour.
+/// </para>
 /// </summary>
 public static class CaptchaPainter
 {
@@ -29,33 +34,50 @@ public static class CaptchaPainter
         new(0.55, 0.55, 0.12), new(0.70, 0.18, 0.18), new(0.10, 0.45, 0.40), new(0.35, 0.20, 0.70),
     ];
 
-    /// <summary>The PNG of <paramref name="answer"/> (in <see cref="CaptchaAlphabet"/>'s folded form).</summary>
-    public static byte[] Png(string answer, ICaptchaRandom random) => PngEncoder.EncodeRgba(Width, Height, PaintRgba(answer, random));
-
-    /// <summary>The straight RGBA pixels of <paramref name="answer"/>'s image, row by row.</summary>
-    public static byte[] PaintRgba(string answer, ICaptchaRandom random)
+    /// <summary>The ink of the colour kind: brighter than <see cref="Palette"/>, because the player must put a name to it.</summary>
+    private static readonly Dictionary<CaptchaColour, Colour> Named = new()
     {
+        [CaptchaColour.Red] = new(0.85, 0.12, 0.12),
+        [CaptchaColour.Green] = new(0.10, 0.65, 0.18),
+        [CaptchaColour.Blue] = new(0.15, 0.40, 0.95),
+        [CaptchaColour.Purple] = new(0.65, 0.20, 0.80),
+    };
+
+    /// <summary>The waves and dots of the colour kind: grey, so only a symbol carries a colour the label can name.</summary>
+    private static readonly Colour Grey = new(0.42, 0.42, 0.42);
+
+    /// <summary>The PNG of the plain kind of <paramref name="answer"/> (in <see cref="CaptchaAlphabet"/>'s folded form).</summary>
+    public static byte[] Png(string answer, ICaptchaRandom random) => Png(CaptchaPuzzle.Plain(answer), random);
+
+    /// <summary>The PNG of <paramref name="puzzle"/>'s image.</summary>
+    public static byte[] Png(CaptchaPuzzle puzzle, ICaptchaRandom random) =>
+        PngEncoder.EncodeRgba(Width, Height, PaintRgba(puzzle, random));
+
+    /// <summary>The straight RGBA pixels of the plain kind of <paramref name="answer"/>, row by row.</summary>
+    public static byte[] PaintRgba(string answer, ICaptchaRandom random) => PaintRgba(CaptchaPuzzle.Plain(answer), random);
+
+    /// <summary>The straight RGBA pixels of <paramref name="puzzle"/>'s image, row by row.</summary>
+    public static byte[] PaintRgba(CaptchaPuzzle puzzle, ICaptchaRandom random)
+    {
+        ArgumentNullException.ThrowIfNull(puzzle);
         ArgumentNullException.ThrowIfNull(random);
-        if (answer is null || CaptchaAlphabet.Fold(answer) != answer)
-        {
-            throw new ArgumentException("An answer is drawn in its folded form (CaptchaAlphabet.Fold).", nameof(answer));
-        }
-
+        var drawn = puzzle.Drawn;
         var canvas = new double[Width * Height * 4];
-        for (var i = 0; i < answer.Length; i++)
+        for (var i = 0; i < drawn.Length; i++)
         {
-            DrawSymbol(canvas, i, answer[i], random);
+            DrawSymbol(canvas, i, drawn[i], random, drawn.Length, puzzle.Colours.Count == 0 ? null : Named[puzzle.Colours[i]]);
         }
 
+        var noise = puzzle.Ask is null ? (Colour?)null : Grey;
         var waves = 1 + random.NextBelow(2);
         for (var w = 0; w < waves; w++)
         {
-            DrawWave(canvas, random);
+            DrawWave(canvas, random, noise);
         }
 
         for (var d = 0; d < Dots; d++)
         {
-            var colour = Palette[random.NextBelow(Palette.Length)];
+            var colour = noise ?? Palette[random.NextBelow(Palette.Length)];
             var x = random.NextBelow(Width);
             var y = random.NextBelow(Height);
             Blend(canvas, x, y, colour, 0.55 + random.NextUnit() * 0.45);
@@ -80,15 +102,18 @@ public static class CaptchaPainter
         return rgba;
     }
 
-    private static void DrawSymbol(double[] canvas, int index, char symbol, ICaptchaRandom random)
+    /// <param name="count">How many symbols share the 200 pixels: four of the plain kind, six of the colour kind, drawn narrower.</param>
+    /// <param name="ink">The colour the puzzle gives this symbol, or null to draw one from <see cref="Palette"/>.</param>
+    private static void DrawSymbol(double[] canvas, int index, char symbol, ICaptchaRandom random, int count, Colour? ink)
     {
+        var wide = count <= CaptchaAlphabet.Length;
         var form = char.IsAsciiLetterLower(symbol) && random.NextBelow(2) == 0 ? char.ToUpperInvariant(symbol) : symbol;
         var glyph = CaptchaGlyphs.Of(form);
-        var size = 40 + random.NextUnit() * 16;
-        var left = 12 + index * 46 + (random.NextUnit() - 0.5) * 8;
+        var size = wide ? 40 + random.NextUnit() * 16 : 30 + random.NextUnit() * 12;
+        var left = wide ? 12 + index * 46 + (random.NextUnit() - 0.5) * 8 : 7 + index * 32 + (random.NextUnit() - 0.5) * 6;
         var baseline = 39 + random.NextUnit() * 4;
         var angle = (random.NextUnit() - 0.5) * 0.45;
-        var colour = Palette[random.NextBelow(Palette.Length)];
+        var colour = ink ?? Palette[random.NextBelow(Palette.Length)];
 
         // Scaled (y down), condensed, then turned by the angle about a point near the glyph's middle.
         var scale = size / CaptchaGlyphs.UnitsPerEm;
@@ -219,9 +244,9 @@ public static class CaptchaPainter
     }
 
     /// <summary>A thin sine wave across the image: each pixel takes the most a pen of radius 0.6 covers it, once.</summary>
-    private static void DrawWave(double[] canvas, ICaptchaRandom random)
+    private static void DrawWave(double[] canvas, ICaptchaRandom random, Colour? ink)
     {
-        var colour = Palette[random.NextBelow(Palette.Length)];
+        var colour = ink ?? Palette[random.NextBelow(Palette.Length)];
         var middle = 22 + random.NextUnit() * 16;
         var amplitude = 3 + random.NextUnit() * 6;
         var length = 120 + random.NextUnit() * 140;

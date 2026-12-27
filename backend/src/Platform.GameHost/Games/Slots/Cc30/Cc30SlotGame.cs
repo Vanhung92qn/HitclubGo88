@@ -160,7 +160,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var jackpots = new JsonObject();
         foreach (var pool in pools)
         {
-            jackpots[Cc30SlotFrame.PoolKey(game.Frames.PoolPrefix, pool.BetLevel, pool.Tier)] = pool.Amount;
+            jackpots[game.Frames.PoolKeyOf(pool.BetLevel, pool.Tier)] = pool.Amount;
         }
 
         // The wallet the client shows comes from the join alone on a client without USE_SHORT_PARAM (Director.js:306): it fills

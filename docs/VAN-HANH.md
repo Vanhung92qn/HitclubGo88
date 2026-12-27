@@ -432,7 +432,7 @@ Người vận hành thấy gì:
   CONCURRENTLY` (`game.ix_card_seat_table`, `game.ix_card_round_table`, cột `table_id`; nén bàn bài đã đóng cần chúng — mục 18). Lệnh đó
   không chạy được trong khối giao dịch: EF Core commit phần trước, gửi từng câu (`suppressTransaction`, mỗi câu một lệnh), rồi mới ghi
   dòng lịch sử. Đọc và ghi `card_seat` / `card_round` vẫn chạy suốt lúc dựng (cỡ prod trên pg-test: ~0,3 s và ~0,1 s).
-  - Khác migration thường: nó **chờ mọi giao dịch cũ hơn nó** — snapshot của lượt đối soát (REPEATABLE READ, ~65 s trên prod, nghỉ 5 phút
+  - Khác migration thường: nó **chờ mọi giao dịch cũ hơn nó** — snapshot của lượt đối soát (REPEATABLE READ, ~65 s trên prod, nghỉ 30 phút
     giữa hai lượt), một phiên `psql` bỏ quên. Chờ quá `lock_timeout` ⇒ nhường như mọi migration (`55P03`, Warning ở trên), và **để lại chỉ mục
     INVALID** (không dùng để đọc, vẫn được ghi). Lần thử sau xoá nó trước (`DROP INDEX CONCURRENTLY IF EXISTS`) rồi dựng lại; dòng lịch sử
     chỉ ghi khi dựng xong. Một lượt đối soát đang chạy lúc triển khai tiêu tối đa ~45 trong 60 lần thử của lượt.
@@ -566,8 +566,8 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
 - **Đối soát: bộ nhớ, JIT, tệp tạm mỗi lượt** (bước 7 của làn vòng đời dữ liệu). Giao dịch đối soát đặt `work_mem` 256 MB và tắt JIT cho
   riêng nó (`SET LOCAL`); máy chủ vẫn 16 MB, JIT bật.
   - Dòng cuối mỗi lượt trong log worker nói lượt chạy dưới gì:
-    `docker logs --since 30m platform-worker-1 2>&1 | grep "the run took"` ⇒ "… with 256MB to sort or hash and JIT off", và thời gian lượt.
-  - Tệp tạm của các câu đối soát (cùng dạng `count(*) OVER ()`), tính từ lần đặt lại số đếm — chia cho số lượt (nghỉ 5 phút giữa hai lượt):
+    `docker logs --since 35m platform-worker-1 2>&1 | grep "the run took"` ⇒ "… with 256MB to sort or hash and JIT off", và thời gian lượt.
+  - Tệp tạm của các câu đối soát (cùng dạng `count(*) OVER ()`), tính từ lần đặt lại số đếm — chia cho số lượt (nghỉ 30 phút giữa hai lượt):
     ```sql
     SELECT sum(calls) AS calls, pg_size_pretty(sum(temp_blks_written) * 8192) AS temp,
            round(sum(jit_generation_time + jit_inlining_time + jit_optimization_time + jit_emission_time)) AS jit_ms
@@ -577,10 +577,10 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
 - **Đối soát: một kiểm tra "đã trả" lật kế hoạch** (làn vòng đời dữ liệu 26/11; thiết kế và số đo: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §13).
   18 câu có cùng vế "đã trả" (`… JOIN ledger.account AS a … GROUP BY t.reference_id, a.owner_id`). Khi một game lớn lên, planner có thể chuyển
   sang bắt đầu từ các tài khoản: đọc mọi bút toán của chúng, mọi game, rồi mới lọc — như Tài Xỉu (8,5 s mỗi lượt) và bàn bài.
-  - **Dấu hiệu:** BẤT KỲ kiểm tra nào vượt **1.000 ms** (nghỉ 5 phút giữa hai lượt). Dòng cuối mỗi lượt nêu 5 kiểm tra chậm nhất; dòng của từng
+  - **Dấu hiệu:** BẤT KỲ kiểm tra nào vượt **1.000 ms** (nghỉ 30 phút giữa hai lượt). Dòng cuối mỗi lượt nêu 5 kiểm tra chậm nhất; dòng của từng
     kiểm tra cho số của nó:
     ```bash
-    ssh varder4-deploy 'docker logs --since 6m platform-worker-1 2>&1 | grep -oE "Reconciliation timing: (the run took [^,]+, the slowest [^;]+|[A-Za-z0-9]+ took [0-9]+ ms)"' </dev/null
+    ssh varder4-deploy 'docker logs --since 35m platform-worker-1 2>&1 | grep -oE "Reconciliation timing: (the run took [^,]+, the slowest [^;]+|[A-Za-z0-9]+ took [0-9]+ ms)"' </dev/null
     ```
     hoặc `pg_stat_statements` của câu đó trung bình > 1 s. Các câu nêu dưới đây là những câu đã biết có cùng vế "đã trả"; kiểm tra khác vượt
     1 s thì xác nhận như dưới.
@@ -609,18 +609,18 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   - **Rào còn chạy ⇔ `EXPLAIN`** (không ANALYZE) của câu: `CardRoundRowsAddUp` không còn `Index Scan using uq_account_owner` với
     `Index Cond: ((kind = 3) AND (asset = 1))` lặp cho từng ván · `SafeMoves…` và `CardSittingMoves…` không còn `hashed SubPlan` đọc bút
     toán của mọi ví chính / ví bàn · `CardStackMoves…` không còn `Index Scan using transaction_pkey` cho từng bút toán.
-  - **Nhịp:** khoảng nghỉ `Reconciliation:Interval` (5 phút) tính từ lúc một lượt XONG; lượt đầu chờ `Reconciliation:FirstRunDelay`
+  - **Nhịp:** khoảng nghỉ `Reconciliation:Interval` (30 phút từ 27/12, trước là 5) tính từ lúc một lượt XONG; lượt đầu chờ `Reconciliation:FirstRunDelay`
     (2 phút) sau khi `worker` lên — lượt dò `game-status` của deploy chạy trước nó.
-  - **Ngưỡng "đối soát im" = 25 phút** (`MaintenanceVerdict.ReconcileStale`), tính từ mặc định của job: nghỉ 5 + hoãn lượt đầu 2 +
+  - **Ngưỡng "đối soát im" = 50 phút** (`MaintenanceVerdict.ReconcileStale`), tính từ mặc định của job: nghỉ 30 + hoãn lượt đầu 2 +
     2 × một lượt (9 phút — lượt dài nhất đo được 449 s, kể cả lúc deploy dừng máy). Khoảng trống dài nhất khi job vẫn chạy là lúc deploy
-    rơi vào cuối một lượt dài: lượt giữ cuối · nghỉ 5 · lượt bị cắt · dừng máy · hoãn 2 · cả một lượt — ~23 phút với lượt 449 s. Ngưỡng
-    cũ 15 phút sẽ báo đỏ giả đúng lúc đó. Đổi `Interval`/`FirstRunDelay` bằng cấu hình thì ngưỡng KHÔNG đổi theo (nó đọc mặc định).
+    rơi vào cuối một lượt dài: lượt giữ cuối · nghỉ 30 · lượt bị cắt · dừng máy · hoãn 2 · cả một lượt — ~48 phút với lượt 449 s. Ngưỡng
+    ngắn hơn sẽ báo đỏ giả đúng lúc đó. Đổi `Interval`/`FirstRunDelay` bằng cấu hình thì ngưỡng KHÔNG đổi theo (nó đọc mặc định).
 - **Đối soát kẹt vì cửa sổ quá rộng: `reconcile-catch-up`** (TX MD5 bước M5c, 15/12; hợp đồng `docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md` §11
   mục 6). Từ M5b, cửa sổ của các phép kiểm theo ván mở từ lượt chạy xong cuối (`failed IS NULL`) − 2 giờ. Khi worker dừng, hoặc các lượt
   hỏng nhiều giờ, cửa sổ rộng ra. Có câu không đọc kịp trong 2 phút thì lượt hỏng, lượt hỏng không dời cửa sổ, và mọi lượt sau hỏng theo.
   - **Dấu hiệu:**
     - trang Vận hành / Bảo trì: các lượt "Không chạy được" nối nhau;
-    - log `worker`: `Reconciliation could not run …` mỗi ~7 phút, dòng `Reconciliation timing: the run stopped in <câu> …` thường chỉ
+    - log `worker`: `Reconciliation could not run …` mỗi ~32 phút, dòng `Reconciliation timing: the run stopped in <câu> …` thường chỉ
       `CrowdShownAsItBet` hoặc một câu quỹ nhà cái;
     - lượt chạy xong cuối cũ hơn 2 giờ: nó mang ghi chú `the windows of the round checks open 2 hours before run <id> …`, hoặc 7 ngày qua
       không còn lượt chạy xong nào.
@@ -2255,7 +2255,7 @@ Ván mới mở trong vòng **1 s**. Log của game host: `Tài Xỉu: the game'
 (hoặc một ván vừa chuyển trạng thái, `age_seconds` nhỏ). Đối soát không báo "game đứng" trong lúc game đóng; mở lại rồi mà
 60 s sau vẫn không có ván thì nó báo.
 
-**Quên mở lại thì sao.** Game đóng **quá 1 giờ**: mỗi lượt đối soát (nghỉ 5 phút giữa hai lượt, log của `worker`) ghi **một dòng
+**Quên mở lại thì sao.** Game đóng **quá 1 giờ**: mỗi lượt đối soát (nghỉ 30 phút giữa hai lượt, log của `worker`) ghi **một dòng
 Warning** — `Reconciliation notice (subject 100): game 100 has been closed by its switch for … — by hung, at … (bảo trì 15
 phút); it opens no round until it is opened again (game-switch 100 open)`. Đó là lời nhắc, không phải lỗi: lượt đối soát
 vẫn "clean". Tạm dừng dài có chủ ý thì cứ để nó nhắc. Game **chưa từng có ván nào** (game mới, migration thêm vào ở
@@ -2928,7 +2928,7 @@ Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §7.7, §12 bước 14. Lead d
   Ngưỡng do server gửi kèm (`MaintenanceVerdict.Thresholds`): trang không giữ số riêng. Cảnh báo (`MaintenanceVerdict.OfPage`, đỏ = cần
   xử lý ngay, vàng = cần xem):
   - đỏ: không có báo cáo máy, hay báo cáo mới nhất cũ hơn **26 giờ** (cron, worker) · ổ trừ cache > 85 % · ổ thật > 90 % · nén P7b (xem
-    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **25 phút** (`MaintenanceVerdict.ReconcileStale`, §6);
+    dưới) · đối soát không chạy được, không sạch, hay không có lượt nào trong **50 phút** (`MaintenanceVerdict.ReconcileStale`, §6);
   - vàng: ổ trừ cache > 70 % · một nhóm không đo được · lần nén thật gần nhất **xong một phần** vì họ bàn bài dừng · lượt dọn một bảng hỏng,
     hay không có lượt thật nào trong 26 giờ · DB tăng > 500 MB/ngày (báo cáo mới nhất so với báo cáo **gần nhất** cách nó ít nhất 20 giờ —
     khoảng một ngày, để một đêm tăng vọt không bị chia đều cho hai tuần).
@@ -3584,6 +3584,18 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 602
 ```bash
 docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-pop 610 --gate 5 --by hung --note "thử nổ bích"
 docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-status 610
+```
+
+- **Cò Quay Nga (611, cổng Hitclub/Go88)**
+  - Nổ theo **viên đạn thật**. `--gate` là số viên đạn 1 đến 6. Hai cửa tay súng (10, 11) và 0 bị từ chối kèm lời.
+  - Lệnh áp cho ván đang nhận cược. Ván đó ra đúng viên đạn đã chọn, màu của ván theo tay súng bắn trước
+    (`docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md` §8.4). Hũ chia cho mọi ví cược viên đạn đó.
+  - Có kết quả đặt bằng chỉnh cầu đang chờ thì lệnh nổ bị từ chối. Không ai cược viên đạn đó thì lệnh huỷ lúc đóng.
+  - Hũ mầm 50.000.000, góp 100 phần vạn, không trần. Công tắc `Jackpot__Games__611__Enabled: "true"` cùng chỗ (lead 27/12/2026).
+
+```bash
+docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-pop 611 --gate 3 --by hung --note "thử nổ viên 3"
+docker exec hitclub-worker-1 dotnet Platform.Worker.dll jackpot-status 611
 ```
 
 - **Xóc Đĩa 2009 — Hũ Phụng (cổng Hitclub/Go88, chỉ phòng Phụng, room 9)** (`docs/cong/go88/HOP-DONG-XOC-DIA.md` §19)

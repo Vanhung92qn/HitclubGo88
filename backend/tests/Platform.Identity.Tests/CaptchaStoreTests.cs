@@ -15,13 +15,19 @@ namespace Platform.Identity.Tests;
 /// </summary>
 public sealed class CaptchaStoreTests(PostgresFixture fixture)
 {
+    /// <summary>The plain kind alone, as a portal whose client cannot show the colour label is set (Identity:CaptchaColourShare 0).</summary>
+    private static readonly CaptchaKinds Plain = new(0);
+
+    /// <summary>The colour kind alone.</summary>
+    private static readonly CaptchaKinds Colour = new(100);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task A_captcha_is_stored_by_its_token_hash_with_its_folded_answer_for_its_lifetime()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
 
         var issued = await store.IssueAsync(Ct);
 
@@ -36,7 +42,7 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
     public async Task The_answer_passes_once_in_either_case()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
         var issued = await store.IssueAsync(Ct);
 
         Assert.True(await store.ConsumeAsync(issued.Token, $" {issued.Answer.ToUpperInvariant()} ", Ct));
@@ -48,7 +54,7 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
     public async Task A_wrong_answer_spends_the_captcha()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
         var issued = await store.IssueAsync(Ct);
         var wrong = issued.Answer[0] == '2' ? "3" + issued.Answer[1..] : "2" + issued.Answer[1..];
 
@@ -66,7 +72,7 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
     public async Task An_expired_captcha_answers_nothing_and_is_not_written()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
         var lastSecond = await store.IssueAsync(Ct);
         var expired = await store.IssueAsync(Ct);
 
@@ -82,7 +88,7 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
     public async Task A_token_out_of_shape_or_unknown_answers_nothing()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
         var issued = await store.IssueAsync(Ct);
         var tampered = issued.Token[..^1] + (issued.Token[^1] == 'A' ? 'B' : 'A');
 
@@ -98,7 +104,7 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
     public async Task Attempts_at_once_on_one_captcha_spend_it_once()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
 
         for (var round = 0; round < 5; round++)
         {
@@ -112,7 +118,7 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
     public async Task Housekeeping_deletes_a_captcha_an_hour_after_it_expired_and_keeps_a_live_one()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
         var spent = await store.IssueAsync(Ct);
         Assert.True(await store.ConsumeAsync(spent.Token, spent.Answer, Ct));
         await store.IssueAsync(Ct);
@@ -151,17 +157,42 @@ public sealed class CaptchaStoreTests(PostgresFixture fixture)
 
         // 94 printable characters tried: the CHECK takes exactly the generator's table (and only its length, below).
         Assert.Equal(CaptchaAlphabet.Symbols, string.Concat(admitted));
-        var tooShort = await Assert.ThrowsAsync<PostgresException>(() => h.Db.ScalarAsync<long>(
-            "INSERT INTO identity.captcha (token_hash, answer, created_at, expires_at) VALUES (sha256('x'), 'abc', now(), now() + interval '1 minute') RETURNING 1"));
-        Assert.Equal(PostgresErrorCodes.CheckViolation, tooShort.SqlState);
-        Assert.Equal("ck_captcha_answer", tooShort.ConstraintName);
+        // Two to four symbols, since the colour kind asks for the two or three of its colour (V822): one is too few, five too many.
+        Assert.Equal(1, await h.Db.ScalarAsync<long>(
+            "INSERT INTO identity.captcha (token_hash, answer, created_at, expires_at) VALUES (sha256('short'), 'ab', now(), now() + interval '1 minute') RETURNING 1::bigint"));
+        foreach (var answer in new[] { "a", "abcde" })
+        {
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => h.Db.ScalarAsync<long>(
+                $"INSERT INTO identity.captcha (token_hash, answer, created_at, expires_at) VALUES (sha256('{answer}'), '{answer}', now(), now() + interval '1 minute') RETURNING 1"));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
+            Assert.Equal("ck_captcha_answer", refused.ConstraintName);
+        }
+    }
+
+    [Fact]
+    public async Task A_colour_captcha_stores_the_symbols_of_its_colour_and_those_alone_answer_it()
+    {
+        await using var h = await IdentityHarness.CreateAsync(fixture);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Colour);
+
+        var issued = await store.IssueAsync(Ct);
+
+        Assert.NotNull(issued.Puzzle.Ask);
+        Assert.Equal(CaptchaPuzzle.ColouredLength, issued.Puzzle.Drawn.Length);
+        Assert.InRange(issued.Answer.Length, CaptchaPuzzle.LeastAsked, CaptchaPuzzle.MostAsked);
+        Assert.Equal(issued.Answer, await AnswerAsync(h, issued.Token));
+        // All six symbols are not the answer: only those of the colour the label names.
+        Assert.False(await store.ConsumeAsync(issued.Token, issued.Puzzle.Drawn, Ct));
+
+        var again = await store.IssueAsync(Ct);
+        Assert.True(await store.ConsumeAsync(again.Token, again.Answer.ToUpperInvariant(), Ct));
     }
 
     [Fact]
     public async Task The_token_hash_is_the_key_and_the_runtime_role_changes_only_when_a_captcha_was_spent()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);
-        var store = new CaptchaStore(h.Db.App, h.Clock);
+        var store = new CaptchaStore(h.Db.App, h.Clock, Plain);
         await store.IssueAsync(Ct);
 
         Assert.Equal(1, await h.CountAsync(

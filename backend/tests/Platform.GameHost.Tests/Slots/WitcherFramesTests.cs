@@ -15,7 +15,8 @@ namespace Platform.GameHost.Tests.Slots;
 /// (ktek_slot_9985/_frompack/TutorialDataSpin9985.json, copied byte for byte), played again through <see cref="WitcherGame"/> from
 /// their recorded grids and framed by <see cref="WitcherFrames"/> — which must write every key that server wrote, with the same
 /// value, and no other, save: the trial's own keys (<c>trialJpl</c>, <c>trialJplWin</c>, <c>updateTrialBet</c>) and the tutorial's
-/// (<c>isFinishedTutorial</c>). Two keys are told apart on purpose and checked for themselves: <c>betId</c>, which the recording
+/// (<c>isFinishedTutorial</c>). The two pool keys left out are read on their own below — leaving them unread is what hid this
+/// version's ONE jackpot key until a browser run found it. Two keys are told apart on purpose and checked for themselves: <c>betId</c>, which the recording
 /// writes in the client's trial ladder (Config9985.js STEPS) while the server sends its own in <c>mBet</c>, and <c>isTrialMode</c>,
 /// false on every live frame. A pay line is compared in any order.
 /// </summary>
@@ -79,6 +80,37 @@ public sealed class WitcherFramesTests
 
         Assert.Equal(recorded[^1]["isFinished"]!.GetValue<bool>(), session.Phase == WitcherPhase.Finished);
     }
+
+    /// <summary>
+    /// 🔴 The pool keys the vendor's own server wrote, in the two keys the comparison above leaves out: every entry of
+    /// <c>trialJpl</c> and <c>trialJplWin</c> is "TWITCHER_JP_GRAND;&lt;amount&gt;", ONE entry a frame — no bet level in the key, and
+    /// the same key at every bet (sessions 0 and 1 are staked at level 4, the other three at level 5). That is one pool for the whole
+    /// version (<see cref="WitcherGame.PoolLevel"/>), and it is what the client reads: Jackpot9985.renderJackpot takes
+    /// jackpotData[JP_NAMES[0]], the bare tier (T553/Jackpot9985.js:20-31). Found by e2e/genb-witcher-flow.mjs, 2026-12-27: the
+    /// levelled keys left the game's jackpot label at 0.
+    ///
+    /// The amounts say the same again: one pool carried from session to session, each spin feeding 1 % of what IT staked —
+    /// 50,000,300 · 50,000,600 · popped for 50,001,600 and back to its seed · 50,001,000 · 50,002,000.
+    /// </summary>
+    [Fact]
+    public void The_recorded_trial_pools_name_one_key_with_no_bet_level()
+    {
+        var entries = Recorded
+            .SelectMany(session => session)
+            .SelectMany(frame => TrialPools.Where(frame.ContainsKey).SelectMany(key => frame[key]!.AsArray().Select(entry => (Key: key, Entry: entry!.GetValue<string>()))))
+            .ToList();
+        Assert.Equal(14, entries.Count);
+        Assert.Equal(13, entries.Count(entry => entry.Key == "trialJpl"));
+        Assert.All(entries, entry => Assert.StartsWith(WitcherFrames.PoolKey + ";", entry.Entry, StringComparison.Ordinal));
+
+        // One entry a frame: the version has one pool, not one a bet level.
+        Assert.All(Recorded.SelectMany(session => session), frame => Assert.Single(frame["trialJpl"]!.AsArray()));
+        Assert.Equal(
+            ["50000300", "50000600", "50000000", "50001600", "50001000", "50002000"],
+            entries.Select(entry => entry.Entry[(WitcherFrames.PoolKey.Length + 1)..]).Distinct().ToList());
+    }
+
+    private static readonly string[] TrialPools = ["trialJpl", "trialJplWin"];
 
     /// <summary>The join's extendData: the five bet levels alone, keyed 1 to 5, and no carry — the Witcher keeps nothing between sessions.</summary>
     [Fact]

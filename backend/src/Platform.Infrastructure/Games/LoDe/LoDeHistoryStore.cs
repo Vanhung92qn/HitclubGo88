@@ -10,6 +10,12 @@ public sealed record LoDeTicketLine(LoDeTicketRecord Ticket, LoDeDrawRecord Draw
 /// <summary>A page of a player's tickets, newest first, and how many there are in all.</summary>
 public sealed record LoDeTicketPage(IReadOnlyList<LoDeTicketLine> Lines, int Total);
 
+/// <summary>
+/// A ticket as the chat shows it (docs/cong/go88/HOP-DONG-LO-DE.md §9, frame 1112): who bought it, the station and the sub-mode by name,
+/// what it cost in coins, and the numbers written on it.
+/// </summary>
+public sealed record LoDeChatTicket(string PlayerName, string StationName, string CategoryName, long Cost, IReadOnlyList<string> Numbers, DateTimeOffset PlacedAt);
+
 /// <summary>One of the crowd's names (kind 3) a Lô Đề screen may show: its id, its name, and when it was made.</summary>
 public sealed record LoDeCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
 
@@ -197,6 +203,42 @@ public sealed class LoDeHistoryStore(NpgsqlDataSource dataSource)
         }
 
         return names;
+    }
+
+    /// <summary>
+    /// The game's newest <paramref name="count"/> tickets, oldest first, each under its buyer's display name with its station and sub-mode
+    /// named: what a page that opens the chat is told (§9). Every ticket bought, whatever became of its draw — a ticket tells a bet made,
+    /// not its result.
+    /// </summary>
+    public async Task<IReadOnlyList<LoDeChatTicket>> ReadChatTicketsAsync(short gameId, int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.display_name, s.name, c.name, t.cost, t.numbers, t.placed_at
+              FROM game.lode_ticket AS t
+              JOIN game.lode_draw AS d ON d.id = t.draw_id
+              JOIN identity.player AS p ON p.id = t.player_id
+              JOIN game.lode_station AS s ON s.code = d.stream
+              JOIN game.lode_category AS c ON c.game_id = d.game_id AND c.region = d.region AND c.id = t.category_id
+             WHERE d.game_id = $1
+             ORDER BY t.id DESC
+             LIMIT $2
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Integer(count));
+        var tickets = new List<LoDeChatTicket>(count);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            tickets.Add(new LoDeChatTicket(
+                reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3),
+                reader.GetFieldValue<string[]>(4), reader.GetFieldValue<DateTimeOffset>(5)));
+        }
+
+        tickets.Reverse();
+        return tickets;
     }
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };

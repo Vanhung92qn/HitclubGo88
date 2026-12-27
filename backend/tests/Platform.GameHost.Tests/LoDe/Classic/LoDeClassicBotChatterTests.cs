@@ -45,6 +45,31 @@ public sealed class LoDeClassicBotChatterTests
     private static readonly LoDeStation BinhDinh = Station("binhdinh", "Bình Định", Region.Central, 4);
     private static readonly LoDeStation TayNinh = Station("tayninh", "Tây Ninh", Region.South, 4);
 
+    /// <summary>What the North and the Central sell of the kinds the crowd calls, as V132 seeds them (game.lode_category).</summary>
+    private static readonly Dictionary<Region, IReadOnlyList<LoDeCategory>> Catalog = new()
+    {
+        [Region.North] =
+        [
+            Sub(Region.North, 1, "Bao Lô", "Lô 2 Số", BetKind.AnyPrize2, new Price(27, 980_000)),
+            Sub(Region.North, 3, "Lô Xiên", "Xiên 2", BetKind.AllOf2, new Price(1, 170_000)),
+            Sub(Region.North, 6, "Đầu Đuôi", "Đầu", BetKind.SpecialTens, new Price(1, 98_000)),
+            Sub(Region.North, 7, "Đầu Đuôi", "Đuôi", BetKind.SpecialUnits, new Price(1, 98_000)),
+            Sub(Region.North, 9, "Đánh Đề", "Đề Đặc Biệt", BetKind.Special2, new Price(1, 980_000)),
+            Sub(Region.North, 10, "3 Càng", "3 Càng", BetKind.Special3, new Price(1, 9_500_000)),
+        ],
+        [Region.Central] =
+        [
+            Sub(Region.Central, 1, "Bao Lô", "Lô 2 Số", BetKind.AnyPrize2, new Price(18, 980_000)),
+            Sub(Region.Central, 3, "Lô Đá", "Đá 2", BetKind.AllOf2, new Price(1, 360_000)),
+            Sub(Region.Central, 6, "Đầu Đuôi", "Đầu", BetKind.SpecialTens, new Price(1, 98_000)),
+            Sub(Region.Central, 7, "Đầu Đuôi", "Đuôi", BetKind.SpecialUnits, new Price(1, 98_000)),
+            Sub(Region.Central, 9, "Đánh Đề", "Đề Đặc Biệt", BetKind.Special2, new Price(1, 980_000)),
+            Sub(Region.Central, 11, "3 Càng", "3 Càng Đuôi", BetKind.Special3, new Price(1, 9_500_000)),
+            // Sold out of its group's order, and off: the crowd never names it.
+            Sub(Region.Central, 14, "Bao Lô", "Lô 2 Số (nghỉ)", BetKind.AnyPrize2, new Price(18, 980_000), enabled: false),
+        ],
+    };
+
     /// <summary>Tây Ninh's sheet of 29 October 2026 as published (special 375284).</summary>
     private static readonly PrizeSheet TayNinhSheet = new(
         SheetLayout.CentralAndSouth,
@@ -126,6 +151,49 @@ public sealed class LoDeClassicBotChatterTests
     }
 
     [Fact]
+    public void Most_calls_come_with_the_name_s_own_ticket_the_numbers_called_a_sub_mode_on_sale_and_an_honest_cost()
+    {
+        var (told, tickets) = Told(chat: true, perMinute: 60, TimeSpan.FromMinutes(10), [Sale(BinhDinh, 17, 0), Sale(North, 18, 0)], kept: null, Catalog);
+
+        Assert.NotEmpty(tickets);
+        foreach (var ticket in tickets)
+        {
+            // The station is one on sale, the sub-mode one its own region sells.
+            var region = ticket.StationName == North.Name ? Region.North : Region.Central;
+            Assert.Contains(ticket.StationName, (string[])[North.Name, BinhDinh.Name]);
+            var sub = Assert.Single(Catalog[region], sold => sold.Name == ticket.CategoryName);
+
+            // The numbers are a ticket of that sub-mode's own kind: its count, its digits, none twice.
+            var (least, most) = BetKinds.NumbersOf(sub.Kind);
+            Assert.InRange(ticket.Numbers.Count, least, most);
+            Assert.All(ticket.Numbers, number => Assert.Matches($"^[0-9]{{{BetKinds.DigitsOf(sub.Kind)}}}$", number));
+            Assert.Equal(ticket.Numbers.Count, ticket.Numbers.Distinct(StringComparer.Ordinal).Count());
+
+            // The cost is the game's own sum of a stake the crowd plays — never more than a crowd ticket's most.
+            Assert.Contains(
+                LoDeClassicBotChatter.Stakes,
+                stake => TicketAdmission.CostOf(sub.Kind, ticket.Numbers.Count, stake.Stake, sub.Price) == ticket.Cost);
+            Assert.InRange(ticket.Cost, 1, LoDeClassicBotChatter.MostTicketCost);
+
+            // It never goes without the call that bought it: the same name, the same moment.
+            Assert.Contains(told, line => line.At == ticket.PlacedAt && line.FromUser == ticket.PlayerName);
+        }
+
+        // Most calls, not all of them, and never more than one a call.
+        var calls = told.Count(line => Regex.IsMatch(line.Text.ToLowerInvariant(), @"\d{2}"));
+        Assert.True(tickets.Count < calls, $"{tickets.Count} tickets of {calls} calls");
+    }
+
+    [Fact]
+    public void Without_a_catalog_the_room_still_talks_and_no_ticket_is_told()
+    {
+        var (told, tickets) = Told(chat: true, perMinute: 60, TimeSpan.FromMinutes(10), [Sale(BinhDinh, 17, 0), Sale(North, 18, 0)], kept: null, catalog: null);
+
+        Assert.NotEmpty(told);
+        Assert.Empty(tickets);
+    }
+
+    [Fact]
     public void The_stations_on_sale_are_today_s_until_their_cutoff_then_the_next_day_s()
     {
         IReadOnlyList<LoDeStation> stations = [North, BinhDinh, TayNinh, Station("vinhlong", "Vĩnh Long", Region.South, 5)];
@@ -142,7 +210,13 @@ public sealed class LoDeClassicBotChatterTests
     // The chatter over `length` from 16:30: a tick every second with `onSale`; the `kept` sheet (if any) told kept every half
     // minute from the first minute on — each telling a reading's chance, so that the test sees the room read it.
     private static List<(DateTimeOffset At, string FromUser, string Text)> Run(
-        bool chat, int perMinute, TimeSpan length, IReadOnlyList<SaleStation> onSale, (LoDeStation Station, PrizeSheet Sheet)? kept = null)
+        bool chat, int perMinute, TimeSpan length, IReadOnlyList<SaleStation> onSale, (LoDeStation Station, PrizeSheet Sheet)? kept = null) =>
+        Told(chat, perMinute, length, onSale, kept, catalog: null).Lines;
+
+    // The chatter over `length` from 16:30 as Run does it, its lines AND the tickets of its calls; `catalog` what each region sells.
+    private static (List<(DateTimeOffset At, string FromUser, string Text)> Lines, List<LoDeChatTicket> Tickets) Told(
+        bool chat, int perMinute, TimeSpan length, IReadOnlyList<SaleStation> onSale, (LoDeStation Station, PrizeSheet Sheet)? kept,
+        IReadOnlyDictionary<Region, IReadOnlyList<LoDeCategory>>? catalog)
     {
         var options = LoDeClassicBotOptions.FromConfiguration(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -152,9 +226,16 @@ public sealed class LoDeClassicBotChatterTests
             })
             .Build());
         var told = new List<(DateTimeOffset At, string FromUser, string Text)>();
+        var tickets = new List<LoDeChatTicket>();
         var now = Afternoon;
-        var chatter = new LoDeClassicBotChatter((fromUser, text) => told.Add((now, fromUser, text)), options, Calendar, Uses, new Random(302));
+        var chatter = new LoDeClassicBotChatter(
+            (fromUser, text) => told.Add((now, fromUser, text)), options, Calendar, Uses, new Random(302), knobs: null, ticket: tickets.Add);
         chatter.Know(Crowd);
+        if (catalog is not null)
+        {
+            chatter.Sells(catalog);
+        }
+
         for (; now < Afternoon + length; now = now.AddSeconds(1))
         {
             if (kept is { } sheet && now >= Afternoon.AddMinutes(1) && (now - Afternoon).TotalSeconds % 30 == 0)
@@ -165,7 +246,7 @@ public sealed class LoDeClassicBotChatterTests
             chatter.Tick(now, onSale);
         }
 
-        return told;
+        return (told, tickets);
     }
 
     // A station's draw of Thursday on sale until hh:mm, Hồ Chí Minh City's time.
@@ -174,4 +255,7 @@ public sealed class LoDeClassicBotChatterTests
 
     private static LoDeStation Station(string code, string name, Region region, params int[] weekdays) =>
         new(1, code, name, region, weekdays.ToHashSet(), 0, name, name);
+
+    private static LoDeCategory Sub(Region region, short id, string group, string name, BetKind kind, Price price, bool enabled = true) =>
+        new(Game, region, id, "x", 1, group, "sub" + id.ToString(CultureInfo.InvariantCulture), name, id, kind, price, "", enabled);
 }

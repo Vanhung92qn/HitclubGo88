@@ -130,7 +130,7 @@ internal sealed partial class Cc30SlotJackpotPump(
         var moved = new JsonObject();
         foreach (var pool in read)
         {
-            var key = Cc30SlotFrame.PoolKey(game.Frames.PoolPrefix, pool.BetLevel, pool.Tier);
+            var key = game.Frames.PoolKeyOf(pool.BetLevel, pool.Tier);
             every[key] = pool.Amount;
             if (!shown.TryGetValue(key, out var was) || was != pool.Amount)
             {

@@ -28,6 +28,7 @@ Platform.Infrastructure.Backoffice.CardStatsAdmin -> Platform.Infrastructure.Bac
 Platform.Infrastructure.Backoffice.CardTableActionsAdmin -> Platform.Infrastructure.Backoffice.CardTableActionsAdmin | Singleton
 Platform.Infrastructure.Backoffice.CardTablesAdmin -> Platform.Infrastructure.Backoffice.CardTablesAdmin | Singleton
 Platform.Infrastructure.Backoffice.Cc30SlotAdmin -> Platform.Infrastructure.Backoffice.Cc30SlotAdmin | Singleton
+Platform.Infrastructure.Backoffice.DaoVangAdmin -> Platform.Infrastructure.Backoffice.DaoVangAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameAdmin -> Platform.Infrastructure.Backoffice.GameAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameAutoLoseAdmin -> Platform.Infrastructure.Backoffice.GameAutoLoseAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameResultAdmin -> Platform.Infrastructure.Backoffice.GameResultAdmin | Singleton
@@ -41,6 +42,7 @@ Platform.Infrastructure.Backoffice.LobbyBannerAdmin -> Platform.Infrastructure.B
 Platform.Infrastructure.Backoffice.LobbyLookAdmin -> Platform.Infrastructure.Backoffice.LobbyLookAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyNotifyAdmin -> factory Platform.Infrastructure.Backoffice.BackofficeServiceCollectionExtensions | Singleton
 Platform.Infrastructure.Backoffice.LobbyPostingAdmin -> Platform.Infrastructure.Backoffice.LobbyPostingAdmin | Singleton
+Platform.Infrastructure.Backoffice.LongTuResultAdmin -> Platform.Infrastructure.Backoffice.LongTuResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.MaintenanceAdmin -> Platform.Infrastructure.Backoffice.MaintenanceAdmin | Singleton
 Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin -> Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin | Singleton
 Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin -> Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin | Singleton
@@ -49,6 +51,7 @@ Platform.Infrastructure.Backoffice.PhoneAdmin -> Platform.Infrastructure.Backoff
 Platform.Infrastructure.Backoffice.PlayerAccountAdmin -> Platform.Infrastructure.Backoffice.PlayerAccountAdmin | Singleton
 Platform.Infrastructure.Backoffice.PlayerDetailAdmin -> Platform.Infrastructure.Backoffice.PlayerDetailAdmin | Singleton
 Platform.Infrastructure.Backoffice.PlayerDirectory -> Platform.Infrastructure.Backoffice.PlayerDirectory | Singleton
+Platform.Infrastructure.Backoffice.PlinkoAdmin -> Platform.Infrastructure.Backoffice.PlinkoAdmin | Singleton
 Platform.Infrastructure.Backoffice.PromoBudgetAdmin -> Platform.Infrastructure.Backoffice.PromoBudgetAdmin | Singleton
 Platform.Infrastructure.Backoffice.QuestCatalogAdmin -> Platform.Infrastructure.Backoffice.QuestCatalogAdmin | Singleton
 Platform.Infrastructure.Backoffice.RussianRouletteResultAdmin -> Platform.Infrastructure.Backoffice.RussianRouletteResultAdmin | Singleton

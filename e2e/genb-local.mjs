@@ -30,8 +30,14 @@
 //                       606's switch opened on this run's own database by the worker; minislot-admin is minislot-admin.mjs (Tây Du Ký's
 //                       levers on the admin's Mini Slot page, driven in a browser as txmd5-admin is: its jackpots and symbols, a grid and a
 //                       pop ordered, the bots and the virtual jackpot history switched, auto thua saved), 606's switch opened the same way;
+//                       minislot-admin-meo is that same script with E2E_MINISLOT_GAME=605, driving Mèo Tài Lộc's levers instead;
 //                       meotailoc-flow is genb-meotailoc-flow.mjs (Mèo Tài Lộc 224 → 605 through the client's own scene: a winning round,
 //                       a losing one, out to the lobby and in again), 605's switch opened on this run's own database by the worker;
+//                       witcher-flow is genb-witcher-flow.mjs (The Witcher 620 — the first Ktek slot, the cc30 slot family's variant A —
+//                       through the client's own scene g9985: the lobby's keyed jackpot of the tile kts_9985, the join on the cc30 socket,
+//                       a spin that pays nothing and two the server draws, the free game of eight the client plays by itself, a jackpot
+//                       popped, both history popups and their detail, out to the lobby), 620's switch opened on this run's own database
+//                       by the script;
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
@@ -116,7 +122,10 @@
 //                       two result sources as production does;
 //                       totp-flow is genb-totp-flow.mjs (a browser: the player's own authenticator through the security tab of the account
 //                       popup — its QR drawn from a data: PNG under the door's CSP, activated, "ask at every login" saved, then asked for
-//                       at the next login as code 271), the api given a sealing key this run makes and throws away
+//                       at the next login as code 271), the api given a sealing key this run makes and throws away;
+//                       captcha-colour is genb-captcha-colour.mjs (a browser: the second kind of captcha — six symbols in two colours, of
+//                       which the player types those of the colour the label names — read off the client's own label at the login popup
+//                       and at the sign-up popup, then answered), the api started with Identity__CaptchaColourShare=100 for that phase
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless it aims a tap by itself (§3.3)
@@ -183,8 +192,9 @@ const SCRIPTS = {
   closed: 'genb-flow.mjs', open: 'genb-flow.mjs', wire: 'genb-wire.mjs', 'txmd5-wire': 'genb-txmd5-wire.mjs', 'txmd5-flow': 'genb-txmd5-flow.mjs',
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
-  'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs',
-  'meotailoc-flow': 'genb-meotailoc-flow.mjs',
+  'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs', 'minislot-admin-meo': 'minislot-admin.mjs',
+  'plinko-admin': 'plinko-admin.mjs',
+  'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
@@ -196,6 +206,7 @@ const SCRIPTS = {
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
+  'captcha-colour': 'genb-captcha-colour.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -388,7 +399,7 @@ const WORKER_PORT = lanePort(lane, 3);
 // cardswire and Catte's, for their set hands).
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin'];
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -850,7 +861,13 @@ if (code === 0 && TABLES) {
 for (const phase of code === 0 ? phases : []) {
   const open = phase === 'open';
   await stop('api');
-  start('Platform.Api', { ...apiEnv(open), ...(FISH_PHASES.includes(phase) ? { Platform__PublicOrigin: FISH_ORIGIN } : {}) }, 'api');
+  // captcha-colour wants the second kind every time: the share is the api's own setting, so the api is started again for that phase
+  // alone (deploy writes 50; the code's default, with no key, is 0).
+  start('Platform.Api', {
+    ...apiEnv(open),
+    ...(FISH_PHASES.includes(phase) ? { Platform__PublicOrigin: FISH_ORIGIN } : {}),
+    ...(phase === 'captcha-colour' ? { Identity__CaptchaColourShare: '100' } : {}),
+  }, 'api');
   if (!await ready(API_PORT, '/health/live')) {
     console.error(`FAIL the api did not come up (${phase}): see ${artifacts}`);
     code = 1;
@@ -884,8 +901,12 @@ for (const phase of code === 0 ? phases : []) {
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
+      'witcher-flow': `---- ${portal}: The Witcher 620 (the client's kts_9985) through the page: the join, spins, the free game, a jackpot, both histories`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
+      'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
+      'captcha-colour': `---- ${portal}: the colour captcha through the page: its label above the image at the login and at the sign-up, answered`,
+      'plinko-admin': `---- ${portal}: Plinko 608 on its admin page: its five jackpots, an order of bins, a pop ordered at one bet level, the switch, auto thua`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -943,6 +964,8 @@ for (const phase of code === 0 ? phases : []) {
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
       ...(phase === 'totp-flow' ? { E2E_TOTP_KEY: TOTP_KEY } : {}),
+      // One script drives both big slots' levers; the phase says which (minislot-admin.mjs GAMES).
+      ...(phase === 'minislot-admin-meo' ? { E2E_MINISLOT_GAME: '605' } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }

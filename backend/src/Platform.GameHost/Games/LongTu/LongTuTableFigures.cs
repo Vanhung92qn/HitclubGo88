@@ -18,14 +18,21 @@ namespace Platform.GameHost.Games.LongTu;
 /// </summary>
 internal interface ILongTuTableFigures
 {
-    /// <summary>What is on the table in round <paramref name="roundId"/>: every player's stakes on the six cells, read together.</summary>
-    Task<LongTuBetting> ReadBettingAsync(long roundId, CancellationToken cancellationToken);
+    /// <summary>
+    /// What is on the table in <paramref name="round"/> at <paramref name="now"/>, the database's clock: every player's stakes on the six
+    /// cells, read together — and, with the virtual table on, what its guests are shown holding by then.
+    /// </summary>
+    Task<LongTuBetting> ReadBettingAsync(LongTuRoundRecord round, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Everyone at the table, the richest first: <paramref name="watching"/> — the players whose zones watch the game here, by id, with
-    /// their display names — and whoever else the table shows.
+    /// their display names — and whoever else the table shows in <paramref name="round"/> at <paramref name="now"/>.
     /// </summary>
-    Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken);
+    Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(
+        IReadOnlyDictionary<long, string> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>How many the table shows beside the players watching here (<c>tTU</c>): none but with a crowd.</summary>
+    int GuestsAt(LongTuRoundRecord? round, DateTimeOffset now);
 }
 
 /// <summary>
@@ -68,6 +75,9 @@ internal sealed class LongTuBetting
     /// <summary>What <paramref name="playerId"/> holds on each cell; six zeroes for a player who has not bet.</summary>
     public IReadOnlyList<long> Of(long playerId) => _byPlayer.TryGetValue(playerId, out var held) ? held : Nothing;
 
+    /// <summary>Whoever holds anything in the round, in no order.</summary>
+    public IEnumerable<long> Players => _byPlayer.Keys;
+
     /// <summary><c>ps</c>: each player's stakes by the cell's <c>eid</c>, its empty cells left out.</summary>
     public IReadOnlyList<LongTuSeatBets> SeatBets => _seatBets ??= BuildSeatBets();
 
@@ -96,14 +106,17 @@ internal sealed class LongTuBetting
     }
 }
 
-/// <summary>The table as the database and this host's zones have it: real players only (contract §6.3: no crowd shown now).</summary>
+/// <summary>The table as the database and this host's zones have it: the real players, whatever else is shown beside them.</summary>
 internal sealed class LongTuRealTableFigures(ILongTuRoundStore store, BalanceReader balances) : ILongTuTableFigures
 {
-    public async Task<LongTuBetting> ReadBettingAsync(long roundId, CancellationToken cancellationToken) =>
-        new(await store.ReadHoldingsAsync(roundId, cancellationToken));
+    public async Task<LongTuBetting> ReadBettingAsync(LongTuRoundRecord round, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        return new(await store.ReadHoldingsAsync(round.Id, cancellationToken));
+    }
 
     public async Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(
-        IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, string> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         long[] ids = [.. watching.Keys];
@@ -112,4 +125,56 @@ internal sealed class LongTuRealTableFigures(ILongTuRoundStore store, BalanceRea
             .Select((playerId, i) => new LongTuSeat(playerId, watching[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)))
             .OrderByDescending(seat => seat.Gold).ThenBy(seat => seat.PlayerId)];
     }
+
+    public int GuestsAt(LongTuRoundRecord? round, DateTimeOffset now) => 0;
+}
+
+/// <summary>
+/// The table with its virtual table's guests beside the real players (<see cref="LongTuVirtualTable"/>, contract §8.4): their money on the
+/// cells added to the round's own, their rows shown under their own ids, and themselves counted and listed at the table. Display only — it
+/// reads the real figures from <paramref name="real"/> and adds to them; no guest is ever in a read of the money.
+/// <para>
+/// 🔴 A guest's row is never a real player's: the crowd's names are rows of <c>identity.player</c> of kind 3, which no watcher can be, so
+/// <see cref="LongTuBetting.Of"/> hands a player its own bets as the database has them, whatever the table shows around it.
+/// </para>
+/// </summary>
+internal sealed class LongTuCrowdTableFigures(LongTuRealTableFigures real, LongTuVirtualTable table) : ILongTuTableFigures
+{
+    public async Task<LongTuBetting> ReadBettingAsync(LongTuRoundRecord round, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var bets = await real.ReadBettingAsync(round, now, cancellationToken).ConfigureAwait(false);
+        var guests = table.HoldingsAt(round, now);
+        if (guests.Count == 0)
+        {
+            return bets;
+        }
+
+        var held = new Dictionary<long, IReadOnlyList<long>>(guests);
+        foreach (var playerId in bets.Players)
+        {
+            held[playerId] = bets.Of(playerId);
+        }
+
+        return new LongTuBetting(held);
+    }
+
+    public async Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(
+        IReadOnlyDictionary<long, string> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var seats = await real.ReadSeatsAsync(watching, round, now, cancellationToken).ConfigureAwait(false);
+        var guests = table.SeatsAt(round, now);
+        if (guests.Count == 0)
+        {
+            return seats;
+        }
+
+        // 🔴 Every player watching here is in the list, whatever it holds: the client says "nobody is here" when the list it is sent holds
+        // one or none, and the asker must find itself in it (contract §6.7). The guests fill what is left of the room.
+        var room = Math.Max(0, LongTuVirtualTable.SeatsShown - seats.Count);
+        return [.. seats
+            .Concat(guests.OrderByDescending(seat => seat.Gold).ThenBy(seat => seat.PlayerId).Take(room))
+            .OrderByDescending(seat => seat.Gold).ThenBy(seat => seat.PlayerId)];
+    }
+
+    public int GuestsAt(LongTuRoundRecord? round, DateTimeOffset now) => table.GuestsAt(round, now).Count;
 }

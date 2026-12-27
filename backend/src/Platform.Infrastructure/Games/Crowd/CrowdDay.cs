@@ -84,6 +84,8 @@ public static class CrowdDay
         607 => 100,
         // Cò Quay Nga 611's virtual table (V931; the lead's ticket 24 of 2026-12-27): standing guests, the table's count (tTU) shown from them.
         611 => 100,
+        // Long Tu 612's table (V942; ticket 25 of đợt 4): standing guests, the table's count shown from them.
+        612 => 100,
         _ => 0,
     };
 

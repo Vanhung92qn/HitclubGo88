@@ -202,6 +202,8 @@ internal static partial class LoDeClassicRest
                     return LoDeAnswer.Refused(
                         StatusCodes.Status503ServiceUnavailable, sold > 0 ? PartlySoldUnknownWords(sold) : UnknownWords);
                 case { IsSold: true }:
+                    // Its chat line (1112, §9) after its own COMMIT, before the next session is asked for.
+                    TellSold(rest, session, station, sub.Name, verdict.Cost, asked.Numbers);
                     sold += perSession;
                     break;
                 case { Refusal: LoDeSaleRefusal.SessionEnded }:

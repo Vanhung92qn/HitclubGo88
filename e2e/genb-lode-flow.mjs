@@ -15,6 +15,8 @@
 //      a region, "Nuôi số thành công!", and ONE ledger row for each (station, day) — the page counts tickets, the books count rows
 //   7. a ticket beyond the balance (the page's cached gold raised, as a page whose balance is stale): the server's own words, the scene alive
 //   8. the results tab of a day with no sheet kept: "Hiện chưa có kết quả!"; the statistics tab's three lists: no throw, the scene alive
+//   9. the chat on the minigame socket (§9): every ticket bought above is in the room's ticket column as the page draws it ("18K"), a line
+//      said comes back to the page that said it and is written once in game.live_chat, and asking for the history again (1105) brings both
 // Every step demands no uncaught error (the client's own throws, through cc._throw, among them), no request to another origin, no HTTP 5xx.
 // The game host's driver reads the two result sources (xskt, minhngoc) while a draw of today waits for its sheet: a run makes a few such
 // requests from the HOST (never from the page), as production does.
@@ -239,6 +241,34 @@ function installHelpers() {
         numbers: read(x.lbSoDanh), bet: read(x.lbTongCuoc), each: read(x.lbTien1Con), won: read(x.lbTienThang), state: read(x.lbKetQua),
       }));
     },
+    // The scene's chat (§9): the panel's own component, whatever its node's state — the page keeps it in a static (CLC:46).
+    chatPanel() {
+      const c = this.cls('ChatLodeController');
+      const kept = c && c.instance && c.instance.isValid ? c.instance : this.all('ChatLodeController')[0];
+      return kept && kept.isValid ? kept : null;
+    },
+    name() { const g = this.manager('GamePlayManager'); return g ? String(g.displayName) : null; },
+    chatSay(text) { const p = this.chatPanel(); if (!p) return false; p.txtChat.string = text; p.sendChat(); return true; },
+    // Every line the panel shows, as the player reads it ("name: words"; CLC:85-93).
+    chatLines() {
+      const p = this.chatPanel();
+      const item = this.cls('ItemChatLode');
+      if (!p || !item) return null;
+      return p.parentContent.children.map((n) => { const i = n.getComponent(item); return i && i.content ? i.content.string : null; }).filter((x) => x);
+    },
+    // The ticket column (LC:1270-1305): what each row shows, the page's own "K" among it.
+    chatTickets() {
+      const c = this.lode();
+      const content = c && c.Vecuoc ? c.Vecuoc.getChildByName('view').getChildByName('content') : null;
+      if (!content) return null;
+      const label = (node, line, name) => { const found = node.getChildByName(line).getChildByName(name); return found ? found.getComponent(cc.Label).string : null; };
+      return content.children.map((n) => ({
+        user: label(n, 'line1', 'User'), money: label(n, 'line1', 'Money'), station: label(n, 'line1', 'Dai'),
+        type: label(n, 'line2', 'Type'), numbers: label(n, 'line2', 'Number'),
+      }));
+    },
+    // 1105 again, as the scene sends it when it takes focus (LC:1349): the room's history replaces what the panel shows.
+    chatResubscribe() { const h = this.cls('LodeChatHandler'); if (!h || !h.getInstance) return false; h.getInstance().SubscribeLode(true); return true; },
     back() { const c = this.lode(); c.onclickBack(); return true; },
     // The lobby's shared bet history, as a banner's action opens it, then asked for this game alone.
     sharedHistory(gameId) {
@@ -529,6 +559,31 @@ async function main(browser) {
   step('the statistics tab\'s three lists: no throw, the scene alive',
     stats && rec.errors.slice(statsErrors).every((e) => KNOWN.test(e)) && statsRest.every((r) => r.http === 200) && (await ev(() => window.__lode.scene())) !== null,
     { rest: statsRest, errors: rec.errors.slice(statsErrors, statsErrors + 2) });
+
+  // 9. The chat on the minigame socket (§9): the tickets bought in steps 4 and 6 are in the room's ticket column, a line said comes back
+  // to the page that said it, and both are still there when the page asks for the history again (1105), as it does when it takes focus.
+  const myName = await ev(() => window.__lode.name());
+  const shortName = myName.length > 6 ? myName.slice(0, 6) + '...' : myName;
+  const ownTickets = (rows) => (rows ?? []).filter((r) => r.user === shortName);
+  const toldTickets = await until(async () => { const rows = ownTickets(await ev(() => window.__lode.chatTickets())); return rows.length >= 3 ? rows : null; }, 30_000);
+  const words = `lo de e2e ${Date.now() % 100000}`;
+  await ev((text) => window.__lode.chatSay(text), words);
+  const saidBack = await until(async () => { const lines = await ev(() => window.__lode.chatLines()); return (lines ?? []).includes(`${myName}: ${words}`) ? lines : null; }, 30_000);
+  await shot('chat');
+  step('the chat tells the tickets bought and the line said comes back',
+    toldTickets !== null && toldTickets.every((r) => r.money === '18K' && r.station.startsWith('(') && r.type.endsWith(':')) && saidBack !== null,
+    { name: myName, tickets: toldTickets ?? ownTickets(await ev(() => window.__lode.chatTickets())), said: words, lines: (saidBack ?? []).slice(-3) });
+
+  await ev(() => window.__lode.chatResubscribe());
+  const again = await until(async () => {
+    const lines = await ev(() => window.__lode.chatLines());
+    return (lines ?? []).includes(`${myName}: ${words}`) ? lines : null;
+  }, 30_000);
+  const ticketsAgain = ownTickets(await ev(() => window.__lode.chatTickets()));
+  const chatRows = Number(query(`SELECT count(*) FROM game.live_chat WHERE game_id = ${GAME} AND text = '${words}'`));
+  step('asking for the history again (1105) brings the line and the tickets back',
+    again !== null && ticketsAgain.length >= 3 && chatRows === 1,
+    { lines: (again ?? []).slice(-3), tickets: ticketsAgain.slice(-3), chatRows });
 
   // 5b. The shared bet history, at the lobby.
   await ev(() => window.__lode.back());

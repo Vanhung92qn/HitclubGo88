@@ -1,0 +1,125 @@
+/* Chỉnh cầu — Đào Vàng 607 (DaoVang.tsx), theo bộ mặt Sun Rồng bản 2: nền và biến màu của hệ thống (index.css), thẻ .card, bảng .tbl.
+   Ba ảnh cắt từ atlas Spine của client (public/daovang/, xem SOURCES.md) vẽ lưới 4×5: hòn đá, cục vàng, quả bom. Một stylesheet thật
+   (đóng gói, phục vụ từ 'self'): CSP của admin không có 'unsafe-inline', nên không có style inline, không có ảnh data:. Mọi lớp đều
+   mang tiền tố dv- (CSS của SPA là toàn cục). Chuyển động duy nhất dùng transform/opacity và dừng khi máy xin bớt. */
+.dv-page { --dv-gold: #d9a520; --dv-earth: #3b2a1c; }
+:root[data-theme="dark"] .dv-page, :root[data-theme="onedark"] .dv-page { --dv-gold: #ffc53d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .dv-page { --dv-gold: #ffc53d; }
+}
+
+.dv-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.dv-left, .dv-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .dv-top { grid-template-columns: minmax(0, 1fr); } }
+
+.dv-dim { color: var(--text-muted); font-size: 12px; }
+.dv-up { color: var(--success); font-weight: 700; }
+.dv-down { color: var(--danger); font-weight: 700; }
+.dv-lever-text { color: var(--dv-gold); font-weight: 700; }
+.dv-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+.dv-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; font-size: inherit; }
+.dv-link:hover { text-decoration: underline; }
+
+/* Ngày đang xem, và ba con số của đầu trang. */
+.dv-day { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.dv-day input { min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: inherit; font-size: 16px; }
+
+.dv-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.dv-chip { padding: 5px 12px; border-radius: 999px; background: rgba(127, 127, 127, .14); font-size: 12px; font-weight: 600; }
+.dv-chip.on { background: var(--success); color: #06240f; }
+.dv-chip.off { background: rgba(127, 127, 127, .22); }
+.dv-chip.warn { background: var(--dv-gold); color: #2a2110; }
+
+/* Dấu nhỏ sau tên: cần gạt, lượt tự động. */
+.dv-lever, .dv-auto { padding: 1px 6px; margin-left: 6px; border-radius: 6px; font-weight: 600; font-size: 11px; }
+.dv-lever { background: var(--dv-gold); color: #2a2110; }
+.dv-auto { background: rgba(127, 127, 127, .2); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Lưới 4×5 của game. Hòn đá, cục vàng và quả bom là ảnh của chính client; ô chưa đập của bàn đã kết thúc vẽ mờ.
+   --------------------------------------------------------------------------------------------------------------- */
+.dv-grid { display: grid; grid-template-columns: repeat(4, 22px); gap: 3px; }
+.dv-grid.big { grid-template-columns: repeat(4, 56px); gap: 6px; }
+
+.dv-cell {
+  position: relative; display: block; aspect-ratio: 1; border-radius: 6px; background: rgba(127, 127, 127, .12);
+  background-repeat: no-repeat; background-position: center; background-size: 82% 82%;
+}
+.dv-grid.big .dv-cell { border-radius: 10px; }
+.dv-cell.rock { background-image: url('/daovang/rock.png'); }
+.dv-cell.gold { background-image: url('/daovang/gold.png'); background-color: rgba(217, 165, 32, .18); }
+.dv-cell.boom { background-image: url('/daovang/bomb.png'); background-color: rgba(224, 54, 59, .22); }
+.dv-cell.mine { background-image: url('/daovang/bomb.png'); opacity: .38; }
+.dv-cell b {
+  position: absolute; right: 1px; bottom: 0; font-size: 9px; font-weight: 700; line-height: 1;
+  color: var(--dv-earth); text-shadow: 0 0 2px rgba(255, 255, 255, .85);
+}
+.dv-grid.big .dv-cell b { right: 4px; bottom: 2px; font-size: 13px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Đang chơi
+   --------------------------------------------------------------------------------------------------------------- */
+.dv-opens { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.dv-open { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.dv-open-body { flex: 1 1 auto; min-width: 0; }
+.dv-open-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 4px; }
+.dv-open-line { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+.dv-open .btn { min-height: 44px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Ngày: các ô số, rồi bảng theo số bom
+   --------------------------------------------------------------------------------------------------------------- */
+.dv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.dv-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.dv-tile small { color: var(--text-muted); font-size: 11px; }
+.dv-tile b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.dv-mines { margin-top: 12px; }
+
+.dv-row { cursor: pointer; }
+.dv-row:hover { background: var(--surface-2); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Đặt lệnh
+   --------------------------------------------------------------------------------------------------------------- */
+.dv-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 12px; font-size: 13px; }
+.dv-field > span { color: var(--text-muted); }
+.dv-field select, .dv-field input {
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2); color: inherit; font-size: 16px;
+}
+
+.dv-pick { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: 14px; }
+.dv-pick legend { padding: 0 6px; color: var(--text-muted); font-size: 12px; }
+.dv-pick label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.dv-pick input[type="radio"] { width: 20px; height: 20px; accent-color: var(--dv-gold); }
+.dv-pick-count input[type="number"] {
+  width: 72px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-2); color: inherit; font-size: 16px;
+}
+
+.dv-place { width: 100%; min-height: 44px; }
+
+.dv-orders { display: grid; gap: 10px; }
+.dv-order { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px; border: 1px solid var(--dv-gold); border-radius: 12px; font-size: 13px; }
+.dv-order .btn { min-height: 44px; }
+.dv-past { margin-top: 12px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Chi tiết phiên
+   --------------------------------------------------------------------------------------------------------------- */
+.dv-detail { margin-top: 16px; animation: dv-rise .18s ease-out; }
+@keyframes dv-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .dv-detail { animation: none; } }
+
+.dv-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.dv-detail-head .card-title { margin: 0; }
+.dv-detail-head .btn { min-height: 44px; }
+.dv-detail-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 760px) { .dv-detail-body { grid-template-columns: minmax(0, 1fr); } }
+
+.dv-detail-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 16px; font-size: 13px; }
+.dv-detail-facts > div { display: flex; flex-direction: column; gap: 1px; }
+.dv-detail-facts span { color: var(--text-muted); font-size: 11px; }
+
+.dv-ladder { margin-top: 12px; max-height: 260px; overflow: auto; }
+.dv-ladder .dv-at { background: rgba(217, 165, 32, .18); font-weight: 700; }

@@ -4,12 +4,10 @@ using Games.XocDia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Platform.Core.Cluster;
 using Platform.Core.Time;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.Bots;
-using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.SevenGates;
@@ -130,11 +128,8 @@ public sealed class BotKnobsChatTests
         Assert.True(LoDeChatter(off, Settings(game) with { ChatOn = true }).On);
         Assert.False(LoDeChatter(LoDeClassicBotOptions.FromConfiguration(Configuration((LoDeClassicBotOptions.ChatEnabledKey, "true"))), Settings(game, visible: false)).On);
 
-
-        // A fetchChatBox: the room's last 30, or as many as the settings give.
-        Assert.Equal(LoDeChatRoom.Kept, Messages(ChatRoom(null, lines: 40)).Count);
-        var three = Messages(ChatRoom(Settings(game) with { HistoryLines = 3 }, lines: 40));
-        Assert.Equal(["line 37", "line 38", "line 39"], three.Select(line => JsonNode.Parse((string)line!["message"]!)!["chatContent"]!.GetValue<string>()));
+        // The box a joiner is answered is the core chat's room now, so its HistoryLines knob is the core's: pinned game by game in
+        // LivestreamChatTailTests, and for 302's own box in LoDeClassicChatTests.
     }
 
     // ---- The rooms' kept lines ----
@@ -247,22 +242,6 @@ public sealed class BotKnobsChatTests
         new((_, _) => { }, options, Calendar, CrowdUses.None, new Random(1), settings is null ? null : new TestKnobs(settings));
 
 
-    private static LoDeChatRoom ChatRoom(BotGameSettings? settings, int lines)
-    {
-        var clock = new FakeTimeProvider(Evening);
-        var room = new LoDeChatRoom(
-            LoDeClassicHosting.ChatRoom, LoDeClassicHosting.WarningName, clock, new NoBus(), NullLogger<LoDeChatRoom>.Instance, LoDeClassicOptions.GameId,
-            new BotChatTails(null, clock, NullLogger<BotChatTails>.Instance, "test"), new TestKnobs(settings));
-        for (var i = 0; i < lines; i++)
-        {
-            room.Tell($"user{i}", $"line {i}");
-        }
-
-        return room;
-    }
-
-    private static JsonArray Messages(LoDeChatRoom room) => JsonNode.Parse(room.HistoryFrame())!["messages"]!.AsArray();
-
     private static bool ReadText(JsonNode body, out string line)
     {
         if (body is JsonValue value && value.TryGetValue<string>(out var text))
@@ -291,17 +270,6 @@ public sealed class BotKnobsChatTests
         public Task<IReadOnlyList<ChatTailLine>> ReadAsync(short gameId, string room, CancellationToken cancellationToken) => Task.FromResult(Kept);
 
         public Task MergeAsync(short gameId, string room, IReadOnlyList<ChatTailLine> lines, int keep, CancellationToken cancellationToken) => Task.CompletedTask;
-    }
-
-    private sealed class NoBus : IClusterBus
-    {
-        public void Publish(ClusterEvent clusterEvent)
-        {
-        }
-
-        public Task PublishAsync(IReadOnlyList<ClusterEvent> events, CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public IDisposable Subscribe(IClusterSubscriber subscriber) => throw new NotSupportedException();
     }
 }
 

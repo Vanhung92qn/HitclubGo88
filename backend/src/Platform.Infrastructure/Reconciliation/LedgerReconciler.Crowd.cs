@@ -24,7 +24,7 @@ public sealed class CrowdReconciliation : IReconciliationCheckSet
     // than its side's pool, or of another amount than its shares. Either way the round's session detail is not served.
     //
     // Only the rounds opened in the last CrowdCheckWindow: chunks and bets never change once their round has ended, so a
-    // round checked while it is recent — at every run, every 5 minutes — is checked for good, and the run reads a few
+    // round checked while it is recent — by every run of the job — is checked for good, and the run reads a few
     // hours of rows (the chunks by their key, the bets by ix_bet_round) instead of 30 days of them: ~1.6 million chunks and
     // game.bet whole, which has no index by player. No round opened in the window: nothing is read. The window opens at the last
     // run that completed less its length, so a stopped worker's rounds are read too (CrowdWindowOpens, LedgerReconciler.Window.cs).
