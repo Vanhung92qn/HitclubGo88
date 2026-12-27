@@ -205,7 +205,8 @@ public sealed class LinhChauSchemaTests(PostgresFixture fixture)
         Assert.Equal(LinhChauPearl.FreeSpins, round.Count);
         Assert.Equal(JackpotTier.Grand, round[0].JackpotTier);
         Assert.Equal(held + LinhChauGame.Pools.Contribution(JackpotTier.Grand, bet), round[0].JackpotWon);
-        Assert.Equal(LinhChauSpin.TreesForJackpot, LinhChauGame.ReadShown(round[0].Shown).After.Trees);
+        // Three trees pop it; the free reels carry a money tree of their own, so a fourth may fall beside the three the order lays.
+        Assert.True(LinhChauGame.ReadShown(round[0].Shown).After.Trees >= LinhChauSpin.TreesForJackpot);
         Assert.All(round[1..], step => Assert.Null(step.JackpotTier));
         Assert.True(LinhChauGame.ReadShown(round[^1].Shown).After.Popped);
 
