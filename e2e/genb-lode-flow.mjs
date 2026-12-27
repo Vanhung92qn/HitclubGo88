@@ -554,9 +554,10 @@ async function main(browser) {
   const askedResult = resultStation ? await ev((name) => window.__lode.pickResultStation(name), resultStation.name) : false;
   // The day is today: until the station has drawn there is no sheet and the client says so; afterwards the worker of this run may have kept
   // the real one, and the tab prints it. Which of the two holds is the books' to say, not the hour's.
+  // Asked by the station's id: psql.exe reads its arguments in the machine's code page, and a name like "Miền Bắc" matches no row there.
   const sheetKept = () => (resultStation ? query('SELECT coalesce((SELECT array_to_string(s.sheet, \',\') FROM game.lode_sheet AS s'
     + ' JOIN game.lode_station AS t ON t.code = s.station'
-    + ` WHERE t.name = '${resultStation.name}' AND s.day = (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), '')`) : '');
+    + ` WHERE t.id = ${Number(resultStation.id)} AND s.day = (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), '')`) : '');
   const resultSeen = await until(async () => {
     if (rec.said.includes('Hiện chưa có kết quả!')) return { none: true, kept: sheetKept() };
     const kept = sheetKept();
