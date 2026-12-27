@@ -2394,7 +2394,7 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 ### Gói Z — bản build `dfe04d110` (27/12, phiếu 04), sau bản `e0ac4b3df`
 
 Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back, màn đen khi đổi màn, nút mở Telegram.
-**Đã vá ở nguồn và thử bằng Preview 27/12; Hitclub đã build trước, Go88 đang build, chưa phát hành.** Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
+**Đã vá ở nguồn và thử bằng Preview 27/12; Hitclub đã phát hành 27/12, Go88 đã build** (kết quả ở mục "Kết quả build gói Z" bên dưới). Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
 bản gộp khi kiểm xong, gói Y không phát hành riêng. Commit trên `portal/go88-m1` (chưa push), sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
 Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 
@@ -2523,6 +2523,15 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
   "Tính năng sắp ra mắt !". Tin tức tới được qua Nhiệm vụ → "Sự kiện" và banner loại "events" ([`../THIET-KE-SANH-DOI-B.md`](../THIET-KE-SANH-DOI-B.md) §3.4).
 - **Dựng sảnh mất khoảng 4 giây**: vá SP1, để gói sau (mục cuối tệp này).
 - N3 (câu chạy ≤ 1 dòng), N5, N8: giữ như gốc, theo hợp đồng.
+
+#### Kết quả build gói Z (bản build `dfe04d110`, 27/12)
+
+**Trạng thái: đã build, chưa phát hành.** Build bằng dòng lệnh như gói Y, 16:12–18:41 (máy bận nên lâu), exit 0, ra `Client/_build/go88-2712z/web-mobile` (thư mục mới).
+- `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile) và về nhật ký thật của editor (0 dòng lỗi, 58 gói). Hai dòng FAIL đã biết: kho của các bản editor khác.
+- Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/go88-2712z/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `f4365153303acca3fd15d367c4484a94b6a7ad1d1bc93d91000819164cd26bc2`.
+- So với bản đang chạy (`go88-2612`): 12 229 tệp trùng từng byte, 79 tệp mới hoặc đổi, 78 tên cũ bỏ đi. So với bản gói Y (`go88-2712`): 15 tệp mới hoặc đổi, 12 293 tệp trùng. Truy hai chiều: tệp nào cũng về một
+  tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong bản build, trừ tệp engine: `cocos2d-js-min.0cbd6.js` trùng từng byte với tệp của bản gói Y (khác bản đang chạy chỉ do bộ nén, đã chứng minh ở mục gói Y).
 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini (27/12, phiếu 04), sau bản build `dfe04d110`
 
