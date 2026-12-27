@@ -278,6 +278,8 @@ services:
       # The players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md §6.1): opens the bot's token, sealed in identity.telegram_bot, to send
       # the unlink codes. Unset: phone verification is closed. ONLY admin, api and worker get it — never the game hosts.
       Telegram__BotKey: "${TELEGRAM_BOT_KEY:-}"
+      # Seals the players' authenticators (identity.player_totp, V821). Unset: the security tab says the feature is not open. The api alone.
+      Identity__TotpKey: "${IDENTITY_TOTP_KEY:-}"
     mem_limit: 768m
     healthcheck:
       test: ["CMD", "dotnet", "Platform.Api.dll", "--healthcheck"]

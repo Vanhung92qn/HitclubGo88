@@ -206,6 +206,27 @@ http://:8080 {
 		}
 	}
 
+	# Number Game 609 (docs/cong/go88/HOP-DONG-NUMBER-GAME.md §2.1, §4-§5): its REST under the profile's numbergame.api (/numbergame/*,
+	# every path POSTed) and its socket (/ws/numbergame, the profile's numbergame.socket), the game host's, to whichever game host colour
+	# runs, as @genbKeno: the socket settings apply to the socket only. No token is ever on these URLs — the REST's session is in X-TOKEN
+	# and the socket carries its session_id in the frame's body, never in the address (§2.3). Its own block.
+	@genbNumberGame path /numbergame/* /ws/numbergame
+	handle @genbNumberGame {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
 	# Xì Dách 2422's Ktek bundle (ktek_rng_7994; step X3, docs/cong/THIET-KE-XI-DACH-DOI-B.md §2.1, §8.1): its socket.io — SOCKET_URL [] of
 	# the client's /app-config.json, so socket.io-client 2 opens /socket.io/ on the page's origin — to the game host's cc30 door
 	# (Cc30Hosting.SocketPath), whichever colour runs, as @genbFish: the socket settings apply to the socket only.

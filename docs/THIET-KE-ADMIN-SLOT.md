@@ -6,6 +6,12 @@ Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên tra
 > bản cc30) đã bỏ: không công tắc, không dây; trang không còn phần riêng của họ cc30 (phiên, Rút sẵn, lệnh và bảng cc30) hay của slot lớn Sunwin.
 > Các hàm V470–V474 vẫn đọc bảng của chúng (chờ bước 4), nên ô của các gid đó còn hiện, đóng. Các bảng "17 game" dưới đây là thiết kế lúc làm.
 
+> **Thêm Tây Du Ký (606) 27/12:** mục Slot nay có **bốn** game — thêm Tây Du Ký (606, V870), slot lớn như 2204 nhưng **không có X2**. Trang
+> "Chỉnh cầu & cài đặt" dựng khung X2 theo cờ `Game.gamble` của `MiniSlot.tsx`, nên 606 không hiện ô X2, ba số X2, hay câu ghi chú X2. Lưới ép
+> của 606 có bộ kiểm riêng (`REEL_SYMBOLS`, `COVERS`, `painted`, `gridOk`): mỗi ô chỉ nhận ký hiệu cuộn đó có, Wild phủ cả cuộn — đúng điều
+> `TayDuKyMachine.Accepts` đòi, nên lệnh của trang không bao giờ bị server từ chối. Ký hiệu cắt từ atlas client (`SOURCES.md` mục 7). Đo đầu–cuối:
+> pha `minislot-admin` của `e2e/genb-local.mjs`.
+
 ## Mục lục
 1 Yêu cầu và quyết định · 2 Hiện trạng · 3 Nguyên tắc · 4 Mười bảy game · 5 Các trang · 6 Bảng tổng hợp ngày · 7 Phần rút sẵn ·
 8 Ảnh ký hiệu · 9 Plan · 10 Số của làn · 11 Ngoài phạm vi

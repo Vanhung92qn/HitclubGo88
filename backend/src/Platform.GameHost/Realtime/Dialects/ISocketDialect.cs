@@ -144,6 +144,14 @@ internal interface ISocketDialect
     JsonArray? MailArrived();
 
     /// <summary>
+    /// Whether the client counts its unread mail AND its unread news by a call of its own, which <see cref="MailArrived"/> nudges
+    /// (generation B: the inbox's REST count), rather than reading the numbers out of cmd 104. Such a wire is nudged whenever news is
+    /// published, since the nudge only makes the client ask and the answer is the truth; a wire that reads cmd 104 is told nothing it
+    /// does not already see in the frame.
+    /// </summary>
+    bool CountsInboxByItself { get; }
+
+    /// <summary>
     /// The ticker lines changed: the frames that put them on the screen of a lobby already logged in, for a wire whose
     /// <see cref="MessagesAndNews"/> the client only stores. Empty on a wire whose cmd 104 draws the ticker itself, and empty for
     /// no lines. Sent after the cmd 104 of the same change, and only on a change — never with a bell or news event.

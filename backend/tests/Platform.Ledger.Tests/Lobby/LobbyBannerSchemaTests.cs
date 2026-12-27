@@ -8,7 +8,7 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.Lobby;
 
 /// <summary>
-/// The lobby's banners and customer-care links (V530, V531; the owner 2026-11-27) against real PostgreSQL, through the functions the
+/// The lobby's banners, event news and customer-care links (V530, V531, V834; the owner 2026-11-27) against real PostgreSQL, through the functions the
 /// admin host calls as backoffice_app: a banner is added off at the end, at most 10; moved, changed, given a new picture, removed;
 /// the database computes the picture's sha256; the table's CHECKs refuse what the client could not show or would read another way,
 /// even past the admin host's own checks; and no role touches the tables beyond what it needs.
@@ -291,16 +291,18 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
 
         // The functions belong to their NOLOGIN roles, which are members of nothing and have no member (a member would inherit the rights).
         Assert.Equal(
-            "admin_add_lobby_banner:news_mail_writer,admin_delete_lobby_banner:news_mail_writer,admin_lobby_banner_image:admin_board_reader,"
+            "admin_add_lobby_banner:news_mail_writer,admin_add_lobby_event:news_mail_writer,admin_delete_lobby_banner:news_mail_writer,"
+            + "admin_lobby_banner_image:admin_board_reader,"
             + "admin_lobby_banners:admin_board_reader,admin_lobby_support:admin_board_reader,admin_move_lobby_banner:news_mail_writer,"
             + "admin_set_lobby_banner_image:news_mail_writer,admin_set_lobby_banner_tap:news_mail_writer,"
+            + "admin_set_lobby_event:news_mail_writer,admin_set_lobby_event_image:news_mail_writer,"
             + "admin_set_lobby_support:news_mail_writer,admin_update_lobby_banner:news_mail_writer",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
                   FROM pg_proc AS p JOIN pg_roles AS r ON r.oid = p.proowner
                  WHERE p.pronamespace = 'game'::regnamespace AND p.prosecdef
-                   AND (p.proname LIKE '%lobby_banner%' OR p.proname LIKE '%lobby_support%')
+                   AND (p.proname LIKE '%lobby_banner%' OR p.proname LIKE '%lobby_support%' OR p.proname LIKE '%lobby_event%')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
@@ -345,6 +347,100 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
         // Nobody but backoffice_app EXECUTEs the admin's functions: not the runtime.
         await DeniedAsync(db.App, "SELECT game.admin_set_lobby_support('https://x.example.com', NULL, 'x')");
         await DeniedAsync(db.App, "SELECT game.admin_lobby_banners()");
+        await DeniedAsync(db.App, "SELECT game.admin_set_lobby_event(1, 'x', 0::smallint, NULL, false, NULL, NULL, 'x')");
+    }
+
+    [Fact]
+    public async Task The_event_popups_news_are_their_own_list_in_the_same_table()
+    {
+        // V834: one table, two lists apart by spot. Each is numbered 1..n on its own, each capped on its own, and a call of one list
+        // never reaches the other's row.
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+
+        var banner = await AddAsync(backoffice, BannerPictures.Png(516, 846), Png, 516, 846);
+        var first = await AddEventAsync(backoffice, BannerPictures.Png(700, 440), Png, 700, 440, "Khuyến mãi");
+        var second = await AddEventAsync(backoffice, BannerPictures.Jpeg(706, 441), Jpeg, 706, 441, "Tết");
+
+        Assert.Equal("1:0,1:1,2:1", await db.ScalarAsync<string>(
+            "SELECT string_agg(position || ':' || spot, ',' ORDER BY spot, position) FROM game.lobby_banner"));
+        Assert.Equal((short)0, await db.ScalarAsync<short>($"SELECT spot FROM game.lobby_banner WHERE id = {banner}"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT title IS NULL AND NOT enabled AND tap = 0 FROM game.lobby_banner WHERE id = {banner}"));
+
+        // Each cap counts its own list: ten banners do not keep an event out, and the other way round.
+        for (var i = 0; i < 9; i++)
+        {
+            await AddAsync(backoffice, BannerPictures.Png(516, 846, shade: (byte)i), Png, 516, 846);
+        }
+
+        var full = await Assert.ThrowsAsync<PostgresException>(async () => await AddAsync(backoffice, BannerPictures.Png(516, 846, shade: 99), Png, 516, 846));
+        Assert.Equal("BNR01", full.SqlState);
+        var third = await AddEventAsync(backoffice, BannerPictures.Png(700, 440, shade: 9), Png, 700, 440, "Thứ ba");
+        Assert.Equal(3, await db.ScalarAsync<int>($"SELECT position FROM game.lobby_banner WHERE id = {third}"));
+
+        // The line, what the button opens, the window: written for an event, and never for a banner's id.
+        Assert.True(await SetEventAsync(backoffice, second, "Tết Bính Ngọ", 2, "vgmn_100", enabled: true));
+        Assert.False(await SetEventAsync(backoffice, banner, "Không", 0, null, enabled: true));
+        Assert.True(await db.ScalarAsync<bool>(
+            $"SELECT title = 'Tết Bính Ngọ' AND tap = 2 AND tap_arg = 'vgmn_100' AND enabled FROM game.lobby_banner WHERE id = {second}"));
+
+        // And a banner's three writes never reach an event's row.
+        Assert.False(await TapAsync(backoffice, first, 5, null, true, null, null));
+        Assert.False(await UpdateAsync(backoffice, first, 1, "https://a.example.com", null, true, null, null));
+        Assert.False(await ScalarAsync<bool>(
+            backoffice, "SELECT game.admin_set_lobby_banner_image($1, $2, $3, $4, $5, 'admin:owner')",
+            Bigint(first), Bytes(BannerPictures.Png(700, 440, shade: 7)), Smallint(Png), Int(700), Int(440)));
+        Assert.True(await db.ScalarAsync<bool>(
+            $"SELECT tap = 0 AND tap_arg IS NULL AND action = 0 AND link IS NULL AND NOT enabled FROM game.lobby_banner WHERE id = {first}"));
+
+        // A move walks the row's own list: the events swap, the banners stay.
+        Assert.True(await MoveAsync(backoffice, second, up: true));
+        Assert.Equal(
+            $"{second},{first},{third}",
+            await db.ScalarAsync<string>("SELECT string_agg(id::text, ',' ORDER BY position, id) FROM game.lobby_banner WHERE spot = 1"));
+        Assert.False(await MoveAsync(backoffice, second, up: true)); // first of its own list, with ten banners above it in the table
+        Assert.Equal(banner, (await OrderAsync(db))[0]);
+
+        // The page's list carries both, the banners first, and the line only where there is one.
+        using var page = JsonDocument.Parse(await ScalarAsync<string>(backoffice, "SELECT game.admin_lobby_banners()::text"));
+        var rows = page.RootElement.EnumerateArray().ToList();
+        Assert.Equal(13, rows.Count);
+        Assert.Equal([second, first, third], rows.TakeLast(3).Select(row => row.GetProperty("id").GetInt64()));
+        Assert.Equal("Tết Bính Ngọ", rows[^3].GetProperty("title").GetString());
+        Assert.Equal(JsonValueKind.Null, rows[0].GetProperty("title").ValueKind);
+        Assert.Equal(0, rows[0].GetProperty("spot").GetInt32());
+        Assert.Equal(1, rows[^1].GetProperty("spot").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_table_refuses_an_event_the_popup_could_not_draw_or_could_not_follow()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var picture = BannerPictures.Png(700, 440);
+
+        // A line there must be, and at most thirty characters of it; spaces alone are none.
+        await RefusedAsync(() => AddEventAsync(backoffice, picture, Png, 700, 440, ""));
+        await RefusedAsync(() => AddEventAsync(backoffice, picture, Png, 700, 440, "   "));
+        await RefusedAsync(() => AddEventAsync(backoffice, picture, Png, 700, 440, new string('x', 31)));
+        var id = await AddEventAsync(backoffice, picture, Png, 700, 440, new string('x', 30));
+
+        // Only the three taps the popup's button knows; its argument is still a banner's rule (the tile must be one of the lobby's).
+        foreach (var (tap, argument) in new (short Tap, string? Argument)[] { (1, "https://a.example.com"), (5, null), (17, "passcode") })
+        {
+            await RefusedAsync(() => SetEventAsync(backoffice, id, "Tin", tap, argument, enabled: true));
+        }
+
+        await RefusedAsync(() => SetEventAsync(backoffice, id, "Tin", 2, null, enabled: true));
+        await RefusedAsync(() => SetEventAsync(backoffice, id, "Tin", 0, "vgmn_100", enabled: true));
+        Assert.True(await SetEventAsync(backoffice, id, "Tin", 2, "vgmn_100", enabled: true));
+
+        // And a banner never carries a line, whichever call writes it.
+        var banner = await AddAsync(backoffice, BannerPictures.Png(516, 846), Png, 516, 846);
+        await RefusedAsync(async () => await db.ScalarAsync<long>($"UPDATE game.lobby_banner SET title = 'x' WHERE id = {banner} RETURNING id"));
+        await RefusedAsync(async () => await db.ScalarAsync<long>($"UPDATE game.lobby_banner SET spot = 1 WHERE id = {banner} RETURNING id"));
+        await RefusedAsync(async () => await db.ScalarAsync<long>($"UPDATE game.lobby_banner SET spot = 2 WHERE id = {id} RETURNING id"));
+        await RefusedAsync(async () => await db.ScalarAsync<long>($"UPDATE game.lobby_banner SET action = 1, link = 'https://a.example.com' WHERE id = {id} RETURNING id"));
     }
 
     private static NpgsqlDataSource Backoffice(TestDatabase db) => NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
@@ -352,6 +448,20 @@ public sealed class LobbyBannerSchemaTests(PostgresFixture fixture)
     private static async Task<long> AddAsync(NpgsqlDataSource backoffice, byte[] image, short type, int width, int height) =>
         await ScalarAsync<long>(
             backoffice, "SELECT game.admin_add_lobby_banner($1, $2, $3, $4, 'admin:owner')", Bytes(image), Smallint(type), Int(width), Int(height));
+
+    private static async Task<long> AddEventAsync(NpgsqlDataSource backoffice, byte[] image, short type, int width, int height, string title) =>
+        await ScalarAsync<long>(
+            backoffice, "SELECT game.admin_add_lobby_event($1, $2, $3, $4, $5, 'admin:owner')",
+            Bytes(image), Smallint(type), Int(width), Int(height), new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = title });
+
+    private static Task<bool> SetEventAsync(NpgsqlDataSource backoffice, long id, string title, short tap, string? argument, bool enabled) =>
+        ScalarAsync<bool>(
+            backoffice, "SELECT game.admin_set_lobby_event($1, $2, $3, $4, $5, NULL, NULL, 'admin:owner')",
+            Bigint(id),
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = title },
+            Smallint(tap),
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)argument ?? DBNull.Value },
+            Bool(enabled));
 
     private static Task<bool> MoveAsync(NpgsqlDataSource backoffice, long id, bool up) =>
         ScalarAsync<bool>(backoffice, "SELECT game.admin_move_lobby_banner($1, $2, 'admin:owner')", Bigint(id), Bool(up));

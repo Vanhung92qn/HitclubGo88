@@ -29,9 +29,13 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
 
     /// <summary>
     /// The games with a pool, as the watch lists them: Mini Poker, Sunwin's six big and mini slots V732 took the switches of (their
-    /// pools stay until step 4), Kim Cương AnyTwo and Thần Tài WildPops.
+    /// pools stay until step 4), Mèo Tài Lộc, Tây Du Ký, Kim Cương AnyTwo and Thần Tài WildPops.
     /// </summary>
-    private static readonly short[] WithPools = [MiniPokerMachine.Gid, 202, 204, 205, 217, 218, 219, SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid];
+    private static readonly short[] WithPools =
+    [
+        MiniPokerMachine.Gid, 202, 204, 205, 217, 218, 219, SlotMachines.MeoTaiLocGid, SlotMachines.TayDuKyGid,
+        SlotMachines.KimCuongAnyTwoGid, SlotMachines.ThanTaiWildPopsGid,
+    ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -300,13 +304,21 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
             Assert.Equal(3, gone.GetProperty("jackpots").GetArrayLength());
         }
 
-        // Kim Cương AnyTwo (2202), opened by the harness: its three jackpots (V571_kimcuong_anytwo.sql:22-24).
-        Assert.True(games[7].GetProperty("open").GetBoolean());
-        Assert.Equal(3, games[7].GetProperty("jackpots").GetArrayLength());
+        // Mèo Tài Lộc (605) as V860 brings it to every database: closed, its five jackpots (V860_meotailoc.sql:43-45).
+        Assert.False(games[7].GetProperty("open").GetBoolean());
+        Assert.Equal(5, games[7].GetProperty("jackpots").GetArrayLength());
 
-        // Thần Tài WildPops (2204) as V608 brings it to every database: closed, its three jackpots (V608_thantai_wild_pops.sql:25-27).
+        // Tây Du Ký (606) as V870 brings it: closed, its three jackpots.
         Assert.False(games[8].GetProperty("open").GetBoolean());
         Assert.Equal(3, games[8].GetProperty("jackpots").GetArrayLength());
+
+        // Kim Cương AnyTwo (2202), opened by the harness: its three jackpots (V571_kimcuong_anytwo.sql:22-24).
+        Assert.True(games[9].GetProperty("open").GetBoolean());
+        Assert.Equal(3, games[9].GetProperty("jackpots").GetArrayLength());
+
+        // Thần Tài WildPops (2204) as V608 brings it to every database: closed, its three jackpots (V608_thantai_wild_pops.sql:25-27).
+        Assert.False(games[10].GetProperty("open").GetBoolean());
+        Assert.Equal(3, games[10].GetProperty("jackpots").GetArrayLength());
 
         // The readers are admin_board_reader's, run by the backoffice and by no runtime role.
         Assert.Equal(

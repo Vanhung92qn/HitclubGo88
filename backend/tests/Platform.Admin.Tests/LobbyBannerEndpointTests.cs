@@ -9,7 +9,7 @@ using Platform.Ledger.Tests.Lobby;
 namespace Platform.Admin.Tests;
 
 /// <summary>
-/// The admin's "Banner &amp; CSKH" page over HTTP through the real admin host and database (V530, V531; the owner 2026-11-27): a superadmin with
+/// The admin's "Banner sảnh" page over HTTP through the real admin host and database (V530, V531, V834; the owner 2026-11-27): a superadmin with
 /// the CSRF token uploads a picture (a banner off at the end), sets what a click does, turns it on, moves it, gives it a new picture, sets the
 /// live-chat links and removes the banner — each audited; the page's preview reads the picture from the admin host; a picture, link or game
 /// the client cannot follow is refused by name; a write without the token, or by an admin who is not a superadmin, writes nothing.
@@ -160,6 +160,115 @@ public sealed class LobbyBannerEndpointTests(PostgresFixture fixture)
 
         Assert.Equal(1L, await db.ScalarAsync<long>(
             $"SELECT count(*) FROM game.lobby_banner WHERE id = {id} AND NOT enabled AND starts_at = '2026-12-01 03:00:00+00' AND ends_at = '2026-12-02 03:00:00+00'"));
+    }
+
+    [Fact]
+    public async Task An_event_of_the_lobbys_popup_is_its_own_list_and_a_banners_call_never_reaches_it()
+    {
+        // The event popup's news (V834, ticket 01 of batch 4, item 5): the same table and the same picture route as a banner, two lists
+        // apart. Dropping "AND spot = 1" from game.admin_set_lobby_event turns the 404 below into a 200 that rewrites a banner.
+        var db = await fixture.CreateDatabaseAsync();
+        await using var admin = new AdminOverDatabase(db, TimeProvider.System);
+        using var client = await admin.SignedInAsync(Ct);
+
+        var banner = await UploadAsync(client, admin, "/api/admin/lobby/banners", BannerPictures.Png(516, 846, 1), "image/png");
+        var first = await UploadAsync(client, admin, "/api/admin/lobby/events?title=Khuyến%20m%C3%A3i", BannerPictures.Png(700, 440, 2), "image/png");
+        var second = await UploadAsync(client, admin, "/api/admin/lobby/events?title=Tết", BannerPictures.Jpeg(706, 441), "image/jpeg");
+
+        // The line and the picture are refused by name, and nothing is written for either.
+        Assert.Equal("no_title", await RefusedAsync(client, admin, "/api/admin/lobby/events?title=%20%20", BannerPictures.Png(700, 440), "image/png"));
+        Assert.Equal("title_too_long", await RefusedAsync(client, admin, $"/api/admin/lobby/events?title={new string('x', 31)}", BannerPictures.Png(700, 440), "image/png"));
+        Assert.Equal("past_event_frame", await RefusedAsync(client, admin, "/api/admin/lobby/events?title=To", BannerPictures.Png(707, 441), "image/png"));
+        Assert.Equal("past_event_frame", await RefusedAsync(client, admin, "/api/admin/lobby/events?title=Cao", BannerPictures.Png(706, 442), "image/png"));
+
+        using (var set = await PostAsync(client, admin, $"/api/admin/lobby/events/{second}/update",
+                   new { title = " Tết Bính Ngọ ", tap = 2, argument = "vgmn_100", enabled = true }))
+        {
+            Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        }
+
+        // Only the three taps the popup's button really knows; the others are a banner's alone.
+        foreach (var (body, error) in new (object Body, string Error)[]
+                 {
+                     (new { title = "Thư", tap = 5, enabled = true }, "not_an_event_tap"),
+                     (new { title = "Link", tap = 1, argument = "https://a.vn", enabled = true }, "not_an_event_tap"),
+                     (new { title = "", tap = 0, enabled = true }, "no_title"),
+                     (new { title = "Game", tap = 2, argument = "vgmn_777", enabled = true }, "not_a_lobby_tile"),
+                 })
+        {
+            using var refused = await PostAsync(client, admin, $"/api/admin/lobby/events/{first}/update", body);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal(error, await ErrorOf(refused));
+        }
+
+        // Each list is numbered on its own, and a move walks the row's own list: the event goes first, the banner stays where it was.
+        using (var moved = await PostAsync(client, admin, $"/api/admin/lobby/events/{second}/update", new { title = "Tết Bính Ngọ", tap = 2, argument = "vgmn_100", enabled = true }))
+        {
+            Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        }
+
+        using (var up = await PostAsync(client, admin, $"/api/admin/lobby/banners/{second}/move", new { up = true }))
+        {
+            Assert.Equal(HttpStatusCode.OK, up.StatusCode);
+        }
+
+        using (var edge = await PostAsync(client, admin, $"/api/admin/lobby/banners/{banner}/move", new { up = true }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, edge.StatusCode); // first of its own list, and the events are not above it
+        }
+
+        // Neither list's call reaches the other's row.
+        using (var crossed = await PostAsync(client, admin, $"/api/admin/lobby/events/{banner}/update", new { title = "Không", tap = 0, enabled = true }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, crossed.StatusCode);
+        }
+
+        using (var crossed = await PostAsync(client, admin, $"/api/admin/lobby/banners/{first}/tap", new { tap = 5, enabled = true }))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, crossed.StatusCode);
+        }
+
+        var replaced = BannerPictures.Png(400, 300, 3);
+        Assert.Equal(first, await UploadAsync(client, admin, $"/api/admin/lobby/events/{first}/image", replaced, "image/png"));
+        using (var crossed = await PostAsync(client, admin, $"/api/admin/lobby/events/{banner}/image", new { }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, crossed.StatusCode); // no picture in the body
+        }
+
+        using (var page = JsonDocument.Parse(await client.GetStringAsync("/api/admin/lobby/banners", Ct)))
+        {
+            var rows = page.RootElement.GetProperty("banners").EnumerateArray().ToList();
+            // The banner first (spot 0), then the events in their own order.
+            Assert.Equal([banner, second, first], rows.Select(b => b.GetProperty("id").GetInt64()));
+            Assert.Equal([0, 1, 1], rows.Select(b => b.GetProperty("spot").GetInt32()));
+            Assert.Equal(JsonValueKind.Null, rows[0].GetProperty("title").ValueKind);
+            Assert.Equal("Tết Bính Ngọ", rows[1].GetProperty("title").GetString());
+            Assert.Equal("Khuyến mãi", rows[2].GetProperty("title").GetString());
+            Assert.True(rows[1].GetProperty("showing").GetBoolean());
+            Assert.False(rows[2].GetProperty("showing").GetBoolean()); // added off, and every save of it was refused
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(replaced)), rows[2].GetProperty("imageHash").GetString());
+            var rules = page.RootElement.GetProperty("rules");
+            Assert.Equal(10, rules.GetProperty("mostEvents").GetInt32());
+            Assert.Equal(30, rules.GetProperty("mostTitleLength").GetInt32());
+            Assert.Equal(706, rules.GetProperty("eventWidth").GetInt32());
+            Assert.Equal(441, rules.GetProperty("eventHeight").GetInt32());
+            Assert.Equal([0, 2, 3], rules.GetProperty("eventTaps").EnumerateArray().Select(t => t.GetInt32()));
+        }
+
+        using (var removed = await PostAsync(client, admin, $"/api/admin/lobby/banners/{first}/delete", new { }))
+        {
+            Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        }
+
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_banner WHERE spot = 1"));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_banner WHERE spot = 0"));
+        Assert.Equal(
+            "lobby.banner.add,lobby.banner.delete,lobby.banner.move,lobby.event.add,lobby.event.add,lobby.event.image,lobby.event.update,lobby.event.update",
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(action, ',' ORDER BY action, id) FROM audit.event WHERE action LIKE 'lobby.banner.%' OR action LIKE 'lobby.event.%'"));
+        Assert.Equal(
+            "1",
+            await db.ScalarAsync<string>("SELECT (detail::jsonb)->>'spot' FROM audit.event WHERE action = 'lobby.banner.delete'"));
     }
 
     [Fact]

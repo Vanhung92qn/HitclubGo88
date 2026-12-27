@@ -301,6 +301,27 @@ public sealed partial class SocketProtocolTests
     }
 
     [Fact]
+    public async Task Every_news_published_nudges_a_generation_b_lobby_to_count_its_inbox_again()
+    {
+        // This wire's bell is the inbox's REST count (ISocketDialect.CountsInboxByItself): the clients drop cmd 104's ur and na
+        // (WCH:349-353), and the lobby shows inbox_user + inbox_system (LVC:1433) — the admin's news among them (ticket 01 of batch 4,
+        // item 5). So EVERY publish is nudged, not only the first: the news mark lights once and never falls, so it says nothing about
+        // the second item, and a nudge only makes the client ask.
+        await using var host = new FakeHost(portal: "hitclub");
+        using var card = await LogInGenerationBAsync(host);
+
+        await host.Bus.DeliverAsync(new LobbyNewsPublished());
+
+        Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":1}]""", (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal("""[5,{"cmd":7,"t":3}]""", (await ReceiveTextAsync(card)).ToJsonString());
+
+        await host.Bus.DeliverAsync(new LobbyNewsPublished());
+
+        Assert.Equal("""[5,{"cmd":104,"ur":0,"bcm":[],"na":1}]""", (await ReceiveTextAsync(card)).ToJsonString());
+        Assert.Equal("""[5,{"cmd":7,"t":3}]""", (await ReceiveTextAsync(card)).ToJsonString());
+    }
+
+    [Fact]
     public async Task A_binary_frame_on_the_generation_b_wire_closes_the_socket_with_1007()
     {
         await using var host = new FakeHost(portal: "hitclub");

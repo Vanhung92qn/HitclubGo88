@@ -124,6 +124,12 @@ KenoTwentyOfEightyPositionsEqualTheirBets
 KenoTwentyOfEightyRoundPaidEachPlayerItsReturn
 KenoTwentyOfEightyGameKeepsItsSchedule
 KenoTwentyOfEightyRoundGotWhatItsBallsSay
+NumberGameEndedRoundEscrowIsEmpty
+NumberGameLiveRoundEscrowHoldsItsBets
+NumberGamePositionsEqualTheirBets
+NumberGameRoundPaidEachPlayerItsReturn
+NumberGameKeepsItsSchedule
+NumberGameWindowGotWhatItsBallsSay
 BatMonEndedRoundEscrowIsEmpty
 BatMonLiveRoundEscrowHoldsItsBets
 BatMonPositionsEqualTheirBets
@@ -148,6 +154,34 @@ HacHongPoppedRoundShowsItsSuitsStraightFlush
 HacHongRoundOfTheDrawKeepsItsCommitment
 HacHongGameKeepsItsSchedule
 HacHongRoundGotWhatItsCardsSay
+RussianRouletteEndedRoundEscrowIsEmpty
+RussianRouletteLiveRoundEscrowHoldsItsBets
+RussianRoulettePositionsEqualTheirBets
+RussianRouletteRoundPaidEachPlayerItsReturn
+RussianRoulettePopSharedEveryWalletOnItsChamber
+RussianRouletteRoundOfTheDrawKeepsItsCommitment
+RussianRouletteGameKeepsItsSchedule
+RussianRouletteRoundGotWhatItsResultSays
+LongTuEndedRoundEscrowIsEmpty
+LongTuLiveRoundEscrowHoldsItsBets
+LongTuPositionsEqualTheirBets
+LongTuRoundPaidEachPlayerItsReturn
+LongTuRoundOfTheDrawKeepsItsCommitment
+LongTuRoundShowsTheCardsItWasDealt
+LongTuGameKeepsItsSchedule
+LongTuRoundGotWhatItsResultSays
+LongTuCellsArePricedOffTheirBoard
+PlinkoSpinMovedWhatItSays
+PlinkoJackpotHoldsWhatItsSpinsLeft
+PlinkoJackpotMovesOnlyWithASpin
+PlinkoJackpotHoldsItsSeed
+PlinkoTryOpenedWhatItWon
+PlinkoSpinWonWhatItsBallsPay
+DaoVangOpenEscrowHoldsTheStake
+DaoVangEndedEscrowIsEmpty
+DaoVangMainMovedAsTheSessionSays
+DaoVangHeldIsTheTablesFactor
+DaoVangNoSessionIsLeftBehind
 LivestreamEndedRoundEscrowIsEmpty
 LivestreamOpenRoundEscrowHoldsItsBets
 LivestreamRoundPaidEachPlayerItsReturn
@@ -331,9 +365,6 @@ ce4e03e86bd3 SELECT p.id,
 aaa967a9160d SELECT v.subject, v.detail, count(*) OVER ()
 88ffb0b959f1 SELECT s.id,
 e602a0048d6d SELECT f.player_id,
-2fefa38ca03b SELECT s.id, s.game_id, s.stake, s.lines, s.symbols, s.won, s.paid_lines, s.sticky_reels, 
-8d79553d7080 SELECT f.player_id, f.game_id, f.stake, f.sticky_reels, f.multiplier, s.id, s.free_spin, s
-adb899c59c8b SELECT s.id, f.id
 487d57a891c7 SELECT g.id,
 844cc9f77912 SELECT g.id,
 7b40ad0b9fa4 SELECT g.id,
@@ -346,6 +377,12 @@ af528a4b31e9 SELECT r.id,
 6fdda09b3960 SELECT v.subject, v.detail, count(*) OVER ()
 cd10cba8299f SELECT r.id,
 9d1c69dc0ef9 SELECT r.id, r.balls, p.player_id, coalesce(p.returned, -1)
+bf2770861e92 SELECT r.id,
+374dcc2f50bc SELECT r.id,
+342817eaa49f SELECT coalesce(p.segment_id, s.settle_segment_id),
+b7fe9d981a40 SELECT v.subject, v.detail, count(*) OVER ()
+36d093f0c868 SELECT r.id,
+2ac5c5429e2d SELECT s.id, s.table_id, s.segment, p.player_id, coalesce(p.returned, -1),
 ad79fa874ad9 SELECT r.id,
 67b71224117d SELECT r.id,
 25fd124d4ce6 WITH recent AS (SELECT r.id
@@ -370,6 +407,34 @@ a07921d6995d WITH recent AS (SELECT r.id
 311bf64b08d8 WITH recent AS (SELECT r.id
 e56f2eae4b15 SELECT r.id,
 89b5d2e5ad70 SELECT r.id, r.result, p.player_id, coalesce(p.returned, -1)
+c2a8187d29a0 SELECT r.id,
+ad9fb6fd03bd SELECT r.id,
+da3e4d8d235f WITH recent AS (SELECT r.id
+7d65372b892d WITH recent AS (SELECT r.id
+15997e2c2301 WITH recent AS (SELECT r.id
+8c58a1443fc2 WITH recent AS (SELECT r.id
+90ad41f920a8 SELECT r.id,
+05e746d822ca SELECT r.id, coalesce(r.starter, 0), coalesce(r.chamber, 0), p.player_id, coalesce(p.retur
+c8b04d6ef433 SELECT r.id,
+acfe23150019 SELECT r.id,
+83f10cad4b04 WITH recent AS (SELECT r.id
+5dfeb0fb3f59 WITH recent AS (SELECT r.id
+2e6e628ba07b WITH recent AS (SELECT r.id
+7ad46da87dfc WITH recent AS (SELECT r.id
+56433256fd0d SELECT r.id,
+313100b07804 SELECT r.id, r.counter, coalesce(r.result, 0), r.shown_blue, r.shown_red, r.odds_blue, r.o
+313100b07804 SELECT r.id, r.counter, coalesce(r.result, 0), r.shown_blue, r.shown_red, r.odds_blue, r.o
+523315604c5d SELECT v.id,
+de3a825e346d SELECT p.id,
+66268d9eccdc SELECT a.owner_id,
+5abcf9c3f656 SELECT v.subject, v.detail, count(*) OVER ()
+22f02e127c8c SELECT v.subject, v.detail, count(*) OVER ()
+b4bc1e05d9ce SELECT s.id, s.kind, s.stake, s.balls, s.steps, s.wheel_bp, s.mini, s.bins_won, s.wheel_wo
+00b2cfebdac9 SELECT s.id,
+4c9c5235ba9d SELECT s.id,
+a2c3bddc2f7b SELECT s.id,
+82ca25bc53b0 WITH paytable (mines, gold, factor) AS (VALUES (1::smallint, 1::smallint, 102::bigint), (1
+90c81fc9fa16 SELECT s.id,
 edef71e369c9 SELECT r.id,
 dd191c325ea9 SELECT r.id,
 807979fcf6a9 SELECT r.id,
@@ -432,7 +497,7 @@ d417653ced3d SELECT a.owner_id,
 c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 5a8753914ce0 WITH RECURSIVE kinds (kind) AS (
 7cae2eb7a957 SELECT k.code::bigint,
-c19c1bd10e28 SELECT s.game_id::bigint,
+8d106b62f6ed SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
 8d9720ffbe76 SELECT s.id,
 4adc82e4231b WITH horizon AS (
@@ -512,6 +577,11 @@ CompactedTableStacksNetToZero books
 CompactionBatchBalances books
 CompactionHorizonHolds books
 CrowdShownAsItBet operational
+DaoVangEndedEscrowIsEmpty books
+DaoVangHeldIsTheTablesFactor books
+DaoVangMainMovedAsTheSessionSays books
+DaoVangNoSessionIsLeftBehind operational
+DaoVangOpenEscrowHoldsTheStake books
 EndedRoundEscrowIsEmpty books
 GameHasItsSwitch operational
 GameKeepsItsSchedule operational
@@ -565,6 +635,15 @@ LoDeGameKeepsItsSchedule operational
 LoDeHouseTookWhatTheDrawLeft books
 LoDeLiveDrawEscrowHoldsItsTickets books
 LoDeTicketsGotWhatTheirSheetSays books
+LongTuCellsArePricedOffTheirBoard books
+LongTuEndedRoundEscrowIsEmpty books
+LongTuGameKeepsItsSchedule operational
+LongTuLiveRoundEscrowHoldsItsBets books
+LongTuPositionsEqualTheirBets books
+LongTuRoundGotWhatItsResultSays books
+LongTuRoundOfTheDrawKeepsItsCommitment books
+LongTuRoundPaidEachPlayerItsReturn books
+LongTuRoundShowsTheCardsItWasDealt books
 Md5BookIsItsBets books
 Md5PayoutFollowsItsDice books
 Md5RoundHasItsCommitment books
@@ -575,7 +654,19 @@ NoCardRoundLeftInDoubt operational
 NoCardRoundOutlivesItsHost operational
 NoQuarantinedCardRound operational
 NoRoundTransactionOutlivesItsRound books
+NumberGameEndedRoundEscrowIsEmpty books
+NumberGameKeepsItsSchedule operational
+NumberGameLiveRoundEscrowHoldsItsBets books
+NumberGamePositionsEqualTheirBets books
+NumberGameRoundPaidEachPlayerItsReturn books
+NumberGameWindowGotWhatItsBallsSay books
 OutboxLagWithinThreshold operational
+PlinkoJackpotHoldsItsSeed books
+PlinkoJackpotHoldsWhatItsSpinsLeft books
+PlinkoJackpotMovesOnlyWithASpin books
+PlinkoSpinMovedWhatItSays books
+PlinkoSpinWonWhatItsBallsPay books
+PlinkoTryOpenedWhatItWon books
 PromoBudgetMovedAsItsMoveSays books
 PromoBudgetMovesOnlyByQuestsAndMoves books
 QuestRewardPaidAsItsClaimSays books
@@ -593,6 +684,14 @@ RoundOutcomeReturnsItsStakes books
 RoundPaidEachPlayerItsOutcome books
 RoundPositionsEqualTheirBets books
 RoundRakeIsBooked books
+RussianRouletteEndedRoundEscrowIsEmpty books
+RussianRouletteGameKeepsItsSchedule operational
+RussianRouletteLiveRoundEscrowHoldsItsBets books
+RussianRoulettePopSharedEveryWalletOnItsChamber books
+RussianRoulettePositionsEqualTheirBets books
+RussianRouletteRoundGotWhatItsResultSays books
+RussianRouletteRoundOfTheDrawKeepsItsCommitment books
+RussianRouletteRoundPaidEachPlayerItsReturn books
 SafeMovesOnlyWithItsOwnMain books
 SafeTransferIsItsPlayersOwn books
 SicboEndedRoundEscrowIsEmpty books

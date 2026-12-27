@@ -51,7 +51,9 @@ internal static partial class SimmsJsonRest
             [2202] = new("vgmn_202", Cell: AllGamesCell.SpinLines),       // :144; JSON {betlines, paylines} (LSCAllItem.ts:99-105)
             [2204] = new("vgs_204", Cell: AllGamesCell.SpinLines),        // :160; the same JSON
             [606] = new("vgs_218"),                                       // :142; not in allowShowGameYourBet
+            [605] = new("vgmn_224"),                                      // :178; the cell writes "-" for this id (LSCAllItem.ts:158-160)
             [206] = new("vgmn_206", Cell: AllGamesCell.Text),             // :154; the default: text (LSCAllItem.ts:194-195, TableCell.getNewValueGYB)
+            [607] = new("vgmn_230", Cell: AllGamesCell.DaoVang),         // :176; JSON {sessionId, currOdd, aco} (showDetailDaoVang, LSCAllItem.ts:141-143, 256-273)
             [2305] = new("vgmn_110", "Tài Xỉu Live", AllGamesCell.Text),  // :172; gameNameConvert :150; the default: text
             [2306] = new("vgmn_109", "Xóc Đĩa Live", AllGamesCell.Text),  // :173; gameNameConvert :149; the default: text
             [313] = new("sb_volta", Cell: AllGamesCell.Text),             // :185; String(text) (LSCAllItem.ts:161-165)
@@ -59,13 +61,18 @@ internal static partial class SimmsJsonRest
             [2009] = new("vgcg_9", Cell: AllGamesCell.XocDia),            // :135; JSON (convertDataXD, T625/LSCAllItemXD.ts:5-36)
             [2012] = new("vgcg_14", Cell: AllGamesCell.BauCua),           // :155; JSON (convertDataBC, T625/LSCAllItemBC.ts:5-39)
             [3012] = new("vgmn_97", Cell: AllGamesCell.BauCuaBonus),      // :193; its own format (BauCuaBonusFormatHistory)
+            [608] = new("vgs_270", Cell: AllGamesCell.Plinko),             // :179; its own JSON (showDetailPlinko, LSCAllItem.ts:347-386)
             [601] = new("vgmn_99"),                                       // :174; not in allowShowGameYourBet
             [602] = new("vgmn_89", "Tam Hoa"),                            // :197; gameNameConvert :156; not in allowShowGameYourBet
             [610] = new("vgmn_88"),                                       // :178; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [611] = new("vgmn_98"),                                       // :196; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [612] = new("vgmn_203"),                                      // :195; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2303] = new("mn_1005", Cell: AllGamesCell.LoDe),             // V680:1, the lobby's tile; named by its line (gameNameConvert :153-155); a ticket's text (LSCAllItem.ts:144-154)
             [302] = new("vgld_1005", "Lotte", AllGamesCell.Text),       // :166; gameNameConvert Lotte (:154); no case of its own, so plain text (LSCAllItem.ts:201-203)
             [2415] = new("vgkn_1003"),                                    // :169; not in allowShowGameYourBet
+            [609] = new("vgnb_1002", Cell: AllGamesCell.Text),            // :170; in allowShowGameYourBet (RMCGameYourBetOK.ts:16); the default: text
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
+            [620] = new("kts_9985", "TW:The Witcher"),                    // T589/LobbyConstants.ts:49; gameNameConvert :135; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131

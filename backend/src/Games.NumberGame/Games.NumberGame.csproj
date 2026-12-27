@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Number Game's rules (CLAUDE.md §2 "game family"; gid 609, a family of its own: the gen-B clients' vgnb_1002), pure: no I/O, no clock, no
+       randomness of their own (CLAUDE.md §8). The random source is injected; the one used for money draws with RandomNumberGenerator. Only
+       Platform.Core: enforced by Platform.Architecture.Tests.
+       Wire and design: docs/cong/go88/HOP-DONG-NUMBER-GAME.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

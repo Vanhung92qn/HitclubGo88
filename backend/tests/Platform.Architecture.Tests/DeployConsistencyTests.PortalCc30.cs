@@ -95,7 +95,7 @@ public sealed partial class DeployConsistencyTests
         // The reading saw the handles the file writes before them; neither of the two takes the other's paths.
         Assert.Equal(
             ["handle @publicHealth {", "handle @c5Ranking {", "handle @genbRest {", "handle @genbSockets {", "handle @genbFish {", "handle @genbVolta {",
-             "handle @genbLoDeMd5 {", "handle @genbLoDe {", "handle @genbKeno {"],
+             "handle @genbLoDeMd5 {", "handle @genbLoDe {", "handle @genbKeno {", "handle @genbNumberGame {"],
             before);
         Assert.False(socketRoutes.Any(route => KtekRestAsked.Any(path => Takes(route, path))), "@genbCc30Socket takes a REST path of the Ktek bundle.");
     }
