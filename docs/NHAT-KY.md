@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
+
+- **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ
+  trung vị 2–3 ms, cao nhất 45 ms, đóng cược cao nhất 40 ms ⇒ người chơi thật không gặp; nó chỉ xảy ra trên máy dev đang quá tải.
+- **Gamble là một phiên của riêng nó** (chat 46, V1055): `gg` mở và xong trong một giao dịch, bước `version = 1` thứ hai của họ slot cc30. Phần góp hũ đọc theo LỆNH, không theo `version = 1` nữa; nếu không đối soát buộc tội một lượt gamble sạch là nợ hũ.
+  Luật thuần Bí Mật Cleopatra 630: 243 cách (phiếu ghi 50 dòng là sai), năm mức cược, đo 95,08 % và 95,12 % ở hai đầu thang.
+- **Rồng Hổ Ktek 2507** (chat 50, V1075, công tắc đóng): họ Rồng Hổ giờ có `IRongHoBoard`, kho ván hỏi bàn thay vì gọi tên một bản; 19 cửa, không hũ, mã MD5 do database tự kiểm. Đây là công tắc thứ 64.
+  `Cc30Table` nhận thêm `chatGroup`: bàn nào có kênh chat riêng thì truyền vào, các bàn đang có không đổi dòng nào.
+- **Bản client Hitclub 2712b** (chưa phát hành, chờ chủ): `reenter-flow` 7 game, `ngokhong-flow`, `ankhe-flow`, `sicbodragon-flow`, `pitchrhythm-flow`, `phone-flow`, `totp-flow`, `baucuamini-flow` đạt; SD1 không còn lần nào.
+- 🔴 **Bài của 624 chưa bao giờ đi tới lịch sử cược cho tới hôm nay**: trên các bản trước, vòng miễn phí treo vì thiếu hình (AK1) nên mọi bước sau đó chưa từng chạy. Khi chạy tới, nó gọi `closeBtn` trong khi client tên là `closeButton`, và không ai hỏi
+  nút có bấm được không. Mỗi lần đóng giờ đều là một điều kiện của bước. Dòng của con chim (`FREE_3`) chỉ là phần các lượt miễn phí trả; lượt mở vòng tự trúng thì phần đó nằm ở dòng `NORMAL`.
+- **Sáu bài đã đỏ trên main mà không ai thấy** (chat 37 chạy trọn `Platform.Ledger.Tests` mới lộ): mỗi lượt gộp chỉ chạy lớp bị chạm, còn bài đếm ở lớp khác thì không. Cả sáu là số cũ trong bài, mã đúng: `WireDialectTests` (7 trên 21 game),
+  `LedgerCompactionTests` (17 trên 18 loại ván), `JackpotCommandsTests` (quỹ 2012 từ V980 là 50 triệu), `LiveCompactionTests` (V811 cho trang hũ đọc kết quả ván), `MaintenanceEndpointTests` (đối soát coi là cũ sau 54 phút), `RetiredNamesTests`.
+  Từ nay lượt nào thêm một game thì chạy kèm `*WireDialect*`, `*LedgerCompactionTests*`, `*LobbyGameNames*`, `*GenBAllGames*`, `*MaintenanceWords*`.
+- **Năm chỗ bài chơi thử tự đỏ trên client đúng**, đã sửa và ghi vào `H:\giao-viec\dot-4\KTEK-CHUNG.md`: thoát giữa phiên phải đóng băng trang trước (`cc.director.pause()`); ô opacity 0 mà hình vẫn của đúng ký hiệu thì không phải thiếu hình; bàn chưa quay
+  có ít ô mang tên hơn; đọc số trên trang chi tiết sau khi nó điền xong; câu chat chỉ tính khi thấy khung gửi ra.
+
 ## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
 - 🔴 **2407 Sicbo Dragon mở 21:59 rồi đóng 22:42 vì người chơi chỉ thấy nền đỏ.** Client 3998 không có sảnh bàn (`gameState3998.js:1026-1029` `isLobbyMode()` là false, `RoomLayer` của prefab nằm ở opacity 0), còn server trả danh sách bàn cho lệnh vào game.
