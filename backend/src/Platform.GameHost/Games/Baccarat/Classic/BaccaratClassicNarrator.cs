@@ -169,7 +169,7 @@ internal sealed partial class BaccaratClassicNarrator(
             PlayerCount = PlayerCount(),
             GateTotals = BaccaratClassicGates.ToWire(view.GateTotals),
             Facts = FactsOf(options),
-            // 🔴 Only once a round has ended: an empty rh paints an empty strip over the table (KTEK-CHUNG.md).
+            // 🔴 Only once a round has ended: an empty rh paints an empty strip over the table.
             Road = view.Facts.Road.Count > 0 ? [.. view.Facts.Road.Select(RoadGate)] : null,
             LastResult = view.Facts.Road.Count > 0 ? LastResultOf(view.Facts.Road[0]) : null,
             Changes = changes,
