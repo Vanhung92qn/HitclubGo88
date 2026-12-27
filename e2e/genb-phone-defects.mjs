@@ -10,11 +10,13 @@
 // signature to make a run green.
 //   LY1  the loyalty tab of the account popup, patched in package Z (client ca3035044 Go88, a6ade9fa9 Hitclub): a build with that patch
 //        must be clean, so no such build is named here.
-//   HT1  two replies of the account popup land after the phone popup destroyed it (hideWithoutAnimation() destroys by default), and they
-//        write to nodes that are gone: the safe's balance labels in the postSafeLoad callback
-//        ([H] T627/PopupUserInfo.ts:361-379, the write at :367; [G] T626/PopupUserInfo.ts:361-379, :367) and the authenticator's QR
-//        ([H] T627/LayerUserSecurityEAuthen.ts:135-145 → showQRCode :147-158, the write at :158; [G] T626/… same lines). Not patched in
-//        package Z either; ticket 04 took both on 27/12, gave this one the name HT1, and patches it in the package after Z.
+//   HT1  replies of the account popup land after the phone popup destroyed it (hideWithoutAnimation() destroys by default), and they write
+//        to nodes that are gone — three shapes of the one defect, all in [H] T627 / [G] T626 at the same lines:
+//          • the safe's balance labels in the postSafeLoad callback (PopupUserInfo.ts:361-379, the write at :367);
+//          • the authenticator's QR, synchronously (LayerUserSecurityEAuthen.ts:135-146 → showQRCode :147-160, the write at :158);
+//          • the same QR a moment later, when the image finishes loading and its onload writes the sprite (:150-155, the write at :154).
+//            The picture loads after sprQR is gone, so this one can fire on a run where the synchronous write got through.
+//        Not patched in package Z; ticket 04 took the defect on 27/12, gave it the name HT1, and patches it in the package after Z.
 
 /** The signature of each known defect: the text of a page error, as Playwright's pageerror gives its first four stack lines. */
 export const SIGNATURES = {
@@ -22,6 +24,7 @@ export const SIGNATURES = {
     text.includes("Cannot read properties of null (reading 'length')") && text.includes('clearMilestoneItems'),
   HT1: (text) =>
     (text.includes("Cannot read properties of null (reading 'node')") && text.includes('showQRCode'))
+    || (text.includes("Cannot set properties of null (setting 'spriteFrame')") && text.includes('.onload ('))
     || (text.includes("Cannot set properties of null (setting 'string')") && text.includes('onreadystatechange')),
 };
 
