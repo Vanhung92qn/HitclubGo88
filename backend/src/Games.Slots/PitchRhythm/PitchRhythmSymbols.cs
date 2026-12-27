@@ -10,10 +10,9 @@ namespace Games.Slots.PitchRhythm;
 /// (scripts/T501/TableModuleConfig9710.ts:12 RANDOM_SYMBOLS_CODE, :21-27).
 /// </summary>
 /// <remarks>
-/// 🔴 The three cheapest are drawn as the cards K, Q and J, but the client's codes for them are "9", "J" and "Q" in that order:
-/// the picture's letter is not the code's letter. The names here follow the CODE, which is what the wire and the pay table
-/// carry; which picture belongs to which code is the operator page's business, and is read there from the bundle's own sprites.
-/// All three pay the same, so nothing of the money rests on it.
+/// 🔴 The four cheapest are drawn as the playing cards A, K, Q and J, but the client's codes for them are "8", "9", "J" and
+/// "Q" in that order (Sprites/9710_Info_6.png, read 2026-12-27): the picture's letter is not the code's letter. The names
+/// here follow the CODE, which is what the wire and the pay table carry.
 /// </remarks>
 public static class PitchRhythmSymbols
 {
@@ -35,8 +34,8 @@ public static class PitchRhythmSymbols
     /// <summary>"7": the whistle.</summary>
     public const short Whistle = 6;
 
-    /// <summary>"8": the corner flag.</summary>
-    public const short Flag = 7;
+    /// <summary>"8": drawn as an A, and the dearest of the four letters.</summary>
+    public const short Ace = 7;
 
     /// <summary>"9": drawn as a K.</summary>
     public const short Nine = 8;
@@ -73,7 +72,7 @@ public static class PitchRhythmSymbols
     public const int CoinsASpin = 20;
 
     /// <summary>The paying symbols, from the one worth most.</summary>
-    public static readonly IReadOnlyList<short> Paying = [Shirt, Gloves, Boots, Card, Bottle, Whistle, Flag, Nine, Jack, Queen];
+    public static readonly IReadOnlyList<short> Paying = [Shirt, Gloves, Boots, Card, Bottle, Whistle, Ace, Nine, Jack, Queen];
 
     /// <summary>The three Mascot Wilds, each with the reel it fills (GameConfig9710.ts:22-26 EXPAND_WILD_COLS).</summary>
     public static readonly IReadOnlyList<(short Mascot, int Reel)> Mascots = [(Maple, 0), (Zayu, 2), (Clutch, 4)];
@@ -109,7 +108,7 @@ public static class PitchRhythmSymbols
             [Card] = [0, 0, 0, 5, 8, 15],
             [Bottle] = [0, 0, 0, 3, 6, 12],
             [Whistle] = [0, 0, 0, 2, 5, 8],
-            [Flag] = [0, 0, 0, 2, 5, 8],
+            [Ace] = [0, 0, 0, 2, 5, 8],
             [Nine] = [0, 0, 0, 1, 2, 5],
             [Jack] = [0, 0, 0, 1, 2, 5],
             [Queen] = [0, 0, 0, 1, 2, 5],
@@ -194,7 +193,7 @@ public static class PitchRhythmSymbols
         Card => "5",
         Bottle => "6",
         Whistle => "7",
-        Flag => "8",
+        Ace => "8",
         Nine => "9",
         Jack => "J",
         Queen => "Q",
@@ -215,7 +214,7 @@ public static class PitchRhythmSymbols
         "5" => Card,
         "6" => Bottle,
         "7" => Whistle,
-        "8" => Flag,
+        "8" => Ace,
         "9" => Nine,
         "J" => Jack,
         "Q" => Queen,

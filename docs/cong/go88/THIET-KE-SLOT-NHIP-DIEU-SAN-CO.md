@@ -53,7 +53,7 @@ từ sprite của gói client.
 
 **Bảng trả** (`9710_Info_6.png`), xu cho chuỗi 3 / 4 / 5:
 
-| `"2"` áo đỏ | `"3"` găng | `"4"` giày | `"5"` thẻ đỏ | `"6"` bình nước | `"7"` còi | `"8"` cờ góc | `"9"` | `"J"` | `"Q"` | Linh Vật |
+| `"2"` áo đỏ | `"3"` găng | `"4"` giày | `"5"` thẻ đỏ | `"6"` bình nước | `"7"` còi | `"8"` chữ A | `"9"` | `"J"` | `"Q"` | Linh Vật |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 20/40/80 | 15/30/50 | 8/15/30 | 5/8/15 | 3/6/12 | 2/5/8 | 2/5/8 | 1/2/5 | 1/2/5 | 1/2/5 | —/—/100 |
 
@@ -147,8 +147,16 @@ Trang chỉnh (gói E) và ô auto-thua riêng theo luật chung của đợt.
 
 ## 7. Danh sách hũ công khai · 8. Trang quản trị · 9. Lịch sử · 10. Đối soát và nén
 
-Gói C, D, E. Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên sảnh) xong ở gói C:
-[`HOP-DONG-NHIP-DIEU-SAN-CO.md`](HOP-DONG-NHIP-DIEU-SAN-CO.md).
+Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên sảnh) xong ở gói C:
+[`HOP-DONG-NHIP-DIEU-SAN-CO.md`](HOP-DONG-NHIP-DIEU-SAN-CO.md). Đối soát và nén là của họ cc30, không có gì riêng.
+
+Trang quản trị (gói E, **đã làm**): **một** mục trong `backend/src/Platform.Admin/web/src/cc30Slots.ts` — tên, phù hiệu, RTP
+thiết kế, ba lệnh bằng tiếng Việt và khối ảnh; không sửa gì khác của trang. Ảnh chép **nguyên byte** từ bundle sang
+`web/public/cc30/631/` (16 tệp, 988 KB), xuất xứ và sha256 từng tệp ở `web/public/cc30/631/SOURCES.md`.
+
+🔴 **Chữ trên ảnh không phải mã**: bốn ký hiệu rẻ nhất vẽ là bài **A, K, Q, J** nhưng mã client của chúng là `"8"`, `"9"`,
+`"J"`, `"Q"` theo đúng thứ tự đó (đọc lại từ `Sprites/9710_Info_6.png` ngày 27/12; mã 7 trước đó ghi nhầm là "cờ góc", nay là
+`PitchRhythmSymbols.Ace`). Ba Linh Vật lấy ảnh **phủ cả cuộn** (`K1_EX`…), vì chúng luôn phủ hết cuộn của mình.
 
 ## 11. Kiểm thử
 
@@ -188,4 +196,6 @@ Gói C, D, E. Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên
   (`BaseDirectorModule9710.ts:32`) nên bản ghi không có; khung gửi `pCL` ở mọi vòng tính tiền **không** mở miễn phí, và gửi
   **5** ở vòng làm đầy thanh (HOP-DONG §4.7). Vì thế `PitchRhythmSession.Bar` là số đi trên dây (0…5) còn `PitchRhythmCarry`
   là số đó modulo 5.
-- Hình của ba mã rẻ nhất (`"9"`, `"J"`, `"Q"`) ghép vào sprite nào: đọc từ `Spines/9710_Symbol_*` ở gói E.
+- ~~Hình của ba mã rẻ nhất (`"9"`, `"J"`, `"Q"`) ghép vào sprite nào~~ — **xong ở gói E**: client tra ảnh bằng tên frame
+  (`SlotSymbolResourceManager.initAssets`), mảng `symbolSfList` của `_frompack/SymbolPrefab9710.prefab` nối frame → tệp, nên
+  mã ⇄ frame ⇄ tệp là một dây liền; bảng đầy đủ ở `web/public/cc30/631/SOURCES.md`.

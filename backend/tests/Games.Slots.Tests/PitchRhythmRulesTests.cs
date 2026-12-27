@@ -83,7 +83,7 @@ public sealed class PitchRhythmRulesTests
         // A line of wilds is told under the code its first cell shows, as the frame spells it: "2;5;3500000.0000;K1;7.0".
         Assert.Equal(new PayLineWin(2, Maple, 5, 100), spin.Wins.Single(win => win.Line == 2));
         Assert.Equal(new PayLineWin(1, Card, 5, 15), spin.Wins.Single(win => win.Line == 1));
-        Assert.Equal(new PayLineWin(9, Flag, 5, 8), spin.Wins.Single(win => win.Line == 9));
+        Assert.Equal(new PayLineWin(9, Ace, 5, 8), spin.Wins.Single(win => win.Line == 9));
         Assert.Equal(new PayLineWin(3, Shirt, 3, 20), spin.Wins.Single(win => win.Line == 3));
     }
 

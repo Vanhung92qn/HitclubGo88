@@ -22,7 +22,7 @@ public static class PitchRhythmReels
         (Card, 14),
         (Bottle, 18),
         (Whistle, 23),
-        (Flag, 26),
+        (Ace, 26),
         (Nine, 31),
         (Jack, 34),
         (Queen, 38));
