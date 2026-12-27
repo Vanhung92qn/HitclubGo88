@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Plinko;
 using Games.Plinko;
 using Games.Slots;
+using Games.Slots.Cc30;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
@@ -1341,6 +1342,7 @@ internal static class HistoryWords
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
+        627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
         _ => "Game bài",
     };
 
@@ -1378,6 +1380,7 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         620 => "WT",
+        627 => "NL",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1395,6 +1398,7 @@ internal static class HistoryWords
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
+        627 => NguLongResult(freeSpins, tiers, freeSteps),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1413,6 +1417,22 @@ internal static class HistoryWords
             said.Add("Săn Tiền Thưởng - nổ hũ GRAND");
         }
 
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Ngũ Long's free game with the spins it came to, and its two jackpots in the words of its rule page (Info_6.png: KIM TÀI for the
+    // GRAND, five jackpot symbols; NGÂN LỘC for the MAJOR, four). The spins are counted, not the dragon named: a dragon grants 6 to 25
+    // and a retrigger adds a NEW dragon's on top (TDATA session 3: 10 then 6), so one session holds two picks while the line reads one
+    // argument - the count is what the player played either way. The ways, the wild's multiplier and the extra bet are the spins' own.
+    private static string? NguLongResult(bool freeSpins, short[] tiers, int freeSteps)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí - " + freeSteps.ToString(CultureInfo.InvariantCulture) + " lượt");
+        }
+
+        said.AddRange(tiers.Select(tier => (JackpotTier)tier == JackpotTier.Grand ? "Nổ hũ KIM TÀI" : "Nổ hũ NGÂN LỘC"));
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 

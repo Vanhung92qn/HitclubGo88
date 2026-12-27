@@ -5,6 +5,7 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.Slots.NguLong;
 using Games.Slots.Witcher;
 using Games.TaiXiu.Classic;
 using Platform.Protocol.TaiXiu.Md5;
@@ -20,6 +21,9 @@ using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
 using Platform.Protocol.HacHong;
 using Platform.Protocol.TamHoa;
+using Games.Slots.Cc30;
+using Platform.GameHost.Games.Slots.Cc30;
+using Platform.GameHost.Games.Slots.NguLong;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Protocol.XocDia.SevenGates;
@@ -118,8 +122,9 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
-/// open; and The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
-/// tile keeps the client's own label then (the lead's Q1, 15/12).
+/// open; The Witcher's tile (620, <paramref name="cc30Slots"/>), whose four bet tabs read ONE key — none else — never a 0 made up: the
+/// tile keeps the client's own label then (the lead's Q1, 15/12); and Ngũ Long's (627, the same reader), which reads THREE
+/// (<see cref="NguLongTileKeys"/>).
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
     TrenDuoiHistoryStore trenDuoi,
@@ -150,6 +155,24 @@ internal sealed class SimmsJsonLobbyJackpotRows(
 
     /// <inheritdoc cref="WitcherTileId"/>
     public const string WitcherJackpotKey = "TWITCHER_JP_GRAND";
+
+    /// <summary>
+    /// Ngũ Long's tile (go88.capturedLobby.json:1530, hitclub.capturedLobby.json:1625) and the three keys it is told. Its pools are the
+    /// EXTRA bet's, one GRAND a level (<c>NguLongGame.PoolBet</c>), and the client names the levels 3, 4 and 5 alone: the tile's own
+    /// labels (jackpotConfig.json's <c>kts_9987</c>, the client's own default — T588/JackpotConfigManager.ts:97 — read at
+    /// <c>indexKey</c> "0", <c>jackPotType</c> "Mini", so LobbyViewController.ts:1135-1137 draws the last of them) and the jackpot
+    /// table's two lines of this tile (<c>mucCuocJackpots</c>: FDRAGON_JP_4_GRAND under the first tab, FDRAGON_JP_5_GRAND under the
+    /// second, JackpotContent.ts:66-71 reading tile then key). Levels 1 and 2 are played for but never shown in the lobby. The keys are
+    /// the in-game ones (<see cref="Cc30SlotFrame.PoolKey"/> on <see cref="NguLongFrames.Prefix"/>), so the tile and the game show the
+    /// same number; <c>NguLongTileKeysSpelled</c> of the tests pins their spelling.
+    /// </summary>
+    public const string NguLongTileId = "kts_9987";
+
+    /// <inheritdoc cref="NguLongTileId"/>
+    public static IReadOnlyList<(int Level, string Key)> NguLongTileKeys { get; } =
+    [
+        .. new[] { 3, 4, 5 }.Select(level => (level, Cc30SlotFrame.PoolKey(NguLongFrames.Prefix, level, JackpotTier.Grand))),
+    ];
 
     /// <summary>C5 Baccarat BigWin, 324: the one C5 table whose tile reads a jackpot (its <c>baccarat2</c> entry of the profile).</summary>
     public static C5GenerationBTable BaccaratBigWin { get; } = C5GenerationBTables.All.Single(table => table.ConfigKey == "baccarat2");
@@ -237,15 +260,27 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             .ToList();
         if (cc30Slots is not null)
         {
+            var pools = await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false);
+
             // The number four tabs read is the one pool itself (WitcherGame.PoolLevel): the Witcher keeps a single GRAND for every bet
             // level, and the tile's key is the in-game key. A closed game has no row (Cc30SlotPoolReader.ReadIconPoolsAsync reads the
             // open games alone), and so no made-up 0.
-            var pools = (await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
-                .Where(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel)
-                .ToList();
-            if (pools.Count > 0)
+            var witcher = pools.Where(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel).ToList();
+            if (witcher.Count > 0)
             {
-                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools[0].Amount));
+                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, witcher[0].Amount));
+            }
+
+            // Ngũ Long's three, each the GRAND of one extra level. A level whose pool the reading misses is left out, not sent as a 0:
+            // the client drops a key it was not told (getJackpotSlotData gives it -1, which getJackpotListByBetLevel filters away) and
+            // the tile keeps the prefab's number.
+            foreach (var (level, key) in NguLongTileKeys)
+            {
+                var nguLong = pools.Where(pool => pool.GameId == NguLongGame.Gid && pool.BetLevel == level).ToList();
+                if (nguLong.Count > 0)
+                {
+                    keyed.Add(new LobbyKeyedJackpot(NguLongTileId, key, nguLong[0].Amount));
+                }
             }
         }
 

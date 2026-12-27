@@ -75,6 +75,9 @@
     <!-- The Witcher's tutorial as the client holds it (ktek_slot_9985/_frompack/TutorialDataSpin9985.json), byte for byte: the five
          sessions the vendor's server played, its paid frames and its free game (Slots/WitcherFramesTests). -->
     <None Update="Slots/TutorialDataSpin9985.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Ngũ Long's tutorial as the client holds it (ktek_slot_9987/_frompack/TutorialData9987.json), byte for byte: the four sessions
+         the vendor's server played, the last of them a free game of nineteen frames with a retrigger and a GRAND (Slots/NguLongFramesTests). -->
+    <None Update="Slots/TutorialData9987.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
