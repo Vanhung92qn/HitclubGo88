@@ -48,6 +48,7 @@ Platform.GameHost.Games.Baccarat.BaccaratRoom #0: Singleton factory Platform.Gam
 Platform.GameHost.Games.Baccarat.BaccaratServices #0: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratServices
 Platform.GameHost.Games.Baccarat.BaccaratVirtualTable #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratVirtualTable
 Platform.GameHost.Games.Baccarat.BaccaratVirtualTop #0: Singleton type Platform.GameHost.Games.Baccarat.BaccaratVirtualTop
+Platform.GameHost.Games.Baccarat.IBaccaratStatistics #0: Singleton factory Platform.GameHost.Games.Baccarat.BaccaratRest -> Platform.GameHost.Games.Baccarat.IBaccaratStatistics
 Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions #0: Singleton factory Platform.GameHost.Games.Baccarat.Live.BaccaratLiveHosting -> Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions
 Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowd #0: Singleton type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowd
 Platform.GameHost.Games.Baccarat.Live.BaccaratLiveVirtualTable #0: Singleton type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveVirtualTable
