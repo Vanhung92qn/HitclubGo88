@@ -67,11 +67,9 @@ họ, không chạm.
 
 | Tệp | Thêm gì |
 |---|---|
-| `Platform.GameHost/Games/Slots/Cc30/Cc30SlotHosting.cs:47-51` | một `ICc30Game` nữa: `new <Bản>Game()` + `new <Bản>Frames()` |
-| `Platform.GameHost/Games/Slots/Cc30/Cc30SlotsModule.cs:20` | gid vào điều kiện mở REST của họ |
-| `Platform.GameHost/Realtime/Dialects/SocketDialects.cs:136` | `<Bản>Game.Gid => services.AddCc30Slots()` |
-| `.../SocketDialects.cs:347` | hàng hũ sảnh, nếu ô của game có hàng hũ |
-| `Platform.GameHost/Games/Slots/LobbyJackpotRows.cs` | cách đọc hàng hũ của ô (một khoá hay theo mức cược) |
+| `Games.Slots/Cc30/Cc30Slot.cs` (`Cc30Slots.All`) | một dòng `new <Bản>Game()`, theo gid. Host, REST của họ, chỗ đọc hũ và trang admin tự nhận bản từ danh sách này |
+| `Platform.GameHost/Games/Slots/Cc30/Cc30SlotHosting.cs` (`Version`) | một dòng `<Bản>Game.Gid => (new <Bản>Game(), new <Bản>Frames())` |
+| `Platform.GameHost/Games/Slots/Cc30/Cc30LobbyTiles.cs` (`All`) | một dòng cho ô sảnh: mã ô, mức cược mà client có chỗ đọc, cách viết khoá; kèm một `InlineData` ở `Cc30LobbyTilesTests` ghi đúng các khoá client đọc |
 | `Platform.Infrastructure/Hosting/WireDialect.cs:67` | gid vào danh sách game của dây `SimmsJson` |
 | `Platform.Api/Dialects/SimmsJson/Lobby/jackpotConfig.json` | dòng `jackpotKeys` + `indexKey` của ô |
 | `Platform.Api/Dialects/SimmsJson/SimmsJsonRest.AllGamesHistory.cs:75` | ô + tên game trong lịch sử chung |

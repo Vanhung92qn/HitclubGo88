@@ -171,7 +171,7 @@ hàng quỹ, `pool_level` của phiên và hạt giống đều đi theo bậc t
 `T589/LobbyViewController.ts:1117-1150`), và mặc định của chính client đã ghi ba khoá
 `["FDRAGON_JP_3_GRAND", "FDRAGON_JP_4_GRAND", "FDRAGON_JP_5_GRAND"]` với `indexKey` `"0"`
 (`Platform.Api/Dialects/SimmsJson/Lobby/jackpotConfig.json:60`) ⇒ **không phải sửa tệp ấy**. Khung 10000 của sảnh
-(`JsKt`) vì vậy mang ba hàng của ô này (`LobbyJackpotRows.NguLongTileKeys`), đúng như phiếu ghi "3, 4, 5".
+(`JsKt`) vì vậy mang ba hàng của ô này (`Cc30LobbyTiles`), đúng như phiếu ghi "3, 4, 5".
 
 **Bảng hũ** của sảnh thì chỉ hiện **hai** hàng cho cùng ô ấy: `mucCuocJackpots[0]` → `FDRAGON_JP_4_GRAND`,
 `mucCuocJackpots[1]` → `FDRAGON_JP_5_GRAND` (cả hai bản chụp sảnh). Hai chuyện khác nhau: nhãn trên ô đọc

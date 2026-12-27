@@ -150,7 +150,7 @@ Bốn lệnh (`SonTinhThuyTinhOrders`), tất cả vừa với mọi mức cư�
 
 `jackpotConfig.json:57` đã có sẵn `kts_9999` với ba khoá `STTT_JACKPOT_500`, `_2500`, `_25000` và `indexKey "0"`;
 `BannerTaps.cs:125` đã liệt kê `kts_9999`; `SimmsJsonLobby` đã vá hàng hũ ghi nhầm `sceneName "g9999"` thành `g9999b`
-(gói 0 chat 35) ⇒ **không cần vá client**. Gói 2 chỉ nối `LobbyJackpotRows`.
+(gói 0 chat 35) ⇒ **không cần vá client**. Ô sảnh là một dòng ở `Cc30LobbyTiles`.
 
 ## 8. Trang quản trị
 

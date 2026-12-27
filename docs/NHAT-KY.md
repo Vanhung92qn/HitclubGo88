@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
+
+- Gộp chat 36, 41, 42, 47: Hắc Thoại Ngộ Không 621 (V1001, 11 quỹ), Sơn Tinh Thuỷ Tinh 625 (V1030, 6 quỹ), Ngũ Long 627 (V1035, 10 quỹ khoá theo bậc cược THÊM), Nhịp Điệu Sân Cỏ 631 (V1060, 10 quỹ). Cả bốn vào ĐÓNG,
+  danh sách game của cổng lên 61. Mở từng game khi chat của nó chơi thử đạt ở cả hai cổng.
+- **Ô sảnh của slot cc30 giờ là một bảng**: `Cc30LobbyTiles.All`, mỗi bản một dòng (mã ô, mức cược client có đọc, cách viết khoá). `LobbyJackpotRows.cs` không còn nhánh riêng từng game. Thêm bản mới: thêm một dòng ở đó.
+  `Cc30LobbyTilesTests` ghim từng khoá đúng như sảnh đã chụp của client viết: khoá viết khác đi thì nhãn đứng ở số có sẵn trong prefab mà không có gì báo.
+- `SlotSectionAdminTests` đếm ô theo `Cc30Slots.All` thay vì ghi cứng (main để 22 ô sau khi 624 vào, đáng ra 23).
+- **Cạm bẫy của máy chơi thử** (`genb-local`): `hachong-flow` phải chạy MỘT MÌNH. Đào Vàng, Long Tu, Bát Môn, Number Game, Bầu Cua Bonus đặt nguồn khách ảo ở cấu hình, còn Hắc Hồng đọc ở database; chạy chung thì bàn Hắc Hồng không có khách nào.
+
 ## 2026-12-27 — Bật chia hũ HITCLUB ở Xóc Đĩa Live 2306; kỳ Lô Đề 302 đầu tiên (lead)
 
 - 🔴 **Chủ dự án cho bật 2306 ở hai cổng** (16:15). Lead chạy `UPDATE game.live_source_pay SET since = now() WHERE game_id = 2306 AND since = 'infinity'`, mỗi cổng đúng một dòng: Hitclub 16:16:14, Go88 16:16:16. Lần nổ nào của HITCLUB tới sau mốc

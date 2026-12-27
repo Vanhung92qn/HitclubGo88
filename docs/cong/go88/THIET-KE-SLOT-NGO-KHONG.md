@@ -105,7 +105,7 @@ Mọi lệnh áp được lên **mọi** mức cược (`Fits`). Auto thua dùng
 
 ## 7. Danh sách hũ công khai
 
-Ô sảnh `kts_9831`: một hàng **mỗi mức cược**, khoá `9831_<mức>_GRAND` (`LobbyJackpotRows.ReadKeyedAsync`). Game đóng thì không có
+Ô sảnh `kts_9831`: một hàng **mỗi mức cược**, khoá `9831_<mức>_GRAND` (`Cc30LobbyTiles`). Game đóng thì không có
 hàng nào — ô giữ nhãn mặc định của client, không bịa số 0.
 
 ## 8. Trang quản trị

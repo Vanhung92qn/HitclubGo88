@@ -92,7 +92,7 @@ khoá `gameNameConvert` cho ô này (chỉ có hằng `WUKONG` ở `LobbyConstan
 - `JP_NAMES: ["GRAND"]`, `JP_PREFIX_EVENT: "9831_"` (`Config9831.js:78-79`) ⇒ một tầng.
 - Khoá mang **mức cược**: `9831_<mức>_GRAND`. Ô sảnh có **bốn** hàng `mucCuoc` (`go88.capturedLobby.json` :194, :425, :686, :887 —
   `9831_7`, `9831_8`, `9831_a`, `9831_b`; Hitclub y hệt), còn `jackpotConfig.json:64` kê `9831_9`, `9831_a`, `9831_b`. Hai danh sách
-  khác nhau ⇒ **gửi quỹ của mọi mức**, client đọc cái nó cần (`LobbyJackpotRows.NgoKhongTileId`).
+  khác nhau ⇒ **gửi quỹ của mọi mức**, client đọc cái nó cần (`Cc30LobbyTiles`).
 - Mầm **20.000 xu của chính mức ấy**, góp **1 %** mỗi lượt cược tính tiền. Mầm = 400 lượt cược ở mức nào cũng vậy. Khớp từng số với
   `DEFAULT_TRIAL_JACKPOT` (`Config9831.js:106-118`) và với `trialJpl` của bản ghi: 400.000 · 800.000 · 1.200.000 · 2.000.000 ·
   4.000.000 · 8.000.000 · 12.000.000 · 20.000.000 · 40.000.000 · 200.000.000 · 400.000.000.

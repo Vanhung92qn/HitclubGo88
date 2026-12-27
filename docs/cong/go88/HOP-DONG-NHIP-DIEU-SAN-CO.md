@@ -171,7 +171,7 @@ Phần riêng của bản này (`PitchRhythmFrames`):
 tiền tố `9710_` (`GameConfig9710.ts:17 JP_PREFIX_EVENT`). REC chứng minh: mọi bước đều mang đủ mười khoá trong `trialJpl`,
 và mỗi số đúng bằng 10.000 xu của mức cược ấy — là hạt giống (`PitchRhythmGame.Pools`). Kênh đẩy là `jud`, mặc định của họ.
 
-Ô sảnh `kts_9710` đọc **năm** khoá, mỗi khoá một dòng `LobbyKeyedJackpot` (`SimmsJsonLobbyJackpotRows.PitchRhythmJackpotLevels`):
+Ô sảnh `kts_9710` đọc **năm** khoá, mỗi khoá một dòng `LobbyKeyedJackpot` (`Cc30LobbyTiles`):
 
 | Chỗ đọc | Khoá | Nguồn |
 |---|---|---|
