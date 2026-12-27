@@ -100,6 +100,36 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       },
     },
   },
+  625: {
+    name: 'Sơn Tinh Thuỷ Tinh (Hitclub/Go88)',
+    // Mị Nương, the Wild of the three side reels: the one symbol of the game a badge-sized picture still reads.
+    badge: '/cc30/625/symbol-11.png',
+    rtp: 95.10,
+    rtpSource: 'SonTinhThuyTinhRtpTests: 95,10% ở mọi mức cược (hũ tính cả) — sáu mức chia cùng một quỹ hũ 1%',
+    orders: {
+      '1:4': 'Nổ hũ GRAND',
+      '2': 'Vòng quay miễn phí',
+      '3': 'Mini game 15 rương',
+      '4': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/625',
+      // Thuỷ Tinh's water blue (symbol-11c.png), which is also the blue behind the reels in the game; the game's gold is left to
+      // the system's own lit cell, so a win still stands out against the frame.
+      accent: '32, 120, 192',
+      symbols: {
+        1: 'Vua Hùng', 2: 'Voi', 3: 'Ngựa', 4: 'Gà', 5: 'Hổ', 6: 'Gấu', 7: 'Bánh chưng', 8: 'Gạo nếp', 9: 'Cá', 10: 'Cua',
+        11: 'Wild Mị Nương', 12: 'Scatter — Sơn Tinh và Thuỷ Tinh (3 cái: vòng quay miễn phí)',
+        13: 'Bonus — rương báu (3 cái: mini game)',
+      },
+      // A Wild fills a whole reel, and only reel 2 or reel 4 (SonTinhThuyTinhReels.IsBigWildReel).
+      tall: [11],
+      swapped: [
+        { code: 11, reel: 1, file: 'symbol-11b.png', name: 'Wild Sơn Tinh (phủ cả cuộn 2)' },
+        { code: 11, reel: 3, file: 'symbol-11c.png', name: 'Wild Thuỷ Tinh (phủ cả cuộn 4)' },
+      ],
+    },
+  },
 }
 
 /** The gids of the family the panel knows a name for, ascending. */
