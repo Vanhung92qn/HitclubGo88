@@ -191,8 +191,8 @@ externalId : displayName : avatar : money : <bỏ đi> : uenv : walletType
 - Ô 6 là loại ví; `0` là ví chính.
 
 ⇒ Dạng sáu ô của 407 — `eid:name:avatar:money:0:` (`SicboFrames.PlayerInfo`) — **KHÔNG dùng lại được ở đây**: nó không
-có `uenv`. Cùng bẫy với Rồng Hổ 3919 — chat 50 đo được trước và báo sang; chỉ hai bundle này xén ô thứ 4
-(`TBL:1014-1022` và `scripts/T373/BTGameStateTable3919.js`).
+có `uenv`. Cùng bẫy với Rồng Hổ 3919 ([`HOP-DONG-RONG-HO-3919.md`](HOP-DONG-RONG-HO-3919.md) §4.3, chat 50 đo được trước và báo sang):
+`grep -rl "_reFormatUserData" scripts/` cho đúng hai tệp, `T373/BTGameStateTable3919.js` và `TBL`, nên chỉ hai bundle này xén ô thứ 4.
 
 `idx` trên khung người chơi là `"curIdx:lastIdx"` (`TBL:999-1005`), như 407.
 
