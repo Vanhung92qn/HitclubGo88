@@ -14,6 +14,16 @@ Mục mới nhất ở trên cùng.
 - **Một dòng Error vô hại lúc đổi máy**: host cũ đọc bản cài đặt khách ảo mới (có 610) và từ chối áp vì mã của nó chưa có khách cho 610 ("version 16 breaks a rule and is never applied here"). Host mới áp
   bình thường. Dòng này chỉ có ở gamehost sắp tắt; thấy ở gamehost đang chạy mới là lỗi.
 
+## 2026-12-27 — Client, gói Z: Number Game 609 và nút Back, đã vá ở nguồn, chưa build (chat 04)
+
+- **Việc**: bảy vá của 609 (N2, N4, N6, N7, N9, N10; N11 chỉ Hitclub) và BCB5 (nút Back của mọi màn), mỗi vá một commit trên hai nhánh client, thử bằng Preview của hai editor,
+  đối chứng bằng bản build gói Y. Mục "Chờ gói Z" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md) và [`cong/hitclub/VA-CLIENT.md`](cong/hitclub/VA-CLIENT.md).
+- **Chờ chủ**: N10 hiện hai nhãn tab mà bản gốc giấu, để mở được chat. Tới khi gói Z phát hành, Hitclub chỉ chơi được 2/6 bàn của 609.
+- **Lỗi thật khác mô tả ở ba chỗ**: N11 phải gắn thêm hai ô trong hai prefab của Hitclub, chỉ đổi tên thì vẫn ném lỗi; N7 còn một lỗi thứ hai (nạp lịch sử cắt hộp chat còn 8 hàng, dòng mới ghi đè
+  lên nhau); N10 chỉ bật hai nhãn thì chữ "CHAT" nằm sau ô chọn bàn, phải dời chỗ.
+- **Cạm bẫy**: editor chỉ ghi nhận tệp đổi từ bên ngoài sau khi cửa sổ của nó được chọn một lần rồi nhường chỗ. Chưa vậy thì `/update-db` vẫn trả "Changes submitted" mà không biên dịch gì, và Preview
+  chạy mã cũ: lượt thử đầu ra đúng bằng bản chưa vá. Kiểm bằng nội dung của tệp đã biên dịch, không kiểm bằng giờ.
+
 ## 2026-12-27 — Lượt deploy 14, 15, 16: bảy game mới lên production, máy dò sau deploy báo oan hai lần (lead)
 
 - **Lượt 14** (`fab58fa55`, Hitclub 06:46): Number Game 609 (V900), Cò Quay Nga 611 (V930), hũ của Tam Hoa, Hắc Hồng, Cò Quay Nga bật, mã xác thực OTP của người chơi (V821). **Lượt 15** (`fcb7cd163`,
