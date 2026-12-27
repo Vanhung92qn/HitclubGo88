@@ -1701,7 +1701,8 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
           </div>
           <div className="tp-head-flags">
             <span className={`tp-switch${table && !table.open ? ' off' : ''}`}>
-              Công tắc 407 <b>{table ? (table.open ? 'MỞ' : 'ĐÓNG') : '—'}</b>
+              {/* The version's own switch, never a literal: this page serves 407 and 2407, and 3407 next. */}
+              Công tắc {gameId} <b>{table ? (table.open ? 'MỞ' : 'ĐÓNG') : '—'}</b>
             </span>
             <div className={`tp-live${stale ? ' stale' : ''}`} role="status">
               <i aria-hidden="true" />
