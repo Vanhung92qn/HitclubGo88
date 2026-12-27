@@ -113,7 +113,7 @@ public sealed class BauCuaMiniFramesTests
             var le = Assert.IsType<JsonObject>(json["le"]);
             Assert.Equal(json["st"]!.GetValue<long>(), le["st"]!.GetValue<long>());
             Assert.Equal(json["nt"]!.GetValue<long>(), le["nt"]!.GetValue<long>());
-            Assert.Equal(json["gn"]!.GetValue<long>(), le["gn"]!.GetValue<long>());
+            Assert.Equal(json["gn"]!.GetValue<string>(), le["gn"]!.GetValue<string>());
             Assert.Equal(["st", "nt", "gn"], le.Select(field => field.Key));
         }
     }
@@ -126,7 +126,7 @@ public sealed class BauCuaMiniFramesTests
         Assert.Equal("bt", json["cs"]!.GetValue<string>());
         Assert.Equal(7L, json["version"]!.GetValue<long>());
         Assert.Equal(41L, json["csi"]!.GetValue<long>());
-        Assert.Equal(900L, json["gn"]!.GetValue<long>());
+        Assert.Equal("#900", json["gn"]!.GetValue<string>());
         Assert.Equal(1_000L, json["st"]!.GetValue<long>());
         Assert.Equal(21_000L, json["nt"]!.GetValue<long>());
         Assert.Equal(1_500L, json["svt"]!.GetValue<long>());
@@ -207,7 +207,7 @@ public sealed class BauCuaMiniFramesTests
         Assert.Equal("12345000|42", le["jpdlam"]!.GetValue<string>());
         Assert.Equal("f", json["cs"]!.GetValue<string>());
         Assert.Equal(11L, json["version"]!.GetValue<long>());
-        Assert.Equal(900L, json["gn"]!.GetValue<long>());
+        Assert.Equal("#900", json["gn"]!.GetValue<string>());
     }
 
     /// <summary>
