@@ -501,8 +501,8 @@ async function attach(context, page) {
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
 // The commands the page sent, each counted once: an answer slower than about two seconds makes the client send the same command again
-// under the same cId, and the server answers it from the step it already wrote.
-const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.cId)).size;
+// under the same commandId, and the server answers it from the step it already wrote.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.commandId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = (page) => ev(page, () => window.__slot.witcher());
 
