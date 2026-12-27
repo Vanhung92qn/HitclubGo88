@@ -14,6 +14,8 @@ Mục mới nhất ở trên cùng.
 - **Keno 2415**: cược của ván bị huỷ ghi là "hoàn tiền" (trạng thái `"4"`) thay cho "thua". Phần này chờ client gói Z lên cả hai cổng mới gộp.
 - 🔴 **Gốc của 624 treo vòng miễn phí và 621 trống ô là lỗi client** (chat 40 tìm ra): bộ bóc tách gặp hai hình trùng tên thì thêm `_<8 hex>` vào một hình, còn mã game tra hình theo tên tệp. Đã dò cả nhóm Ktek: 9998, 9831, 9710, 3998 dính, và bốn gói chưa làm 9848, 9906,
   9991, 9697; các game đang mở (620, 625, 627) sạch. Sửa ở gói client sau bằng cách trả hình về tên gốc (`AK1`), không vá từng tệp mã. **621 và 624 đóng tới khi có bản đó.**
+- **Trang admin hết trả 500 oan lúc vừa khởi động** (chat 47 bắt được): mọi endpoint dùng chung `AdminHttp.Json`, và hai yêu cầu đầu tiên tới cùng lúc thì giành nhau gán bộ giải kiểu cho nó; câu từ chối thua cuộc, kể cả câu 403 đòi mã xác thực, thành 500.
+  Giờ nó được dựng trọn và niêm phong từ đầu. Đo bằng chương trình nhỏ: 463 trên 20.000 lần chạm nhau thì ném lỗi, gọi tuần tự thì không bao giờ. Đột biến: để mở như cũ ⇒ `AdminJsonTests` đỏ.
 - **Bài học**: khung dây đúng, sổ cái đúng mà bàn vẫn có thể trống hình. Bài chơi thử của slot giờ phải hỏi từng ô có hình sau mỗi lần guồng dừng.
 
 ## 2026-12-27 — Phát hành client gộp (gói Z) ở Go88 (lead)

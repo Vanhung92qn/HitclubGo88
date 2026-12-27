@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Platform.Infrastructure.Backoffice;
 
@@ -22,7 +23,13 @@ internal static class AdminHttp
     /// </summary>
     public const string AddressPolicy = "admin-address";
 
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    /// <summary>
+    /// The web-cased JSON every admin endpoint reads and writes with, made whole and sealed here. Left open, the first requests of a process
+    /// race for it: the constructor of <see cref="JsonHttpResult{TValue}"/> (every <see cref="Error"/>) finds no resolver and sets one while a
+    /// body read on another thread seals the options, the set throws, and that refusal — the 403 that asks for the authenticator's code, say —
+    /// goes out as a 500 (ticket 47's admin run, 2026-12-27).
+    /// </summary>
+    public static readonly JsonSerializerOptions Json = SealedWeb();
 
     /// <summary>The authenticated session from the session cookie, or null (missing, expired or revoked).</summary>
     public static Task<AdminSession?> SessionAsync(HttpContext http, BackofficeAuth auth, CancellationToken cancellationToken) =>
@@ -55,6 +62,13 @@ internal static class AdminHttp
         Expires = expires,
         IsEssential = true,
     };
+
+    private static JsonSerializerOptions SealedWeb()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+        options.MakeReadOnly();
+        return options;
+    }
 
     public sealed record ErrorResponse(string Error, string? Reason = null);
 }
