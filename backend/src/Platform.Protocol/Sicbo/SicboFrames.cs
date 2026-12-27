@@ -48,6 +48,12 @@ public static class SicboWire
     /// <summary>The channel of the game's room (BTGameState.ts:665): presence-3979; a table's is presence-&lt;table id&gt;.</summary>
     public const string RoomChannel = "presence-" + ServiceId;
 
+    /// <summary>The one table of this version, as the live game named it (BTGameStateTable.ts:104-107).</summary>
+    public const string TableId = ServiceId + "000001";
+
+    /// <summary>Its channel as the client opens it: /p-&lt;table id&gt;.</summary>
+    public static readonly string TableNamespace = Cc30Wire.NamespaceOf("presence-" + TableId);
+
     public static string NamespaceOf(string channel) => Cc30Wire.NamespaceOf(channel);
 
     public const string BettingActionFailed = Cc30Wire.BettingActionFailed;

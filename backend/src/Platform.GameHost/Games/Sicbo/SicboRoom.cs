@@ -18,6 +18,27 @@ namespace Platform.GameHost.Games.Sicbo;
 internal readonly record struct SicboGuest(long PlayerId, string DisplayName, long Money);
 
 /// <summary>
+/// A socket at a Sicbo table, as the table needs it: who it belongs to and how to queue it the table's channel. Each version
+/// of the game has its own seat (<c>SicboSession</c> for Tài Phú, <c>SicboDragonSession</c> for Dragon) and the table holds
+/// them all the same way — the frames differ, the bookkeeping does not.
+/// </summary>
+internal interface ISicboMember
+{
+    long PlayerId { get; }
+
+    string DisplayName { get; }
+
+    /// <summary>A message of the table's channel, encoded once for all: queued only once this socket opened that channel.</summary>
+    void SendTable(Cc30WireMessage[] group);
+
+    /// <summary>A message to this socket alone, on its root.</summary>
+    void SendPrivate(string eventName, JsonNode data, string serviceId);
+
+    /// <summary>A message of the player's own row, numbered as it is queued so two tellers never give one client the same version.</summary>
+    void SendVersioned(string eventName, Func<long, JsonNode> build);
+}
+
+/// <summary>
 /// The one Sicbo table as this host holds it: the sockets that joined it, their players' balances, the round's guests (the
 /// virtual table's bots, <see cref="SicboVirtualTable"/>), the seven seats and the table's chat. One table for everybody, as
 /// the live game shows it (docs/THIET-KE-SICBO.md §4.6). The seats go to the seven richest at the table, a player or a guest
@@ -33,15 +54,10 @@ internal readonly record struct SicboGuest(long PlayerId, string DisplayName, lo
 /// </summary>
 internal sealed class SicboRoom
 {
-    /// <summary>The table's id: its presence channel is presence-&lt;id&gt;, opened as /p-&lt;id&gt; (BTGameStateTable.ts:104-107).</summary>
-    public const string TableId = SicboWire.ServiceId + "000001";
-
     public const int SeatCount = 7;
 
     /// <summary>Chat lines the table keeps for a <c>get-chat-history</c> (the client shows 20 at a join, GameDirector3979.ts:497).</summary>
     public const int ChatKept = 40;
-
-    public static readonly string TableNamespace = SicboWire.NamespaceOf("presence-" + TableId);
 
     private readonly Cc30Clock _clock;
     private readonly Lock _lock = new();
@@ -50,27 +66,43 @@ internal sealed class SicboRoom
     private readonly Cc30ChatKept _chat;
     private long[] _seated = [];
 
-    /// <summary>A table whose chat is kept in memory alone, its history every line kept: the tests'.</summary>
+    /// <summary>Tài Phú's table, its chat kept in memory alone and every line of it: the tests'.</summary>
     public SicboRoom(Cc30Clock clock, short gameId)
-        : this(clock, gameId, null, null)
+        : this(clock, gameId, SicboWire.ServiceId, SicboWire.TableId, null, null)
     {
     }
 
     /// <param name="gameId">The version the table plays (<see cref="SicboVariants"/>): what its bot settings and its chat's tail go by.</param>
+    /// <param name="serviceId">The version's service id on the wire: every message of the table carries it.</param>
+    /// <param name="tableId">The version's table id: its channel is presence-&lt;id&gt;, and its chat lines name it as groupId.</param>
     /// <param name="tails">The rooms' tails: the chat kept across a deploy (null: in memory alone).</param>
     /// <param name="knobs">The bot settings: how many lines a joining client gets (null: every line kept).</param>
-    public SicboRoom(Cc30Clock clock, short gameId, BotChatTails? tails, IBotKnobs? knobs)
+    public SicboRoom(Cc30Clock clock, short gameId, string serviceId, string tableId, BotChatTails? tails, IBotKnobs? knobs)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentException.ThrowIfNullOrEmpty(serviceId);
+        ArgumentException.ThrowIfNullOrEmpty(tableId);
         GameId = SicboVariants.Find(gameId) is not null
             ? gameId
             : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
+        ServiceId = serviceId;
+        TableId = tableId;
+        TableNamespace = Cc30Wire.NamespaceOf(Cc30Wire.Presence + "-" + tableId);
         _clock = clock;
         _chat = new Cc30ChatKept(GameId, string.Empty, ChatKept, clock, tails, knobs);
     }
 
     /// <summary>The platform's id of the game the table plays: what its bot settings and its chat's tail go by.</summary>
     public short GameId { get; }
+
+    /// <summary>The version's service id on the wire.</summary>
+    public string ServiceId { get; }
+
+    /// <summary>The table's id: its presence channel is presence-&lt;id&gt;, opened as /p-&lt;id&gt; (BTGameStateTable.ts:104-107).</summary>
+    public string TableId { get; }
+
+    /// <summary>That channel as the client opens it.</summary>
+    public string TableNamespace { get; }
 
     /// <summary>Distinct players at the table with a socket of this host.</summary>
     public int PlayerCount
@@ -100,7 +132,7 @@ internal sealed class SicboRoom
     public static string AvatarOf(long playerId) => Path.GetFileNameWithoutExtension(Avatars.UrlFor(playerId));
 
     /// <summary>The socket joined the table with the player's balances as read for its join.</summary>
-    public void Join(SicboSession session, PlayerBalances balances)
+    public void Join(ISicboMember session, PlayerBalances balances)
     {
         ArgumentNullException.ThrowIfNull(session);
         lock (_lock)
@@ -109,7 +141,7 @@ internal sealed class SicboRoom
         }
     }
 
-    public void Leave(SicboSession session)
+    public void Leave(ISicboMember session)
     {
         ArgumentNullException.ThrowIfNull(session);
         lock (_lock)
@@ -173,7 +205,7 @@ internal sealed class SicboRoom
     }
 
     /// <summary>Every socket at the table, now.</summary>
-    public SicboSession[] Sessions()
+    public ISicboMember[] Sessions()
     {
         lock (_lock)
         {
@@ -295,13 +327,13 @@ internal sealed class SicboRoom
         var line = new JsonObject
         {
             ["senderName"] = writerName,
-            ["content"] = writerId.ToString(CultureInfo.InvariantCulture) + SicboWire.ChatIdSeparator + text,
+            ["content"] = writerId.ToString(CultureInfo.InvariantCulture) + Cc30Wire.ChatIdSeparator + text,
             ["groupId"] = TableId,
             ["av"] = AvatarOf(writerId),
         };
         _chat.Add(line);
         var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
-            SicboSession.NewId(), SicboWire.SendChat, SicboWire.Presence, _clock.NowMilliseconds, SicboWire.ServiceId, SicboSession.NewId(), line, SicboSession.MessageVersion));
+            Cc30Session.NewId(), Cc30Wire.SendChat, Cc30Wire.Presence, _clock.NowMilliseconds, ServiceId, Cc30Session.NewId(), line, Cc30Session.MessageVersion));
         Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(TableNamespace, json)];
         foreach (var session in Sessions())
         {
@@ -386,7 +418,7 @@ internal sealed class SicboRoom
 
         public PlayerBalances Balances { get; private set; } = balances;
 
-        public HashSet<SicboSession> Sessions { get; } = [];
+        public HashSet<ISicboMember> Sessions { get; } = [];
 
         public bool Offer(PlayerBalances offered)
         {
