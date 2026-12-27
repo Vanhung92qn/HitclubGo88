@@ -35,18 +35,29 @@ public sealed record Cc30SlotOrder(short Kind, JackpotTier? Tier);
 /// leave here: the page draws them with the art it declares for the version, so no version's own JSON ever reaches a browser.
 /// </summary>
 /// <param name="Reels">How many reels the grid shows.</param>
-/// <param name="Rows">How many rows a reel shows.</param>
+/// <param name="Rows">
+/// How many rows the TALLEST reel shows. A version whose reels are not all the same height (Ngũ Long 9987's free game is
+/// [3, 4, 4, 4, 3]; 9906 is [2, 3, 4, 4, 3, 2] over six reels) says the tallest here and fills the cells that are not there with
+/// <see cref="Cc30SlotGrid.NoCell"/>, so the grid stays a rectangle and one index means one cell everywhere.
+/// </param>
 /// <param name="Cells">
 /// The cells by reel, <paramref name="Rows"/> a reel, in the version's own symbol codes: cell (reel, row) is
-/// <c>Cells[(reel * Rows) + row]</c>, row 0 at the top.
+/// <c>Cells[(reel * Rows) + row]</c>, row 0 at the top. <see cref="Cc30SlotGrid.NoCell"/> for a cell the reel does not have.
 /// </param>
-/// <param name="Lit">The cells a win covers, ascending, each once.</param>
+/// <param name="Lit">The cells a win covers, ascending, each once. Never a cell that is not there.</param>
 /// <param name="Marks">
 /// The cells carrying the version's sub-symbol (the Witcher's twin swords, which pop the jackpot), ascending; empty for a version
-/// that shows none.
+/// that shows none. Never a cell that is not there.
 /// </param>
 /// <param name="Free">Whether this grid is a free spin's rather than the paid spin's.</param>
-public sealed record Cc30SlotGrid(int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free);
+public sealed record Cc30SlotGrid(int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free)
+{
+    /// <summary>
+    /// 🔴 The code of a cell a reel does not have, for a version whose reels are not all the same height. A page draws nothing
+    /// there and centres what the reel does hold; no symbol of any version may take this code.
+    /// </summary>
+    public const short NoCell = 0;
+}
 
 /// <summary>What a paid spin meets, read in its transaction (docs/THIET-KE-SLOT-CC30.md §9): an order first, then the auto-lose.</summary>
 /// <param name="Order">The order this spin consumes; null when none waits, or the one waiting does not fit this spin's bet.</param>
@@ -142,6 +153,11 @@ public interface ICc30Slot
     /// The grid a step of this version showed, read back from the <see cref="Cc30SlotStep.Shown"/> the version itself wrote: what an
     /// operator's page draws. Null for a step that shows no grid (a pick of a mini game, a choice among free options). Pure.
     /// </summary>
+    /// <remarks>
+    /// A grid is a rectangle of <see cref="Cc30SlotGrid.Reels"/> × <see cref="Cc30SlotGrid.Rows"/>, and the SHOWN grid's shape, not
+    /// the version's usual one: a version whose free game is taller than its paid spin says each grid's own. Reels of different
+    /// heights fill what is not there with <see cref="Cc30SlotGrid.NoCell"/>.
+    /// </remarks>
     /// <param name="shown">A <see cref="Cc30SlotStep.Shown"/> of this version, whole or with what a player may not yet see cut out.</param>
     Cc30SlotGrid? ReadGrid(string shown);
 
