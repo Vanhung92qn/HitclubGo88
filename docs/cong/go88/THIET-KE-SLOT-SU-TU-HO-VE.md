@@ -287,9 +287,20 @@ Lịch sử cược: `SimmsJsonRest.AllGamesHistory`, `HistoryRounds`, như mọ
 Bài phát lại là bài **không thể bịa ra**: nó đóng đinh bảng trả theo mã ký hiệu của client, thứ tự 100 đường, hệ số
 nhân **theo từng đường**, các nấc thanh đọc sau khi cộng Scatter của chính lượt đó, và mốc nổ hũ.
 
-## 10. Còn lại
+## 10. Trang quản trị (gói 3)
 
-- Hợp đồng dây (tên tệp theo khuôn của các slot khác trong thư mục này): viết cùng gói khung, chưa có nên chưa dẫn.
-- Ghép sprite vào mã ký hiệu cho trang quản trị: ký hiệu của game này là **spine** (`SymbolPrefab9775.prefab` có 5
-  `sp.Skeleton`), không phải mảng sprite phẳng như The Witcher — phải cắt từ `9775_Info_9.png` hoặc lấy trong
-  `Spines/` / `_autoatlas/`. Việc của gói 4.
+Một mục `634` trong [`../../../backend/src/Platform.Admin/web/src/cc30Slots.ts`](../../../backend/src/Platform.Admin/web/src/cc30Slots.ts) là đủ: trang riêng dưới **Chỉnh cầu**, hàng ở **Auto thua**
+và tên + huy hiệu trên mọi trang mục Slot tự có ([`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md) §6). Không thêm endpoint nào.
+
+- **Ảnh**: 12 tệp chép nguyên byte vào `backend/src/Platform.Admin/web/public/cc30/634/`, kèm `SOURCES.md` ghi cả chuỗi
+  mã → frame → uuid → tệp. Ký hiệu trên cuộn là **spine** (`SymbolPrefab9775.prefab` có 5 `sp.Skeleton`), nhưng không phải
+  cắt `9775_Info_9.png` như §9 của bản nháp đoán: **hai** prefab của bundle (`SymbolHistoryPrefab9775`, `SymbolPrefab9775`)
+  đều giữ một mảng `symbolSfList` khoá theo `symbolCode`, trỏ cùng một bộ ảnh phẳng `_6x6` 300×300 — chính bộ mà client vẽ
+  ở lịch sử cược. Huy hiệu hệ số (`Marks`) là `Board_Multiply` của `BetHistory.prefab`.
+- **e2e**: một mục `634` trong bảng `VERSIONS` của [`../../../e2e/cc30slot-admin.mjs`](../../../e2e/cc30slot-admin.mjs); kịch bản chạy nguyên si với `E2E_CC30_GAME=634`.
+  Lượt 28/12 trên Hitclub: **PASS 20/20** (13 quỹ đúng mầm, ba lệnh đúng thứ tự, một lệnh đặt rồi huỷ, auto thua 5 % rồi 0 %).
+  Bước lưới nói "chưa ai chơi" vì chạy một mình — nó xanh khi chạy chung ngăn xếp với pha chơi thử (§9.1 của THEM-SLOT-KTEK).
+
+## 11. Còn lại
+
+- Bài chơi thử trên client thật (gói 4).

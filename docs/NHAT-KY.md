@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Sư Tử Hộ Vệ (634): trang quản trị (chat 51, gói 3)
+
+- **Một mục `634` trong `Platform.Admin/web/src/cc30Slots.ts`** và 12 ảnh ở `web/public/cc30/634/` là hết phần mã: trang riêng dưới
+  Chỉnh cầu, hàng ở Auto thua và huy hiệu trên mục Slot tự có. Không endpoint nào, không migration nào
+  (`docs/cong/go88/THEM-SLOT-KTEK.md` §6).
+- 🔴 **Ký hiệu là spine, nhưng không phải cắt ảnh luật.** Gói 1 đã ghi ở §10 thiết kế là "phải cắt `9775_Info_9.png`"
+  vì `SymbolPrefab9775.prefab` có 5 `sp.Skeleton`. Sai: **hai** prefab của bundle — `SymbolPrefab9775` và
+  `SymbolHistoryPrefab9775`, cùng component `21079MNFipJZbGw3Qgq/2T5` — đều giữ một mảng `symbolSfList` khoá theo
+  `symbolCode`, và **hai bản trỏ cùng một uuid** cho cả mười mã server gửi. Spine chỉ là hoạt ảnh đè lên; ảnh phẳng vẫn có.
+- 🔴 **Bộ ảnh nhẹ hơn bốn lần không dùng được.** Bundle có bộ 200×200 ở `_autoatlas/trang_11013a490/` (233 KB cả bộ) bên cạnh
+  bộ `_6x6` 300×300 mà prefab khoá (1.042 KB). Bộ nhẹ chỉ xuất hiện trong cảnh `g9775L.fire` dưới dạng mảng
+  `smallSymbolFrames` **không mang mã** — thứ tự mảng là thứ duy nhất nối nó với ký hiệu, đúng cái bẫy `§6.1` cấm tin
+  (`SlotSymbol9848.prefab` đảo hai mục cuối). Thử chứng minh bằng ảnh — thu nhỏ rồi so từng ô — cũng **không đủ**: hai bộ vẽ
+  khác bố cục nên khoảng cách gần nhất chỉ hơn kẻ sau 0,5 %. Lấy bộ prefab khoá theo mã, dù nặng hơn: thư mục 1.156 KB,
+  nặng nhất họ (631 là 988 KB) nhưng dưới trần ~1,5 MB.
+- **Mã server không phải chữ số của client**: con sư tử đỏ là ô `"2"` của client nhưng mã `3` của server (mã 1 và 2 dành cho
+  Wild và Scatter) ⇒ `symbol-3.png` là sư tử đỏ. Ghi rõ ở `SOURCES.md` để lần sau không tưởng là lỗi đặt tên.
+- **Hai tệp trùng tên `9775_Logo_History.png`** ở hai thư mục autoatlas, khác byte: bản `trang_12c67aed1` là bản trang lịch sử
+  và cảnh chơi dùng, bản kia chỉ cảnh tải dùng. Đi qua uuid nên không lấy nhầm.
+- **Hai cổng giống hệt**: `cmp` cả 12 tệp nguồn giữa `Client/hitclub` và `Client/go88-m1` trước khi ghi, khớp từng byte.
+- **e2e**: một mục `634` trong `VERSIONS` của `e2e/cc30slot-admin.mjs` (`pop` là nổ hũ GRAND, `poolsSay` 13 quỹ). Chạy
+  `E2E_CC30_GAME=634 E2E_PHASES=cc30slot-admin` trên Hitclub với client `hitclub-2712z`: **PASS 20/20**, đối soát của worker sạch.
+  Bước lưới nói "chưa ai chơi" vì chạy một mình; nó xanh khi chạy chung ngăn xếp với pha chơi thử (gói 4).
+- **Tệp chính**: `backend/src/Platform.Admin/web/src/cc30Slots.ts` · `backend/src/Platform.Admin/web/public/cc30/634/**` ·
+  `e2e/cc30slot-admin.mjs` · `docs/cong/go88/THIET-KE-SLOT-SU-TU-HO-VE.md` §10.
+
 ## 2026-12-28 — Lượt 35: ba slot Ktek nữa vào nền, dây của Tụ Phú Quý, ba trang admin (lead)
 
 - **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ), Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ), Sắc Xuân Chợ Tết 622 (chat 38). Dây, đường REST và khách ảo của Tụ Phú Quý 3407 (chat 37). Trang chỉnh cầu Baccarat Classic 2420
