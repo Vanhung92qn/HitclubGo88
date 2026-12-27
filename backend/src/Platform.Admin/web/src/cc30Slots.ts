@@ -234,6 +234,33 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       },
     },
   },
+  629: {
+    name: 'Cung Hỷ Phát Tài (Hitclub/Go88)',
+    // Trâu vàng: ký hiệu trả cao nhất, và là ảnh đọc được ở cỡ huy hiệu (chữ trên mặt chiêng thì không).
+    badge: '/cc30/629/symbol-1.png',
+    rtp: 94.99,
+    rtpSource: 'CungHyPhatTaiRtpTests: 94,99% trên 2.000.000 lượt ở mức cược 4 (hũ tính cả); mức nào cũng như nhau vì mọi khoản trả, mầm và phần góp đều là số xu chẵn ở cả sáu mức',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (đi qua vòng quay miễn phí)',
+      '1:3': 'Nổ hũ MAJOR (đi qua vòng quay miễn phí)',
+      '1:2': 'Nổ hũ MINOR (đi qua vòng quay miễn phí)',
+      '1:1': 'Nổ hũ MINI (đi qua vòng quay miễn phí)',
+      '2': 'Vòng quay miễn phí (10 lượt)',
+      '3': 'Thu xu lớn nhất trên thanh thưởng',
+      '4': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/629',
+      // Màu đỏ của chính game: trung bình 5.007 điểm ảnh đỏ (hue < 18°) của bao lì xì và câu đối, hai ký hiệu đỏ duy nhất.
+      // Vàng thì để dành cho ô ăn tiền của hệ thống (--sl-gold), nếu không thì cả lưới một màu vàng.
+      accent: '190, 22, 26',
+      symbols: {
+        1: 'Trâu vàng', 2: 'Cá vàng', 3: 'Cóc ngọc', 4: 'Ngọc Như Ý', 5: 'Bao lì xì', 6: 'Câu đối',
+        7: 'Chữ A', 8: 'Chữ K', 9: 'Chiêng — thay mọi ký hiệu, và thu ô thanh thưởng ngay trên cuộn của nó',
+        10: 'Chữ Q', 11: 'Wild đồng tiền — rơi nguyên cuộn ba ô, không bao giờ một ô',
+      },
+    },
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     // The red shirt: the game's dearest symbol and the one that still reads at badge size (the letters do not).

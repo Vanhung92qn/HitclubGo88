@@ -221,6 +221,19 @@ Dùng nguyên của họ: không thêm gì.
   `The_game_itself_plays_what_this_measure_plays` — 20 000 phiên chạy qua chính `CungHyPhatTaiGame.Spin`/`Advance` phải ra
   **đúng cùng số xu và cùng số cú nổ** như vòng lặp đo, nên phép đo không thể trôi khỏi luật.
 
-## 12. Còn lại
+## 12. Trang quản trị
 
-Gói E (trang admin) · e2e trên client thật hai cổng.
+Một mục `629` ở `backend/src/Platform.Admin/web/src/cc30Slots.ts` là đủ — trang riêng dưới **Chỉnh cầu**, hàng ở **Auto
+thua**, tên và huy hiệu trên mọi trang mục Slot đều tự có từ đó (`docs/cong/go88/THEM-SLOT-KTEK.md` §6). Bảy lệnh: bốn
+bậc hũ, vòng quay miễn phí, thu xu thanh thưởng, không trúng gì.
+
+Ảnh: 11 ký hiệu **cắt từ atlas** `_atlas/Symbols_Winline.png` (bản này không có tệp PNG rời cho ký hiệu), bằng
+`tools/cc30_slot_art_9968.py` — chỉ thư viện chuẩn, không cần Pillow. Nguồn, khung, `offset` và sha256 từng tệp ở
+`backend/src/Platform.Admin/web/public/cc30/629/SOURCES.md`.
+
+`CungHyPhatTaiGame.ReadGrid` trả `Marks` rỗng (bản này không có ký hiệu phụ) và gửi lưới của lượt miễn phí khi bước là
+lượt miễn phí.
+
+## 13. Còn lại
+
+e2e trên client thật hai cổng.
