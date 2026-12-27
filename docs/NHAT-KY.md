@@ -290,9 +290,11 @@ Mục mới nhất ở trên cùng.
   - 🔴 **`pfe` KHÔNG lặp lại dòng người chơi** (`SicboSuperNarrator.PlayerFrame`, GameWriter3932.js:1416-1433) ⇒ không có `mn`. Số dư sau
     quyết toán đi bằng sự kiện `wallet-updated` ngay sau đó — bài đối chiếu sổ cái với khung đó. Và câu trả lời của lệnh rời bàn gọi tên
     lệnh bằng `cId`, không phải `commandId` (TBL:920-936, so sánh ở `:927`).
-- **Bốn tệp golden của `*Composition*` phải ghi lại**: một `MapGet` mới ở tầng cc30 và cả cụm đăng ký `[key 3407]` của mô-đun Super
+- **Bốn tệp golden của `*Composition*` đổi theo gói này**: một `MapGet` mới ở tầng cc30 và cả cụm đăng ký `[key 3407]` của mô-đun Super
   đều nằm trong đó. Ghi bằng `HOST_COMPOSITION_RECORD=<thư mục>` rồi chép vào `Composition/`, **dựng lại**, chạy lại không có biến đó
   (có biến thì bài luôn xanh). 🔴 `gamehost.sunwin*.txt` cũng đổi: đường mở ở tầng cc30 nên host Sunwin của repo này cũng có nó.
+  (Tổ trưởng đã ghi lại bốn tệp này khi gộp nửa sổ, nên lần rebase cuối làn chỉ lấy bản của main — **đừng trộn tay tệp sinh ra**, ghi lại từ host.)
+  🔴 Bẫy: khi rebase, hai tệp golden của hitclub xung đột vì làn khác cũng thêm game — lấy `--ours` (main) rồi ghi lại từ host, không gỡ dấu xung đột bằng tay.
 - **Chốt kiểm của nửa dây** (dựng cả `Platform.slnx`, 0 cảnh báo; mọi lượt 0 bài bị bỏ qua): `*SicboSuperGatewayTests*` 3/3 ·
   `*SicboSuperFramesTests*` 33/33 · `*Composition*` của `Platform.GameHost.Tests` 4/4 · `Platform.Api.Tests` trọn bộ 199/199 ·
   `*Cc30*` 104/104 · `*Sicbo*` của `Platform.GameHost.Tests` 244/244 · `*MaintenanceWords*` 3/3 · `*DeployConsistency*` 42/42 ·
