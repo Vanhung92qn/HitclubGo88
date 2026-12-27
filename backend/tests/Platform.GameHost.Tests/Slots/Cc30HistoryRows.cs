@@ -29,6 +29,11 @@ internal static class Cc30HistoryRows
             var won = await db.ScalarAsync<long>(
                 $"SELECT coalesce(sum(t.won), 0)::bigint FROM game.cc30_slot_step AS t JOIN game.cc30_slot_session AS s ON s.id = t.session_id WHERE s.public_id = '{id}' AND t.command = 3");
             Assert.Equal((spins, won), (row["freeGameTotal"]!.GetValue<int>(), row["totalFreeWinAmount"]!.GetValue<long>()));
+
+            // The coin the session was played at, as its own row keeps it: a cell with the node draws this number itself, with no
+            // arithmetic (K/T244/BetCellHistory.js:51-52), so a row without it drew "NaN" on the real client (621, 27/12).
+            var coin = await db.ScalarAsync<long>($"SELECT coin FROM game.cc30_slot_session WHERE public_id = '{id}'");
+            Assert.Equal(coin, row["betDenom"]!.GetValue<long>());
             if (lines is { } count)
             {
                 Assert.Equal(count, row["bettingLines"]!.GetValue<int>());

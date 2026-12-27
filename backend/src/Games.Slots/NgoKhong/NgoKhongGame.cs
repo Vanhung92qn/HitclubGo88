@@ -177,13 +177,10 @@ public sealed class NgoKhongGame : ICc30Slot
             }
         }
 
-        var marks = new SortedSet<int>();
-        foreach (var monster in board.Monsters)
-        {
-            marks.Add(monster.At);
-        }
-
-        return new Cc30SlotGrid(Reels, Rows, cells, [.. lit], [.. marks], step.Free);
+        // No marks: a mark is a sub-symbol laid OVER a cell's own (the Witcher's twin swords). Every monster of this version is a
+        // symbol in its own right - the small ones 21/22/23, the Yêu Vương 31 to 36, Erlang Shen 40 - so the cell draws it already,
+        // and a mark on top of it would be the same picture twice (admin page: cc30Slots.ts names 621 no mark art).
+        return new Cc30SlotGrid(Reels, Rows, cells, [.. lit], [], step.Free);
     }
 
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);

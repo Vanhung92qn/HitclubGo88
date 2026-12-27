@@ -35,6 +35,9 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
     /// <summary>The names the client gives those three (TDATA <c>wt</c>, a text and not a number), with the bets each needs.</summary>
     private static readonly (int Bets, string Name)[] WinTypes = [(80, "SUPER"), (50, "MEGA"), (20, "BIG")];
 
+    /// <summary>How many rows each reel has, reel by reel: all four here (Config9831.js:120 <c>TABLE_FORMAT: [4,4,4,4,4]</c>).</summary>
+    private static readonly int[] Shape = [.. Enumerable.Repeat(NgoKhongSymbols.Rows, NgoKhongSymbols.Reels)];
+
     public string PoolPrefix => Prefix;
 
     /// <summary>
@@ -383,7 +386,13 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
         return null;
     }
 
-    private static JsonArray Format() => new([.. Enumerable.Repeat((JsonNode)Rows, Reels)]);
+    /// <summary>
+    /// The grid's shape, five reels of four, as the client's own config writes it (Config9831.js:120 <c>TABLE_FORMAT</c>).
+    /// 🔴 A node a cell: ONE <see cref="JsonValue"/> cannot stand in an array twice - <c>Enumerable.Repeat((JsonNode)Rows, Reels)</c>
+    /// hands the same instance over five times, and the array's constructor threw "The node already has a parent" on EVERY call, so
+    /// the detail of a step answered 503 (seen on the real client, 27/12).
+    /// </summary>
+    private static JsonArray Format() => new([.. Shape.Select(rows => (JsonNode)rows)]);
 
     private static JsonArray Names(IReadOnlyList<short> cells) => new([.. cells.Select(cell => (JsonNode)NameOf(cell))]);
 

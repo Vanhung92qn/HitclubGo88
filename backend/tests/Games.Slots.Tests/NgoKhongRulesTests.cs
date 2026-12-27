@@ -346,6 +346,11 @@ public sealed class NgoKhongRulesTests
                 Assert.Equal((Reels, Rows, Cells), (grid.Reels, grid.Rows, grid.Cells.Count));
                 Assert.DoesNotContain(Cc30SlotGrid.NoCell, grid.Cells);
 
+                // And no marks: every monster here is a symbol of its own, which the cell draws. A mark is for a sub-symbol laid
+                // over another (the Witcher's swords); the admin page draws one only for a version whose art names it, and 621's
+                // does not - a grid that marked its monsters drew a cell the page could not (e2e/cc30slot-admin.mjs, step 8).
+                Assert.Empty(grid.Marks);
+
                 // \U0001f534 And the same grid off a step CUT the way the admin page is served one of a session still open:
                 // game.slot_admin_seen (V470, through V963's grids) takes After, Winner and Reveals out, so a reader that went
                 // looking in After would read a null here and the page would 500 on every open session.

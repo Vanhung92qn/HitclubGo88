@@ -1,7 +1,7 @@
 # Hợp đồng dây: Hắc Thoại Ngộ Không (`kts_9831`, mã chuẩn 621)
 
-Ngày: 2026-12-27 · Trạng thái: 🟡 ĐANG DỰNG (phiếu 36, gói 2 — luật, khung, migration, sảnh, lịch sử, admin đã có; chạy thật trên
-client ở gói 3). Đọc cùng [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) (dây chung của họ Ktek) và [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md)
+Ngày: 2026-12-27 · Trạng thái: **ĐỦ** — mọi mục chốt từ nguồn; phần server xong cả ba gói, bài chơi thử trên client đang chạy ở
+hai cổng (phiếu 36). Đọc cùng [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) (dây chung của họ Ktek) và [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md)
 (những chỗ một bản mới phải chạm). Bản đã làm trọn để so: [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md).
 
 Mục lục: 1 Phạm vi và nguồn · 2 Vào bàn · 3 Lệnh lên · 4 Khung xuống · 5 Bản ghi thật của server cũ · 6 REST và cửa ·

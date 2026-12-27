@@ -1,6 +1,7 @@
 # Thiết kế: Hắc Thoại Ngộ Không (621) trên ngăn xếp slot cc30
 
-Ngày: 2026-12-27 · Trạng thái: 🟡 ĐANG DỰNG (phiếu 36, gói 2). Dây: [`HOP-DONG-NGO-KHONG.md`](HOP-DONG-NGO-KHONG.md). Ngăn xếp
+Ngày: 2026-12-27 · Trạng thái: **XONG phần server** (phiếu 36, gói 1–3: luật, dây, migration, sảnh, lịch sử, admin; bốn lỗi do bài
+chơi thử tìm ra đã vá — §12). Bài chơi thử trên client còn đang chạy ở hai cổng. Dây: [`HOP-DONG-NGO-KHONG.md`](HOP-DONG-NGO-KHONG.md). Ngăn xếp
 dùng chung: [`../../THIET-KE-SLOT-CC30.md`](../../THIET-KE-SLOT-CC30.md). Danh mục chỗ phải chạm:
 [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
 
@@ -132,6 +133,7 @@ Của họ, không thêm câu nào: `Cc30SlotReconciliation` đọc theo `game_i
 | `Platform.GameHost.Tests` | `NgoKhongFramesTests` — so **từng ô** với TDATA, kể cả `trialJpl` |
 | `Platform.Ledger.Tests` | `Cc30SlotSchemaTests` — mầm hũ của 621 khớp `NgoKhongGame.Pools` |
 | `Platform.Identity.Tests` | `*Cc30Slot*`, `GenBAllGamesGuardTests`, `SlotSectionAdminTests` |
+| `e2e` | `genb-ngokhong-flow.mjs` — một lượt chơi thật trên client của chính cổng: sảnh → ô → quay trả 0 → hai lượt server tự rút → vòng miễn phí → **thoát giữa chừng vào lại** → nổ hũ → lịch sử cược + chi tiết → lịch sử hũ → về sảnh → đối chiếu sổ. `cc30slot-admin.mjs` với `E2E_CC30_GAME=621` — trang quản trị, ba lệnh, lưới của năm phiên gần nhất |
 
 **Đột biến đã thử** (27/12, `CLAUDE.md` §4): bỏ `kills` trong `NgoKhongPlay.Read` — tức lệnh nổ hũ không còn bắt đòn phải là Chí Mạng
 trúng — thì `The_sixth_yeu_vuong_pops_the_jackpot_and_nothing_else_does` đỏ ngay ở hạt giống 0: *"The ordered jackpot popped 0 times
@@ -139,7 +141,32 @@ on seed 0, killing 5"*. Khôi phục rồi dựng lại bằng `--no-incremental
 — bản đầu chỉ đặt Ngộ Không lên bàn chứ không ép đòn, nên khi vòng miễn phí ngắn lại (đếm lại quái theo bản ghi) thì **lệnh nổ hũ
 của admin không nổ nữa**. Bài cũ chỉ chạy MỘT hạt giống nên suýt bỏ lọt; giờ chạy 50.
 
+Đột biến thứ hai (cùng ngày, cho bản vá "`fg` của phiên nợ respin" dưới đây): tắt phép đổi lệnh trong `Cc30SlotSessionStore.AdvanceAsync`
+(`false &&` trước điều kiện) thì `A_free_spin_asked_of_a_session_that_owes_a_respin_plays_the_respin` đỏ ở `Assert.NotNull` của bước —
+server từ chối đúng như trước khi vá. Khôi phục bằng **ghi tệp mới** (không `cp -p`, mtime phải mới) rồi dựng `--no-incremental`.
+
+**Bốn lỗi chỉ lần chạy thật mới bắt được** (gói 3, 27/12) — mọi bài đơn vị vẫn xanh suốt:
+
+- 🔴 **Vào lại giữa vòng miễn phí thì phiên treo.** Kịch bản resume của client nhánh theo "còn lượt miễn phí"
+  (`K/T578/MainGameWriter9831.js:12-85` → `makeScriptEnterFree` khi `subState` 82) và kết bằng một `fg`; chỉ bàn **hết** lượt miễn
+  phí mới đi nhánh `makeScriptRespinGame` (`rg`). Bàn đang nợ nổ dây chuyền mà client xin `fg` thì server từ chối ⇒ phiên mở mãi,
+  client xin lại hai lần mỗi giây. Sửa ở cửa chung của họ (`Cc30SlotSessionStore.AdvanceAsync`): **phiên nợ gì mới là sự thật**,
+  tên lệnh chỉ là ý của client — `fg` hỏi một phiên đang nợ respin thì chơi **respin**, và bước ghi đúng là respin. `Answered`
+  nhận respin là câu trả lời cho `fg` nên lần gửi lại cùng `cId` không bị từ chối. Bài:
+  `Cc30SlotSessionStoreTests.A_free_spin_asked_of_a_session_that_owes_a_respin_plays_the_respin` (PG thật).
+- **Lưới của trang admin không có "mark"**: `ReadGrid` từng đánh dấu ô có tiểu yêu, nhưng tiểu yêu (21/22/23), Yêu Vương (31–36)
+  và Nhị Lang Thần (40) **là ký hiệu riêng** — ô đã tự vẽ. `mark` dành cho ký hiệu phụ **chồng lên** ô khác (kiếm đôi của The
+  Witcher), và `cc30Slots.ts` không khai mark cho 621 ⇒ trang vẽ 0 dấu trong khi lưới gửi 1 ⇒ `cc30slot-admin` đỏ. Nay lưới không
+  trả mark nào, ghim bằng `Assert.Empty(grid.Marks)`.
+- 🔴 **Chi tiết từng bước của lịch sử trả 503**: `Format()` dựng `matrixFormat` bằng `Enumerable.Repeat((JsonNode)Rows, Reels)` —
+  **một** `JsonValue` đứng năm chỗ trong cùng mảng, điều mà hàm dựng `JsonArray` từ chối ("The node already has a parent") ⇒ **mọi**
+  lần gọi đều ném. Nay là `int[]` rồi `Select` ra node mới mỗi cuộn, đúng hình dạng `Rows3()`/`Rows4()` của các bản khác (đã quét
+  repo: chỉ một chỗ). Bài: `NgoKhongFramesTests.The_detail_of_a_session_answers_with_the_grids_shape`, gọi **hai lần**.
+- **Dòng `getHistoryUserSpins` thiếu `betDenom`** ⇒ ô giá xu của mỗi dòng vẽ `NaN`: `K/T244/BetCellHistory.js:51-52` đọc thẳng
+  `parseInt(t.betDenom)`, không tự chia, và prefab của The Witcher không nối ô ấy nên chưa bản nào lộ. Sửa ở tầng họ:
+  `Cc30SessionLine` đọc thêm cột `s.coin` của phiên, dòng REST gửi `betDenom`; `Cc30HistoryRows.AssertAsync` — bài dùng chung của
+  mọi bản — ghim nó bằng chính cột ấy.
+
 ## 12. Còn lại
 
-- Gói 3: chạy thật trên client ở cả hai cổng (`e2e/genb-local`) — thắng, thua, vòng miễn phí, nổ hũ, thoát giữa chừng vào lại.
 - Vá client đang chờ: mười ký hiệu vẽ ra ô trong suốt vì bundle bị đục trùng tên frame — xem `HOP-DONG-NGO-KHONG.md` §10.
