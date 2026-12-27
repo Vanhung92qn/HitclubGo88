@@ -193,6 +193,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
 
       <section className="sl-card">
         <h2 className="sl-h2">Hũ</h2>
+        <div className="sl-table-wrap">
         <table className="sl-table">
           <thead>
             <tr>
@@ -216,6 +217,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
             {pools.length === 0 ? <tr><td colSpan={5} className="sl-empty">{data ? 'Game này không có hũ.' : 'Đang tải…'}</td></tr> : null}
           </tbody>
         </table>
+        </div>
         {CC30_SLOTS[gid] && pools.length === 1 ? (
           <p className="sl-sub">Bản này dùng <b>một quỹ chung</b> cho mọi mức cược: client chỉ đọc được một khoá hũ.</p>
         ) : null}
@@ -223,6 +225,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
 
       <section className="sl-card">
         <h2 className="sl-h2">Theo nguồn kết quả</h2>
+        <div className="sl-table-wrap">
         <table className="sl-table">
           <thead>
             <tr>
@@ -250,6 +253,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
             {(board?.bySource ?? []).length === 0 ? <tr><td colSpan={7} className="sl-empty">{data ? 'Không có phiên nào trong kỳ.' : 'Đang tải…'}</td></tr> : null}
           </tbody>
         </table>
+        </div>
       </section>
 
       <div className="sl-two">
@@ -258,6 +262,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
           {(board?.live ?? []).length === 0 ? (
             <p className="sl-empty">{data ? 'Không ai đang chơi.' : 'Đang tải…'}</p>
           ) : (
+            <div className="sl-table-wrap">
             <table className="sl-table">
               <thead>
                 <tr>
@@ -276,11 +281,13 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </section>
 
         <section className="sl-card">
           <h2 className="sl-h2">Theo ngày</h2>
+          <div className="sl-table-wrap">
           <table className="sl-table">
             <thead>
               <tr>
@@ -304,6 +311,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
               {(board?.days ?? []).length === 0 ? <tr><td colSpan={5} className="sl-empty">{data ? 'Không có ngày nào.' : 'Đang tải…'}</td></tr> : null}
             </tbody>
           </table>
+          </div>
         </section>
       </div>
 
