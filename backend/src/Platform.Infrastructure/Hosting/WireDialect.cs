@@ -80,7 +80,8 @@ public static class WireDialects
     /// docs/cong/go88/HOP-DONG-PLINKO.md), Number Game (609, docs/cong/go88/HOP-DONG-NUMBER-GAME.md), Hắc Hồng (610,
     /// docs/cong/go88/HOP-DONG-HAC-HONG.md), Cò Quay Nga (611, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md), Long Tu (612,
     /// docs/cong/go88/HOP-DONG-LONG-TU.md), Sicbo Dragon (2407, the Ktek bundle ktek_rng_3998,
-    /// docs/cong/go88/HOP-DONG-SICBO-DRAGON.md), Baccarat Classic (2420, the Ktek bundle ktek_rng_3997,
+    /// docs/cong/go88/HOP-DONG-SICBO-DRAGON.md), Sicbo Super (3407, the Ktek bundle ktek_rng_3932,
+    /// docs/cong/go88/HOP-DONG-SICBO-SUPER.md), Baccarat Classic (2420, the Ktek bundle ktek_rng_3997,
     /// docs/cong/go88/HOP-DONG-BACCARAT-3997.md), Bầu Cua Mini (4012, the Ktek bundle ktmn_5998,
     /// docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md), and the cc30 slots (Games.Slots.Cc30), one Ktek bundle each: The Witcher (620,
     /// docs/cong/go88/HOP-DONG-WITCHER.md), Hắc Thoại Ngộ Không (621, docs/cong/go88/HOP-DONG-NGO-KHONG.md), Linh Châu Ất Tỵ (623,
@@ -101,7 +102,7 @@ public static class WireDialects
             HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid, NgoKhongGame.Gid, LinhChauGame.Gid,
             SacXuanChoTetGame.Gid, AnKheTraVangGame.Gid, SonTinhThuyTinhGame.Gid, NguLongGame.Gid, TuLinhGame.Gid, CungHyPhatTaiGame.Gid,
             CleopatraGame.Gid, PitchRhythmGame.Gid, ThoNgoGame.Gid, KhungLongGame.Gid, BauCuaMiniGame.GameId, SicboVariants.DragonGameId,
-            BaccaratVariants.ClassicGameId]),
+            SicboVariants.SuperGameId, BaccaratVariants.ClassicGameId]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 

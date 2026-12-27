@@ -192,6 +192,38 @@ Mục mới nhất ở trên cùng.
   - engine sửa thì phải dựng lại `engine/` của từng client, vì thư mục đó nằm ngoài git.
 - **AU1, đã vá ở nguồn cho gói kế tiếp, chưa build**: âm thanh bị tắt hai lần trước khi sẵn sàng phát thì engine ném `reading 'pause'` và âm thanh khác đang chờ cùng tệp không phát; dễ gặp khi mạng chậm.
 
+## 2026-12-28 — Nửa dây của Sicbo Super 3407: khung 3932, đường REST bảng cầu, khách ảo (chat 37)
+
+- **Dây riêng của bản Super** (`Platform.Protocol/Sicbo/Super/SicboSuperFrames.cs`, `Games/Sicbo/Super/{Session,Narrator,Rest,Hosting,Module}`):
+  phương ngữ tên NGẮN như 407, nhưng bảy ô khác hẳn (`tbds`, `pbds`, `cps`, `gwrs`, `pwrs`, `ttbam`, `lbds`), danh sách người đi **sai phân**
+  (`le.lps` / `le.jps`), ô `pi` có **bảy** ô chứ không sáu, và `gb` / `gbw` (cửa Tụ Phú Quý nâng) chỉ đi trên khung NGƯỜI CHƠI, đọc **sau** khi
+  đóng ván đã commit. Hợp đồng: `docs/cong/go88/HOP-DONG-SICBO-SUPER.md`.
+- 🔴 **Lớp cuối của client là `scripts/T452/gameState3932.js`, không phải `BTGameStateTable3932`** (`globalNetworkV3.js:54` dựng theo tên).
+  Đọc nó mới ra năm điều đổi cả hợp đồng: tên ô số nhiều là tên TRONG MÁY (`_convertProp` đổi `tbd`→`tbds`… nên **cả hai** cách viết đều
+  vào được, ta gửi số nhiều); `_setForeignCurrency` ép **cả hai hệ số tiền về 1** nên tiền trên dây là **xu nguyên** và máy chủ không đổi
+  được; `getTimeStopBetting` 3000 ms chỉ là phanh hiển thị; `_isChangePayout` đọc `tableState.mxa` nên khung mở ván phải mang `mxa`; kênh chat
+  là `presence-<tableId>` **không** hậu tố ngôn ngữ (3919 thì có — đừng chép).
+- 🔴 **Số liệu chat lấy ở `CHAT_CONFIG` của `Config3932.js:181-187`, không phải `BTBaseConfig3932`**: 14 biểu tượng, 3 s một câu, giữ 40 câu,
+  số dư tối thiểu 20.000. Hai nơi cùng khai, chỉ một nơi được đọc.
+- 🔴 **`history/getStatisticHistory` chưa có đường nào phục vụ.** Bảng cầu của 3932 gọi nó và đọc **đúng dạng** của `getLastResult`
+  (`PopupAnalytic3932.js:177` gắn cùng một `updateUI` vào sự kiện last-result). Mở ở **tầng cc30** (`Cc30Rest.StatisticHistoryPath` → cùng bộ
+  xử lý `LastResultsAsync`) vì Rồng Hổ 3919 và Baccarat 3997 cũng gọi nó. Thêm `/action/3932/*` và `/history/getStatisticHistory` vào
+  `@genbKtekRest` của `deploy/portal/Caddyfile`, cùng hai mảng và `KtekRestAsked` của `DeployConsistencyTests.PortalCc30.cs`.
+- **Mười mã lỗi, không phải một** (`BTGameState3932.js:1008-1012`): client chỉ trả chip khi `ep` mang `0031`, `W2001`, `W2004`, `W2008`,
+  `W2408`, `W2500`, `W29999`, `0101`, `0030` hoặc `W2005`. Mã khác ⇒ lệnh nằm lại `_mapPendingMapNumber` tới hết ván và ví bị khoá. Ta dùng
+  `0031`, như Dragon. Nhánh nghe-một-lần lúc vào bàn (`:1299-1320`) còn hai mã riêng: `0034` nối lại, `0100` thoát game.
+- **Khách ảo (V1010)**: hàng `game_id = 3407` của bảng cài đặt bot + `Sicbo__Super__Bots__Enabled` ở `deploy/compose.portal.yml` +
+  `CrowdDay.SeedPeak` 3407 = 100. Xin **ít nhất có thể** theo lời lead (kho tên đang ở 0,43 trên trần 0,5): 9 tên ghế giữ 6 phút, 60 khách
+  đứng giữ 6 phút = **230** tên trên 24.750 (0,0093), bằng 56 % phần của Dragon. Bàn 7 ghế, chat 600 câu/giờ, 20 người trên bảng xếp hạng ngày.
+- **Cạm bẫy đã trả giá:**
+  - Dây 407 ghi `cs` là chuỗi gói `"phase:st:nt"`. 3932 **không**: `W:346-371` đọc `cs`, `st`, `nt`, `svt`, `clt` là **năm ô rời**.
+  - `TBL:350-367 _listenTableUpdate` (có panic) là **mã chết trong luồng bàn** — chỉ `BTGameState3932.js:964`, `:984` gọi nó, mà `TBL:226-244`
+    đè đúng hai hàm đó và bỏ lời gọi. Luồng bàn chỉ có **một** người nghe `tsu` (`TBL:971-988`): `version` không tăng thì khung bị bỏ **im
+    lặng**, nhưng khung đổi pha tới trễ quá 1 giây thì client panic (`TBL:949-968` đặt hẹn giờ `nt − svt + 1000` ms).
+  - `keyR` của khung kết quả phải đọc **bản đã lưu** (`view.Round.Draw.KeyR`), không tính lại từ xúc xắc hiện ra: cần gạt của admin có thể đã
+    lái kết quả khác với cái đã băm. Đúng bài học của Dragon.
+  - `Cc30Rest` là tệp dùng chung nhiều làn — báo lead khi gộp.
+
 ## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
 
 - **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ

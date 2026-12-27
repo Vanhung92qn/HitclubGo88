@@ -74,6 +74,15 @@ internal static partial class Cc30Rest
     public const string UserHistoryPath = Prefix + "history/getUserHistory";
 
     /// <summary>
+    /// BTC:243-250 STATISTIC: the chart popups ask for the same rows as <see cref="LastResultPath"/> on their own path, with
+    /// a <c>size</c> of their own (Sicbo Super's PopupController3932.js:49-62 sends gameId, tableId and size 120, and
+    /// PopupAnalytic3932.js:338-343, :547-550 reads each row's gameNum / score / resultType / facesList — the shape
+    /// <c>getLastResult</c> already answers, which is why PopupAnalytic3932.js:177 feeds the same updateUI from the
+    /// last-result event). Served by the same dispatch so a game writes one reader, not two.
+    /// </summary>
+    public const string StatisticHistoryPath = Prefix + "history/getStatisticHistory";
+
+    /// <summary>
     /// The window the player keeps its own bet history for, and "delete it all": the generation-B Ktek bundles ask for it on
     /// THIS path (Sicbo Dragon's HistorySetting3998.js:110-132), while the lobby client asks the api for the same setting on
     /// <c>/api/history/settings</c> — the two carry different credentials (this one the cc30 access token, that one X-TOKEN), so
@@ -120,6 +129,7 @@ internal static partial class Cc30Rest
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
         app.MapGet(LastResultPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
+        app.MapGet(StatisticHistoryPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
         app.MapGet(UserHistoryPath, (HttpContext http) => UserHistoryAsync(http, rest, byGame));
         var windows = app.Services.GetRequiredService<HistoryWindowStore>();
         app.MapPost(HistorySettingsPath, (HttpContext http) => HistorySettingsAsync(http, rest, windows));

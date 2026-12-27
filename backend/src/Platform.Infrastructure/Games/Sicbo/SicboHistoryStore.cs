@@ -28,6 +28,13 @@ public sealed record SicboGateResult(int GateId, long Stake, long Returned)
 public sealed record SicboPlayerRound(long Gn, DateTimeOffset OpensAt, RoundDraw Draw, string Md5, long Stake, long Returned, IReadOnlyList<SicboGateResult> Gates)
 {
     public long Net => Returned - Stake;
+
+    /// <summary>
+    /// The round's own id, to read what only that round's own table holds — Sicbo Super's raised gates
+    /// (<c>game.sicbo_round_rich_gate</c>), which its history popup shows beside each gate. 0 only where a caller builds a
+    /// page itself (a test).
+    /// </summary>
+    public long RoundId { get; init; }
 }
 
 /// <summary>A page of a player's history, and how many rounds the whole history holds (at most <see cref="SicboHistoryStore.MaxPlayerRounds"/>).</summary>
@@ -217,7 +224,10 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource, short gameId)
                 .OrderBy(gate => gate.Key)
                 .Select(gate => new SicboGateResult(gate.Key, gate.Sum(bet => bet.Amount), gate.Sum(bet => bet.Returned)))
                 .ToList();
-            rounds.Add(new SicboPlayerRound(round.Gn, round.OpensAt, round.Draw, round.Md5, round.Stake, round.Returned, gates));
+            rounds.Add(new SicboPlayerRound(round.Gn, round.OpensAt, round.Draw, round.Md5, round.Stake, round.Returned, gates)
+            {
+                RoundId = round.Id,
+            });
         }
 
         return new SicboPlayerHistoryPage(total, rounds);

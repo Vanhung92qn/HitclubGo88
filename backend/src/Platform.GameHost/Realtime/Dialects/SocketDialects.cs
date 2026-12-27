@@ -81,6 +81,7 @@ using Platform.GameHost.Games.Plinko;
 using Platform.GameHost.Games.Sicbo.Dragon;
 using Platform.GameHost.Games.Baccarat.Classic;
 using Games.Baccarat;
+using Platform.GameHost.Games.Sicbo.Super;
 using Games.Sicbo;
 using Games.TamHoa;
 using Platform.GameHost.Games.HacHong;
@@ -143,6 +144,7 @@ internal static class SocketDialects
                 DaoVangGame.GameId => services.AddDaoVang(configuration),
                 SicboVariants.DragonGameId => services.AddSicboDragon(configuration),
                 BaccaratVariants.ClassicGameId => services.AddBaccaratClassic(configuration),
+                SicboVariants.SuperGameId => services.AddSicboSuper(configuration),
                 // Every version of the cc30 slot family: the family's services once, each version's own cc30 game (AddCc30Slots).
                 _ when Cc30Slots.Of(game) is not null => services.AddCc30Slots(game),
                 _ => throw new InvalidOperationException(
