@@ -24,12 +24,15 @@ public sealed partial class DeployConsistencyTests
         // The key as the client reads it (GCM:1233-1234), and the chat's red names beside it (GCM:973-978).
         Assert.Contains("[\"urlLode\"] = origin.Https(LoDeRestRoot),", profile, StringComparison.Ordinal);
         Assert.Contains("[\"listCSKHLoDe\"] = SupportName,", profile, StringComparison.Ordinal);
-        // Every REST route is under the root: the eight calls of §3.1 the client asks for.
+        // Every REST route is under the root: the eight calls of §3.1, and Nuôi số's two of §4.
         var mapped = Regex.Matches(rest, @"app\.Map(?:Get|Post)\((\w+) \+ ""(/[^""]*)""").Select(m => (m.Groups[1].Value, m.Groups[2].Value)).ToList();
-        Assert.Equal(8, mapped.Count);
+        Assert.Equal(10, mapped.Count);
         Assert.All(mapped, route => Assert.Equal("Prefix", route.Item1));
         Assert.Contains(("Prefix", "/lotte/order"), mapped);
         Assert.Contains(("Prefix", "/user/history"), mapped);
+        // Nuôi số (§4): the week's schedule and the order of one region.
+        Assert.Contains(("Prefix", "/lotte/draw-schedule"), mapped);
+        Assert.Contains(("Prefix", "/lotte/auto-order"), mapped);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@genbLoDe path ", StringComparison.Ordinal))["@genbLoDe path ".Length..]

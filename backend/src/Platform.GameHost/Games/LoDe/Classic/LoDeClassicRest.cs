@@ -32,7 +32,7 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 ///   known (<see cref="LoDeSales.SellAsync"/>); the client is told it succeeded only after the COMMIT (CLAUDE.md rule 19).</item>
 /// </list>
 /// </remarks>
-internal static class LoDeClassicRest
+internal static partial class LoDeClassicRest
 {
     /// <summary>Where <c>lodeConfig.urlLode</c> points: the client appends "/user?token=", "/lotte/cities?date="… (LRH:37-52).</summary>
     public const string Prefix = "/lode";
@@ -65,6 +65,9 @@ internal static class LoDeClassicRest
     /// <summary>The most numbers one order may name, before the rules weigh them.</summary>
     internal const int MostNumbers = 100;
 
+    /// <summary>The most stations one Nuôi số order may name: more than the South, the widest region, has (§4).</summary>
+    internal const int MostStations = 64;
+
     // ---------------------------------------------------------------------------------------------------------------------
     // The words: the order's refusal is shown as it is (GHM:193-211)
     // ---------------------------------------------------------------------------------------------------------------------
@@ -91,6 +94,18 @@ internal static class LoDeClassicRest
 
     internal const string DayWords = "Ngày không hợp lệ!";
 
+    /// <summary>Nuôi số: the money of one session does not divide by what one session buys, so no stake would be exact (§4).</summary>
+    internal const string UnevenAmountWords = "Tiền cược mỗi kỳ không chia đều cho số con đã ghi, vui lòng đặt lại!";
+
+    /// <summary>
+    /// Nuôi số, when tickets were already sold and the next one's outcome is not known: the count is named so the player knows
+    /// some stand before they look (the lead, 2026-12-27, condition (b) — without it the client's own "Có lỗi xảy ra" would
+    /// invite a second order that buys those again).
+    /// </summary>
+    internal static string PartlySoldUnknownWords(int sold) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"Đã đặt được {sold} vé, vé tiếp theo chưa rõ kết quả. Vui lòng xem lịch sử cược trước khi đặt lại!");
+
     private static readonly string[] RegionNames = ["", "bac", "trung", "nam"];
 
     public static WebApplication MapLoDeClassicRest(this WebApplication app)
@@ -113,7 +128,9 @@ internal static class LoDeClassicRest
         app.MapGet(Prefix + "/lotte/categories/{region}", (HttpContext http, string region) => CategoriesAsync(http, rest, region));
         app.MapGet(Prefix + "/lotte/all-provinces", (HttpContext http) => ProvincesAsync(http, rest));
         app.MapGet(Prefix + "/lotte/cities", (HttpContext http) => CitiesAsync(http, rest));
+        app.MapGet(Prefix + "/lotte/draw-schedule", (HttpContext http) => ScheduleAsync(http, rest));
         app.MapPost(Prefix + "/lotte/order", (HttpContext http) => OrderAsync(http, rest));
+        app.MapPost(Prefix + "/lotte/auto-order", (HttpContext http) => AutoOrderAsync(http, rest));
         app.MapGet(Prefix + "/lotte/results", (HttpContext http) => ResultsAsync(http, rest));
         app.MapGet(Prefix + "/lotte/stats", (HttpContext http) => StatsAsync(http, rest));
         app.MapGet(Prefix + "/user/history", (HttpContext http) => HistoryAsync(http, rest));
@@ -271,8 +288,7 @@ internal static class LoDeClassicRest
         var order = new LoDeTicketOrder(
             Guid.NewGuid(), LoDeClassicOptions.GameId, draw.Id, session.PlayerId, session.LoginId, ticket.CategoryId, ticket.Numbers,
             ticket.UnitStake, ticket.Total);
-        var sale = await LoDeSales.SellAsync(
-            (placed, ct) => rest.Database.BoundedAsync(t => rest.Draws.SellAsync(placed, t), ct), order, LoDeSales.Budget, rest.Time, rest.Logger);
+        var sale = await SellAsync(rest, order);
         return sale switch
         {
             null => LoDeAnswer.Refused(StatusCodes.Status503ServiceUnavailable, UnknownWords),
@@ -717,7 +733,7 @@ internal sealed record AskedOrder(
     /// is not a whole number of coins — more than three digits after the point that are not zeros (L2) — so that the order is
     /// refused with the words for it. A whole JSON number is read the same way.
     /// </summary>
-    private static bool Thousands(JsonNode? node, out long? coins)
+    internal static bool Thousands(JsonNode? node, out long? coins)
     {
         coins = null;
         if (node is not JsonValue value)
@@ -758,7 +774,7 @@ internal sealed record AskedOrder(
         return true;
     }
 
-    private static bool Whole(JsonNode? node, out short value)
+    internal static bool Whole(JsonNode? node, out short value)
     {
         value = 0;
         if (node is not JsonValue json || !json.TryGetValue(out int number) || number is < 1 or > short.MaxValue)

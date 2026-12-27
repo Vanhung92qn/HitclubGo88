@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lô Đề 302: Nuôi số (chat 27, gói 2)
+
+- **Việc**: hai đường mới của §4 hợp đồng — `GET /lode/lotte/draw-schedule` (lịch tuần cho trang Nuôi số: `{schedule: {SUNDAY…SATURDAY: [{id,name,region}]}, bac_bl: []}`) và
+  `POST /lode/lotte/auto-order` (một lệnh đặt cùng bộ số cho nhiều đài × nhiều ngày của MỘT miền). Tệp chính: `backend/src/Platform.GameHost/Games/LoDe/Classic/LoDeClassicRest.AutoOrder.cs`
+  (mới), `LoDeClassicRest.cs` (thành `partial`, hai đường được map, `AskedOrder.Thousands/Whole` mở cho lớp mới dùng), `DeployConsistencyTests.PortalLoDe.cs` (8 → 10 đường).
+- 🔴 **Hai đơn vị "vé"** (ghi vào hợp đồng §4): `total_tickets`/`succeeded_tickets`/`failed` đếm **như trang đếm** (NS:749-752) — một kỳ của kiểu nhận 1–10 con là **n vé** theo n con đã ghi, một
+  kỳ của kiểu cố định số con (Xiên, Đá, 3 Càng) là **1 vé**. Sổ cái thì chỉ có **một dòng `Bet` cho mỗi (đài, ngày)**. Ba con số trả về không bao giờ dùng để đối soát số giao dịch.
+- **Tiền một kỳ chia ngược ra đơn giá**: client chỉ gửi `amount` của MỘT kỳ, nên đơn giá = `amount / (pay_number × số vé một kỳ)`. Không chia hết ⇒ từ chối 400 ("Tiền cược mỗi kỳ không chia đều
+  cho số con đã ghi…"), **không bao giờ làm tròn cho vừa**. Tổng vẫn qua `TicketAdmission.Decide` như vé lẻ, nên có hai lớp chặn.
+- **Khoá chống trùng của từng vé sinh từ lệnh**: `TicketIdOf(orderId, stationId, day)` = SHA-256 của `"{orderId:N}:{stationId}:{day}"`, lấy 16 byte đầu. Một POST là một `orderId` (bấm hai lần là
+  hai lệnh, SO-LUAT §24), còn mỗi vé trong lệnh có khoá riêng cố định ⇒ gửi lại đúng khoá tìm lại được việc lần trước đã làm (CLAUDE.md quy tắc 3, 10).
+- **Vé không rõ kết quả thì DỪNG cả lệnh**, không bao giờ gọi là "lỗi": trả 503 + `{msg}` nói rõ đã đặt được mấy vé ("Đã đặt được N vé, vé tiếp theo chưa rõ kết quả. Vui lòng xem lịch sử cược trước
+  khi đặt lại!"). Client hiện đúng `msg` đó cả khi 5xx (`T606/GameHTTPManager.ts:219-258`), nên người chơi đọc được số vé đã mua thay vì đặt lại mù.
+- **Hết số dư giữa chừng**: vé đầu bị từ chối vì tiền thì các vé sau được đếm `failed` luôn, không hỏi sổ cái lại — mọi vé của một lệnh có cùng giá.
+- 🔴 **Công tắc game: đường mới có cửa, đường cũ thì chưa.** `auto-order` đọc công tắc 302 ngay ở cửa và từ chối "Trò chơi đang bảo trì" trước khi cân lệnh (quy tắc 16). `/lotte/order` (gói 1,
+  đang LIVE) thì **không**: ở đó công tắc chỉ **đặt tên** cho một từ chối đã xảy ra (`LoDeClassicRest.cs:478-482`), nên một kỳ còn mở vẫn bán vé trong lúc game đang tạm dừng — driver chỉ ngừng MỞ
+  kỳ mới (`LoDeClassicDriver.cs:552`). Đã báo lead; sửa hay không là quyết định của lead vì đụng đường tiền đang chạy.
+- **Kiểm**: `LoDeClassicAutoOrderTests` (7 bài, PG thật 55513) — lịch cả tuần đọc nguyên văn, một vé mỗi (đài, ngày) đếm theo cách của trang, gửi lại đúng khoá ra đúng một vé, hết số dư giữa chừng,
+  đài đã quá giờ chốt không phải một kỳ, bảng 14 ca từ chối cả lệnh, kiểu cố định số con là 1 vé một kỳ. Lớp `LoDeClassicRestHost` tách ra để hai lớp test dùng chung một pipeline.
+- **Đột biến (2, đều ĐỎ rồi xanh lại trên bản dựng `--no-incremental`)**: (1) `PerSession` luôn trả 1 ⇒ đơn giá sai gấp n lần ⇒ 4 bài đỏ, lớp chặn thứ hai bắt được ("Tổng tiền cược không khớp");
+  (2) bỏ cửa công tắc ⇒ bài bảng từ chối đỏ đúng chỗ (bán 1 vé trong lúc bảo trì). Khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) để MSBuild không bỏ biên dịch.
+- **Đầu–cuối trên client thật**: pha `lode-flow` thêm bước Nuôi số hai đài một miền — popup tự đếm 2 kỳ / 2 vé / 36 K, một POST cho miền đó với `amount: "18"` và `city_ids: [16,17]`, bấm xác nhận
+  ra "Nuôi số thành công!", sổ có **hai dòng** `tphcm 2026-12-28 18000` + `dongthap 2026-12-28 18000`, số dư xuống đúng 36.000. **XANH TRỌN cả Hitclub lẫn Go88**, đối soát sạch.
+- **Cạm bẫy — ảnh chụp lúc chưa có trang che mất lỗi thật**: `shot('failed')` trong `catch` ném `TypeError` vì `rec.page` còn `null` (lệnh mở công tắc của worker hỏng trước khi mở trình duyệt),
+  và lỗi thật biến mất. `shot` giờ trả `Promise.resolve()` khi chưa có trang.
+- **Cạm bẫy — cụm PG test dùng chung giữa các phiên**: một lượt Go88 chết ở bước cuối với `28P01 password authentication failed for user "platform_app"` — phiên khác migrate cùng cụm đã đổi mật
+  khẩu vai trò toàn cụm giữa chừng. Chạy lại là xanh; mọi bước của pha đã PASS trước đó.
+
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì

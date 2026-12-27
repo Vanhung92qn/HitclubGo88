@@ -259,6 +259,16 @@ Một lệnh đặt cùng một bộ số cho nhiều đài × nhiều ngày. Th
   - Client cộng dồn qua các miền, rồi hiện "Nuôi số thành công!" / "Đặt được a/b vé, có c vé lỗi." / `total` = 0 ⇒ "Có lỗi xảy ra,
     vui lòng thử lại".
   - Vé lỗi riêng lẻ (hết số dư giữa chừng, đài đã chốt) ⇒ đếm vào `failed`, HTTP 200 [ĐỊNH NGHĨA].
+  - 🔴 **Hai đơn vị "vé"**: ba con số này đếm như **trang** đếm (NS:749-752) — một kỳ của kiểu nhận 1–10 con (Lô, Đề, Đầu Đuôi…)
+    là **n vé** theo n con đã ghi; một kỳ của kiểu cố định số con (Xiên, Đá, 3 Càng) là **1 vé**. Sổ cái thì chỉ có **một dòng
+    `Bet` cho mỗi (đài, ngày)** dù trang đếm ra bao nhiêu vé. Đừng lấy ba con số này để đối soát số giao dịch [ĐỊNH NGHĨA].
+  - `amount` phải chia hết cho `pay_number × số vé một kỳ`; không chia hết ⇒ 400 "Tiền cược mỗi kỳ không chia đều cho số con đã
+    ghi, vui lòng đặt lại!" — không bao giờ làm tròn cho vừa (CLAUDE.md §3.2 quy tắc 8) [ĐỊNH NGHĨA].
+  - Một vé **không rõ kết quả** (quy tắc 10) ⇒ dừng cả lệnh: HTTP 503 + `{msg}` nói rõ đã đặt được mấy vé ("Đã đặt được N vé, vé
+    tiếp theo chưa rõ kết quả. Vui lòng xem lịch sử cược trước khi đặt lại!"); client hiện đúng `msg` đó cả khi 5xx
+    (GHM:219-258). Vé đã bán vẫn đứng, và không bao giờ bị bù trừ bằng khoá mới [ĐỊNH NGHĨA].
+  - Công tắc game 302 đóng ⇒ 400 "Trò chơi đang bảo trì", **trước khi** cân lệnh (quy tắc 16) [ĐỊNH NGHĨA]. `/lotte/order` chưa
+    có cửa này: ở đó công tắc chỉ **đặt tên** cho một từ chối đã xảy ra, nên kỳ còn mở vẫn bán lúc game đang tạm dừng.
   - Cả lệnh sai (tham số, quá 6 ngày): HTTP ≥ 400 + `{msg}` — nhưng client dừng chuỗi và khoá nút (mục 11, L3).
 - Client gửi các miền **nối tiếp**, cách 0,5 s (NSX:78-87). Không có mã lệnh ⇒ khoá chống trùng của từng vé do server sinh từ lệnh
   [ĐỊNH NGHĨA]; bấm hai lần là hai lệnh (SO-LUAT §24).
