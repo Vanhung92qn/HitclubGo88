@@ -222,13 +222,7 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
         foreach (var played in session.Steps)
         {
             var shown = NgoKhongGame.ReadShown(played.Shown);
-            // A respin is named as one so the list folds it into the spin it belongs to, as the detail's own page does.
-            var mode = played.Command switch
-            {
-                PlayCommand.Respin => "respin",
-                PlayCommand.FreeSpin when shown.After.Free => "free",
-                _ => "normal",
-            };
+            var mode = ModeOf(played.Command, shown);
             scroll.Add(string.Create(CultureInfo.InvariantCulture, $"{played.Version - 1}:{mode}:0:0:0:{(played.JackpotTier is null ? 0 : 1)}"));
         }
 
@@ -329,7 +323,7 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
 
         var item = new JsonObject
         {
-            ["mode"] = played.Command == PlayCommand.Respin ? "respin" : played.Command == PlayCommand.FreeSpin && after.Free ? "free" : "normal",
+            ["mode"] = ModeOf(played.Command, shown),
             ["matrixResult"] = Names(board.Cells),
             ["matrixFormat"] = Format(),
             ["betDenom"] = bet.Coin,
@@ -390,6 +384,18 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
             frame["lGk"] = Killed(session.Killed);
         }
     }
+
+    /// <summary>
+    /// What the history calls a step, in the scroll and on its own page alike — the two have to agree: the list on the left drops
+    /// every "respin" row and folds it into the spin before it, which the page then reaches by the respin arrows
+    /// (K/T580/BetDetailHistory9831.js:85-87, :106).
+    /// </summary>
+    private static string ModeOf(PlayCommand command, NgoKhongShown shown) => command switch
+    {
+        PlayCommand.Respin => "respin",
+        PlayCommand.FreeSpin when shown.After.Free => "free",
+        _ => "normal",
+    };
 
     private static string Killed(IReadOnlyList<short> killed) => string.Join(',', killed.Select(NameOf));
 

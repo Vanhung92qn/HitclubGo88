@@ -53,6 +53,9 @@ if (Object.values(cfg).some((v) => !v)) {
 }
 cfg.host = new URL(cfg.base).host;
 cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
+// The build the site serves, as genb-local.mjs read it out of build-info.json and its table of sha256: what names AK1's builds below.
+cfg.clientCommit = env.E2E_CLIENT_COMMIT ?? '';
+cfg.clientTable = env.E2E_CLIENT_TABLE ?? '';
 
 const GAME = 621;
 const TILE = 'kts_9831';
@@ -66,6 +69,7 @@ const poolKey = (level) => `${PREFIX}${LEVEL_KEYS[level - 1]}_GRAND`;
 const LOBBY_KEYS = LEVEL_KEYS.map((_, i) => poolKey(i + 1));
 const LADDER = '1;1000,2;2000,3;3000,4;5000,5;10000,6;20000,7;30000,8;50000,9;100000,a;500000,b;1000000';
 const SPIN_CREDIT = 50; // Config9831.js:81 TOTAL_BET_CREDIT: a spin is fifty coins, whatever the rung
+const CELLS = 20; // five reels of four (Config9831.js:120 TABLE_FORMAT: [4,4,4,4,4]) - the cells a stopped board shows
 // The total bet of every rung, and the coin it is fifty of (NgoKhongGame.Ladder).
 const STAKES = LADDER.split(',').map((rung) => Number(rung.split(';')[1]));
 const COINS = STAKES.map((stake) => stake / SPIN_CREDIT);
@@ -78,6 +82,16 @@ let BET_ID = ''; // the bet level's key and the one extra level's ("0"), as the 
 let COIN = 0;
 // 🔴 NgoKhongFrames.BigWins: the join MUST carry it, or UIManager9831.js:36 reads bigWinConfig[0] of undefined on the first win.
 const BIG_WINS = 'bw:20;50;80';
+// 🔴 AK1, a defect of the client's BUNDLE and not of the wire: cctool put the still pictures and the blurred ones in one auto-atlas,
+// so ten frames of the same name were given a hash tail ("9831_C1_d59c83c2"), while CustomUtils9831.convertAssetArrayToObject (line 144)
+// keys the picture table by name with the "9831_" prefix cut - "C1_d59c83c2", which changeToSymbol never finds, so it leaves the cell
+// blank at opacity 0 and throws nothing anywhere (K/T331/SlotSymbol.js:43-55). 624 has the same illness. Chat 04 fixes the bundle at
+// its root (package AK1); nothing here can. These are the builds AK1 is KNOWN on, by the commit and the sha256 table genb-local.mjs
+// read out of them: the step names them so a reader knows where it is expected red. It is NOT excused - a build that carries the fix
+// turns the step green by itself, and a build that does not is red whether or not it is in this table.
+const BUNDLE_ART_DEFECT = new Map([
+  ['hitclub e8e90d79ebc2db06a4d14e8309bfe79921e28f19', 'b8977a4caefb511cbb838d1a1fcaa9b122833e9e14e67111637610ea1292846f'],
+]);
 const JACKPOT_CHANNEL = `presence-${SERVICE}-jackpot`;
 const JACKPOT_NAMESPACE = `/p-${SERVICE}-jackpot`;
 // game.cc30_slot_force kinds (Games.Slots.NgoKhong.NgoKhongOrders) and the tier a pop names (JackpotTier.Grand).
@@ -138,6 +152,20 @@ const popOf = (publicId) => {
        FROM game.cc30_slot_step AS t JOIN game.cc30_slot_session AS s ON s.id = t.session_id
       WHERE s.public_id = '${publicId}'`).split('|').map(Number);
   return { jackpot, boost, steps, respins };
+};
+// The step the pop is on, and the row of the list that opens it: a respin has no row, so it is reached from the last spin before it
+// (command 5 is Respin; version - 1 is the index the client pages by).
+const popStepOf = (publicId) => {
+  const row = query(
+    `SELECT t.version - 1,
+            (SELECT max(p.version - 1) FROM game.cc30_slot_step AS p
+              WHERE p.session_id = t.session_id AND p.command <> 5 AND p.version <= t.version),
+            t.command
+       FROM game.cc30_slot_step AS t JOIN game.cc30_slot_session AS s ON s.id = t.session_id
+      WHERE s.public_id = '${publicId}' AND t.jackpot_won > 0`);
+  if (!row) return null;
+  const [at, row0, command] = row.split('|').map(Number);
+  return { at, row: row0, respin: command === 5 };
 };
 const sessionsPlayed = () => Number(query(`SELECT count(*) FROM game.cc30_slot_session WHERE player_id = ${playerId} AND game_id = ${GAME}`));
 // The whole run's money, from the books alone: what every session staked and paid.
@@ -208,6 +236,8 @@ function installHelpers() {
     betDetailClose: 'Canvas/g9831/Cutscene/BetHistory9831/Panel/Detail/Close',
     jackpotHistory: 'Canvas/g9831/Cutscene/JackpotHistory',
     jackpotHistoryClose: 'Canvas/g9831/Cutscene/JackpotHistory/Panel/ControlPanel/Close',
+    // The settings panel stays up behind a history that closes, and it covers the back button: it has to be closed by its own X.
+    settingsClose: 'Canvas/g9831/Cutscene/SettingPanel/Container/BackBtn',
     back: 'Canvas/g9831/GUI/BackToLobbyPrefab/Button',
     toast: 'Canvas/g9831/toast/stateText',
   };
@@ -251,6 +281,32 @@ function installHelpers() {
     // A component whether or not its node is on screen: a cutscene fades itself out when it is over, and what it was told to show is
     // still on it afterwards (JackpotWin9831.finish, TotalWinPanel9831.enter both end in exit()).
     any(name) { return this.all(name).find((x) => x.isValid) || null; },
+    // Every symbol standing on the paid game's board, with the picture it actually draws. A symbol node carries a component with
+    // changeToSymbol and a staticSymbol node (K/T331/SlotSymbol.js:43-55): told a name its table has no picture for, that component
+    // leaves the sprite as it was and sets the node's opacity to 0, so the cell goes blank with nothing thrown anywhere.
+    boardCells() {
+      const table = this.nodeAt('Canvas/g9831/MainGamePrefab/SlotTable/Table');
+      if (!table) return null;
+      const found = [];
+      const walk = (node) => {
+        for (const child of node.children) {
+          for (const part of child.getComponents(cc.Component)) {
+            if (!part || typeof part.changeToSymbol !== 'function' || !part.staticSymbol) continue;
+            const sprite = part.staticSymbol.getComponent(cc.Sprite);
+            found.push({
+              symbol: part.symbolName ?? null,
+              opacity: part.staticSymbol.opacity,
+              frame: sprite && sprite.spriteFrame ? (sprite.spriteFrame.name || '(unnamed)') : null,
+              onScreen: child.activeInHierarchy,
+            });
+          }
+
+          walk(child);
+        }
+      };
+      walk(table);
+      return found;
+    },
     // What cc.Button does when a tap ends on it: its prefab's clickEvents, then 'click' on its node.
     press(button) {
       if (!button || !this.seen(button.node) || !button.enabledInHierarchy || !button.interactable) return false;
@@ -328,6 +384,7 @@ function installHelpers() {
       const pop = this.any('JackpotWin9831');
       return {
         ready: Boolean(d.readyToPlay), trialMode: Boolean(d.trialMode), mode: store.currentGameMode || null,
+        cells: this.boardCells(),
         wallet: this.labelAt(AT.wallet), win: this.labelAt(AT.win),
         totalBetLabel: this.labelAt(AT.totalBet), betDenomLabel: this.labelAt(AT.betDenom),
         jackpotLabel: this.labelAt(AT.jackpot),
@@ -399,17 +456,60 @@ function installHelpers() {
       })) : null;
       return {
         shown: true, session: v.sessionId ?? null, title: v.title ? v.title.string : null,
+        // ": <amount>" beside the title: what the page's own step paid, the pop and Erlang Shen's prize added in
+        // (BetDetailHistory9831.updateWinAmount, which reads latestWinJackpotInfo as a LIST and metaDataDetail.wPs with no check).
+        titleWin: v.titleWinAmt && v.titleWinAmt.getComponent ? (v.titleWinAmt.getComponent(cc.Label) || {}).string ?? null : null,
         summary: sum ? { session: said(sum.sessionLabel), totalWin: said(sum.totalWinLabel), kinds } : null,
         totalWin: v.labelTotalWin ? v.labelTotalWin.string : null,
         page: v.currentPage ?? null,
         rows: v.table && v.table.node && v.table.node.active ? v.table.node.children.filter((n) => n.active).length : 0,
+        // The list on the left, one row a step the player can open plus "Tổng kết": a respin is NOT a row of its own, it is folded
+        // into the spin it belongs to and reached by the two arrows (BetDetailHistory9831.loadModeItem).
+        listRows: v.scrollContainer ? v.scrollContainer.children.length : null,
+        // What the table itself ended up drawing. renderResult turns all three panels off and then on for the page's mode at the very
+        // END of its work (SlotTableHistory9831.js:55-66), so "exactly one up" is the proof it ran through without throwing.
+        drew: v.table ? {
+          mode: v.table.currentMode ?? null,
+          normal: Boolean(v.table.normalGame && v.table.normalGame.active),
+          free: Boolean(v.table.freeGame && v.table.freeGame.active),
+          respin: Boolean(v.table.respinGame && v.table.respinGame.active),
+        } : null,
       };
     },
     // The detail's own "next": the page of one spin, which is what asks for getHistoryUserSpinDetails (BetDetailHistory.onNextButton).
     detailNext() {
       const v = this.live('BetDetailHistory9831');
       const b = v && v.nextBtn ? v.nextBtn.getComponent(cc.Button) : null;
-      return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no next button';
+      if (!b || !b.interactable || !b.node.activeInHierarchy) return 'no next page';
+      return this.press(b) ? 'pressed' : 'not pressable';
+    },
+    // A row of the list on the left, pressed as a player presses it: the row's own button calls onClick, which sends
+    // ON_SCROLL_CLICK up with its index (T328/BetHistoryScrollItem.js:11-20) and the detail asks for that page.
+    detailRow(index) {
+      const v = this.live('BetDetailHistory9831');
+      if (!v || !v.scrollContainer) return 'no list';
+      const rows = [];
+      for (const child of v.scrollContainer.children) {
+        const item = child.getComponents(cc.Component).find((c) => c && typeof c.setIndex === 'function' && typeof c.onClick === 'function');
+        if (!item) continue;
+        rows.push(item.index);
+        if (item.index !== index) continue;
+        const button = child.getComponent(cc.Button) ?? child.getComponentInChildren(cc.Button);
+        if (button) return this.press(button) ? 'pressed' : 'not pressable';
+        // No cc.Button on the row in this version's prefab: its own onClick is what a press would call, and it is what sends
+        // ON_SCROLL_CLICK up with the index (T328/BetHistoryScrollItem.js:11-20).
+        item.onClick();
+        return 'pressed';
+      }
+      return `no row ${index} among ${JSON.stringify(rows)}`;
+    },
+    // A respin has no row of its own: the page of one is reached by this arrow, which the client shows only where the spin on screen
+    // was followed by respins (BetDetailHistory9831.renderButtonSpin).
+    detailRespinNext() {
+      const v = this.live('BetDetailHistory9831');
+      const b = v ? v.nextRespinButton : null;
+      if (!b || !b.interactable || !b.node.activeInHierarchy) return 'no respin page';
+      return this.press(b) ? 'pressed' : 'not pressable';
     },
     jackpotRows() {
       const v = this.live('JackpotHistory9831');
@@ -458,6 +558,8 @@ class StepFailed extends Error {}
 const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [],
   foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [],
+  // Every symbol seen standing on a board, and the ones that drew nothing (AK1); and the moment the player pressed back (NK1).
+  boardArt: { seen: {}, blank: [] }, leftAtMs: null, firstError: null, afterLeaving: null,
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -502,6 +604,8 @@ async function attach(context, page) {
   context.on('weberror', (e) => {
     const stack = String(e.error().stack ?? `${e.error().name}: ${e.error().message}`);
     rec.pageErrors.push({ atMs: rec.now(), text: stack.split('\n').slice(0, 3).join(' | ').slice(0, 400), where: stack.split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 4).join(' | ').slice(0, 600) });
+    // The first one whole: the rows above cut the stack to four frames, and a defect of the client is read off the frames below them.
+    rec.firstError ??= { atMs: rec.now(), stack: stack.slice(0, 4_000) };
   });
   await context.exposeBinding('__slotToast', (_, message) => rec.toasts.push({ atMs: rec.now(), message }));
   await context.exposeBinding('__slotThrown', (_, text) => rec.thrown.push({ atMs: rec.now(), text }));
@@ -532,7 +636,21 @@ async function attach(context, page) {
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
-const slot = (page) => ev(page, () => window.__slot.ngokhong());
+// 🔴 Every reading of the scene feeds the picture check, not one board: which symbols AK1 blanks out depends on which ones land, and
+// a single board of twenty cells can miss all ten of the hash-tailed ones (a run of 27/12 drew none of them and the check passed).
+// The run reads the scene hundreds of times, over the base game, the free game and the pop, so what it saw is nearly every symbol -
+// and the check says how many distinct ones it saw, so "clean" cannot mean "looked at nothing".
+const slot = async (page) => {
+  const state = await ev(page, () => window.__slot.ngokhong());
+  for (const cell of state?.cells ?? []) {
+    if (!cell.onScreen || !cell.symbol) continue;
+    rec.boardArt.seen[cell.symbol] = (rec.boardArt.seen[cell.symbol] ?? 0) + 1;
+    if ((cell.opacity === 0 || cell.frame === null) && rec.boardArt.blank.length < 40) {
+      rec.boardArt.blank.push({ symbol: cell.symbol, opacity: cell.opacity, frame: cell.frame, atMs: rec.now() });
+    }
+  }
+  return state;
+};
 
 // ------------------------------------------------------------------------------------------------ the steps
 async function logIn(page) {
@@ -578,7 +696,11 @@ function keyedJackpots() {
 
 // A paid spin through the spin button: its request, the step it is answered with, and what the books hold of the session.
 // 🔴 Variant B: a step rides FLAT in the message, so what comes back IS the step - `nested` is read only to prove it is empty.
-async function spinThrough(page, label) {
+/// One spin pressed and read back. 🔴 `settle` waits for the session to CLOSE: a spin of this version can owe a respin - every blow
+/// of Wukong's that destroys a monster does - and the client then plays the respins out by itself, a step at a time, while the session
+/// stays open and its `won` keeps growing. A caller that wants the whole spin (what it finally paid) must wait for status 2; the free
+/// game and the one this flow walks out of halfway want it still open, and ask for no settling.
+async function spinThrough(page, label, settle = false) {
   const ready = await until(async () => { const s = await slot(page); return s?.spinnable ? s : null; }, 90_000);
   const from = rec.cc30.length;
   const before = gold();
@@ -587,7 +709,12 @@ async function spinThrough(page, label) {
   const told = await until(() => cc30('in', STATE_UPDATED, from)[0], 20_000);
   const step = told?.data ?? null;
   const nested = step?.[SERVICE] ?? null;
-  const session = step?.id ? sessionOf(step.id) : null;
+  let session = step?.id ? sessionOf(step.id) : null;
+  if (settle && step?.id) {
+    // Long: a spin the server draws freely can AWARD a free game, and the client then plays five to ten free spins and their respins
+    // out by itself before the session closes - minutes, not seconds (a run of 27/12 was still paying at ninety seconds).
+    session = await until(() => { const row = sessionOf(step.id); return row?.status === 2 ? row : null; }, 600_000, 500) ?? session;
+  }
   return { label, ready: Boolean(ready), pressed, from, before, sent: sent?.data ?? null, step, nested, session };
 }
 
@@ -667,7 +794,7 @@ async function main() {
 
     // 4. A paid spin that pays nothing, ordered. 🔴 The step is the body itself: nothing under "9831" (variant B).
     order(ORDER.nothing);
-    const blank = await spinThrough(page, 'nothing');
+    const blank = await spinThrough(page, 'nothing', true);
     const blankWallet = await until(async () => { const s = await slot(page); return walletIs(s.wallet, gold()) ? s : null; }, 30_000);
     rec.step(`a paid spin an operator ordered to pay nothing: ${SPIN_REQUEST} {bId:"${BET_ID}"} answered by ${STATE_UPDATED} whose body IS the step, the session in the books, the ledger = before − ${BET.toLocaleString('en-US')}, the wallet label = the ledger`,
       blank.ready && blank.pressed === 'pressed' && blank.sent?.bId === BET_ID && blank.sent?.betId === undefined
@@ -680,10 +807,18 @@ async function main() {
         step: blank.step ? { id: blank.step.id, sId: blank.step.sId, v: blank.step.v, bId: blank.step.bId, isF: blank.step.isF, s: blank.step.s, ss: blank.step.ss } : null,
         books: blank.session, ledger: gold(), wallet: (blankWallet ?? await slot(page)).wallet });
 
+    // 4b. The board the paid spin stopped on, read whole once so the run has at least one full board behind the picture check at the
+    // end (every other reading feeds it too - see slot()). The grid itself is the server's, and step 4 read it off the wire, so a cell
+    // with no picture is the client's own art: this is the one thing the run looks at that a player SEES on the reels.
+    await until(async () => {
+      const seen = await slot(page);
+      return seen?.cells && seen.cells.length >= CELLS ? seen.cells : null;
+    }, 60_000, 500);
+
     // 5. Two spins the server draws by itself.
     const drawnBefore = gold();
     const drawn = [];
-    for (const round of [1, 2]) drawn.push(await spinThrough(page, `drawn ${round}`));
+    for (const round of [1, 2]) drawn.push(await spinThrough(page, `drawn ${round}`, true));
     const paid = drawn.reduce((sum, s) => sum + (s.session?.won ?? 0), 0);
     const drawnWallet = await until(async () => { const s = await slot(page); return walletIs(s.wallet, gold()) ? s : null; }, 60_000);
     rec.step('two spins the server drew by itself: two sessions in the books, the ledger = before − two bets + what they paid',
@@ -841,11 +976,59 @@ async function main() {
     // The next page is one spin of the session: that is what asks for getHistoryUserSpinDetails.
     const detailFrom = rec.rest.length;
     const pressedNext = await ev(page, () => window.__slot.detailNext());
-    const stepPage = await until(async () => { const d = await ev(page, () => window.__slot.betDetail()); return d?.rows > 0 ? d : null; }, 30_000);
+    const stepPage = await until(async () => {
+      const d = await ev(page, () => window.__slot.betDetail());
+      return d?.rows > 0 && d.drew && [d.drew.normal, d.drew.free, d.drew.respin].filter(Boolean).length === 1 ? d : null;
+    }, 30_000);
     const detailsRest = rec.rest.find((r, i) => i >= detailFrom && r.path === '/history/getHistoryUserSpinDetails');
-    rec.step('the detail\'s next page: getHistoryUserSpinDetails answered and the page of one spin is drawn',
-      pressedNext === 'pressed' && detailsRest?.http === 200 && Boolean(stepPage),
-      { pressed: pressedNext, details: detailsRest ?? null, page: stepPage ?? null });
+    // The list holds one row a step the player can open, plus "Tổng kết", and the respins are NOT rows: the session played here is the
+    // ordered jackpot, whose steps the books count. The panel of the page's own mode being up is renderResult having run to its end -
+    // 🔴 it threw halfway (no result.metaDataDetail) while the table node was already on screen, so "rows > 0" alone said nothing.
+    const listed = popOf(jackpotSession);
+    rec.step('the detail\'s next page: getHistoryUserSpinDetails answered, the page of one spin drawn by the table itself, and the list holds every step but the respins',
+      pressedNext === 'pressed' && detailsRest?.http === 200 && Boolean(stepPage)
+      && stepPage.listRows === listed.steps - listed.respins + 1,
+      { pressed: pressedNext, details: detailsRest ?? null, page: stepPage ?? null, books: listed });
+
+    // 9b. Every other page of the same session, the respins among them through their own arrow. 🔴 The page the POP is on is the only
+    // one that carries latestWinJackpotInfo, and this client reads that field TWO ways in one file - updateWinAmount takes
+    // `a[0].jackpotAmount` (a list) and updateTitleJP takes `e.jackpotId` (an object), the second only where the panel has its
+    // jackpot pictures wired. Walking to that page is what says which reading is alive: a wrong shape is a TypeError, which the
+    // run's "no uncaught error" catches, and the page would draw no panel.
+    const oneOf = (d) => Boolean(d?.drew) && [d.drew.normal, d.drew.free, d.drew.respin].filter(Boolean).length === 1;
+    const at = popStepOf(jackpotSession) ?? { at: -1, row: -1, respin: false };
+    // 🔴 currentPage is set by the press, BEFORE the answer: waiting on it alone reads the page BEFORE this one, and every reading of
+    // the walk comes out one step behind (a run of 27/12 read 70,000 on the pop's page and called the server wrong). The answer is
+    // what to wait for - the client draws inside its own callback - so the walk counts the answers of the detail endpoint.
+    const answers = () => rec.rest.filter((r) => r.path === '/history/getHistoryUserSpinDetails').length;
+    const drewPage = async (index, before) => {
+      await until(() => (answers() > before ? true : null), 30_000, 200);
+      return until(async () => {
+        const d = await ev(page, () => window.__slot.betDetail());
+        return oneOf(d) && d.page === index ? d : null;
+      }, 20_000, 250);
+    };
+    // Its own row first, then the respin arrow for as long as the pop is on a respin of that row.
+    let detailsSeen = answers();
+    const rowPressed = await ev(page, (index) => window.__slot.detailRow(index), at.row);
+    const walked = [await drewPage(at.row, detailsSeen)];
+    for (let page0 = at.row; page0 < at.at; page0++) {
+      detailsSeen = answers();
+      const moved = await until(async () => {
+        const r = await ev(page, () => window.__slot.detailRespinNext());
+        return r === 'pressed' ? r : null;
+      }, 20_000, 250);
+      if (moved !== 'pressed') break;
+      walked.push(await drewPage(page0 + 1, detailsSeen));
+    }
+    const popPage = walked.at(-1);
+    rec.step(`the page the pop is on, opened as a player opens it — row ${at.row}${at.respin ? ` then the respin arrow to step ${at.at}` : ''}: the table drew it, and its own win holds the pool ${pops.jackpot.toLocaleString('en-US')}`,
+      rowPressed === 'pressed' && walked.every(oneOf) && popPage?.page === at.at
+      && popPage.drew?.mode === (at.respin ? 'respin' : 'free')
+      && digits(popPage.titleWin ?? '') >= pops.jackpot,
+      { row: rowPressed, popStep: at,
+        pages: walked.map((d) => (d ? { page: d.page, mode: d.drew?.mode ?? null, titleWin: d.titleWin } : null)), pop: pops.jackpot });
+
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.betDetailClose));
     await page.waitForTimeout(800);
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.betHistoryClose));
@@ -869,9 +1052,23 @@ async function main() {
       { settings: settings9, opened: opened9, rest: jackpotRest ?? null, history: jackpotHistory, pop: popShown, displayName });
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.jackpotHistoryClose));
     await page.waitForTimeout(1_200);
+    // And the settings panel itself, which both histories opened from and which stays up over the back button.
+    await ev(page, () => window.__slot.pressAt(window.__slot.AT.settingsClose));
+    await page.waitForTimeout(1_200);
 
-    // 10. Out to the lobby.
+    // 10. Out to the lobby. 🔴 This is the step NK1 breaks (SpineMissionPanel9831.onDestroy throws inside runSceneImmediate, the old
+    // scene already pulled and the lobby not yet up): it needs a client build that carries chat 04's NK1 package. The moment of the
+    // press is kept, and five seconds later the run writes down what the page is standing on - the evidence the client lane reads.
+    rec.leftAtMs = rec.now();
     const left = await ev(page, () => window.__slot.back());
+    await page.waitForTimeout(5_000);
+    rec.afterLeaving = {
+      scene: await ev(page, () => (cc.director.getScene() ? cc.director.getScene().name : null)).catch((e) => `unreadable: ${String(e).slice(0, 120)}`),
+      pageErrors: rec.pageErrors.length,
+      firstError: rec.firstError,
+    };
+    console.log(`NOTE five seconds after the back button: the scene is ${JSON.stringify(rec.afterLeaving.scene)}, ${rec.afterLeaving.pageErrors} page errors so far`);
+    if (rec.firstError) console.log(`NOTE the first page error of the run, whole:\n${rec.firstError.stack}`);
     const lobby = await until(async () => {
       const s = await ev(page, () => window.__slot.state()).catch(() => null);
       const g = await slot(page).catch(() => null);
@@ -883,8 +1080,27 @@ async function main() {
       return s?.labels.some((l) => digits(l) === ledger) ? s : null;
     }, 30_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `ngokhong-${cfg.portal}-lobby.png`) });
-    rec.step('out through the back button: the lobby again, its label = the ledger',
-      left === 'pressed' && Boolean(lobby) && Boolean(labelledLobby), { left, labels: labelledLobby?.labels ?? lobby?.labels ?? null, ledger });
+    rec.step('out through the back button: the lobby again, its label = the ledger (🔴 needs a client build carrying NK1, 2712b or later)',
+      left === 'pressed' && Boolean(lobby) && Boolean(labelledLobby),
+      { left, labels: labelledLobby?.labels ?? lobby?.labels ?? null, ledger, afterLeaving: rec.afterLeaving });
+
+    // 10b. In again, and out again. A scene that was torn down badly the first time takes its wreckage into the second: the board
+    // comes back with pictures missing or the game does not open at all, which one trip through cannot show (chat 04, NK1).
+    const again = await until(() => ev(page, (id) => { const o = window.__slot.openGame(id); return o === 'no tile' ? null : o; }, TILE).catch(() => null), 30_000, 1_000);
+    const board = await until(async () => {
+      const seen = await slot(page);
+      return seen?.ready && seen.cells && seen.cells.length >= CELLS ? seen : null;
+    }, 90_000, 500);
+    const onBoard = (board?.cells ?? []).filter((cell) => cell.onScreen && cell.symbol);
+    const leftAgain = await ev(page, () => window.__slot.back());
+    const lobbyAgain = await until(async () => {
+      const st = await ev(page, () => window.__slot.state()).catch(() => null);
+      const g = await slot(page).catch(() => null);
+      return st?.loggedIn && st.lobby && !g ? st : null;
+    }, 90_000, 500);
+    rec.step('in again from the lobby and out again: the board comes up whole the second time too, and the lobby comes back (🔴 NK1 again)',
+      again === 'tile pressed' && Boolean(board) && onBoard.length >= CELLS && leftAgain === 'pressed' && Boolean(lobbyAgain),
+      { opened: again, cells: onBoard.length, wallet: board?.wallet ?? null, left: leftAgain, labels: lobbyAgain?.labels ?? null });
 
     // 11. The money.
     const { bet: stakedAll, won: paidAll } = books();
@@ -904,6 +1120,22 @@ try {
   await rec.page?.screenshot({ path: path.join(cfg.artifacts, `ngokhong-${cfg.portal}-failed.png`) }).catch(() => {});
   if (!(error instanceof StepFailed)) console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
 }
+// 🔴 AK1, and the one check here that can be red while the server is right: every symbol standing on the board the paid spin stopped
+// on draws its own picture (step 4b read the cells). A blank one keeps the picture of the symbol that stood there before and goes to
+// opacity 0 - changeToSymbol found no picture under the name and said nothing. It is NOT excused: a build carrying chat 04's AK1
+// package turns it green by itself, and the map only names where the defect is already known, so an unexpected build says so.
+function boardArt() {
+  const seen = Object.keys(rec.boardArt.seen).sort();
+  const cells = Object.values(rec.boardArt.seen).reduce((sum, n) => sum + n, 0);
+  const blank = rec.boardArt.blank;
+  const name = `every symbol this run saw standing on a board draws its own picture (${seen.length} symbols over ${cells} cells read)`;
+  const known = BUNDLE_ART_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`) === cfg.clientTable;
+  const where = blank.length === 0 ? ''
+    : ` — 🔴 AK1 on build ${cfg.clientCommit.slice(0, 9)}, ${known ? 'the build this defect is known on' : 'a build this flow has not seen it on'}`
+      + `: ${[...new Set(blank.map((cell) => cell.symbol))].sort().join(', ')} with no picture; chat 04's AK1 package is the fix`;
+  return [`${name}${where}`, cells >= CELLS && blank.length === 0,
+    { build: cfg.clientCommit, table: cfg.clientTable, knownDefectiveBuild: known, symbols: seen, cells, blank: blank.slice(0, 10) }];
+}
 const sockets = [...new Set(rec.sockets.map((s) => s.host))];
 // No defect is excused here: the builds this phase runs on carry the fixes for LD1 and JP1 that e2e/genb-witcher-flow.mjs still has to
 // excuse on the older ones.
@@ -915,6 +1147,7 @@ const checks = [
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
   ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
   ['every cc30 frame read', rec.decodeErrors.length === 0, rec.decodeErrors.slice(0, 5)],
+  boardArt(),
 ];
 for (const [name, passed, detail] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
