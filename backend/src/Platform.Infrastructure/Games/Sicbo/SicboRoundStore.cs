@@ -30,10 +30,16 @@ namespace Platform.Infrastructure.Games.Sicbo;
 /// Whether public sign-up is closed (<see cref="IdentityOptions.RegistrationClosed"/>): only then do the admin's levers run at
 /// a close (docs/TINH-NANG-CHO-PHEP.md). Without one (tests of the plain game), every close is the plain one.
 /// </param>
-public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, IConfiguration? configuration = null) : ISicboRoundStore
+/// <param name="gameId">
+/// The version this store keeps the rounds of (<see cref="SicboVariants"/>): every statement names it, so two versions of the
+/// family never read or move one another's rounds (CLAUDE.md §2, a game's family and its versions).
+/// </param>
+public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : ISicboRoundStore
 {
-    /// <summary>The client's gid, and the game's row in game.lease and game.game_switch.</summary>
-    public const short GameId = 407;
+    /// <summary>The canonical game id of this store's version, and the game's row in game.lease and game.game_switch.</summary>
+    public short GameId { get; } = SicboVariants.Find(gameId) is not null
+        ? gameId
+        : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
 
     /// <summary>The roll of the auto-lose dial and its ties: money is decided, so the operating system's generator (CLAUDE.md rule 15).</summary>
     private static readonly CryptoRandomSource LeverRandom = new();
@@ -391,7 +397,7 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
     }
 
     /// <summary>The close's UPDATE (1 → 2), laying <paramref name="steered"/> when given; it must touch the round the close locked.</summary>
-    private static async Task CloseRowAsync(
+    private async Task CloseRowAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, SicboLease lease, long roundId, CloseDecision? steered, RoundSchedule schedule, CancellationToken cancellationToken)
     {
         await using var close = new NpgsqlCommand(
@@ -430,7 +436,7 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
     /// pending for the round — or its row is locked by the admin clearing it right now (SKIP LOCKED: the close never waits on
     /// the admin; the next close cancels it).
     /// </summary>
-    private static async Task<(long? Id, ResultOrder? Order)> TakeSetResultAsync(
+    private async Task<(long? Id, ResultOrder? Order)> TakeSetResultAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, CancellationToken cancellationToken)
     {
         await using (var stale = new NpgsqlCommand(
@@ -1380,7 +1386,7 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
     private static readonly IReadOnlyDictionary<int, long> Empty = new Dictionary<int, long>();
 
     /// <summary>$1 holder, $2 epoch, $3 game: the parameters <see cref="HeldBy"/> and the lease rows name.</summary>
-    private static void AddLease(NpgsqlCommand command, SicboLease lease)
+    private void AddLease(NpgsqlCommand command, SicboLease lease)
     {
         command.Parameters.Add(Uuid(lease.HolderId));
         command.Parameters.Add(Bigint(lease.Epoch));

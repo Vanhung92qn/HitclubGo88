@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Ledger;
+using Platform.Protocol.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Baccarat;
@@ -43,6 +44,9 @@ internal static class BaccaratHosting
             .AddSingleton(provider => new BaccaratRoom(
                 provider.GetRequiredService<Cc30Clock>(),
                 provider.GetRequiredService<BaccaratOptions>().GameId,
+                BaccaratWire.ServiceId,
+                BaccaratWire.TableId,
+                BaccaratWire.SeatCount,
                 provider.GetService<BotChatTails>(),
                 provider.GetService<IBotKnobs>()))
             .AddSingleton<BaccaratCrowd>()

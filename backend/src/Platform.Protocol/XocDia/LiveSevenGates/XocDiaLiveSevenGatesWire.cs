@@ -276,7 +276,7 @@ public sealed class XocDiaLiveSevenGatesFrames : ILiveGenerationBWire
                 ["eid"] = Whole(pop.Eid),
                 ["tJpV"] = Whole(pop.Amount),
                 ["us"] = new JsonArray([.. pop.Shares.Select(share => (JsonNode)new JsonObject { ["u"] = share.Name, ["jpV"] = Whole(share.Won) })]),
-                ["T"] = pop.LocalTime.ToString(PopTimeFormat, CultureInfo.InvariantCulture),
+                ["T"] = pop.Time,
             })]),
         };
         if (pops.Count > 0)

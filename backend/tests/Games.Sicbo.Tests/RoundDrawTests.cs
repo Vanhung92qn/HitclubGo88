@@ -50,9 +50,34 @@ public sealed class RoundDrawTests
         Assert.False(Commitment.IsKey(new string('a', 36)));
         Assert.False(Commitment.IsKey(new string('a', 53)));
         Assert.True(Commitment.IsKeyR(new string('a', 5)));
+        Assert.True(Commitment.IsKeyR(new string('a', 7)));
         Assert.True(Commitment.IsKeyR(new string('a', 12)));
         Assert.False(Commitment.IsKeyR(new string('a', 4)));
+        Assert.False(Commitment.IsKeyR(new string('a', 6)));
         Assert.False(Commitment.IsKeyR(new string('a', 13)));
+        Assert.Equal(7, Commitment.BracketedKeyRLength);
+    }
+
+    [Fact]
+    public void A_version_that_brackets_its_keyr_commits_to_the_same_dice_written_in_brackets()
+    {
+        // Sicbo Dragon writes the visible half "[d1-d2-d3]" (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §7.2-7.3), because its history
+        // popup splits one field at exactly 7 characters. The hash is still of keyR + "|" + key, with the dice in it.
+        Assert.Equal("[5-3-6]", Commitment.KeyROf(new Dice(5, 3, 6), bracketed: true));
+        Assert.Equal(Commitment.BracketedKeyRLength, Commitment.KeyROf(new Dice(5, 3, 6), bracketed: true).Length);
+        Assert.True(Commitment.IsKeyR(Commitment.KeyROf(new Dice(5, 3, 6), bracketed: true)));
+        Assert.Equal("5-3-6", Commitment.KeyROf(new Dice(5, 3, 6)));
+
+        var draws = DiceThenBonus.Concat(Enumerable.Repeat(0, Commitment.KeyLength)).ToArray();
+        var bracketed = RoundDraw.Draw(new BonusTests.ScriptedSource(draws), BonusOdds.Approved, bracketedKeyR: true);
+        var plain = RoundDraw.Draw(new BonusTests.ScriptedSource(draws), BonusOdds.Approved);
+        Assert.Equal("[2-2-5]", bracketed.KeyR);
+        Assert.Equal((plain.Dice, plain.Bonus, plain.Key), (bracketed.Dice, bracketed.Bonus, bracketed.Key));
+        Assert.Equal(Commitment.Md5Of("[2-2-5]", bracketed.Key), bracketed.Md5);
+
+        // It binds as the plain one does: no other roll, written the same way, opens it.
+        Assert.NotEqual(bracketed.Md5, plain.Md5);
+        Assert.NotEqual(bracketed.Md5, Commitment.Md5Of(Commitment.KeyROf(new Dice(2, 2, 6), bracketed: true), bracketed.Key));
     }
 
     private static readonly int[] DiceThenBonus = [1, 1, 4, 0, 1, 50];

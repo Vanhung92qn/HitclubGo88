@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Games.Sicbo;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Tests;
@@ -114,7 +115,7 @@ public sealed class SicboNarrationTests
             Round(SicboRoundStatus.Settled, gn: 117, dice: new Dice(2, 2, 2), bonus: new RoundBonus(11, 5)),
         };
 
-        var facts = SicboNarration.Facts(SicboOptions.Production, shown, currentGn: 121);
+        var facts = SicboNarration.Facts(SicboVariants.TaiPhu, shown, currentGn: 121);
 
         Assert.Equal([4, 3, 3, 11], facts.ResultHistory);
         Assert.Equal(new SicboLastResult(3, 4, 2, 4), facts.LastResult);
@@ -135,11 +136,11 @@ public sealed class SicboNarrationTests
     {
         var shown = Enumerable.Range(0, 20).Select(i => Round(SicboRoundStatus.Settled, gn: 100 - i, dice: new Dice(1, 2, 3))).ToList();
 
-        var facts = SicboNarration.Facts(SicboOptions.Production, shown, currentGn: 101);
+        var facts = SicboNarration.Facts(SicboVariants.TaiPhu, shown, currentGn: 101);
 
         Assert.Equal(SicboNarration.HistoryLength, facts.ResultHistory.Count);
         Assert.Null(facts.LastBonus);
-        Assert.Null(SicboNarration.Facts(SicboOptions.Production, [], 1).LastResult);
+        Assert.Null(SicboNarration.Facts(SicboVariants.TaiPhu, [], 1).LastResult);
     }
 
     /// <summary>
@@ -162,7 +163,7 @@ public sealed class SicboNarrationTests
         ];
 
         var wins = SicboNarration.Wins(round, bets, seated: [501, 502, 509]);
-        var pfe = SicboFrames.Finish(7, 120, SicboRoom.TableId, 4, 1_000, 2_000, wins, recipientId: 504);
+        var pfe = SicboFrames.Finish(7, 120, SicboWire.TableId, 4, 1_000, 2_000, wins, recipientId: 504);
 
         Assert.Equal("2,3,10,32,37,38,52", pfe["gwr"]!.GetValue<string>());
         // Net over the table: Tài 500,000 + 1,000; Đôi 6: (10,000 + 2,000) × 109; Tổng 17: 25,000 × 60 — in hundredths.
@@ -183,7 +184,7 @@ public sealed class SicboNarrationTests
         var round = Round(SicboRoundStatus.Settled, dice: new Dice(1, 2, 3));
         var wins = SicboNarration.Wins(round, [new PlacedBet(1, 501, 4, 1_000)], seated: [501]);
 
-        var pfe = SicboFrames.Finish(3, 120, SicboRoom.TableId, 4, 1_000, 2_000, wins, recipientId: 999);
+        var pfe = SicboFrames.Finish(3, 120, SicboWire.TableId, 4, 1_000, 2_000, wins, recipientId: 999);
 
         Assert.Equal("501:4|20,999:", pfe["prd"]!.GetValue<string>());
         Assert.Equal("501:20", pfe["pwr"]!.GetValue<string>());
@@ -198,8 +199,8 @@ public sealed class SicboNarrationTests
         var round = Round(SicboRoundStatus.Settled, dice: new Dice(6, 6, 5));
         var wins = SicboNarration.Wins(round, [new PlacedBet(1, 504, 3, 1_000), new PlacedBet(2, 505, 4, 1_000)], seated: [501]);
 
-        Assert.Equal("504:20", SicboFrames.Finish(7, 120, SicboRoom.TableId, 4, 1_000, 2_000, wins, recipientId: 504)["pwr"]!.GetValue<string>());
-        Assert.Equal("a:20", SicboFrames.Finish(7, 120, SicboRoom.TableId, 4, 1_000, 2_000, wins, recipientId: 505)["pwr"]!.GetValue<string>());
+        Assert.Equal("504:20", SicboFrames.Finish(7, 120, SicboWire.TableId, 4, 1_000, 2_000, wins, recipientId: 504)["pwr"]!.GetValue<string>());
+        Assert.Equal("a:20", SicboFrames.Finish(7, 120, SicboWire.TableId, 4, 1_000, 2_000, wins, recipientId: 505)["pwr"]!.GetValue<string>());
     }
 
     /// <summary>
@@ -227,7 +228,7 @@ public sealed class SicboNarrationTests
     [Fact]
     public void A_catch_up_answers_with_both_command_id_fields_and_rows_carry_stakes_only_once_there_are_some()
     {
-        var empty = new SicboPlayerState(5, 120, SicboRoom.TableId, new SicboSeat(42, "an", "avatar_03", 10_000), new Dictionary<int, long>(), 0, 0);
+        var empty = new SicboPlayerState(5, 120, SicboWire.TableId, new Cc30TableSeat(42, "an", "avatar_03", 10_000), new Dictionary<int, long>(), 0, 0);
         var row = SicboFrames.Player(empty);
         Assert.Equal(["v", "gn", "tId", "pi", "st", "mn"], row.Select(p => p.Key));
         Assert.Equal("42:an:avatar_03:100:0:", row["pi"]!.GetValue<string>());
@@ -238,7 +239,7 @@ public sealed class SicboNarrationTests
         Assert.Equal(15_000, played["ttb"]!.GetValue<long>());
         Assert.Equal("4:3", played["idx"]!.GetValue<string>());
 
-        var mst = SicboFrames.MultiState("42", SicboRoom.TableId, row, new JsonObject(), "c-1");
+        var mst = SicboFrames.MultiState("42", SicboWire.TableId, row, new JsonObject(), "c-1");
         Assert.Equal("c-1", mst["cId"]!.GetValue<string>());
         Assert.Equal("c-1", mst["commandId"]!.GetValue<string>());
     }
@@ -262,12 +263,12 @@ public sealed class SicboNarrationTests
         ];
 
         var tbr = SicboFrames.TableBetting(
-            SicboRoom.TableId,
+            SicboWire.TableId,
             5,
             121,
             new Dictionary<int, long> { [1] = 6_000, [3] = 31_000, [44] = 50_000 },
             SicboNarration.NewBets(bets, seated),
-            [new SicboSeat(504, "an", "avatar_03", 9_980_000), new SicboSeat(77, "binh", "avatar_07", 58_100_980)]);
+            [new Cc30TableSeat(504, "an", "avatar_03", 9_980_000), new Cc30TableSeat(77, "binh", "avatar_07", 58_100_980)]);
 
         Assert.Equal("""[{"504":"3:200"},{"77":"1:60"},{"a":"3:110,44:500"}]""", tbr["lbd"]!.ToJsonString());
         Assert.Equal("504:99800,77:581009.8", tbr["psm"]!.GetValue<string>());
@@ -275,7 +276,7 @@ public sealed class SicboNarrationTests
         Assert.Equal((5L, "#121"), (tbr["v"]!.GetValue<long>(), tbr["gn"]!.GetValue<string>()));
 
         Assert.Same(SicboNewBets.None, SicboNarration.NewBets([], seated));
-        var quiet = SicboFrames.TableBetting(SicboRoom.TableId, 6, 121, new Dictionary<int, long>(), SicboNewBets.None, []);
+        var quiet = SicboFrames.TableBetting(SicboWire.TableId, 6, 121, new Dictionary<int, long>(), SicboNewBets.None, []);
         Assert.Equal(("[]", ""), (quiet["lbd"]!.ToJsonString(), quiet["psm"]!.GetValue<string>()));
     }
 
@@ -287,8 +288,8 @@ public sealed class SicboNarrationTests
     }
 
     private static SicboView View(SicboRoundRecord round, SicboPhase phase) =>
-        new(round, phase, Opens, Opens, new Dictionary<int, long>(), SicboNarration.Facts(SicboOptions.Production, [], round.Gn), null);
+        new(round, phase, Opens, Opens, new Dictionary<int, long>(), SicboNarration.Facts(SicboVariants.TaiPhu, [], round.Gn), null);
 
     private static SicboTableState State() =>
-        new(SicboRoom.TableId, 1, 121, 0, [], 0, 0, 0, new Dictionary<int, long>(), null);
+        new(SicboWire.TableId, 1, 121, 0, [], 0, 0, 0, new Dictionary<int, long>(), null);
 }

@@ -14,6 +14,26 @@ public enum BauCuaRoundStatus : short
     Voiding = 5,
 }
 
+/// <summary>
+/// A round's six-digit lucky number (<c>game.baucua_round.jp_ticket</c>, V910): Bầu Cua Mini shows one for every round, and its
+/// jackpot history reads it. Drawn at the open by the round's cryptographic source, kept as the schedule is.
+/// </summary>
+public static class BauCuaJackpotTicket
+{
+    /// <summary>The highest number: six digits, as the client pads them (RNGBaseUtil.formatJackpotNo, width 6).</summary>
+    public const int Most = 999_999;
+
+    /// <summary>How many there are.</summary>
+    public const int Count = Most + 1;
+
+    /// <summary>One from <paramref name="source"/>, each equally likely.</summary>
+    public static int Draw(IRandomSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.NextBelow(Count);
+    }
+}
+
 /// <summary>The lease of a Bau Cua version's game as one process holds it: transitions name its holder and epoch.</summary>
 public sealed record BauCuaLease(string Host, Guid HolderId, long Epoch);
 
@@ -46,7 +66,8 @@ public sealed record BauCuaRoundRecord(
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
     Dice Dice,
-    BauCuaReels? Reels = null)
+    BauCuaReels? Reels = null,
+    int? JackpotTicket = null)
 {
     /// <summary>Live: its money is not done (open, closed, frozen to void).</summary>
     public bool IsLive => Status is BauCuaRoundStatus.Open or BauCuaRoundStatus.Closed or BauCuaRoundStatus.Voiding;

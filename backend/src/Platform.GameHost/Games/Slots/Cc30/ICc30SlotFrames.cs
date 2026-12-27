@@ -74,13 +74,13 @@ internal static class Cc30SlotFrame
 {
     /// <summary>
     /// The bet levels as <c>mb</c> carries them: "key;value" joined by commas; the client keys each by its first character (DIR:404-416),
-    /// so the tenth is "a;…" (<see cref="BetLadder.KeyOf"/>) — "10;…" would be read as a second level 1.
+    /// so the tenth is "a;…" and the eleventh "b;…" (<see cref="BetLadder.KeyOf"/>) — "10;…" would be read as a second level 1.
     /// </summary>
     public static string Ladder(IReadOnlyList<long> values) =>
         string.Join(',', values.Select((value, at) => string.Create(CultureInfo.InvariantCulture, $"{BetLadder.KeyOf(at + 1)};{value}")));
 
     /// <summary>
-    /// A pool's key in the client's jackpots (Jackpot.ts:117-120): the version's prefix, the bet key ("a" for the tenth level) and the
+    /// A pool's key in the client's jackpots (Jackpot.ts:117-120): the version's prefix, the bet key ("a" for the tenth level, "b" for the eleventh) and the
     /// tier. The family's own shape; a version whose client reads one key a tier asks through <see cref="ICc30SlotFrames.PoolKeyOf"/>.
     /// </summary>
     public static string PoolKey(string prefix, int betLevel, JackpotTier tier) =>
@@ -90,6 +90,44 @@ internal static class Cc30SlotFrame
     public static string Amount(long amount) => amount.ToString(CultureInfo.InvariantCulture);
 
     public static string Decimals(long amount) => amount.ToString("0.00", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// An amount with FOUR decimals, as a pay line of a slotlib client carries it ("1;3;15000.0000;Q;3.0": every <c>pl</c> entry of the
+    /// recorded frames of Nhịp Điệu Sân Cỏ, ktek_slotv3_9710/_frompack/9710-Tutorials-VND.json). The client reads it with
+    /// <c>Number()</c> (SlotUtils.convertPayLine, slotlib.js:8980-8996), so the places are the recording's shape, not its arithmetic.
+    /// </summary>
+    public static string Decimals4(long amount) => amount.ToString("0.0000", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// A boolean as a frame of a client with USE_SHORT_PARAM carries it: the text "T" or "F", which the client's key mapping turns into a
+    /// real boolean (slotlib's <c>pt</c> marks <c>isF</c> and <c>isT</c> Boolean). A client without it is sent a real JSON boolean.
+    /// </summary>
+    public static string Flag(bool value) => value ? "T" : "F";
+
+    /// <summary>
+    /// The head every frame of a client with USE_SHORT_PARAM carries, in the order the recorded frames of such a client have it: the play
+    /// session, the service, the command (none on a resume), the step's number, the bet, and the two flags. <c>isT</c> is written here and
+    /// nowhere else, because trial play adds its own <c>isTrialMode</c> AFTER it and the later of the two stands
+    /// (<see cref="Platform.GameHost.Games.Slots.Cc30.Cc30SlotTrial"/>). A version adds its state, its grid and its winnings to this.
+    /// </summary>
+    public static JsonObject ShortHead(string serviceId, Guid publicId, int version, string? commandId, string betId, bool finished)
+    {
+        var frame = new JsonObject
+        {
+            ["id"] = publicId.ToString("D"),
+            ["sId"] = serviceId,
+        };
+        if (commandId is not null)
+        {
+            frame["cId"] = commandId;
+        }
+
+        frame["v"] = version;
+        frame["bId"] = betId;
+        frame["isF"] = Flag(finished);
+        frame["isT"] = Flag(false);
+        return frame;
+    }
 }
 
 /// <summary>

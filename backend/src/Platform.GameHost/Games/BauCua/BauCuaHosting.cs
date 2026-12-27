@@ -62,7 +62,8 @@ internal static class BauCuaHosting
                 gameId,
                 configuration,
                 options.Bonus,
-                layout: options.Reels))
+                layout: options.Reels,
+                luckyNumbers: options.DrawsLuckyNumber))
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaHistoryStore(provider.GetRequiredService<NpgsqlDataSource>(), gameId))
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaRoundView(
                 provider.GetRequiredKeyedService<IBauCuaRoundStore>(gameId),

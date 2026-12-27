@@ -132,7 +132,35 @@ public sealed record GateLimits
     /// </summary>
     public static GateLimits Measured { get; } = new([.. Gates.All.Select(MeasuredLimit)]);
 
+    /// <summary>
+    /// Sicbo Dragon's <c>mxa</c>, read from its own bundle's help popup, whose labels still carry the former operator's
+    /// numbers (Client/hitclub/assets/subgames/ktek_rng_3998/_frompack/e06f8b18/HelpPopup.prefab, the nodes t-x, c-l, doi,
+    /// bao, bo_ba, cap_so, cuoc_1_mat and tong_*; the Go88 client's copy of the bundle says the same). The popup prints
+    /// them through convertNumberToK (T414/ListGateMaxBetAmount3998.js:97), so "200M" is 200,000,000 whole coins:
+    /// Tài/Xỉu/Chẵn/Lẻ 200,000,000 · Đôi, Bão bất kỳ, 1 mặt 25,000,000 · Bộ ba 2,500,000 · Cặp 50,000,000 ·
+    /// Tổng 4/17 5,000,000, 5/16 10,000,000, 6/15 25,000,000, 7–14 50,000,000 — a fifth of Tài Phú's in every row.
+    /// The same popup's rate labels print the family's paytable unchanged (1:2, 1:11, 1:31, 1:181, 1:6, 1:2, and the
+    /// totals 61, 31, 18, 13, 9, 7, 7), which is why Dragon reuses <see cref="Paytable"/> whole.
+    /// </summary>
+    public static GateLimits Dragon { get; } = new([.. Gates.All.Select(DragonLimit)]);
+
     public long Of(int gateId) => _limits[Gates.Of(gateId).Id - 1];
+
+    private static long DragonLimit(Gate gate) => gate.Kind switch
+    {
+        GateKind.Even or GateKind.Odd or GateKind.Tai or GateKind.Xiu => 200_000_000,
+        GateKind.SpecificDouble or GateKind.AnyTriple or GateKind.SingleFace => 25_000_000,
+        GateKind.SpecificTriple => 2_500_000,
+        GateKind.TwoDiceCombination => 50_000_000,
+        GateKind.Total => gate.Total switch
+        {
+            4 or 17 => 5_000_000,
+            5 or 16 => 10_000_000,
+            6 or 15 => 25_000_000,
+            _ => 50_000_000,
+        },
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate.Kind, "Unknown gate kind."),
+    };
 
     private static long MeasuredLimit(Gate gate) => gate.Kind switch
     {

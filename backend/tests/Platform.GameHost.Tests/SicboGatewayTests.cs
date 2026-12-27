@@ -54,16 +54,16 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         await using var client = await host.ConnectAsync(player.Tokens.AccessToken);
 
         var nlr = await client.JoinAsync(player.Tokens.AccessToken);
-        Assert.Equal(SicboRoom.TableId, nlr["userInfo"]!["tableId"]!.GetValue<string>());
+        Assert.Equal(SicboWire.TableId, nlr["userInfo"]!["tableId"]!.GetValue<string>());
         var row = nlr[player.PlayerId.ToString(CultureInfo.InvariantCulture)]!;
         Assert.Equal(Grant, row["mn"]!.GetValue<long>());
         Assert.Equal($"{player.PlayerId}:sicboshow1:{SicboRoom.AvatarOf(player.PlayerId)}:100000:0:", row["pi"]!.GetValue<string>());
-        var table = nlr[SicboRoom.TableId]!;
+        var table = nlr[SicboWire.TableId]!;
         Assert.Equal(1_000, table["bam"]!.GetValue<long>());
         Assert.Equal("1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000", table["rob"]!.GetValue<string>());
         Assert.Equal("presence-3979", nlr["gc"]!.GetValue<string>());
 
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         var betting = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
         var gn = betting.Data["gn"]!.GetValue<string>();
 
@@ -132,8 +132,8 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         await using var two = await host.ConnectAsync(second.Tokens.AccessToken);
         await one.JoinAsync(first.Tokens.AccessToken);
         await two.JoinAsync(second.Tokens.AccessToken);
-        await one.OpenChannelAsync(SicboRoom.TableNamespace);
-        await two.OpenChannelAsync(SicboRoom.TableNamespace);
+        await one.OpenChannelAsync(SicboWire.TableNamespace);
+        await two.OpenChannelAsync(SicboWire.TableNamespace);
 
         // Equal money: the lower id first. A round seated while the second was joining does not have it: the next one does.
         var seats = string.Join(',', new[] { first, second }.OrderBy(p => p.PlayerId).Select(p => $"{p.PlayerId}:{p.DisplayName}:{SicboRoom.AvatarOf(p.PlayerId)}:100000:"));
@@ -160,7 +160,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var player = await host.SignUpAsync("sicbo002", "sicboshow2");
         await using var client = await host.ConnectAsync(player.Tokens.AccessToken);
         await client.JoinAsync(player.Tokens.AccessToken);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
 
         // While the table takes bets: refused for its round number alone, never placed on the round that runs.
@@ -186,7 +186,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await client.JoinAsync(token);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         var gn = (await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct)).Data["gn"]!.GetValue<string>();
 
         static JsonArray On(string gate, long amount) => [new JsonObject { ["type"] = gate, ["betAmount"] = amount }];
@@ -238,7 +238,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await client.JoinAsync(token);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         // A round from its start: its whole betting time ahead.
         await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
         var gn = (await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct)).Data["gn"]!.GetValue<string>();
@@ -272,7 +272,14 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         // Nothing more for it before the round locks.
         var after = await client.NextAsync(m => m.Event is "ep" or "cbr" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
         Assert.Equal("tsu", after.Event);
-        Assert.Equal(Grant - 2_000, Assert.Single(await host.Db.Ledger.ReadPlayerBalancesAsync([player.PlayerId], Ct)).Gold);
+        // Charged once. Asked of the entries, not of the balance: on a loaded machine the round is settled, and a win paid, by now.
+        Assert.Equal(-2_000L, await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT coalesce(sum(e.amount), 0)::bigint
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+             WHERE a.kind = {(short)AccountKind.PlayerMain} AND a.owner_id = {player.PlayerId} AND e.amount < 0
+            """));
     }
 
     /// <summary>
@@ -289,12 +296,12 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await client.JoinAsync(token);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
 
         JsonObject Chat(string content) => new()
         {
-            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3979", ["groupId"] = SicboRoom.TableId, ["content"] = content,
+            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3979", ["groupId"] = SicboWire.TableId, ["content"] = content,
         };
 
         await client.RequestAsync("chat-message", Chat("999999999:::Emotion_23"));
@@ -306,7 +313,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
 
         await client.RequestAsync("get-chat-history", new JsonObject
         {
-            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3979", ["groupId"] = SicboRoom.TableId, ["numberRecord"] = 40,
+            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3979", ["groupId"] = SicboWire.TableId, ["numberRecord"] = 40,
         });
         var history = await client.NextAsync(m => m.Event == "chat-history", Ct);
         Assert.Equal([id + ":::Emotion_23"], history.Data["listMessageChat"]!.AsArray().Select(row => row!["content"]!.GetValue<string>()));
@@ -403,12 +410,12 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await client.JoinAsync(token);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         var id = bot.ToString(CultureInfo.InvariantCulture);
 
         // The player says nothing: a line is the bot's.
         var line = await client.NextAsync(m => m.Event == "chat-message", Ct);
-        Assert.Equal(("sicbobotshow1", SicboRoom.AvatarOf(bot), SicboRoom.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
+        Assert.Equal(("sicbobotshow1", SicboRoom.AvatarOf(bot), SicboWire.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
         var content = line.Data["content"]!.GetValue<string>();
         Assert.StartsWith(id + ":::", content, StringComparison.Ordinal);
         var text = content[(id.Length + 3)..];
@@ -418,7 +425,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
 
         await client.RequestAsync("get-chat-history", new JsonObject
         {
-            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3979", ["groupId"] = SicboRoom.TableId, ["numberRecord"] = 40,
+            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3979", ["groupId"] = SicboWire.TableId, ["numberRecord"] = 40,
         });
         var history = await client.NextAsync(m => m.Event == "chat-history", Ct);
         Assert.Contains(content, history.Data["listMessageChat"]!.AsArray().Select(row => row!["content"]!.GetValue<string>()));
@@ -449,14 +456,14 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await client.JoinAsync(token);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
 
         // A round from its start: the seven richest at the table sit, the player or a guest alike, the richest first (owner,
         // 2026-10-14: "người với bot như nhau, ai nhiều tiền thì được ngồi ghế"), with their money (in hundredths).
         var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
         var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
-        Assert.Equal(SicboRoom.SeatCount, seats.Count);
+        Assert.Equal(SicboWire.SeatCount, seats.Count);
         var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
         Assert.All(seats.Where(seat => seat[0] != id), seat =>
@@ -596,13 +603,13 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await client.JoinAsync(token);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
 
         // A round from its start: seven seats, names or the player, the richest first.
         var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
         var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
-        Assert.Equal(SicboRoom.SeatCount, seats.Count);
+        Assert.Equal(SicboWire.SeatCount, seats.Count);
         var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
         Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));
@@ -670,7 +677,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         Assert.Equal("g-1", mst.Data["commandId"]!.GetValue<string>());
         Assert.Equal("g-1", mst.Data["cId"]!.GetValue<string>());
         Assert.NotNull(mst.Data[player.PlayerId.ToString(CultureInfo.InvariantCulture)]);
-        Assert.NotNull(mst.Data[SicboRoom.TableId]!["rh"]);
+        Assert.NotNull(mst.Data[SicboWire.TableId]!["rh"]);
     }
 
     /// <summary>
@@ -710,11 +717,11 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         var player = await host.SignUpAsync("sicbo014", "sicboshow14");
         await using var client = await host.ConnectAsync(player.Tokens.AccessToken);
         await client.JoinAsync(player.Tokens.AccessToken);
-        await client.OpenChannelAsync(SicboRoom.TableNamespace);
+        await client.OpenChannelAsync(SicboWire.TableNamespace);
         // A round is running: the player is seated in it.
         await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
 
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SicboRoundStore.GameId, open: false, "the tests", "closed for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(SicboVariants.TaiPhuGameId, open: false, "the tests", "closed for the tests", Ct));
 
         var maintenance = await client.NextAsync(
             m => m.Event == "ep" && m.Payload is JsonArray { Count: > 0 } codes && (string?)codes[0]!["code"] == SicboWire.ServerMaintain,
@@ -753,7 +760,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
     private async Task<SicboHost> HostAsync(bool virtualTable = false, bool botChat = false, int crowdNames = 0)
     {
         var db = await fixture.CreateDatabaseAsync();
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboRoundStore.GameId, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboVariants.TaiPhuGameId, open: true, "the tests", "open for the tests", Ct));
         return new SicboHost(db, virtualTable, botChat, crowdNames);
     }
 
@@ -815,7 +822,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
             {
                 // Two fifths of the names in Sicbo's seats, two fifths among its guests at the audience's peak, each for its
                 // whole stint: of 40, ~16 candidates at any hour.
-                var place = $"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}";
+                var place = $"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}";
                 var size = (_crowdNames * 2 / 5).ToString(CultureInfo.InvariantCulture);
                 var stay = CrowdNames.StintMinutes.ToString(CultureInfo.InvariantCulture);
                 builder.UseSetting(CrowdUses.ReserveKey, _crowdNames.ToString(CultureInfo.InvariantCulture));
@@ -826,7 +833,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
             }
 
             builder.ConfigureServices(services =>
-                services.AddSingleton(new SicboOptions(Short, 1_000, GateLimits.Measured, BonusOdds.Approved)));
+                services.AddSingleton(new SicboVariant(SicboVariants.TaiPhuGameId, Short, 1_000, GateLimits.Measured, BonusOdds.Approved)));
         }
 
         public override async ValueTask DisposeAsync()

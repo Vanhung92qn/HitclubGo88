@@ -8,7 +8,7 @@
 //   4. a guest's chat line comes while the page watches, and the pool has grown by the round's end
 //   5. 🔴 the guests moved no money: no row of theirs among the round's players, no ledger entry, no wallet — and the pool grew by their stakes
 //   5b. a round of my own by the table's buttons (Đỏ and bích of the smallest chip): the ledger charged, and the reveal paid — the 5006
-//       told me what I got, the card socket pushed my new balance and the client carries it (the label on the felt lags: §12, package Z)
+//       told me what I got, the card socket pushed my new balance, the client carries it and the felt's label shows it
 //   5c. out to the lobby by the table's own way back and in again by the tile
 //   6. the admin's ask for the hearts entry (the worker's jackpot-pop): that round shows a straight flush of hearts, the page the jackpot
 //   7. the six popups, each opened by its button's handler: shown, no error
@@ -242,18 +242,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// Defects of the RELEASED client this flow records and names rather than fails on — each one the client lane's to patch, not the server's:
-//  · the lobby's jackpot frame carries no Thần Tài row and the release reads it unguarded, so every lobby update dies before the tiles'
-//    labels: patched in the client's source already (docs/cong/go88/VA-CLIENT.md "Vá JP", 7aa7b1547, T588/JackpotsNode.ts:88), not in a build;
-//  · Hắc Hồng's road panel: HHDragonTail.showPopUp reads t[t.length] with no guard while startIndex is 0
-//    (subgames/hachong/scripts/T122/HHDragonTail.ts:286), so HHStatistic.onUpdateLastRoundHandle dies before a mark is drawn. Not patched;
-//  · _updateColorTransition on a cc.Button whose node is gone: the engine's own setter reads _getTarget().color, and _getTarget() is
-//    `this.target ? this.target : this.node` (cocos2d-js-min.46407.js) — both null once the button went with its scene. Measured on the
-//    served build in the step that goes back out to the lobby and in again, where the table's own buttons are destroyed (every step's
-//    `thrown` below says which step a throw rode on). Nothing of the money path is in it; the lane of Đào Vàng records the same throw
-//    of the same release (e2e/genb-daovang-flow.mjs:146-149).
-const KNOWN = [/onUpdateJackPotMini/, /showPopUp/, /_updateColorTransition/];
-const known = (text) => KNOWN.some((one) => one.test(text));
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], chat: [], ends: [], money: [], faq: [], lobbyFrames: 0, lobbyRows: [], lastGids: [], thrownInPlay: null, seen: 0, page: null };
 // Every step carries what was thrown since the step before it: a throw of the client is read back to the step it rode on, named or not.
 function step(name, ok, detail) {
@@ -403,11 +391,8 @@ async function main(browser) {
     opened && seated && seated.entries.length === ENTRIES,
     seated ?? await ev(() => window.__hh.table()).catch(() => null));
   const road = await ev(() => window.__hh.road());
-  const roadDrawn = !rec.errors.some((e) => /showPopUp/.test(e));
-  step(
-    roadDrawn ? 'the road panel drew the rounds behind it' : 'the road panel: this release cannot draw it (HHDragonTail reads past its history)',
-    roadDrawn ? Boolean(road && road.drawn && road.marks > 0) : Boolean(road),
-    { drawn: roadDrawn, road });
+  // A place a round, no more (HH1): the ones past a short history once lit the template's red icon as if they were results.
+  step('the road panel drew the rounds behind it', Boolean(road && road.drawn && road.marks > 0 && road.marks === road.history), { road });
   step('the felt seats guests, and none of my own chips is down', (seated.seats?.length ?? 0) > 0 && seated.mine.every((v) => !v), { seats: seated.seats, mine: seated.mine });
 
   // 4.
@@ -472,22 +457,22 @@ async function main(browser) {
   // 🔴 What the SERVER owes the page, all three read: the reveal told me what I got (5006 p.wm = the round's return), the card socket
   //    pushed my new balance (317 As.gold = the ledger), and the client is carrying it (GamePlayManager.gold). The label on the felt is one
   //    step further on and the client's own: it counts up only when the coins have landed (HHController.coinMovePayoutToMineDone →
-  //    GamePlayManager.refreshMoneyUI), and the released build leaves it at the pre-payout figure — §12's third defect, package Z.
-  const carried = settled && await until(async () => {
+  //    GamePlayManager.refreshMoneyUI), so it is waited for after the balance is carried.
+  const paid = async (read) => settled && until(async () => {
     const seen = await ev(() => window.__hh.purse());
-    return seen && seen.carried === myGold() ? seen : null;
+    return seen && read(seen) === myGold() ? seen : null;
   }, 90_000, 500);
+  const carried = await paid((seen) => seen.carried);
+  const felt = carried && await paid((seen) => digits(seen.gold));
   await shot('payout');
-  const purse = carried ?? await ev(() => window.__hh.purse());
+  const purse = felt || await ev(() => window.__hh.purse());
   const told = rec.ends.find((e) => e.sid === placed.red.sid);
   const pushed = rec.money.filter((m) => m.gold === myGold()).length > 0;
-  const drawn = Boolean(carried) && digits(purse.gold) === myGold();
+  const drawn = Boolean(felt);
   step(
-    drawn
-      ? 'the reveal paid: what I got, my new balance pushed, carried and drawn on the felt'
-      : 'the reveal paid: what I got, my new balance pushed and carried (this release leaves the felt\'s label behind)',
+    'the reveal paid: what I got, my new balance pushed, carried and drawn on the felt',
     // The colour that came pays 2.00 of its stake, whatever the deal: a round that paid me nothing is a settlement that went wrong.
-    settled && carried !== null && told !== undefined && told.wm === won && won >= 2 * chip && pushed,
+    settled && drawn && told !== undefined && told.wm === won && won >= 2 * chip && pushed,
     { ledger: myGold(), purse, staked: 3 * chip, returned: won, told: told ?? null, pushed, drawn, round: roundId });
 
   if (SHORT) return;
@@ -525,7 +510,7 @@ async function main(browser) {
     const popup = await until(() => ev((name) => window.__hh.popup(name), component), 20_000);
     await page.waitForTimeout(1_500);
     await shot(`popup-${component}`);
-    step(`${what} (${component}) opens without an error`, popup && rec.errors.slice(errorsBefore).every(known), { pressed, popup, errors: rec.errors.slice(errorsBefore, errorsBefore + 3) });
+    step(`${what} (${component}) opens without an error`, popup && rec.errors.length === errorsBefore, { pressed, popup, errors: rec.errors.slice(errorsBefore, errorsBefore + 3) });
     if (component === 'HHPopupFAQRemote') {
       // The "?" button's own pages: the portal serves two for the key hacHong, and the popup draws the first of them.
       const pages = await until(() => ev((name) => window.__hh.faqPages(name), component).then((p) => (p && p.pages >= 2 ? p : null)).catch(() => null), 20_000);
@@ -558,12 +543,12 @@ try {
   await browser.close();
 }
 // What the browser throws while it is torn down after the flow is not the client playing: it is named rather than failed on. Anything
-// thrown while the flow ran, the popups' closes included, still fails the run unless KNOWN names it — and every step above carries what
-// was thrown in it, so a named throw can be read back to where it rode.
+// thrown while the flow ran, the popups' closes included, fails the run — and every step above carries what was thrown in it, so a throw
+// can be read back to where it rode.
 const inPlay = rec.errors.slice(0, rec.thrownInPlay ?? rec.errors.length);
-const atTeardown = rec.errors.slice(rec.thrownInPlay ?? rec.errors.length).filter((e) => !known(e));
+const atTeardown = rec.errors.slice(rec.thrownInPlay ?? rec.errors.length);
 if (atTeardown.length > 0) console.log(`NOTE ${atTeardown.length} thrown while the browser was torn down, after the flow — ${JSON.stringify(atTeardown.slice(0, 3))}`);
-for (const [name, seen] of [['no uncaught error while the flow ran', inPlay.filter((e) => !known(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seen] of [['no uncaught error while the flow ran', inPlay], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seen.length === 0 ? 'PASS' : 'FAIL'} ${name}${seen.length === 0 ? '' : ` — ${JSON.stringify(seen.slice(0, 5))}`}`);
   ok = ok && seen.length === 0;
 }

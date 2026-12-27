@@ -115,6 +115,38 @@ public sealed class NaTraGame : ICc30Slot
     // Na Tra carries nothing from one session to the next: what a player carries is never read.
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
+    /// <summary>
+    /// The grid of a paid spin or of a free spin: the fifteen cells, the cells the ways paid on, and the Scatters that carry coins.
+    /// A pick of the jackpot board and a top-up spin show no reel grid.
+    /// </summary>
+    public Cc30SlotGrid? ReadGrid(string shown)
+    {
+        var step = ReadShown(shown);
+        if (step.Spin is { } spin)
+        {
+            return Grid(spin.Matrix, spin.Wins, [.. spin.Scatters.Select(scatter => scatter.Index)], NaTraSymbols.Wild, free: false);
+        }
+
+        return step.Free is { } free ? Grid(free.Matrix, free.Wins, [], NaTraSymbols.Spirit, free: true) : null;
+    }
+
+    private static Cc30SlotGrid Grid(IReadOnlyList<short> matrix, IReadOnlyList<WayWin> wins, IReadOnlyList<int> marks, short wild, bool free)
+    {
+        const int rows = 3;
+        const int reels = 5;
+        var cells = matrix.ToArray();
+        var lit = new SortedSet<int>();
+        foreach (var win in wins)
+        {
+            foreach (var at in NaTraSymbols.Pays.Lit(cells, rows, win, [new WildCount(wild, 1)]))
+            {
+                lit.Add(at);
+            }
+        }
+
+        return new Cc30SlotGrid(reels, rows, cells, [.. lit], [.. marks.Order()], free);
+    }
+
     public bool Fits(Cc30SlotOrder order, CoinBet bet)
     {
         ArgumentNullException.ThrowIfNull(order);

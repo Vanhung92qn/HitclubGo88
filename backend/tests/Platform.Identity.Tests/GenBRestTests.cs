@@ -55,7 +55,9 @@ public sealed class GenBRestTests(PostgresFixture fixture)
             var c = root.GetProperty("c");
             AssertKeys(c, "color", "token", "b64", "message");
             Assert.Equal(0, c.GetProperty("color").GetInt32());
-            Assert.Equal("", c.GetProperty("message").GetString());
+            // The colour kind is off here (CaptchaKinds.ColourShare = 0), so every image is the plain kind and carries its own label, which
+            // the client shows above the image (T024/CaptchaManager.ts:119 keeps c.message, PopupChangePassword.ts:107 puts it in lbMessage).
+            Assert.Equal(CaptchaPuzzle.PlainMessage, c.GetProperty("message").GetString());
             var png = Convert.FromBase64String(c.GetProperty("b64").GetString()!);
             Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A], png[..8]);
             Assert.Equal("IHDR", Encoding.ASCII.GetString(png, 12, 4));

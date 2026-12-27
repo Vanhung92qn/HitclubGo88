@@ -15,7 +15,8 @@ namespace Platform.GameHost.Tests;
 public sealed class SicboDriverTests(PostgresFixture fixture)
 {
     /// <summary>A round of about four seconds: 0.5 start, 1.5 betting, 0.3 lock, 0.6 result (1 with a bonus), 0.5 finish.</summary>
-    private static readonly SicboOptions Short = new(
+    private static readonly SicboVariant Short = new(
+        SicboVariants.TaiPhuGameId,
         new RoundSchedule(
             start: TimeSpan.FromMilliseconds(500),
             betting: TimeSpan.FromMilliseconds(1_500),
@@ -39,7 +40,8 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
 
-        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open);
+        await RoundDriverHarness.ReachedAsync(db, round.Times.Betting);
         // Every even gate is on one side of 4–10 or 11–17 — bet both Tài and Xỉu: one wins unless the dice are a triple.
         var request = SicboWorld.Request(player, 1, (3, 10_000), (4, 10_000));
         var outcome = await world.BetAsync(round.Id, Ct, request);
@@ -61,7 +63,7 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var switches = new GameSwitchStore(db.App);
-        var store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System);
+        var store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, SicboVariants.TaiPhuGameId);
         await using var driver = new SicboDriver(
             store, Short, new CryptoRandomSource(), TimeProvider.System, SicboMetrics.Unread, new RoundDriverHarness.DriverLog("host-a"), "host-a",
             RoundDriverHarness.Fast, switches);
@@ -70,7 +72,7 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
         await Task.Delay(TimeSpan.FromSeconds(2), Ct);
         Assert.Null(await store.ReadLatestRoundAsync(Ct));
 
-        Assert.NotNull(await switches.SetAsync(SicboRoundStore.GameId, open: true, "the tests", null, Ct));
+        Assert.NotNull(await switches.SetAsync(SicboVariants.TaiPhuGameId, open: true, "the tests", null, Ct));
         var world = await SicboWorld.CreateAsync(db, Ct);
         Assert.Equal(1, (await RoundAsync(world, r => true)).Gn);
     }
@@ -82,7 +84,8 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
         var world = await SicboWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
-        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open);
+        await RoundDriverHarness.ReachedAsync(db, round.Times.Betting);
         await world.BetAsync(round.Id, Ct, SicboWorld.Request(player, 1, (3, 10_000)));
 
         using var drainTime = CancellationTokenSource.CreateLinkedTokenSource(Ct);

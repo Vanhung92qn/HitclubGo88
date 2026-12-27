@@ -50,6 +50,14 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (lead chốt 14/12; dây đời B có từ gói 1, 16/12; sảnh, REST, admin chưa) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
 | Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng hai ô mỗi ván, RTP 97 % | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | The Witcher (`kts_9985`, mã chuẩn 620) trên cửa cc30 — slot Ktek đầu tiên của dòng, biến thể A (tên ô dài, thân lồng); 243 cách thắng, 8 vòng miễn phí, một hũ nổ bằng 5 song kiếm (đã dựng 27/12, công tắc còn đóng) | [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md) · [`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md) |
+| Hắc Thoại Ngộ Không (`kts_9831`, mã chuẩn 621) trên cửa cc30 — slot Ktek, bản **đầu tiên của biến thể B** (tên ô ngắn, thân phẳng); 1.024 cách thắng, nổ dây chuyền, vòng miễn phí diệt sáu Yêu Vương, một hũ mỗi mức cược (đang dựng, phiếu 36; công tắc đóng) | [`HOP-DONG-NGO-KHONG.md`](HOP-DONG-NGO-KHONG.md) · [`THIET-KE-SLOT-NGO-KHONG.md`](THIET-KE-SLOT-NGO-KHONG.md) |
+| Ăn Khế Trả Vàng (`kts_9998`, mã chuẩn 624) trên cửa cc30 — slot Ktek, biến thể A (như The Witcher 620); 243 cách thắng, vòng miễn phí **có chọn cửa** (37/20/12 lượt, hệ số ×2–×8), mini pick 12 đồng xu ăn một trong bốn hũ, khoá hũ theo **tổng cược / 250**; trả 95,32 % kể cả hũ, 20 quỹ hũ (V1025), chạy ở cả hai cổng (phiếu 40) | [`HOP-DONG-AN-KHE-TRA-VANG.md`](HOP-DONG-AN-KHE-TRA-VANG.md) · [`THIET-KE-SLOT-AN-KHE-TRA-VANG.md`](THIET-KE-SLOT-AN-KHE-TRA-VANG.md) |
+| Nhịp Điệu Sân Cỏ (`kts_9710`, mã chuẩn 631) trên cửa cc30 — slot v3 đầu tiên của dòng, biến thể C (khoá ngắn, hũ tên `jud`); bàn 5×4, 20 đường cố định, ba Linh Vật phủ cuộn, thanh 5 điểm, 7 vòng miễn phí, một hũ mỗi mức cược (đang dựng: luật, phép đo 95 % và dây xong, công tắc còn đóng) | [`HOP-DONG-NHIP-DIEU-SAN-CO.md`](HOP-DONG-NHIP-DIEU-SAN-CO.md) · [`THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md`](THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md) |
+| Sicbo Dragon (`ktek_rng_3998`, mã chuẩn 2407) trên cửa cc30 — **game bàn đông người đầu tiên** của nhóm Ktek, khoá dài (`state-updated` lồng, hai khung kia phẳng); không có sảnh bàn, vào game là ngồi bàn; 52 cửa của họ `Games.Sicbo`, MD5 ràng buộc, bảng trả do server đẩy | [`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) |
+| Baccarat (`ktek_rng_3997`, mã chuẩn 2420) trên cửa cc30 — game bàn đông người thứ hai của nhóm Ktek, **cũng khoá dài** (bảng đè tên của nó rỗng, `KHAO-SAT-KTEK.md` §4); một bàn 6 ghế, vào game là ngồi bàn; năm cửa punto banco đánh số `1 con đôi, 2 con, 3 hoà, 4 cái, 5 cái đôi`, bài và lượt rút của họ `Games.Baccarat`, bảng trả đọc từ ảnh luật của bundle | [`HOP-DONG-BACCARAT-3997.md`](HOP-DONG-BACCARAT-3997.md) |
+| Sơn Tinh Thuỷ Tinh (`kts_9999`, mã chuẩn 625) trên cửa cc30 — slot Ktek, biến thể A; bản đầu của họ trả theo 20 dòng cố định, Wild lớn ở guồng 2 và 4, mini pick 15 rương, một quỹ hũ mỗi mức cược (gói 1 xong 27/12, công tắc vào đóng) | [`HOP-DONG-SON-TINH-THUY-TINH.md`](HOP-DONG-SON-TINH-THUY-TINH.md) · [`THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](THIET-KE-SLOT-SON-TINH-THUY-TINH.md) |
+| Ngũ Long — "5 Dragon" (`kts_9987`, mã chuẩn 627) trên cửa cc30 — slot Ktek, biến thể A; 243 cách thắng, wild mang chín bội số trên cuộn 2–4, vòng miễn phí `[3,4,4,4,3]` chọn một trong bảy con rồng, hai hũ KIM TÀI và NGÂN LỘC với **mười quỹ khoá theo bậc cược thêm** (mở 27/12 ở hai cổng) | [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
+| Bầu Cua Mini (`ktmn_5998`, mã chuẩn 4012) trên cửa cc30 — bàn game Ktek không bàn không ghế, một ván chung; sáu cửa `cellId` 1..6, bảng trả cổ điển 2×/3×/4× (RTP 199/216), hũ Đại Lộc một quỹ chỉ admin nổ, số may mắn sáu chữ số bốc mỗi ván (bản đầu 27/12, công tắc còn đóng) | [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -113,7 +121,7 @@ Cột **Vào được**:
 | 19 | Tài Xỉu | TAIXIU=100 (:100) · vgmn_100 (:146) | prefab `MiniG/TxGame2` (`scripts/T095/TXMinigameNode.ts:87`) | Có (CL:313) | TaiXiu — hợp đồng: [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | 20 | Tài Xỉu MD5 | TAIXIU_MD5=101 (:101) · vgmn_101 (:147) | prefab `MiniG/TaiXiuMD5` (`scripts/T103/TXMd5MinigameNode.ts:78`) | Có (CL:344); gid thay được qua `gameReplaceConfig.taiXiuMd5` (`scripts/T607/GameReplaceVariant.ts:8,62`) | TaiXiu, bản `Md5` (mã chuẩn 2100) — hợp đồng: [`HOP-DONG-TAI-XIU-MD5.md`](HOP-DONG-TAI-XIU-MD5.md) |
 | 21 | Trên Dưới | UP_DOWN=206 (:102) · vgmn_206 (:154) | prefab `MiniG/CaoThapGame` (`scripts/T088/CaoThapMinigameNode.ts:42`) | Có (CL:103) | TrenDuoi (206) — hợp đồng: [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
-| 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua, bản mini — Mới |
+| 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua `Mini` (4012) trên cửa cc30, dây Ktek: [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | 23 | Phúc Lộc Thọ | — · ktmn_5999 (:151) | prefab có nhưng không mã nào nạp | Không | — |
 
 **Slot và game một người**
@@ -128,15 +136,15 @@ Cột **Vào được**:
 | 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | như #27 |
 | 30 | Biệt Đội Mỹ Nữ | — · kts_9996 (:149) | không có | Không | — |
 | 31 | Tứ Linh | — · kts_9991 (:156) | ktek_slot_9991 (GBC:138) · g9991 | Có (CL:4) | như #27 |
-| 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | như #27 |
+| 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | NguLong `Cc30` (627) trên cửa cc30: [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |
 | 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |
 | 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa, bản `HaiThan` (mã chuẩn 2400) — khác bản `ThiemThu` (400) của Sunwin ở lớp dây, danh mục cá và phòng 4 ([`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md); [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3) |
 | 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
-| 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37 |
+| 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37; mã chuẩn 3407, khoá NGẮN, có **Tụ Phú Quý** (đang dựng, phiếu 37) — [`THIET-KE-SICBO-SUPER.md`](THIET-KE-SICBO-SUPER.md) |
 | 39 | Roulette | — · ktrng_3994 (:165) | không có | Không | — |
-| 40 | Baccarat | — · ktrng_3997 (:166) | ktek_rng_3997 (GBC:55) · R3997 | Có (ô id `Baccarat`, CL:610) | Baccarat, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
+| 40 | Baccarat | — · ktrng_3997 (:166) | ktek_rng_3997 (GBC:55) · R3997 | Có (ô id `Baccarat`, CL:610) | Baccarat Ktek (mã chuẩn 2420) trên cửa cc30: [`HOP-DONG-BACCARAT-3997.md`](HOP-DONG-BACCARAT-3997.md) |
 | 41 | Aviator | AVIATOR=221 (:108) · vgmn_221 (:175) | r_aviator (GBC:39) · MainAviator | Có (CL:831) | Aviator (506) |
 | 42 | Mèo Tài Lộc | MEOTAILOC=224 (:110) · vgmn_224 (:176) | slotcandy (GBC:45) · MeoTaiLoc | Có (CL:908) | Mới |
 | 43 | Đào Vàng | DAO_VANG=230 (:113) · vgmn_230 (:177) | daovang (GBC:24) · DaoVang | Có\*: ô CL dùng id `vgmn_28389`, sceneName rỗng (CL:894) | Mới |

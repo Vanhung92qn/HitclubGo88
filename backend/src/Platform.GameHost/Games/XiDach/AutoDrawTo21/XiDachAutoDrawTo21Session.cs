@@ -119,7 +119,7 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
         var tables = await ListAsync(stop);
         var seatedAt = await _services.Database.BoundedAsync(token => _services.Store.ReadSeatTableAsync(PlayerId, token), stop);
         var read = seatedAt is { } table ? await ReadSeatedAsync(table, stop) : null;
-        var avatar = Cc30Rest.AvatarOf(PlayerId);
+        var avatar = _socket.Avatar;
         if (read is null)
         {
             _socket.SendPrivate(
@@ -447,7 +447,7 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
 
         Unwatch();
         var (enabled, score) = await _services.Database.BoundedAsync(token => _services.Store.ReadAutoDrawAsync(PlayerId, token), stop);
-        var viewer = new XiDachAutoDrawTo21Viewer(PlayerId, _socket.DisplayName, Cc30Rest.AvatarOf(PlayerId), wallet, enabled, score);
+        var viewer = new XiDachAutoDrawTo21Viewer(PlayerId, _socket.DisplayName, _socket.Avatar, wallet, enabled, score);
         var watch = new XiDachAutoDrawTo21Watch(_socket, read.Table.Id, viewer, read.Clock);
         lock (_lock)
         {

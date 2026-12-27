@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Platform.Protocol.Cc30;
 
 namespace Platform.Protocol.XiDach.AutoDrawTo21;
 
@@ -24,7 +25,7 @@ public static class XiDachAutoDrawTo21Wire
     public const string TopWinnersPath = "action/" + ServiceId + "/getTopWinnersInfo";
 
     /// <summary>A table's channel (KNS:1416-1420): "presence-" and its id — where the table's chat goes.</summary>
-    public static string TableChannel(string tableId) => "presence-" + tableId;
+    public static string TableChannel(string tableId) => KtekTableWire.TableChannel(tableId);
 
     /// <summary>
     /// A table's id on the wire: the service id, "T", its number on six digits. It shares one key space with the player's user id and the
@@ -52,30 +53,30 @@ public static class XiDachAutoDrawTo21Wire
     }
 
     // Requests the game's own (KNS:700-763, GS:150-209, 551-651; the framework's are Cc30Wire.JoinGame, Bet, LeaveTable, LatestState, SendChat).
-    public const string JoinTable = "client-join-table-with-id-request";
-    public const string QuickJoin = "client-quick-join-table-request";
+    public const string JoinTable = KtekTableWire.JoinTableWithId;
+    public const string QuickJoin = KtekTableWire.QuickJoinTable;
     public const string SideBet = "client-sidebetting-request";
     public const string Draw = "client-draw-card-request";
     public const string Stand = "client-stop-draw-card-request";
     public const string SetAutoDraw = "client-setting-auto-draw-card-request";
 
     // Messages (GN:375-381 maps none of these: each goes under its long name).
-    public const string JoinGameResult = "client-join-game-result";
+    public const string JoinGameResult = KtekTableWire.JoinGameResult;
 
     /// <summary>A state the server pushes: a table's or a player's (KNS:1074-1101).</summary>
-    public const string StateUpdated = "state-updated";
+    public const string StateUpdated = KtekTableWire.StateUpdated;
 
     /// <summary>A command's answer — no "d" (GS:170-172, 200-202, 574-576, 608-610, 642-644): it names the command it answers.</summary>
-    public const string CommandAnswer = "state-update";
+    public const string CommandAnswer = KtekTableWire.CommandAnswer;
 
-    public const string MultiState = "multi-state-pushed";
-    public const string JoinTableResult = "client-join-table-result";
-    public const string LeaveTableResult = "client-leave-table-result";
-    public const string Error = "error-pushed";
+    public const string MultiState = KtekTableWire.MultiState;
+    public const string JoinTableResult = KtekTableWire.JoinTableResult;
+    public const string LeaveTableResult = KtekTableWire.LeaveTableResult;
+    public const string Error = KtekTableWire.Error;
 
     // A state's kind (KNS:1074-1101, 1440-1452).
-    public const string TableState = "table";
-    public const string PlayerState = "player";
+    public const string TableState = KtekTableWire.TableState;
+    public const string PlayerState = KtekTableWire.PlayerState;
 
     // What a player may do now, ac.cmds (GS:244-260): a string the client splits on ",".
     public const string MayLeave = "ltb";

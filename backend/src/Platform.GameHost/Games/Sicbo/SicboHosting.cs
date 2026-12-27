@@ -1,12 +1,15 @@
 using Games.Sicbo;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Infrastructure.Ledger;
+using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -20,20 +23,31 @@ internal static class SicboHosting
 {
     public static IServiceCollection AddSicbo(this IServiceCollection services, IConfiguration configuration) =>
         services
-            .AddSingleton(SicboOptions.Production)
+            .AddSingleton(SicboVariants.TaiPhu)
             .AddSingleton<SicboMetrics>()
             .AddSingleton<IRandomSource, CryptoRandomSource>()
             .AddSingleton<ISicboRoundStore>(provider => new SicboRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 provider.GetRequiredService<TimeProvider>(),
+                SicboVariants.TaiPhuGameId,
                 configuration))
             .TryAddGameSwitches()
             .AddCc30Clock()
             .AddSingleton(provider => new SicboRoom(
-                provider.GetRequiredService<Cc30Clock>(), provider.GetService<BotChatTails>(), provider.GetService<IBotKnobs>()))
+                provider.GetRequiredService<Cc30Clock>(),
+                SicboVariants.TaiPhuGameId,
+                SicboWire.ServiceId,
+                SicboWire.TableId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             // Their SicboBotOptions come from AddSicboBots.
-            .AddSingleton<SicboCrowd>()
+            .AddSingleton(provider => new SicboCrowd(
+                SicboVariants.TaiPhuGameId,
+                provider.GetRequiredService<SicboBotOptions>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<SicboVirtualTable>()
             .AddSingleton<SicboBotChatter>()
             .AddSingleton<SicboDriver>()
@@ -52,7 +66,7 @@ internal static class SicboHosting
                 provider.GetRequiredService<SicboNarrator>(),
                 provider.GetRequiredService<SicboBetWriter>(),
                 provider.GetRequiredService<Cc30Clock>(),
-                provider.GetRequiredService<SicboOptions>(),
+                provider.GetRequiredService<SicboVariant>(),
                 provider.GetRequiredService<TimeProvider>()))
             .AddSingleton<ICc30Game, SicboGame>();
 

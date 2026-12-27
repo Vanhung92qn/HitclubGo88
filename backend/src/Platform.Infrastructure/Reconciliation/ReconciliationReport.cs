@@ -1049,12 +1049,20 @@ public readonly record struct ReconciliationCheck
     public static readonly ReconciliationCheck LivestreamJackpotPoppedAsItsRulesSay = new(nameof(LivestreamJackpotPoppedAsItsRulesSay));
 
     /// <summary>
-    /// A pop of the portal's own jackpot on a live table (2305, 2306; docs/THIET-KE-HU.md §13.10) stands on its round: the round is marked paid a
-    /// jackpot exactly when the pop shared a player, and is then closed or settled, never refunded; and, while the round's bets are kept, the pop
-    /// shared every player that bet its gate, each with all it staked there, and no one else. Its money is the shared jackpot's to check
+    /// A pop of a live table's jackpot (2305, 2306; docs/THIET-KE-HU.md §13.10), the portal's own or its source's, stands on its round: the round is
+    /// marked paid a jackpot exactly when the pop shared a player — not one of the source's shared once the round had settled —, and is then closed
+    /// or settled, never refunded; and, while the round's bets are kept, the pop shared every player that bet its gate, each with all it staked
+    /// there, and no one else. Its money is the shared jackpot's to check
     /// (<see cref="JackpotPopPaidItsRealPlayers"/>). The subject is the pop.
     /// </summary>
     public static readonly ReconciliationCheck LivePortalPopSharedEveryWalletOnItsGate = new(nameof(LivePortalPopSharedEveryWalletOnItsGate));
+
+    /// <summary>
+    /// A pop of a live table's source (V812, V813) on a round of ours it is shared at came to something, once: a player who bet its gate has it
+    /// shared, or a reason why not that the round bears out; and every pop shared of a source is one the source told, on that round and gate.
+    /// How the shares were reckoned and paid is the shared jackpot's to check. The subject is the source's round.
+    /// </summary>
+    public static readonly ReconciliationCheck LiveSourcePopCameToSomething = new(nameof(LiveSourcePopCameToSomething));
 
     /// <summary>
     /// Every slot day built while its spins and sessions are still raw (report.slot_day, V472) holds what they add up to — played, put

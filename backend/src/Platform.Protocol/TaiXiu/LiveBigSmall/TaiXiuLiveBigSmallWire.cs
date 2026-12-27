@@ -270,7 +270,7 @@ public sealed class TaiXiuLiveBigSmallFrames : ILiveGenerationBWire
                     ["jpV"] = Whole(share.Won),
                     ["tB"] = Whole(share.Staked),
                 })]),
-                ["T"] = pop.LocalTime.ToString(PopTimeFormat, CultureInfo.InvariantCulture),
+                ["T"] = pop.Time,
             })]),
         });
     }

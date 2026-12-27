@@ -20,10 +20,11 @@ internal sealed class SicboWorld
 {
     public const long MinimumStake = 1_000;
 
-    private SicboWorld(TestDatabase db, IConfiguration? configuration)
+    private SicboWorld(TestDatabase db, short gameId, IConfiguration? configuration)
     {
         Db = db;
-        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, configuration);
+        Variant = SicboVariants.Of(gameId);
+        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, gameId, configuration);
         Players = new TaiXiuWorld(db);
     }
 
@@ -34,19 +35,28 @@ internal sealed class SicboWorld
 
     public TestDatabase Db { get; }
 
+    /// <summary>The version these rounds are of (<see cref="SicboVariants"/>): whose game id, ceilings and keyR shape.</summary>
+    public SicboVariant Variant { get; }
+
     public SicboRoundStore Store { get; }
 
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<SicboWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
+    /// <param name="gameId">The version whose rounds these are; Tài Phú's when none.</param>
+    public static async Task<SicboWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, short gameId = SicboVariants.TaiPhuGameId)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboRoundStore.GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new SicboWorld(db, configuration);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(gameId, open: true, "the tests", "open for the tests", cancellationToken));
+        return new SicboWorld(db, gameId, configuration);
     }
 
     public static RoundDraw Draw(Dice dice, RoundBonus? bonus = null) =>
         new(dice, bonus, Commitment.KeyROf(dice), new string('a', Commitment.KeyLength));
+
+    /// <summary>A draw of this version's shape: its keyR as the version writes it (Dragon's in brackets).</summary>
+    public RoundDraw DrawOf(Dice dice, RoundBonus? bonus = null) =>
+        new(dice, bonus, Commitment.KeyROf(dice, Variant.BracketedKeyR), new string('a', Commitment.KeyLength));
 
     public async Task<SicboLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
         await Store.TryAcquireLeaseAsync(host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
@@ -95,7 +105,7 @@ internal sealed class SicboWorld
         }
 
         await using (var lease = new NpgsqlCommand(
-            "UPDATE game.lease SET acquired_at = acquired_at - $1 * interval '1 millisecond' WHERE game_id = 407",
+            $"UPDATE game.lease SET acquired_at = acquired_at - $1 * interval '1 millisecond' WHERE game_id = {Variant.GameId}",
             connection,
             transaction))
         {
@@ -112,7 +122,7 @@ internal sealed class SicboWorld
     public static SicboBetBatch Batch(long roundId, params BetRequest[] requests) => new(roundId, $"test-{Guid.NewGuid():N}", requests);
 
     public Task<SicboBetBatchOutcome> BetAsync(long roundId, CancellationToken cancellationToken, params BetRequest[] requests) =>
-        Store.PostBetBatchAsync(Batch(roundId, requests), GateLimits.Measured, cancellationToken);
+        Store.PostBetBatchAsync(Batch(roundId, requests), Variant.Limits, cancellationToken);
 
     public Task<long> BalanceAsync(AccountId account, CancellationToken cancellationToken = default) =>
         Db.Ledger.GetBalanceAsync(account, cancellationToken);
@@ -128,7 +138,7 @@ internal sealed class SicboWorld
         Db.ScalarAsync<long>(
             $"""
             INSERT INTO game.sicbo_result_override (game_id, round_id, die1, die2, die3, bonus_gate, bonus_multiplier, created_by)
-            VALUES ({SicboRoundStore.GameId}, {roundId}, {dice.First}, {dice.Second}, {dice.Third},
+            VALUES ({Variant.GameId}, {roundId}, {dice.First}, {dice.Second}, {dice.Third},
                     {(bonus is { } gate ? gate.GateId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")},
                     {(bonus is { } multiplier ? multiplier.Multiplier.ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")},
                     'admin:tester')
@@ -139,7 +149,7 @@ internal sealed class SicboWorld
     public async Task ArmAutoLoseAsync(int percent, CancellationToken cancellationToken = default)
     {
         await using var insert = Db.Admin.CreateCommand(
-            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({SicboRoundStore.GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
+            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({Variant.GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
 

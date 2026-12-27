@@ -189,6 +189,8 @@ public sealed class WitcherGatewayTests(PostgresFixture fixture)
         Assert.Empty(item["jpInfo"]!.AsArray());
 
         var detail = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinDetails?serviceId={Service}&psId={freeSession}&from=1&size=1&scroll=true"))["data"]!;
+        // from rides on the answer even for the one step asked here: Ngộ Không's detail reads it with no check at all.
+        Assert.Equal(1, detail["from"]!.GetValue<int>());
         var free = detail["resultList"]![0]!;
         Assert.Equal(("free", 15, 50L), (free["mode"]!.GetValue<string>(), free["matrixResult"]!.AsArray().Count, free["betDenom"]!.GetValue<long>()));
         Assert.True(free["extraData"]!["nextWildFreeMulplier"]!.GetValue<int>() >= WitcherFreeSpin.FirstMultiplier);

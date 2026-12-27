@@ -1,3 +1,4 @@
+using Games.BauCua.Mini;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
@@ -143,17 +144,20 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
          LIMIT $1
         """;
 
-    // A popped Bầu Cua jackpot against its round's bets on the popped gate, player by player, both ways: everyone that bet the gate
-    // has a real player's share of exactly its stake there, and no real player's share is of anyone else. Every version by one rule:
-    // 2012's (version 2) shares with every bet on the gate (BauCuaRoundStore.CloseFourReelsJackpotAsync); 16's and 12's (version 1)
-    // pop only a round without a position, so neither side has a row; 3012 has no jackpot. The pop is joined to its round by the
+    // A popped Bầu Cua jackpot against the bets its version shares by, player by player, both ways: everyone that bet has a real
+    // player's share of exactly its stake, and no real player's share is of anyone else. 2012's (version 2) shares with every bet
+    // on the popped gate (BauCuaRoundStore.CloseFourReelsJackpotAsync); Mini's (4012, version 2 too) with every bet of the ROUND,
+    // whatever animal it was on, its pop standing on gate 0 for everyone (BauCuaRoundStore.CloseMiniJackpotAsync, V910) — so for it
+    // alone the bets are not filtered by the gate; 16's and 12's (version 1) pop only a round without a position, so neither side
+    // has a row; 3012 has no jackpot. The pop is joined to its round by the
     // round's id AND game (a jackpot_pop's round_id is of its game's own table). Read while the round is kept: a compaction deletes
     // the round with its bets (V590), and the pop's shares stay; a kept round whose bets are gone is reported, not passed over. One
     // row a player, in the pop's then the player's order: a report read twice lists them alike.
     private static readonly string BauCuaPopWalletsSql = $$"""
         SELECT p.id,
-               format('Bau Cua jackpot pop %s (game %s, round %s, gate %s): player %s bet %s on the gate, its real player''s share holds a stake of %s',
-                      p.id, p.game_id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0), coalesce(d.stake, 0)),
+               format('Bau Cua jackpot pop %s (game %s, round %s, gate %s): player %s bet %s %s, its real player''s share holds a stake of %s',
+                      p.id, p.game_id, p.round_id, p.gate, d.player_id, coalesce(d.staked, 0),
+                      CASE WHEN p.game_id = {{BauCuaMiniGame.GameId}} THEN 'in the round' ELSE 'on the gate' END, coalesce(d.stake, 0)),
                count(*) OVER ()
           FROM game.jackpot_pop AS p
           JOIN game.baucua_round AS r ON r.id = p.round_id AND r.game_id = p.game_id
@@ -161,7 +165,8 @@ public sealed class BauCuaReconciliation : IReconciliationCheckSet
                SELECT coalesce(b.player_id, s.player_id) AS player_id, b.staked, s.stake
                  FROM (SELECT bet.player_id, sum(bet.amount) AS staked
                          FROM game.baucua_bet AS bet
-                        WHERE bet.round_id = p.round_id AND bet.gate = p.gate
+                        WHERE bet.round_id = p.round_id
+                          AND (bet.gate = p.gate OR p.game_id = {{BauCuaMiniGame.GameId}})
                         GROUP BY bet.player_id) AS b
                  FULL JOIN (SELECT x.player_id, x.stake
                               FROM game.jackpot_share AS x

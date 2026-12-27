@@ -43,6 +43,9 @@ public sealed partial class DeployConsistencyTests
     /// <summary>The C5 tables' video page (batch 4, ticket 05): SimmsJsonRest.C5Player.cs's C5PlayerPath.</summary>
     private const string C5PlayerPath = "/live/c5/";
 
+    /// <summary>The TV of Live Tài Xỉu and Live Xóc Đĩa (docs/cong/go88/HOP-DONG-LIVE.md §6): SimmsJsonRest.LiveTv.cs's LiveTvPath.</summary>
+    private const string LiveTvPath = "/live/tv/";
+
     /// <summary>The profile popup's avatar and password (batch 4, ticket 03): SimmsJsonRest.Account.cs's UpdateInfoPath.</summary>
     private const string UpdateInfoPath = "/api/user/update-info";
 
@@ -73,7 +76,7 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(33, restPaths.Count);
+        Assert.Equal(34, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
@@ -88,6 +91,7 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains(QuestCountPath, restPaths);
         Assert.Contains(LoyaltyProfilePath, restPaths);
         Assert.Contains(C5PlayerPath, restPaths);
+        Assert.Contains(LiveTvPath, restPaths);
         Assert.Contains(UpdateInfoPath, restPaths);
         Assert.Contains(SafeTransferPath, restPaths);
         Assert.Contains(VerifyDeviceWithdrawPath, restPaths);
@@ -165,6 +169,37 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains("stream_buffer_size 4KiB", block);
         Assert.Contains("header_up X-Forwarded-For {client_ip}", block);
         Assert.DoesNotContain(block, l => l.Contains("api:8080", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The picture inside the TV of Live Tài Xỉu and Live Xóc Đĩa (docs/cong/go88/HOP-DONG-LIVE.md §6), the one page of the site that runs an
+    /// outside script: under a policy of its own it has no origin, and reaches the two hosts its script names and no other. Before @genbRest,
+    /// which covers its path too and would leave it the site's policy.
+    /// </summary>
+    [Fact]
+    public void The_portal_door_gives_the_tvs_picture_a_policy_of_its_own_with_no_origin_and_the_two_hosts_its_script_names()
+    {
+        var door = ReadLines("deploy/portal/Caddyfile");
+        Assert.Equal(LiveTvPath + "picture.html", Assert.Single(door, l => l.StartsWith("@genbTvPicture path ", StringComparison.Ordinal))["@genbTvPicture path ".Length..]);
+        var at = door.IndexOf("handle @genbTvPicture {");
+        Assert.True(at >= 0 && at < door.IndexOf("handle @genbRest {"), "The door asks @genbRest before the TV's picture.");
+        var block = BlockAt(door, at);
+        Assert.Equal(2, block.Count);
+        Assert.Equal("import upstream api:8080", block[1]);
+        var policy = Regex.Match(block[0], @"^header Content-Security-Policy ""([^""]+)""$").Groups[1].Value.Split("; ")
+            .ToDictionary(d => d.Split(' ')[0], d => string.Join(' ', d.Split(' ').Skip(1)), StringComparer.Ordinal);
+        // allow-same-origin beside allow-scripts would hand the outside script this site's storage, its cookies and the client's page.
+        Assert.Equal("allow-scripts", policy["sandbox"]);
+        Assert.Equal("'none'", policy["default-src"]);
+
+        var script = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder, "LiveTv/picture.js"));
+        string Named(string name) => new Uri(Regex.Match(script, $@"const {name} = ""([^""]+)"";").Groups[1].Value).GetLeftPart(UriPartial.Authority);
+        Assert.Equal("https://{$PLATFORM_SITE_HOST} " + Named("PLAYER"), policy["script-src"]);
+        Assert.Equal(Named("SERVER"), policy["connect-src"]);
+
+        // And the frame itself, whatever its page's headers: a browser that dropped them would still give it no origin.
+        var tv = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, GenerationBFolder, "LiveTv/tv.js"));
+        Assert.Contains("frame.setAttribute(\"sandbox\", \"allow-scripts\");", tv, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -254,7 +289,7 @@ public sealed partial class DeployConsistencyTests
         }
 
         // The reading saw the handles the file writes before it.
-        Assert.Equal(["handle @publicHealth {", "handle @c5Ranking {", "handle @genbRest {", "handle @genbSockets {"], before);
+        Assert.Equal(["handle @publicHealth {", "handle @c5Ranking {", "handle @genbTvPicture {", "handle @genbRest {", "handle @genbSockets {"], before);
     }
 
     /// <summary>

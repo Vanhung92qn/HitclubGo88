@@ -40,7 +40,7 @@ public sealed class SicboVirtualTableTests
         // The seven richest sit: the player — above the seat band's top — first, the richest guests after it; no guest left
         // standing holds more than a seated one.
         var seats = table.Room.Seats();
-        Assert.Equal(SicboRoom.SeatCount, seats.Count);
+        Assert.Equal(SicboWire.SeatCount, seats.Count);
         Assert.Equal(PlayerId, seats[0].PlayerId);
         Assert.All(seats.Skip(1), seat => Assert.InRange(seat.Money, SicboVirtualTable.LeastMoney, BotSeats.MaxSeatMoney));
         var guestIds = seats.Skip(1).Select(seat => seat.PlayerId).ToHashSet();
@@ -59,7 +59,7 @@ public sealed class SicboVirtualTableTests
             var shown = table.Shown.Take(round, round.Times.Betting + at);
             var seated = table.Room.Seats();
             var newBets = SicboNarration.NewBets([.. at == SicboNarrator.BettingFrame ? playersBets : [], .. shown.Guests], [.. seated.Select(seat => seat.PlayerId)], shown.Crowd);
-            var tbr = SicboFrames.TableBetting(SicboRoom.TableId, 1, round.Gn, table.Shown.Totals(players), newBets, seated);
+            var tbr = SicboFrames.TableBetting(SicboWire.TableId, 1, round.Gn, table.Shown.Totals(players), newBets, seated);
 
             foreach (var entry in tbr["lbd"]!.AsArray().Select(item => item!.AsObject().Single()))
             {
@@ -114,7 +114,7 @@ public sealed class SicboVirtualTableTests
         var shown = table.Shown.Bets(round.Id);
 
         var wins = SicboNarration.Wins(round, playersBets, seats, shown);
-        var pfe = SicboFrames.Finish(7, round.Gn, SicboRoom.TableId, 4, 1_000, 2_000, wins, PlayerId);
+        var pfe = SicboFrames.Finish(7, round.Gn, SicboWire.TableId, 4, 1_000, 2_000, wins, PlayerId);
 
         // Every winning gate's net over the table: all its money — the player's and the virtual table's — × (rate × bonus − 1).
         var money = Add(Gates.Of(3).Id, 10_000, Add(10, 2_000, Add(4, 5_000, Add(new Dictionary<int, long>(), shown))));
@@ -232,7 +232,7 @@ public sealed class SicboVirtualTableTests
                     new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
                 table.Shown.Begin(round, round.Times.Betting);
                 var seats = table.Room.Seats().Where(seat => seat.PlayerId != PlayerId).Select(seat => seat.PlayerId).ToHashSet();
-                Assert.Equal(SicboRoom.SeatCount - players, seats.Count);
+                Assert.Equal(SicboWire.SeatCount - players, seats.Count);
                 Assert.Equal(players == 1, table.Room.Seats().Any(seat => seat.PlayerId == PlayerId));
                 AssertNobodyStandingOutshinesASeat(table, seats, players == 0 ? player : null);
                 seated.AddRange(table.Room.Guests().Where(guest => seats.Contains(guest.PlayerId)).Select(guest => guest.Money));
@@ -257,7 +257,7 @@ public sealed class SicboVirtualTableTests
             Assert.InRange(standing[standing.Count * 9 / 10], 8_000_000, 35_000_000);
             // About one seat in six changes a round: one of the seven, or of the six a player leaves (at 20 rounds and in the
             // order the guests came: 96 % of the seats as they were).
-            Assert.InRange(1 - ((double)changed / (Rounds - 1) / (SicboRoom.SeatCount - players)), 0.78, 0.9);
+            Assert.InRange(1 - ((double)changed / (Rounds - 1) / (SicboWire.SeatCount - players)), 0.78, 0.9);
         }
 
         // The standing player's money, when one stands, counts as a standing guest's.
@@ -285,10 +285,10 @@ public sealed class SicboVirtualTableTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [CrowdUses.ReserveKey] = "15000",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Seats:Size"] = "13",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Seats:StayMinutes"] = "5.5",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Guests:Size"] = "90",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Guests:StayMinutes"] = "5",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Seats:Size"] = "13",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Seats:StayMinutes"] = "5.5",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Guests:Size"] = "90",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Guests:StayMinutes"] = "5",
             })
             .Build());
         IReadOnlyList<SicboCrowdName> names =
@@ -314,11 +314,11 @@ public sealed class SicboVirtualTableTests
                     new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
                 table.Shown.Begin(round, round.Times.Betting);
                 var present = table.Crowd.GuestsAt(round.Id, round.Times.Opens, 1);
-                shortRounds += present.Candidates.Count < SicboRoom.SeatCount ? 1 : 0;
+                shortRounds += present.Candidates.Count < SicboWire.SeatCount ? 1 : 0;
                 standingCount += present.Standing.Count;
-                fullnessSum += BotAudience.Fullness(SicboRoundStore.GameId, round.Times.Opens, Calendar.TimeZone);
+                fullnessSum += BotAudience.Fullness(SicboVariants.TaiPhuGameId, round.Times.Opens, Calendar.TimeZone);
                 var seats = table.Room.Seats().Select(seat => seat.PlayerId).ToHashSet();
-                Assert.Equal(SicboRoom.SeatCount, seats.Count);
+                Assert.Equal(SicboWire.SeatCount, seats.Count);
                 Assert.Subset(present.All.Select(guest => guest.PlayerId).ToHashSet(), seats);
                 AssertNobodyStandingOutshinesASeat(table, seats);
                 seated.AddRange(table.Room.Guests().Where(guest => seats.Contains(guest.PlayerId)).Select(guest => guest.Money));
@@ -534,9 +534,9 @@ public sealed class SicboVirtualTableTests
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [SicboBotOptions.EnabledKey] = enabled ? "true" : "false" })
                 .Build();
-            Crowd = new SicboCrowd(SicboBotOptions.FromConfiguration(configuration), Calendar, CrowdUses.None);
+            Crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, SicboBotOptions.FromConfiguration(configuration), Calendar, CrowdUses.None);
             Crowd.Know([.. Enumerable.Range(1, bots).Select(id => new SicboBot(500 + id, $"bot{id}"))]);
-            Room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+            Room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
             Shown = new SicboVirtualTable(Crowd, Room);
         }
 
@@ -546,9 +546,9 @@ public sealed class SicboVirtualTableTests
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [SicboBotOptions.EnabledKey] = "true" })
                 .Build();
-            Crowd = new SicboCrowd(SicboBotOptions.FromConfiguration(configuration), Calendar, uses);
+            Crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, SicboBotOptions.FromConfiguration(configuration), Calendar, uses);
             Crowd.KnowNames(names);
-            Room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+            Room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
             Shown = new SicboVirtualTable(Crowd, Room);
         }
 

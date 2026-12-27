@@ -55,9 +55,15 @@ Platform.Infrastructure.Hosting.PortalGames #0: Singleton instance Platform.Infr
 Platform.Infrastructure.Hosting.PortalGuard #0: Singleton type Platform.Infrastructure.Hosting.PortalGuard
 Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform.Infrastructure.Identity.IdentityOptions
 Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
+Platform.Infrastructure.Identity.PhoneStore #0: Singleton type Platform.Infrastructure.Identity.PhoneStore
 Platform.Infrastructure.Identity.PlayerPhoneStore #0: Singleton type Platform.Infrastructure.Identity.PlayerPhoneStore
 Platform.Infrastructure.Identity.PlayerTotpStore #0: Singleton type Platform.Infrastructure.Identity.PlayerTotpStore
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
+Platform.Infrastructure.Identity.TelegramBotApi #0: Singleton type Platform.Infrastructure.Identity.TelegramBotApi
+Platform.Infrastructure.Identity.TelegramBotGate #0: Singleton type Platform.Infrastructure.Identity.TelegramBotGate
+Platform.Infrastructure.Identity.TelegramBotStore #0: Singleton type Platform.Infrastructure.Identity.TelegramBotStore
+Platform.Infrastructure.Identity.TelegramOptions #0: Singleton instance Platform.Infrastructure.Identity.TelegramOptions
+Platform.Infrastructure.Identity.TelegramTokenSealer #0: Singleton type Platform.Infrastructure.Identity.TelegramTokenSealer
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
 Platform.Infrastructure.Lobby.GameHistory #0: Singleton type Platform.Infrastructure.Lobby.GameHistory
 Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Infrastructure.Lobby.HistoryWindowStore
@@ -95,6 +101,7 @@ GET /banner/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJ
 GET /faq/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.PlatformHostingExtensions.lambda
 GET /live/c5/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /live/tv/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /loyalty/ext/v1/profile order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/history/settings order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 POST /api/history/top order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda

@@ -259,6 +259,7 @@ mục 2.1):
 | `dua_top_tx` | không có | `https://<host>/api/history/top` | nút xếp hạng của Mini Poker, Kim Cương, Trên Dưới (Pha 3 C7b; `HOP-DONG-MINI-SLOT.md` §7.3). Client đọc thành `duatopTxURL` (GCM:754), POST `?type=turnover&from=0&size=20&gid=vgmn_N` kèm `X-TOKEN` |
 | `rankingConfig` | không có | `{urlRanking: "https://<host>/api/history/ranking/"}` | nút xếp hạng Tài Xỉu (Pha 3 C7c; `HOP-DONG-TAI-XIU.md` §6). Client (GCM:1283-1284) nối `top/vgmn_100/{daily\|weekly}/win` hoặc `top-jp/vgmn_100/{daily\|weekly}`, GET kèm `X-TOKEN`. Chỉ khoá `urlRanking`: tab mặc định theo client |
 | `deleteLSCConfig` | không có | `{url: "https://<host>/api/history/settings"}` | nút "tự xoá lịch sử cược" và hai ô chọn thời gian của popup cài đặt (phiếu 06 mục 5; mục 4.10). Chỉ khoá `url`: client gộp đối tượng này lên mặc định của nó (`T607/RMCDeleteLSCConfig.ts`:11-13), vốn có đủ mười mốc nhưng không có địa chỉ nào |
+| `nativeMapping` | không có | `{}` | tên hàm cầu nối của bản app, trang web không có. Thiếu khoá thì màn đăng nhập in lỗi "SKIPPED Trying to set empty mapping" ra F12 (`T592/LoadingScene.ts` Hitclub :823, Go88 :799 → `T024/GameUtils.ts` Hitclub :71, Go88 :133; chủ báo 27/12). Đối tượng rỗng thì `getFunctionName` trả nguyên tên, như khi không có khoá |
 | `inbox` | không có | `{list, system, read, delete, count}` → `https://<host>/api/inbox/{user,system,read,delete,count}` | hộp thư + chuông (phiếu C, C1; mục 4.7). Client (Go88 GCM:918, Hitclub GCM:932) lấy từng khoá làm URL một lời gọi POST. Thiếu thì URL `""` = chính trang ⇒ chuông không đếm, thư không hiện |
 | `quest` | không có | `{list, reward, count}` → `https://<host>/api/quest/{list,reward,count}` | nhiệm vụ (phiếu C, C3a; mục 4.8). Client đọc như `inbox` (cùng dòng GCM). Thiếu thì popup "Nhiệm vụ" POST vào chính trang ⇒ "Không thể kết nối đến máy chủ !" (`T586/EventController.ts`:182-186) |
 | `popupEventConfig` | không có | `{lsEvents: []}` | tab "Sự kiện" của cùng popup (phiếu C, C3a; mục 4.8): `getEventPopupConfig` chép khoá này (`T607/RMCPopupEventConfig.ts`:14-16), `TabEventController.initData` đọc `lsEvents.length` không chặn (`T587/TabEventController.ts`:42-52) ⇒ thiếu khoá là tab ném lỗi; mảng rỗng hiện nút "không có sự kiện" |
@@ -812,22 +813,32 @@ khoản chưa kích hoạt) đi thẳng như cũ — hai công tắc rút vẫn 
 cổng — mã QR vẽ được dưới CSP của cửa, kích hoạt, lưu thiết lập, đăng xuất, 271, mã sai, mã đúng, và đếm đúng **một** ảnh captcha được
 trả lời cho cả lần đăng nhập. PASS ở **cả hai cổng** (27/12).
 
-### 2.12 Kích hoạt số điện thoại — sandbox, mã vào Hộp thư (chat 03 đợt 4, gói 3b, 27/12)
+🔴 **Chạy `totp-flow` MỘT MÌNH, không chung lượt với `phone-flow`** (lead gặp 27/12): `phone-flow` mở hộp tài khoản, tab bảo mật của nó
+xin mã QR, mà `GET /api/user/totp` **ghi một bí mật chờ** (`SimmsJsonRest.Totp.cs:70-88`) ⇒ chốt kiểm "no row of the player's
+authenticator yet" của `totp-flow` đỏ oan. Hai pha dùng chung một người chơi và một database, nên tách thành hai lượt chạy.
+
+### 2.12 Kích hoạt số điện thoại — bot Telegram, dự phòng Hộp thư (chat 03 đợt 4, gói 3b + gói 4, 27/12)
 
 Client: [H] `T613/PopupActivePhone.ts` (PAP) + [H] `T627/PopupUserInfo.ts` (PUI); [G] `T613/PopupActivePhone.ts` (**cùng số dòng**) +
 [G] `T626/PopupUserInfo.ts` (**cùng số dòng**). Hai đường mới, phiên ở header `X-TOKEN`, nằm cùng `pay.urls` với két sắt (mục 2.9):
 
 | Khoá profile | Đường | Thân client gửi | Server đọc |
 |---|---|---|---|
-| `pay.urls.postSendOtp` | `POST /api/pay/phone/send-otp` | `{phone, app_id, fg_id}` (PAP:208-234) | `phone` |
-| `pay.urls.postVerifyOtp` | `POST /api/pay/phone/verify-otp` | `{phone, code, app_id, fg_id}` (PAP:235-263) | `phone`, `code` |
+| `pay.urls.postSendOtp` | `POST /api/pay/phone/send-otp` | `{phone, app_id, fg_id}` (PAP:211-215) | `phone` |
+| `pay.urls.postVerifyOtp` | `POST /api/pay/phone/verify-otp` | `{phone, code, app_id, fg_id}` (PAP:238-243) | `phone`, `code` |
 
 Khoá rỗng thì client gửi tới chuỗi rỗng ([H] `T637/PaymentDefine.ts:165,168`; [G] `T636/PaymentDefine.ts:165,168`) ⇒ phải có trong profile.
 
 🔴 **Hình dạng trả lời khác mọi đường khác của đời B**: popup chỉ đọc `{success, msg}` — `success` boolean, `msg` câu chữ. Nó **không**
 đọc `status`/`code`/`data`. Thành công, popup tự viết câu của nó ("Cập nhật số điện thoại thành công!", PAP:248) và **không** hiện `msg`;
-mọi lần từ chối thì `msg` là thứ duy nhất người chơi thấy (PAP:224, 259). Nên cả lúc host bận (`ReplyAsync(busyReply:)`) cũng trả đúng
-hình dạng đó, không phải `{status, code, message}` — nếu không popup toast ra `undefined`.
+mọi lần từ chối thì `msg` là thứ duy nhất người chơi thấy (PAP:219-231, 249-260). Nên cả lúc host bận (`ReplyAsync(busyReply:)`) cũng trả
+đúng hình dạng đó, không phải `{status, code, message}` — nếu không popup toast ra `undefined`.
+
+🔴 **Ô thứ ba, chỉ của `send-otp`: `url`** (gói 4). Bot đang mở ⇒ trả lời mang thêm `url` =
+`https://t.me/<tên bot>?start=<mã 32 ký tự>`; popup hiện thêm nút **"MỞ TELEGRAM"** bên cạnh "XÁC NHẬN" và chỉ mở liên kết khi người chơi
+bấm (vá P2 của chat 04: PAP:227 gọi `showTelegramButton`, thân hàm PAP:241-258, `onBtnTelegram` PAP:260-264 — **cùng số dòng ở cả hai
+cổng**). Bot đóng ⇒ **không** gửi ô `url` (`JsonIgnore` khi null) và popup không dựng nút nào. Ô `url` chỉ có trong bản phát hành kể từ
+gói Z của chat 04; bản `*-2612` đang chạy chưa có nút, nên bot mở thì người chơi phải tự mở bot — vẫn nhận được mã.
 
 **`activePhoneNumberData` — client thay NGUYÊN khối** ([H] `T606/GameConfigManager.ts:973-974`, [G] `:958-959`, đè lên mặc định có sẵn
 [H] `:257` / [G] `:271`) ⇒ khoá nào không gửi là khoá popup đọc ra `undefined`. Profile gửi đúng năm khoá:
@@ -836,6 +847,10 @@ hình dạng đó, không phải `{status, code, message}` — nếu không popu
 "activePhoneNumberData": { "needShowPopupActiveWithSwitchboard": false, "isActiveWithOTP": true, "isActiveSms": false,
                            "textKichHoat": "Kích hoạt SĐT", "textKichHoatPopup": "Mã xác thực sẽ gửi vào Hộp thư của bạn" }
 ```
+
+`textKichHoatPopup` **đổi theo bot** (gói 4): bot mở thì dòng này là "Mã xác thực sẽ gửi qua bot Telegram", bot đóng thì như trên
+(`PhoneActivationMessages.PopupHintByBot` / `PopupHintByInbox`). Nó đi cùng hồ sơ đã dựng sẵn trong bộ nhớ (`SimmsJsonProfiles`), nên mỗi
+lần mở trang không tốn thêm một lượt đọc DB; cổng đọc không được trạng thái bot thì coi như **đóng** (câu Hộp thư).
 
 - `needShowPopupActiveWithSwitchboard` **false** ⇒ popup mở thẳng tab 1 (nhập số), không mở tab 3 tổng đài (PAP:111-129). Tab tổng đài
   nhắn SMS tới đầu số của nhà vận hành cũ — sandbox không có.
@@ -849,9 +864,19 @@ và **không** còn nút. Che: giữ 5 ký tự đầu, phần còn lại thành
 `data[0]`, **cả** lúc đăng nhập (PDN:628) **lẫn** lúc xác thực phiên ([H] `T606/GamePlayManager.ts:484-495`; [G] `T606/GamePlayManager.ts:538-549`) — nên tải lại trang vẫn
 thấy số. Mọi chỗ đọc `data[0].phone` đều có chắn, nên tài khoản chưa kích hoạt thì bỏ ô này.
 
-**Sandbox: không có SMS.** `send-otp` ghi 6 chữ số vào `identity.player_phone` **và** gửi một thư vào Hộp thư của chính người chơi
-(`lobby.mail`, tiêu đề "Mã kích hoạt số điện thoại", `sent_by = phone-activation`) — **một giao dịch DB** với dòng mã, nên không bao giờ
-có mã mà không có thư. Trang quản trị cũng đọc được mã đang chờ (mục dưới). Đó là toàn bộ cách lấy mã ở sandbox này.
+**Hai đường lấy mã, cùng một ô nhập.** Công tắc là `TelegramBotGate` (trang quản trị *Hệ thống › Bot Telegram*; thiết kế:
+`../../THIET-KE-XAC-MINH-SDT.md`): bot bật,
+token hợp lệ, worker đã kiểm, và host mở được token bằng `TELEGRAM_BOT_KEY` — bản sao của cổng tươi trong 10 giây.
+
+- **Bot mở** (gói 4): `send-otp` gọi `PhoneStore.RequestLinkAsync` (dây Telegram, V490/V491) ⇒ trả `{success, msg, url}`. Người chơi bấm
+  **MỞ TELEGRAM**, bấm *Chia sẻ số điện thoại* trong bot; bot nhắn lại **6 chữ số**; người chơi gõ vào chính ô mã của tab 2 và bấm
+  **XÁC NHẬN** ⇒ `verify-otp` gọi `PhoneStore.LinkAsync`. Bot **không bao giờ** nói số đó đang thuộc tài khoản nào (quyết định cũ của chủ
+  dự án): chỉ chủ số nhận được tin.
+- **Bot đóng — sandbox không có SMS**: `send-otp` ghi 6 chữ số vào `identity.player_phone` **và** gửi một thư vào Hộp thư của chính người
+  chơi (`lobby.mail`, tiêu đề "Mã kích hoạt số điện thoại", `sent_by = phone-activation`) — **một giao dịch DB** với dòng mã, nên không
+  bao giờ có mã mà không có thư. Trang quản trị cũng đọc được mã đang chờ (mục dưới).
+- **Mã rút trước khi bot mở vẫn dùng được**: bot mở mà `LinkAsync` trả `NoRequest` (không có yêu cầu nào bên dây Telegram) thì đường Hộp
+  thư được thử tiếp. `NoRequest` không tính một lần nhập sai, nên không ai bị trừ hai lần.
 
 **Số hợp lệ**: di động Việt Nam, chuẩn hoá bằng `PhoneNumbers.Normalize` (dùng lại của Sunwin) rồi ép bằng ràng buộc DB
 `^84[35789][0-9]{8}$`. Client tự chặn chuỗi ≤ 9 ký tự trước khi gọi (PAP:290-293).
@@ -859,24 +884,42 @@ có mã mà không có thư. Trang quản trị cũng đọc được mã đang 
 **Giới hạn** (`PhoneActivationPolicy`, đếm trong DB nên khởi động lại không cấp thêm): mã sống **5 phút** · chết ở lần nhập sai **thứ 5**
 · **5 mã** một tài khoản mỗi **1 giờ** · hai lần bấm cách nhau dưới **30 giây** thì giữ mã cũ. Câu chữ: `PhoneActivationMessages`.
 
-**Lưu** (V823 `identity.player_phone`, một hàng một người, khoá chính `player_id`):
+**Lưu — MỘT nhà cho số: `identity.phone_link`** (V824, gói 4). Cả hai đường đều ghi bảng ấy, nên "một số thuộc **một** tài khoản" là
+`uq_phone_link_phone` + khoá chính `player_id`, do **chính câu INSERT** phân xử, không bao giờ do đọc trước rồi ghi. Đăng nhập, xác thực
+phiên, trang quản trị và lệnh gỡ của admin đều đọc đúng hàng đó.
+
+- Kích hoạt qua Hộp thư thì `telegram_user_id` / `telegram_chat_id` **null** (hai cột cùng null hoặc cùng có — `ck_phone_link_telegram`);
+  sự kiện kind 1 cũng không mang người dùng Telegram nào.
+- Admin gỡ một số không có `chat_id` ⇒ sự kiện ghi `notice = 2` ("không gửi được") ngay lúc viết, vì bot không có chỗ để báo
+  (`identity.admin_unlink_phone` được REPLACE ở V824).
+- `identity.player_phone` (V823) từ nay **chỉ giữ mã đang chờ** của đường Hộp thư. Hai cột `phone`, `activated_at` và chỉ mục
+  `ux_player_phone_number` còn **nằm lại** cho một lượt deploy cuộn (api đời trước còn đọc `phone` ở mỗi lần đăng nhập); mã mới không đọc
+  cũng không ghi chúng, và phiếu 26 của đợt sẽ xoá.
+
+**Mã đang chờ của đường Hộp thư** (V823 `identity.player_phone`, một hàng một người, khoá chính `player_id`):
 - 🔴 **Mã lưu dạng trần, có chủ ý**: phiếu đòi mã hiện trong Hộp thư và trong trang quản trị, nên niêm phong nó chẳng giấu được ai. Bù
   lại: mã chết sau 5 phút, chết ở lần sai thứ 5, chết ngay khi dùng; so bằng `CryptographicOperations.FixedTimeEquals`; không bao giờ
   vào log. (Khác hẳn bí mật TOTP ở mục 2.10 — cái đó niêm phong.)
-- `UNIQUE` một phần trên `phone` ⇒ hai tài khoản không bao giờ cùng một số; cuộc đua do **chỉ mục** phân xử (bắt `23505` ⇒
-  "Số điện thoại này đã được dùng cho tài khoản khác."), không do đọc trước rồi ghi.
-- Kích hoạt là **cập nhật có điều kiện** `WHERE player_id = $1 AND phone IS NULL AND code = $2` rồi đếm số dòng (CLAUDE.md §3 luật 18);
-  mã, cửa sổ và bộ đếm sai bị xoá trong cùng câu lệnh.
-- Bảng này **không** dùng chung với `identity.phone_link` / `phone_code` của phương ngữ Telegram (Sunwin): những bảng ấy có cột
-  `telegram_*` `NOT NULL`, băm mã kèm muối, và gỡ liên kết cần `chat_id` — một phương ngữ không bao giờ nạp ở cổng đời B. Chỉ các hàm
-  thuần `PhoneNumbers.Normalize/Local/Masked` và `PhoneCodes.NewCode` được dùng lại.
+- Cuộc đua hai tài khoản trên một số do **chỉ mục** `uq_phone_link_phone` phân xử (bắt `23505` ⇒ "Số điện thoại này đã được dùng cho tài
+  khoản khác."), không do đọc trước rồi ghi — kể cả khi hai đường khác nhau cùng về đích.
+- Kích hoạt là **một giao dịch**: chèn hàng `phone_link`, ghi sự kiện kind 1, rồi xoá mã bằng **cập nhật có điều kiện**
+  `WHERE player_id = $1 AND code = $2` và đếm số dòng (CLAUDE.md §3 luật 18); `23505` ⇒ rollback, trả "số đã có chủ".
+- Mã vẫn so bằng `CryptographicOperations.FixedTimeEquals`, vẫn không bao giờ vào log.
 
-**Trang quản trị**: hồ sơ người chơi (`identity.admin_player_profile`) thêm khối `phoneGenB` `{phone, activatedAt, code, codePhone,
-codeUntil}`. Số bị che với người không phải superadmin; **mã đang chờ chỉ superadmin thấy** (`PlayerDetailAdmin.ShapeProfile`).
+**Trang quản trị**: hồ sơ người chơi (`identity.admin_player_profile`) trả số ở khối `phone` `{phone, telegramUserId, linkedAt}` —
+`telegramUserId` **null** khi số kích hoạt qua Hộp thư — và khối `phoneGenB` chỉ còn `{code, codePhone, codeUntil}` (mã đang chờ; V824 bỏ
+hai khoá cũ, vì số đã có một nhà). Số bị che với người không phải superadmin; **mã đang chờ chỉ superadmin thấy**
+(`PlayerDetailAdmin.ShapeProfile`). Ngăn *SĐT* của hộp người chơi nói thẳng "kích hoạt qua Hộp thư" thay cho Telegram ID, và lệnh gỡ hộ
+không hứa báo Telegram khi không có chỗ để báo.
 
 **Đi thật đầu–cuối**: `e2e/genb-phone-flow.mjs` (pha `phone-flow` của `e2e/genb-local.mjs`) chạy cả luồng qua chính client của cổng —
 nút ở hộp tài khoản, popup mở tab 1, số sai bị từ chối, số đúng ⇒ thư vào Hộp thư mang đúng mã, mã sai bị từ chối, mã đúng kích hoạt,
 số hiện ra đã che, và còn nguyên sau khi tải lại trang. PASS 28/28 ở **cả hai cổng** (27/12, bản phát hành `hitclub-2612` / `go88-2612`).
+Gói 4 đổi các chốt đọc DB của pha ấy sang `identity.phone_link` (số, `telegram_user_id IS NULL`, sự kiện kind 1) và giữ nguyên phần client:
+bot đóng là đường mặc định của sandbox. Chốt "không có lỗi chưa bắt trên trang" nay **miễn trừ đúng hai lỗi client đã biết** của **đúng
+bản build** đang chạy (`e2e/genb-phone-defects.mjs`: LY1 ở tab tích luỹ, và HT1 — hai trả lời của hộp tài khoản rơi sau khi popup SĐT huỷ
+nó); bản build được nhận bằng **cả commit lẫn bảng sha256** của các tệp site phục vụ, nên một bản mới là đỏ cho tới khi có người soát và
+ghi tên vào đó. Bài thuần `node --test e2e/genb-phone-defects.test.mjs` giữ cho chữ ký không bị nới.
 
 ## 3. Socket card
 

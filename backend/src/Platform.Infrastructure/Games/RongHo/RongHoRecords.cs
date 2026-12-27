@@ -17,9 +17,13 @@ public enum RongHoRoundStatus : short
 public sealed record RongHoLease(string Host, Guid HolderId, long Epoch);
 
 /// <summary>
-/// A round as its row has it: the two cards and the five gems are dealt at the open; the close may lay others — auto-lose,
-/// and later the admin's set result and a jackpot pop (V100) — and from the close on they never change.
+/// A round as its row has it: the two cards are dealt at the open, with the five gems of a version that has a slot and the
+/// commitment of a version that publishes one; the close may lay other cards — auto-lose, the admin's set result, a jackpot
+/// pop (V100) — and from the close on they never change. 🔴 <see cref="Gems"/> is the Dual bundle's (507) and
+/// <see cref="Commitment"/> the Ktek bundle's (2507): neither version has both, and V1075's CHECKs say so.
 /// </summary>
+/// <param name="Commitment">The hash published at the open, or null for a version without one.</param>
+/// <param name="Steered">The close laid other cards than the open drew: the published hash no longer opens with them.</param>
 public sealed record RongHoRoundRecord(
     long Id,
     long Gn,
@@ -30,7 +34,9 @@ public sealed record RongHoRoundRecord(
     DateTimeOffset? SettledAt,
     DateTimeOffset? VoidedAt,
     Coup Coup,
-    SlotGems Gems)
+    SlotGems? Gems,
+    RoundCommitment? Commitment = null,
+    bool Steered = false)
 {
     /// <summary>Live: its money is not done (open, closed, frozen to void).</summary>
     public bool IsLive => Status is RongHoRoundStatus.Open or RongHoRoundStatus.Closed or RongHoRoundStatus.Voiding;

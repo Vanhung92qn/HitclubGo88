@@ -124,6 +124,113 @@ public sealed partial class SocketGatewayTests
         Assert.False(plain.ContainsKey("jPEI"));
     }
 
+    /// <summary>The source tells its own jackpot (V812): the pages and the lobby show that one, and the history its pops, with nobody's share.</summary>
+    [Fact]
+    public async Task Xoc_Dia_Live_gen_B_shows_the_sources_jackpot_and_its_pops_while_the_source_tells_them()
+    {
+        await using var host = await LiveJackpotHostAsync(XocDiaLiveGenB);
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<XocDiaLiveSevenGatesGame>>();
+        var source = new LiveSourceJackpotStore(host.Db.App);
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, 900, 6, LiveSourceGates.GateOf(XocDiaLiveGenB, 6), 777_000_000, "13:05 27-12"), Ct);
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, 901, 8, null, 5), Ct);
+        var feed = await LiveRoadAsync(host, XocDiaLiveGenB, ["4", "1"], () => narrator.Open && narrator.LastTold is { View.Results.Count: 2, Jackpot: > 0 });
+        var (page, table) = await JoinXocDiaLiveGenBAsync(host, await host.SignUpAsync("gbxdlj2", "gbxdljshow2"));
+        using var watching = page;
+        Assert.Equal(LiveJackpotSeed, table["tJpV"]!.GetValue<long>());
+
+        var session = await OpenLiveRoundAsync(host, feed, XocDiaLiveGenB);
+        await new LiveRoundStore(host.Db.App).RecordJackpotAsync(XocDiaLiveGenB, session, new LiveJackpotSighting(Amount: 654_321_000, AmountAtResult: 654_400_000), Ct);
+        await RevealLiveRoundAsync(host, feed, XocDiaLiveGenB, session, "2");
+        var told = await UntilGenerationBLiveAsync(page, 14006);
+        Assert.Equal((false, 654_400_000L), (told["iJp"]!.GetValue<bool>(), told["tJpV"]!.GetValue<long>()));
+        using (var lobby = await GenerationBMiniAsync(host, await host.SignUpAsync("gbxdlj3", "gbxdljshow3")))
+        {
+            Assert.Equal(654_400_000L, (await LobbyJackpotRowAsync(lobby, 10109)).Pool);
+        }
+
+        await SendTextAsync(page, XocDiaLiveGenBFrame("""{"cmd":14011}"""));
+        var line = Assert.Single((await UntilGenerationBLiveAsync(page, 14011))["jpl"]!.AsArray())!;
+        Assert.Equal(
+            (900L, 6L, 777_000_000L, "[]", "13:05 27-12"),
+            (line["sid"]!.GetValue<long>(), line["eid"]!.GetValue<long>(), line["tJpV"]!.GetValue<long>(), line["us"]!.ToJsonString(), line["T"]!.GetValue<string>()));
+    }
+
+    /// <summary>
+    /// The source's jackpot pops (V813): told with the result, each player's part of it — the jackpot as the round before left it — comes in
+    /// its result; told only once the round has settled, the result says nothing of it, and the room's own line does. Each paid once.
+    /// </summary>
+    [Fact]
+    public async Task Xoc_Dia_Live_gen_B_shares_the_sources_pop_with_the_result_that_tells_it_and_by_a_line_of_the_room_when_none_did()
+    {
+        const long pool = 900_000_000;
+        await using var host = await LiveJackpotHostAsync(XocDiaLiveGenB);
+        await using (var start = host.Db.Admin.CreateCommand($"UPDATE game.live_source_pay SET since = now() - interval '1 hour' WHERE game_id = {XocDiaLiveGenB}"))
+        {
+            Assert.Equal(1, await start.ExecuteNonQueryAsync(Ct));
+        }
+
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<XocDiaLiveSevenGatesGame>>();
+        var (mirror, source) = (new LiveRoundStore(host.Db.App), new LiveSourceJackpotStore(host.Db.App));
+        var feed = await LiveRoadAsync(host, XocDiaLiveGenB, ["4", "1"], () => narrator.Open && narrator.LastTold is { View.Results.Count: 2, Jackpot: > 0 });
+        var (page, _) = await JoinXocDiaLiveGenBAsync(host, await host.SignUpAsync("gbxdlj4", "gbxdljshow4"));
+        using var first = page;
+        var (other, _) = await JoinXocDiaLiveGenBAsync(host, await host.SignUpAsync("gbxdlj5", "gbxdljshow5"));
+        using var second = other;
+
+        var session = await OpenLiveRoundAsync(host, feed, XocDiaLiveGenB);
+        await mirror.RecordJackpotAsync(XocDiaLiveGenB, session, new LiveJackpotSighting(Amount: pool - 5_000, AmountAtResult: pool), Ct);
+        await RevealLiveRoundAsync(host, feed, XocDiaLiveGenB, session, "1");
+        await UntilGenerationBLiveAsync(page, 14006);
+
+        // 2,000 and 3,000 on Chẵn, the gate the source pops: two parts of five, and three.
+        session = await OpenLiveRoundAsync(host, feed, XocDiaLiveGenB, session + 1);
+        await SendTextAsync(page, XocDiaLiveGenBFrame($$"""{"cmd":14002,"b":2000,"sid":{{session}},"aid":1,"eid":5}"""));
+        await UntilGenerationBLiveAsync(page, 14002);
+        await SendTextAsync(other, XocDiaLiveGenBFrame($$"""{"cmd":14002,"b":3000,"sid":{{session}},"aid":1,"eid":5}"""));
+        await UntilGenerationBLiveAsync(other, 14002);
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, session, 5, LiveSourceGates.GateOf(XocDiaLiveGenB, 5), null), Ct);
+        await mirror.RecordJackpotAsync(XocDiaLiveGenB, session, new LiveJackpotSighting(Amount: pool + 7_000, AmountAtResult: 10_000_000), Ct);
+        await RevealLiveRoundAsync(host, feed, XocDiaLiveGenB, session, "2");
+        var balances = new Dictionary<string, long>();
+        foreach (var (socket, name, stake, share) in new[] { (page, "gbxdlj4", 2_000L, pool / 5 * 2), (other, "gbxdlj5", 3_000L, pool / 5 * 3) })
+        {
+            var popped = await UntilGenerationBLiveAsync(socket, 14006, frame => frame["sid"]!.GetValue<long>() == session);
+            Assert.Equal(
+                (true, 5L, share, 10_000_000L),
+                (popped["iJp"]!.GetValue<bool>(), popped["jPEI"]!.GetValue<long>(), popped["jpV"]!.GetValue<long>(), popped["tJpV"]!.GetValue<long>()));
+            Assert.Equal(Grant - stake + popped["wm"]!.GetValue<long>() + share, balances[name] = await MainBalanceAsync(host, name));
+        }
+
+        await AssertPopPaidBeforeItsRoundSettledAsync(host);
+
+        // The source's history, minutes behind, says the same; the page's lists who took what of it here.
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, session, 5, LiveSourceGates.GateOf(XocDiaLiveGenB, 5), pool, "13:43 27-12"), Ct);
+        await SendTextAsync(page, XocDiaLiveGenBFrame("""{"cmd":14011}"""));
+        var line = Assert.Single((await UntilGenerationBLiveAsync(page, 14011))["jpl"]!.AsArray())!;
+        Assert.Equal(
+            (session, 5L, pool, """[{"u":"gbxdljshow5","jpV":540000000},{"u":"gbxdljshow4","jpV":360000000}]"""),
+            (line["sid"]!.GetValue<long>(), line["eid"]!.GetValue<long>(), line["tJpV"]!.GetValue<long>(), line["us"]!.ToJsonString()));
+
+        // A pop the result did not tell: nothing in the frame, then the history, the money, and the room's line.
+        session = await OpenLiveRoundAsync(host, feed, XocDiaLiveGenB, session + 1);
+        await SendTextAsync(page, XocDiaLiveGenBFrame($$"""{"cmd":14002,"b":2000,"sid":{{session}},"aid":1,"eid":6}"""));
+        await UntilGenerationBLiveAsync(page, 14002);
+        await RevealLiveRoundAsync(host, feed, XocDiaLiveGenB, session, "2");
+        var plain = await UntilGenerationBLiveAsync(page, 14006, frame => frame["sid"]!.GetValue<long>() == session);
+        Assert.Equal((false, 0L), (plain["iJp"]!.GetValue<bool>(), plain["jpV"]!.GetValue<long>()));
+        Assert.Equal(balances["gbxdlj4"] - 2_000, await MainBalanceAsync(host, "gbxdlj4"));
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, session, 6, LiveSourceGates.GateOf(XocDiaLiveGenB, 6), 8_000_000, "13:45 27-12"), Ct);
+        foreach (var socket in new[] { page, other })
+        {
+            var told = await UntilGenerationBLiveAsync(socket, 14008);
+            Assert.Equal((1L, $"Nổ hũ phiên #{session} cửa Lẻ: gbxdljshow4 nhận 8.000.000"), (told["c"]!.GetValue<long>(), told["mgs"]!.GetValue<string>()));
+        }
+
+        Assert.Equal(balances["gbxdlj4"] - 2_000 + 8_000_000, await MainBalanceAsync(host, "gbxdlj4"));
+        Assert.Equal(balances["gbxdlj5"], await MainBalanceAsync(host, "gbxdlj5"));
+        Assert.Equal(2L, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.JackpotPop}"));
+    }
+
     /// <summary>A gen-B host on real time whose <paramref name="game"/> runs its jackpot — sign-up closed, as the lab has it —, no guests; the game open.</summary>
     private async Task<GameHostOverDatabase> LiveJackpotHostAsync(short game)
     {
@@ -148,10 +255,11 @@ public sealed partial class SocketGatewayTests
         return new LiveFakeFeed(mirror, TimeProvider.System);
     }
 
-    private static async Task<long> OpenLiveRoundAsync(GameHostOverDatabase host, LiveFakeFeed feed, short game)
+    /// <summary>The Dealer's next round, ours open on it: <paramref name="next"/>, or one of the feed's own numbers.</summary>
+    private static async Task<long> OpenLiveRoundAsync(GameHostOverDatabase host, LiveFakeFeed feed, short game, long? next = null)
     {
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
-        var session = feed.NextSessionId();
+        var session = next ?? feed.NextSessionId();
         await feed.OpenAsync(game, session, TimeSpan.FromMinutes(1), Ct);
         await UntilLiveAsync(() => desk.TableOf(game)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
         return session;

@@ -79,6 +79,7 @@ internal static class Cc30SlotRest
                     line.PublicId.ToString("D"),
                     line.OpenedAt.ToUnixTimeMilliseconds(),
                     line.TotalBet,
+                    line.Coin,
                     line.Won,
                     line.BonusWon,
                     line.JackpotWon,
@@ -131,8 +132,12 @@ internal static class Cc30SlotRest
                 items.Add(item);
             }
 
-            // total on every answer (Bí Ngô reads it from each one); from where several steps are asked, Tây Du keying them by it.
-            return new Reply<DetailPage>(new DetailPage(items, game.Frames.HistoryScroll(record), record.Steps.Count, size > 1 ? from : null));
+            // total on every answer (Bí Ngô reads it from each one), and from on every answer too: Tây Du keys several steps by it
+            // (BetDetailHistoryPortrail.js:243-244), and 🔴 Hắc Thoại Ngộ Không's detail reads it for ONE step, before its base class
+            // has looked at the answer at all - `t.data.scroll[t.data.from].split(":")` to tell a respin's page from a spin's, then
+            // again for the jackpot's page and for the step's mode (BetDetailHistory9831.js:106, :121-123). Absent, that is a
+            // TypeError (`reading 'split'` of scroll[undefined]) the moment a player opens a step, and the page stays empty.
+            return new Reply<DetailPage>(new DetailPage(items, game.Frames.HistoryScroll(record), record.Steps.Count, from));
         });
 
     /// <summary>
@@ -184,11 +189,15 @@ internal static class Cc30SlotRest
     /// What a row shows and its dots (cc-common r006/SlotBetCellHistory.ts:73, r006/DotsHistory.ts:50-53, r110/BetCellHistoryModule.ts:93-151,
     /// DotsHistory9929.ts:24-31, DotHistory9801.ts:22-27): the bonus, jackpot and free dots, the free option chosen, the lines of a version
     /// paying fixed lines. No top-up dot (no version of the family has one but Na Tra, whose dots read the option) and no promotion wallet.
+    /// <c>betDenom</c> is the coin the session was played at, as the session's own row keeps it: a cell that has the node draws it with no
+    /// arithmetic of its own (K/T244/BetCellHistory.js:51-52 parseInt(t.betDenom)), so a row without it drew "NaN" (621 on the real client,
+    /// e2e/genb-ngokhong-flow.mjs step 8); a cell without the node ignores it.
     /// </summary>
     private sealed record SpinRow(
         [property: JsonPropertyName("sessionId")] string SessionId,
         [property: JsonPropertyName("time")] long Time,
         [property: JsonPropertyName("totalBetAmount")] long TotalBetAmount,
+        [property: JsonPropertyName("betDenom")] long BetDenom,
         [property: JsonPropertyName("totalWinAmount")] long TotalWinAmount,
         [property: JsonPropertyName("totalBonusWinAmount")] long TotalBonusWinAmount,
         [property: JsonPropertyName("totalJpWinAmount")] long TotalJpWinAmount,

@@ -13,13 +13,16 @@ const ANIMALS: ReadonlyArray<{ name: string; key: string }> = [
   { name: 'Cua', key: 'cua' },
   { name: 'Tôm', key: 'tom' },
 ]
-const GAMES: Record<number, string> = { 2012: 'Bầu Cua 4 ô', 3012: 'Bầu Cua Bonus' }
+const GAMES: Record<number, string> = { 2012: 'Bầu Cua 4 ô', 3012: 'Bầu Cua Bonus', 4012: 'Bầu Cua Mini' }
 // 2012 is built on every portal's hosts, its switch closed where unused (docs/cong/README.md §6): always a tab.
 const GIDS = [2012]
 // The versions only some portals serve (docs/cong/README.md §6): a tab only where /api/admin/portal-games names it.
-const PORTAL_GIDS: readonly number[] = [3012]
+const PORTAL_GIDS: readonly number[] = [3012, 4012]
 // The versions without a jackpot (Bầu Cua Bonus: docs/cong/go88/HOP-DONG-BAU-CUA-BONUS.md §1, "Hũ"): no pot, no pop.
 const NO_JACKPOT: readonly number[] = [3012]
+// The versions whose jackpot runs on a lucky number instead of the slot's four cells (Bầu Cua Mini:
+// docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6). Their pop lays nothing on the dice; what the operator must see is the number.
+const LUCKY_NUMBER: readonly number[] = [4012]
 const LABELS: Record<number, { name: string; cls: string }> = {
   1: { name: 'USER', cls: 'user' },
   2: { name: 'BOT', cls: 'bot' },
@@ -95,6 +98,10 @@ function tone(n: number): string {
 }
 function clock(at: string): string {
   return new Date(at).toLocaleTimeString('vi-VN')
+}
+// A lucky number as the players read it: six digits, zero-padded, the client's own RNGBaseUtil.formatJackpotNo.
+function ticket(n: number): string {
+  return String(n).padStart(6, '0')
 }
 function ms(at: string): number {
   return new Date(at).getTime()
@@ -289,7 +296,7 @@ function Reel({ gate, turning }: { gate: number | null; turning: boolean }): Rea
   )
 }
 
-function Stage({ table, skew, jackpot }: { table: Table | null; skew: number; jackpot: boolean }): ReactNode {
+function Stage({ table, skew, jackpot, lucky }: { table: Table | null; skew: number; jackpot: boolean; lucky: boolean }): ReactNode {
   const now = useClock(skew, 200)
   const round = table?.round ?? null
   const phase = phaseOf(round, now)
@@ -339,21 +346,28 @@ function Stage({ table, skew, jackpot }: { table: Table | null; skew: number; ja
         <div className={`bc-slot${pop && stopped ? ' popped' : ''}`}>
           <img className="bc-jar" src="/baucua/hu.png" alt="" />
           <div className="bc-pot">
-            <span>Hũ Bầu Cua</span>
+            <span>{lucky ? 'Hũ Đại Lộc' : 'Hũ Bầu Cua'}</span>
             <b>{table?.jackpot ? <Num value={table.jackpot.pot} /> : '—'}</b>
           </div>
-          <div className="bc-reels" aria-label="Bốn ô quay của hũ">
-            {[0, 1, 2, 3].map((i) => (
-              <Reel key={i} gate={opened && cells ? (cells[i] ?? null) : null} turning={opened && cells !== null && since < REEL_FIRST_MS + i * REEL_NEXT_MS && since >= 0} />
-            ))}
-          </div>
+          {lucky ? (
+            <div className="bc-lucky" aria-label="Mã may mắn của ván">
+              <span>Mã may mắn</span>
+              <b>{round?.jpTicket === undefined ? '—' : ticket(round.jpTicket)}</b>
+            </div>
+          ) : (
+            <div className="bc-reels" aria-label="Bốn ô quay của hũ">
+              {[0, 1, 2, 3].map((i) => (
+                <Reel key={i} gate={opened && cells ? (cells[i] ?? null) : null} turning={opened && cells !== null && since < REEL_FIRST_MS + i * REEL_NEXT_MS && since >= 0} />
+              ))}
+            </div>
+          )}
           {pop && stopped ? (
             <div className="bc-boom" key={round?.gn}>
               <img className="spark" src="/baucua/phao.png" alt="" />
               <img className="word" src="/baucua/nohu.png" alt="Nổ hũ" />
               <b>{fmt(pop.amount ?? 0)}</b>
               <small>
-                bốn {nameOf(pop.gate)} · chia {pop.shares} người, {pop.real.length} người thật
+                {lucky ? `mã ${round?.jpTicket === undefined ? '—' : ticket(round.jpTicket)}` : `bốn ${nameOf(pop.gate)}`} · chia {pop.shares} người, {pop.real.length} người thật
               </small>
             </div>
           ) : null}
@@ -622,22 +636,39 @@ function Setter({
   )
 }
 
-function Jackpot({ table, busy, onPop, onOpen }: { table: Table | null; busy: boolean; onPop: (gate: number) => void; onOpen: (gn: number) => void }): ReactNode {
-  const [gate, setGate] = useState<number | null>(null)
+function Jackpot({
+  table,
+  lucky,
+  busy,
+  onPop,
+  onOpen,
+}: {
+  table: Table | null
+  lucky: boolean
+  busy: boolean
+  onPop: (gate: number) => void
+  onOpen: (gn: number) => void
+}): ReactNode {
+  const [picked, setPicked] = useState<number | null>(null)
+  // Bầu Cua Mini's jar is no animal's: its ask names gate 0 alone and its shares go by what a player staked over the whole round
+  // (docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6), so there is nothing to pick.
+  const gate = lucky ? 0 : picked
   // The round the admin is being asked about: the question goes away with it.
   const [asking, setAsking] = useState<number | null>(null)
   const pool = table?.jackpot ?? null
   const round = table?.round ?? null
-  const on = gate === null ? undefined : table?.gates.find((g) => g.gate === gate)
-  const real = on?.stake ?? 0
-  const all = real + (on?.virtualStake ?? 0)
+  const sharing = (table?.gates ?? []).filter((g) => lucky || g.gate === gate)
+  const real = sharing.reduce((sum, g) => sum + g.stake, 0)
+  const all = real + sharing.reduce((sum, g) => sum + g.virtualStake, 0)
+  const players = lucky ? (table?.bettors.length ?? 0) : (sharing[0]?.players ?? 0)
+  const where = lucky ? 'trong ván' : 'trên cửa'
   const standing = pool?.asks.find((a) => a.status === 1 && a.gn === round?.gn) ?? null
   const open = round?.status === 1
 
   return (
     <section className="card card-pad bc-jackpot reveal d2">
       <Head
-        title="Nổ hũ"
+        title={lucky ? 'Nổ hũ Đại Lộc' : 'Nổ hũ'}
         note={pool ? `Mầm ${fmt(pool.seed)} · góp ${(pool.contributionBps / 100).toLocaleString('vi-VN')}% tổng cược mỗi ván${pool.cap ? ` · trần ${fmt(pool.cap)}` : ''}` : undefined}
       >
         <b className="bc-pot-small">{pool ? <Num value={pool.pot} /> : '—'}</b>
@@ -645,46 +676,79 @@ function Jackpot({ table, busy, onPop, onOpen }: { table: Table | null; busy: bo
       {pool && !pool.on ? <p className="bc-off">{api.JACKPOT_OFF_WORDS}</p> : null}
       {standing ? (
         <div className="bc-pending gold">
-          {standing.gate !== null ? <Die gate={standing.gate} small /> : null}
+          {standing.gate !== null && !lucky ? <Die gate={standing.gate} small /> : null}
           <span>
-            <b>Đang hẹn nổ con {nameOf(standing.gate)}</b>
+            <b>{lucky ? 'Đang hẹn nổ hũ Đại Lộc' : `Đang hẹn nổ con ${nameOf(standing.gate)}`}</b>
             <small>
               ván #{standing.gn} · {standing.askedBy} · {clock(standing.askedAt)}
             </small>
           </span>
         </div>
       ) : null}
-      <div className="bc-pick six">
-        {ANIMALS.map((a, g) => (
-          <button
-            key={a.key}
-            type="button"
-            className={`bc-mascot ${a.key}${gate === g ? ' on' : ''}`}
-            aria-pressed={gate === g}
-            onClick={() => {
-              setGate(g)
-              setAsking(null)
-            }}
-          >
-            <img src={gold(g)} alt="" />
-            <span>{a.name}</span>
-          </button>
-        ))}
-      </div>
+      {lucky ? (
+        <div className="bc-facts three">
+          <div>
+            <span>Người thật cược</span>
+            <b>
+              <Num value={real} />
+            </b>
+            <small>{players} người</small>
+          </div>
+          <div>
+            <span>Khách ảo cược</span>
+            <b>
+              <Num value={all - real} />
+            </b>
+            <small>chỉ để hiện</small>
+          </div>
+          <div>
+            <span>Người thật hưởng</span>
+            <b className="bc-num">{all > 0 ? `${((real / all) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '—'}</b>
+            <small>nếu nổ lúc này</small>
+          </div>
+        </div>
+      ) : (
+        <div className="bc-pick six">
+          {ANIMALS.map((a, g) => (
+            <button
+              key={a.key}
+              type="button"
+              className={`bc-mascot ${a.key}${gate === g ? ' on' : ''}`}
+              aria-pressed={gate === g}
+              onClick={() => {
+                setPicked(g)
+                setAsking(null)
+              }}
+            >
+              <img src={gold(g)} alt="" />
+              <span>{a.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <p className="bc-dim">
-        Ván đang chạy nổ lúc khoá cược: bốn ô cùng một con, hũ chia cho mọi người cược con đó theo tiền cược, rồi về mầm. Không ai cược con đó thì lệnh bị huỷ.
+        {lucky
+          ? 'Ván đang chạy nổ lúc khoá cược: hũ chia cho mọi người cược ván đó theo tổng tiền cược, không kể cược con nào, rồi về mầm. Xúc xắc và mã may mắn giữ nguyên. Không ai cược thì lệnh bị huỷ.'
+          : 'Ván đang chạy nổ lúc khoá cược: bốn ô cùng một con, hũ chia cho mọi người cược con đó theo tiền cược, rồi về mầm. Không ai cược con đó thì lệnh bị huỷ.'}
       </p>
       {gate !== null && open && !standing && asking === round?.gn ? (
         <div className="bc-confirm" role="alertdialog" aria-label="Xác nhận nổ hũ">
           <p>
-            Nổ <b>{pool ? fmt(pool.pot) : 'hũ'}</b> ở con <b>{nameOf(gate)}</b>, ván #{round?.gn ?? '—'}?
+            Nổ <b>{pool ? fmt(pool.pot) : 'hũ'}</b>
+            {lucky ? null : (
+              <>
+                {' '}
+                ở con <b>{nameOf(gate)}</b>
+              </>
+            )}
+            , ván #{round?.gn ?? '—'}?
           </p>
           <small>
             {real > 0
               ? all > real
-                ? `${on?.players} người thật trên cửa, nhận khoảng ${fmt(((pool?.pot ?? 0) * real) / all)} theo cược lúc này.`
-                : `Chỉ có ${on?.players} người thật trên cửa: nhận cả hũ.`
-              : 'Chưa có người thật nào trên cửa này.'}
+                ? `${players} người thật ${where}, nhận khoảng ${fmt(((pool?.pot ?? 0) * real) / all)} theo cược lúc này.`
+                : `Chỉ có ${players} người thật ${where}: nhận cả hũ.`
+              : `Chưa có người thật nào ${where} này.`}
           </small>
           <div className="bc-actions">
             <button
@@ -696,7 +760,7 @@ function Jackpot({ table, busy, onPop, onOpen }: { table: Table | null; busy: bo
                 onPop(gate)
               }}
             >
-              Nổ hũ con {nameOf(gate)}
+              {lucky ? 'Nổ hũ Đại Lộc' : `Nổ hũ con ${nameOf(gate)}`}
             </button>
             <button type="button" className="btn" onClick={() => setAsking(null)}>
               Thôi
@@ -705,7 +769,7 @@ function Jackpot({ table, busy, onPop, onOpen }: { table: Table | null; busy: bo
         </div>
       ) : (
         <button type="button" className="btn danger block" disabled={busy || gate === null || !open || standing !== null || pool?.on === false} onClick={() => setAsking(round?.gn ?? null)}>
-          {standing ? 'Ván này đã có lệnh nổ' : !open ? 'Chờ ván sau nhận cược' : gate === null ? 'Chọn một con để nổ' : `Nổ hũ con ${nameOf(gate)}`}
+          {standing ? 'Ván này đã có lệnh nổ' : !open ? 'Chờ ván sau nhận cược' : gate === null ? 'Chọn một con để nổ' : lucky ? 'Nổ hũ Đại Lộc' : `Nổ hũ con ${nameOf(gate)}`}
         </button>
       )}
 
@@ -713,7 +777,7 @@ function Jackpot({ table, busy, onPop, onOpen }: { table: Table | null; busy: bo
       <ul className="bc-asks">
         {(pool?.asks ?? []).map((a) => (
           <li key={a.id}>
-            {a.gate !== null ? <img src={icon(a.gate)} alt={nameOf(a.gate)} /> : <i aria-hidden="true">?</i>}
+            {lucky ? <img src="/baucua/hu.png" alt="Hũ" /> : a.gate !== null ? <img src={icon(a.gate)} alt={nameOf(a.gate)} /> : <i aria-hidden="true">?</i>}
             <div>
               <button type="button" className="bc-link" onClick={() => onOpen(a.gn)}>
                 #{a.gn}
@@ -929,6 +993,7 @@ function History({ table, onOpen }: { table: Table | null; onOpen: (gn: number) 
               <img src={icon(h.die3)} alt={nameOf(h.die3)} />
             </span>
             {h.reels ? <Cells cells={h.reels} /> : null}
+            {h.jpTicket === undefined ? null : <small className="bc-tn">{ticket(h.jpTicket)}</small>}
             {h.cells ? (
               <span className="bc-lits">
                 {h.cells.map((c, i) => (
@@ -996,6 +1061,7 @@ function RoundSheet({ gid, gn, onClose, onExpired }: { gid: number; gn: number; 
             <div className="bc-sheet-result">
               {dice ? dice.map((d, i) => <Die key={i} gate={d} />) : <span className="bc-dim">{detail.round.status === 4 ? 'Ván đã huỷ, cược đã hoàn.' : 'Chưa có kết quả.'}</span>}
               {detail.round.reels ? <Cells cells={detail.round.reels} /> : null}
+              {detail.round.jpTicket === undefined ? null : <span className="bc-tn">Mã may mắn {ticket(detail.round.jpTicket)}</span>}
               {detail.round.cells ? (
                 <span className="bc-lits">
                   {detail.round.cells.map((c, i) => (
@@ -1011,7 +1077,7 @@ function RoundSheet({ gid, gn, onClose, onExpired }: { gid: number; gn: number; 
             </p>
             {detail.pop ? (
               <div className="bc-pending gold">
-                {detail.pop.gate !== null ? <Die gate={detail.pop.gate} small /> : null}
+                {detail.pop.gate !== null && detail.round.jpTicket === undefined ? <Die gate={detail.pop.gate} small /> : null}
                 <span>
                   <b>Nổ hũ {fmt(detail.pop.amount ?? 0)}</b>
                   <small>
@@ -1077,6 +1143,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
   const toastId = useRef(0)
   const tabs: readonly number[] = [...GIDS, ...served]
   const jackpot = !NO_JACKPOT.includes(gid)
+  const lucky = LUCKY_NUMBER.includes(gid)
 
   useEffect(() => {
     let alive = true
@@ -1198,7 +1265,13 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
     const r = await api.popJackpot(gid, gate, null)
     setBusy(false)
     if (r.ok) {
-      if (r.value === 'asked') toast('ok', `Đã hẹn nổ hũ con ${nameOf(gate)}: nổ lúc khoá cược, chia cho người cược con này. Không ai cược thì lệnh bị huỷ.`)
+      if (r.value === 'asked')
+        toast(
+          'ok',
+          lucky
+            ? 'Đã hẹn nổ hũ Đại Lộc: nổ lúc khoá cược, chia cho mọi người cược ván này theo tổng tiền cược. Không ai cược thì lệnh bị huỷ.'
+            : `Đã hẹn nổ hũ con ${nameOf(gate)}: nổ lúc khoá cược, chia cho người cược con này. Không ai cược thì lệnh bị huỷ.`,
+        )
       else toast('info', 'Chưa hẹn nổ được: chưa có ván đang nhận cược, hoặc ván này đã có lệnh nổ.')
       setReload((x) => x + 1)
     } else if (r.status === 401) onExpired()
@@ -1229,14 +1302,14 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
       </div>
 
       <div className="bc-top">
-        <Stage key={gid} table={table} skew={skew} jackpot={jackpot} />
+        <Stage key={gid} table={table} skew={skew} jackpot={jackpot} lucky={lucky} />
         <Setter gid={gid} table={table} total={total} busy={busy} onSet={(dice, cells) => void setCau(dice, cells)} onClear={() => void clearCau()} />
       </div>
       <Gates table={table} total={total} />
       <div className="bc-mid">
         <Bettors table={table} guests={table?.guests ?? null} />
         {jackpot ? (
-          <Jackpot key={gid} table={table} busy={busy} onPop={(gate) => void pop(gate)} onOpen={setSheet} />
+          <Jackpot key={gid} table={table} lucky={lucky} busy={busy} onPop={(gate) => void pop(gate)} onOpen={setSheet} />
         ) : (
           <BonusBoard table={table} />
         )}

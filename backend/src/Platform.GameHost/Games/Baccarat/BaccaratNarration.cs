@@ -110,7 +110,7 @@ internal static class BaccaratNarration
         ArgumentNullException.ThrowIfNull(shownNewestFirst);
         return new BaccaratTableFacts(
             [.. Gates.All.Select(gate => options.Limits.Of((int)gate))],
-            [.. Gates.All.Select(Paytable.ListedReturn)],
+            [.. Gates.All.Select(options.Paytable.ListedReturn)],
             Chips,
             [.. shownNewestFirst.Take(RoadLength).Select(round => Road(round.Coup))]);
     }
@@ -122,12 +122,18 @@ internal static class BaccaratNarration
     /// guests among the players, under their ids; its crowd as one more bettor, <see cref="CrowdBettor"/> — never seated,
     /// never a recipient —, which the frames tell under "a" with every other player who is not seated.
     /// </summary>
+    /// <param name="paytable">The version's rates (<see cref="BaccaratOptions.Paytable"/>): what the ledger paid by.</param>
     public static BaccaratRoundWins Wins(
-        BaccaratRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, BaccaratShownBets? shown = null)
+        BaccaratRoundRecord round,
+        IReadOnlyList<PlacedBet> bets,
+        IReadOnlyList<long> seated,
+        Paytable paytable,
+        BaccaratShownBets? shown = null)
     {
         ArgumentNullException.ThrowIfNull(round);
         ArgumentNullException.ThrowIfNull(bets);
         ArgumentNullException.ThrowIfNull(seated);
+        ArgumentNullException.ThrowIfNull(paytable);
         if (shown is { } virtualBets && (virtualBets.Guests.Count > 0 || virtualBets.Crowd.Count > 0))
         {
             // The virtual bets after the players', in their order: the rules take every bet once, in the order it was placed.
@@ -140,7 +146,7 @@ internal static class BaccaratNarration
             ];
         }
 
-        var outcome = RoundRules.Settle(bets, round.Coup);
+        var outcome = RoundRules.Settle(bets, round.Coup, paytable);
         var players = outcome.Bets
             .GroupBy(bet => bet.PlayerId)
             .ToDictionary(

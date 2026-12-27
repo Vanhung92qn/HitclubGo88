@@ -176,12 +176,15 @@ export async function listPlayers(query: PlayerQuery): Promise<Result<PlayersPag
 
 // ---- A player's verified phone (Phase 2, V491; docs/THIET-KE-XAC-MINH-SDT.md §9) ----
 
-/** kind: 1 linked · 2 unlinked by the player · 3 unlinked by an admin. notice (kind 3): 0 to tell · 1 told · 2 could not · 3 too old. */
+/**
+ * kind: 1 linked · 2 unlinked by the player · 3 unlinked by an admin. notice (kind 3): 0 to tell · 1 told · 2 could not · 3 too old.
+ * telegramUserId: null when the number went through the player's inbox, not the bot (V824).
+ */
 export interface PlayerPhoneEvent {
   id: number
   kind: number
   phone: string
-  telegramUserId: number
+  telegramUserId: number | null
   at: string
   adminId: number | null
   reason: string | null
@@ -192,7 +195,7 @@ export interface PlayerPhoneEvent {
 /** full: the numbers are in full (a superadmin) — masked otherwise. link: none when the player has no number. */
 export interface PlayerPhone {
   full: boolean
-  link: { phone: string; telegramUserId: number; linkedAt: string } | null
+  link: { phone: string; telegramUserId: number | null; linkedAt: string } | null
   events: PlayerPhoneEvent[]
 }
 
@@ -1694,9 +1697,35 @@ export async function askBatMonJackpot(id: number, gate: number, note: string | 
     ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// A pop of HITCLUB's (V812) and what came of it at our table (V813): round our round's status, null for none; due whether it opened from paidSince on;
+// shared the jackpot our table shared, with its players, their shares' sum, when they were paid or what stopped it; reason why not (1 refunded · 2 a gate not ours · 3 no player on it · 4 the guests there not known · 5 our own pot popped).
+export interface LiveSourcePop {
+  gn: number
+  gate: number | null
+  eid: number | null
+  amount: number | null
+  at: string | null
+  recordedAt: string
+  otherEid: number | null
+  otherAmount: number | null
+  round: number | null
+  due: boolean
+  reason: number | null
+  late: boolean | null
+  shared: number | null
+  players: number
+  won: number
+  paidAt: string | null
+  payError: string | null
+}
+
 // The board of a gen-B live table's jackpot, 2305 or 2306 (game.live_jackpot_admin_table, V811): the newest round (status 1 open · 2 closed ·
 // 3 settled · 4 refunded · 5 refunding) under the dealer's number, its result as the feed spells it once ours is settled, its real money per gate
-// (the rules' numbers), its real bettors, the pot and its newest asks (status 1 asked · 2 popped · 3 cancelled).
+// (the rules' numbers), its real bettors, the pot and its newest asks (status 1 asked · 2 popped · 3 cancelled). source (V812): HITCLUB's own
+// jackpot while the table shows it, null otherwise, with its newest pops — eid null while HITCLUB has not told the gate, gate null for one
+// that is none of ours too, amount null until HITCLUB's history has it (minutes later), at HITCLUB's own text, other… what a later telling said instead;
+// paidSince (V813), from when on our rounds share those pops, null while none does.
 export interface LiveJackpotTable {
   now: string
   round: {
@@ -1712,6 +1741,11 @@ export interface LiveJackpotTable {
   gates: Array<{ gate: number; stake: number; players: number }>
   bettors: Array<{ id: number; name: string; username: string; stake: number; returned: number | null; gates: Array<{ gate: number; stake: number }> }>
   jackpot: BatMonTable['jackpot']
+  source: {
+    amount: number
+    paidSince: string | null
+    pops: LiveSourcePop[]
+  } | null
 }
 
 export async function getLiveJackpotTable(id: number): Promise<Result<LiveJackpotTable>> {
@@ -2359,6 +2393,8 @@ export interface BauCuaTable {
     die3: number | null
     reels: number[] | null
     cells: BauCuaCell[] | null
+    // The round's six-digit lucky number (Bầu Cua Mini 4012, V913). Absent on every version that draws none.
+    jpTicket?: number
     set: boolean
     stake: number
     returned: number | null
@@ -2374,6 +2410,7 @@ export interface BauCuaTable {
     die3: number
     reels: number[] | null
     cells: BauCuaCell[] | null
+    jpTicket?: number
     set: boolean
     popped: boolean
     endedAt: string
@@ -2450,6 +2487,7 @@ export interface BauCuaRoundDetail {
     die3: number | null
     reels: number[] | null
     cells: BauCuaCell[] | null
+    jpTicket?: number
   }
   bettors: BauCuaBettor[]
   pop: (BauCuaPop & { askedBy: string; askedAt: string }) | null
@@ -3859,6 +3897,47 @@ export function cancelCc30SlotOrder(id: number, username: string): Promise<Resul
   return slotWrite(`/api/admin/cc30-slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
 }
 
+// A grid one step of a session showed (V963): the cells by reel, rows a reel — cell (reel, row) is cells[reel * rows + row], row 0
+// at the top — in the version's own symbol codes, which of them a win covered, and which carry the version's sub-symbol. The codes
+// are numbers only: the pictures are declared in cc30Slots.ts.
+export interface Cc30SlotGrid {
+  reels: number
+  rows: number
+  cells: number[]
+  lit: number[]
+  marks: number[]
+  free: boolean
+}
+
+// command: Games.Slots.Cc30.PlayCommand — 1 the paid spin, 3 a free spin. jackpotWon counts what the house added on top of the pool.
+export interface Cc30SlotStepLine {
+  version: number
+  command: number
+  won: number
+  jackpotTier: number | null
+  jackpotWon: number
+  grid: Cc30SlotGrid | null
+}
+
+export interface Cc30SlotSessionSteps {
+  id: number
+  steps: Cc30SlotStepLine[]
+}
+
+// How many steps of a session one read may ask for (Cc30SlotAdmin.MostSteps): a Witcher session runs to ten.
+export const CC30_SLOT_MOST_STEPS = 16
+
+// The grids of the sessions named, at most thirty of them, at most `steps` steps of each from its first (the server allows sixteen).
+// An open session answers without what its player has not seen yet.
+export async function getCc30SlotGrids(id: number, ids: readonly number[], steps: number): Promise<Result<Cc30SlotSessionSteps[]>> {
+  if (ids.length === 0) {
+    return { ok: true, value: [] }
+  }
+
+  const res = await fetch(`/api/admin/cc30-slots/${id}/grids?ids=${ids.join(',')}&steps=${steps}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Cc30SlotSessionSteps[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---- The "Game bài" section (docs/THIET-KE-ADMIN-GAME-BAI.md): every card game at a glance, every open table (V210). ----
 
 export interface CardGameGlance {
@@ -4223,7 +4302,7 @@ export async function getCardOperations(): Promise<Result<CardOperations>> {
   return res.ok ? { ok: true, value: (await res.json()) as CardOperations } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Sicbo's board (gid 407; game.sicbo_admin_table, V301, with what SicboResultAdmin adds by the game's rules; docs/HOP-DONG-SICBO-ADMIN.md §4): the newest round — its dice and bonus
+// A Sicbo version's board (its own gid: 407 Tài Phú, 2407 Dragon; game.sicbo_admin_table, V301, with what SicboResultAdmin adds by the game's rules; docs/HOP-DONG-SICBO-ADMIN.md §4): the newest round — its dice and bonus
 // only once its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), whether its close steered it and with which lever, what it was drawn with —, the 52
 // gates with their real money, the round's people, the house's net on each of the 56 results (no bonus), sixty settled rounds, the set result waiting and the newest one.
 export interface SicboBonus {
@@ -4309,6 +4388,10 @@ export interface SicboTable {
   } | null
   combos: Array<{ dice: number[]; total: number; type: number; houseNet: number }>
   bestNet: number
+  // Whether THIS version has the Thiềm Thừ bonus (SicboVariant.HasBonus): Tài Phú does, Dragon 2407 does not — its bundle has no gate
+  // bonus at all, so the page draws no bonus picker, no "Có thưởng" filter and no Thiềm Thừ words for it, and the gate refuses 400 to
+  // an order carrying one. Read from the server, never from a gid written here.
+  hasBonus: boolean
   history: Array<{
     gn: number
     dice: number[]
@@ -4413,13 +4496,13 @@ export interface SicboRoundDetail {
   levers: Array<Omit<SicboOrder, 'gn'>>
 }
 
-export async function getSicboDay(): Promise<Result<SicboDay>> {
-  const res = await fetch('/api/admin/games/407/sicbo-day', { headers: { Accept: 'application/json' } })
+export async function getSicboDay(gameId: number): Promise<Result<SicboDay>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-day`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboDay } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboRound(gn: number): Promise<Result<SicboRoundDetail>> {
-  const res = await fetch(`/api/admin/games/407/sicbo-round/${gn}`, { headers: { Accept: 'application/json' } })
+export async function getSicboRound(gameId: number, gn: number): Promise<Result<SicboRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-round/${gn}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
@@ -4442,29 +4525,29 @@ export interface SicboPeriod {
   players: Array<{ playerId: number; username: string; name: string; effLabel: number; days: number; rounds: number; staked: number; returned: number; lastAt: string | null }>
 }
 
-export async function getSicboTable(): Promise<Result<SicboTable>> {
-  const res = await fetch('/api/admin/games/407/sicbo-table', { headers: { Accept: 'application/json' } })
+export async function getSicboTable(gameId: number): Promise<Result<SicboTable>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboTable } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboPreview(dice: number[], bonus: SicboBonus | null): Promise<Result<SicboPreview>> {
+export async function getSicboPreview(gameId: number, dice: number[], bonus: SicboBonus | null): Promise<Result<SicboPreview>> {
   const query = new URLSearchParams({ dice: dice.join(',') })
   if (bonus) {
     query.set('gate', String(bonus.gate))
     query.set('multiple', String(bonus.multiple))
   }
-  const res = await fetch(`/api/admin/games/407/sicbo-preview?${query.toString()}`, { headers: { Accept: 'application/json' } })
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-preview?${query.toString()}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPreview } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboBest(): Promise<Result<SicboPreview>> {
-  const res = await fetch('/api/admin/games/407/sicbo-best', { headers: { Accept: 'application/json' } })
+export async function getSicboBest(gameId: number): Promise<Result<SicboPreview>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-best`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPreview } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // The set result for the round taking bets: refused 409 "closed" between two rounds or in its last second, "disabled" while sign-up is open.
-export async function setSicboResult(dice: number[], bonus: SicboBonus | null, note: string | null): Promise<Result<{ gn: number | null }>> {
-  const res = await fetch('/api/admin/games/407/sicbo-result', {
+export async function setSicboResult(gameId: number, dice: number[], bonus: SicboBonus | null, note: string | null): Promise<Result<{ gn: number | null }>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify({ dice, bonus, note }),
@@ -4474,8 +4557,8 @@ export async function setSicboResult(dice: number[], bonus: SicboBonus | null, n
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function clearSicboResult(): Promise<Result<boolean>> {
-  const res = await fetch('/api/admin/games/407/sicbo-result', {
+export async function clearSicboResult(gameId: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-result`, {
     method: 'DELETE',
     headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
   })
@@ -4484,8 +4567,8 @@ export async function clearSicboResult(): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function getSicboPeriod(from: string, to: string): Promise<Result<SicboPeriod>> {
-  const res = await fetch(`/api/admin/games/407/sicbo-period?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+export async function getSicboPeriod(gameId: number, from: string, to: string): Promise<Result<SicboPeriod>> {
+  const res = await fetch(`/api/admin/games/${gameId}/sicbo-period?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SicboPeriod } : { ok: false, error: await errorCode(res), status: res.status }
 }
 

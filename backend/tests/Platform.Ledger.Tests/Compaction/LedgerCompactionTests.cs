@@ -54,9 +54,9 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         // BauCuaCompactionTests, XocDiaCompactionTests, RongHoCompactionTests, LoDeCompactionTests and BaccaratCompactionTests
         // play them).
         // Roulette 427's and Keno 415's have no game left to play them; X2's has tests of its own. Xì Dách's kind (XiDachCompactionTests
-        // compacts its rounds), then Bắn Cá's (BanCaCompactionTests compacts its sessions), then the live games' (LiveCompactionTests
-        // compacts their rounds).
-        Assert.Equal([2L, 2L, 3L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L], summary.Compacted.Select(c => c.Rounds));
+        // compacts its rounds), then the cc30 slots' (Cc30SlotCompactionTests compacts their sessions), then Bắn Cá's (BanCaCompactionTests
+        // compacts its sessions), then the live games' (LiveCompactionTests compacts their rounds).
+        Assert.Equal([2L, 2L, 3L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L], summary.Compacted.Select(c => c.Rounds));
         Assert.NotEmpty(summary.RolledUp);
         // The rounds were played within seconds: one business day holds them — two, should the test cross midnight in Vietnam.
         Assert.InRange(summary.RolledUp.Count(day => day.Rows > 0), 1, 2);

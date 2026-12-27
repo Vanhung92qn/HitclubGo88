@@ -11,7 +11,8 @@ namespace Platform.Infrastructure.Games.BauCua;
 /// A round whose result phase has started, as the results history shows it: its game number, when it opened, its three
 /// animals and its slot reels: Lộc Thú's two, FourReels' four (none for the classic's rounds and the rounds before V032).
 /// </summary>
-public sealed record BauCuaResultRecord(long Gn, DateTimeOffset OpensAt, Dice Dice, BauCuaReels? Reels = null);
+/// <param name="LuckyNumber">The round's six-digit lucky number (V910): Bầu Cua Mini's rounds alone have one.</param>
+public sealed record BauCuaResultRecord(long Gn, DateTimeOffset OpensAt, Dice Dice, BauCuaReels? Reels = null, int? LuckyNumber = null);
 
 /// <summary>What a player staked on one gate of a round, and what the settlement gave back for it.</summary>
 public sealed record BauCuaGateResult(int Gate, long Stake, long Returned)
@@ -23,7 +24,17 @@ public sealed record BauCuaGateResult(int Gate, long Stake, long Returned)
 /// One settled round of a player: when it first bet in the round (what the history shows, not the round's opening), the
 /// round's three animals, the player's totals and each gate it bet on (ascending).
 /// </summary>
-public sealed record BauCuaPlayerRound(long Gn, DateTimeOffset FirstBetAt, Dice Dice, long Stake, long Returned, IReadOnlyList<BauCuaGateResult> Gates)
+/// <param name="LuckyNumber">The round's six-digit lucky number (V910): Bầu Cua Mini's rounds alone have one.</param>
+/// <param name="JackpotWon">What a pop of this round paid THIS player's wallet; 0 when the round did not pop or it took no share.</param>
+public sealed record BauCuaPlayerRound(
+    long Gn,
+    DateTimeOffset FirstBetAt,
+    Dice Dice,
+    long Stake,
+    long Returned,
+    IReadOnlyList<BauCuaGateResult> Gates,
+    int? LuckyNumber = null,
+    long JackpotWon = 0)
 {
     public long Net => Returned - Stake;
 }
@@ -85,7 +96,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         // started) or settled: a round played to its result.
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.reel1, r.reel2, r.reel3, r.reel4
+            SELECT r.gn, r.opens_at, r.die1, r.die2, r.die3, r.reel1, r.reel2, r.reel3, r.reel4, r.jp_ticket
               FROM game.baucua_round AS r
              WHERE r.game_id = $1 AND r.status IN ({(short)BauCuaRoundStatus.Closed}, {(short)BauCuaRoundStatus.Settled})
                AND r.reveals_at <= clock_timestamp()
@@ -107,7 +118,12 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
                     (Animal)reader.GetInt16(6),
                     reader.IsDBNull(7) ? null : (Animal)reader.GetInt16(7),
                     reader.IsDBNull(8) ? null : (Animal)reader.GetInt16(8));
-            results.Add(new BauCuaResultRecord(reader.GetInt64(0), reader.GetFieldValue<DateTimeOffset>(1), ReadDice(reader, 2), reels));
+            results.Add(new BauCuaResultRecord(
+                reader.GetInt64(0),
+                reader.GetFieldValue<DateTimeOffset>(1),
+                ReadDice(reader, 2),
+                reels,
+                reader.IsDBNull(9) ? null : reader.GetInt32(9)));
         }
 
         return results;
@@ -143,11 +159,16 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
                  LIMIT $5)
             SELECT (SELECT count(*) FROM mine)::integer,
                    r.id, r.gn, pg.first_bet_at, r.die1, r.die2, r.die3,
-                   pg.stake, pg.returned, b.id, b.gate, b.amount
+                   pg.stake, pg.returned, b.id, b.gate, b.amount,
+                   r.jp_ticket, sh.won
               FROM (SELECT 1) AS one
               LEFT JOIN page AS pg ON true
               LEFT JOIN game.baucua_round AS r ON r.id = pg.round_id
               LEFT JOIN game.baucua_bet AS b ON b.round_id = pg.round_id AND b.player_id = $1
+              LEFT JOIN game.jackpot_pop AS jp
+                     ON jp.round_id = pg.round_id AND jp.game_id = $2 AND jp.status = {(short)JackpotPopStatus.Popped}
+              LEFT JOIN game.jackpot_share AS sh
+                     ON sh.pop_id = jp.id AND sh.player_id = $1 AND sh.wallet
              ORDER BY r.id DESC, b.id
             """,
             ReadStatement);
@@ -158,7 +179,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         command.Parameters.Add(Integer(take));
 
         var total = 0;
-        var pageRounds = new List<(long Id, long Gn, DateTimeOffset FirstBetAt, Dice Dice, long Stake, long Returned, List<PlacedBet> Bets)>();
+        var pageRounds = new List<(long Id, long Gn, DateTimeOffset FirstBetAt, Dice Dice, long Stake, long Returned, int? LuckyNumber, long JackpotWon, List<PlacedBet> Bets)>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -179,6 +200,8 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
                         ReadDice(reader, 4),
                         reader.GetInt64(7),
                         reader.IsDBNull(8) ? throw new InvalidOperationException($"Bau Cua round {roundId} is settled without the result of player {playerId}.") : reader.GetInt64(8),
+                        reader.IsDBNull(12) ? null : reader.GetInt32(12),
+                        reader.IsDBNull(13) ? 0 : reader.GetInt64(13),
                         []));
                 }
 
@@ -207,7 +230,8 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
                 .OrderBy(gate => gate.Key)
                 .Select(gate => new BauCuaGateResult(gate.Key, gate.Sum(bet => bet.Amount), gate.Sum(bet => bet.Returned)))
                 .ToList();
-            rounds.Add(new BauCuaPlayerRound(round.Gn, round.FirstBetAt, round.Dice, round.Stake, round.Returned, gates));
+            rounds.Add(new BauCuaPlayerRound(
+                round.Gn, round.FirstBetAt, round.Dice, round.Stake, round.Returned, gates, round.LuckyNumber, round.JackpotWon));
         }
 
         return new BauCuaPlayerHistoryPage(total, rounds);

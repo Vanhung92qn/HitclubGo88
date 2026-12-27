@@ -11,7 +11,8 @@ public static class CoupSearch
 {
     public const int MostDeals = 100_000;
 
-    public static Coup? Find(IReadOnlyCollection<OutcomeClass> targets, IRandomSource random, int mostDeals = MostDeals)
+    /// <param name="decks">How many decks the version's shoe holds: the search deals exactly the shoe the round would.</param>
+    public static Coup? Find(IReadOnlyCollection<OutcomeClass> targets, IRandomSource random, int decks, int mostDeals = MostDeals)
     {
         ArgumentNullException.ThrowIfNull(targets);
         ArgumentNullException.ThrowIfNull(random);
@@ -23,7 +24,7 @@ public static class CoupSearch
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(mostDeals);
         for (var deal = 0; deal < mostDeals; deal++)
         {
-            var coup = Shoe.Deal(random);
+            var coup = Shoe.Deal(random, decks);
             if (targets.Contains(OutcomeClass.Of(coup)))
             {
                 return coup;
@@ -44,14 +45,16 @@ public static class CoupSearch
 /// </summary>
 public static class AutoLose
 {
-    public static IReadOnlyList<OutcomeClass> Worst(IReadOnlyList<PlacedBet> bets)
+    /// <param name="paytable">The version's rates: the house's keep is reckoned by the table the round will pay by.</param>
+    public static IReadOnlyList<OutcomeClass> Worst(IReadOnlyList<PlacedBet> bets, Paytable paytable)
     {
         ArgumentNullException.ThrowIfNull(bets);
+        ArgumentNullException.ThrowIfNull(paytable);
         var best = long.MinValue;
         var worst = new List<OutcomeClass>();
         foreach (var outcome in OutcomeClass.All)
         {
-            var net = RoundRules.Settle(bets, outcome).HouseNet;
+            var net = RoundRules.Settle(bets, outcome, paytable).HouseNet;
             if (net > best)
             {
                 best = net;

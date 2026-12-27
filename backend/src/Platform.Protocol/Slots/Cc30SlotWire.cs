@@ -16,7 +16,11 @@ public static class Cc30SlotWire
     public const string FreeSpinOption = "fo";
     public const string MiniGame = "mg";
 
-    /// <summary>A respin, its body empty (GSS:319, 998-1006; slotlib SL:7726-7734). No version of this line plays one yet.</summary>
+    /// <summary>
+    /// A respin, its body empty (GSS:319, 998-1006; slotlib SL:7726-7734): what the client asks for by itself after a step that
+    /// said one was owed. Hắc Thoại Ngộ Không is the first version of this line to play one — every blow of Wukong's that destroys
+    /// a monster makes what stood above it fall (docs/cong/go88/HOP-DONG-NGO-KHONG.md §4, <c>rRe</c>).
+    /// </summary>
     public const string Respin = "rg";
 
     /// <summary>The panic's catch-up (GSS:608-619, 696-708): answered with the newest step as <see cref="StatePushed"/>.</summary>

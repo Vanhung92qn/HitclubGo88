@@ -22,6 +22,12 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
     /// <summary>Someone stepped within this long of the board's moment: they are playing now (the panel's "Đang chơi").</summary>
     public static readonly TimeSpan PlayingWithin = TimeSpan.FromMinutes(5);
 
+    /// <summary>How many sessions one read of <see cref="StepsAsync"/> answers for; the board lists thirty (V963).</summary>
+    public const int MostSessions = 30;
+
+    /// <summary>How many steps of a session one read of <see cref="StepsAsync"/> answers with; a Witcher session runs to ten (V963).</summary>
+    public const int MostSteps = 16;
+
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
     /// <summary>
@@ -73,6 +79,28 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand("SELECT game.admin_cc30_slot_levers($1)::text", connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = gameIds.ToArray() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
+    }
+
+    /// <summary>
+    /// The steps of the sessions <paramref name="sessionIds"/> names, one JSON array (V963): what the page reads the grids back
+    /// from. Bounded on both sides - the first thirty ids, <paramref name="steps"/> steps of a session and never more than sixteen -
+    /// and an open session's steps come without what the player has not seen.
+    /// </summary>
+    /// <param name="steps">How many steps of a session to read, from its first; raised to 1 and lowered to 16.</param>
+    public async Task<string> StepsAsync(short gameId, IReadOnlyList<long> sessionIds, int steps, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sessionIds);
+        if (sessionIds.Count == 0)
+        {
+            return "[]";
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.admin_cc30_slot_steps($1, $2, $3)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = sessionIds.Take(MostSessions).ToArray() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = Math.Clamp(steps, 1, MostSteps) });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
     }
 

@@ -10,6 +10,15 @@ Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt 
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
 tính năng không chạm tiền.
 
+🔴 **Dòng Hitclub + Go88 (repo này), 2026-12-27 — gói 4 của phiếu 03 đợt 4.** Tệp này viết cho client Sunwin (popup KHSP/OTP, V490–V492).
+Ở đời B, popup kích hoạt là `T613/PopupActivePhone.ts` và hai đường REST là `/api/pay/phone/{send-otp,verify-otp}` — hợp đồng dây ở
+`cong/go88/HOP-DONG-DANG-NHAP.md` §2.12. Phần **giữ nguyên** ở đây: bảng `identity.phone_link` / `phone_code` / `phone_request` /
+`phone_event`, `PhoneStore`, bot long polling trong worker (§4), trang admin *Bot Telegram*, khoá `TELEGRAM_BOT_KEY`, câu chữ §11. Phần
+**đổi** ở V824: số điện thoại chỉ có MỘT nhà là `identity.phone_link`, nên hai cột `telegram_user_id` / `telegram_chat_id` của bảng ấy (và
+`phone_event.telegram_user_id`) **nhận null** khi mã đến qua Hộp thư thay vì qua bot — cùng null hoặc cùng có, không bao giờ nửa vời — và
+`identity.admin_unlink_phone` ghi `notice = 2` khi không có chat để báo. "Một số ↔ một tài khoản" vẫn là `uq_phone_link_phone`, nay phân xử
+cả cuộc đua giữa hai đường.
+
 Viết tắt (dưới `Client/assets/`): **KHSP** `base-popup/_restored_scripts/r000/KichHoatSDTPopup.ts` · **OTP** `base-popup/_restored_scripts/r000/OTPPopup.ts`
 · **PP** `base-popup/_restored_scripts/r001/ProfilesPopup.ts` · **GHN** `base/_restored_scripts/r001/GameHTTPNetwork.ts` · **GCM**
 `base/_restored_scripts/r000/GameConfigManager.ts` · **LVC** `lobby/_restored_scripts/r002/LobbyViewController.ts` · **TVC**

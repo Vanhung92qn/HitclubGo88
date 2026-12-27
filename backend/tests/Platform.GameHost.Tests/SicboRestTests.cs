@@ -166,8 +166,10 @@ public sealed class SicboRestTests(PostgresFixture fixture)
             """{"data":{"resultList":[],"totalPage":0,"curPage":1}}""",
             await GetAsync(client, token, "/cc30/history/getUserHistory?gameId=ktrng_3971&size=1&curPage=1"));
 
-        // No token, a "Bearer" one, an unknown one: 401 and nothing more.
-        foreach (var path in new[] { "/cc30/history/getLastResult?gameId=ktrng_3979&size=100", "/cc30/history/getUserHistory?gameId=ktrng_3979&size=1&curPage=1", "/cc30/action/3979/getTopWinnersInfo?size=100" })
+        // No token, a "Bearer" one, an unknown one: 401 and nothing more. The last results alone are the table's own and answered
+        // without one, as the Ktek bundles ask for them (Cc30Rest.PublicAsync); a token that names no login is refused there too.
+        const string LastResults = "/cc30/history/getLastResult?gameId=ktrng_3979&size=100";
+        foreach (var path in new[] { LastResults, "/cc30/history/getUserHistory?gameId=ktrng_3979&size=1&curPage=1", "/cc30/action/3979/getTopWinnersInfo?size=100" })
         {
             foreach (var authorization in new string?[] { null, "Bearer " + token, "tk_nobody" })
             {
@@ -178,6 +180,13 @@ public sealed class SicboRestTests(PostgresFixture fixture)
                 }
 
                 using var response = await client.SendAsync(request, Ct);
+                if (path == LastResults && authorization is null)
+                {
+                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                    Assert.Equal(await GetAsync(client, token, path), await response.Content.ReadAsStringAsync(Ct));
+                    continue;
+                }
+
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                 Assert.Equal(string.Empty, await response.Content.ReadAsStringAsync(Ct));
             }
@@ -239,7 +248,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         // Twenty racers a day, all with something past the first quarter hour of the business day.
         var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
         var day = calendar.BusinessDayOf(DateTimeOffset.UtcNow);
-        if (SicboVirtualTop.DayShare(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), DateTimeOffset.UtcNow, calendar.TimeZone) > 0.01)
+        if (SicboVirtualTop.DayShare(SicboVariants.TaiPhuGameId, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), DateTimeOffset.UtcNow, calendar.TimeZone) > 0.01)
         {
             Assert.Equal(1 + SicboVirtualTop.Racers, winners.Count);
         }
@@ -307,7 +316,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         // The split as the host reads it: thirty names of a reserve of sixty, twenty racing in Sicbo's top a day — each name with a
         // chance of one in three, about ten a day: fewer than twenty, so every racer of the day shows, and so would a pool.
         // The board is read at 21:00 of today's business day, most of the day's audience gone by: every racer has won something.
-        const long sicbo = Platform.Infrastructure.Games.Sicbo.SicboRoundStore.GameId;
+        const long sicbo = SicboVariants.TaiPhuGameId;
         var reserve = 2 * crowd.Count;
         var uses = CrowdUses.From(new ConfigurationBuilder().AddInMemoryCollection(CrowdRacers(reserve)).Build());
         var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
@@ -342,13 +351,13 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
         var identity = new TokenIdentity();
-        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
         await using var app = await StartAsync(db, identity, room);
         using var client = app.GetTestClient();
         var token = identity.TokenOf(await world.Players.PlayerAsync(1_000_000, Ct));
 
         // Twenty at the table, bot k with k × 1,000,000 coins: the richest first, fifteen a page, money in hundredths.
-        room.Seat([.. Enumerable.Range(1, 20).Select(id => new SicboGuest(id, $"bot{id}", id * 1_000_000L))]);
+        room.Seat([.. Enumerable.Range(1, 20).Select(id => new Cc30Guest(id, $"bot{id}", id * 1_000_000L))]);
         string Row(int id) => string.Create(CultureInfo.InvariantCulture, $"{id}:bot{id}:{SicboRoom.AvatarOf(id)}:{id * 10_000}:");
 
         Assert.Equal(
@@ -380,12 +389,12 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         : new()
         {
             [CrowdUses.ReserveKey] = reserve.ToString(CultureInfo.InvariantCulture),
-            [$"{CrowdUses.UsesKey}:{Platform.Infrastructure.Games.Sicbo.SicboRoundStore.GameId}:Racers:Size"] =
+            [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Racers:Size"] =
                 SicboVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
         };
 
-    /// <summary>The default avatar a player is shown with: avatar_01 … avatar_20 by its id (the lobby's Avatars).</summary>
-    private static string Avatar(TestPlayer player) => $"avatar_{player.Id % 20 + 1:00}";
+    /// <summary>The avatar a player who picked none is shown with: Avatar0 … Avatar19 by its id, frames of the clients' atlas.</summary>
+    private static string Avatar(TestPlayer player) => $"Avatar{player.Id % 20}";
 
     /// <summary>The golden text with each <c>@name@</c> replaced by its value.</summary>
     private static string Fill(string template, params (string Name, object Value)[] values)
@@ -450,7 +459,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
             .AddSingleton<RealtimeMetrics>()
             .AddSingleton<DatabaseGate>()
             .AddSingleton<DatabaseWork>()
-            .AddSingleton(room ?? new SicboRoom(new Cc30Clock(TimeProvider.System)))
+            .AddSingleton(room ?? new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId))
             .AddSicboRest()
             .AddCc30Rest();
         if (virtualTable)

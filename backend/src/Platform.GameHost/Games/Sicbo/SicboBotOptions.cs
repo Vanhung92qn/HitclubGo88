@@ -12,10 +12,19 @@ namespace Platform.GameHost.Games.Sicbo;
 /// </summary>
 internal sealed class SicboBotOptions
 {
-    public const string EnabledKey = "Sicbo:Bots:Enabled";
-    public const string ChatEnabledKey = "Sicbo:Bots:ChatEnabled";
-    public const string ChatPerMinuteKey = "Sicbo:Bots:ChatPerMinute";
-    public const string VirtualTopEnabledKey = "Sicbo:Bots:VirtualTopEnabled";
+    /// <summary>Tài Phú's section; a version with a table of its own has one of its own (<see cref="DragonSection"/>).</summary>
+    public const string Section = "Sicbo:Bots";
+
+    /// <summary>
+    /// Sicbo Dragon's section (2407): its virtual table, its guests' chat and its virtual top winners are switched apart from Tài
+    /// Phú's, because the two versions run in one host and show two different tables (compose's <c>Sicbo__Dragon__Bots__Enabled</c>).
+    /// </summary>
+    public const string DragonSection = "Sicbo:Dragon:Bots";
+
+    public const string EnabledKey = Section + ":Enabled";
+    public const string ChatEnabledKey = Section + ":ChatEnabled";
+    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
+    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
     /// <summary>Bot chat lines a minute at the table, every bot together: Tài Xỉu's tuned number.</summary>
     public const int DefaultChatPerMinute = TaiXiuBotOptions.DefaultChatPerMinute;
@@ -45,14 +54,19 @@ internal sealed class SicboBotOptions
     /// </summary>
     public bool VirtualTopEnabled { get; }
 
-    public static SicboBotOptions FromConfiguration(IConfiguration configuration)
+    /// <summary>Tài Phú's (<see cref="Section"/>).</summary>
+    public static SicboBotOptions FromConfiguration(IConfiguration configuration) => FromConfiguration(configuration, Section);
+
+    /// <summary>One version's, under <paramref name="section"/> — the same four keys, read the same way, a version's switches its own.</summary>
+    public static SicboBotOptions FromConfiguration(IConfiguration configuration, string section)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentException.ThrowIfNullOrEmpty(section);
 
-        var enabled = Flag(configuration, EnabledKey);
-        var chatEnabled = Flag(configuration, ChatEnabledKey);
-        var chatPerMinute = WholeNumber(configuration, ChatPerMinuteKey, DefaultChatPerMinute, 0, 600);
-        var virtualTopEnabled = Flag(configuration, VirtualTopEnabledKey);
+        var enabled = Flag(configuration, section + ":Enabled");
+        var chatEnabled = Flag(configuration, section + ":ChatEnabled");
+        var chatPerMinute = WholeNumber(configuration, section + ":ChatPerMinute", DefaultChatPerMinute, 0, 600);
+        var virtualTopEnabled = Flag(configuration, section + ":VirtualTopEnabled");
         return new SicboBotOptions(enabled, chatEnabled, (int)chatPerMinute, virtualTopEnabled);
     }
 

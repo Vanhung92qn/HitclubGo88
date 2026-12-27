@@ -4,6 +4,7 @@ Games.Baccarat.IRandomSource #0: Singleton type Games.Baccarat.CryptoRandomSourc
 Games.BanCa.IRandomSource #0: Singleton type Games.BanCa.CryptoRandomSource
 Games.BauCua.IRandomSource #0: Singleton type Games.BauCua.CryptoRandomSource
 Games.Sicbo.IRandomSource #0: Singleton type Games.Sicbo.CryptoRandomSource
+Games.Sicbo.SicboVariant #0: Singleton instance Games.Sicbo.SicboVariant game 407
 Games.TaiXiu.IDieSource #0: Singleton type Games.TaiXiu.CryptoDieSource
 Games.TrenDuoi.IRandomSource #0: Singleton type Games.TrenDuoi.CryptoRandomSource
 Games.XocDia.IRandomSource #0: Singleton type Games.XocDia.CryptoRandomSource
@@ -166,15 +167,14 @@ Platform.GameHost.Games.Sicbo.SicboBetWriter #0: Singleton type Platform.GameHos
 Platform.GameHost.Games.Sicbo.SicboBotChatter #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBotChatter
 Platform.GameHost.Games.Sicbo.SicboBotDirector #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBotDirector
 Platform.GameHost.Games.Sicbo.SicboBotOptions #0: Singleton instance Platform.GameHost.Games.Sicbo.SicboBotOptions
-Platform.GameHost.Games.Sicbo.SicboCrowd #0: Singleton type Platform.GameHost.Games.Sicbo.SicboCrowd
+Platform.GameHost.Games.Sicbo.SicboCrowd #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboCrowd
 Platform.GameHost.Games.Sicbo.SicboDriver #0: Singleton type Platform.GameHost.Games.Sicbo.SicboDriver
 Platform.GameHost.Games.Sicbo.SicboMetrics #0: Singleton type Platform.GameHost.Games.Sicbo.SicboMetrics
 Platform.GameHost.Games.Sicbo.SicboNarrator #0: Singleton type Platform.GameHost.Games.Sicbo.SicboNarrator
-Platform.GameHost.Games.Sicbo.SicboOptions #0: Singleton instance Platform.GameHost.Games.Sicbo.SicboOptions
 Platform.GameHost.Games.Sicbo.SicboRoom #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboRoom
 Platform.GameHost.Games.Sicbo.SicboServices #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboServices
 Platform.GameHost.Games.Sicbo.SicboVirtualTable #0: Singleton type Platform.GameHost.Games.Sicbo.SicboVirtualTable
-Platform.GameHost.Games.Sicbo.SicboVirtualTop #0: Singleton type Platform.GameHost.Games.Sicbo.SicboVirtualTop
+Platform.GameHost.Games.Sicbo.SicboVirtualTop #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboRest -> Platform.GameHost.Games.Sicbo.SicboVirtualTop
 Platform.GameHost.Games.Slots.Bots.SlotBotDriver #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.GameHost.Games.Slots.Bots.SlotBotDriver
 Platform.GameHost.Games.Slots.ILobbyJackpotRows #0: Singleton instance Platform.GameHost.Games.Slots.NoLobbyJackpotRows
 Platform.GameHost.Games.Slots.SlotBoard #0: Singleton type Platform.GameHost.Games.Slots.SlotBoard
@@ -306,7 +306,7 @@ Platform.Infrastructure.Games.LoDe.LoDeClassicStore #0: Singleton type Platform.
 Platform.Infrastructure.Games.LoDe.LoDeDrawStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeDrawStore
 Platform.Infrastructure.Games.LoDe.LoDeHistoryStore #0: Singleton type Platform.Infrastructure.Games.LoDe.LoDeHistoryStore
 Platform.Infrastructure.Games.Sicbo.ISicboRoundStore #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.Infrastructure.Games.Sicbo.ISicboRoundStore
-Platform.Infrastructure.Games.Sicbo.SicboHistoryStore #0: Singleton type Platform.Infrastructure.Games.Sicbo.SicboHistoryStore
+Platform.Infrastructure.Games.Sicbo.SicboHistoryStore #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboRest -> Platform.Infrastructure.Games.Sicbo.SicboHistoryStore
 Platform.Infrastructure.Games.Slots.SlotGambleStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotGambleStore
 Platform.Infrastructure.Games.Slots.SlotPoolReader #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotPoolReader
 Platform.Infrastructure.Games.Slots.SlotSpinStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotSpinStore
@@ -329,6 +329,7 @@ Platform.Infrastructure.Identity.IdentityOptions #0: Singleton instance Platform
 Platform.Infrastructure.Identity.PasswordHashing #0: Singleton type Platform.Infrastructure.Identity.PasswordHashing
 Platform.Infrastructure.Identity.SignInThrottle #0: Singleton type Platform.Infrastructure.Identity.SignInThrottle
 Platform.Infrastructure.Ledger.PostgresLedger #0: Singleton type Platform.Infrastructure.Ledger.PostgresLedger
+Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Infrastructure.Lobby.HistoryWindowStore
 Platform.Infrastructure.Lobby.ILobbyBadges #0: Singleton type Platform.Infrastructure.Lobby.LobbyBadges
 Platform.Infrastructure.Lobby.LobbyTickerOptions #0: Singleton instance Platform.Infrastructure.Lobby.LobbyTickerOptions
 Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
@@ -460,6 +461,7 @@ GET /volta/volta/statistics/{league}/{eventId} order 0 rate c5-live-address hand
 POST /cc30/action/3971/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
 POST /cc30/action/3979/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.SicboRest.lambda
 POST /cc30/auth/token/login order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+POST /cc30/history/update-settings order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
 POST /lode/lotte/auto-order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /lode/lotte/order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /volta/volta/place-bet order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.PlaceBetAsync

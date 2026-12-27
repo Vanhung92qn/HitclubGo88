@@ -2,14 +2,18 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Platform.Core.Identity;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.GenerationB;
 using Platform.GameHost.Games.TaiXiu.LiveBigSmall;
+using Platform.GameHost.Games.XocDia.LiveSevenGates;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Identity;
 
@@ -71,6 +75,20 @@ public sealed class LiveGenerationBJackpotTests
         Assert.False(Of(LiveGenerationBGuestsTests.Guests(TimeProvider.System, enabled: false), on: true, signUpOpen: true).Runs);
     }
 
+    /// <summary>The source's pages are the client our wire speaks to: what it calls gate n, our frames call gate n.</summary>
+    [Fact]
+    public void The_sources_gates_are_the_gates_of_our_wire()
+    {
+        foreach (var game in new ILiveGenerationBGame[] { new TaiXiuLiveBigSmallGame(), new XocDiaLiveSevenGatesGame() })
+        {
+            Assert.All(Enumerable.Range(-1, 12), eid => Assert.Equal(game.GateOf(eid), LiveSourceGates.GateOf(game.GameId, eid)));
+            Assert.Equal(game.Gates.Order(), Enumerable.Range(0, 10).Select(eid => LiveSourceGates.GateOf(game.GameId, eid)).OfType<short>().Order());
+        }
+
+        Assert.Null(LiveSourceGates.GateOf(2305, (1L << 32) + 1));
+        Assert.Null(LiveSourceGates.GateOf(323, 1));
+    }
+
     /// <summary>A jackpot of Tài Xỉu Live switched off, over a database that is nowhere: for a narrator that must never read it.</summary>
     internal static LiveGenerationBJackpot<TaiXiuLiveBigSmallGame> Off() => Of(LiveGenerationBGuestsTests.Guests(TimeProvider.System, enabled: false), on: false);
 
@@ -83,8 +101,34 @@ public sealed class LiveGenerationBJackpotTests
         }).Build(),
         guests,
         new JackpotStore(NpgsqlDataSource.Create("Host=nowhere.invalid")),
+        new LiveSourceJackpotStore(NpgsqlDataSource.Create("Host=nowhere.invalid")),
+        new NoRoom(),
+        new LiveRulesCatalog(),
         new DatabaseWork(new NoLedger(), TimeProvider.System, new DatabaseGate(RealtimeMetrics.Unread, TimeProvider.System)),
         BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId),
         TimeProvider.System,
         NullLogger<LiveGenerationBJackpot<TaiXiuLiveBigSmallGame>>.Instance);
+
+    private sealed class NoRoom : ILivestreamChat
+    {
+        public LivestreamChatRoom? RoomOf(short gameId) => null;
+
+        public LivestreamChatRoom? RoomOfC5(string roomId) => null;
+
+        public Task<LivestreamChatRefusal?> SayAsync(short gameId, Session session, string? written, CancellationToken cancellationToken) =>
+            Task.FromResult<LivestreamChatRefusal?>(LivestreamChatRefusal.NoRoom);
+
+        public void Tell(short gameId, string senderName, string text)
+        {
+        }
+
+        public Task<IReadOnlyList<LivestreamChatLine>> RecentAsync(short gameId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LivestreamChatLine>>([]);
+
+        public IDisposable Listen(short gameId, ILivestreamChatListener listener) => throw new InvalidOperationException("No room to listen to.");
+
+        public void Wake()
+        {
+        }
+    }
 }

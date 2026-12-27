@@ -46,7 +46,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
 
     private readonly ISicboRoundStore _store;
     private readonly IGameSwitches? _switches;
-    private readonly SicboOptions _options;
+    private readonly SicboVariant _options;
     private readonly IRandomSource _random;
     private readonly TimeProvider _time;
     private readonly SicboMetrics _metrics;
@@ -70,7 +70,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
     private int _stopped;
     private int _disposed;
 
-    public SicboDriver(ISicboRoundStore store, IGameSwitches switches, SicboOptions options, IRandomSource random, TimeProvider time, SicboMetrics metrics, ILogger<SicboDriver> logger)
+    public SicboDriver(ISicboRoundStore store, IGameSwitches switches, SicboVariant options, IRandomSource random, TimeProvider time, SicboMetrics metrics, ILogger<SicboDriver> logger)
         : this(
             store,
             options,
@@ -87,7 +87,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
     internal SicboDriver(
         ISicboRoundStore store,
-        SicboOptions options,
+        SicboVariant options,
         IRandomSource random,
         TimeProvider time,
         SicboMetrics metrics,
@@ -628,7 +628,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
     /// </summary>
     private async Task<TimeSpan> OpenAsync(SicboLease lease, CancellationToken stop)
     {
-        var draw = RoundDraw.Draw(_random, _options.Bonus);
+        var draw = RoundDraw.Draw(_random, _options.Bonus, _options.BracketedKeyR);
         if (await _store.OpenAsync(lease, _options.Schedule, _options.MinimumStake, draw, stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;
@@ -651,7 +651,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
             return false;
         }
 
-        var state = await _switches.ReadAsync(SicboRoundStore.GameId, stop);
+        var state = await _switches.ReadAsync(_options.GameId, stop);
         if (state is { Open: true })
         {
             return false;
@@ -661,7 +661,7 @@ internal sealed partial class SicboDriver : BackgroundService, IDrainParticipant
         {
             if (state is null)
             {
-                Log.NoSwitch(_logger, SicboRoundStore.GameId);
+                Log.NoSwitch(_logger, _options.GameId);
             }
             else
             {

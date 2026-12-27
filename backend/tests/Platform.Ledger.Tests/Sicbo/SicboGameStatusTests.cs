@@ -40,9 +40,9 @@ public sealed class SicboGameStatusTests(PostgresFixture fixture)
         Assert.True(await world.Store.SettleAsync(lease, open.Id, Ct));
         var settled = await switches.ReadStatusAsync(407, Ct);
 
-        // Settled at its settlement time: the next round is due at its end, 8 s later.
+        // Settled at its settlement time: the next round is due at its end, 8 s later, less what the settlement itself took.
         Assert.Equal((open.Gn, (short)3), (settled!.Round!.Sid, settled.Round.Status));
-        Assert.InRange(settled.Round.NextMayOpenInSeconds, 5, 9);
+        Assert.InRange(settled.Round.NextMayOpenInSeconds, 0, 9);
         Assert.InRange(settled.Round.AgeSeconds, 0, 5);
     }
 

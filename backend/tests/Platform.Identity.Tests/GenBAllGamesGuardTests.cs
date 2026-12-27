@@ -43,7 +43,10 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [2009] = LedgerReferenceKind.XocDiaRound,
         [2012] = LedgerReferenceKind.BauCuaRound,
         [3012] = LedgerReferenceKind.BauCuaRound,
+        [4012] = LedgerReferenceKind.BauCuaRound,
         [2422] = LedgerReferenceKind.XiDachRound,
+        [2407] = LedgerReferenceKind.SicboRound,
+        [2507] = LedgerReferenceKind.RongHoRound,
         [2400] = LedgerReferenceKind.BanCaSession,
         [2001] = LedgerReferenceKind.TableRound,
         [3001] = LedgerReferenceKind.TableRound,
@@ -67,6 +70,11 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [609] = LedgerReferenceKind.NumberGameRound,
         [607] = LedgerReferenceKind.DaoVangSession,
         [620] = LedgerReferenceKind.Cc30SlotSession,
+        [621] = LedgerReferenceKind.Cc30SlotSession,
+        [624] = LedgerReferenceKind.Cc30SlotSession,
+        [625] = LedgerReferenceKind.Cc30SlotSession,
+        [627] = LedgerReferenceKind.Cc30SlotSession,
+        [631] = LedgerReferenceKind.Cc30SlotSession,
     };
 
     /// <summary>

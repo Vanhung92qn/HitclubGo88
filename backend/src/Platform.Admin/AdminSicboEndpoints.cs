@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Games.Sicbo;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
@@ -9,7 +11,8 @@ using Platform.Infrastructure.Hosting.Modules;
 namespace Platform.Admin;
 
 /// <summary>
-/// The admin panel's Sicbo page, "Chỉnh cầu → Sicbo" (gid 407; docs/HOP-DONG-SICBO-ADMIN.md §3):
+/// The admin panel's Sicbo page, "Chỉnh cầu → Sicbo" — one page a VERSION, by the version's own gid in the path (407 Tài Phú,
+/// 2407 Dragon; docs/HOP-DONG-SICBO-ADMIN.md §3, docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §11). 407 stands for any of them below:
 /// <list type="bullet">
 /// <item><c>GET /api/admin/games/407/sicbo-table</c> — the board: the newest round, its 52 gates' real money, its people, the
 ///   house's net on each result, sixty settled rounds, the pending set result. Needs a session.</item>
@@ -23,8 +26,9 @@ namespace Platform.Admin;
 ///   people bet in (V302).</item>
 /// <item><c>GET /api/admin/games/407/sicbo-round/{gn}</c> — one round as the page opens it from the history; 404 when there is none.</item>
 /// </list>
-/// Writes need a superadmin and the CSRF token and are audited; a set is refused while public sign-up is open. Any other game
-/// id is 404: the page is Sicbo's alone.
+/// Writes need a superadmin and the CSRF token and are audited; a set is refused while public sign-up is open. A gid that is no
+/// version of Sicbo this host serves is 404 — and a version's call never reaches another's rounds: each resolves the page of
+/// its own gid (<see cref="SicboResultAdmin.GameId"/>).
 /// </summary>
 public static class AdminSicboEndpoints
 {
@@ -58,69 +62,81 @@ public static class AdminSicboEndpoints
 
     // The business day so far, from 00:00 Vietnam time by the business calendar (CLAUDE.md rule 14). A session, as the board.
     private static async Task<IResult> DayAsync(
-        int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+        int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
     {
-        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        if (await ReadRefusedAsync(id, http, auth, services, ct).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
         return Results.Content(await sicbo.DayAsync(since, ct).ConfigureAwait(false), "application/json");
     }
 
     // One round by its number, as the page opens it from the history.
-    private static async Task<IResult> RoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    private static async Task<IResult> RoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
-        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        if (await ReadRefusedAsync(id, http, auth, services, ct).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         var round = gn >= 1 ? await sicbo.RoundAsync(gn, ct).ConfigureAwait(false) : null;
         return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
     }
 
-    private static async Task<IResult> TableAsync(int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    private static async Task<IResult> TableAsync(int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
-        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        if (await ReadRefusedAsync(id, http, auth, services, ct).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         return Results.Content(await sicbo.TableAsync(ct).ConfigureAwait(false), "application/json");
     }
 
-    private static async Task<IResult> PreviewAsync(int id, string? dice, int? gate, int? multiple, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    private static async Task<IResult> PreviewAsync(int id, string? dice, int? gate, int? multiple, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
-        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        if (await ReadRefusedAsync(id, http, auth, services, ct).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
 
+        var sicbo = Sicbo(id, services);
+
         var faces = dice?.Split(',').Select(face => int.TryParse(face, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : 0).ToArray();
-        var order = OrderOf(new SetSicboResultRequest(faces, gate is null && multiple is null ? null : new SicboBonusRequest(gate, multiple), null));
+        var order = OrderOf(new SetSicboResultRequest(faces, gate is null && multiple is null ? null : new SicboBonusRequest(gate, multiple), null), sicbo.HasBonus);
         return order is null
             ? AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request")
             : TypedResults.Ok(await sicbo.PreviewAsync(order, ct).ConfigureAwait(false));
     }
 
-    private static async Task<IResult> BestAsync(int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    private static async Task<IResult> BestAsync(int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
-        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        if (await ReadRefusedAsync(id, http, auth, services, ct).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         return TypedResults.Ok(await sicbo.BestAsync(new CryptoRandomSource(), ct).ConfigureAwait(false));
     }
 
-    private static async Task<IResult> PeriodAsync(int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    private static async Task<IResult> PeriodAsync(int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
-        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        if (await ReadRefusedAsync(id, http, auth, services, ct).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         var query = http.Request.Query;
         if (!DateOnly.TryParseExact(query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
@@ -134,24 +150,35 @@ public static class AdminSicboEndpoints
         return Results.Content(await sicbo.PeriodAsync(from, to, ct).ConfigureAwait(false), "application/json");
     }
 
-    /// <summary>A read's gate: a session and Sicbo's id. Null when it may go on.</summary>
-    private static async Task<JsonHttpResult<AdminHttp.ErrorResponse>?> ReadRefusedAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    /// <summary>A read's gate: a session, and a version of Sicbo this host serves. Null when it may go on.</summary>
+    private static async Task<JsonHttpResult<AdminHttp.ErrorResponse>?> ReadRefusedAsync(
+        int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
         if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
         {
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        return id == SicboResultAdmin.GameId ? null : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        return SicboOf(id, services) is not null ? null : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
 
-    private static async Task<IResult> SetResultAsync(int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    /// <summary>The page of the version <paramref name="id"/> names; null for anything that is no Sicbo version this host serves.</summary>
+    private static SicboResultAdmin? SicboOf(int id, IServiceProvider services) =>
+        id is >= short.MinValue and <= short.MaxValue ? services.GetKeyedService<SicboResultAdmin>((short)id) : null;
+
+    /// <summary>The page of the version the gate already let through.</summary>
+    private static SicboResultAdmin Sicbo(int id, IServiceProvider services) =>
+        SicboOf(id, services) ?? throw new InvalidOperationException("The gate let through a game id that is no version of Sicbo.");
+
+    private static async Task<IResult> SetResultAsync(int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (Refuse(id, http, session) is { } refused)
+        if (Refuse(id, http, session, services) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         SetSicboResultRequest? request;
         try
@@ -163,7 +190,7 @@ public static class AdminSicboEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request is null || OrderOf(request) is not { } order || request.Note is { Length: > MaxNoteLength })
+        if (request is null || OrderOf(request, sicbo.HasBonus) is not { } order || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -177,20 +204,22 @@ public static class AdminSicboEndpoints
         };
     }
 
-    private static async Task<IResult> ClearResultAsync(int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    private static async Task<IResult> ClearResultAsync(int id, HttpContext http, BackofficeAuth auth, IServiceProvider services, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
-        if (Refuse(id, http, session) is { } refused)
+        if (Refuse(id, http, session, services) is { } refused)
         {
             return refused;
         }
+
+        var sicbo = Sicbo(id, services);
 
         var cleared = await sicbo.ClearAsync(session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
         return TypedResults.Ok(new AdminGameEndpoints.ClearResultResponse(cleared));
     }
 
-    /// <summary>A write's gate: a session, a superadmin, the CSRF token, Sicbo's id. Null when it may go on.</summary>
-    private static JsonHttpResult<AdminHttp.ErrorResponse>? Refuse(int id, HttpContext http, AdminSession? session)
+    /// <summary>A write's gate: a session, a superadmin, the CSRF token, a version of Sicbo this host serves. Null when it may go on.</summary>
+    private static JsonHttpResult<AdminHttp.ErrorResponse>? Refuse(int id, HttpContext http, AdminSession? session, IServiceProvider services)
     {
         if (session is null)
         {
@@ -207,13 +236,22 @@ public static class AdminSicboEndpoints
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
         }
 
-        return id == SicboResultAdmin.GameId ? null : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        return SicboOf(id, services) is not null ? null : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
 
-    /// <summary>The request as the game's rules take it: three faces 1..6, a bonus on a gate they win (×2, 5, 10, 88), or null.</summary>
-    private static ResultOrder? OrderOf(SetSicboResultRequest request)
+    /// <summary>
+    /// The request as the game's rules take it: three faces 1..6, a bonus on a gate they win (×2, 5, 10, 88), or null. A version
+    /// without the Thiềm Thừ bonus (<paramref name="hasBonus"/> false: Dragon, whose bundle has no gate bonus at all) takes NO order
+    /// carrying one — it is a bad request, not a bonus quietly dropped: written, it would pay a multiple the client never names.
+    /// </summary>
+    private static ResultOrder? OrderOf(SetSicboResultRequest request, bool hasBonus)
     {
         if (request.Dice is not [var first, var second, var third] || request.Bonus is { Gate: null } or { Multiple: null })
+        {
+            return null;
+        }
+
+        if (!hasBonus && request.Bonus is not null)
         {
             return null;
         }
@@ -250,10 +288,21 @@ public static class AdminSicboEndpoints
     public sealed record SicboResultResponse(long? Gn, SicboResultDto? Pending);
 }
 
-/// <summary>Sicbo's admin block: its back-office service and endpoints.</summary>
+/// <summary>Sicbo's admin block: one back-office page a version (<see cref="SicboVariants.All"/>), and the endpoints that pick by gid.</summary>
 internal sealed class SicboAdminModule : IAdminModule
 {
-    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<SicboResultAdmin>();
+    public void AddServices(WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        foreach (var variant in SicboVariants.All)
+        {
+            builder.Services.AddKeyedSingleton(variant.GameId, (provider, _) => new SicboResultAdmin(
+                provider.GetRequiredService<NpgsqlDataSource>(),
+                provider.GetRequiredService<IConfiguration>(),
+                provider.GetRequiredService<BusinessCalendar>(),
+                variant.GameId));
+        }
+    }
 
     public void MapEndpoints(WebApplication app) => app.MapAdminSicboEndpoints();
 }

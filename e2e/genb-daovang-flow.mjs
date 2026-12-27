@@ -150,12 +150,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// Two defects of the client the flow does not hold the server to:
-//  - onUpdateJackPotMini: the lobby's jackpot frame read unguarded (patched in the client's source, T588/JackpotsNode.ts:88);
-//  - _updateColorTransition on a cc.Button whose node is gone: Đào Vàng's reward panel writes interactable from a callback left
-//    over after the scene is closed (T046/DaoVangRewardPanel.ts:118-133 winNextItem, :152-160 moveToScrollAnim; the engine's own
-//    setter then throws, measured on both portals). Nothing of the money path is in it; it waits for a client patch.
-const KNOWN = /onUpdateJackPotMini|_updateColorTransition/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], frames: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -376,7 +370,7 @@ try {
 } finally {
   await browser.close();
 }
-for (const [name, seen] of [['no uncaught error', rec.errors.filter((e) => !KNOWN.test(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seen] of [['no uncaught error', rec.errors], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seen.length === 0 ? 'PASS' : 'FAIL'} ${name}${seen.length === 0 ? '' : ` — ${JSON.stringify(seen.slice(0, 5))}`}`);
   ok = ok && seen.length === 0;
 }

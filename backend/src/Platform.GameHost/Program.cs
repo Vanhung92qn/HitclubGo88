@@ -3,6 +3,7 @@ using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Platform.GameHost.Games.BauCua.Mini;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Cc30;
@@ -12,6 +13,7 @@ using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.Sicbo;
+using Platform.GameHost.Games.Sicbo.Dragon;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.Slots;
@@ -49,10 +51,15 @@ IGameHostModule[] modules =
     // The card tables, behind their one switch (Tables:Slot): none of their blocks without it.
     .. CardTableModules.Of(builder.Configuration),
     new SicboModule(),
+    // The generation-B clients' Sicbo Dragon (2407): on every host, its switch closed until the owner opens it.
+    new SicboDragonModule(),
     new BaccaratModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
     new Cc30SlotsModule(),
+    // The generation-B clients' Bau Cua Mini (4012, the Ktek bundle ktmn_5998), a cc30 game: on every host, its switch
+    // closed until the owner opens it.
+    new BauCuaMiniModule(),
     // The live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
     new LiveModule(),
     // The C5 live pages' game socket (docs/THIET-KE-LIVE.md §6.2), after the live money: its round drivers drain before its sockets go.

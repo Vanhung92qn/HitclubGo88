@@ -1,3 +1,4 @@
+using Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Infrastructure.Games.Crowd;
 
@@ -18,7 +19,7 @@ public sealed class CrowdComposeTests
         // The real count of crowd names, and Sicbo's racers, seats and guests. Raised 15,000 -> 25,000 (2026-11-17) for headroom as the
         // C5 live games add their seats and guests (the sum below stays well under 0.5 as they do).
         Assert.Equal(25_000, uses.Reserve);
-        var sicbo = uses.Of(SicboRoundStore.GameId);
+        var sicbo = uses.Of(SicboVariants.TaiPhuGameId);
         Assert.NotNull(sicbo);
         Assert.Equal(20, sicbo.Racers);
         Assert.True(sicbo.Seats.Size >= 7 && sicbo.Guests.Size > 0, "Sicbo takes seat candidates for its seven seats and standing guests");

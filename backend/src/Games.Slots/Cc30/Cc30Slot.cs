@@ -23,12 +23,49 @@ public enum PlayCommand : short
     /// nor charges the wallet.
     /// </summary>
     Respin = 5,
+
+    /// <summary>
+    /// <c>gg</c>: one round of a gamble on what the player's last session paid. Unlike every other command here it OPENS a
+    /// session — its own, of one step, finished the moment it is answered — so it is the second command a step may carry at
+    /// version 1. It charges the wallet the stake and may pay twice it; it never feeds a pool and never pops one
+    /// (docs/cong/go88/THIET-KE-SLOT-BI-MAT-CLEOPATRA.md §8, lead 2026-12-27).
+    /// </summary>
+    GambleSpin = 6,
 }
 
 /// <summary>An operator's order for a player's next paid spin of a version (docs/TINH-NANG-CHO-PHEP.md); the version reads its kind.</summary>
 /// <param name="Kind">One of the version's order kinds.</param>
 /// <param name="Tier">The jackpot an order names, for a kind that names one.</param>
 public sealed record Cc30SlotOrder(short Kind, JackpotTier? Tier);
+
+/// <summary>
+/// A grid one step of a play session showed, as an operator's page draws it (docs/cong/go88/THEM-SLOT-KTEK.md §6). Only numbers
+/// leave here: the page draws them with the art it declares for the version, so no version's own JSON ever reaches a browser.
+/// </summary>
+/// <param name="Reels">How many reels the grid shows.</param>
+/// <param name="Rows">
+/// How many rows the TALLEST reel shows. A version whose reels are not all the same height (Ngũ Long 9987's free game is
+/// [3, 4, 4, 4, 3]; 9906 is [2, 3, 4, 4, 3, 2] over six reels) says the tallest here and fills the cells that are not there with
+/// <see cref="Cc30SlotGrid.NoCell"/>, so the grid stays a rectangle and one index means one cell everywhere.
+/// </param>
+/// <param name="Cells">
+/// The cells by reel, <paramref name="Rows"/> a reel, in the version's own symbol codes: cell (reel, row) is
+/// <c>Cells[(reel * Rows) + row]</c>, row 0 at the top. <see cref="Cc30SlotGrid.NoCell"/> for a cell the reel does not have.
+/// </param>
+/// <param name="Lit">The cells a win covers, ascending, each once. Never a cell that is not there.</param>
+/// <param name="Marks">
+/// The cells carrying the version's sub-symbol (the Witcher's twin swords, which pop the jackpot), ascending; empty for a version
+/// that shows none. Never a cell that is not there.
+/// </param>
+/// <param name="Free">Whether this grid is a free spin's rather than the paid spin's.</param>
+public sealed record Cc30SlotGrid(int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free)
+{
+    /// <summary>
+    /// 🔴 The code of a cell a reel does not have, for a version whose reels are not all the same height. A page draws nothing
+    /// there and centres what the reel does hold; no symbol of any version may take this code.
+    /// </summary>
+    public const short NoCell = 0;
+}
 
 /// <summary>What a paid spin meets, read in its transaction (docs/THIET-KE-SLOT-CC30.md §9): an order first, then the auto-lose.</summary>
 /// <param name="Order">The order this spin consumes; null when none waits, or the one waiting does not fit this spin's bet.</param>
@@ -103,9 +140,16 @@ public interface ICc30Slot
     Cc30SlotCarries TrialCarries { get; }
 
     /// <summary>
-    /// The bet whose pools a paid spin of <paramref name="bet"/> plays for. The family keeps a pool at every bet level, so the default is
-    /// the bet itself; a version whose client reads ONE jackpot key — and whose jackpot channel is shared by every level, so a key cannot
-    /// carry a number of one of them — answers the same bet always, and has that one pool (the Witcher: docs/cong/go88/HOP-DONG-WITCHER.md §7).
+    /// The bet whose pools a paid spin of <paramref name="bet"/> plays for: its <see cref="CoinBet.BetLevel"/> is the pool row the spin
+    /// moves (<c>game.cc30_slot_pool.bet_level</c>, and the session's <c>pool_level</c>), and its <see cref="CoinBet.Coin"/> prices their
+    /// seeds (<see cref="JackpotLadder.Seed"/>). The family keeps a pool at every bet level, so the default is the bet itself. Two kinds of
+    /// version answer otherwise:
+    /// <list type="bullet">
+    /// <item>one whose client reads ONE jackpot key — and whose jackpot channel is shared by every level, so a key cannot carry a number of
+    /// one of them — answers the same bet always, and has that one pool (the Witcher: docs/cong/go88/HOP-DONG-WITCHER.md §7);</item>
+    /// <item>one whose client keys its pools by something other than the bet level answers a bet of that key: Ngũ Long's are keyed by the
+    /// EXTRA level, and its answer carries that level with the coins that level stakes, so the seeds climb with it.</item>
+    /// </list>
     /// What a spin FEEDS the pool is always a share of what it really staked, never of this.
     /// </summary>
     CoinBet PoolBet(CoinBet bet) => bet;
@@ -119,6 +163,18 @@ public interface ICc30Slot
 
     /// <summary>Whether an order can be laid on a paid spin of this bet. One that cannot waits for a spin it fits.</summary>
     bool Fits(Cc30SlotOrder order, CoinBet bet);
+
+    /// <summary>
+    /// The grid a step of this version showed, read back from the <see cref="Cc30SlotStep.Shown"/> the version itself wrote: what an
+    /// operator's page draws. Null for a step that shows no grid (a pick of a mini game, a choice among free options). Pure.
+    /// </summary>
+    /// <remarks>
+    /// A grid is a rectangle of <see cref="Cc30SlotGrid.Reels"/> × <see cref="Cc30SlotGrid.Rows"/>, and the SHOWN grid's shape, not
+    /// the version's usual one: a version whose free game is taller than its paid spin says each grid's own. Reels of different
+    /// heights fill what is not there with <see cref="Cc30SlotGrid.NoCell"/>.
+    /// </remarks>
+    /// <param name="shown">A <see cref="Cc30SlotStep.Shown"/> of this version, whole or with what a player may not yet see cut out.</param>
+    Cc30SlotGrid? ReadGrid(string shown);
 
     /// <summary>
     /// The paid spin that opens a session, by a player who carries this of the version: every level's, read in the spin's transaction
@@ -139,6 +195,11 @@ public static class Cc30Slots
     public static IReadOnlyList<ICc30Slot> All { get; } =
     [
         new Games.Slots.Witcher.WitcherGame(),
+        new Games.Slots.NgoKhong.NgoKhongGame(),
+        new Games.Slots.AnKheTraVang.AnKheTraVangGame(),
+        new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
+        new Games.Slots.NguLong.NguLongGame(),
+        new Games.Slots.PitchRhythm.PitchRhythmGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

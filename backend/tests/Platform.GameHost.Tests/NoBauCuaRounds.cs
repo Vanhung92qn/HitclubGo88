@@ -80,6 +80,16 @@ internal sealed class NoBauCuaRounds(short gameId) : IBauCuaRoundStore, IBauCuaB
     public Task<BauCuaRoundRecord?> OpenAsync(BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, BauCuaReels? reels, CancellationToken cancellationToken) =>
         Task.FromResult<BauCuaRoundRecord?>(null);
 
+    public Task<BauCuaRoundRecord?> OpenAsync(
+        BauCuaLease lease,
+        RoundSchedule schedule,
+        long minimumStake,
+        Dice dice,
+        BauCuaReels? reels,
+        int? jackpotTicket,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<BauCuaRoundRecord?>(null);
+
     public Task<bool> CloseAsync(BauCuaLease lease, long roundId, CancellationToken cancellationToken) => Task.FromResult(false);
 
     public Task<BauCuaClose> CloseAsync(BauCuaLease lease, long roundId, JackpotClose? jackpot, CancellationToken cancellationToken) =>

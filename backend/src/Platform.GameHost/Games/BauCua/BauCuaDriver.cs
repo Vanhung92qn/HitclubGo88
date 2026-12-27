@@ -683,7 +683,9 @@ internal sealed partial class BauCuaDriver : BackgroundService, IDrainParticipan
             ReelLayout.Four => BauCuaReels.Of(BauCuaFourReels.Draw(_random)),
             _ => null,
         };
-        if (await _store.OpenAsync(lease, _options.Schedule, _options.MinimumStake, dice, reels, stop) is not { } opened)
+        // The six-digit lucky number of the round, from the same source: Bầu Cua Mini shows one for every round (V910).
+        int? ticket = _options.DrawsLuckyNumber ? BauCuaJackpotTicket.Draw(_random) : null;
+        if (await _store.OpenAsync(lease, _options.Schedule, _options.MinimumStake, dice, reels, ticket, stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;
         }

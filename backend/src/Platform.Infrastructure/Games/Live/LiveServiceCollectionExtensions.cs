@@ -98,6 +98,7 @@ public static class LiveServiceCollectionExtensions
         services.TryAddSingleton<LiveRoundStore>();
         services.TryAddSingleton<ILiveRoundStore>(provider => provider.GetRequiredService<LiveRoundStore>());
         services.TryAddSingleton<Money.ILiveRulesCatalog, Money.LiveRulesCatalog>();
+        services.TryAddSingleton<Money.LiveSourceJackpotStore>();
         services.AddHttpClient(Board.LiveBoardClient.ClientName, client =>
             {
                 client.Timeout = Board.LiveBoardClient.Patience;

@@ -1,5 +1,6 @@
 using Npgsql;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Lobby;
 
 namespace Platform.Api.Dialects.SimmsJson;
@@ -7,16 +8,19 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <summary>
 /// The profiles the pages load (<see cref="SimmsJsonProfile"/>), dressed as the admin set the lobby (V830, V530, V831, V483, V834): built for
 /// the look, banners, event news and ticker lines last read, and again when any changes. A page reads its profile once, as it loads, so a
-/// change reaches a player at their next load. All four are an extra and the profile is what a page starts from, so nothing about them makes a
-/// profile fail or wait: a read is used <see cref="Fresh"/>, the four together waited for <see cref="Budget"/> at most, and one that fails
-/// leaves what was last read — the default look, the embedded banners, no event and no ticker line before the first —, logged at most once
-/// every <see cref="WarnEvery"/> by the error's type and SQLSTATE alone.
+/// change reaches a player at their next load. All five are an extra and the profile is what a page starts from, so nothing about them makes a
+/// profile fail or wait: a read is used <see cref="Fresh"/>, the five together waited for <see cref="Budget"/> at most, and one that fails
+/// leaves what was last read — the default look, the embedded banners, no event, no ticker line before the first, and the phone code coming
+/// through the inbox —, logged at most once every <see cref="WarnEvery"/> by the error's type and SQLSTATE alone.
+/// <para>The fifth is which way a phone code comes (V824): the activation popup's own line says the bot or the inbox, and a gate that
+/// cannot be read counts as closed, like everywhere else phone verification is read (CLAUDE.md rule 16).</para>
 /// </summary>
 internal sealed partial class SimmsJsonProfiles(
     SimmsJsonSite site,
     LobbyLookStore looks,
     LobbyBannerStore banners,
     LobbyTickerStore ticker,
+    TelegramBotGate bot,
     TimeProvider time,
     ILogger<SimmsJsonProfiles> logger)
 {
@@ -29,7 +33,7 @@ internal sealed partial class SimmsJsonProfiles(
     /// <summary>At most one warning line this often, however many pages fail to read them.</summary>
     public static readonly TimeSpan WarnEvery = TimeSpan.FromMinutes(1);
 
-    private volatile Built _built = Built.Of(site.Origin, LobbyLook.Default, [], [], [], DateTimeOffset.MinValue);
+    private volatile Built _built = Built.Of(site.Origin, LobbyLook.Default, [], [], [], false, DateTimeOffset.MinValue);
     private long _warnedAtTicks = long.MinValue;
 
     /// <summary>The profile at <paramref name="path"/>, one of <see cref="SimmsJsonProfile.Paths"/>. Throws only when <paramref name="aborted"/> fired: the page is gone.</summary>
@@ -40,18 +44,19 @@ internal sealed partial class SimmsJsonProfiles(
         if (now - built.At >= Fresh)
         {
             // Stamped whether the reads answered or not: a database out of reach delays one page in Fresh, not every one.
-            var (look, shown, events, lines) = await DressAsync(built, aborted).ConfigureAwait(false);
-            _built = built = look == built.Look && Same(shown, built.Banners) && Same(events, built.Events) && lines.SequenceEqual(built.Ticker, StringComparer.Ordinal)
+            var (look, shown, events, lines, phoneByBot) = await DressAsync(built, aborted).ConfigureAwait(false);
+            _built = built = look == built.Look && Same(shown, built.Banners) && Same(events, built.Events)
+                && lines.SequenceEqual(built.Ticker, StringComparer.Ordinal) && phoneByBot == built.PhoneByBot
                 ? built with { At = now }
-                : Built.Of(site.Origin, look, shown, events, lines, now);
+                : Built.Of(site.Origin, look, shown, events, lines, phoneByBot, now);
         }
 
         return built.Profiles[path];
     }
 
-    // The look, the banners, the event news and the ticker lines now; what was last read for whichever the database does not answer. They
-    // share one budget: a page waits Budget in all, not once over for each.
-    private async Task<(LobbyLook Look, IReadOnlyList<ShownBanner> Banners, IReadOnlyList<ShownEvent> Events, IReadOnlyList<string> Ticker)> DressAsync(
+    // The look, the banners, the event news, the ticker lines and the way a phone code comes now; what was last read for whichever the
+    // database does not answer. They share one budget: a page waits Budget in all, not once over for each.
+    private async Task<(LobbyLook Look, IReadOnlyList<ShownBanner> Banners, IReadOnlyList<ShownEvent> Events, IReadOnlyList<string> Ticker, bool PhoneByBot)> DressAsync(
         Built last,
         CancellationToken aborted)
     {
@@ -61,8 +66,14 @@ internal sealed partial class SimmsJsonProfiles(
         var shown = await OrLastAsync(() => banners.ReadShownAsync(budget.Token), last.Banners, aborted).ConfigureAwait(false);
         var events = await OrLastAsync(() => banners.ReadEventsAsync(budget.Token), last.Events, aborted).ConfigureAwait(false);
         var lines = await OrLastAsync(() => TickerAsync(budget.Token), last.Ticker, aborted).ConfigureAwait(false);
-        return (look, shown, events, lines);
+        var phoneByBot = await OrLastAsync(() => PhoneByBotAsync(budget.Token), last.PhoneByBot, aborted).ConfigureAwait(false);
+        return (look, shown, events, lines, phoneByBot);
     }
+
+    // Whether the players' Telegram bot is open here: its own copy is 10 s old at most (TelegramBotGate.Fresh), so this is a read of the
+    // database only now and then.
+    private async Task<bool> PhoneByBotAsync(CancellationToken budget) =>
+        await bot.OpenAsync(budget).ConfigureAwait(false) is not null;
 
     // The ticker lines as the game hosts build them (LobbyTickerPump): the maintenance windows to come or running first, then the admin's
     // enabled lines, each with DOMAIN.COM put as this portal's host — one list, so a page and a push never say different things.
@@ -150,12 +161,16 @@ internal sealed partial class SimmsJsonProfiles(
         }
     }
 
-    /// <summary>The profiles of one look, one set of banners, one of events and one of ticker lines, by path; <see cref="At"/>: when they were last read, or tried.</summary>
+    /// <summary>
+    /// The profiles of one look, one set of banners, one of events, one of ticker lines and one way to a phone code, by path;
+    /// <see cref="At"/>: when they were last read, or tried.
+    /// </summary>
     private sealed record Built(
         LobbyLook Look,
         IReadOnlyList<ShownBanner> Banners,
         IReadOnlyList<ShownEvent> Events,
         IReadOnlyList<string> Ticker,
+        bool PhoneByBot,
         IReadOnlyDictionary<string, byte[]> Profiles,
         DateTimeOffset At)
     {
@@ -165,13 +180,18 @@ internal sealed partial class SimmsJsonProfiles(
             IReadOnlyList<ShownBanner> banners,
             IReadOnlyList<ShownEvent> events,
             IReadOnlyList<string> ticker,
+            bool phoneByBot,
             DateTimeOffset at) =>
             new(
                 look,
                 banners,
                 events,
                 ticker,
-                SimmsJsonProfile.Paths.ToDictionary(path => path, path => SimmsJsonProfile.Build(origin, path, look, banners, events, ticker), StringComparer.Ordinal),
+                phoneByBot,
+                SimmsJsonProfile.Paths.ToDictionary(
+                    path => path,
+                    path => SimmsJsonProfile.Build(origin, path, look, banners, events, ticker, phoneByBot),
+                    StringComparer.Ordinal),
                 at);
     }
 

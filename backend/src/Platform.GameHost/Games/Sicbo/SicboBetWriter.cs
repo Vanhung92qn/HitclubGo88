@@ -110,7 +110,7 @@ internal sealed partial class SicboBetWriter : BackgroundService, IAsyncDisposab
     private Task? _loop;
     private Task? _supervised;
 
-    public SicboBetWriter(ISicboRoundStore store, SicboOptions options, RetryJitter jitter, TimeProvider time, SicboMetrics metrics, ILogger<SicboBetWriter> logger)
+    public SicboBetWriter(ISicboRoundStore store, SicboVariant options, RetryJitter jitter, TimeProvider time, SicboMetrics metrics, ILogger<SicboBetWriter> logger)
         : this(
             (batch, token) => (store ?? throw new ArgumentNullException(nameof(store))).PostBetBatchAsync(batch, options.Limits, token),
             (batch, token) => store.ReadBetBatchFateAsync(batch, token),

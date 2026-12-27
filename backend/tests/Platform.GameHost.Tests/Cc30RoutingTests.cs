@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Identity;
@@ -225,34 +226,44 @@ public sealed class Cc30RoutingTests
 
     private static Harness Socket(FakeTimeProvider time, Platform.GameHost.Realtime.PlayerRestrictions? restrictions, params ICc30Game[] games)
     {
+        var log = new FenceLogger();
         var session = new Cc30Session(
             new Cc30Connection(null!, "socket-1", time, NullLogger.Instance),
             new Session(7, 1, "player7", "Player 7"),
             Token,
             new Cc30Services(null!, null!, new Cc30Clock(time), time, null!, restrictions),
             games,
-            NullLogger.Instance);
-        return new Harness(session);
+            log);
+        return new Harness(session, log);
     }
 
     private sealed class Harness : IAsyncDisposable
     {
         private readonly CancellationTokenSource _stop = new();
+        private readonly FenceLogger _log;
         private readonly Task _loop;
+        private int _sent;
 
-        public Harness(Cc30Session session)
+        public Harness(Cc30Session session, FenceLogger log)
         {
             Session = session;
+            _log = log;
             _loop = session.RunAsync(_stop.Token);
         }
 
         public Cc30Session Session { get; }
 
-        /// <summary>Queues a request and gives the socket's loop — in memory, no database — time to handle it.</summary>
+        /// <summary>
+        /// Queues a request and waits until the socket's loop has handled it: a second request, which names no token, goes behind it, and
+        /// the loop takes them in order, so its being dropped says the first is done. A fixed wait failed on a busy machine.
+        /// </summary>
         public async Task SendAsync(string eventName, JsonObject data)
         {
             Assert.Null(Session.OnRequest(new Cc30Request("m", eventName, data, JsonValue.Create(1))));
-            await Task.Delay(100, TestContext.Current.CancellationToken);
+            var fence = "fence-" + ++_sent;
+            var passed = _log.Expect(fence);
+            Assert.Null(Session.OnRequest(new Cc30Request("f", fence, new JsonObject(), JsonValue.Create(1))));
+            await passed.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         }
 
         public async ValueTask DisposeAsync()
@@ -260,6 +271,41 @@ public sealed class Cc30RoutingTests
             await _stop.CancelAsync();
             await _loop;
             _stop.Dispose();
+        }
+    }
+
+    /// <summary>The session's log, which names the event of every request it drops: how a test learns that its fence came through.</summary>
+    private sealed class FenceLogger : ILogger
+    {
+        private readonly Lock _lock = new();
+        private (string Fence, TaskCompletionSource Passed)? _expected;
+
+        public Task Expect(string fence)
+        {
+            var passed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_lock)
+            {
+                _expected = (fence, passed);
+            }
+
+            return passed.Task;
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var line = formatter(state, exception);
+            lock (_lock)
+            {
+                if (_expected is var (fence, passed) && line.Contains(" " + fence + " ", StringComparison.Ordinal))
+                {
+                    passed.TrySetResult();
+                }
+            }
         }
     }
 

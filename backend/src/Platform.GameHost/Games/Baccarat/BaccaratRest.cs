@@ -162,7 +162,7 @@ internal sealed class BaccaratHistory(BaccaratHistoryStore store, DatabaseWork d
     /// <c>history/getLastResult</c>: Kim Tài never asks it (its statistics popup asks getStatisticBaccarat, docs/HOP-DONG-BACCARAT.md
     /// §8) — answered with no result, as an id no game serves is.
     /// </summary>
-    public Task<object> LastResultsAsync(HttpRequest request, Session player, CancellationToken cancellationToken) =>
+    public Task<object> LastResultsAsync(HttpRequest request, Session? player, CancellationToken cancellationToken) =>
         Task.FromResult<object>(new JsonObject { ["data"] = new JsonObject { ["resultList"] = new JsonArray() } });
 
     /// <summary>

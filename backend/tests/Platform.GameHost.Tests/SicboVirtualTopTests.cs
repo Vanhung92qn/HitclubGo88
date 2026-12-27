@@ -1,3 +1,4 @@
+using Games.Sicbo;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
@@ -24,7 +25,7 @@ public sealed class SicboVirtualTopTests
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             [CrowdUses.ReserveKey] = "3000",
-            [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Racers:Size"] = "20",
+            [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Racers:Size"] = "20",
         })
         .Build());
 
@@ -124,11 +125,11 @@ public sealed class SicboVirtualTopTests
         var day = FirstDay;
         var start = Calendar.StartOf(day);
         var end = Calendar.StartOf(day.AddDays(1));
-        double Share(int hour) => SicboVirtualTop.DayShare(start, end, start.AddHours(hour), Calendar.TimeZone);
+        double Share(int hour) => SicboVirtualTop.DayShare(SicboVariants.TaiPhuGameId, start, end, start.AddHours(hour), Calendar.TimeZone);
 
-        Assert.Equal(0, SicboVirtualTop.DayShare(start, end, start, Calendar.TimeZone));
-        Assert.Equal(1, SicboVirtualTop.DayShare(start, end, end, Calendar.TimeZone));
-        Assert.Equal(1, SicboVirtualTop.DayShare(start, end, end.AddHours(3), Calendar.TimeZone));
+        Assert.Equal(0, SicboVirtualTop.DayShare(SicboVariants.TaiPhuGameId, start, end, start, Calendar.TimeZone));
+        Assert.Equal(1, SicboVirtualTop.DayShare(SicboVariants.TaiPhuGameId, start, end, end, Calendar.TimeZone));
+        Assert.Equal(1, SicboVirtualTop.DayShare(SicboVariants.TaiPhuGameId, start, end, end.AddHours(3), Calendar.TimeZone));
         Assert.All(Enumerable.Range(0, 24), hour => Assert.True(Share(hour + 1) > Share(hour)));
         // 21-22h, the fullest hour, weighs about three times 4-5h, the thinnest.
         Assert.InRange((Share(22) - Share(21)) / (Share(5) - Share(4)), 2.5, 4.5);
@@ -148,23 +149,23 @@ public sealed class SicboVirtualTopTests
             [.. Enumerable.Range(0, 300).Select(i => new SicboCrowdName(5_000 + i, "crowd" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.UnixEpoch))];
         IEnumerable<long> Ids(IReadOnlyList<SicboBot> bots) => bots.Select(bot => bot.PlayerId);
 
-        Assert.Empty(SicboVirtualTop.NamesOf(FirstDay, crowd, CrowdUses.None, Calendar));
+        Assert.Empty(SicboVirtualTop.NamesOf(SicboVariants.TaiPhuGameId, FirstDay, crowd, CrowdUses.None, Calendar));
 
         var uses = CrowdUses.From(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [CrowdUses.ReserveKey] = "300",
-                [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Racers:Size"] = "20",
+                [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Racers:Size"] = "20",
             })
             .Build());
-        var names = SicboVirtualTop.NamesOf(FirstDay, crowd, uses, Calendar);
+        var names = SicboVirtualTop.NamesOf(SicboVariants.TaiPhuGameId, FirstDay, crowd, uses, Calendar);
         var evening = Calendar.StartOf(FirstDay).AddHours(20);
         Assert.Equal(
-            crowd.Where(name => CrowdNames.Shows(name.PlayerId, SicboRoundStore.GameId, CrowdUseKind.Racers, evening, uses, Calendar)).Select(name => name.PlayerId),
+            crowd.Where(name => CrowdNames.Shows(name.PlayerId, SicboVariants.TaiPhuGameId, CrowdUseKind.Racers, evening, uses, Calendar)).Select(name => name.PlayerId),
             Ids(names));
         Assert.InRange(names.Count, 8, 35);
         Assert.All(names, bot => Assert.False(CrowdNames.IsFree(bot.PlayerId, evening, uses, Calendar)));
-        Assert.NotEqual(Ids(names), Ids(SicboVirtualTop.NamesOf(FirstDay.AddDays(1), crowd, uses, Calendar)));
+        Assert.NotEqual(Ids(names), Ids(SicboVirtualTop.NamesOf(SicboVariants.TaiPhuGameId, FirstDay.AddDays(1), crowd, uses, Calendar)));
         // The day's racers are then drawn from them, as before: as many as there are, twenty at most.
         Assert.Equal(Math.Min(SicboVirtualTop.Racers, names.Count), SicboVirtualTop.RacersOf(FirstDay, names, SicboVirtualTop.Racers).Count);
     }
@@ -198,7 +199,7 @@ public sealed class SicboVirtualTopTests
     }
 
     // The day's names (CrowdNames gives Sicbo's top about twenty of the 3,000) and its racers among them.
-    private static IReadOnlyList<SicboBot> NamesOn(DateOnly day) => SicboVirtualTop.NamesOf(day, Crowd, Uses, Calendar);
+    private static IReadOnlyList<SicboBot> NamesOn(DateOnly day) => SicboVirtualTop.NamesOf(SicboVariants.TaiPhuGameId, day, Crowd, Uses, Calendar);
 
     private static IReadOnlyList<SicboRacer> RacersOn(DateOnly day) => SicboVirtualTop.RacersOf(day, NamesOn(day), SicboVirtualTop.Racers);
 }

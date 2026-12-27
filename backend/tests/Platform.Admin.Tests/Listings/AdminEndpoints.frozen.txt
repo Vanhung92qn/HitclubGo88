@@ -165,6 +165,7 @@ POST /api/admin/slots/{id:int}/bots | SuperadminWrite/Never | rate admin-address
 POST /api/admin/slots/{id:int}/virtual | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminSlotEndpoints.SetVirtualBoardAsync | order 0
 GET /api/admin/cc30-slots | Read/Never | rate admin-address | Platform.Admin.AdminCc30SlotEndpoints.GetGamesAsync | order 0
 GET /api/admin/cc30-slots/{id:int}/board | Read/Never | rate admin-address | Platform.Admin.AdminCc30SlotEndpoints.GetBoardAsync | order 0
+GET /api/admin/cc30-slots/{id:int}/grids | Read/Never | rate admin-address | Platform.Admin.AdminCc30SlotEndpoints.GetGridsAsync | order 0
 POST /api/admin/cc30-slots/{id:int}/auto-lose | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminCc30SlotEndpoints.SetAutoLoseAsync | order 0
 POST /api/admin/cc30-slots/{id:int}/order | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminCc30SlotEndpoints.OrderAsync | order 0
 DELETE /api/admin/cc30-slots/{id:int}/order | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminCc30SlotEndpoints.CancelOrderAsync | order 0

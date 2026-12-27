@@ -24,6 +24,12 @@ public interface ILivePortalJackpot
     /// round then takes no part in the jackpot. Called inside a database transaction: in memory, quick, no I/O, no wait.
     /// </summary>
     JackpotClose? AtClose(LiveBetRoundRecord round);
+
+    /// <summary>
+    /// The players' shares of a pop of the table's source were paid after its round's result was told (<see cref="LiveBetStore.PaySourcePopsAsync"/>):
+    /// the round showed no pop, so the table says it now. After the money: it must not throw, nor wait. A test double tells nobody.
+    /// </summary>
+    void PaidLate(LiveSourcePopPaid paid) { }
 }
 
 public sealed partial class LiveBetStore
@@ -41,6 +47,8 @@ public sealed partial class LiveBetStore
     /// (<see cref="JackpotStore.PayWalletSharesAsync"/>) — whether this call decided the pop or an earlier one did, and with the jackpot
     /// switched off since: a pop decided is a pop paid.</item>
     /// </list>
+    /// While the table shows its source's jackpot (<see cref="LiveSourceJackpotStore"/>) the portal's own rests: no round adds to it, no ask pops
+    /// it; the source's own pops are shared by <see cref="ShareSourcePopAsync"/>.
     /// The caller settles the round only once this returned: what it throws is tried again next turn, the round waiting. Decided here and not
     /// at the close of the bets: a round may still be refunded until its result is in, and a refunded round pops nothing — its ask is cancelled
     /// by the next round's decision.
@@ -56,7 +64,7 @@ public sealed partial class LiveBetStore
         }
 
         var decided = jackpot.Runs ? await DecideWithinOneTransactionAsync(lease, roundId, jackpot, cancellationToken).ConfigureAwait(false) : null;
-        await JackpotStore.PayWalletSharesAsync(dataSource, ledger, lease.GameId, roundId, cancellationToken).ConfigureAwait(false);
+        await JackpotStore.PayWalletSharesAsync(dataSource, ledger, lease.GameId, roundId, cancellationToken, ofSource: false).ConfigureAwait(false);
         return decided;
     }
 
@@ -93,6 +101,15 @@ public sealed partial class LiveBetStore
             resultRaw = reader.GetString(12);
         }
 
+        // The table shows its source's jackpot (V812): the portal's own rests — nothing is added, and an ask still standing from before is cancelled.
+        if (await LiveSourceJackpotStore.ReadPoolWithinAsync(connection, transaction, lease.GameId, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            var cancelled = await JackpotStore.CancelAsksWithinAsync(
+                connection, transaction, lease.GameId, roundId, "Bàn đang hiện hũ của HITCLUB — lệnh nổ bị huỷ.", cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return cancelled;
+        }
+
         var (staked, wallets) = await ReadWalletStakesAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
 
         // Only a round its rules settle on this result (CanSettleAsync): one they cannot is refunded, and a refunded round pops nothing.
@@ -115,28 +132,37 @@ public sealed partial class LiveBetStore
             forced: false,
             shown,
             // The pop lays no result here — it is the Dealer's —: the history keeps the round's own, a digit an element ("456": 4, 5, 6).
-            _ => [.. resultRaw.Select(digit => digit - '0')],
+            _ => ResultsOf(resultRaw),
             cancellationToken).ConfigureAwait(false);
 
         if (decided is { Status: JackpotPopStatus.Popped } && wallets.GetValueOrDefault(decided.Gate) is { Count: > 0 })
         {
-            await using var mark = new NpgsqlCommand(
-                $"""
-                UPDATE game.live_bet_round AS r SET jackpot_paid = true
-                 WHERE r.id = $1 AND r.status = {(short)LiveBetRoundStatus.Closed} AND NOT r.jackpot_paid
-                """,
-                connection,
-                transaction);
-            mark.Parameters.Add(Bigint(roundId));
-            if (await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-            {
-                throw new InvalidOperationException($"Live round {roundId}: popped, but not marked paid a jackpot.");
-            }
+            await MarkPaidAJackpotAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return decided;
     }
+
+    /// <summary>Marks a closed round as one whose players a pop pays: no freeze and no operator voids it any more (V389).</summary>
+    private static async Task MarkPaidAJackpotAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, CancellationToken cancellationToken)
+    {
+        await using var mark = new NpgsqlCommand(
+            $"""
+            UPDATE game.live_bet_round AS r SET jackpot_paid = true
+             WHERE r.id = $1 AND r.status = {(short)LiveBetRoundStatus.Closed} AND NOT r.jackpot_paid
+            """,
+            connection,
+            transaction);
+        mark.Parameters.Add(Bigint(roundId));
+        if (await mark.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"Live round {roundId}: popped, but not marked paid a jackpot.");
+        }
+    }
+
+    /// <summary>The Dealer's result as a pop keeps it, a digit an element.</summary>
+    private static int[] ResultsOf(string resultRaw) => [.. resultRaw.Select(digit => digit - '0')];
 
     /// <summary>What the host's table says of the round; a fault of it is "cannot say": it never holds the round's settlement up.</summary>
     private static JackpotClose? ShownSafely(ILivePortalJackpot jackpot, LiveBetRoundRecord round)

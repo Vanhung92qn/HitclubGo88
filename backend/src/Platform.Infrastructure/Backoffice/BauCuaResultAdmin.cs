@@ -74,7 +74,58 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             };
         }
 
+        await AddLuckyNumbersAsync(connection, gameId, [board["round"], .. board["history"]?.AsArray() ?? []], cancellationToken).ConfigureAwait(false);
         return board.ToJsonString();
+    }
+
+    /// <summary>
+    /// The lucky number of each round the board names (Bầu Cua Mini 4012, V913): <c>jpTicket</c> on the round's own object. The
+    /// version that draws none (every other one) gets nothing — the function answers an empty map and no key is written. The
+    /// operator reads the same number the players' "kết quả gần đây" popup prints, which the paid ticket block ends at.
+    /// </summary>
+    private static async Task AddLuckyNumbersAsync(
+        NpgsqlConnection connection, short gameId, IReadOnlyList<JsonNode?> rounds, CancellationToken cancellationToken)
+    {
+        var byGn = new Dictionary<long, List<JsonObject>>();
+        foreach (var round in rounds)
+        {
+            if (round is JsonObject row && row["gn"]?.GetValue<long>() is { } gn)
+            {
+                if (!byGn.TryGetValue(gn, out var found))
+                {
+                    byGn[gn] = found = [];
+                }
+
+                found.Add(row);
+            }
+        }
+
+        if (byGn.Count == 0)
+        {
+            return;
+        }
+
+        await using var command = new NpgsqlCommand("SELECT game.baucua_admin_tickets($1, $2)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = byGn.Keys.ToArray() });
+        if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not string text
+            || JsonNode.Parse(text) is not JsonObject tickets)
+        {
+            return;
+        }
+
+        foreach (var (gn, ticket) in tickets)
+        {
+            if (long.TryParse(gn, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                && byGn.TryGetValue(number, out var rows)
+                && ticket?.GetValue<int>() is { } value)
+            {
+                foreach (var row in rows)
+                {
+                    row["jpTicket"] = value;
+                }
+            }
+        }
     }
 
     /// <summary>The rounds that ended since <paramref name="since"/> — the business day's start —, their money by gate and by player (V982).</summary>
@@ -91,10 +142,21 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     public async Task<string?> RoundAsync(short gameId, long gn, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.baucua_admin_round($1, $2)::text", connection);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
-        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        string? text;
+        await using (var command = new NpgsqlCommand("SELECT game.baucua_admin_round($1, $2)::text", connection))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
+            text = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+        }
+
+        if (text is null || JsonNode.Parse(text) is not JsonObject round)
+        {
+            return text;
+        }
+
+        await AddLuckyNumbersAsync(connection, gameId, [round], cancellationToken).ConfigureAwait(false);
+        return round.ToJsonString();
     }
 
     public async Task<BauCuaResultOverrideRow?> PendingAsync(short gameId, CancellationToken cancellationToken)

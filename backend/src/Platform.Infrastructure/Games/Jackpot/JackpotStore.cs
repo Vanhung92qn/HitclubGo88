@@ -686,6 +686,37 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         return await ReadOneAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Every ask of the game still standing up to round <paramref name="roundId"/> cancelled for <paramref name="reason"/>, in the caller's
+    /// transaction: for a table whose jackpot rests (docs/THIET-KE-HU.md §13.10). The one of <paramref name="roundId"/> itself, or null.
+    /// </summary>
+    public static async Task<JackpotPop?> CancelAsksWithinAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, short gameId, long roundId, string reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        await using var command = new NpgsqlCommand(
+            $"""
+            UPDATE game.jackpot_pop AS p SET status = {(short)JackpotPopStatus.Cancelled}, decided_at = clock_timestamp(), reason = $3
+             WHERE p.game_id = $1 AND p.round_id <= $2 AND p.status = {(short)JackpotPopStatus.Asked}
+            RETURNING {PopColumns}
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(Text(reason));
+        JackpotPop? ofTheRound = null;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var pop = ReadPop(reader);
+            ofTheRound = pop.RoundId == roundId ? pop : ofTheRound;
+        }
+
+        return ofTheRound;
+    }
+
     private static async Task<JackpotPop> CancelAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long popId, string reason, CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
@@ -771,9 +802,35 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     /// <summary>What a pop by the game's rule is asked by (game.jackpot_pop.asked_by): nobody — <see cref="JackpotPopOrigin.Rule"/> says so.</summary>
     public const string RuleAskedBy = "rule";
 
-    // The round's own result pops it (docs/THIET-KE-HU.md §13.8): one row born popped, with its shares. No ON CONFLICT: a round that
-    // has an ask standing or a pop already (ux_jackpot_pop_round) refuses this one loudly, and the jackpot step with it.
-    private static async Task<JackpotPop> PopByRuleAsync(
+    /// <summary>What a pop of a live table's source is asked by: nobody of ours — <see cref="JackpotPopOrigin.Source"/> says so.</summary>
+    public const string SourceAskedBy = "source";
+
+    /// <summary>
+    /// The pop of a live table's source shared on our round (docs/THIET-KE-HU.md §13.10), in the caller's transaction: the row born popped and its
+    /// shares, which add up to <paramref name="amount"/>. The game's own pool is not touched. A round that has an ask standing or a pop already
+    /// refuses it loudly; so does the database one its source did not tell (V813). Paid by <see cref="PayWalletSharesAsync"/>, as every pop.
+    /// </summary>
+    public static Task<JackpotPop> PopOfSourceWithinAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        int gate,
+        IReadOnlyList<int> results,
+        long amount,
+        IReadOnlyList<JackpotShare> shares,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        ArgumentNullException.ThrowIfNull(shares);
+        return PopBornAsync(
+            connection, transaction, gameId, roundId, gn, new JackpotByRule(gate, results), JackpotPopOrigin.Source, SourceAskedBy, amount, shares, cancellationToken);
+    }
+
+    // The round's own result pops it (docs/THIET-KE-HU.md §13.8).
+    private static Task<JackpotPop> PopByRuleAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         short gameId,
@@ -782,14 +839,30 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
         JackpotByRule rule,
         long amount,
         IReadOnlyList<JackpotShare> shares,
+        CancellationToken cancellationToken) =>
+        PopBornAsync(connection, transaction, gameId, roundId, gn, rule, JackpotPopOrigin.Rule, RuleAskedBy, amount, shares, cancellationToken);
+
+    // One row born popped, with its shares. No ON CONFLICT: a round that has an ask standing or a pop already (ux_jackpot_pop_round) refuses
+    // this one loudly, and the jackpot step with it.
+    private static async Task<JackpotPop> PopBornAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        short gameId,
+        long roundId,
+        long gn,
+        JackpotByRule rule,
+        JackpotPopOrigin origin,
+        string askedBy,
+        long amount,
+        IReadOnlyList<JackpotShare> shares,
         CancellationToken cancellationToken)
     {
-        var stored = StoredResults(rule.Results, shares, amount, $"The jackpot of round {roundId} by the game's rule");
+        var stored = StoredResults(rule.Results, shares, amount, $"The jackpot of round {roundId}, popped by the {askedBy}");
         JackpotPop popped;
         await using (var insert = new NpgsqlCommand(
             $"""
             INSERT INTO game.jackpot_pop AS p (game_id, round_id, gn, gate, asked_at, asked_by, note, status, decided_at, amount, results, origin)
-            VALUES ($1, $2, $3, $4, clock_timestamp(), $5, NULL, {(short)JackpotPopStatus.Popped}, clock_timestamp(), $6, $7, {(short)JackpotPopOrigin.Rule})
+            VALUES ($1, $2, $3, $4, clock_timestamp(), $5, NULL, {(short)JackpotPopStatus.Popped}, clock_timestamp(), $6, $7, $8)
             RETURNING {PopColumns}
             """,
             connection,
@@ -799,11 +872,12 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
             insert.Parameters.Add(Bigint(roundId));
             insert.Parameters.Add(Bigint(gn));
             insert.Parameters.Add(Smallint((short)rule.Gate));
-            insert.Parameters.Add(Text(RuleAskedBy));
+            insert.Parameters.Add(Text(askedBy));
             insert.Parameters.Add(Bigint(amount));
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = stored });
+            insert.Parameters.Add(Smallint((short)origin));
             popped = await ReadOneAsync(insert, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException($"The jackpot of round {roundId} by the game's rule was not written.");
+                ?? throw new InvalidOperationException($"The jackpot of round {roundId}, popped by the {askedBy}, was not written.");
         }
 
         await InsertSharesAsync(connection, transaction, popped.Id, shares, cancellationToken).ConfigureAwait(false);
@@ -863,8 +937,12 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
     /// is a fault, never skipped (CLAUDE.md rule 20); an outcome not known throws as the ledger's do — the settlement is retried
     /// with the same key (rule 10).
     /// </summary>
+    /// <param name="ofSource">
+    /// A live table's round, whose two kinds of pop are paid apart: true, its source's (<see cref="JackpotPopOrigin.Source"/>), which never holds
+    /// a settlement (LiveBetStore.SourceJackpot); false, any but that one. Null, the pop of a game that has no such source.
+    /// </param>
     public static async Task<JackpotPayout?> PayWalletSharesAsync(
-        NpgsqlDataSource dataSource, PostgresLedger ledger, short gameId, long roundId, CancellationToken cancellationToken)
+        NpgsqlDataSource dataSource, PostgresLedger ledger, short gameId, long roundId, CancellationToken cancellationToken, bool? ofSource = null)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         ArgumentNullException.ThrowIfNull(ledger);
@@ -876,11 +954,17 @@ public sealed class JackpotStore(NpgsqlDataSource dataSource)
               FROM game.jackpot_pop AS p
               JOIN game.jackpot_share AS s ON s.pop_id = p.id
              WHERE p.game_id = $1 AND p.round_id = $2 AND p.status = {(short)JackpotPopStatus.Popped} AND s.wallet AND s.won > 0
+               {(ofSource is null ? "" : $"AND (p.origin = {(short)JackpotPopOrigin.Source}) = $3")}
              ORDER BY s.player_id
             """))
         {
             command.Parameters.Add(Smallint(gameId));
             command.Parameters.Add(Bigint(roundId));
+            if (ofSource is { } source)
+            {
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = source });
+            }
+
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {

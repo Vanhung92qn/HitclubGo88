@@ -65,6 +65,17 @@ http://:8080 {
 		}
 	}
 
+	# The picture inside the TV of Live Tài Xỉu and Live Xóc Đĩa (docs/cong/go88/HOP-DONG-LIVE.md §6): the one page here that plays from
+	# outside, HITCLUB's two tables as a server neither ours nor HITCLUB's sends them on, through the player its maker serves. Its own policy
+	# in place of the site's: no origin (sandbox without allow-same-origin, so what it loads reaches no cookie, no storage and no page of
+	# this site), that player's host and that one socket. A page with no origin has no 'self': its own files' host is written out. Before
+	# @genbRest, which covers it too.
+	@genbTvPicture path /live/tv/picture.html
+	handle @genbTvPicture {
+		header Content-Security-Policy "sandbox allow-scripts; default-src 'none'; script-src https://{$PLATFORM_SITE_HOST} https://demo.nanocosmos.de; style-src https://{$PLATFORM_SITE_HOST} 'unsafe-inline'; connect-src wss://plz4.naconsmwms.site; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+		import upstream api:8080
+	}
+
 	# The gen B client's REST (Pha 2.1; docs/cong/go88/HOP-DONG-DANG-NHAP.md §1.5, §2.7), the api's: the profile the client reads at boot —
 	# Go88 /8go88, Hitclub /ahit, each with ?key=<now>, the demo overlay adding "demo" —, /api/user/* (auth: the captcha; login, register,
 	# verify, logout, update-info: the avatar and the password), the safe's balance, its two moves and the check a
@@ -73,10 +84,11 @@ http://:8080 {
 	# slash included — a path matcher is exact), the remote FAQ's images (/faq/<image>-<sha8>.png, Tai Xiu MD5 step M6: the api's
 	# own names alone, any other a 404) and the lobby's banners and remote tile icon (/banner/<image>-<sha8>.<png|jpg>, the real-like lobby:
 	# the same), the inbox's five calls (/api/inbox/*, ticket C), the quests' three (/api/quest/*, ticket C), the VIP profile
-	# (/loyalty/ext/v1/profile, a path of the client's own code) and the C5 tables' video page (/live/c5/*, THIET-KE-C5-DOI-B.md §2.14) with
-	# the one path it asks its ticket at (/gw/live/c5/stream-token, that path alone). The api builds the profile from the portal's origin
-	# (Platform:PublicOrigin). No other path of the api is public here: its live relay and its readiness stay inside.
-	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/pay/safe-transfer /api/pay/verify-device-withdraw /api/pay/phone/send-otp /api/pay/phone/verify-otp /api/history/* /api/inbox/* /api/quest/* /loyalty/ext/v1/profile /faq/* /banner/* /live/c5/* /gw/live/c5/stream-token
+	# (/loyalty/ext/v1/profile, a path of the client's own code), the C5 tables' video page (/live/c5/*, THIET-KE-C5-DOI-B.md §2.14) with
+	# the one path it asks its ticket at (/gw/live/c5/stream-token, that path alone) and the TV of Live Tài Xỉu and Live Xóc Đĩa (/live/tv/*,
+	# HOP-DONG-LIVE.md §6). The api builds the profile from the portal's origin (Platform:PublicOrigin). No other path of the api is public
+	# here: its live relay and its readiness stay inside.
+	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/pay/safe-transfer /api/pay/verify-device-withdraw /api/pay/phone/send-otp /api/pay/phone/verify-otp /api/history/* /api/inbox/* /api/quest/* /loyalty/ext/v1/profile /faq/* /banner/* /live/c5/* /gw/live/c5/stream-token /live/tv/*
 	handle @genbRest {
 		import upstream api:8080
 	}
@@ -250,8 +262,10 @@ http://:8080 {
 	# Its REST (the lead's B2, 2026-12-16: no client patch): API_URL "" makes its three calls relative to the page — the token login, the
 	# history popup, the top winners popup —, which the cc30 door serves under /cc30/ (Cc30Rest.Prefix): rewritten there, the query kept, to
 	# whichever game host colour runs. These paths alone; another Ktek game brings its own — The Witcher 9985 brings the cc30 slot family's
-	# four (Cc30SlotRest: its spins, their summary and detail, and its jackpot history). Plain REST: no socket settings.
-	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot
+	# four (Cc30SlotRest: its spins, their summary and detail, and its jackpot history), Bầu Cua Mini 5998 its last results, its top winners
+	# and its jackpot history, and Sicbo Dragon 3998 the same last results, its own action/* (its top winners, its table's player list) and
+	# the history window (Cc30Rest.HistorySettingsPath). Plain REST: no socket settings.
+	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot /history/getLastResult /action/5998/* /jackpothistory/rng /action/3998/* /history/update-settings
 	handle @genbKtekRest {
 		rewrite * /cc30{uri}
 		reverse_proxy {

@@ -20,30 +20,47 @@ public sealed class CryptoRandomSource : IRandomSource
 }
 
 /// <summary>
-/// Eight decks, shuffled anew for every round (owner 2026-10-28, docs/THIET-KE-BACCARAT.md §4.1): rounds are independent, so
-/// each round's MD5 stands alone, nothing carries over to count, and the odds are exactly the first coup of an eight-deck
-/// shoe (docs/HOP-DONG-BACCARAT.md §9.2). Each card is drawn uniformly from those still in the shoe — the same as dealing
-/// the top of a uniformly shuffled shoe.
+/// A shoe of <see cref="Decks"/> decks, shuffled anew for every round (owner 2026-10-28, docs/THIET-KE-BACCARAT.md §4.1):
+/// rounds are independent, so each round's MD5 stands alone, nothing carries over to count, and the odds are exactly those of
+/// the first coup off a fresh shoe (docs/HOP-DONG-BACCARAT.md §9.2). Each card is drawn uniformly from those still in the shoe
+/// — the same as dealing the top of a uniformly shuffled shoe.
+/// <para>
+/// 🔴 How many decks is a VERSION's (<see cref="BaccaratVariants.DecksOf"/>), and it moves the odds of every gate: a pair is
+/// 7.47 % of coups out of eight decks but 5.88 % out of one, so the same rate on the pair gates returns 119.5 % at eight decks
+/// and 94.1 % at one. Kim Tài deals eight, Classic deals one (lead 2026-12-27, docs/THIET-KE-BACCARAT.md §4.1).
+/// </para>
 /// </summary>
 public sealed class Shoe
 {
-    public const int Decks = 8;
-
-    /// <summary>416 cards.</summary>
-    public const int Size = Decks * Card.Count;
+    /// <summary>The most decks a shoe may hold: what a casino deals at most, and what keeps every count in range.</summary>
+    public const int MostDecks = 8;
 
     private readonly IRandomSource _random;
-    private readonly int[] _left = [.. Enumerable.Repeat(Decks, Card.Count)];
-    private int _remaining = Size;
+    private readonly int[] _left;
+    private int _remaining;
 
-    public Shoe(IRandomSource random)
+    public Shoe(IRandomSource random, int decks)
     {
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(decks);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(decks, MostDecks);
         _random = random;
+        Decks = decks;
+        _left = [.. Enumerable.Repeat(decks, Card.Count)];
+        _remaining = Size;
     }
 
+    /// <summary>How many decks this shoe was built from.</summary>
+    public int Decks { get; }
+
+    /// <summary>How many cards it held when fresh: 52 a deck.</summary>
+    public int Size => SizeOf(Decks);
+
+    /// <summary>How many cards a fresh shoe of <paramref name="decks"/> decks holds.</summary>
+    public static int SizeOf(int decks) => decks * Card.Count;
+
     /// <summary>A fresh shoe's coup, dealt by the tableau: Player, Banker, Player, Banker, then any third cards.</summary>
-    public static Coup Deal(IRandomSource random) => new Shoe(random).DealCoup();
+    public static Coup Deal(IRandomSource random, int decks) => new Shoe(random, decks).DealCoup();
 
     /// <summary>The next card off the shoe: one draw of the source.</summary>
     public Card Draw()

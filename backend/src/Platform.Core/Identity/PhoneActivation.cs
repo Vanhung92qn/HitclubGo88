@@ -24,7 +24,7 @@ public static class PhoneActivationPolicy
 }
 
 /// <summary>
-/// What the phone popup toasts ([H] T613/PopupActivePhone.ts:218-231 and :246-262 show <c>msg</c> on every refusal, and the popup
+/// What the phone popup toasts ([H] T613/PopupActivePhone.ts:219-231 and :249-260 show <c>msg</c> on every refusal, and the popup
 /// writes its own words on success). The sandbox sends no SMS: the code is in the player's inbox, and these words say so.
 /// </summary>
 public static class PhoneActivationMessages
@@ -49,7 +49,30 @@ public static class PhoneActivationMessages
 
     public const string Locked = "Bạn nhập sai quá nhiều lần. Vui lòng lấy mã mới.";
 
+    /// <summary>
+    /// Too many wrong codes within the hour on the bot's way (<see cref="PhonePolicy.MissesPerWindow"/>): the account types no code
+    /// at all until the oldest miss leaves the window, so a new code would not help.
+    /// </summary>
+    public const string TooManyWrong = "Bạn nhập sai quá nhiều lần, vui lòng thử lại sau.";
+
     public const string Activated = "Kích hoạt số điện thoại thành công.";
+
+    /// <summary>
+    /// The code is coming through the players' Telegram bot, not the inbox (V824, package 4): the popup shows this above its code
+    /// box, beside the MỞ TELEGRAM button that opens the bot at the link this answer carries. The bot is named for a player who
+    /// would rather open Telegram by hand.
+    /// </summary>
+    public static string BotCodeSent(string botUsername) =>
+        $"Bấm MỞ TELEGRAM (bot @{botUsername}), bấm Chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây.";
+
+    /// <summary>
+    /// <c>activePhoneNumberData.textKichHoatPopup</c>, the line under the number box ([H] T613/PopupActivePhone.ts:136-142): where
+    /// the code will come from, which is whichever way is open right now.
+    /// </summary>
+    public const string PopupHintByInbox = "Mã xác thực sẽ gửi vào Hộp thư của bạn";
+
+    /// <summary>The same line while the players' Telegram bot is open.</summary>
+    public const string PopupHintByBot = "Mã xác thực sẽ gửi qua bot Telegram";
 
     /// <summary>The mail that carries the code. Its subject, which the inbox lists.</summary>
     public const string MailTitle = "Mã kích hoạt số điện thoại";

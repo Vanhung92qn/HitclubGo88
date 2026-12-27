@@ -379,9 +379,9 @@ public sealed class SicboBotChatterTests
             Options = SicboBotOptions.FromConfiguration(configuration);
             Clock = new FakeTimeProvider(Evening);
             Roster = [.. Enumerable.Range(1, bots).Select(id => new SicboBot(id, $"bot{id}name"))];
-            Crowd = new SicboCrowd(Options, Calendar, CrowdUses.None);
+            Crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, Options, Calendar, CrowdUses.None);
             Crowd.Know(Roster);
-            Room = new SicboRoom(new Cc30Clock(Clock));
+            Room = new SicboRoom(new Cc30Clock(Clock), SicboVariants.TaiPhuGameId);
             Chatter = new SicboBotChatter(Room, Options, Clock, NullLogger.Instance, new Random(7));
         }
 
@@ -404,7 +404,7 @@ public sealed class SicboBotChatterTests
         public long[] Seat(IEnumerable<long>? bots = null)
         {
             var guests = (bots ?? Roster.Select(bot => bot.PlayerId).OrderDescending())
-                .Select(id => new SicboGuest(id, $"bot{id}name", 50_000_000 + id))
+                .Select(id => new Cc30Guest(id, $"bot{id}name", 50_000_000 + id))
                 .ToList();
             Room.Seat(guests);
             return [.. Room.Seats().Select(seat => seat.PlayerId)];

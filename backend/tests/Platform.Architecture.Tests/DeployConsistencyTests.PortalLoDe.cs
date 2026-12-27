@@ -67,7 +67,7 @@ public sealed partial class DeployConsistencyTests
             before++;
         }
 
-        // The reading saw the handles written before it: the six of the game site up to Volta's, and Siêu Tốc MD5's.
-        Assert.Equal(7, before);
+        // The reading saw the handles written before it: the seven of the game site up to Volta's, and Siêu Tốc MD5's.
+        Assert.Equal(8, before);
     }
 }

@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Platform.Core.Identity;
@@ -14,10 +15,16 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Identity.Tests;
 
 /// <summary>
-/// The generation-B "Kích hoạt SĐT" popup through the real API against a real database (chat 03 of the fourth round, package 3b;
-/// docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.12). The sandbox's whole point is proved here: the code is never sent anywhere — it is in
-/// the player's own inbox, written by the transaction that drew it — and a number activated this way comes back on the next login and
-/// session check, which is what the account popup reads after a reload.
+/// The generation-B "Kích hoạt SĐT" popup through the real API against a real database (chat 03 of the fourth round, packages 3b and 4;
+/// docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.12). Both ways to a number are proved here, and that they end in the same one place:
+/// <list type="bullet">
+/// <item>the players' Telegram bot while it is open — the popup is answered with the bot's own link, the bot gives the number's owner the
+/// six digits, and the popup sends them back;</item>
+/// <item>the sandbox's own way while the bot is closed — the code is never sent anywhere: it is in the player's own inbox, written by the
+/// transaction that drew it;</item>
+/// <item>either way the number is one account's by <c>uq_phone_link_phone</c> (V824), and comes back on the next login and session check,
+/// which is what the account popup reads after a reload.</item>
+/// </list>
 /// </summary>
 public sealed class GenBPhoneTests(PostgresFixture fixture)
 {
@@ -25,6 +32,23 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
     private const string Password = "secret123";
     private const string Number = "0912345678";
     private const string Stored = "84912345678";
+
+    /// <summary>A second number, for the two ways racing over one (every test here has its own).</summary>
+    private const string Other = "0387654321";
+
+    private const string OtherStored = "84387654321";
+
+    /// <summary>The bot as the admin's page would leave it: a well-formed token, and what getMe answered for it.</summary>
+    private const string BotToken = "123456789:AAEtokentokentokentokentokentoken-_x";
+
+    private const long BotId = 123456789;
+
+    private const string BotName = "genb_phone_test_bot";
+
+    /// <summary>The Telegram user that shares a number with the bot (its chat is its own id in a private chat).</summary>
+    private const long Owner = 5_550_101;
+
+    private static readonly string BotKey = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -51,15 +75,16 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
             Assert.Equal("Mã xác thực đã gửi vào Hộp thư của bạn.", sent.RootElement.GetProperty("msg").GetString());
         }
 
-        // The row: a code of six digits for that number, no number activated yet, and one code counted in the window.
+        // The row: a code of six digits for that number, no number of this account yet, and one code counted in the window.
         var code = await api.Db.ScalarAsync<string>($"SELECT code FROM identity.player_phone WHERE player_id = {playerId}");
         Assert.Matches("^[0-9]{6}$", code);
         Assert.Equal(1L, await api.Db.ScalarAsync<long>(
             $"""
              SELECT count(*) FROM identity.player_phone
-              WHERE player_id = {playerId} AND phone IS NULL AND activated_at IS NULL AND code_phone = '{Stored}'
+              WHERE player_id = {playerId} AND code_phone = '{Stored}'
                 AND code_until - code_at = interval '5 minutes' AND wrong_tries = 0 AND window_codes = 1
              """));
+        Assert.Equal(0L, await api.Db.ScalarAsync<long>($"SELECT count(*) FROM identity.phone_link WHERE player_id = {playerId}"));
 
         // 🔴 The sandbox: the same transaction put the code in the player's own inbox, in words that name the number.
         var mail = await api.Db.ScalarAsync<string>(
@@ -88,11 +113,22 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
             Assert.Equal("Kích hoạt số điện thoại thành công.", done.RootElement.GetProperty("msg").GetString());
         }
 
-        // The number is stored as 84 and the nine digits, the code is spent, and the tries are back to none.
+        // The number's one home: stored as 84 and the nine digits, with no Telegram user — this one came through the inbox — and an
+        // event for the admin's log. The code is spent and the tries are back to none.
+        Assert.Equal(1L, await api.Db.ScalarAsync<long>(
+            $"""
+             SELECT count(*) FROM identity.phone_link
+              WHERE player_id = {playerId} AND phone = '{Stored}' AND telegram_user_id IS NULL AND telegram_chat_id IS NULL
+             """));
+        Assert.Equal(1L, await api.Db.ScalarAsync<long>(
+            $"""
+             SELECT count(*) FROM identity.phone_event
+              WHERE player_id = {playerId} AND kind = 1 AND phone = '{Stored}' AND telegram_user_id IS NULL
+             """));
         Assert.Equal(1L, await api.Db.ScalarAsync<long>(
             $"""
              SELECT count(*) FROM identity.player_phone
-              WHERE player_id = {playerId} AND phone = '{Stored}' AND activated_at IS NOT NULL
+              WHERE player_id = {playerId}
                 AND code IS NULL AND code_phone IS NULL AND code_at IS NULL AND code_until IS NULL AND wrong_tries = 0
              """));
 
@@ -153,8 +189,8 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
 
         Assert.Equal(PhoneActivationFate.Activated, (await store.ActivateAsync(first, Number, firstCode, Ct)).Fate);
         Assert.Equal(PhoneActivationFate.NumberTaken, (await store.ActivateAsync(second, Number, secondCode, Ct)).Fate);
-        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.player_phone WHERE phone = '{Stored}'"));
-        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.player_phone WHERE player_id = {first} AND phone = '{Stored}'"));
+        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE phone = '{Stored}'"));
+        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE player_id = {first} AND phone = '{Stored}'"));
 
         // And from now on the second account is told before any code is drawn — and gets no mail about it.
         var mails = await h.CountAsync($"SELECT count(*) FROM lobby.mail WHERE player_id = {second}");
@@ -218,8 +254,7 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
         h.Clock.Advance(PhoneActivationPolicy.CodeLife + TimeSpan.FromSeconds(1));
 
         Assert.Equal(PhoneActivationFate.NoCode, (await store.ActivateAsync(playerId, Number, code, Ct)).Fate);
-        Assert.Equal(0L, await h.CountAsync(
-            $"SELECT count(*) FROM identity.player_phone WHERE player_id = {playerId} AND phone IS NOT NULL"));
+        Assert.Equal(0L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE player_id = {playerId}"));
     }
 
     [Fact]
@@ -233,8 +268,7 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
         var code = await CodeOfAsync(h, playerId);
 
         Assert.Equal(PhoneActivationFate.WrongCode, (await store.ActivateAsync(playerId, "0987654321", code, Ct)).Fate);
-        Assert.Equal(0L, await h.CountAsync(
-            $"SELECT count(*) FROM identity.player_phone WHERE player_id = {playerId} AND phone IS NOT NULL"));
+        Assert.Equal(0L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE player_id = {playerId}"));
     }
 
     [Fact]
@@ -270,16 +304,164 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
         Assert.Equal(PhoneCodeFate.Sent, (await store.SendCodeAsync(playerId, Number, Ct)).Fate);
         var code = await CodeOfAsync(h, playerId);
 
-        var full = (await admin.DetailAsync(playerId, superadmin: true, Ct))!["profile"]!["phoneGenB"]!;
-        Assert.Equal((null, code, Number), (
-            full["phone"]?.GetValue<string>(), full["code"]!.GetValue<string>(), full["codePhone"]!.GetValue<string>()));
+        // Before it is activated there is no number to show, and the code open for it is in phoneGenB.
+        var waiting = (await admin.DetailAsync(playerId, superadmin: true, Ct))!["profile"]!;
+        Assert.Null(waiting["phone"]);
+        Assert.Equal((code, Number), (
+            waiting["phoneGenB"]!["code"]!.GetValue<string>(), waiting["phoneGenB"]!["codePhone"]!.GetValue<string>()));
 
-        // Activated: the number itself, in full for a superadmin and starred for anyone else, and no code left open.
+        // Activated: the number is where every activated number is (V824), in full for a superadmin and starred for anyone else, with
+        // no Telegram user — this one came through the inbox — and no code left open.
         Assert.Equal(PhoneActivationFate.Activated, (await store.ActivateAsync(playerId, Number, code, Ct)).Fate);
-        var activated = (await admin.DetailAsync(playerId, superadmin: true, Ct))!["profile"]!["phoneGenB"]!;
-        Assert.Equal((Number, null), (activated["phone"]!.GetValue<string>(), activated["code"]?.GetValue<string>()));
-        var plain = (await admin.DetailAsync(playerId, superadmin: false, Ct))!["profile"]!["phoneGenB"]!;
-        Assert.Equal(("*****45678", null), (plain["phone"]!.GetValue<string>(), plain["code"]?.GetValue<string>()));
+        var activated = (await admin.DetailAsync(playerId, superadmin: true, Ct))!["profile"]!;
+        Assert.Equal((Number, null, null), (
+            activated["phone"]!["phone"]!.GetValue<string>(),
+            activated["phone"]!["telegramUserId"]?.GetValue<long?>(),
+            activated["phoneGenB"]!["code"]?.GetValue<string>()));
+        var plain = (await admin.DetailAsync(playerId, superadmin: false, Ct))!["profile"]!;
+        Assert.Equal("*****45678", plain["phone"]!["phone"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The bot's way, end to end over the real API: the popup is answered with the bot's own link and nothing of the inbox happens, the
+    /// bot gives the number's owner the six digits, and typing them activates the number — in the same one place.
+    /// </summary>
+    [Fact]
+    public async Task While_the_bot_is_open_the_popup_is_answered_with_its_link_and_the_code_it_sends_activates_the_number()
+    {
+        var api = await ApiAsync(BotKey);
+        await using var _ = api;
+        var client = api.CreateClient();
+        await SignUpAsync(api, "phoneuser009", "phoneshower009");
+        await OpenBotAsync(api);
+        var session = await SignInAsync(api, client, "phoneuser009");
+        var playerId = await PlayerIdAsync(api, "phoneuser009");
+
+        string start;
+        using (var sent = await PostAsync(client, SimmsPhonePaths.SendOtp, session, Body(Number)))
+        {
+            AssertKeys(sent.RootElement, "success", "msg", "url");
+            Assert.True(sent.RootElement.GetProperty("success").GetBoolean());
+            Assert.Equal(
+                $"Bấm MỞ TELEGRAM (bot @{BotName}), bấm Chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây.",
+                sent.RootElement.GetProperty("msg").GetString());
+            var url = sent.RootElement.GetProperty("url").GetString()!;
+            Assert.Matches($@"^https://t\.me/{BotName}\?start=[A-Za-z0-9_-]{{32}}$", url);
+            start = url[(url.IndexOf("?start=", StringComparison.Ordinal) + "?start=".Length)..];
+        }
+
+        // The request is open for that number, and the link's code is kept only as its hash.
+        Assert.Equal(1L, await api.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM identity.phone_request WHERE player_id = {playerId} AND phone = '{Stored}' AND state = 0"));
+        Assert.Equal(
+            Convert.ToHexString(PhoneStarts.HashOf(start)!),
+            await api.Db.ScalarAsync<string>("SELECT upper(encode(start_hash, 'hex')) FROM identity.phone_request"));
+
+        // Nothing of the sandbox's own way happened: no code in the row, and no mail.
+        Assert.Equal(0L, await api.Db.ScalarAsync<long>(
+            $"SELECT count(*) FROM identity.player_phone WHERE player_id = {playerId} AND code IS NOT NULL"));
+        Assert.Equal(0L, await api.Db.ScalarAsync<long>($"SELECT count(*) FROM lobby.mail WHERE player_id = {playerId}"));
+
+        // The bot's part (the worker's): the number's owner shared it, and these are the six digits the bot sent them.
+        var code = await BotCodeAsync(api, Stored, Owner);
+        using (var wrong = await PostAsync(client, SimmsPhonePaths.VerifyOtp, session, Body(Number, Wrong(code))))
+        {
+            Assert.False(wrong.RootElement.GetProperty("success").GetBoolean());
+            Assert.Equal("Mã xác thực không đúng hoặc đã hết hạn.", wrong.RootElement.GetProperty("msg").GetString());
+        }
+
+        using (var done = await PostAsync(client, SimmsPhonePaths.VerifyOtp, session, Body(Number, code)))
+        {
+            AssertKeys(done.RootElement, "success", "msg");
+            Assert.True(done.RootElement.GetProperty("success").GetBoolean());
+            Assert.Equal("Kích hoạt số điện thoại thành công.", done.RootElement.GetProperty("msg").GetString());
+        }
+
+        // The one home again — and this one names the Telegram user that shared the number.
+        Assert.Equal(1L, await api.Db.ScalarAsync<long>(
+            $"""
+             SELECT count(*) FROM identity.phone_link
+              WHERE player_id = {playerId} AND phone = '{Stored}' AND telegram_user_id = {Owner} AND telegram_chat_id = {Owner}
+             """));
+
+        // And what the popup reads after a reload: the session check carries the number, in the local form it stars.
+        using var verified = await ReadAsync(client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct));
+        Assert.Equal(Number, verified.RootElement.GetProperty("data")[0].GetProperty("phone").GetString());
+    }
+
+    /// <summary>
+    /// 🔴 One number belongs to ONE account, whichever way each of the two took: the index decides it inside the insert, not a read
+    /// before it (V824). Both directions are played out — the inbox first, then the bot, and the other way round — and in each the loser
+    /// already holds a good code and is refused all the same.
+    /// </summary>
+    [Fact]
+    public async Task One_number_belongs_to_one_account_whichever_way_the_other_took()
+    {
+        await using var h = await IdentityHarness.CreateAsync(fixture);
+        var inbox = new PlayerPhoneStore(h.Db.App, h.Clock);
+        var bot = new PhoneStore(h.Db.App, h.Clock);
+        var first = (await h.SignUpAsync("phoneuser010", "phoneshower010")).PlayerId;
+        var second = (await h.SignUpAsync("phoneuser011", "phoneshower011")).PlayerId;
+
+        // The bot's code for the number comes first, while nobody holds it, and the second account is waiting for it.
+        var botCode = (await bot.IssueLinkCodeAsync(new PhoneShare(BotId, 1, Stored, Owner, Owner), Ct)).Code!;
+        Assert.Equal(PhoneRequestFate.Requested, (await bot.RequestLinkAsync(second, Stored, Ct)).Fate);
+
+        // The first account takes that very number through its inbox.
+        Assert.Equal(PhoneCodeFate.Sent, (await inbox.SendCodeAsync(first, Number, Ct)).Fate);
+        Assert.Equal(PhoneActivationFate.Activated, (await inbox.ActivateAsync(first, Number, await CodeOfAsync(h, first), Ct)).Fate);
+
+        // The second now types a code that WAS good: uq_phone_link_phone has the last word, and nothing of its try stays.
+        Assert.Equal(LinkFate.NumberTaken, (await bot.LinkAsync(second, botCode, Ct)).Fate);
+        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE phone = '{Stored}'"));
+        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE player_id = {first}"));
+
+        // The other way round, with the other number: the inbox holds a code for it, and the bot links it first.
+        Assert.Equal(PhoneCodeFate.NumberTaken, (await inbox.SendCodeAsync(second, Number, Ct)).Fate);
+        h.Clock.Advance(PhoneActivationPolicy.LeastBetweenCodes);
+        Assert.Equal(PhoneCodeFate.Sent, (await inbox.SendCodeAsync(second, Other, Ct)).Fate);
+        var waiting = await CodeOfAsync(h, second);
+
+        var third = (await h.SignUpAsync("phoneuser012", "phoneshower012")).PlayerId;
+        Assert.Equal(PhoneRequestFate.Requested, (await bot.RequestLinkAsync(third, OtherStored, Ct)).Fate);
+        var otherCode = (await bot.IssueLinkCodeAsync(new PhoneShare(BotId, 2, OtherStored, Owner + 1, Owner + 1), Ct)).Code!;
+        Assert.Equal(LinkFate.Linked, (await bot.LinkAsync(third, otherCode, Ct)).Fate);
+
+        // The second account's inbox code was good too — and it is refused by the same index.
+        Assert.Equal(PhoneActivationFate.NumberTaken, (await inbox.ActivateAsync(second, Other, waiting, Ct)).Fate);
+        Assert.Equal(1L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE phone = '{OtherStored}'"));
+        Assert.Equal(0L, await h.CountAsync($"SELECT count(*) FROM identity.phone_link WHERE player_id = {second}"));
+    }
+
+    /// <summary>The bot's part of an activation: the number's owner shared it, and the six digits the bot would send them.</summary>
+    private static async Task<string> BotCodeAsync(ApiOverDatabase api, string stored, long telegramUser)
+    {
+        var issue = await new PhoneStore(api.Db.App, TimeProvider.System)
+            .IssueLinkCodeAsync(new PhoneShare(BotId, 1, stored, telegramUser, telegramUser), Ct);
+        Assert.Equal(LinkCodeFate.Issued, issue.Fate);
+        return issue.Code!;
+    }
+
+    /// <summary>The bot as the admin's page and the worker leave it: its token sealed under this host's key, on, and checked good.</summary>
+    private static async Task OpenBotAsync(ApiOverDatabase api)
+    {
+        var sealer = new TelegramTokenSealer(TelegramOptions.FromConfiguration(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [TelegramOptions.BotKeyConfigKey] = BotKey })
+            .Build()));
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(api.Db.AppConnectionString));
+        await using (var set = backoffice.CreateCommand("SELECT identity.admin_set_telegram_bot_token(7, $1)"))
+        {
+            set.Parameters.Add(new NpgsqlParameter { Value = sealer.Seal(BotToken) });
+            await set.ExecuteScalarAsync(Ct);
+        }
+
+        await using (var on = backoffice.CreateCommand("SELECT identity.admin_set_telegram_bot_enabled(7, true)"))
+        {
+            await on.ExecuteNonQueryAsync(Ct);
+        }
+
+        var version = await api.Db.ScalarAsync<int>("SELECT version FROM identity.telegram_bot");
+        Assert.True(await new TelegramBotStore(api.Db.App, TimeProvider.System).RecordCheckAsync(version, BotId, BotName, null, Ct));
     }
 
     private static string Body(string phone, string? code = null) =>
@@ -294,11 +476,22 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
     /// <summary>Six digits that are not <paramref name="code"/>.</summary>
     private static string Wrong(string code) => code[0] == '0' ? $"1{code[1..]}" : $"0{code[1..]}";
 
-    private async Task<ApiOverDatabase> ApiAsync() =>
+    /// <param name="botKey">
+    /// The host's sealing key for the bot's token, or null for a host with none — and then phone verification is closed here and the
+    /// sandbox's own way answers, which is every test but the bot's own.
+    /// </param>
+    private async Task<ApiOverDatabase> ApiAsync(string? botKey = null) =>
         new(
             await fixture.CreateDatabaseAsync(),
             null,
-            new Dictionary<string, string?> { [Portal.ConfigurationKey] = "hitclub" },
+            new Dictionary<string, string?>
+            {
+                [Portal.ConfigurationKey] = "hitclub",
+                // Neither of these two routes calls Telegram at all; a call that got in by mistake must fail on the spot rather than
+                // leave the machine.
+                [TelegramOptions.ApiBaseConfigKey] = "http://127.0.0.1:1/",
+                [TelegramOptions.BotKeyConfigKey] = botKey,
+            },
             s => s.AddSingleton<IPortalStampReader>(new HitclubStampForPhone()));
 
     private static async Task SignUpAsync(ApiOverDatabase api, string username, string displayName)

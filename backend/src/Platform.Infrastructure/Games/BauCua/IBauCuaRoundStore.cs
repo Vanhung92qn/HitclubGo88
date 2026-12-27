@@ -31,6 +31,13 @@ public interface IBauCuaRoundStore
     /// <summary>The open with Lộc Thú's two slot reels drawn with the dice (none for the classic).</summary>
     Task<BauCuaRoundRecord?> OpenAsync(BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, BauCuaReels? reels, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The open with the version's six-digit lucky number too (Bầu Cua Mini 4012, V910): <paramref name="jackpotTicket"/> is given exactly
+    /// when the version draws one, and the round keeps it as it keeps its schedule.
+    /// </summary>
+    Task<BauCuaRoundRecord?> OpenAsync(
+        BauCuaLease lease, RoundSchedule schedule, long minimumStake, Dice dice, BauCuaReels? reels, int? jackpotTicket, CancellationToken cancellationToken);
+
     Task<bool> CloseAsync(BauCuaLease lease, long roundId, CancellationToken cancellationToken);
 
     /// <summary>The close deciding the version's jackpot in its transaction (docs/THIET-KE-HU.md model A); null: the plain close.</summary>

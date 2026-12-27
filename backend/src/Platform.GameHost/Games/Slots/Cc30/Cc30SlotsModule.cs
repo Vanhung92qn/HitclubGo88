@@ -1,4 +1,4 @@
-using Games.Slots.Witcher;
+using Games.Slots.Cc30;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Hosting.Modules;
 
@@ -17,7 +17,9 @@ internal sealed class Cc30SlotsModule : IGameHostModule
     public void MapEndpoints(WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        if (app.Services.GetRequiredService<PortalGames>().Serves(WitcherGame.Gid))
+        // One REST for the family, mapped where the portal serves any version of it: the calls carry the service they ask about.
+        var games = app.Services.GetRequiredService<PortalGames>();
+        if (Cc30Slots.All.Any(slot => games.Serves(slot.GameId)))
         {
             app.MapCc30SlotRest();
         }

@@ -115,4 +115,101 @@ public sealed class RoundRulesTests
             }
         }
     }
+
+    [Fact]
+    public void A_raised_gate_pays_the_rate_the_round_stored_and_a_losing_one_still_pays_nothing()
+    {
+        // Đôi 2 (gate 6) raised 11 → 33, Bộ ba 2 (gate 13) raised 181 → 362 but the dice do not make it.
+        RaisedGate[] raised =
+        [
+            new(6, 11, 33, GateBonusBadge.Tripled),
+            new(13, 181, 362, GateBonusBadge.Doubled),
+        ];
+
+        var outcome = RoundRules.Settle(MixedBets, TwoTwoFive, null, raised);
+
+        Assert.Equal([20_000, 0, 33_000, 14_000, 9_000, 0], outcome.Bets.Select(bet => bet.Returned));
+        Assert.Equal(raised, outcome.Raised);
+        Assert.NotSame(raised, outcome.Raised);
+        Assert.Equal(22_000, outcome.TotalStake);
+        Assert.Equal(76_000, outcome.TotalReturned);
+    }
+
+    [Fact]
+    public void Settling_reads_the_stored_rate_even_when_it_is_not_what_the_table_would_draw_today()
+    {
+        // A round stored at the close keeps its own numbers: 11 → 17 is the ladder's smallest step, and settlement pays
+        // 17 because the ROUND says so, not because anything recomputes it.
+        var bets = new PlacedBet[] { new(1, PlayerA, 6, 1_000) };
+
+        Assert.Equal(17_000, RoundRules.Settle(bets, TwoTwoFive, null, [new RaisedGate(6, 11, 17, GateBonusBadge.None)]).Bets[0].Returned);
+        Assert.Equal(11_000, RoundRules.Settle(bets, TwoTwoFive, null).Bets[0].Returned);
+        Assert.Empty(RoundRules.Settle(bets, TwoTwoFive, null).Raised);
+    }
+
+    [Fact]
+    public void A_round_carries_one_bonus_or_the_other_never_both_and_never_raises_a_gate_twice()
+    {
+        RaisedGate[] one = [new(6, 11, 22, GateBonusBadge.Doubled)];
+
+        Assert.Throws<ArgumentException>(() => RoundRules.Settle(MixedBets, TwoTwoFive, new RoundBonus(6, 10), one));
+        Assert.Throws<ArgumentException>(() => RoundRules.Settle(MixedBets, TwoTwoFive, null, [.. one, new RaisedGate(6, 11, 33, GateBonusBadge.Tripled)]));
+
+        // Out of order too: a store that reads its rows unsorted is caught here, not in the ledger.
+        Assert.Throws<ArgumentException>(
+            () => RoundRules.Settle(MixedBets, TwoTwoFive, null, [new RaisedGate(13, 181, 362, GateBonusBadge.Doubled), .. one]));
+
+        // "Cược một mặt" pays 2, 3 or 4 by how many dice show the face: one raised rate cannot say which rung.
+        Assert.Throws<ArgumentException>(() => RoundRules.Settle(MixedBets, TwoTwoFive, null, [new RaisedGate(34, 2, 4, GateBonusBadge.Doubled)]));
+    }
+
+    [Fact]
+    public void The_most_a_gate_can_return_follows_the_versions_own_bonus_and_the_table_holds_for_every_version()
+    {
+        // Bộ ba at Dragon's ceiling: 2,500,000 × 181. Tài Phú's toad multiplies it by 88, Super's raise by 3, and a
+        // version with no bonus leaves it alone — the limits table itself is checked against the worst of them.
+        const long stake = 2_500_000;
+
+        Assert.Equal((Int128)stake * 181, RoundRules.MostReturned(12, stake, 1));
+        Assert.Equal((Int128)stake * 181 * 3, RoundRules.MostReturned(12, stake, GateBonusSteps.HighestMultiple));
+        Assert.Equal((Int128)stake * 181 * 88, RoundRules.MostReturned(12, stake, BonusMultipliers.Highest));
+        Assert.Equal(88, RoundRules.HighestBonusMultiple);
+        Assert.Equal(RoundRules.MostReturned(12, stake, 88), RoundRules.MostReturned(12, stake));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RoundRules.MostReturned(12, stake, 0));
+
+        // A single face still returns four at best, whatever the bonus: the ladder's top rung.
+        Assert.Equal((Int128)stake * 4 * 3, RoundRules.MostReturned(34, stake, 3));
+    }
+
+    [Fact]
+    public void The_rich_gates_are_drawn_without_the_dice_so_no_result_can_steer_them()
+    {
+        // The draw's signature takes no Dice at all: the same source gives the same gates whatever the round rolls,
+        // including a round whose result an admin set. Proven here over every roll, with the draw made once.
+        var raised = GateBonusDraw.Draw(GateBonusOdds.Super, new BonusTests.ScriptedSource([.. Scripted()]));
+        Assert.NotEmpty(raised);
+
+        var checkedRolls = 0;
+        foreach (var dice in PaytableTests.AllRolls())
+        {
+            var again = GateBonusDraw.Draw(GateBonusOdds.Super, new BonusTests.ScriptedSource([.. Scripted()]));
+            Assert.Equal(raised, again);
+            // And settling the very same stored gates under this roll never changes what was raised.
+            Assert.Equal(raised, RoundRules.Settle([new PlacedBet(1, PlayerA, 6, 1_000)], dice, null, raised).Raised);
+            checkedRolls++;
+        }
+
+        Assert.Equal(216, checkedRolls);
+
+        static IEnumerable<int> Scripted()
+        {
+            // Gate 5 rises on the middle step, every other gate that can rise misses.
+            yield return 0;
+            yield return 50;
+            for (var i = 0; i < 41; i++)
+            {
+                yield return 9_999;
+            }
+        }
+    }
 }

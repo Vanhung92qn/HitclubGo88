@@ -36,7 +36,7 @@ public sealed class PublicJackpots(
     /// socket tells those pools masked (IBatMonRoundStore.ReadLobbyPoolAsync and its like). Every jackpot a portal turns on but Tài Xỉu's is
     /// here (DeployConsistencyTests).
     /// </summary>
-    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 601, 602, 610, 611, 2009, 2012, 2305, 2306, 2506 };
+    public static readonly IReadOnlySet<short> ToldAtTheTableAlone = new HashSet<short> { 601, 602, 610, 611, 2009, 2012, 2305, 2306, 2506, 4012 };
 
     /// <summary>The games whose jackpot runs, less <see cref="ToldAtTheTableAlone"/>: the lobby's list shows each one's pool.</summary>
     public IReadOnlyList<short> Games { get; } = [.. games.Where(game => !ToldAtTheTableAlone.Contains(game))];

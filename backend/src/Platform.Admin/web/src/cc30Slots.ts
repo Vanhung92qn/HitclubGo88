@@ -15,17 +15,198 @@ export interface Cc30SlotName {
   rtpSource: string
   /** What an order kind means, keyed as orderKey below: "<kind>" or "<kind>:<tier>". */
   orders: Record<string, string>
+  /** The version's own pictures, so its page looks like the game; a version without them gets the page in the system's colours alone. */
+  art?: Cc30SlotArt
+}
+
+/**
+ * What a version's page draws its spins with (docs/cong/go88/THEM-SLOT-KTEK.md §6). The pictures are the client's own, copied byte
+ * for byte into public/cc30/<gid>/ with a SOURCES.md beside them; a symbol is public/cc30/<gid>/symbol-<code>.png, where the code is
+ * the version's own (Games.Slots.<Version>Symbols), which is what the server sends in a grid's cells.
+ *
+ * 🔴 No shape here: how many reels a grid has and how tall they are comes from the grid the server sent, never from this block. A
+ * version's free game can be a different shape from its paid spin (Ngũ Long 9987 spins 5×3 and gives free spins on [3, 4, 4, 4, 3]),
+ * and a reel shorter than the tallest carries code 0 where it has no cell — the page draws nothing there and centres the reel.
+ */
+export interface Cc30SlotArt {
+  /** Where the pictures live, under public/, without a trailing slash. */
+  dir: string
+  /** The game's own title art, drawn in the head of the page; leave it out for a version with none. */
+  title?: string
+  /** The version's one colour, "r, g, b": the page tints its own frames with it and never the system's surfaces. */
+  accent: string
+  /** What each symbol code is, in Vietnamese: the cell's tooltip and its alt text. A code missing here draws as "Ký hiệu <code>". */
+  symbols: Record<number, string>
+  /** Codes that fill a whole reel: a reel showing one in every row is drawn once, tall, as the game draws it. */
+  tall?: number[]
+  /** A code the game draws with another picture on one reel (the Witcher: Triss on reel 1, Yennefer on reel 5). */
+  swapped?: { code: number; reel: number; file: string; name: string }[]
+  /** The sub-symbol a grid marks cells with (the Witcher's twin swords), as marks names them. */
+  mark?: { file: string; name: string }
 }
 
 export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
   620: {
     name: 'The Witcher (Hitclub/Go88)',
+    // The wolf medallion: the game's own mark, and the one symbol that reads at badge size (the portraits do not).
+    badge: '/cc30/620/symbol-9.png',
     rtp: 95.12,
     rtpSource: 'WitcherRtpTests: 95,12% ở mức cược rẻ nhất, 94,94% ở mức đắt nhất (hũ tính cả)',
     orders: {
       '1:4': 'Nổ hũ GRAND',
       '2': 'Vòng quay miễn phí (8 lượt)',
       '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/620',
+      title: '/cc30/620/title.png',
+      // The game's own red (BG_MainG, the frame of the reels); the page's figures stay on the system's surfaces.
+      accent: '190, 49, 49',
+      symbols: {
+        1: 'Ciri', 2: 'Renfri', 3: 'Sabrina', 4: 'Jaskier', 5: 'Đá quý', 6: 'Túi vàng', 7: 'Bản đồ', 8: 'Sách',
+        9: 'Huy hiệu sói', 10: 'Móng vuốt', 11: 'Đinh ba cạnh', 12: 'Scatter — bình thuốc (3 cái: 8 lượt miễn phí)',
+        13: 'Wild Geralt (phủ cả cuộn)', 14: 'Wild Triss (nhân theo thanh phép)',
+      },
+      tall: [13],
+      swapped: [{ code: 14, reel: 4, file: 'symbol-14b.png', name: 'Wild Yennefer (nhân theo thanh phép)' }],
+      mark: { file: 'mark.png', name: 'Song kiếm — đủ 5 cuộn thì nổ hũ' },
+    },
+  },
+  621: {
+    name: 'Hắc Thoại Ngộ Không (Hitclub/Go88)',
+    // Wukong himself: the wild, and the only symbol that reads at badge size.
+    badge: '/cc30/621/symbol-10.png',
+    rtp: 95.35,
+    rtpSource: 'NgoKhongRtpTests, 30.000.000 lượt mỗi đầu thang (27/12): 95,3475 % ± 0,1651 % ở mức "b0" và 95,3411 % ± 0,1658 % ở mức "10" — hũ tính cả; như nhau ở cả mười một mức vì mầm hũ là 400 lượt cược ở mức nào cũng vậy',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (diệt đủ sáu Yêu Vương)',
+      '2': 'Vòng quay miễn phí',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/621',
+      // The gold of its jackpot bar (Sprites/9831_UI_Jackpot_BG.jpg); the page's figures stay on the system's surfaces.
+      accent: '255, 212, 117',
+      symbols: {
+        2: 'Giáp Hầu Vương', 3: 'Mũ giáp', 4: 'Giày giáp', 5: 'Mặt nạ quỷ', 6: 'Thạch thú', 7: 'Chuông đá',
+        10: 'Wild Ngộ Không (chỉ cuộn 2-3-4)', 11: 'Scatter — cổng trời (3 cái: 5 lượt miễn phí, 4: 7, 5: 10)',
+        21: 'Tiểu yêu lam', 22: 'Tiểu yêu lục', 23: 'Tiểu yêu tím',
+        31: 'Yêu Vương 1 — gấu nâu (×10)', 32: 'Yêu Vương 2 — lợn vàng (×14)', 33: 'Yêu Vương 3 — lực sĩ trọc (×24)',
+        34: 'Yêu Vương 4 — lão tóc bạc (×50)', 35: 'Yêu Vương 5 — quỷ đỏ (×70)',
+        36: 'Yêu Vương 6 — sói bạc (×100), giết là nổ hũ',
+        40: 'Nhị Lang Thần — nhiệm vụ ẩn, giết thì hũ gấp ba mầm',
+      },
+    },
+  },
+  624: {
+    name: 'Ăn Khế Trả Vàng (Hitclub/Go88)',
+    // Chim phượng Wild: ảnh duy nhất đọc được ở cỡ huy hiệu (bốn người trong khung nhìn na ná nhau).
+    badge: '/cc30/624/symbol-11.png',
+    rtp: 95.32,
+    rtpSource: 'AnKheTraVangRtpTests: 95,32% ở cả năm mức cược (hũ tính cả)',
+    orders: {
+      '1:4': 'Chim Thần Nhả Ngọc — nổ hũ GRAND',
+      '1:3': 'Chim Thần Nhả Ngọc — nổ hũ MAJOR',
+      '1:2': 'Chim Thần Nhả Ngọc — nổ hũ MINOR',
+      '1:1': 'Chim Thần Nhả Ngọc — nổ hũ MINI',
+      '2': 'Đảo Vàng — mở vòng quay miễn phí (người chơi chọn chim)',
+      '3': 'Chim Thần Nhả Ngọc — bàn xu không can thiệp',
+      '4': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/624',
+      // Nền trời của game (9998_BG_MainG.jpg); hình số liệu vẫn nằm trên nền của hệ thống.
+      accent: '53, 166, 234',
+      symbols: {
+        1: 'Người em (10)', 2: 'Vợ người em (J)', 3: 'Người anh (7)', 4: 'Vợ người anh (9)',
+        5: 'Cây khế (3)', 6: 'Túi vàng (6)', 7: 'Mảnh vườn (5)', 8: 'Túp lều (2)', 9: 'Giếng nước (8)',
+        10: 'Khóm tre (4)', 11: 'Wild chim phượng (K) — nhân hệ số trong vòng miễn phí',
+        12: 'Scatter khế (A) — 3 cái ở cột 2, 3, 4 mở Đảo Vàng',
+        13: 'Bonus túi vàng (R) — 3 cái ở cột 2, 3, 4 mở Chim Thần Nhả Ngọc',
+      },
+    },
+  },
+  625: {
+    name: 'Sơn Tinh Thuỷ Tinh (Hitclub/Go88)',
+    // Mị Nương, the Wild of the three side reels: the one symbol of the game a badge-sized picture still reads.
+    badge: '/cc30/625/symbol-11.png',
+    rtp: 95.10,
+    rtpSource: 'SonTinhThuyTinhRtpTests: 95,10% ở mọi mức cược (hũ tính cả) — sáu mức chia cùng một quỹ hũ 1%',
+    orders: {
+      '1:4': 'Nổ hũ GRAND',
+      '2': 'Vòng quay miễn phí',
+      '3': 'Mini game 15 rương',
+      '4': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/625',
+      // Thuỷ Tinh's water blue (symbol-11c.png), which is also the blue behind the reels in the game; the game's gold is left to
+      // the system's own lit cell, so a win still stands out against the frame.
+      accent: '32, 120, 192',
+      symbols: {
+        1: 'Vua Hùng', 2: 'Voi', 3: 'Ngựa', 4: 'Gà', 5: 'Hổ', 6: 'Gấu', 7: 'Bánh chưng', 8: 'Gạo nếp', 9: 'Cá', 10: 'Cua',
+        11: 'Wild Mị Nương', 12: 'Scatter — Sơn Tinh và Thuỷ Tinh (3 cái: vòng quay miễn phí)',
+        13: 'Bonus — rương báu (3 cái: mini game)',
+      },
+      // A Wild fills a whole reel, and only reel 2 or reel 4 (SonTinhThuyTinhReels.IsBigWildReel).
+      tall: [11],
+      swapped: [
+        { code: 11, reel: 1, file: 'symbol-11b.png', name: 'Wild Sơn Tinh (phủ cả cuộn 2)' },
+        { code: 11, reel: 3, file: 'symbol-11c.png', name: 'Wild Thuỷ Tinh (phủ cả cuộn 4)' },
+      ],
+    },
+  },
+  627: {
+    name: 'Ngũ Long (Hitclub/Go88)',
+    // The wild's dragon head: the game's own mark, and the only picture that still reads at badge size.
+    badge: '/cc30/627/symbol-13.png',
+    rtp: 95.06,
+    rtpSource: 'NguLongRtpTests: 95,06% ở mức cược rẻ nhất, 94,98% ở mức đắt nhất (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ KIM TÀI (GRAND)',
+      '1:3': 'Nổ hũ NGÂN LỘC (MAJOR)',
+      '2': 'Vòng quay miễn phí (người chơi chọn rồng)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/627',
+      // The violet of the game's own loading art (Sprites/BG_Loading.jpg, hue 292°), lightened so it reads on dark surfaces.
+      accent: '150, 46, 172',
+      symbols: {
+        1: 'Phượng Hoàng', 2: 'Kỳ Lân', 3: 'Cá chép', 4: 'Rùa vàng', 5: 'Bao lì xì',
+        6: 'A', 7: 'K', 8: 'Q', 9: 'J', 10: '10', 11: '9',
+        12: 'Scatter — đồng tiền vàng (3 cái trở lên tính từ cuộn 1: mở vòng quay miễn phí)',
+        13: 'Wild đầu rồng (chỉ cuộn 2, 3, 4; mang hệ số nhân ×1…×40)',
+      },
+      mark: { file: 'mark.png', name: 'Biểu tượng hũ — đủ 4 cuộn nổ NGÂN LỘC, đủ 5 cuộn nổ KIM TÀI' },
+    },
+  },
+  631: {
+    name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
+    // The red shirt: the game's dearest symbol and the one that still reads at badge size (the letters do not).
+    badge: '/cc30/631/symbol-1.png',
+    rtp: 95.13,
+    rtpSource: 'PitchRhythmRtpTests: 95,13% trên 2.000.000 lượt ở mức cược 7 (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)',
+      '2': 'Vòng quay miễn phí (7 lượt)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/631',
+      title: '/cc30/631/title.png',
+      // The pitch's own green (Sprites/9710_BG_WCMM.png, the turf inside the reel frame).
+      accent: '50, 191, 95',
+      symbols: {
+        1: 'Áo đỏ', 2: 'Găng thủ môn', 3: 'Giày đinh', 4: 'Thẻ đỏ', 5: 'Bình nước', 6: 'Còi trọng tài',
+        7: 'Chữ A', 8: 'Chữ K', 9: 'Chữ Q', 10: 'Chữ J',
+        11: 'Scatter — bóng lửa (2 quả: 7 lượt miễn phí; mỗi quả 1 điểm thanh)',
+        12: 'Wild phụ (Clutch rắc ra, đứng một mình cũng trả)',
+        13: 'Wild Maple — hươu, phủ cả cuộn 1 (hệ số nhân ×2–×7)',
+        14: 'Wild Zayu — báo, phủ cả cuộn 3 (thưởng nóng ×1–×7 tổng cược)',
+        15: 'Wild Clutch — đại bàng, phủ cả cuộn 5 (1–5 Wild phụ)',
+      },
+      tall: [13, 14, 15],
     },
   },
 }
@@ -42,6 +223,19 @@ export const TIER_NAMES: Readonly<Record<number, string>> = { 1: 'MINI', 2: 'MIN
 
 export function orderKey(kind: number, tier: number | null): string {
   return tier === null ? String(kind) : `${kind}:${tier}`
+}
+
+/** The version's pictures, or null for one that declares none. */
+export function cc30SlotArt(gameId: number): Cc30SlotArt | null {
+  return CC30_SLOTS[gameId]?.art ?? null
+}
+
+/** The picture of a cell and what it is, taking the reel into account for a code the game swaps there. */
+export function cc30Symbol(art: Cc30SlotArt, code: number, reel: number): { src: string; name: string } {
+  const swapped = art.swapped?.find((s) => s.code === code && s.reel === reel)
+  return swapped
+    ? { src: `${art.dir}/${swapped.file}`, name: swapped.name }
+    : { src: `${art.dir}/symbol-${code}.png`, name: art.symbols[code] ?? `Ký hiệu ${code}` }
 }
 
 export function orderName(gameId: number, kind: number, tier: number | null): string {

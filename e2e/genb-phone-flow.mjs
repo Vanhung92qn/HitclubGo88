@@ -9,16 +9,18 @@
 //   2. that button opens PopupActivePhone on tab 1, not the switchboard's tab 3: the profile says
 //      needShowPopupActiveWithSwitchboard is false ([H] T613/PopupActivePhone.ts:111-120)
 //   3. a number that is not a Vietnamese mobile is refused in the portal's words, and nothing is written
-//   4. a mobile number: the popup turns to its code tab, and the six digits are in the player's inbox — one mail of
+//   4. a mobile number: the popup turns to its code tab, says the code went to the inbox, and the six digits are there — one mail of
 //      lobby.mail, whose title and sender are the feature's, holding the code the database keeps
 //   5. a wrong code is refused in the portal's words; the right one activates the number and the popup says so
 //   6. the account popup now shows the number masked, with no activate button
 //   7. the number is still there after a reload of the page
-// Every step demands no CSP violation and no uncaught page error. Nothing here is the VPS's; no code, number or token is printed.
+// Every step demands no CSP violation and no uncaught page error — but the known defects of the client build this run uses, and only
+// those, are excused by name (e2e/genb-phone-defects.mjs; the lead, 27/12). Nothing here is the VPS's; no code, number or token is printed.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { excuseOf } from './genb-phone-defects.mjs';
 
 const env = process.env;
 const cfg = {
@@ -29,6 +31,11 @@ if (Object.values(cfg).some((v) => !v)) {
   console.error('genb-phone-flow.mjs is run by e2e/genb-local.mjs (E2E_PHASES=phone-flow)');
   process.exit(2);
 }
+
+// The client build this run serves, as genb-local.mjs read it (build-info.json) and measured it (the table of sha256 of every file
+// served): a known defect is excused on that build alone, so an unnamed build — a new one, or the same commit built again — has nothing
+// excused. Not in cfg above: a run against a build with no build-info.json still has to work, it simply excuses nothing.
+const BUILD = { commit: env.E2E_CLIENT_COMMIT ?? '', table: env.E2E_CLIENT_TABLE ?? '' };
 
 // The number this run activates: a mobile of the 09 range, made from the run's own clock so two runs against one database never meet
 // over the unique index. The one it is refused for first is ten characters long (the client refuses nine or fewer by itself,
@@ -54,9 +61,13 @@ function query(statement) {
 }
 const answerOf = (token) => query(
   `SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
-// The player's row of identity.player_phone, by the columns asked for. Empty when there is no row at all.
+// The player's row of identity.player_phone, by the columns asked for. Empty when there is no row at all. Since V824 that row holds the
+// code of an activation in flight only: the number itself lands in identity.phone_link, whichever way it was activated.
 const row = (columns) => query(
   `SELECT ${columns} FROM identity.player_phone f JOIN identity.player p ON p.id = f.player_id WHERE p.username = '${cfg.username}'`).split('|');
+// The player's one number (identity.phone_link, V824): its Telegram user is null when the code came through the inbox, as it does here.
+const link = (columns) => query(
+  `SELECT ${columns} FROM identity.phone_link l JOIN identity.player p ON p.id = l.player_id WHERE p.username = '${cfg.username}'`).split('|');
 // The code the database keeps for the player: read here only to type it, never printed.
 const openCode = () => row('coalesce(f.code, \'\')')[0];
 
@@ -253,11 +264,12 @@ async function main() {
     return p && p.tab2 ? p : null;
   }, 20_000);
   if (!check('the popup turns to its code tab', Boolean(onTab2) && onTab2.tab2 && !onTab2.tab1, onTab2)) return;
+  check('it says where the code went: the inbox, not a phone (P1)', Boolean(await sawWords('Mã xác thực đã gửi vào Hộp thư của bạn.')));
   check('/api/pay/phone/send-otp answered 200',
     Boolean(await until(() => rest.some((r) => r.asked === '/api/pay/phone/send-otp' && r.status === 200), 10_000)), rest);
   const code = await until(() => openCode() || null, 10_000);
   if (!check('a six-digit code waits in the database, the number not yet active',
-    Boolean(code) && /^[0-9]{6}$/.test(code) && row('f.activated_at IS NULL')[0] === 't', { digits: code ? code.length : 0 })) return;
+    Boolean(code) && /^[0-9]{6}$/.test(code) && link('count(*)')[0] === '0', { digits: code ? code.length : 0 })) return;
   const mail = query(`SELECT m.title, m.sent_by, m.content LIKE '%' || f.code || '%'
     FROM lobby.mail m JOIN identity.player p ON p.id = m.player_id JOIN identity.player_phone f ON f.player_id = p.id
     WHERE p.username = '${cfg.username}' ORDER BY m.id DESC LIMIT 1`).split('|');
@@ -270,16 +282,23 @@ async function main() {
   const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0');
   check('a wrong code is handed in', await inPage((c) => window.__tp.sendCode(c), wrong));
   check('it is refused in the portal\'s words', Boolean(await sawWords('Mã xác thực không đúng hoặc đã hết hạn.')));
-  check('the number is still not active', row('f.activated_at IS NULL')[0] === 't', row('f.activated_at IS NULL'));
+  check('the number is still not active', link('count(*)')[0] === '0', link('count(*)'));
   await sleep(1_000);
   check('the right code is handed in', await inPage((c) => window.__tp.sendCode(c), code));
   check('the popup says the number is saved', Boolean(await sawWords('Cập nhật số điện thoại thành công!')));
   await shot('activated');
   check('/api/pay/phone/verify-otp answered 200 twice',
     rest.filter((r) => r.asked === '/api/pay/phone/verify-otp' && r.status === 200).length === 2, rest);
-  check('the number is active in the database, with no code left',
-    await until(() => row('f.activated_at IS NOT NULL, coalesce(f.code, \'-\')').join('|') === 't|-', 8_000),
-    row('f.activated_at IS NOT NULL, coalesce(f.code, \'-\')'));
+  // The one home of a number (V824): the link, its Telegram user null because this code came through the inbox, and the code is spent.
+  check('the number is the account\'s in identity.phone_link, with no code left',
+    await until(() => link('l.phone, l.telegram_user_id IS NULL, l.kind').join('|') === `84${MOBILE.slice(1)}|t|1`, 8_000)
+    && row('coalesce(f.code, \'-\')')[0] === '-',
+    { link: link('l.phone, l.telegram_user_id IS NULL, l.kind'), code: row('coalesce(f.code, \'-\')') });
+  // psql prints a boolean column as t/f — but ::text makes it "true", so no cast here.
+  const linkEvents = () => query(
+    `SELECT count(*), bool_and(e.telegram_user_id IS NULL) FROM identity.phone_event e`
+    + ` JOIN identity.player p ON p.id = e.player_id WHERE p.username = '${cfg.username}' AND e.kind = 1`);
+  check('the activation left one kind-1 event, with no Telegram user either', linkEvents() === '1|t', linkEvents());
   check('the popup is gone and the client holds the number',
     Boolean(await until(async () => !await inPage(() => window.__tp.phoneShown()), 10_000))
     && await inPage(() => window.__tp.held()) === MOBILE);
@@ -325,7 +344,13 @@ try {
   console.log(`FAIL the flow stopped: ${String(error?.stack ?? error).slice(0, 800)}`);
 } finally {
   check('no CSP violation on the page', (await csp()).length === 0, await csp());
-  check('no uncaught error on the page', pageErrors.length === 0, pageErrors.slice(0, 5));
+  // The build's own known defects (LY1, HT1) are named, counted and let through; everything else fails the phase.
+  const excused = pageErrors.map((text) => excuseOf(BUILD.commit, BUILD.table, text));
+  const loose = pageErrors.filter((_, i) => excused[i] === null);
+  const forgiven = [...new Set(excused.filter((key) => key !== null))].sort();
+  console.log(`---- page errors: ${pageErrors.length}, of them excused ${pageErrors.length - loose.length}`
+    + `${forgiven.length ? ` (${forgiven.join(', ')} of build ${BUILD.commit.slice(0, 9)})` : ''}`);
+  check('no uncaught error on the page but this build\'s known ones', loose.length === 0, loose.slice(0, 5));
   await browser.close();
 }
 console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-phone-flow`);

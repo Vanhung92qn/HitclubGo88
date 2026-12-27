@@ -155,7 +155,7 @@ Cách ta làm:
   **không** theo `bet_level` (`LedgerReconciler.Cc30Slot`, `game.slot_admin_jackpots`) — đọc theo `bet_level` thì ván bậc 5
   hoá ra "đụng quỹ không phải của mình".
 - **Sảnh**: host gửi số của chính quỹ đó trong khung 10000 keyed (`SimmsJsonLobbyJackpotRows.ReadKeyedAsync` →
-  `SlotFrames.LobbyKeyedJackpots` → `LobbyJackpotRows.WitcherJackpotKey`). Game đóng thì **không có dòng nào**, không bao
+  `SlotFrames.LobbyKeyedJackpots`; ô và khoá ở `Cc30LobbyTiles`). Game đóng thì **không có dòng nào**, không bao
   giờ gửi 0 bịa.
 - **Danh sách công khai** `GET /api100/gameapi/public/jackpot/all` (dây Sunwin, client đời B không gọi) kê đúng một dòng khi
   game mở: `Cc30SlotPoolReader.ReadIconPoolsAsync`.

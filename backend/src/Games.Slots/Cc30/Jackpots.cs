@@ -62,6 +62,22 @@ public sealed class JackpotLadder
         Tiers = [.. _tiers.Keys.Order()];
     }
 
+    private JackpotLadder()
+    {
+        _tiers = [];
+        Tiers = [];
+    }
+
+    /// <summary>
+    /// A version that runs NO jackpot: its client reads no pool key, its lobby tile shows no row, and it keeps no row of
+    /// game.cc30_slot_pool — so a paid spin of it feeds nothing and can pop nothing, and the whole bet less what it pays goes
+    /// to the house (Khủng Long 9809, whose bundle has no Jackpot class and whose tile's jackPotType is empty).
+    /// Every reader of a ladder already answers for an empty one — the join's
+    /// jackpots, the trial's trialJpl and the jackpot history all come out empty, and the session store's pool loop runs no
+    /// turn — so this is the only thing the family needed for such a version.
+    /// </summary>
+    public static JackpotLadder None { get; } = new();
+
     /// <summary>The tiers the version runs, ascending.</summary>
     public IReadOnlyList<JackpotTier> Tiers { get; }
 

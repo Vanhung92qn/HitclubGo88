@@ -125,12 +125,11 @@ internal sealed partial class SicboLiveCrowdRoster(SicboLiveCrowd crowd, NpgsqlD
             Nameless(logger);
         }
 
-        var store = new SicboHistoryStore(dataSource);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                crowd.Know(await store.ReadCrowdNamesAsync(stoppingToken).ConfigureAwait(false));
+                crowd.Know(await SicboHistoryStore.ReadCrowdNamesAsync(dataSource, stoppingToken).ConfigureAwait(false));
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {

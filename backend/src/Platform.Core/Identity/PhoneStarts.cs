@@ -19,6 +19,13 @@ public static class PhoneStarts
     /// <summary>The fixed payload the bot's link carried before the codes (patch #63), and still carries from a client without #64.</summary>
     public const string Plain = "otp";
 
+    /// <summary>
+    /// The link the generation-B popup opens for a request (package 4): <c>https://t.me/&lt;bot&gt;?start=&lt;code&gt;</c>, built here
+    /// because that popup has no name of the bot of its own. Nothing is escaped and nothing needs to be — a Telegram username is
+    /// letters, digits and underscores, and a code is base64url.
+    /// </summary>
+    public static string LinkTo(string botUsername, string start) => $"https://t.me/{botUsername}?start={start}";
+
     /// <summary>A new code and the hash to keep of it.</summary>
     public static (string Code, byte[] Hash) New()
     {

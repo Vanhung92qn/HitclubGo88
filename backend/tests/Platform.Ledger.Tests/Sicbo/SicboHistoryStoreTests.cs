@@ -31,7 +31,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
-        var history = new SicboHistoryStore(db.App);
+        var history = new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
 
         // Round 1: frozen before its close and refunded; then its whole schedule passes. It has no result to show.
@@ -74,7 +74,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
     public async Task Each_result_carries_the_last_bonus_at_or_before_it_and_the_rounds_since_counting_the_bonus_round_as_one()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var history = new SicboHistoryStore(db.App);
+        var history = new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId);
         var start = DateTimeOffset.UtcNow - TimeSpan.FromHours(1);
 
         // Game numbers 1 to 8, a minute apart: a bonus at 2 (Tổng 9 ×5) and at 6 (Đôi 2 ×10); 4 voided; 9 open.
@@ -119,7 +119,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
-        var history = new SicboHistoryStore(db.App);
+        var history = new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(1_000_000, Ct);
         var b = await world.Players.PlayerAsync(1_000_000, Ct);
@@ -177,7 +177,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
-        var history = new SicboHistoryStore(db.App);
+        var history = new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(1_000_000, Ct);
         var b = await world.Players.PlayerAsync(1_000_000, Ct);
@@ -243,7 +243,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
         // P7c: a crowd pool (kind 3) bets the house's money — on no list of winners, Sicbo's included.
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await SicboWorld.CreateAsync(db, Ct);
-        var history = new SicboHistoryStore(db.App);
+        var history = new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var a = await world.Players.PlayerAsync(1_000_000, Ct);
         var pool = await world.Players.PlayerAsync(1_000_000, Ct);

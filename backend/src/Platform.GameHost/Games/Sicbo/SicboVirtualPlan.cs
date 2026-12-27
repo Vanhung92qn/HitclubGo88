@@ -1,6 +1,7 @@
 using Games.Sicbo;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Protocol.Sicbo;
 using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Sicbo;
@@ -94,7 +95,7 @@ internal static class SicboVirtualPlan
         ArgumentNullException.ThrowIfNull(moneyOf);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(frame, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfNegative(seats);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, SicboRoom.SeatCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, SicboWire.SeatCount);
         if (!(fullness > 0))
         {
             throw new ArgumentOutOfRangeException(nameof(fullness), fullness, "A table is fuller than empty.");

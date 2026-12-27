@@ -1,4 +1,6 @@
+using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
+using Games.Slots.NgoKhong;
 using Games.Slots.Witcher;
 using Npgsql;
 using Platform.Infrastructure.Games;
@@ -50,6 +52,76 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 
         Assert.Equal("cc30_slot_jackpot", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 67"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative OR singleton FROM ledger.account_kind WHERE code = 67"));
+    }
+
+    /// <summary>
+    /// Hắc Thoại Ngộ Không comes in the same way (V1001, ticket 36): closed, served by sessions, with ELEVEN pools — one GRAND a
+    /// bet level, because its client reads a key a level (docs/cong/go88/HOP-DONG-NGO-KHONG.md §7). Each seed is 20,000 coins of
+    /// its own level, which is the number the client's own trial starts from, and the feed is 1 % of the spin.
+    /// </summary>
+    [Fact]
+    public async Task Ngo_khong_comes_in_closed_served_by_sessions_with_one_jackpot_of_each_of_its_eleven_bet_levels()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const short gid = NgoKhongGame.Gid;
+
+        Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {gid}"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = {gid})"));
+
+        // The pools are the rules' (NgoKhongGame.Pools): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            NgoKhongGame.Ladder.All.SelectMany(bet =>
+                NgoKhongGame.Pools.Tiers.Select(tier =>
+                    $"{bet.BetLevel}:{(short)tier}:{NgoKhongGame.Pools.Seed(tier, bet)}:{NgoKhongGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(11L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+
+        // The eleven the client's trial starts from (Config9831.js DEFAULT_TRIAL_JACKPOT, and the recording's trialJpl).
+        Assert.Equal(
+            "400000,800000,1200000,2000000,4000000,8000000,12000000,20000000,40000000,200000000,400000000",
+            await db.ScalarAsync<string>($"SELECT string_agg(seed::text, ',' ORDER BY bet_level) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(11L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid} AND contribution_bp = 100"));
+    }
+
+    /// <summary>
+    /// Ăn Khế Trả Vàng (V1025): twenty pools, four tiers at each of its five bet levels - the opposite of the Witcher, because this
+    /// version's client reads a jackpot key per bet (AKTV_JP_&lt;totalBet / 250&gt;_&lt;TIER&gt;). Seeded so many coins of each level's own
+    /// coin, which is what holds its return at 95 % whatever a spin stakes.
+    /// </summary>
+    [Fact]
+    public async Task An_khe_tra_vang_comes_in_closed_with_a_pool_of_every_tier_at_every_bet_level()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const short gid = AnKheTraVangGame.Gid;
+
+        Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {gid}"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = {gid})"));
+
+        // The pools are the rules' (AnKheTraVangGame.Pools): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            AnKheTraVangGame.Ladder.All.SelectMany(bet => AnKheTraVangGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{AnKheTraVangGame.Pools.Seed(tier, bet)}:{AnKheTraVangGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(20L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+
+        // The two ends of the ladder, spelled out: Mini of bet 250 is 200 coins of 10, Grand of bet 100,000 is 100,000 coins of
+        // 4,000 - the 400,000,000 the vendor's own server paid in the recorded session.
+        Assert.Equal(2_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 1 AND tier = 1"));
+        Assert.Equal(400_000_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 5 AND tier = 4"));
+
+        // No pool of it has been played for yet, so no ledger account of one exists (the first paid spin makes it).
+        Assert.Equal(
+            0L,
+            await db.ScalarAsync<long>(
+                $"SELECT count(*) FROM ledger.account AS a JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id WHERE a.kind = 67 AND p.game_id = {gid}"));
     }
 
     [Fact]
@@ -201,31 +273,32 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// V390 (L2): the family's tenth bet level — the client keys it "a" (BetLadder.KeyOf), the database keeps it as 10. A pool, a
-    /// session and a carry of level 10 are written; of level 11, none. The Witcher itself has five levels and carries nothing.
+    /// V1080 (L2): the family's thirteenth bet level — the client keys it "d" (BetLadder.KeyOf), the database keeps it as 13. A pool,
+    /// a session and a carry of level 13 are written; of level 14, none. V1000 held the line at 11 until Sư Tử Hộ Vệ (634) brought
+    /// thirteen. The Witcher itself has five levels and carries nothing.
     /// </summary>
     [Fact]
-    public async Task A_pool_a_session_and_a_carry_are_of_bet_level_1_to_10()
+    public async Task A_pool_a_session_and_a_carry_are_of_bet_level_1_to_13()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Gid, open: true, "the tests", "open for the tests", Ct));
 
         var pool = $"INSERT INTO game.cc30_slot_pool (game_id, bet_level, tier, seed, contribution_bp) VALUES ({Gid}, {{0}}, 1, 1000, 0)";
-        await AdminAsync(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 10));
-        Assert.Equal("ck_cc30_slot_pool_bet_level", (await AdminRefused(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 11))).ConstraintName);
+        await AdminAsync(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 13));
+        Assert.Equal("ck_cc30_slot_pool_bet_level", (await AdminRefused(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 14))).ConstraintName);
 
-        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 10));
-        Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, betLevel: 11))).ConstraintName);
+        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 13));
+        Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, betLevel: 14))).ConstraintName);
         Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, extraLevel: -1))).ConstraintName);
-        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 10, poolLevel: 10));
-        Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 11))).ConstraintName);
+        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 13, poolLevel: 13));
+        Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 14))).ConstraintName);
         Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 0))).ConstraintName);
 
-        await ExecuteAsync(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 10, '{{}}')");
+        await ExecuteAsync(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 13, '{{}}')");
         Assert.Equal(
             "ck_cc30_slot_carry_bet_level",
-            (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 11, '{{}}')")).ConstraintName);
+            (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 14, '{{}}')")).ConstraintName);
         Assert.Equal(
             "ck_cc30_slot_carry_state",
             (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 9, '[]')")).ConstraintName);
@@ -233,7 +306,7 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 
     /// <summary>
     /// V391 (L1): the respin, command 5 (PlayCommand.Respin) — a session waits for it and a step is one, a later step's money and no
-    /// more: it pays and pops, never feeds a pool. Command 6 is nothing of the family.
+    /// more: it pays and pops, never feeds a pool. Command 6, a gamble round, is never a later step (V1055, Cc30SlotGambleStepTests).
     /// </summary>
     [Fact]
     public async Task A_session_waits_for_a_respin_and_a_later_step_is_one()

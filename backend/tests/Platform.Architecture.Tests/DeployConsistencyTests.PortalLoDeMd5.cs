@@ -66,7 +66,7 @@ public sealed partial class DeployConsistencyTests
             before++;
         }
 
-        // The reading saw the handles written before it: the six of the game site up to Volta's.
-        Assert.Equal(6, before);
+        // The reading saw the handles written before it: the seven of the game site up to Volta's.
+        Assert.Equal(7, before);
     }
 }

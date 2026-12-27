@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Games.Sicbo;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -11,6 +12,8 @@ using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Protocol.Baccarat;
+using Platform.Protocol.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Cc30;
 
@@ -268,7 +271,7 @@ public sealed class Cc30BotKnobsTests
 
         public static short GameIdOf(string game) => game switch
         {
-            "Sicbo" => SicboRoundStore.GameId,
+            "Sicbo" => SicboVariants.TaiPhuGameId,
             "Baccarat" => BaccaratOptions.KimTai.GameId,
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
@@ -284,13 +287,13 @@ public sealed class Cc30BotKnobsTests
                 case "Sicbo":
                 {
                     var options = SicboBotOptions.FromConfiguration(chat ? On(SicboBotOptions.EnabledKey, SicboBotOptions.ChatEnabledKey) : On(SicboBotOptions.EnabledKey));
-                    var room = new SicboRoom(cc30, tails, knobs);
+                    var room = new SicboRoom(cc30, SicboVariants.TaiPhuGameId, SicboWire.ServiceId, SicboWire.TableId, tails, knobs);
                     var chatter = new SicboBotChatter(room, options, clock, NullLogger.Instance, new Random(7), knobs);
-                    var crowd = new SicboCrowd(options, Calendar, CrowdUses.None, knobs);
+                    var crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, options, Calendar, CrowdUses.None, knobs);
                     return new Table
                     {
                         Clock = clock,
-                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new SicboGuest(id, $"guest{id}", 50_000_000 + id))]),
+                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new Cc30Guest(id, $"guest{id}", 50_000_000 + id))]),
                         Tick = chatter.Tick,
                         PlayerJoins = () => room.Join(PlayerId, "player", balances),
                         History = room.ChatHistory,
@@ -306,13 +309,13 @@ public sealed class Cc30BotKnobsTests
                 case "Baccarat":
                 {
                     var options = BaccaratBotOptions.FromConfiguration(chat ? On(BaccaratBotOptions.EnabledKey, BaccaratBotOptions.ChatEnabledKey) : On(BaccaratBotOptions.EnabledKey));
-                    var room = new BaccaratRoom(cc30, BaccaratOptions.KimTai.GameId, tails, knobs);
+                    var room = new BaccaratRoom(cc30, BaccaratOptions.KimTai.GameId, BaccaratWire.ServiceId, BaccaratWire.TableId, BaccaratWire.SeatCount, tails, knobs);
                     var chatter = new BaccaratBotChatter(room, options, clock, NullLogger.Instance, new Random(7), knobs);
                     var crowd = new BaccaratCrowd(BaccaratOptions.KimTai, options, Calendar, CrowdUses.None, knobs);
                     return new Table
                     {
                         Clock = clock,
-                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new BaccaratGuest(id, $"guest{id}", 50_000_000 + id))]),
+                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new Cc30Guest(id, $"guest{id}", 50_000_000 + id))]),
                         Tick = chatter.Tick,
                         PlayerJoins = () => room.Join(PlayerId, "player", balances),
                         History = room.ChatHistory,
@@ -342,7 +345,7 @@ public sealed class Cc30BotKnobsTests
                         1, window, SicboNarrator.BettingFrame, [.. Ids().Select(id => new SicboBot(id, $"guest{id}"))], 1.0, 7, 0, Money, betPercent)
                     .Frames.Sum(frame => frame.Guests.Count),
                 "Baccarat" => BaccaratVirtualPlan.ForRound(
-                        1, window, BaccaratNarrator.BettingFrame, [.. Ids().Select(id => new BaccaratCrowdName(id, $"guest{id}", at))], 1.0, 7, 0,
+                        1, window, BaccaratNarrator.BettingFrame, [.. Ids().Select(id => new BaccaratCrowdName(id, $"guest{id}", at))], 1.0, 7, BaccaratWire.SeatCount, 0,
                         BaccaratOptions.KimTai.Limits, Money, betPercent)
                     .Frames.Sum(frame => frame.Guests.Count),
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),
@@ -354,7 +357,7 @@ public sealed class Cc30BotKnobsTests
         /// <summary>The top's racers' amounts at <paramref name="now"/> with <paramref name="knobs"/>: a top without a store, so only before any read.</summary>
         public static async Task<IReadOnlyList<long>> TopAsync(string game, IBotKnobs knobs, DateTimeOffset now) => game switch
         {
-            "Sicbo" => [.. (await new SicboVirtualTop(null!, null!, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
+            "Sicbo" => [.. (await new SicboVirtualTop(null!, SicboVariants.TaiPhuGameId, null!, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             "Baccarat" => [.. (await new BaccaratVirtualTop(null!, null!, BaccaratOptions.KimTai, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
@@ -366,7 +369,7 @@ public sealed class Cc30BotKnobsTests
             IConfiguration Bots(string prefix) => On([.. keys.Select(key => $"{prefix}:Bots:{key}")]);
             return game switch
             {
-                "Sicbo" => new SicboVirtualTop(null!, null!, Calendar, CrowdUses.None, knobs, SicboBotOptions.FromConfiguration(Bots("Sicbo"))).Shows(),
+                "Sicbo" => new SicboVirtualTop(null!, SicboVariants.TaiPhuGameId, null!, Calendar, CrowdUses.None, knobs, SicboBotOptions.FromConfiguration(Bots("Sicbo"))).Shows(),
                 "Baccarat" => new BaccaratVirtualTop(null!, null!, BaccaratOptions.KimTai, Calendar, CrowdUses.None, knobs, BaccaratBotOptions.FromConfiguration(Bots("Baccarat"))).Shows(),
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),
             };

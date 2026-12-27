@@ -61,6 +61,9 @@ internal static partial class SimmsJsonRest
             [2009] = new("vgcg_9", Cell: AllGamesCell.XocDia),            // :135; JSON (convertDataXD, T625/LSCAllItemXD.ts:5-36)
             [2012] = new("vgcg_14", Cell: AllGamesCell.BauCua),           // :155; JSON (convertDataBC, T625/LSCAllItemBC.ts:5-39)
             [3012] = new("vgmn_97", Cell: AllGamesCell.BauCuaBonus),      // :193; its own format (BauCuaBonusFormatHistory)
+            [4012] = new("ktmn_5998", Cell: AllGamesCell.Text),          // T589/LobbyConstants.ts; no gameNameConvert key: the name is
+                                                                          // HistoryWords'; in allowShowGameYourBet (RMCGameYourBetOK.ts:7)
+                                                                          // with no case of its own, so the default: text (LSCAllItem.ts:193-195)
             [608] = new("vgs_270", Cell: AllGamesCell.Plinko),             // :179; its own JSON (showDetailPlinko, LSCAllItem.ts:347-386)
             [601] = new("vgmn_99"),                                       // :174; not in allowShowGameYourBet
             [602] = new("vgmn_89", "Tam Hoa"),                            // :197; gameNameConvert :156; not in allowShowGameYourBet
@@ -73,7 +76,14 @@ internal static partial class SimmsJsonRest
             [609] = new("vgnb_1002", Cell: AllGamesCell.Text),            // :170; in allowShowGameYourBet (RMCGameYourBetOK.ts:16); the default: text
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
             [620] = new("kts_9985", "TW:The Witcher"),                    // T589/LobbyConstants.ts:49; gameNameConvert :135; not in allowShowGameYourBet
+            [621] = new("kts_9831"),                                      // T589/LobbyConstants.ts:61 (WUKONG); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [624] = new("kts_9998", "AKTV:An Khe Tra Vang"),              // T589/LobbyConstants.ts:21; gameNameConvert :129; not in allowShowGameYourBet
+            [625] = new("kts_9999", "STTT:Son Tinh Thuy Tinh"),           // T589/LobbyConstants.ts:32; gameNameConvert :128 (Go88 :127); not in allowShowGameYourBet
+            [627] = new("kts_9987"),                                      // T589/LobbyConstants.ts:51 (FIVEDRAGON), GAMEID T642:157; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [631] = new("kts_9710"),                                      // T589/LobbyConstants.ts:63; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
+            [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [2507] = new("ktrng_3919"),                                   // the lobby's tile (both captures): GAMEID has no line for it, nor gameNameConvert a key; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131
             [3001] = new("vgcg_11"),                                      // :137

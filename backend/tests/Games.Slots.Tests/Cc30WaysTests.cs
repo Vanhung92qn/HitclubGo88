@@ -115,4 +115,64 @@ public sealed class Cc30WaysTests
     [Fact]
     public void A_symbol_is_never_its_own_wild() =>
         Assert.Throws<ArgumentException>(() => new WaysTable([new WaysPay(2, 0, 1, 2, 3, [2])]));
+
+    // ---------------------------------------------------------------------------------------------------------------------------
+    // Six reels, and reels of unequal height (Sắc Xuân Chợ Tết 9906: [2, 3, 4, 4, 3, 2], a table with a sixth step).
+    // ---------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A table of four steps, the sixth of them paid: the shape 9906's Info_4.png has for its ten paying symbols.</summary>
+    private static readonly WaysTable SixReels = new([((short)2, 15, 20, 25, 30), ((short)11, 4, 6, 8, 10)]);
+
+    /// <summary>
+    /// A grid of six reels of [2, 3, 4, 4, 3, 2] as the rules keep it: a rectangle four rows tall, the cells a reel does not have
+    /// left as <see cref="Cc30SlotGrid.NoCell"/> at the foot of the reel.
+    /// </summary>
+    private static short[] Ragged(params string[] reels)
+    {
+        var cells = new short[reels.Length * 4];
+        for (var reel = 0; reel < reels.Length; reel++)
+        {
+            var names = reels[reel].Split(':');
+            for (var row = 0; row < 4; row++)
+            {
+                cells[(reel * 4) + row] = row < names.Length ? Grid(names[row])[0] : Cc30SlotGrid.NoCell;
+            }
+        }
+
+        return cells;
+    }
+
+    [Fact]
+    public void A_table_with_a_sixth_step_pays_a_run_of_six()
+    {
+        Assert.Equal(25, SixReels.PayOf(2, 5));
+        Assert.Equal(30, SixReels.PayOf(2, 6));
+
+        // A table that stops at five says nothing of a run of six, and pays it nothing.
+        Assert.Equal(0, new WaysTable([((short)2, 15, 20, 25)]).PayOf(2, 6));
+    }
+
+    /// <summary>
+    /// The recorded grid of 9906's fourth frame (TutorialData9906.json v4, "Q;9600000.0;6;2;10;12"): one symbol on all six reels,
+    /// twice on reel 2, so two ways over six reels at ten coins. 9906 writes that symbol "Q"; here it is the one this file's grid
+    /// language writes "B", which is the table's low symbol. The cells a short reel does not have neither take a way nor break the run.
+    /// </summary>
+    [Fact]
+    public void The_recorded_six_reel_grid_reads_as_the_old_server_paid_it()
+    {
+        var cells = Ragged("B:8", "B:Q:B", "6:4:6:B", "4:5:B:9", "B:7:8", "5:B");
+        var win = Assert.Single(SixReels.Read(cells, 4, Wild));
+        Assert.Equal(new WayWin(11, 6, 2, 10), win);
+
+        // Every cell the win covers, and no cell that is not there: seven queens over the six reels.
+        Assert.Equal([0, 4, 6, 11, 14, 16, 21], SixReels.Lit(cells, 4, win, [new WildCount(Wild, 1)]));
+    }
+
+    [Fact]
+    public void A_run_of_six_stops_at_a_reel_without_the_symbol()
+    {
+        // The same grid with reel 6's own gone: a run of five, which the fifth step pays.
+        var cells = Ragged("B:8", "B:Q:B", "6:4:6:B", "4:5:B:9", "B:7:8", "5:7");
+        Assert.Equal(new WayWin(11, 5, 2, 8), Assert.Single(SixReels.Read(cells, 4, Wild)));
+    }
 }

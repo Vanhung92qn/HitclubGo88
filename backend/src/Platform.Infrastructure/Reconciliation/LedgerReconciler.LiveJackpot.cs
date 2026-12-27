@@ -34,6 +34,7 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
             ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay,
             (run, cancellationToken) => CollectLivestreamJackpotPopsAsync(run.Connection, run.Transaction, run.LiveRules, run.Violations, cancellationToken)),
         new SqlCheck(ReconciliationCheck.LivePortalPopSharedEveryWalletOnItsGate, PortalPopWalletsSql),
+        new SqlCheck(ReconciliationCheck.LiveSourcePopCameToSomething, SourcePopsSql),
     ];
 
     /// <inheritdoc/>
@@ -159,14 +160,16 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
          LIMIT $1
         """;
 
-    // Every pop of the portal's own jackpot on a live table (the shared jackpot's: game.jackpot_pop of a gid with live rounds, an operator's
-    // ask each: a handful) stands on its round: the round is marked paid exactly when the pop has a player's share, and is then closed or
+    // Every pop of a live table's jackpot (the shared jackpot's: game.jackpot_pop of a gid with live rounds, an operator's ask or the source's pop
+    // each: a handful) stands on its round: the round is marked paid exactly when the pop has a player's share, and is then closed or
     // settled — never refunded, its stakes paid a pop —; and while its bets are kept, the players' shares are the players' bets on the popped
-    // gate, player by player (docs/THIET-KE-HU.md §5, as Bát Môn's). The shares' transfer and their sum are the shared jackpot's own checks.
+    // gate, player by player (docs/THIET-KE-HU.md §5, as Bát Môn's). A pop of the source's shared once its round had settled marks no round: a
+    // settled one is past any refund. The shares' transfer and their sum are the shared jackpot's own checks.
     // The subject is the pop.
     private static readonly string PortalPopWalletsSql = $$"""
         WITH pops AS (
             SELECT p.id, p.game_id, p.round_id, p.gn, p.gate, r.status, r.jackpot_paid,
+                   EXISTS (SELECT 1 FROM game.live_source_pop_outcome AS o WHERE o.pop_id = p.id AND o.late) AS late,
                    EXISTS (SELECT 1 FROM game.jackpot_share AS s WHERE s.pop_id = p.id AND s.wallet) AS shared,
                    EXISTS (SELECT 1 FROM game.live_bet AS k WHERE k.round_id = p.round_id) AS kept
               FROM game.jackpot_pop    AS p
@@ -177,7 +180,7 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
                        format('jackpot pop %s of live game %s (round %s, Dealer #%s) %s a player, but its round is in status %s, marked paid %s',
                               p.id, p.game_id, p.round_id, p.gn, CASE WHEN p.shared THEN 'shares' ELSE 'does not share' END, p.status, p.jackpot_paid) AS detail
                   FROM pops AS p
-                 WHERE p.jackpot_paid <> p.shared
+                 WHERE p.jackpot_paid <> (p.shared AND NOT p.late)
                     OR (p.shared AND p.status NOT IN ({{(short)LiveBetRoundStatus.Closed}}, {{(short)LiveBetRoundStatus.Settled}}))
                 UNION ALL
                 SELECT p.id,
@@ -194,6 +197,52 @@ public sealed class LiveJackpotReconciliation : IReconciliationCheckSet, IReconc
                                                    WHERE x.pop_id = p.id AND x.wallet) AS s
                                               ON s.player_id = b.player_id) AS d
                  WHERE p.kept AND coalesce(d.staked, 0) <> coalesce(d.stake, 0)) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
+    // The source's pops and what came of them (V813), both ways, from the few there are. Known whole for ten minutes on a round of ours that ended
+    // since pops are shared, with a player's bet on the gate, and nothing decided: a player is owed. Not shared for a reason the round does not
+    // bear out: refunded, or nobody of ours on the gate. Shared as another pop than the source's: another round, gate or game, or a pop called
+    // the source's that no outcome holds. Its amount may differ from the source's word: shared with the result, it is what the table showed.
+    // The subject is the source's round.
+    private static readonly string SourcePopsSql = $$"""
+        WITH pops AS (
+            SELECT s.game_id, s.session_id, s.gate, r.id AS round_id, r.status, o.pop_id, o.reason,
+                   (r.opens_at >= w.since AND s.gate IS NOT NULL AND s.amount_told_at < clock_timestamp() - interval '10 minutes'
+                    AND coalesce(r.settled_at, r.voided_at) < clock_timestamp() - interval '10 minutes') AS due,
+                   EXISTS (SELECT 1 FROM game.live_bet AS b WHERE b.round_id = r.id AND b.gate = s.gate) AS staked
+              FROM game.live_source_pop AS s
+              JOIN game.live_source_pay AS w ON w.game_id = s.game_id
+              JOIN game.live_bet_round  AS r ON r.game_id = s.game_id AND r.session_id = s.session_id
+              LEFT JOIN game.live_source_pop_outcome AS o ON o.game_id = s.game_id AND o.session_id = s.session_id)
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT p.session_id AS subject,
+                       format('the source''s pop of live game %s, round #%s, gate %s, has players of ours on it and nothing came of it', p.game_id, p.session_id, p.gate) AS detail
+                  FROM pops AS p
+                 WHERE p.due AND p.staked AND p.pop_id IS NULL AND p.reason IS NULL
+                UNION ALL
+                SELECT p.session_id,
+                       format('the source''s pop of live game %s, round #%s, was not shared for reason %s, but round %s is in status %s, a player on gate %s: %s',
+                              p.game_id, p.session_id, p.reason, p.round_id, p.status, p.gate, p.staked)
+                  FROM pops AS p
+                 WHERE (p.reason = {{(short)LiveSourcePopUnshared.RoundVoided}} AND p.status <> {{(short)LiveBetRoundStatus.Voided}})
+                    OR (p.reason = {{(short)LiveSourcePopUnshared.NoPlayer}} AND p.staked)
+                UNION ALL
+                SELECT j.gn,
+                       format('jackpot pop %s of live game %s (round %s, #%s, gate %s) is called its source''s, but no outcome of a pop the source told there holds it',
+                              j.id, j.game_id, j.round_id, j.gn, j.gate)
+                  FROM game.jackpot_pop AS j
+                 WHERE j.origin = {{(short)JackpotPopOrigin.Source}}
+                   AND NOT EXISTS (SELECT 1
+                                     FROM game.live_source_pop_outcome AS o
+                                     JOIN game.live_source_pop         AS s ON s.game_id = o.game_id AND s.session_id = o.session_id
+                                    WHERE o.pop_id = j.id AND o.game_id = j.game_id AND o.session_id = j.gn AND o.round_id = j.round_id AND s.gate = j.gate)
+                UNION ALL
+                SELECT o.session_id, format('the source''s pop of live game %s, round #%s, is held shared as jackpot pop %s, which is not its source''s', o.game_id, o.session_id, o.pop_id)
+                  FROM game.live_source_pop_outcome AS o
+                  JOIN game.jackpot_pop AS j ON j.id = o.pop_id
+                 WHERE j.origin <> {{(short)JackpotPopOrigin.Source}}) AS v
          ORDER BY v.subject
          LIMIT $1
         """;

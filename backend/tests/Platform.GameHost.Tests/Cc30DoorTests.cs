@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Games.Sicbo;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -179,7 +180,7 @@ public sealed class Cc30DoorTests(PostgresFixture fixture)
         // Sicbo, a cc30 game every host composes (Sunwin's door serves it, a generation-B door does not), and the generation-B portals' own
         // Xì Dách 2422: each open, so only the door can keep a socket out.
         var switches = new GameSwitchStore(db.App);
-        foreach (var game in new[] { SicboRoundStore.GameId, XiDachVariants.AutoDrawTo21GameId })
+        foreach (var game in new[] { SicboVariants.TaiPhuGameId, XiDachVariants.AutoDrawTo21GameId })
         {
             Assert.NotNull(await switches.SetAsync(game, open: true, "the tests", "open for the tests", Ct));
         }

@@ -116,6 +116,40 @@ public sealed class WitcherGame : ICc30Slot
 
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
+    /// <summary>
+    /// The grid of a paid spin (<see cref="PlayCommand.NormalSpin"/>) or of a free spin (<see cref="PlayCommand.FreeSpin"/>): the
+    /// fifteen cells, the cells the ways paid on, and where the twin swords landed. The Witcher shows a grid on nothing else.
+    /// </summary>
+    public Cc30SlotGrid? ReadGrid(string shown)
+    {
+        var step = ReadShown(shown);
+        if (step.Spin is { } spin)
+        {
+            // Only Geralt is wild in the paid game, as WitcherSpin.Read reads it.
+            return Grid(spin.Matrix, spin.Wins, spin.Swords, [new WildCount(WitcherSymbols.Geralt, 1)], free: false);
+        }
+
+        return step.Free is { } free
+            ? Grid(free.Matrix, free.Wins, [], [new WildCount(WitcherSymbols.Geralt, 1), new WildCount(WitcherSymbols.Magic, free.Multiplier)], free: true)
+            : null;
+    }
+
+    private static Cc30SlotGrid Grid(
+        IReadOnlyList<short> matrix, IReadOnlyList<WayWin> wins, IReadOnlyList<int> marks, WildCount[] wilds, bool free)
+    {
+        var cells = matrix.ToArray();
+        var lit = new SortedSet<int>();
+        foreach (var win in wins)
+        {
+            foreach (var at in WitcherSymbols.Table.Lit(cells, WitcherSymbols.Rows, win, wilds))
+            {
+                lit.Add(at);
+            }
+        }
+
+        return new Cc30SlotGrid(WitcherSymbols.Reels, WitcherSymbols.Rows, cells, [.. lit], [.. marks.Order()], free);
+    }
+
     /// <summary>The one pool every bet level plays for (<see cref="PoolLevel"/>).</summary>
     public CoinBet PoolBet(CoinBet bet) => PoolOwner;
 

@@ -28,7 +28,7 @@ Mục lục: 0 Bảy câu đã chốt · 1 Kết nối · 2 Tài Xỉu Live · 3
 | 2 | Xóc Đĩa Live V2 (`vgmn_111`, lệnh 16000–16020, plugin `xocdia_live_v2_gateway_plugin`) | **Ngoài phạm vi**: sảnh không có lối vào (`T589/LobbyGameLaunchHandler.ts`); 2306 là V1 (`vgmn_109`, 14xxx) |
 | 3 | 15007 / 14007 gửi chung cho cả bàn hay riêng từng người | **Chung**, không có `b`: TX bỏ qua `b` của 15007, XĐ V1 chỉ đọc `b` khi có (`T774/XDLiveController.ts:1876`). Cược của chính mình đi bằng trả lời 15002 / 14002 và `bs[].b` của 15000 / 14000 |
 | 4 | Tip người chia (15017 / 14017) | L4 không tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là **một bước riêng sau L4** (sau L5 cũng được), có trong plan, không phải "nếu chủ muốn". **Làm 15/12** (6 điểm lead cổng duyệt): §2.4 |
-| 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước |
+| 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước. **Từ 27/12 hai bàn CÓ hình** (§6) |
 | 6 | Game đóng công tắc | `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì; 15002 / 14002 / 14010 khi đóng ⇒ cmd 1, không ghi gì (§7). Bài e2e có ca "đóng" |
 | 7 | Lịch sử cược XĐ | ~~Vá client, ô `result.d1`~~ — **đổi (lead cổng, 14/12 tối)**: popup lịch sử XĐ không có cột "Kết quả", `lbResult2` đè lên "Chi Tiết Chơi" ⇒ bỏ vá L2. Server ghi kết quả vào chữ `game_your_bet` (hai dòng, luật tóm ở §5); không gửi `result`, không bao giờ giả `dice1..3` |
 
@@ -124,7 +124,7 @@ Khai báo mà không gọi: 15009, 15010, 15015, 15016, 15018 ⇒ không phục 
 | `dlN` | chuỗi | tên người chia |
 | `tDC.iS[]` | `{iId, v, iN, dT}` | món tip; không có `tDC` ⇒ tab tip tắt. Ta gửi 13 món (§2.4), trừ ảnh chụp bảo trì |
 | `cH[]`, `iAd`, `mLC` | | lịch sử chat, quyền admin chat, độ dài chat tối đa (mặc định 40) |
-| `tJpV` | xu | quỹ hũ; 0 khi hũ tắt (client bỏ qua số 0) |
+| `tJpV` | xu | quỹ hũ (của HITCLUB khi nguồn có báo, §3.4); 0 khi hũ tắt (client bỏ qua số 0) |
 | `errC` | số | 10005 = bảo trì; khác = hết bảo trì |
 
 Ô client đọc rồi bỏ qua: `ag`, `ac`, `fbn`, `fba`, `enableEvent` (không gửi).
@@ -252,8 +252,39 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
   `T009/PopupUserBauCuaMoreNew.ts:66, 137`), `m` 0 (không lộ số dư hay tiền cược của ai cho người khác), `a` "", `dn` tên hiển thị (lead cổng, 14/12).
 - **14011**: 20 lần nổ mới nhất; `jpPOIs[0]` phần trăm nguyên theo `eid`, cộng lại đúng 100, luôn có khi `jpl` có dòng (popup đọc không hỏi).
   Chưa nổ lần nào ⇒ `{jpl: []}`. **14008**: như 15008 (§8).
-- **Hũ** của cả hai game (cổng tự góp, admin đặt mới nổ): [`../../THIET-KE-HU.md`](../../THIET-KE-HU.md) §13.10. Người kể đọc quỹ và phần chia
+- **Hũ** của cả hai game (của HITCLUB khi nguồn có báo, không thì cổng tự góp và admin đặt mới nổ):
+  [`../../THIET-KE-HU.md`](../../THIET-KE-HU.md) §13.10. Người kể đọc quỹ và phần chia
   trong hạn 1 giây; quá hạn thì kể kết quả không kèm hũ, tiền đã trả từ trước đó.
+
+### 3.4 Hũ của HITCLUB: ô nguồn và cửa (chung hai game)
+
+Đọc cùng ván ở `/api/live/state` của trang livestream, thẻ 1310 (2305) và 1311 (2306). Ô không đọc được thì bỏ, ván vẫn chạy.
+
+| Ô của thẻ | Nghĩa |
+|---|---|
+| `jackpot.amount`, `jackpot.at` | số hũ mới nhất và giờ nghe được. Ván đang mở lấy số này; cũ hơn 1 giờ thì không lấy |
+| `history[].jackpot` | `{amount, popped, gate}` của ván đó. `null` = monitor không nghe trực tiếp ván này, **không phải** "không nổ" |
+| `history[].jackpot.amount` | `tJpV` của khung kết quả. Ở ván nổ đây là hũ **còn lại** sau khi trả |
+| `history[].jackpot.popped`, `gate` | nổ hay không, cửa nào; tới cùng kết quả. `gate` của 1310 luôn `null` (khung 15006 không có cửa) |
+| `jackpot.pops[]` | `{sessionId, gate, amount, at}`: lịch sử hũ của HITCLUB. `amount` = số đã nổ, `at` = chữ giờ Việt Nam, in thẳng ra ô `T` |
+
+- **Số tiền tới muộn**: monitor chỉ đọc lại `pops` khi có kết nối mới, khoảng 5 phút (1311) và 15 phút (1310). `tableBet` luôn `null`, `winners` luôn 20.
+- **Đo một lần nổ thật** (1311, 27/12): ván 1037320 hũ 1.544.904.135, không nổ; ván 1037321 `popped`, `gate` "4", kết quả 3, `amount`
+  10.000.000. Cửa nổ không theo kết quả đĩa; số đã nổ không có trong khung kết quả. Bàn 1310 chưa có lần nổ nào để đo.
+- **Số đã nổ = hũ của ván liền trước** (đo cùng lần nổ đó): lịch sử hũ ghi ván 1037321 `amount` 1.544.904.135, cửa 4, lúc 13:43:04. Đúng bằng
+  hũ ở kết quả ván 1037320, không cộng phần góp của ván nổ. Dòng này tới sau kết quả 85 giây, sớm hơn mức 5 phút ở trên.
+  Lần nổ thứ hai cũng vậy (lead đo ở production, 27/12 16:01:42): ván 1037435, `eid` 2, `amount` 502.742.049 = hũ ở kết quả ván 1037434; dòng
+  lịch sử tới sau 76 giây.
+- Khung kết quả gốc của ván nổ còn hai ô chưa rõ nghĩa: `jPTp` = 1 và `tJpV2` = 0. Không đọc, không gửi.
+
+`gate` là `eid` gốc của HITCLUB. Client của ta là client của họ nên cùng số với dây ở §2 và §3 (`LiveSourceGates`, có bài test giữ hai bên bằng nhau):
+
+| Game | `eid` nguồn | Cửa luật | Chỗ đọc trong client |
+|---|---|---|---|
+| 2305 | 1 Tài · 2 Xỉu | 1 · 2 | `T100/TableCellLSHTaiXiuLive.ts:10`; `T099/PopupTXLiveLSHu.ts:15-21` (H = G) |
+| 2306 | 0 = 4 Đỏ · 1 = 3 Đỏ 1 Trắng · 2 = 2 Đỏ 2 Trắng · 3 = 1 Đỏ 3 Trắng · 4 = 4 Trắng · 5 Chẵn · 6 Lẻ | 3 · 5 · 7 · 6 · 4 · 1 · 2 | G `T774/TableCellLSHXocDiaLive.ts:95-112`, H `T775` cùng dòng |
+
+`eid` ngoài bảng: ghi lại, không hiện ở bàn, ghi Warning.
 
 ## 4. Sảnh
 
@@ -316,7 +347,21 @@ CHỈ dòng 1 (xúc xắc và Tài / Xỉu là của ô, `:22-43`); huỷ-hoàn 
 `setTVUrl()` chạy mỗi lần mở game (G `TXLiveController.ts:117`; `T774/XDLiveController.ts:369`) và dựng
 `homeUrl + urlHtml + "?token=" + <access token> + "&enableSound=…" + … + "&zoneName=…"` (G `TXLiveController.ts:1233-1272`;
 `XDLiveController.ts:1538-1577`). Không có `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ iframe mở trang chủ của cổng với token trong query;
-có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không có video (thiết kế §6 câu 2) ⇒ vá client ẩn TV trước khi mở công tắc.
+có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Vá client L1 (14/12): không có mục thì ẩn TV, không tải gì.
+
+**Hai bàn có hình từ 27/12** (chủ: "giữ trọn HITCLUB", vào game là phát luôn). Hồ sơ gửi `livestreamGames` cho `vgmn_110` và `vgmn_109`
+(`SimmsJsonLiveTv.Games`), `urlHtml` là trang của api `/live/tv/tv.html?game=2305|2306`; client nối `&token=…&jwt=…` vào sau.
+
+- `tv.html` (cùng origin với cổng) xoá hai mã đăng nhập khỏi địa chỉ của nó, không đọc, không gửi đi đâu; vẽ lớp chờ, tên người chia và quà
+  tip theo lời client (`sendDataWebview`: `showDealerName`, `addEffectTipBuble` với `iId` 1–13); các lời khác bỏ qua.
+- Hình nằm trong khung con `picture.html` **không có origin** (`sandbox="allow-scripts"`), chạy trình phát của nanocosmos và mở socket tới máy
+  chủ phát lại của bên thứ ba (`txhit`, `xdhit`): nguồn, cách tìm ra và rủi ro ở `backend/src/Platform.Api/Dialects/SimmsJson/LiveTv/SOURCES.md`.
+  Cửa cổng cho riêng trang này một CSP (`@genbTvPicture`); CSP của các trang còn lại không đổi.
+- 🔴 Đừng nối thẳng từ `tv.html`: khung không origin là thứ giữ cho mã bên ngoài không đọc được phiên đăng nhập và máy chủ kia không biết tên
+  miền của cổng.
+- Máy chủ kia tắt ⇒ TV báo đang kết nối lại và thử thưa dần (2 giây tới 60 giây). Ván, cược, hũ không đọc gì ở đây.
+- Đo 27/12 trên Chrome: từ lúc mở tới khung hình đầu 6,7 giây (2305) và 9,9 giây (2306), phần lớn là chờ khung khoá của luồng; người chơi đã
+  chạm trang thì có tiếng ngay, chưa chạm thì phát câm và có nút loa.
 
 ## 7. Lỗi và bảo trì
 

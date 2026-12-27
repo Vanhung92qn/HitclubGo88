@@ -56,7 +56,7 @@ public sealed class SicboRoundStoreTests(PostgresFixture fixture)
     public async Task No_round_opens_while_the_switch_is_closed_or_without_the_lease()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System);
+        var store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, SicboVariants.TaiPhuGameId);
         var lease = await store.TryAcquireLeaseAsync("host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
         Assert.NotNull(lease);
 

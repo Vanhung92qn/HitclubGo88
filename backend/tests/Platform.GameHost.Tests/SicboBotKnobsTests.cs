@@ -12,6 +12,7 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
+using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Tests;
 
@@ -40,7 +41,7 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
         var none = Shown(Settings(settings => settings with { BetPercent = 0 }));
         Assert.Equal(0, none.Guests);
         Assert.True(none.Crowd > 1_000, $"{none.Crowd} crowd chips");
-        Assert.Equal(SicboRoom.SeatCount, none.Seats);
+        Assert.Equal(SicboWire.SeatCount, none.Seats);
     }
 
     [Fact]
@@ -74,13 +75,13 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
         var uses = CrowdUses.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [CrowdUses.ReserveKey] = "20",
-            [$"{CrowdUses.UsesKey}:{SicboRoundStore.GameId}:Racers:Size"] = SicboVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
+            [$"{CrowdUses.UsesKey}:{SicboVariants.TaiPhuGameId}:Racers:Size"] = SicboVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
         }).Build());
         var knobs = new FixedKnobs(
             Row(settings => settings with { LeaderLeast = 5_000_000_000, LeaderMost = 5_000_000_000 }),
             Row(settings => settings with { LeaderLeast = 7_000_000_000, LeaderMost = 7_000_000_000 }));
         using var gate = new DatabaseGate(RealtimeMetrics.Unread, TimeProvider.System);
-        var top = new SicboVirtualTop(new SicboHistoryStore(db.App), new DatabaseWork(null!, TimeProvider.System, gate), Calendar, uses, knobs);
+        var top = new SicboVirtualTop(new SicboHistoryStore(db.App, SicboVariants.TaiPhuGameId), SicboVariants.TaiPhuGameId, new DatabaseWork(null!, TimeProvider.System, gate), Calendar, uses, knobs);
 
         // The day's last minute: the leader has nearly all of its total.
         var day = Calendar.BusinessDayOf(TimeProvider.System.GetUtcNow());
@@ -97,9 +98,9 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
         var options = SicboBotOptions.FromConfiguration(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [SicboBotOptions.EnabledKey] = "true" })
             .Build());
-        var crowd = new SicboCrowd(options, Calendar, CrowdUses.None, knobs);
+        var crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, options, Calendar, CrowdUses.None, knobs);
         crowd.Know([.. Enumerable.Range(1, 40).Select(id => new SicboBot(500 + id, $"bot{id}"))]);
-        var room = new SicboRoom(new Cc30Clock(TimeProvider.System));
+        var room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
         var shown = new SicboVirtualTable(crowd, room);
         var round = new SicboRoundRecord(
             1,
@@ -123,5 +124,5 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
 
     private static FixedKnobs Settings(Func<BotGameSettings, BotGameSettings> change) => new(Row(change));
 
-    private static BotGameSettings Row(Func<BotGameSettings, BotGameSettings> change) => change(BotKnobs.Cc30(SicboRoundStore.GameId));
+    private static BotGameSettings Row(Func<BotGameSettings, BotGameSettings> change) => change(BotKnobs.Cc30(SicboVariants.TaiPhuGameId));
 }

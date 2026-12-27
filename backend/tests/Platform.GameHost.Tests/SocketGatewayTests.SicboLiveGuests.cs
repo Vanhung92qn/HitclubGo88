@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Games.Sicbo;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -69,7 +70,7 @@ public sealed partial class SocketGatewayTests
 
         // The roster read the crowd's names when the host started — before they were made: read them now, as it does every five minutes.
         var crowd = host.Services.GetRequiredService<SicboLiveCrowd>();
-        crowd.Know(await new SicboHistoryStore(host.Db.App).ReadCrowdNamesAsync(Ct));
+        crowd.Know(await new SicboHistoryStore(host.Db.App, SicboVariants.TaiPhuGameId).ReadCrowdNamesAsync(Ct));
         Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
 
         var session = past + 1;

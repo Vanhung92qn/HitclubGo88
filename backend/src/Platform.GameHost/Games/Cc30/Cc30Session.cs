@@ -82,6 +82,9 @@ internal sealed partial class Cc30Session : ICc30Protocol
 
     public string DisplayName => _player.DisplayName;
 
+    /// <summary>The avatar the player is shown with (<see cref="Cc30Rest.AvatarOf"/>): the one it picked, else its id's.</summary>
+    public string Avatar => Cc30Rest.AvatarOf(_player.PlayerId, _player.AvatarId);
+
     /// <summary>The player's id as the client knows it: its user id (auth/token/login), the key of its row in nlr and mst.</summary>
     public string UserId => _player.PlayerId.ToString(CultureInfo.InvariantCulture);
 
