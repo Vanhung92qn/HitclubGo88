@@ -143,8 +143,12 @@ public sealed class SonTinhThuyTinhFramesTests
     }
 
     /// <summary>
-    /// An open session resumed: exactly the keys the client's own resume reads (MainGameWriter9999b.js:21-35), and no
-    /// <c>lastEvent</c> — which it does not read there. Taken from the recording's third session, after its second free spin.
+    /// An open session resumed: the keys the client's own resume reads (MainGameWriter9999b.js:21-35), and a <c>lastEvent</c>
+    /// beside them. 🔴 The resume goes through the family's writer first (T310/Writer.js:10-15 calls <c>formatData</c>), which
+    /// reads <c>lastEvent</c> and sorts on <c>miniGameResult</c> / <c>freeSpinResult</c> / <c>normalSpinResult</c>
+    /// (DataStore9999b.js:42-68) and throws when the frame carries none. This session stands on a free spin, so the event is its
+    /// <c>freeSpinResult</c> with the free grid — never the paid one, and never <c>freeSpin</c>, which would re-open the
+    /// cutscene. Taken from the recording's third session, after its second free spin.
     /// </summary>
     [Fact]
     public void An_open_session_is_resumed_from_its_paid_grid_its_free_spins_and_its_last_free_grid()
@@ -161,8 +165,8 @@ public sealed class SonTinhThuyTinhFramesTests
             UserId);
 
         Assert.Equal(
-            ["betLines", "betValuePerLine", "freeSpinCount", "freeSpinRemain", "id", "isFinished", "isTrialMode", "matrix",
-             "matrixFreeSpin", "serviceId", "stateType", "userId", "version", "winAmount"],
+            ["betLines", "betValuePerLine", "freeSpinCount", "freeSpinRemain", "id", "isFinished", "isTrialMode", "lastEvent",
+             "matrix", "matrixFreeSpin", "serviceId", "stateType", "userId", "version", "winAmount"],
             resumed.Select(entry => entry.Key).Order(StringComparer.Ordinal).ToList());
         Assert.Equal(recorded[1]["matrix"]!.ToJsonString(), resumed["matrix"]!.ToJsonString());
         Assert.Equal(recorded[1]["matrixFreeSpin"]!.ToJsonString(), resumed["matrixFreeSpin"]!.ToJsonString());
@@ -172,7 +176,47 @@ public sealed class SonTinhThuyTinhFramesTests
         Assert.False(resumed["isFinished"]!.GetValue<bool>());
         Assert.False(resumed["isTrialMode"]!.GetValue<bool>());
         Assert.Null(resumed["commandId"]);
-        Assert.Null(resumed["lastEvent"]);
+
+        // The event of the spin the session stands on: the free grid, no freeSpin of its own, and no miniGame while no chest waits.
+        var last = resumed["lastEvent"]!.AsObject();
+        Assert.Equal(["freeSpinResult"], last.Select(entry => entry.Key));
+        var onFree = last["freeSpinResult"]!.AsObject();
+        Assert.Equal(resumed["matrixFreeSpin"]!.ToJsonString(), onFree["matrix"]!.ToJsonString());
+        Assert.Null(onFree["freeSpin"]);
+        Assert.Null(onFree["miniGame"]);
+    }
+
+    /// <summary>
+    /// 🔴 A session left mid mini game resumes on the spin that OPENED the chests, with <c>miniGame</c> on it: that is the flag
+    /// the free game's own resume reads to go back into them (FreeGameWriter9999b.js:10-30). Never <c>miniGameResult</c>, which
+    /// would leave <c>lastEvent.matrix</c> undefined for the main writer (MainGameWriter9999b.js:559). The chests the player has
+    /// not opened stay out of the frame, as everywhere else.
+    /// </summary>
+    [Fact]
+    public void A_session_left_mid_mini_game_resumes_on_the_spin_that_opened_the_chests()
+    {
+        var recorded = Recorded[1];
+        var bet = BetOf(recorded[0]);
+        var opening = SonTinhThuyTinhSpin.Read(Grid(recorded[0], "matrix"));
+        var step = SonTinhThuyTinhGame.Opened(bet, opening, Chests, OutcomeSource.Drawn);
+        var state = SonTinhThuyTinhGame.Read(step.State);
+        Assert.Equal(SonTinhThuyTinhPhase.MiniGame, state.Session.Phase);
+
+        var resumed = Frames.Resume(
+            new Cc30OpenSession(1, Guid.NewGuid(), bet.BetLevel, bet.ExtraLevel, 1, PlayCommand.NormalSpin, step.State, 0),
+            UserId);
+
+        var last = resumed["lastEvent"]!.AsObject();
+        Assert.Equal(["normalSpinResult"], last.Select(entry => entry.Key));
+        var onPaid = last["normalSpinResult"]!.AsObject();
+        Assert.Equal(resumed["matrix"]!.ToJsonString(), onPaid["matrix"]!.ToJsonString());
+        Assert.Equal(1, onPaid["miniGame"]!.GetValue<int>());
+        Assert.Null(onPaid["miniGameResult"]);
+        Assert.Equal(SonTinhThuyTinhMiniGame.Picks, resumed["miniGameRemain"]!.GetValue<int>());
+        // Fifteen chests, every one of them still shut: not one holds a number a player has not opened.
+        Assert.Equal(
+            Enumerable.Repeat(0, SonTinhThuyTinhMiniGame.Boxes).ToList(),
+            resumed["miniGameMatrix"]!.AsArray().Select(cell => cell!.GetValue<int>()).ToList());
     }
 
     /// <summary>

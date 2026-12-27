@@ -114,10 +114,15 @@ internal sealed class SonTinhThuyTinhFrames : ICc30SlotFrames
     }
 
     /// <summary>
-    /// An open session as the join's <c>&lt;userId&gt;</c> carries it. The client resumes from exactly these
+    /// An open session as the join's <c>&lt;userId&gt;</c> carries it. What the client redraws from is the frame's own fields
     /// (S/T541/MainGameWriter9999b.js:21-35 reads <c>matrix</c>, <c>payLines</c>, <c>miniGameRemain</c>, <c>winAmount</c>,
-    /// <c>betValuePerLine</c>, <c>miniGameMatrix</c>, <c>freeSpinRemain</c>, <c>matrixFreeSpin</c> and <c>freeSpinCount</c>, and
-    /// nothing else): no <c>lastEvent</c>, which it does not read on a resume.
+    /// <c>betValuePerLine</c>, <c>miniGameMatrix</c>, <c>freeSpinRemain</c>, <c>matrixFreeSpin</c> and <c>freeSpinCount</c>).
+    /// 🔴 It must still carry a <c>lastEvent</c>, and one with a result in it: the resume goes through the family's own writer
+    /// (T310/Writer.js:10-15 <c>makeScriptResume</c> calls <c>gSlotDataStore.formatData(t)</c> BEFORE the version's writer runs),
+    /// and <c>formatData</c> reads <c>t.lastEvent</c> and then one of <c>miniGameResult</c>, <c>freeSpinResult</c> and
+    /// <c>normalSpinResult</c> off it (S/T537/DataStore9999b.js:42-68). With none of them it takes the last branch and throws on
+    /// <c>undefined.type</c>, which killed the scene on a rejoin mid mini game (the browser run of 27/12:
+    /// "Cannot read properties of undefined (reading 'normalSpinResult')" in <c>formatData</c>).
     /// </summary>
     public JsonObject Resume(Cc30OpenSession open, string userId)
     {
@@ -131,10 +136,48 @@ internal sealed class SonTinhThuyTinhFrames : ICc30SlotFrames
         }
 
         Session(frame, session);
+        frame["lastEvent"] = ResumeEvent(session, bet);
         frame["isFinished"] = false;
         frame["isTrialMode"] = false;
         frame["stateType"] = ServiceId;
         return frame;
+    }
+
+    /// <summary>
+    /// The <c>lastEvent</c> of a resume: the spin the session stands on, in the same shape a step sends it. A session that has
+    /// played a free spin stands on that one (<c>freeSpinResult</c>, the grid of <c>matrixFreeSpin</c>), any other on its paid
+    /// spin (<c>normalSpinResult</c>, the grid of <c>matrix</c>) — which is what <c>formatData</c> sorts on
+    /// (S/T537/DataStore9999b.js:46-60), and what the free game's own resume reads <c>miniGame</c> off to go back into the chests
+    /// (S/T541/FreeGameWriter9999b.js:10-30).
+    /// <para>
+    /// 🔴 Never <c>miniGameResult</c> here, even mid mini game: that branch of <c>formatData</c> keeps the number alone and
+    /// leaves <c>lastEvent.matrix</c> undefined, which the main writer reads (MainGameWriter9999b.js:559). And never
+    /// <c>freeSpin</c>: the spin opened those free spins once, and saying so again would open the cutscene a second time. How
+    /// many are left is <c>freeSpinRemain</c>, which the frame already carries.
+    /// </para>
+    /// </summary>
+    private static JsonObject ResumeEvent(SonTinhThuyTinhSession session, CoinBet bet)
+    {
+        var onFree = session.FreeMatrix.Count > 0;
+        var wins = onFree ? session.FreeWins : session.Wins;
+        var result = new JsonObject { ["matrix"] = ByRow(onFree ? session.FreeMatrix : session.Matrix) };
+        var coins = wins.Sum(win => win.Coins);
+        if (coins > 0)
+        {
+            result["winAmount"] = bet.Pay(coins);
+        }
+
+        if (wins.Count > 0)
+        {
+            result["payLines"] = Texted(wins, bet);
+        }
+
+        if (session.MiniLeft > 0)
+        {
+            result["miniGame"] = 1;
+        }
+
+        return new JsonObject { [onFree ? "freeSpinResult" : "normalSpinResult"] = result };
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
