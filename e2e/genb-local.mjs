@@ -679,13 +679,16 @@ const siteBlock = (() => {
   return caddyfile.slice(from, to);
 })();
 // Every route the door proxies, in the file's own order: `@name path …`, then its `handle @name` — to the api (the file's own `upstream`
-// snippet) or to the game host, a `rewrite * /prefix{uri}` put before the path. A game's own routes need no word here.
+// snippet) or to the game host, a `rewrite * /prefix{uri}` put before the path, a header of its own over the site's (the picture in the Live
+// tables' TV has its own policy). A game's own routes need no word here.
+const onSite = (value) => value.replaceAll('{$PLATFORM_SITE_HOST}', `${SITE_HOST}:${SITE_PORT}`);
 const ROUTES = [...siteBlock.split('\n').filter((line) => !/^\s*(#|$)/.test(line)).join('\n')
   .matchAll(/^\t@(\w+) path (.+)\n\thandle @\1 \{\n([\s\S]*?)^\t\}$/gm)].map(([, name, paths, body]) => ({
   name,
   paths: paths.trim().split(/\s+/),
   port: body.includes('import upstream api:8080') ? API_PORT : /^\s*name gamehost$/m.test(body) ? HOST_PORT : 0,
   prefix: /^\s*rewrite \* (\S+)\{uri\}$/m.exec(body)?.[1] ?? '',
+  headers: Object.fromEntries([...body.matchAll(/^\s*header ([A-Za-z-]+) "(.*)"$/gm)].map(([, header, value]) => [header, onSite(value)])),
 }));
 const handled = siteBlock.match(/^\thandle @\w+/gm) ?? [];
 const unread = ['publicHealth', 'genbRest', 'genbSockets', 'genbFish'].filter((name) => !ROUTES.some((route) => route.name === name));
@@ -702,7 +705,7 @@ const DOOR_HEADERS = (() => {
   const headers = {};
   for (const line of siteBlock.slice(from + '\theader {\n'.length, to).split('\n')) {
     const m = /^\s*([A-Za-z-]+)\s+"(.*)"\s*$/.exec(line);
-    if (m) headers[m[1]] = m[2].replace('{$PLATFORM_SITE_HOST}', `${SITE_HOST}:${SITE_PORT}`);
+    if (m) headers[m[1]] = onSite(m[2]);
   }
   if (!headers['Content-Security-Policy']?.includes(`wss://${SITE_HOST}:${SITE_PORT}`)) throw new Error('the door\'s CSP names no wss origin of the site');
   return headers;
@@ -720,11 +723,11 @@ const certificate = path.join(artifacts, 'site.crt');
 const cert = spawnSync(process.env.E2E_OPENSSL ?? 'openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', `/CN=${SITE_HOST}`, '-addext', `subjectAltName=DNS:${SITE_HOST},IP:127.0.0.1`, '-keyout', key, '-out', certificate], { encoding: 'utf8' });
 if (cert.status !== 0) throw new Error(`openssl: ${cert.stderr}`);
 
-const proxyTo = ({ port, prefix }, request, response) => {
+const proxyTo = ({ port, prefix, headers: own }, request, response) => {
   // As the door hands its upstreams the browser's address alone, behind Sunwin's Caddy that terminated TLS.
   const headers = { ...request.headers, 'x-forwarded-for': '127.0.0.1', 'x-forwarded-proto': 'https' };
   const proxied = http.request({ host: '127.0.0.1', port, path: `${prefix}${request.url}`, method: request.method, headers }, (answer) => {
-    response.writeHead(answer.statusCode, { ...answer.headers, ...DOOR_HEADERS });
+    response.writeHead(answer.statusCode, { ...answer.headers, ...DOOR_HEADERS, ...own });
     answer.pipe(response);
   });
   // The upstream gone before it answered: 502, as the door's. Gone mid-answer (the api restarted between phases with a request in
