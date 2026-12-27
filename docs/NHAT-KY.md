@@ -85,6 +85,14 @@ Mục mới nhất ở trên cùng.
 - **Máy dò báo DB quá hạn ở 8 game Hitclub, lần nhìn hai thì đạt**: worker chạy lượt đối soát đầu 2 phút sau khi lên, đúng lúc máy dò đọc DB. Lượt 21 cho lượt đầu chờ 6 phút (`ReconciliationOptions.FirstRunDelay`); ngưỡng "đối soát im"
   vì thế là 54 phút.
 
+## 2026-12-27 — Client, gói Z: bảng cầu khi bàn còn ít ván, popup số điện thoại, chưa build (chat 04)
+
+- **HH1**, cả hai cổng: bàn Hắc Hồng có 0–1 ván thì bảng cầu ném lỗi. Client báo bảng cầu trước rồi mới báo trả chip, nên chip không về và số dư trên bàn đứng yên (HH2 là hệ quả, server không sai). Cùng chỗ
+  đọc đó ở bảng cầu Tài Xỉu, MD5, xí ngầu live, Xóc Đĩa live: vá luôn (**RB1**). **V-TH-2**: lịch sử Tam Hoa dài dần. **P1**: popup kích hoạt số điện thoại hiện câu của server.
+- **Cạm bẫy.** Một sự kiện có nhiều nơi nghe hoặc nhiều lệnh `emit` nối nhau thì lỗi ở nơi đầu chặn mọi nơi sau: thấy tiền không vẽ lại thì xem lỗi JS trước, đừng vội tìm khung thiếu.
+  Engine 2.4 bỏ qua `runAction` trên node đang tắt: muốn giấu node có nhấp nháy thì dùng `opacity`.
+- Mục "Chờ gói Z" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md). Có bản build gói Z thì bỏ `showPopUp` và `_updateColorTransition` khỏi `KNOWN` của `e2e/genb-hachong-flow.mjs`.
+
 ## 2026-12-27 — Client, gói Z: hộp chat Long Tu 612, chưa build (chat 04)
 
 - **LT1**, cả hai cổng: mỗi dòng chat tới ném `rawData is not defined` (tham số mất lúc dịch ngược), nên hộp không tự cuộn và lịch sử trong máy không được cất. Vá ở nguồn, thử bằng Preview, đối chứng bằng bản
