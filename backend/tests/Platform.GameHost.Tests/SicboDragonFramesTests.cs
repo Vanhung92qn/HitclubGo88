@@ -208,7 +208,9 @@ public sealed class SicboDragonFramesTests
         Assert.Equal("#0031768", player["gn"]!.GetValue<string>());
         Assert.Equal(1_250_000, player["mn"]!.GetValue<long>());
         Assert.Equal("3:200,17:50", player["bds"]!.GetValue<string>());
-        Assert.Equal(25_000, player["ttbam"]!.GetValue<long>());
+
+        // No ttbam: this bundle reads none (its own scripts name it nowhere), unlike the Sunwin ones.
+        Assert.Null(player["ttbam"]);
         Assert.Equal("c-9", player["commandId"]!.GetValue<string>());
         Assert.Null(player["st"]);
 

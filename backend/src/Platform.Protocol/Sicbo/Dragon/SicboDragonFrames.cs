@@ -455,7 +455,6 @@ public static class SicboDragonFrames
         if (player.Stakes is { } stakes && stakes.Values.Any(amount => amount != 0))
         {
             json["bds"] = GateAmounts(stakes);
-            json["ttbam"] = stakes.Values.Sum();
         }
 
         if (player.PhaseStartsMilliseconds > 0)

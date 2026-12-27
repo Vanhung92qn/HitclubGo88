@@ -298,6 +298,12 @@ internal sealed partial class SicboDragonNarrator(
         {
             var bets = await database.BackgroundAsync(token => store.ReadRoundBetsAsync(round.Id, token), stop);
             wins = SicboNarration.Wins(round, bets, [.. room.Seats().Select(seat => seat.PlayerId)], shown.Bets(round.Id));
+
+            // 🔴 Before the finish frame, not after it: that frame carries the wallet the client then believes
+            // (`playerState.mn` becomes `_lastWalletWhenBet`, gameState3998.js:365-366, and gates the next round's chips at
+            // GS:1185) — told from the table's own copy it would be the money as it stood before the round was paid. Read here,
+            // where nothing has been told yet, so a read that fails leaves the whole finish to the next tick.
+            await RereadBalancesAsync(stop);
         }
 
         var next = new SicboView(round, phase, starts, end, gateTotals, _facts!, wins);
@@ -315,7 +321,6 @@ internal sealed partial class SicboDragonNarrator(
             TellFinish(next);
             chatter.Finished(round.Id, wins);
             shown.Paid(round);
-            await RereadBalancesAsync(stop);
         }
         else if (phase == SicboPhase.Finish && round.Status is SicboRoundStatus.Voiding or SicboRoundStatus.Voided)
         {
