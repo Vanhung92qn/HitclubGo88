@@ -21,6 +21,7 @@ IAdminModule[] games =
     new BatMonAdminModule(),
     new LiveJackpotAdminModule(),
     new TamHoaAdminModule(),
+    new DaoVangAdminModule(),
     new AviatorAdminModule(),
     new LoDeAdminModule(),
     new LoDeMd5AdminModule(),
