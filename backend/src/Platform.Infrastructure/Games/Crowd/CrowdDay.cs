@@ -94,6 +94,9 @@ public static class CrowdDay
         // Baccarat Classic 2420's table (V1041; ticket 43 of đợt 4): standing guests, and the room's count (cps) shown from them — 100,
         // as its sibling Sicbo Dragon 2407, not Kim Tài 420's 1,000: its player-list popup can only page through the guests it has.
         2420 => 100,
+        // Sicbo Super 3407's table (V1010; ticket 37 of đợt 4): standing guests, the room's count (cps) and the player-list
+        // popup's pages shown from them (action/3932/getTablePlayers).
+        3407 => 100,
         // Bầu Cua Mini 4012's table (V912; the lead's ticket 22 of 2026-12-27): standing guests, whose chips show in the cells' totals.
         4012 => 100,
         _ => 0,
