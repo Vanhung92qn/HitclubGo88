@@ -106,6 +106,9 @@
     <!-- Bi Mat Cleopatra's tutorial as the client holds it (ktek_slot_9988/_frompack/TutorialData9988_VND.json), byte for byte: the five
          sessions the vendor's server played, among them a bonus game of twelve frames and three gamble rounds (Slots/CleopatraFramesTests). -->
     <None Update="Slots/TutorialData9988.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Khung Long's tutorial as the client holds it (ktek_slotv3_9809/_frompack/9809_Tutorial_VND.json), byte for byte: the one
+         recording of its frames there is, and what KhungLongFramesTests reads its shape from. -->
+    <None Update="Slots/9809_Tutorial_VND.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
