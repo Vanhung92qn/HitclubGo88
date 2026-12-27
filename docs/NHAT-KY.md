@@ -95,6 +95,61 @@ Mục mới nhất ở trên cùng.
   và lỗi thật biến mất. `shot` giờ trả `Promise.resolve()` khi chưa có trang.
 - **Cạm bẫy — cụm PG test dùng chung giữa các phiên**: một lượt Go88 chết ở bước cuối với `28P01 password authentication failed for user "platform_app"` — phiên khác migrate cùng cụm đã đổi mật
   khẩu vai trò toàn cụm giữa chừng. Chạy lại là xanh; mọi bước của pha đã PASS trước đó.
+
+## 2026-12-27 — Mèo Tài Lộc 605: trang admin, lưới ép là lưới MỞ ĐẦU, nổ hũ ảo (V862), ảnh luật (chat 31, gói 2)
+
+- **Việc**: gói 2 của 605 sau khi gói 1 vào main. Bốn phần theo phiếu: trang admin mục Slot, một dòng `game.slot_virtual_board`, đọc bốn
+  ảnh trợ giúp của client đặt cạnh mã, và trả lời "cảnh 224 có vẽ người chơi khác hay khung chat không".
+- **Tệp chính**: `Games.Slots/{SlotMachine,SpinChooser}.cs` · `Games.Slots/MeoTaiLoc/{MeoTaiLocMachine,MeoTaiLocTumble}.cs` ·
+  `Platform.Infrastructure/Backoffice/SlotAdmin.cs` · `Platform.Admin/web/src/{MiniSlot,SlotParts,AutoLose,gameNames}.tsx|ts` +
+  `minislot.css` · `web/public/minislot/meotailoc/symbol-0…10.png` (+ `SOURCES.md` mục 8) · `tools/minislot_admin_art.py` ·
+  `Persistence/Sql/V862_meotailoc_virtual_board.sql` (+ mốc EF `20261228062000_MeoTaiLocVirtualBoard`) ·
+  `e2e/minislot-admin.mjs` + pha `minislot-admin-meo`. Hợp đồng: `docs/cong/go88/HOP-DONG-SLOT-LON.md` §6.10–§6.12;
+  thiết kế trang: `docs/THIET-KE-ADMIN-SLOT.md`.
+- 🔴 **Lưới ép của 605 là lưới MỞ ĐẦU, không phải cả lượt.** Một lượt của 605 là `[lưới | lưới lấp mỗi tầng | hệ số]`, mà mỗi lưới lấp phải
+  khớp **đúng** số ô tầng trước xoá — người vận hành không viết nổi, và trang **không được phép** tự rải (đó là ngẫu nhiên quyết định tiền,
+  CLAUDE.md §3.2 quy tắc 15). Cách làm: `ISlotMachine` thêm **hai thành viên mặc định** — `AcceptsOrder(laid)` (mặc định gọi `Accepts`) và
+  `Complete(random, laid, free)` (mặc định trả nguyên) —; `SlotAdmin.OrderAsync` nhận lệnh bằng `AcceptsOrder`; `SpinChooser.Choose` gọi
+  `Complete` **ngay trong giao dịch của lượt quay** rồi **vẫn** kiểm `Accepts` như cũ. 605 cài đè cả hai: nhận đúng 30 ô thuộc họ ký hiệu, và
+  `Complete` rơi tầng + rút hệ số lượt miễn phí đúng như `Draw(random, free)` làm. Lệnh 30 ô không bao giờ lẫn với cả lượt (cả lượt ngắn nhất
+  là `30×1+1 = 31` ô). **Mọi game khác không đổi một dòng hành vi nào** (mặc định của interface = cái cũ).
+- **Trang admin**: 605 là game thứ năm của mục Slot. Hai thứ mới của chính trang:
+  - `Game` thêm `rows` (3 ở mọi game, 5 ở 605) và `bonus`; `screenOrder` đọc `rows` thay vì cứng 3 hàng; CSS thêm `.ms-grid.r6` và hai cỡ
+    nhỏ `.ms-mini-grid.r6`. 605 **không có vòng thưởng** (bốn ảnh luật không in vòng nào) nên hai số bonus của khung lớn không vẽ; không có
+    X2 thì dùng cờ `Game.gamble` 606 đã thêm.
+  - **Sáu lưới mẫu** của 605 nói theo SỐ LƯỢNG, không theo dòng: Không trúng · 8 J · 8 Ngọc lục bảo · 12 Ngọc lục bảo · 4 Scatter · 4 Jackpot.
+- 🔴 **Hai lỗi trình bày bắt được bằng chính ảnh chụp trang** (xem rồi sửa rồi xem lại, đúng quy trình phiếu):
+  - ảnh ký hiệu cao tới 128 px **tràn khỏi ô**: một ô lưới có `min-height: auto` (= chiều cao nội dung) nên `max-height: 100%` và
+    `aspect-ratio: 1` đều thua ⇒ thêm `min-width: 0; min-height: 0` cho `.ms-cell`, ảnh trong ô và ảnh trong bảng màu;
+  - **nền sân trắng**: `.ms` mang `game.key` làm lớp và chỉ lớp đó đặt `--ms-bg-1/2`; thiếu khối thì `linear-gradient(…, var(--ms-bg-1), …)`
+    không có màu nào ⇒ nền về trắng của trang và chữ kem không đọc được. Thêm `.ms.meotailoc`, màu lấy từ chính cảnh của nó
+    (`subgames/slotcandy/Sprites/_2/background.jpg`). **606 cũng thiếu khối của nó** — đã báo lead, sửa là một dòng cùng chỗ.
+- **Ký hiệu**: 11 ảnh cắt từ **Spine** `Spines/Cat_Symbol`, không phải atlas plist như bốn game trước. Mã ký hiệu → ảnh đọc từ attachment
+  thân của animation `<mã>_idle` trong `Cat_Symbol.json`, không đoán. Bẫy: atlas Spine (libgdx) `rotate: true` xoay **thuận chiều kim đồng hồ**,
+  ngược hẳn với plist cocos2d `rotated` (ngược chiều) — xoay nhầm thì trái tim và cái quạt lộn ngược. `minislot_admin_art.py` thêm bảng
+  `SPINES` và cờ `--spine-rev` vì hai PNG của Cat_Symbol ở HEAD khác bản rev mặc định cũ.
+- **V862**: bật nổ hũ ảo cho 605 y như V871 làm cho 606; `SlotVirtualBoard` đọc thẳng `ISlotMachine` nên chỉ cần thêm 605 vào theory của
+  `SlotVirtualBoardTests`. `game.slot_virtual_board WHERE enabled` là **một con số đếm toàn cụm**: 10 → 11 ở `BigSlotAdminTests`.
+- **Khách ảo và chat: KHÔNG, và đó là kết luận có bằng chứng**. Cảnh `MeoTaiLoc.fire` có 179 `cc.Node`, không nút nào tên chat/player/user/
+  avatar/rank, 0 lần xuất hiện chuỗi `chat` trong cả tệp cảnh; `SlotCandyController.ts` cũng không có. Không vẽ thì không làm — ghi vào
+  hợp đồng §6.10 kèm `file:dòng`. (Nghĩa là gid 605 **không** vào `CrowdDay.SeedPeak`, tổng ghế + khách giữ nguyên 0,349.)
+- **Ảnh luật** (4 trang, cắt và đọc cả bốn): bảng trả từng số khớp `Rates` đúng từng ô; Scatter ×6/×10/×200; mọi hệ số nhân **TỔNG CƯỢC**
+  (30 × mức cược) chứ không nhân mức cược; ≥ 4 Jackpot trên 30 ô = nổ hũ, ≥ 4 Scatter = 10 lượt miễn phí; rơi tầng không giới hạn, dừng khi
+  không còn ký hiệu nào đủ 8; lượt miễn phí có hệ số ×2–×4, tái kích +10 lượt (`SlotSpinStore.cs:363` cộng đúng), và trả theo tổng cược của
+  **lượt kích hoạt**. Bảng đối chiếu 16 dòng ở hợp đồng §6.12 — **không câu nào của ảnh trái với mã**.
+- **Một phép đột biến** (mã tiền mới): bỏ `opening` trong `MeoTaiLocMachine.Complete` ⇒ `Games.Slots.Tests` **ĐỎ 2/24** (lưới trả về không
+  phải lưới người vận hành đặt). Khôi phục bằng cách **ghi tệp mới** (`unlink` rồi viết, mtime = bây giờ) và chạy lại trên build
+  `--no-incremental` ⇒ 27/27 xanh.
+- **Đo**: `MeoTaiLocMachineTests` 24/24 · `AdminPresetGridTests` 14/14 (6 ca mới: mỗi lưới mẫu mở ra đúng cái tên nó nói) ·
+  `SlotVirtualBoardTests` 13/13 · trên PostgreSQL thật (55522) `MeoTaiLocMigrationTests` 2/2, `MigrationStreamTests` 8/8,
+  `LobbyGameNamesTests` 2/2, `BigSlotAdminTests` 4/4, `SlotAdminTests` 13/13, `SlotSectionAdminTests` 5/5 · golden composition
+  `Platform.GameHost.Tests` 4/4 và `Platform.Api.Tests` 8/8 (không dòng nào đổi) · pha e2e `minislot-admin-meo` (cùng kịch bản của 606,
+  `E2E_MINISLOT_GAME=605`) **Hitclub 28/28, Go88 28/28**, đối soát sạch cả hai.
+- 🔴 **Bẫy đã dính, ghi lại**: `dotnet test … --filter-class` **không** tự thấy PostgreSQL — thiếu `ConnectionStrings__PlatformTest` thì
+  `PostgresFixture` gọi `Assert.Skip` và lượt chạy vẫn in **"Passed!"**. Lần đầu `MigrationStreamTests` ra `total: 8, succeeded: 1,
+  skipped: 7` mà exit 0. Chạy test có DB phải đặt **cả** `ConnectionStrings__PlatformTest` **và** `PLATFORM_REQUIRE_DATABASE=1` (biến thứ hai
+  biến "bỏ qua" thành lỗi), rồi đọc dòng `skipped:`.
+
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì
