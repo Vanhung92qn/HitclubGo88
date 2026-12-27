@@ -142,6 +142,9 @@ public Cc30SlotGrid? ReadGrid(string shown)
 `symbol-<mã>.png`, thêm `title.png`, `mark.png` và ảnh của `swapped` nếu có. Tên frame trong prefab là nguồn sự thật — đọc
 `_frompack/SlotSymbol<service>.prefab` (mảng `symbols`) rồi tra uuid sang tệp qua `.meta`, đừng đoán theo tên tệp (bản dịch ngược
 tách tệp trùng tên vào `Sprites/_2/`, `Sprites/_9/`… nên `Sprites/K1.png` và `Sprites/_9/K.png` là hai thứ khác nhau).
+🔴 Có bản **không để ảnh ký hiệu trong `Sprites/` chút nào**: Kho Báu Tứ Linh 9991 để cả 17 ảnh trong `_autoatlas/trang_17f87744c/`,
+và ở đó tên tệp lệch tên ô nặng hơn nữa — `3.png` ở gốc đúng là ô `3` (rồng) nhưng `2.png` ở gốc là **một khung sáng**, còn cá chép
+(ô `2`) nằm ở `4/2.png`. Chép theo tên tệp ra **8 trên 17 ảnh sai**. Đi qua prefab là bắt buộc, không phải lời khuyên.
 
 Lệnh chép (Git Bash, chạy từ `backend/src/Platform.Admin/web/public`; nguồn chỉ đọc, hai cổng giống hệt nhau — đã băm đối chiếu):
 

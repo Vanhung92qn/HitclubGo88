@@ -128,7 +128,7 @@ cần nó để biết sáu ô `A` dính nằm đâu. Chọn FREE GAME thì khun
 Mọi `lastEvent` kèm `commandId` của chính lệnh đó.
 
 🔴 **Khung tiếp phiên (`<userId>` trong khung vào bàn) phải mang `lastEvent` đúng một khoá kết quả** — bẫy chung của
-nhóm ([`KTEK-CHUNG.md`](KHAO-SAT-KTEK.md), bài học 625): `normalSpinResult` khi chưa quay vòng miễn phí nào, ngược lại
+nhóm (phiếu chung của nhóm Ktek, bài học 625; [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md)): `normalSpinResult` khi chưa quay vòng miễn phí nào, ngược lại
 kết quả vòng miễn phí cuối. Thứ tự nhánh tiếp phiên của client
 (`scripts/T561/SlotGameWriter9991.js:14-230`): ① `bonusGameRemain > 0` **và** `extend.freeSpinOption` ·
 ② `bonusGameRemain > 0` · ③ `extend.freeSpinOption` · ④ `freeGameRemain > 0`.

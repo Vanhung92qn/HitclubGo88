@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Kho Báu Tứ Linh 9991 (gid 628), slot Ktek thứ bảy của họ cc30 (chat 44)
+
+- **Game**: 5×3 trả 243 đường, tám bậc cược (25…62.500 xu một đường) nhân **năm bậc mua** (8/18/38/68/88 xu) — cược thật = `coin × extraCoins`, và tiền mua là tiền **mua tứ linh ra bản vàng**, chứ không phải mua vòng quay.
+  Sáu Scatter mở **một lựa chọn**: FREE GAME 8 lượt (ngọc xanh vừa là Wild vừa trả lại phần Scatter của cả phiên) hay TOP UP 6 lượt (bàn ngọc, ngọc vàng ăn cả bàn, "+1 lượt" kéo dài). Wild có thể mở **bát vàng**: 12 hũ 3×4, ba cái cùng bậc thì nổ hũ đó
+  — MAJOR và GRAND **chỉ mở khoá từ bậc mua 3**. Luật thuần ở `backend/src/Games.Slots/TuLinh/` (5 tệp), dây ở `Platform.GameHost/Games/Slots/TuLinh/TuLinhFrames.cs`, hợp đồng `docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md`, chọn tỉ lệ `…/THIET-KE-SLOT-KHO-BAU-TU-LINH.md`.
+- **V1045** đặt **32 hũ** (bốn bậc ở mỗi bậc cược, mầm tính bằng xu của chính bậc đó) và đưa game vào với công tắc **đóng**. Mốc EF 20261229040000. Khoá hũ client đọc là `TL_JP_<bậc cược>_<TIER>` — bậc **cược**, không phải bậc mua
+  (T557/Jackpot9991.js không ghi đè cách khoá mặc định của họ, khác hẳn Ngũ Long). RTP đo 94,96–95,06 % ở **cả năm** bậc mua, hũ tính cả (`TuLinhRtpTests`, 200.000 ván một bậc).
+- 🔴 **Bài golden bắt một lỗi thật trong luật**: `TuLinhSession.HasBowl` hỏi `Bowl` — mảng 12 hũ đã bày sẵn — nhưng `TuLinhShown` **cắt mảng đó đi** để khung không bao giờ cầm hũ người chơi chưa mở. Khung dựng từ bản đã cắt, nên một ván mở bát vàng
+  ghi ra **không có** `bonusGameTotal`, `bonusGameRemain`, `bonusPlayRemain`: client sẽ không biết có bát nào để mở. Giờ `HasBowl` hỏi `Open` (sống sót qua phép cắt), và chỗ duy nhất cần mảng bày thì hỏi đích danh nó.
+- 🔴 **Ảnh ký hiệu: đi qua prefab, đừng tin tên tệp.** Bản 9991 **không để ảnh trong `Sprites/`** mà trong `_autoatlas/trang_17f87744c/`, và ở đó `3.png` ở gốc đúng là ô `3` (rồng) nhưng `2.png` ở gốc là **một khung sáng**, cá chép (ô `2`) nằm ở `4/2.png`.
+  Chép theo tên tệp sai **8 trên 17** ảnh. Phải đọc mảng `symbols` của `_frompack/SlotSymbol9991.prefab` rồi tra uuid sang tệp qua `.meta`. Đã ghi vào `docs/cong/go88/THEM-SLOT-KTEK.md` §6.1.
+- **Cạm bẫy khác**: `betId` của bản này là **hai ký tự** (bậc cược rồi bậc mua) vì `SlotGameWriter9991.js` tách `String(betId).split("")`; `bonusGameTableFormat` `[3,3,3,3]` có trên dây nhưng **client không hề đọc** — nó dựng lại bàn 3×4 bằng
+  `convertTo2DArray(ROW_NUMBER:3, REEL_NUMBER:4)`, nên ô = `4*(hàng−1)+cột−1`; bảng chọn vòng miễn phí **tự chọn ngẫu nhiên sau 30 s** và bát vàng tự mở hũ theo đếm ngược, nên bài e2e không được chậm và không được ghim số lần bấm;
+  không một nút nào của `g9991L.fire` mang `clickEvent` trong cảnh (đều nối lúc chạy), nên e2e phải bấm theo đường node.
+- **Chốt kiểm** (0 bỏ qua ở mọi bài): `TuLinhRtpTests` 8/8 · `TuLinhFramesTests` 9/9 · `Cc30LobbyTilesTests` 8/8 · `MaintenanceWordsTests` 3/3 · `Platform.Ledger.Tests *Cc30Slot*` 46/46 trên PostgreSQL thật · `Platform.Identity.Tests`
+  `*Cc30Slot*` 7/7, `*SlotSectionAdmin*` 5/5, `*GenBAllGamesGuard*` 1/1 · trọn `Platform.Api.Tests` 199/199 · `Platform.Architecture.Tests` 129/129 · `dotnet build` toàn solution 0 cảnh báo · `npx tsc --noEmit` của trang admin sạch.
+  **Đột biến** (đường tiền): đổi `tier.seed_coins * level.coin` thành `tier.seed_coins` trong V1045 ⇒ đúng một bài đỏ (`Tu_linh_comes_in_closed_with_a_pool_of_every_tier_at_every_one_of_its_eight_bet_levels`), khôi phục bằng tệp ghi mới ⇒ xanh lại.
+  Golden Composition của host đỏ đúng một dòng (`ICc30Game game 628 service 9991`) và phần đánh số trôi theo — lead ghi lại lúc gộp.
+- Công tắc vẫn **đóng**. `e2e/genb-tulinh-flow.mjs` (12 bước, cả hai cổng) chưa chạy: cần cả stack gen B tại chỗ.
+
+## 2026-12-27 — Lượt 32: mở Sicbo Dragon, trang chi tiết lịch sử của 621 (lead)
 ## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
 
 - **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ

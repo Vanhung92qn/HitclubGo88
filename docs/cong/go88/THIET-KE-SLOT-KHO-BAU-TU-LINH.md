@@ -2,7 +2,7 @@
 
 Ngày: 2026-12-27 · chat 44 đợt 4. Dây: [`HOP-DONG-KHO-BAU-TU-LINH.md`](HOP-DONG-KHO-BAU-TU-LINH.md).
 Đích lead đã chốt cho cả nhóm Ktek: **trả 95 % kể cả hũ, ở MỌI bậc mua vàng, sai số ±0,5 điểm**
-(`KTEK-CHUNG.md`). Bảng trả lấy từ ảnh luật; chỗ ảnh không nói thì chọn để về 95 % và ghi ở đây.
+(phiếu chung của nhóm Ktek). Bảng trả lấy từ ảnh luật; chỗ ảnh không nói thì chọn để về 95 % và ghi ở đây.
 
 Mục lục: 1 Khung game · 2 Bảng trả · 3 Mua vàng · 4 Cuộn vòng tính tiền · 5 Scatter và chọn vòng miễn phí ·
 6 FREE GAME · 7 TOP UP · 8 Bát vàng · 9 Hũ · 10 Cộng lại 95 % · 11 Lệnh của trang quản trị
