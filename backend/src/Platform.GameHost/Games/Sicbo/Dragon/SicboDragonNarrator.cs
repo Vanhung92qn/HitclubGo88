@@ -161,7 +161,7 @@ internal sealed partial class SicboDragonNarrator(
     /// A player's own frame of a view. At phase 4 of a settled round it carries the whole finish, because that is where the
     /// client reads it; before that it carries the player's stakes and its wallet alone.
     /// </summary>
-    public static SicboDragonPlayer PlayerState(SicboView view, long version, long playerId, string displayName, long gold, IReadOnlyDictionary<int, long> stakes, string? commandId)
+    public static SicboDragonPlayer PlayerState(SicboView view, long version, long playerId, string displayName, string avatar, long gold, IReadOnlyDictionary<int, long> stakes, string? commandId)
     {
         ArgumentNullException.ThrowIfNull(view);
         var player = new SicboDragonPlayer
@@ -170,7 +170,7 @@ internal sealed partial class SicboDragonNarrator(
             Version = version,
             GameNumber = view.Round.Gn,
             Phase = (int)view.Phase,
-            Me = new SicboDragonSeat(playerId, displayName, SicboRoom.AvatarOf(playerId), gold),
+            Me = new SicboDragonSeat(playerId, displayName, avatar, gold),
             Stakes = stakes,
             CommandId = commandId,
         };
@@ -425,7 +425,7 @@ internal sealed partial class SicboDragonNarrator(
                 ? mine.Gates.ToDictionary(gate => gate.Gate, gate => gate.Stake)
                 : [];
             var gold = room.GoldOf(dragon.PlayerId) ?? 0;
-            dragon.SendPlayerVersioned(version => PlayerState(view, version, dragon.PlayerId, dragon.DisplayName, gold, stakes, null));
+            dragon.SendPlayerVersioned(version => PlayerState(view, version, dragon.PlayerId, dragon.DisplayName, dragon.Avatar, gold, stakes, null));
         }
     }
 
@@ -455,7 +455,7 @@ internal sealed partial class SicboDragonNarrator(
     /// (GL:402-407) and the player list pages over exactly these people (getTablePlayers, SicboRoom.Everybody), so an audience on top would
     /// be people the list can never show. The day's curve is still in it — the guests are drawn by it (SicboCrowd.FullnessAt). Any thread.
     /// </summary>
-    public int PlayerCount() => room.PlayerCount + room.GuestCount;
+    private int PlayerCount() => room.PlayerCount + room.GuestCount;
 
     private async Task RefreshFactsAsync(SicboRoundRecord round, SicboPhase phase, bool newRound, CancellationToken stop)
     {

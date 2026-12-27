@@ -4,28 +4,13 @@ using Platform.Protocol.Cc30;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The frames every crowded Ktek table of the generation-B portals shares (<see cref="KtekTableFrames"/>): the lobby's list,
-/// the three joins and the pushed state, each as the clients read them — GS = Client/hitclub/assets/scripts/T412/gameState3998.js,
-/// DIR = …/subgames/ktek_rng_3998/scripts/T410/Director3998.js, KNS = …/scripts/T205/ktNetworkGameState.js.
+/// The frames of a crowded Ktek table without a table lobby (<see cref="KtekTableFrames"/>): the join, the catch-up, the pushed state
+/// and the leave, each as the client reads them — GS = Client/hitclub/assets/scripts/T412/gameState3998.js,
+/// KNS = …/scripts/T205/ktNetworkGameState.js.
 /// </summary>
 public sealed class KtekTableFramesTests
 {
     private const string Service = "3998";
-
-    private static readonly IReadOnlyList<KtekListedTable> Tables =
-    [
-        new(KtekTableWire.TableId(Service, 1), 1_000, 1_000_000_000, 7, 3),
-        new(KtekTableWire.TableId(Service, 2), 10_000, 1_000_000_000, 7, 0),
-    ];
-
-    /// <summary>A lobby row is five fields, in the order DIR:1054-1091 reads them; an empty lobby is an empty list, never a missing key.</summary>
-    [Fact]
-    public void A_lobby_row_is_the_id_stake_most_seats_and_seated()
-    {
-        Assert.Equal("3998T000001:1000:1000000000:7:3,3998T000002:10000:1000000000:7:0", KtekTableFrames.TableList(Tables));
-        Assert.Equal(string.Empty, KtekTableFrames.Room([])["tlc"]!.GetValue<string>());
-        Assert.Throws<InvalidOperationException>(() => KtekTableFrames.TableList([new("3998:1", 1_000, 2_000, 7, 0)]));
-    }
 
     /// <summary>🔴 <c>state-updated</c> nests: GS:766 reads <c>data[tableId].data</c> with no fallback, so one <c>data</c> short is a frame the client never sees.</summary>
     [Fact]
@@ -36,63 +21,41 @@ public sealed class KtekTableFramesTests
         Assert.Null(pushed["3998T000001"]!["version"]);
     }
 
-    /// <summary>A join of the game in the lobby: the player for the lobby's header, the room under the service id, no table (GS:346-381).</summary>
+    /// <summary>
+    /// A join of the game puts the player at the table: GS:350-367 reads extendData.tableId and both frames. 🔴 No room rides along — an
+    /// answer the client took for one leaves it on its room view, drawn at opacity 0.
+    /// </summary>
     [Fact]
-    public void A_join_of_the_game_carries_the_player_and_the_room_and_no_table_in_the_lobby()
-    {
-        var json = KtekTableFrames.JoinGameResult(Service, Tables, "504", "an:b,c", "Avatar3", 990_000, null, "c1");
-        Assert.Equal("an b c", json["extendData"]!["mdu"]!["dn"]!.GetValue<string>());
-        Assert.Equal(990_000, json["extendData"]!["mdu"]!["mn"]!.GetValue<long>());
-        Assert.Null(json["extendData"]!["tableId"]);
-        Assert.NotNull(json[Service]!["tlc"]);
-        Assert.Equal("c1", json["commandId"]!.GetValue<string>());
-        Assert.Null(json["504"]);
-    }
-
-    /// <summary>Seated, the same frame takes the player straight back to its table: GS:350-352 reads extendData.tableId and both frames.</summary>
-    [Fact]
-    public void A_join_of_the_game_by_a_seated_player_names_its_table_and_carries_both_frames()
+    public void A_join_of_the_game_names_the_table_and_carries_both_frames_and_the_player()
     {
         var json = KtekTableFrames.JoinGameResult(
-            Service, Tables, "504", "An", "Avatar3", 990_000, ("3998T000001", new JsonObject { ["cs"] = 1 }, new JsonObject { ["gn"] = 12 }), null);
+            "504", "an:b,c", "Avatar3", 990_000, "3998T000001", new JsonObject { ["cs"] = 1 }, new JsonObject { ["gn"] = 12 }, "c1");
+        Assert.Equal("an b c", json["extendData"]!["mdu"]!["dn"]!.GetValue<string>());
+        Assert.Equal(990_000, json["extendData"]!["mdu"]!["mn"]!.GetValue<long>());
         Assert.Equal("3998T000001", json["extendData"]!["tableId"]!.GetValue<string>());
         Assert.Equal(1, json["3998T000001"]!["cs"]!.GetValue<int>());
         Assert.Equal(12, json["504"]!["gn"]!.GetValue<int>());
-        Assert.Null(json["commandId"]);
+        Assert.Null(json[Service]);
+        Assert.Equal("c1", json["commandId"]!.GetValue<string>());
     }
 
-    /// <summary>A join of a table names it by <c>groupId</c>, and the client panics without either frame (GS:1091-1108).</summary>
+    /// <summary>🔴 In a <c>glt</c>'s answer the player's own frame names its table by <c>tbId</c>, not <c>tableId</c> (GS:837-838): the other name takes the client off the table.</summary>
     [Fact]
-    public void A_join_of_a_table_names_it_by_group_id_and_carries_both_frames()
+    public void A_glt_answer_names_the_table_by_tb_id_and_carries_both_frames()
     {
-        var json = KtekTableFrames.JoinTableResult("504", "3998T000001", new JsonObject { ["cs"] = 1 }, new JsonObject { ["gn"] = 12 }, "c2");
-        Assert.Equal("3998T000001", json["groupId"]!.GetValue<string>());
-        Assert.NotNull(json["3998T000001"]);
-        Assert.NotNull(json["504"]);
-        Assert.Equal("c2", json["commandId"]!.GetValue<string>());
+        var json = KtekTableFrames.MultiState("504", "3998T000001", new JsonObject { ["cs"] = 1 }, new JsonObject { ["gn"] = 12 }, "c3");
+        Assert.Equal("3998T000001", json["504"]!["tbId"]!.GetValue<string>());
+        Assert.Null(json["504"]!["tableId"]);
+        Assert.Equal(1, json["3998T000001"]!["cs"]!.GetValue<int>());
+        Assert.Null(json[Service]);
+        Assert.Equal("c3", json["commandId"]!.GetValue<string>());
     }
 
-    /// <summary>🔴 In a <c>glt</c>'s answer the player's own frame names its table by <c>tbId</c>, not <c>tableId</c> (GS:837-838): the other name leaves the client in the lobby.</summary>
+    /// <summary>Leaving answers something, naming its command: the client matches it by that (GS:1051-1054, 1067-1071).</summary>
     [Fact]
-    public void A_glt_answer_names_the_table_by_tb_id_when_seated_and_carries_the_room_when_not()
+    public void Leaving_the_game_answers_with_the_service_id_and_the_command()
     {
-        var seated = KtekTableFrames.MultiState(
-            Service, "504", Tables, ("3998T000001", new JsonObject { ["cs"] = 1 }, new JsonObject { ["gn"] = 12 }), "c3");
-        Assert.Equal("3998T000001", seated["504"]!["tbId"]!.GetValue<string>());
-        Assert.NotNull(seated["3998T000001"]);
-        Assert.Null(seated[Service]);
-        Assert.Equal("c3", seated["commandId"]!.GetValue<string>());
-
-        var lobby = KtekTableFrames.MultiState(Service, "504", Tables, null, "c4");
-        Assert.NotNull(lobby[Service]!["tlc"]);
-        Assert.Null(lobby["504"]);
-    }
-
-    /// <summary>Leaving a table answers something: an empty body leaves the client waiting (KNS:835-868).</summary>
-    [Fact]
-    public void Leaving_a_table_answers_with_the_service_id()
-    {
-        var json = KtekTableFrames.LeaveTableResult(Service, "c5");
+        var json = KtekTableFrames.LeaveGameResult(Service, "c5");
         Assert.Equal(Service, json["serviceId"]!.GetValue<string>());
         Assert.Equal("c5", json["commandId"]!.GetValue<string>());
     }

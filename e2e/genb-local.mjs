@@ -69,6 +69,9 @@
 //                       kts_9831, one a bet level, the join on the cc30 socket, a spin that pays nothing and two the server draws, the
 //                       free game whose spins and respins the client plays by itself, the GRAND popped by the sixth Yêu Vương, both
 //                       history popups, out to the lobby), 621's switch opened on this run's own database by the script;
+//                       reenter-flow is genb-reenter-flow.mjs (every Ktek game with a scene of its own, on a login of its own: in from
+//                       its tile, out through its back button, in again with every picture alive, out again; E2E_REENTER names some of
+//                       them), each switch opened on this run's own database by the script;
 //                       cc30slot-admin is cc30slot-admin.mjs (the cc30 slot family's admin page, driven in a browser as plinko-admin is,
 //                       for the version E2E_CC30_GAME names — 620 by default: every pool of it at its seed, the orders the version
 //                       takes, one laid for the runner's player and cancelled again, no auto-lose control on the page, auto thua saved
@@ -157,9 +160,9 @@
 //                       each round's lucky number, out of the mini game and back in mid-round, and the books against the ledger); 4012's
 //                       switch is opened on this run's database by the script itself, and its jar switched on as the portals write it
 //                       sicbodragon-flow is genb-sicbodragon-flow.mjs (a browser: Sicbo Dragon 2407 — the first CROWDED Ktek table game —
-//                       through the client's own components, the lobby tile ktrng_3998 opening the SCENE R3998: the room list's one public
-//                       row tapped, the long-key cc30 join, a round an operator set to 6-5-4 won on Tai and one set to 1-2-3 lost, the
-//                       commitment opened, the guests' chat, the four popups, out to the room list and back in mid-round, and the books
+//                       through the client's own components, the lobby tile ktrng_3998 opening the SCENE R3998 at its table, on screen: the
+//                       long-key cc30 join, a round an operator set to 6-5-4 won on Tai and one set to 1-2-3 lost, the commitment opened,
+//                       the guests' chat, the four popups, out by the table's own menu to the lobby and back in mid-round, and the books
 //                       against the ledger); 2407's switch is opened on this run's database by the script itself, and its guests come from
 //                       the configuration below, as Bau Cua Bonus's do
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
@@ -257,6 +260,7 @@ const SCRIPTS = {
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs', 'baucuamini-flow': 'genb-baucuamini-flow.mjs',
   'sicbodragon-flow': 'genb-sicbodragon-flow.mjs',
+  'reenter-flow': 'genb-reenter-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
   'phone-flow': 'genb-phone-flow.mjs',
@@ -1007,7 +1011,8 @@ for (const phase of code === 0 ? phases : []) {
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
-      'sicbodragon-flow': `---- ${portal}: Sicbo Dragon 2407 (the client's ktrng_3998) through the page: the room list, the table, a round won on Tài and one lost, the commitment, the chat, the popups, out and back in`,
+      'sicbodragon-flow': `---- ${portal}: Sicbo Dragon 2407 (the client's ktrng_3998) through the page: the table on screen from the tile, a round won on Tài and one lost, the commitment, the chat, the popups, out to the lobby and back in`,
+      'reenter-flow': `---- ${portal}: every Ktek game with a scene of its own, through the page: in from its tile, out through its back button, in again, out again`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
       'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,

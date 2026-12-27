@@ -52,10 +52,11 @@ internal sealed class SicboDragonGame(SicboDragonServices services, ILoggerFacto
 }
 
 /// <summary>
-/// Sicbo Dragon's part of one cc30 socket of a logged-in player (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §2, §4–5, §9): the lobby
-/// (the join of the game and the <c>glt</c>), the one public table (its join by id or quick join, bets, chat) and leaving. The
-/// table's bookkeeping, the round and the money are the family's — the same <see cref="SicboRoom"/>, the same
-/// <see cref="SicboBetWriter"/> and so the same <see cref="BetAdmission"/> rules as Tài Phú — and only the frames differ.
+/// Sicbo Dragon's part of one cc30 socket of a logged-in player (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §2, §4–5, §9): its one
+/// table — the join of the game and the <c>glt</c> both seat the player there, for this client has no table lobby — bets, chat, and
+/// leaving, which is leaving the game. The table's bookkeeping, the round and the money are the family's — the same
+/// <see cref="SicboRoom"/>, the same <see cref="SicboBetWriter"/> and so the same <see cref="BetAdmission"/> rules as Tài Phú — and
+/// only the frames differ.
 /// <para>
 /// 🔴 Two differences from Tài Phú on the money path, both read from this bundle's client:
 /// </para>
@@ -117,10 +118,12 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
 
     public string DisplayName => _socket.DisplayName;
 
+    public string Avatar => _socket.Avatar;
+
     /// <summary>The player's id as the client knows it: its <c>eui</c>, the key of its own row in every frame.</summary>
     public string UserId => _socket.UserId;
 
-    /// <summary>At the table: joined it, or back by a glt, and not left since.</summary>
+    /// <summary>At the table: joined the game, or back by a glt, and not left since.</summary>
     public bool Seated
     {
         get
@@ -164,8 +167,6 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
         {
             (SicboDragonWire.JoinGame, SicboDragonWire.ServiceId) => JoinGameAsync(commandId, stop),
             (SicboDragonWire.LatestState, SicboDragonWire.ServiceId) => LatestAsync(commandId, stop),
-            (SicboDragonWire.JoinTableWithId, SicboDragonWire.ServiceId) => JoinTableAsync(data, commandId, quick: false, stop),
-            (SicboDragonWire.QuickJoinTable, SicboDragonWire.ServiceId) => JoinTableAsync(data, commandId, quick: true, stop),
             (SicboDragonWire.LeaveTable, SicboDragonWire.ServiceId) => LeaveAsync(commandId),
             (SicboDragonWire.Bet, SicboDragonWire.ServiceId) => BetAsync(data, commandId),
             (SicboDragonWire.ReadChat, SicboDragonWire.ChatServiceId) => ReadChatAsync(),
@@ -174,13 +175,13 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
         };
 
     // ---------------------------------------------------------------------------------------------------------------------
-    // The lobby
+    // In and out
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// <c>client-join-game-request</c> ⇒ <c>client-join-game-result</c>, FLAT (GS:346-381): the player as the lobby shows it and
-    /// the room's one public table. A socket already at the table — the client joined the game again after a panic — goes straight
-    /// back there, its table frame and its own frame beside. The socket's token is renewed once it is at the table.
+    /// <c>client-join-game-request</c> ⇒ <c>client-join-game-result</c>, FLAT (GS:346-367), with the player AT the table: this client
+    /// has no table lobby (contract §2), so joining the game is joining its one table. Or <c>error-pushed</c> 0099 while the game is
+    /// stopped. The socket's token is renewed once it is at the table.
     /// </summary>
     private async Task JoinGameAsync(string? commandId, CancellationToken stop)
     {
@@ -190,33 +191,24 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
             return;
         }
 
-        var balance = await WalletAsync(stop);
-        var tables = Listed();
-        if (!Seated)
-        {
-            SendPrivate(
-                SicboDragonWire.JoinGameResult,
-                KtekTableFrames.JoinGameResult(
-                    SicboDragonWire.ServiceId, tables, UserId, DisplayName, SicboRoom.AvatarOf(PlayerId), balance.Gold, null, commandId));
-            return;
-        }
-
-        var mine = await MineAsync(view, stop);
+        var (balance, mine) = await SitAsync(view, stop);
         SendVersioned(SicboDragonWire.JoinGameResult, version => KtekTableFrames.JoinGameResult(
-            SicboDragonWire.ServiceId,
-            tables,
             UserId,
             DisplayName,
-            SicboRoom.AvatarOf(PlayerId),
+            Avatar,
             balance.Gold,
-            (_services.Room.TableId, TableFrame(view), PlayerFrame(view, version, balance.Gold, mine)),
+            _services.Room.TableId,
+            TableFrame(view),
+            PlayerFrame(view, version, balance.Gold, mine),
             commandId));
+        _socket.BalanceChanged(balance);
         await _socket.RenewTokenAsync(stop);
     }
 
     /// <summary>
-    /// <c>glt</c> ⇒ <c>multi-state-pushed</c>, FLAT (GS:832-867) — the client's catch-up after a reconnection or a panic: at the
-    /// table, its own frame (whose <c>tbId</c> names the table) and the table's; in the lobby, the room.
+    /// <c>glt</c> ⇒ <c>multi-state-pushed</c>, FLAT (GS:832-867) — the client's catch-up after a reconnection or a panic: its own frame
+    /// (whose <c>tbId</c> names the table) and the table's. A reconnected client asks on a NEW socket, which has joined nothing: the glt
+    /// seats it, for an answer without a table takes the client to the room view nobody sees.
     /// </summary>
     private async Task LatestAsync(string? commandId, CancellationToken stop)
     {
@@ -226,46 +218,16 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
             return;
         }
 
-        if (!Seated)
-        {
-            SendPrivate(
-                SicboDragonWire.MultiState,
-                KtekTableFrames.MultiState(SicboDragonWire.ServiceId, UserId, Listed(), null, commandId));
-            return;
-        }
-
-        var balance = await WalletAsync(stop);
-        var mine = await MineAsync(view, stop);
+        var (balance, mine) = await SitAsync(view, stop);
         SendVersioned(SicboDragonWire.MultiState, version => KtekTableFrames.MultiState(
-            SicboDragonWire.ServiceId,
-            UserId,
-            [],
-            (_services.Room.TableId, TableFrame(view), PlayerFrame(view, version, balance.Gold, mine)),
-            commandId));
+            UserId, _services.Room.TableId, TableFrame(view), PlayerFrame(view, version, balance.Gold, mine), commandId));
+        _socket.BalanceChanged(balance);
         await _socket.RenewTokenAsync(stop);
     }
 
-    /// <summary>
-    /// The table: a lobby row's <c>client-join-table-with-id-request</c> {tableId} (RoomItem3998.js:54) or the "Vào nhanh" button's
-    /// <c>client-quick-join-table-request</c> (RV:150-153) — this server opens ONE public table (contract §2, L-D1), so both reach
-    /// the same one and the quick join names none. Answered <c>client-join-table-result</c>, FLAT (GS:1091-1108), or
-    /// <c>error-pushed</c> 0099 while the game is stopped.
-    /// </summary>
-    private async Task JoinTableAsync(JsonObject data, string? commandId, bool quick, CancellationToken stop)
+    /// <summary>This socket at the table — already there or not — and what the answer tells of its player: the wallet and the stakes.</summary>
+    private async Task<(PlayerBalances Balance, SicboPlayerStakes Mine)> SitAsync(SicboView view, CancellationToken stop)
     {
-        if (StoppedView() is not { } view)
-        {
-            Refuse(commandId, SicboDragonWire.ServerMaintain);
-            return;
-        }
-
-        if (!quick && Text(data, "tableId") != _services.Room.TableId)
-        {
-            // No other table exists; the client never asks for one.
-            Refuse(commandId, SicboDragonWire.ServerMaintain);
-            return;
-        }
-
         var balance = await WalletAsync(stop);
         var mine = await MineAsync(view, stop);
         _services.Room.Join(this, balance);
@@ -274,16 +236,12 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
             _joined = true;
         }
 
-        SendVersioned(SicboDragonWire.JoinTableResult, version => KtekTableFrames.JoinTableResult(
-            UserId, _services.Room.TableId, TableFrame(view), PlayerFrame(view, version, balance.Gold, mine), commandId));
-        _socket.BalanceChanged(balance);
-        await _socket.RenewTokenAsync(stop);
+        return (balance, mine);
     }
 
     /// <summary>
-    /// <c>client-leave-table-request</c> ⇒ <c>client-leave-table-result</c>: the client drops both channels and goes to its lobby,
-    /// which it asks for by joining the game again. The money already in the round plays on — Sicbo pays a round's bets whether
-    /// their bettor is still at the table or not.
+    /// <c>client-leave-table-request</c> ⇒ <c>client-leave-game-result</c>: the client leaves the game for the portal's lobby (GS:1067-1071).
+    /// The money already in the round plays on — Sicbo pays a round's bets whether their bettor is still at the table or not.
     /// </summary>
     private Task LeaveAsync(string? commandId)
     {
@@ -293,7 +251,7 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
             _joined = false;
         }
 
-        SendPrivate(SicboDragonWire.LeaveTableResult, KtekTableFrames.LeaveTableResult(SicboDragonWire.ServiceId, commandId));
+        SendPrivate(SicboDragonWire.LeaveGameResult, KtekTableFrames.LeaveGameResult(SicboDragonWire.ServiceId, commandId));
         return Task.CompletedTask;
     }
 
@@ -368,7 +326,7 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
             {
                 var gold = answer.Balance ?? _services.Room.GoldOf(PlayerId) ?? 0;
                 SendPlayerVersioned(version =>
-                    SicboDragonNarrator.PlayerState(view, version, PlayerId, DisplayName, gold, answer.Stakes, commandId));
+                    SicboDragonNarrator.PlayerState(view, version, PlayerId, DisplayName, Avatar, gold, answer.Stakes, commandId));
             }
             else
             {
@@ -483,40 +441,13 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
     // Shared
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// The lobby's list: the ONE public table (contract §2, L-D1). A public row shows its <c>most</c> and the people at it and
-    /// nothing else — RoomItem3998.js:38-56 leaves the stake blank for a public row and fills its bar from
-    /// <c>min(seated / 100, 0.95)</c>, not from the seats — so <c>most</c> is the most one player may hold on any gate of this
-    /// version, and <c>seated</c> is everybody at the table, the virtual table's guests and crowd included.
-    /// </summary>
-    private IReadOnlyList<KtekListedTable> Listed() =>
-        [new KtekListedTable(
-            _services.Room.TableId,
-            _services.Options.MinimumStake,
-            MostOnAGate(_services.Options),
-            SicboWire.SeatCount,
-            _services.Narrator.PlayerCount())];
-
-    /// <summary>The most one player may hold on any gate of a version: the lobby row's <c>most</c>.</summary>
-    internal static long MostOnAGate(SicboVariant options)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        var most = 0L;
-        foreach (var gate in Gates.All)
-        {
-            most = Math.Max(most, options.Limits.Of(gate.Id));
-        }
-
-        return most;
-    }
-
     /// <summary>The table's frame of a view, one version BELOW the last the narrator pushed, so that its next push is still taken (GS:767).</summary>
     private JsonObject TableFrame(SicboView view) =>
         SicboDragonFrames.Table(_services.Narrator.TableState(view, Math.Max(1, view.TableVersion - 1)));
 
     /// <summary>The player's own frame of a view, with the result and the money of a finished round in it (contract §3, GS:671-697).</summary>
     private JsonObject PlayerFrame(SicboView view, long version, long gold, SicboPlayerStakes mine) =>
-        SicboDragonFrames.Player(SicboDragonNarrator.PlayerState(view, version, PlayerId, DisplayName, gold, mine.Stakes, null));
+        SicboDragonFrames.Player(SicboDragonNarrator.PlayerState(view, version, PlayerId, DisplayName, Avatar, gold, mine.Stakes, null));
 
     /// <summary>The player's stakes in the view's round, read from the database.</summary>
     private Task<SicboPlayerStakes> MineAsync(SicboView view, CancellationToken stop) =>

@@ -11,7 +11,7 @@ namespace Platform.Protocol.Baccarat;
 /// <param name="Gates">The player's gates: its stake on each and what each returned.</param>
 public sealed record BaccaratHistoryRound(long GameNumber, long OpensAtMilliseconds, BaccaratReveal Reveal, string Md5, IReadOnlyList<BaccaratGateWin> Gates);
 
-/// <summary>One line of the top winners, best first: its name, its winnings in whole coins, its avatar ("avatar_NN").</summary>
+/// <summary>One line of the top winners, best first: its name, its winnings in whole coins, its avatar (a frame of the clients' atlas).</summary>
 public sealed record BaccaratWinner(string DisplayName, long WinAmount, string Avatar);
 
 /// <summary>

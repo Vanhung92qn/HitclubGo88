@@ -162,12 +162,11 @@ khuôn mã bàn và các khung. Khung xuống của 7994 (`XiDachAutoDrawTo21Fra
 `glt` (GS98:837) nhưng bằng `extendData.tableId` lúc vào game (GS98:350). Chi tiết:
 [`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) §3.
 
-🔴 **3998 có sảnh nhiều bàn**, không phải một bàn: phòng mang `tlc` (bàn công khai) và `tl` (bàn mật khẩu), mỗi dòng
-`id:mức cược:trần:số ghế:đang ngồi` (`subgames/ktek_rng_3998/scripts/T410/Director3998.js:1054-1091`), sảnh sắp xếp
-theo ba cột đó (`.../T413/RoomContainer3998.js:80-117`). Nhưng **"tạo bàn" và "vào bàn bằng mật khẩu" là nút chết**:
-`.../T413/RoomView3998.js:147-149` chỉ `cc.log`, và không component nào bắn hai sự kiện tương ứng (`Director3998.js:64-65`
-chỉ đăng ký). `client-join-table-request` (phòng + nhóm bàn) cũng chết — dòng bàn bắn `JOIN_TABLE_WITH_ID`
-(`.../T413/RoomItem3998.js:54`).
+🔴 **Bốn game bàn đều KHÔNG có sảnh bàn: vào game là ngồi bàn, thoát là về sảnh của cổng.** `isLobbyMode()` trả cứng `false` ở 3998
+(`scripts/T412/gameState3998.js:1026-1029`), 3932 (`scripts/T418/BTGameState3932.js:419-422`) và 3919
+(`scripts/T373/BTGameState3919.js:419-422`); cảnh của 3997 không có node phòng nào, chỉ có menu `settingNoLobby`. Ở 3998 mã của màn
+phòng vẫn còn (danh sách `tlc`/`tl`, `Director3998.js:1054-1091`) nhưng cảnh vẽ nó ở độ mờ 0, nên trả danh sách bàn thì người chơi chỉ
+thấy nền trống. Trả lời vào game phải mang bàn, và trả lời lệnh rời phải là khung rời GAME (`client-leave-game-result`; tên ngắn `lg`).
 
 **Bảng trả do server đẩy xuống**, không ghi cứng trong client: `UPDATE_GATE_RATE`, `UPDATE_GATE_EXTRA_RATE`,
 `UPDATE_PAYOUT_VERSION`, `UPDATE_MAX_BET` (`scripts/T410/Config3998.js:127-130`) — giống Baccarat Kim Tài

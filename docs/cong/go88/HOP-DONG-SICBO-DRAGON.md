@@ -39,30 +39,25 @@ Bản Live của họ (`Games.Sicbo/Live`) đang chạy thật và **không liê
 
 ---
 
-## 2. Sảnh nhiều bàn
+## 2. Không có sảnh bàn: vào game là ngồi bàn
 
-🔴 Sửa `KHAO-SAT-KTEK.md` §4: Dragon **không phải một bàn**. Nó có sảnh, và sảnh có danh sách bàn.
+🔴 Client này chạy ở chế độ **không có sảnh bàn**. `isLobbyMode()` trả cứng `false` (`GS:1026-1029`), và cảnh `R3998L.fire` vẽ
+node `RoomLayer` (component `RoomView3998`) ở `_opacity: 0`; `LAY:50-62` chỉ đổi `active` của nó, không mã nào nâng độ mờ. Mã của
+màn phòng vẫn nằm trong bundle nên đọc riêng `DIR`, `RC`, `RV` thì tưởng game có danh sách bàn. Bản đầu của hợp đồng này viết như
+thế, và game mở ra là một nền đỏ trống (2026-12-27, sửa cùng ngày).
 
-Phòng (khung dưới `data["3998"]`) mang hai chuỗi, mỗi dòng một bàn, các dòng ngăn bằng `,` (`DIR:1054-1091`):
+- **Vào game** (`client-join-game-request`): trả lời mang luôn BÀN, gồm `extendData.tableId`, khung bàn dưới mã bàn và khung người
+  chơi dưới `eui` (`GS:350-367`). Thiếu một trong hai khung thì client vào Panic Mode.
+- **Nối lại** (`glt`): cũng luôn mang bàn, kể cả trên socket mới chưa vào game (`GS:832-867`). Thiếu `tbId` thì client rời bàn.
+- **Thoát** (`client-leave-table-request`): trả `client-leave-game-result`, client về sảnh của cổng (`GS:1067-1071`, `DIR:333-340`).
+  🔴 Trả `client-leave-table-result` thì client xin vào game lại (`GS:1061-1066`) và ngồi lại đúng bàn vừa rời.
+- **Nút thoát của người chơi** nằm trong menu góc bàn (`SettingButton3998.js`: `btnSetting` mở thanh `settingNoLobby`), cùng lịch
+  sử, xếp hạng, luật, trần cược và cài đặt. Còn tiền trong ván đang chạy thì nút thoát chỉ ghi nhận, hết ván client mới gửi lệnh
+  rời (`GS:994-1024`).
 
-```
-tlc = "<tableId>:<mức cược>:<trần>:<số ghế>:<đang ngồi>,…"   bàn công khai  (isPrivate = false)
-tl  = "<tableId>:<mức cược>:<trần>:<số ghế>:<đang ngồi>,…"   bàn mật khẩu   (isPrivate = true)
-```
-
-- Sảnh gộp hai danh sách rồi sắp xếp theo **mức cược / trần / đang ngồi**, ba nút sắp xếp (`RC:80-117`).
-- 🔴 Dòng bàn **công khai** hiện khác bàn mật khẩu (`RoomItem3998.js:38-56, 58-72`):
-  - `mức cược` **không được hiện** cho bàn công khai (`lblBetAmount.string = isPrivate ? … : ""`); chỉ `trần` hiện,
-    nên các bàn công khai phân biệt nhau bằng **trần**, không bằng mức cược.
-  - Số người hiện là `đang ngồi` trần trụi (bàn mật khẩu mới hiện `đang ngồi/số ghế`), và thanh đầy tính theo
-    `min(đang ngồi / 100, 0,95)` — **không theo số ghế**. Tức bàn công khai là một **phòng đông người đo theo 100**,
-    `số ghế` chỉ có nghĩa với bàn mật khẩu.
-- **Server này không mở bàn mật khẩu**: `tl` để trống. Lý do ở §11.
-- Bấm một dòng ⇒ `client-join-table-with-id-request` với chính `tableId` đó (`RC` dựng `RoomItem3998`, `RoomItem3998.js:54` bắn `JOIN_TABLE_WITH_ID`).
-- Nút "Vào nhanh" ⇒ `client-quick-join-table-request` (`RV:150-153`).
-- `tableId` do server đặt; khuôn dùng chung của Ktek là `"<serviceId>T<6 chữ số>"` (`KtekTableWire.TableId`), vd. `3998T000001`.
-  Khuôn này giữ mã bàn tách khỏi `eui` (toàn chữ số) và khỏi `serviceId` — ba thứ dùng CHUNG một không gian khoá
-  trong khung vào game (`GS:350-352`).
+Server này mở **một bàn**. `tableId` do server đặt; khuôn dùng chung của Ktek là `"<serviceId>T<6 chữ số>"` (`KtekTableWire.TableId`),
+vd. `3998T000001`. Khuôn này giữ mã bàn tách khỏi `eui` (toàn chữ số) và khỏi `serviceId`: ba thứ dùng CHUNG một không gian khoá
+trong khung vào game (`GS:350-352`).
 
 **Ghế hiện ra khác số người ở bàn.** `Center.prefab` có `user1`…`user6` cộng `myPlayer` ⇒ bàn **hiện** 6 người khác
 cộng mình. Những người còn lại là "đứng": `GL:402-407` hiện `cps − số dòng ps`. Vậy `ps` là danh sách người được hiện
@@ -72,20 +67,18 @@ cộng mình. Những người còn lại là "đứng": `GL:402-407` hiện `cp
 
 ## 3. Ba hình dạng khung — sai một cái là hỏng im lặng
 
-Cửa cc30, phong bì `Cc30Envelope` (`{id, da:{ev, ch, svt, sid, eid, da}, v}`). Phần `da.da` có **ba** hình dạng khác nhau:
+Cửa cc30, phong bì `Cc30Envelope` (`{id, da:{ev, ch, svt, sid, eid, da}, v}`). Phần `da.da` có hai hình dạng khác nhau:
 
 | Khung | Hình dạng | Bằng chứng |
 |---|---|---|
 | `state-updated` | **LỒNG**: `data[khoá].data` | `GS:423` (phòng), `GS:546` (người chơi), `GS:766` (bàn) — đọc thẳng, không có đường lui |
 | `client-join-game-result` | **PHẲNG**: `data[khoá]` | `GS:348-379` |
-| `client-join-table-result` | **PHẲNG** | `GS:1092-1108` |
 | `multi-state-pushed` | **PHẲNG** | `GS:832-867` |
 
 `da.ch` (`channelType`) chia khung `state-updated`:
 
 | `ch` | Khoá | Thân | Đọc ở |
 |---|---|---|---|
-| `presence` (ở sảnh) | `serviceId` | phòng | `GS:422-426` |
 | `presence` (ở bàn) | `tableId` | bàn | `GS:762-800` |
 | `private` | `serviceId` | người chơi | `GS:545-558` |
 
@@ -141,11 +134,9 @@ Trần của dây: mọi số ≤ 2^53 − 1 (`CLAUDE.md` §3.2 điều 13).
 
 | Lệnh | Thân | Trả lời |
 |---|---|---|
-| `client-join-game-request` | `{serviceId, token, delay:0}` | `client-join-game-result` hoặc `join-game-denied` (`GS:334-396`) |
-| `glt` | `{token, serviceId}` | `multi-state-pushed` (`GS:925-954`); chờ 5 s (`GS:325-327`) |
-| `client-join-table-with-id-request` | `{serviceId, tableId, token, delay:0}` | `client-join-table-result` hoặc `error-pushed` (`GS:976-990`) |
-| `client-quick-join-table-request` | `{serviceId, token, delay:0}` | như trên (`GS:1137-1152`) |
-| `client-leave-table-request` | `{serviceId, token, delay:0}` | `client-leave-table-result` |
+| `client-join-game-request` | `{serviceId, token, delay:0}` | `client-join-game-result` mang bàn (§2) hoặc `join-game-denied` (`GS:334-396`) |
+| `glt` | `{token, serviceId}` | `multi-state-pushed` mang bàn (`GS:925-954`); chờ 5 s (`GS:325-327`) |
+| `client-leave-table-request` | `{serviceId, token, delay:0}` | 🔴 `client-leave-game-result` (§2), không phải `client-leave-table-result` |
 | `client-betting-request` | §5 | `state-updated` riêng (`private`) hoặc `error-pushed` |
 | `chat-message`, `get-chat-history` | §9 | `chat-message`, `chat-history`, `chat-outdate` |
 
@@ -179,7 +170,7 @@ Khi lệnh hỏng, client **trả chip về tay người chơi** chỉ với cá
 | `gn` | số ván | `DIR:391` |
 | `cs` | pha: `0` mở bàn → `1` cược → `2` hết cược → `3` kết quả → `4` xong → `0` | `GS` bảng `S`, `DIR:391-410` |
 | `st`, `nt`, `svt`, `clt` | đồng hồ, §3.2 | `TMR:74-95` |
-| `ps` | người ĐANG NGỒI: `"tên:avatar:ví:eui,…"`, ví là **xu nguyên** | `PH` |
+| `ps` | người ĐANG NGỒI: `"tên:avatar:ví:eui,…"`, ví là **xu nguyên**. `avatar` (cả ở `mdu.av`, `av` của chat, `players`) là tên khung trong atlas của client, `Avatar0`…`Avatar59`; 🔴 tên khác thì mọi người cùng khuôn mặt `Avatar0` | `PH`; `playerItem3998.js:97-108` |
 | `cps` | TỔNG người ở bàn; số người đứng hiện ra là `cps − số dòng ps` | `GL:402-407` |
 | `bds` | cược của bàn từng cửa: `"cửa:tiền,…"`, tiền **×100** | `GL:356-372` |
 | `le` | việc vừa xảy ra, §6.1 | `DIR:393` |
@@ -303,9 +294,9 @@ Năm đường, tìm bằng `grep -rn "url:"` cả bundle:
 
 | Đường | Dùng ở | Tham số |
 |---|---|---|
-| `history/getUserHistory` | lịch sử của chính người chơi | `{gameId:"ktrng_3998", size, curPage}` (`DIR:1223-1230`, `RV:177-189`, `HP:296`) |
+| `history/getUserHistory` | lịch sử của chính người chơi, mở từ menu của bàn | `{gameId:"ktrng_3998", size, curPage}` (`DIR:1223-1230`, `HP:296`) |
 | `history/getLastResult` | soi cầu lúc mở cảnh và ở bảng thống kê | `GL:499`, `StatisticPanel3998.js:310` |
-| `action/3998/getTopWinnersInfo` | bảng xếp hạng | `RV:207`, `TopWinners3998.js:146` |
+| `action/3998/getTopWinnersInfo` | bảng xếp hạng, mở từ menu của bàn | `DIR:1245-1254`, `TopWinners3998.js:146` |
 | `action/3998/getTablePlayers` | popup "danh sách người chơi" ở bàn | `ListUserPopupController3998.js:61, 95` |
 | `history/update-settings` | tắt/bật lưu lịch sử của chính người chơi | `HistorySetting3998.js:120` |
 
@@ -330,11 +321,11 @@ và yêu cầu bị chặn **không hiện trong nhật ký mạng** (`CLAUDE.md
 
 | Thứ | Vì sao chết | Bằng chứng |
 |---|---|---|
+| Cả màn phòng: danh sách bàn `tlc`/`tl`, `client-join-table-with-id-request`, `client-quick-join-table-request` | client không có sảnh bàn (§2): màn đó vẽ ở độ mờ 0, server không gửi danh sách và không nhận hai lệnh | `GS:1026-1029`, `RC:80-117`, `RoomItem3998.js:54` |
 | `client-create-table-request` | nút "Tạo bàn" chỉ `cc.log`, không bắn sự kiện nào | `RV:147-149` |
 | `client-join-table-with-password-request` | sự kiện `JOIN_TABLE_WITH_PASSWORD` chỉ được **đăng ký**, không component nào **bắn** | `DIR:64`; grep cả bundle |
 | `CREATE_TABLE_WITH_PASSWORD` | như trên | `DIR:65` |
 | `client-join-table-request` (phòng + nhóm bàn) | `JOIN_TABLE` chỉ được đăng ký; dòng bàn bắn `JOIN_TABLE_WITH_ID` | `DIR:61`, `RoomItem3998.js:54` |
-| `tl` (bàn mật khẩu) | không có đường nào tạo bàn mật khẩu | §2 |
 | `gmt` trên khung bàn | không component nào đọc | grep cả bundle |
 | Hũ / cược thưởng cửa | bundle 3998 **không có** `lbn`/`bonus` nào (grep ra 0); Super 3932 thì có (`T442/GateBonus3932.js`) | ⇒ `BonusOdds.Never` |
 
@@ -346,8 +337,8 @@ Tên lệnh của những thứ chết vẫn giữ trong `KtekTableWire` cho gam
 
 | Mã | Câu | Chốt |
 |---|---|---|
-| L-D1 | Bao nhiêu bàn công khai, và trần nào? Bàn công khai phân biệt nhau bằng **trần** (§2), không bằng mức cược. `CFG.BETTING_VALUE` là `{min: 1.000, max: 1.000.000.000}`, `CFG.CHIPS.rob` có 10 mệnh giá 1.000 → 50.000.000. | **Một bàn công khai**, mức cược tối thiểu 1.000, trần `GateLimits.Dragon` — của riêng bản này, đọc từ popup luật của chính bundle (`HelpPopup.prefab`): bằng **một phần năm**
-trần Tài Phú ở mọi dòng (Tài/Xỉu/Chẵn/Lẻ 200.000.000…). `tl` (bàn mật khẩu) để trống. Số người ngồi và số người đứng đi theo khách ảo của game. |
+| L-D1 | Bao nhiêu bàn, và trần nào? `CFG.BETTING_VALUE` là `{min: 1.000, max: 1.000.000.000}`, `CFG.CHIPS.rob` có 10 mệnh giá 1.000 → 50.000.000. | **Một bàn**, vào game là ngồi (§2), mức cược tối thiểu 1.000, trần `GateLimits.Dragon` — của riêng bản này, đọc từ popup luật của chính bundle (`HelpPopup.prefab`): bằng **một phần năm**
+trần Tài Phú ở mọi dòng (Tài/Xỉu/Chẵn/Lẻ 200.000.000…). Số người ngồi và số người đứng đi theo khách ảo của game. |
 | L-D2 | Khuôn MD5 của Super 3407 (§7.4) — `keyR` chèn giữa `key` ở vị trí `keyI`. | Chốt ở gói 2, không đoán trước ở đây. |
 | L-D3 | Cam kết ràng buộc ⇒ ván bị lái không khớp khi băm lại (§7.4). | Giữ nguyên, giống 407 và Tài Xỉu MD5 đang chạy; không hỏi chủ. Trang admin phải ghi rõ câu đó **cạnh nút đặt kết quả**, như `apps/admin/src/pages/TaiXiuMd5.tsx:31`. |
 | L-D4 | Ba đường REST thiếu ở `@genbKtekRest` (§10). | Chat này tự thêm vào `deploy/portal/Caddyfile` trong gói của mình, **kèm bài test canh tệp đó**. Lead không sửa tay lúc deploy. |

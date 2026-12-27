@@ -393,8 +393,8 @@ public sealed class SicboRestTests(PostgresFixture fixture)
                 SicboVirtualTop.Racers.ToString(CultureInfo.InvariantCulture),
         };
 
-    /// <summary>The default avatar a player is shown with: avatar_01 … avatar_20 by its id (the lobby's Avatars).</summary>
-    private static string Avatar(TestPlayer player) => $"avatar_{player.Id % 20 + 1:00}";
+    /// <summary>The avatar a player who picked none is shown with: Avatar0 … Avatar19 by its id, frames of the clients' atlas.</summary>
+    private static string Avatar(TestPlayer player) => $"Avatar{player.Id % 20}";
 
     /// <summary>The golden text with each <c>@name@</c> replaced by its value.</summary>
     private static string Fill(string template, params (string Name, object Value)[] values)

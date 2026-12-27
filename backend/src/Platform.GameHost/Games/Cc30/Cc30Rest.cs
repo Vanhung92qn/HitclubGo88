@@ -249,7 +249,7 @@ internal static partial class Cc30Rest
             Wallet: main.Gold.ToString(CultureInfo.InvariantCulture),
             UserId: session.PlayerId.ToString(CultureInfo.InvariantCulture),
             WalletVersion: main.GoldSeq.ToString(CultureInfo.InvariantCulture),
-            Avatar: AvatarOf(session.PlayerId),
+            Avatar: AvatarOf(session.PlayerId, session.AvatarId),
             Type: "USER",
             PWallet: "0",
             Currency: "VND",
@@ -340,8 +340,13 @@ internal static partial class Cc30Rest
     /// <summary>The game number as players see it (docs/HOP-DONG-SICBO.md §6 <c>gn</c>; live "#2767588").</summary>
     internal static string GameNum(long gn) => "#" + gn.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The player's avatar by name ("avatar_NN"), the one the lobby shows it with (<see cref="Avatars.UrlFor"/>).</summary>
-    internal static string AvatarOf(long playerId) => Path.GetFileNameWithoutExtension(Avatars.UrlFor(playerId));
+    /// <summary>
+    /// The player's avatar as the Ktek bundles look it up: a frame of the clients' shared atlas, "Avatar0" to "Avatar59"
+    /// (<see cref="AvatarNames"/>) — the one it picked (<paramref name="avatarId"/>), else the one its id gives. 🔴 Any other name is
+    /// "Avatar0" to them (K/T409/playerItem3998.js:97-108, K/T208/ktBasePlayer.js:114-125): the url's own "avatar_NN" put ONE face on
+    /// everybody at the table.
+    /// </summary>
+    internal static string AvatarOf(long playerId, short? avatarId = null) => AvatarNames.Of(AvatarNames.IdFor(playerId, avatarId));
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The answers' shapes: every name as the client reads it, written out (CLAUDE.md §2).

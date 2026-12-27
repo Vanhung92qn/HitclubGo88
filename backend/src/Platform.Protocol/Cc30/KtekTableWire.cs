@@ -138,25 +138,13 @@ public static class KtekTableWire
 }
 
 /// <summary>
-/// One listed table of a Ktek lobby, as a row of <c>tlc</c> (public) or <c>tl</c> (password) spells it:
-/// "&lt;id&gt;:&lt;stake&gt;:&lt;most&gt;:&lt;seats&gt;:&lt;seated&gt;" (Director3998.js:1054-1091 parses exactly these five).
-/// </summary>
-/// <param name="TableId">Its wire id (<see cref="KtekTableWire.TableId"/>).</param>
-/// <param name="Stake">The least a bet of the table takes, whole coins — the row's "Mức cược".</param>
-/// <param name="Most">The most one player may hold on the table, whole coins.</param>
-/// <param name="Seats">How many the table seats.</param>
-/// <param name="Seated">How many sit there now — the real players and the guests the table shows.</param>
-public sealed record KtekListedTable(string TableId, long Stake, long Most, int Seats, int Seated);
-
-/// <summary>
-/// The frames every crowded Ktek table writes (<see cref="KtekTableWire"/>): the lobby's list, the three joins, the pushed
-/// state, the error. What rides inside a table's or a player's frame is the game's own — these put it where the client looks.
+/// The frames a crowded Ktek table WITHOUT a table lobby writes (<see cref="KtekTableWire"/>): the join, the catch-up, the pushed
+/// state, the leave, the error. What rides inside a table's or a player's frame is the game's own — these put it where the client looks.
+/// 🔴 No table lobby: the client's <c>isLobbyMode()</c> is false (GS:1026-1029) and its scene's room view is drawn at opacity 0, so
+/// nothing a server sends brings a list of tables on screen. In is the table at once, out is out of the game.
 /// </summary>
 public static class KtekTableFrames
 {
-    /// <summary>A word that would break a packed field: its separators are the client's split characters.</summary>
-    public static bool HasSeparator(string? text) => text is not null && text.AsSpan().IndexOfAny(":,;|") >= 0;
-
     /// <summary>A name or an avatar inside a packed field: the separators replaced by a space, so no field shifts after it.</summary>
     public static string Clean(string? text) =>
         string.IsNullOrEmpty(text) ? string.Empty : string.Create(text.Length, text, static (span, value) =>
@@ -178,27 +166,6 @@ public static class KtekTableFrames
     }
 
     /// <summary>
-    /// The lobby's list, one row a table (Director3998.js:1054-1091, KNS's <c>tl</c>): the public tables go under <c>tlc</c>,
-    /// the password ones under <c>tl</c> — this server opens no password table, so <c>tl</c> stays out.
-    /// </summary>
-    public static string TableList(IReadOnlyList<KtekListedTable> tables)
-    {
-        ArgumentNullException.ThrowIfNull(tables);
-        return string.Join(',', tables.Select(table =>
-        {
-            if (HasSeparator(table.TableId))
-            {
-                throw new InvalidOperationException($"A table's id \"{table.TableId}\" is a plain word.");
-            }
-
-            return string.Create(CultureInfo.InvariantCulture, $"{table.TableId}:{table.Stake}:{table.Most}:{table.Seats}:{table.Seated}");
-        }));
-    }
-
-    /// <summary>The room under the service id: its public tables. A room with no row is a list of no rows, never a missing key.</summary>
-    public static JsonObject Room(IReadOnlyList<KtekListedTable> tables) => new() { ["tlc"] = TableList(tables) };
-
-    /// <summary>
     /// <c>state-updated</c>, NESTED (GS:418-427, 537-559, 762-800): the body under <paramref name="key"/> and a second
     /// <c>data</c>. <paramref name="key"/> is the table's id on its channel, the service id on the room's and on the player's
     /// own. The envelope's <c>da.ch</c> says which (<see cref="Cc30Envelope.ChannelType"/>).
@@ -211,87 +178,62 @@ public static class KtekTableFrames
     }
 
     /// <summary>
-    /// <c>client-join-game-result</c>, FLAT (GS:346-381): <c>extendData.mdu</c> — the player as the lobby shows it, without
-    /// which the client goes to panic — and the room under the service id. A player already seated goes straight back:
-    /// <c>extendData.tableId</c>, the table frame under that id, the player's own under its user id.
+    /// <c>client-join-game-result</c>, FLAT, the player AT the table (GS:346-367): <c>extendData.tableId</c> names it, its frame is
+    /// under that id and the player's own under its user id — either missing sends the client to panic — and <c>extendData.mdu</c> is
+    /// the player as the game shows it. 🔴 An answer without <c>extendData.tableId</c> takes the client to its room view, which is
+    /// never on screen: the player stands before an empty background.
     /// </summary>
     public static JsonObject JoinGameResult(
-        string serviceId,
-        IReadOnlyList<KtekListedTable> tables,
         string userId,
         string displayName,
         string avatar,
         long money,
-        (string TableId, JsonObject Table, JsonObject Player)? seated,
+        string tableId,
+        JsonObject table,
+        JsonObject player,
         string? commandId)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(serviceId);
-        ArgumentException.ThrowIfNullOrEmpty(userId);
-        var extend = new JsonObject
-        {
-            ["mdu"] = new JsonObject { ["av"] = Clean(avatar), ["dn"] = Clean(displayName), ["eui"] = userId, ["mn"] = money },
-        };
-        var json = new JsonObject { ["extendData"] = extend, [serviceId] = Room(tables) };
-        if (seated is { } at)
-        {
-            extend["tableId"] = at.TableId;
-            json[at.TableId] = at.Table;
-            json[userId] = at.Player;
-        }
-
-        AddCommand(json, commandId);
-        return json;
-    }
-
-    /// <summary>
-    /// <c>client-join-table-result</c>, FLAT (GS:1091-1108): <c>groupId</c> names the table, whose frame is under that id and
-    /// whose player frame is under the user's id. A frame missing either sends the client to panic.
-    /// </summary>
-    public static JsonObject JoinTableResult(string userId, string tableId, JsonObject table, JsonObject player, string? commandId)
     {
         ArgumentException.ThrowIfNullOrEmpty(userId);
         ArgumentException.ThrowIfNullOrEmpty(tableId);
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(player);
-        var json = new JsonObject { ["groupId"] = tableId, [tableId] = table, [userId] = player };
+        var json = new JsonObject
+        {
+            ["extendData"] = new JsonObject
+            {
+                ["mdu"] = new JsonObject { ["av"] = Clean(avatar), ["dn"] = Clean(displayName), ["eui"] = userId, ["mn"] = money },
+                ["tableId"] = tableId,
+            },
+            [tableId] = table,
+            [userId] = player,
+        };
         AddCommand(json, commandId);
         return json;
     }
 
     /// <summary>
-    /// <c>multi-state-pushed</c> answering a <c>glt</c>, FLAT (GS:832-867): seated, the player's own frame under its user id —
-    /// 🔴 its <c>tbId</c> names the table frame beside it, NOT <c>tableId</c> — and the table's beside it; in the lobby, the
-    /// room under the service id.
+    /// <c>multi-state-pushed</c> answering a <c>glt</c>, FLAT (GS:832-867): the player's own frame under its user id — 🔴 its
+    /// <c>tbId</c> names the table frame beside it, NOT <c>tableId</c>; without it the client leaves the table for its room view —
+    /// and the table's.
     /// </summary>
-    public static JsonObject MultiState(
-        string serviceId,
-        string userId,
-        IReadOnlyList<KtekListedTable> tables,
-        (string TableId, JsonObject Table, JsonObject Player)? seated,
-        string? commandId)
+    public static JsonObject MultiState(string userId, string tableId, JsonObject table, JsonObject player, string? commandId)
     {
-        ArgumentException.ThrowIfNullOrEmpty(serviceId);
         ArgumentException.ThrowIfNullOrEmpty(userId);
-        JsonObject json;
-        if (seated is { } at)
-        {
-            at.Player["tbId"] = at.TableId;
-            json = new JsonObject { [userId] = at.Player, [at.TableId] = at.Table };
-        }
-        else
-        {
-            json = new JsonObject { [serviceId] = Room(tables) };
-        }
-
+        ArgumentException.ThrowIfNullOrEmpty(tableId);
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(player);
+        player["tbId"] = tableId;
+        var json = new JsonObject { [userId] = player, [tableId] = table };
         AddCommand(json, commandId);
         return json;
     }
 
     /// <summary>
-    /// <c>client-leave-table-result</c>: its data must not be empty — the client then goes to the lobby and asks for it by a
-    /// join of the game (KNS:835-868).
+    /// <c>client-leave-game-result</c>, answering a <c>client-leave-table-request</c>: the client goes to the portal's lobby
+    /// (GS:1067-1071). 🔴 Not <c>client-leave-table-result</c>, which this client also takes: it joins the game again on it
+    /// (GS:1061-1066) and would sit down at the table it has just left.
     /// </summary>
-    public static JsonObject LeaveTableResult(string serviceId, string? commandId)
+    public static JsonObject LeaveGameResult(string serviceId, string? commandId)
     {
         ArgumentException.ThrowIfNullOrEmpty(serviceId);
         var json = new JsonObject { ["serviceId"] = serviceId };

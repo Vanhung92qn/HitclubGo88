@@ -23,6 +23,9 @@ internal interface ICc30Member
 
     string DisplayName { get; }
 
+    /// <summary>The avatar its player is shown with, by the atlas's own name (<see cref="Cc30Session.Avatar"/>).</summary>
+    string Avatar { get; }
+
     /// <summary>A message of the table's channel, encoded once for all: queued only once this socket opened that channel.</summary>
     void SendTable(Cc30WireMessage[] group);
 
@@ -121,7 +124,7 @@ internal class Cc30Table
         }
     }
 
-    /// <summary>The avatar the player is shown with, by name ("avatar_NN"): the lobby's, as the REST login gives it.</summary>
+    /// <summary>The avatar a guest is shown with, by the atlas's own name (<see cref="Cc30Rest.AvatarOf"/>): a bot picks none.</summary>
     public static string AvatarOf(long playerId) => Cc30Rest.AvatarOf(playerId);
 
     /// <summary>The socket joined the table with the player's balances as read for its join.</summary>
@@ -130,7 +133,7 @@ internal class Cc30Table
         ArgumentNullException.ThrowIfNull(session);
         lock (_lock)
         {
-            Admit(session.PlayerId, session.DisplayName, balances).Sessions.Add(session);
+            Admit(session.PlayerId, session.DisplayName, session.Avatar, balances).Sessions.Add(session);
         }
     }
 
@@ -151,7 +154,7 @@ internal class Cc30Table
     {
         lock (_lock)
         {
-            Admit(playerId, displayName, balances);
+            Admit(playerId, displayName, AvatarOf(playerId), balances);
         }
     }
 
@@ -276,7 +279,7 @@ internal class Cc30Table
     {
         lock (_lock)
         {
-            return [.. _members.Values.Select(member => new Cc30TableSeat(member.PlayerId, member.DisplayName, AvatarOf(member.PlayerId), member.Balances.Gold))
+            return [.. _members.Values.Select(member => new Cc30TableSeat(member.PlayerId, member.DisplayName, member.Avatar, member.Balances.Gold))
                 .Concat(_guests.Values.Where(guest => !_members.ContainsKey(guest.PlayerId)).Select(SeatOf))
                 .OrderByDescending(seat => seat.Money)
                 .ThenBy(seat => seat.PlayerId)];
@@ -293,7 +296,7 @@ internal class Cc30Table
             {
                 if (_members.TryGetValue(playerId, out var member))
                 {
-                    seats.Add(new Cc30TableSeat(playerId, member.DisplayName, AvatarOf(playerId), member.Balances.Gold));
+                    seats.Add(new Cc30TableSeat(playerId, member.DisplayName, member.Avatar, member.Balances.Gold));
                 }
                 else if (_guests.TryGetValue(playerId, out var guest))
                 {
@@ -322,7 +325,7 @@ internal class Cc30Table
             ["senderName"] = writerName,
             ["content"] = writerId.ToString(CultureInfo.InvariantCulture) + Cc30Wire.ChatIdSeparator + text,
             ["groupId"] = TableId,
-            ["av"] = AvatarOf(writerId),
+            ["av"] = AvatarShown(writerId),
         };
         _chat.Add(line);
         var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
@@ -341,16 +344,25 @@ internal class Cc30Table
     public Task RestoreChatAsync(CancellationToken cancellationToken) => _chat.RestoreAsync(cancellationToken);
 
     // The player at the table, with the balances read for its join; seated at once if a seat is free to it. Under the lock.
-    private Member Admit(long playerId, string displayName, PlayerBalances balances)
+    private Member Admit(long playerId, string displayName, string avatar, PlayerBalances balances)
     {
         if (!_members.TryGetValue(playerId, out var member))
         {
-            _members[playerId] = member = new Member(playerId, displayName, balances);
+            _members[playerId] = member = new Member(playerId, displayName, avatar, balances);
         }
 
         member.Offer(balances);
         SeatIfStanding(playerId);
         return member;
+    }
+
+    // The avatar a writer sits with: a player's own, a guest's by its id.
+    private string AvatarShown(long writerId)
+    {
+        lock (_lock)
+        {
+            return _members.TryGetValue(writerId, out var member) ? member.Avatar : AvatarOf(writerId);
+        }
     }
 
     // Everybody at the table with the money the table holds, the richest first (ties: the lower id). Under the lock.
@@ -403,11 +415,13 @@ internal class Cc30Table
         }
     }
 
-    private sealed class Member(long playerId, string displayName, PlayerBalances balances)
+    private sealed class Member(long playerId, string displayName, string avatar, PlayerBalances balances)
     {
         public long PlayerId { get; } = playerId;
 
         public string DisplayName { get; } = displayName;
+
+        public string Avatar { get; } = avatar;
 
         public PlayerBalances Balances { get; private set; } = balances;
 

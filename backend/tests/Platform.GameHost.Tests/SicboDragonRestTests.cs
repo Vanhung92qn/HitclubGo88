@@ -177,7 +177,7 @@ public sealed class SicboDragonRestTests(PostgresFixture fixture)
 
         var real = Fill(
             """{"data":{"winners":[{"rank":1,"displayName":"name@id@","winAmount":10000,"avt":"@avt@"}]}}""",
-            ("id", winner.Id), ("avt", $"avatar_{winner.Id % 20 + 1:00}"));
+            ("id", winner.Id), ("avt", $"Avatar{winner.Id % 20}"));
         await using (var off = await StartAsync(db, identity, virtualTable: true, virtualTop: false))
         {
             Assert.Equal(real, await GetAsync(off.GetTestClient(), token, $"{SicboDragonRest.TopWinnersPath}?size=100&c=VND"));

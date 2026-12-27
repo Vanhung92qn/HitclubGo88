@@ -24,12 +24,9 @@ public static class SicboDragonWire
     public const string LeaveTable = KtekTableWire.LeaveTable;
     public const string SendChat = KtekTableWire.SendChat;
     public const string ReadChat = KtekTableWire.ReadChat;
-    public const string JoinTableWithId = KtekTableWire.JoinTableWithId;
-    public const string QuickJoinTable = KtekTableWire.QuickJoinTable;
     public const string JoinGameResult = KtekTableWire.JoinGameResult;
     public const string JoinGameDenied = KtekTableWire.JoinGameDenied;
-    public const string JoinTableResult = KtekTableWire.JoinTableResult;
-    public const string LeaveTableResult = KtekTableWire.LeaveTableResult;
+    public const string LeaveGameResult = KtekTableWire.LeaveGameResult;
     public const string StateUpdated = KtekTableWire.StateUpdated;
     public const string MultiState = KtekTableWire.MultiState;
     public const string Error = KtekTableWire.Error;
@@ -38,9 +35,6 @@ public static class SicboDragonWire
     public const string SystemChat = KtekTableWire.SystemChat;
     public const string Private = Cc30Wire.Private;
     public const string Presence = Cc30Wire.Presence;
-
-    /// <summary>The lobby's channel: the table list is pushed here (GS:417, 433).</summary>
-    public static string RoomChannel { get; } = KtekTableWire.RoomChannel(ServiceId);
 
     /// <summary>Opened beside the table's, and left with it (GS:461-463, 746-750).</summary>
     public static string NotifyChannel { get; } = KtekTableWire.NotifyChannel(ServiceId);

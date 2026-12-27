@@ -109,6 +109,8 @@ internal sealed partial class BaccaratSession : ICc30Seat, ICc30Member
 
     public string DisplayName => _socket.DisplayName;
 
+    public string Avatar => _socket.Avatar;
+
     /// <summary>The player's id as the client knows it: its user id (auth/token/login), the key of its row in nlr and mst.</summary>
     public string UserId => _socket.UserId;
 
@@ -451,7 +453,7 @@ internal sealed partial class BaccaratSession : ICc30Seat, ICc30Member
             version,
             view.Round.Gn,
             BaccaratWire.TableId,
-            new Cc30TableSeat(PlayerId, DisplayName, BaccaratRoom.AvatarOf(PlayerId), gold),
+            new Cc30TableSeat(PlayerId, DisplayName, Avatar, gold),
             stakes,
             index,
             lastIndex);

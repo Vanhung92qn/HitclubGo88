@@ -24,8 +24,8 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Sicbo Dragon (2407) end to end on a generation-B portal's game host — the real host on its one cc30 socket path, a real database, the
-/// socket spoken as the Ktek bundle 3998 speaks it (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md): the lobby and its one public table, the join by
-/// id and the quick join, the catch-up, a bet and its resend, the table's and the player's frames through a whole round, the settlement
+/// socket spoken as the Ktek bundle 3998 speaks it (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md): the join of the game that is the join of its one
+/// table, the catch-up on a new socket, a bet and its resend, the table's and the player's frames through a whole round, the settlement
 /// against the ledger, the chat, and the leave.
 /// </summary>
 public sealed class SicboDragonGatewayTests(PostgresFixture fixture)
@@ -50,37 +50,35 @@ public sealed class SicboDragonGatewayTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>
-    /// One player's round: the lobby's one public row, the table by that row's id, a bet on Tài, the same command sent again (taken once),
-    /// a second command raising the TOTAL on the gate, the finish with the result and the money, and the leave.
+    /// One player's round: the table on joining the game, a bet on Tài, the same command sent again (taken once), a second command raising
+    /// the TOTAL on the gate, the finish with the result and the money, and the leave to the portal's lobby.
     /// </summary>
     [Fact]
     public async Task A_round_at_the_public_table_is_played_through_the_socket_and_paid_as_its_frames_tell()
     {
         await using var host = await HostAsync();
         var player = await host.SignUpAsync("sbd2407a", "rongmot");
+
+        // The avatar picked in the portal's own popup is the face at the table: a frame of the clients' atlas, by its name there — any
+        // other name is Avatar0 to the bundle (playerItem3998.js:97-108), one face for everybody.
+        await host.PickAvatarAsync(player.PlayerId, "Avatar41");
         await using var seat = await host.SeatAsync(player);
         var me = seat.UserId;
         var tableId = SicboDragonWire.TableId(1);
 
-        // The lobby (GS:346-381): the player as it shows them, and ONE public row — id, stake, the most on a gate, its seats, the people
-        // at it. A socket that has not joined a table is told no tableId.
+        // 🔴 The join of the game is the table itself (GS:346-367): the answer names it, its frame under its id and the player's own under
+        // the user's. This client has no table lobby (GS:1026-1029) — a list of tables would leave the player before an empty background.
         var joined = await seat.JoinGameAsync("j");
         var mdu = joined["extendData"]!["mdu"]!;
         Assert.Equal((me, "rongmot", Grant), (Str(mdu["eui"]), Str(mdu["dn"]), mdu["mn"]!.GetValue<long>()));
-        Assert.Null(joined["extendData"]!["tableId"]);
-        var row = Assert.Single(Str(joined[SicboDragonWire.ServiceId]!["tlc"]).Split(',')).Split(':');
-        Assert.Equal(
-            (tableId, "1000", SicboDragonSession.MostOnAGate(SicboVariants.Dragon).ToString(CultureInfo.InvariantCulture), "7"),
-            (row[0], row[1], row[2], row[3]));
-        Assert.True(int.Parse(row[4], CultureInfo.InvariantCulture) >= 0);
+        Assert.Equal("Avatar41", Str(mdu["av"]));
+        Assert.Equal(tableId, Str(joined["extendData"]!["tableId"]));
+        Assert.Null(joined[SicboDragonWire.ServiceId]);
+        var table = joined[tableId]!.AsObject();
+        var mine = joined[me]!.AsObject();
 
-        // The table's channel, then the table by the row's id (GS:1091-1108): the table frame under its id, the player's under the user's.
+        // Then the table's channel, as the client opens it once it is there (GS:460-463).
         await seat.Raw.OpenChannelAsync(SicboDragonWire.NamespaceOf(SicboDragonWire.TableChannel(tableId)));
-        await seat.RequestAsync(SicboDragonWire.JoinTableWithId, "t-1", new JsonObject { ["tableId"] = tableId });
-        var sat = (await seat.NextAsync(m => m.Event == SicboDragonWire.JoinTableResult)).Data;
-        Assert.Equal((tableId, "t-1"), (Str(sat["groupId"]), Str(sat["commandId"])));
-        var table = sat[tableId]!.AsObject();
-        var mine = sat[me]!.AsObject();
         Assert.Equal((tableId, Grant), (Str(table["tableId"]), mine["mn"]!.GetValue<long>()));
         Assert.Equal(Str(table["gn"]), Str(mine["gn"]));
         Assert.Equal(52, Str(table["mxa"]).Split(',').Length);
@@ -112,6 +110,7 @@ public sealed class SicboDragonGatewayTests(PostgresFixture fixture)
         var withBet = await seat.TableAsync(frame => Str(frame["gn"]) == gn && frame["bds"] is not null && Str(frame["bds"]).Contains("3:80", StringComparison.Ordinal));
         Assert.Contains("3:80", Str(withBet["bds"]), StringComparison.Ordinal);
         Assert.Contains(me, Str(withBet["ps"]), StringComparison.Ordinal);
+        Assert.Contains("rongmot:Avatar41:", Str(withBet["ps"]), StringComparison.Ordinal);
         Assert.True(withBet["cps"]!.GetValue<int>() >= 1);
 
         // The result, on the table's frame: the commitment opens — its keyR is the dice in brackets and its key carries the separator, so
@@ -147,45 +146,38 @@ public sealed class SicboDragonGatewayTests(PostgresFixture fixture)
             Assert.Null(finish["brs"]);
         }
 
-        // The leave: its answer is not empty, and the lobby's row holds the table again.
+        // 🔴 The leave is out of the GAME (GS:1067-1071), to the portal's lobby: on client-leave-table-result this client joins the game
+        // again (GS:1061-1066) and would be back at the table.
         await seat.RequestAsync(SicboDragonWire.LeaveTable, "l-1");
-        var left = (await seat.NextAsync(m => m.Event == SicboDragonWire.LeaveTableResult)).Data;
-        Assert.Equal((SicboDragonWire.ServiceId, "l-1"), (Str(left["serviceId"]), Str(left["commandId"])));
+        var left = await seat.NextAsync(m => m.Event is SicboDragonWire.LeaveGameResult or KtekTableWire.LeaveTableResult);
+        Assert.Equal(SicboDragonWire.LeaveGameResult, left.Event);
+        Assert.Equal((SicboDragonWire.ServiceId, "l-1"), (Str(left.Data["serviceId"]), Str(left.Data["commandId"])));
     }
 
     /// <summary>
-    /// The catch-up and the chat: a <c>glt</c> in the lobby answers the room, one at the table answers the player's own frame naming the
-    /// table in <c>tbId</c>; a line is pushed to the table's channel and kept for the history.
+    /// The catch-up and the chat: a reconnected client asks on a new socket that has joined nothing, and is at the table — its own frame
+    /// names it in <c>tbId</c> —; a line of its own is then pushed to the table's channel and kept for the history.
     /// </summary>
     [Fact]
-    public async Task A_catch_up_answers_the_room_or_the_table_and_a_line_is_told_and_kept()
+    public async Task A_catch_up_on_a_new_socket_is_at_the_table_and_a_line_is_told_and_kept()
     {
         await using var host = await HostAsync();
         var player = await host.SignUpAsync("sbd2407b", "ronghai");
+        var tableId = SicboDragonWire.TableId(1);
+        await using (var dropped = await host.SeatAsync(player))
+        {
+            await dropped.JoinGameAsync("j");
+        }
+
+        // The connection dropped: the client reconnects and asks for the latest state, never for the game again (GS:832-867).
         await using var seat = await host.SeatAsync(player);
         var me = seat.UserId;
-        var tableId = SicboDragonWire.TableId(1);
-
-        await seat.JoinGameAsync("j");
-
-        // In the lobby: the room under the service id, no table frame (GS:832-867).
         await seat.RequestAsync(SicboDragonWire.LatestState, "g-1");
-        var lobby = (await seat.NextAsync(m => m.Event == SicboDragonWire.MultiState)).Data;
-        Assert.Equal("g-1", Str(lobby["commandId"]));
-        Assert.NotNull(lobby[SicboDragonWire.ServiceId]!["tlc"]);
-        Assert.Null(lobby[tableId]);
-
-        // The quick join names no table: this server has one, and both joins reach it (RV:150-153).
-        await seat.Raw.OpenChannelAsync(SicboDragonWire.NamespaceOf(SicboDragonWire.TableChannel(tableId)));
-        await seat.RequestAsync(SicboDragonWire.QuickJoinTable, "q-1");
-        var sat = (await seat.NextAsync(m => m.Event == SicboDragonWire.JoinTableResult)).Data;
-        Assert.Equal(tableId, Str(sat["groupId"]));
-
-        // At the table: the player's own frame, whose tbId names the table frame beside it.
-        await seat.RequestAsync(SicboDragonWire.LatestState, "g-2");
         var at = (await seat.NextAsync(m => m.Event == SicboDragonWire.MultiState)).Data;
+        Assert.Equal("g-1", Str(at["commandId"]));
         Assert.Equal((tableId, tableId), (Str(at[me]!["tbId"]), Str(at[tableId]!["tableId"])));
         Assert.Null(at[me]!["tableId"]);
+        await seat.Raw.OpenChannelAsync(SicboDragonWire.NamespaceOf(SicboDragonWire.TableChannel(tableId)));
 
         // A line of the player's own, under its own id: pushed to the table's channel, then read back from the history.
         await seat.ChatAsync(me + Cc30Wire.ChatIdSeparator + "chào cả nhà");
@@ -348,6 +340,10 @@ public sealed class SicboDragonGatewayTests(PostgresFixture fixture)
             Assert.True(result.Succeeded, result.Error?.Message);
             return result.Value!;
         }
+
+        /// <summary>The player picks a frame of the clients' atlas, as the portal's update-info stores it.</summary>
+        public async Task PickAvatarAsync(long playerId, string frame) =>
+            Assert.True(await Identity.SetAvatarAsync(playerId, AvatarNames.IdOf(frame)!.Value, Ct));
 
         public Task<long> BalanceAsync(long playerId) => Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = {playerId}");
 

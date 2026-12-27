@@ -1,25 +1,28 @@
 #!/usr/bin/env node
 // Sicbo Dragon (the lobby's tile ktrng_3998, the game 2407 in the books; docs/cong/go88/HOP-DONG-SICBO-DRAGON.md) through a gen B portal's
 // client: the released web build, on the site e2e/genb-local.mjs makes (phase sicbodragon-flow), in a phone's Chromium, driven through the
-// client's own components. The first CROWDED Ktek table game of this repository — a room list, one public table, seats, guests, chat — so
-// this phase is what proves the long-key cc30 door, the five phases, the commitment and the money of 3998 against a real browser.
+// client's own components. The first CROWDED Ktek table game of this repository — one table, seats, guests, chat — so this phase is what
+// proves the long-key cc30 door, the five phases, the commitment and the money of 3998 against a real browser.
+// 🔴 This client has no table lobby (gameState3998.js:1026-1029 isLobbyMode is false, its room view is drawn at opacity 0): the tile IS the
+// table and leaving it is the portal's lobby. What a player needs is therefore demanded ON SCREEN here (`seen` walks every parent), and the
+// way out is the table's own menu button — a run that called the components instead passed while a player saw an empty red background.
 //   1. 2407's switch opened on this run's database (the worker's game-switch); logged in through the login popup (the captcha's answer
 //      read from the test database); the lobby's balance = the ledger's
 //   2. the tile ktrng_3998 opens the SCENE R3998 (not a mini game over the lobby); the cc30 socket on the site (socket.io 2,
-//      /socket.io/), client-join-game-request answered with the lobby's ONE public row (tlc, contract §2 L-D1)
-//   3. the room list holds that one row — its table id, its stake, the most on a gate, its seats — and a tap on the row joins the table
-//      by id: client-join-table-with-id-request answered with the table frame (52 ceilings, the chip ladder the SERVER sends, the round's
-//      md5) beside the player's own frame carrying the wallet the ledger holds
+//      /socket.io/), client-join-game-request answered with the TABLE: its frame (52 ceilings, the chip ladder the SERVER sends, the
+//      round's md5) beside the player's own frame carrying the wallet the ledger holds
+//   3. the board, the chips and the menu button are on the player's screen, and the client asked for no other join
 //   4. the table is crowded: guests in the seats, the audience counted, their chips on the gates (the virtual table, display-only)
 //   5. a round an operator set to 6-5-4 (Tài): 10,000 on Tài through the client's own gate — the request naming the player's TOTAL on the
 //      gate in whole coins, the frames telling it back in hundredths —, the books holding the bet, and the settlement paying 2 × 10,000
 //   6. the commitment opens with that round: keyR in brackets, and md5(keyR + key) is the md5 the table carried before it
 //   7. a round an operator set to 1-2-3 (Xỉu): the same 10,000 on Tài comes back with nothing, and the ledger agrees
 //   8. the guests chat and the client's own box holds the lines; a line of the player's own goes out and comes back
-//   9. the popups: the statistics (getLastResult) and the player list (getTablePlayers) at the table, the rounds' history
-//      (getUserHistory) and the day's top winners (getTopWinnersInfo) on the room list
-//  10. out of the table to the room list and back in mid-round: the table's snapshot carries the running round, the result before it
-//      (the tail of rh, which the panel beside the board prints) and the stake the player then lays
+//   9. the popups: the statistics (getLastResult), the player list (getTablePlayers), and from the table's menu the rounds' history
+//      (getUserHistory) and the day's top winners (getTopWinnersInfo)
+//  10. out by the menu's leave button, answered client-leave-game-result: the portal's lobby, live; then the tile again, mid-round: the
+//      table on screen, its snapshot carrying the running round, the result before it (the tail of rh, which the panel beside the board
+//      prints) and the stake the player then lays
 //  11. the money: the books' settled rounds of this player = the ledger, and every Sicbo transaction sums to zero
 // Every step demands no CSP violation, no uncaught error (the client's own throws, through cc._throw, among them), no request to another
 // origin, no HTTP 5xx, every socket on the site.
@@ -67,12 +70,12 @@ const WON_DICE = [6, 5, 4];
 const LOST_DICE = [1, 2, 3];
 // The wire's own names (contract §3): the long-key Ktek dialect.
 const JOIN_GAME = 'client-join-game-request';
-const JOIN_TABLE = 'client-join-table-with-id-request';
 const BET_REQUEST = 'client-betting-request';
 const LEAVE_REQUEST = 'client-leave-table-request';
 const JOIN_GAME_RESULT = 'client-join-game-result';
-const JOIN_TABLE_RESULT = 'client-join-table-result';
-const LEAVE_TABLE_RESULT = 'client-leave-table-result';
+const LEAVE_GAME_RESULT = 'client-leave-game-result';
+// The room view's two joins: a client without a table lobby never sends either.
+const TABLE_JOINS = ['client-join-table-with-id-request', 'client-quick-join-table-request'];
 const STATE_UPDATED = 'state-updated';
 const CHAT_MESSAGE = 'chat-message';
 // The phases the frames carry (contract §3.2; Director3998.js:388-410).
@@ -284,34 +287,32 @@ function installHelpers() {
     // bundle's own scripts reach it from; nothing else of 3998 is a scene component with a stable name.
     director() { const g = this.mod('GlobalVar3998'); const d = g ? g.DIRECTOR : null; return d && d.isValid !== false ? d : null; },
     center() { const d = this.director(); return d && d.gameLayer ? d.gameLayer.centerLayer : null; },
-    // The room list as the client parsed it from tlc (Director3998.js:1054-1089) and the rows its view holds now.
-    rooms() {
-      const view = this.live('RoomView3998');
-      const container = this.live('RoomContainer3998');
-      if (!container) return null;
-      const ctrl = container.listViewCtrl;
+    // What of the table is on the player's screen: the board's gates, the chips to bet with, and the button that opens the menu.
+    onScreen() {
+      const center = this.center();
+      const menu = this.live('SettingButton3998');
+      const items = (center && center.bettingBox && center.bettingBox.betItems) || [];
       return {
-        shown: Boolean(view) && this.seen(view.node),
-        rows: (container.tableListData || []).flat().map((r) => ({ ...r })),
-        listed: ((ctrl && ctrl.listData) || []).map((r) => ({ ...r })),
+        gates: items.filter((b) => b && this.seen(b.node)).length,
+        chips: center && center.chipHolder && center.chipHolder.chipsArr ? center.chipHolder.chipsArr.filter((c) => this.seen(c)).length : 0,
+        menu: Boolean(menu) && this.seen(menu.btnSetting),
+        waiting: this.all('WaitingR3998').some((w) => w.isValid && this.seen(w.node)),
       };
     },
-    // A tap on a row of the room list: the item fires JOIN_TABLE_WITH_ID with the row's table id (T413/RoomItem3998.js:48-52).
-    joinTable(tableId) {
-      const container = this.live('RoomContainer3998');
-      const ctrl = container && container.listViewCtrl;
-      const items = (ctrl && ctrl.items) || [];
-      for (const node of items) {
-        const item = node.getComponent('RoomItem3998');
-        const row = item && ctrl.listData ? ctrl.listData[item.index] : null;
-        if (row && String(row.tableId) === String(tableId)) {
-          node.emit('click');
-          return 'row tapped';
-        }
-      }
-      const view = this.live('RoomView3998');
-      if (view && typeof view.onQuickJoinClicked === 'function') { view.onQuickJoinClicked(); return 'quick join (no row on screen)'; }
-      return 'no room list';
+    // The table's own menu (T408/SettingButton3998.js): its button slides the no-lobby bar in, whose buttons are the ways out of the
+    // table (leave) and to its lists (history, top). Each press is a player's: a button that is not on screen is not pressed.
+    openMenu() {
+      const menu = this.live('SettingButton3998');
+      if (!menu) return 'no menu';
+      if (menu.isShowSetting) return 'open';
+      return this.press(menu.btnSetting.getComponent(cc.Button)) ? 'pressed' : 'the menu button cannot be pressed';
+    },
+    pressMenu(which) {
+      const menu = this.live('SettingButton3998');
+      const node = menu ? { leave: menu.btnLeave_nlb, history: menu.btnHistory_nlb, top: menu.btnTopWinner_nlb }[which] : null;
+      if (!node) return `no ${which} button`;
+      if (!menu.isShowSetting || !menu.settingOutTouch.active) return 'the menu is not open yet';
+      return this.press(node.getComponent(cc.Button)) ? 'pressed' : `the ${which} button cannot be pressed`;
     },
     // What the table shows now, from the director's own copies of the frames.
     table() {
@@ -427,22 +428,12 @@ function installHelpers() {
         history: shown('HistoryPopup3998'), top: shown('TopWinners3998'),
       };
     },
-    // The room list's own buttons (T413/RoomView3998.js:162-168): the day's top winners and this player's rounds.
-    roomButton(which) {
-      const view = this.live('RoomView3998');
-      if (!view) return 'no room list';
-      const button = which === 'rank' ? view.btnRank : view.btnHistory;
-      if (!button) return `no ${which} button`;
-      button.node.emit('click');
-      return 'pressed';
-    },
-    // Out of the table, back to the room list (SettingButton3998's leave → BACK_TO_ROOM_LIST → checkRegisLeaveTable). With money in the
-    // running round the client only REGISTERS the leave, which is its own rule — this run leaves between rounds.
-    leaveTable() {
-      const d = this.director();
-      if (!d) return 'no game';
-      d.onBackToRoomList();
-      return 'left';
+    // The two lists the menu opens, closed by their own button (its prefab's clickEvents call `hide`): asked until it is gone.
+    closeList(name) {
+      const popup = this.all(name).filter((p) => p && p.isValid).find((p) => this.seen(p.node)) || null;
+      if (!popup) return 'closed';
+      this.pressHandler('hide', undefined, popup.node);
+      return 'closing';
     },
   };
   window.__sbd = h;
@@ -524,6 +515,28 @@ const tableFrames = (from = 0) => frames('presence', TABLE, from);
 const playerFrames = (from = 0) => frames('private', SERVICE, from);
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const table = (page) => ev(page, () => window.__sbd.table());
+// A button of the table's menu, as a player reaches it: the menu opened, then the button once the bar has slid in.
+async function fromMenu(page, which) {
+  const opened = await until(async () => { const r = await ev(page, () => window.__sbd.openMenu()); return r === 'pressed' || r === 'open' ? r : null; }, 20_000, 500);
+  if (!opened) return 'the menu does not open';
+  await shot(page, `menu-${which}`);
+  return (await until(async () => ((await ev(page, (w) => window.__sbd.pressMenu(w), which)) === 'pressed' ? 'pressed' : null), 10_000, 250))
+    ?? await ev(page, (w) => window.__sbd.pressMenu(w), which);
+}
+// The table as the tile brings it: on the wire, in the client's hands, and on the screen.
+async function throughTheTile(page) {
+  const from = rec.cc30.length;
+  const opened = await ev(page, (id) => window.__sbd.openGame(id), TILE);
+  const joined = await until(() => cc30('in', JOIN_GAME_RESULT, from)[0], 150_000);
+  const seated = await until(async () => { const t = await table(page).catch(() => null); return t?.setUp && t.phase !== null ? t : null; }, 90_000);
+  // The layer fades in over half a second behind the scene's own curtain; what counts is that it ends up in front of the player.
+  const screen = await until(async () => {
+    const s = await ev(page, () => window.__sbd.onScreen()).catch(() => null);
+    return s && s.gates === 52 && s.chips >= 1 && s.menu && !s.waiting ? s : null;
+  }, 30_000, 500) ?? await ev(page, () => window.__sbd.onScreen()).catch(() => null);
+  return { opened, body: joined?.data ?? null, seated, screen, joins: rec.cc30.slice(from).filter((m) => m.direction === 'out' && TABLE_JOINS.includes(m.ev)).length };
+}
+const isOnScreen = (screen) => screen?.gates === 52 && screen.chips >= 1 && screen.menu === true;
 const shot = (page, name) => page.screenshot({ path: path.join(cfg.artifacts, `sicbodragon-${cfg.portal}-${name}.png`) }).catch(() => {});
 
 // ------------------------------------------------------------------------------------------------ the steps
@@ -610,40 +623,25 @@ async function main() {
     await attach(context, page);
     const startedWith = await logIn(page);
 
-    // 2. The tile: the scene, and the lobby's one public row.
-    const fromJoin = rec.cc30.length;
-    const opened = await ev(page, (id) => window.__sbd.openGame(id), TILE);
-    const joined = await until(() => cc30('in', JOIN_GAME_RESULT, fromJoin)[0], 150_000);
-    const lobbyBody = joined ? joined.data?.[SERVICE] ?? null : null;
-    const rooms = await until(() => ev(page, () => window.__sbd.rooms()).then((r) => (r && r.rows.length ? r : null)).catch(() => null), 60_000);
-    await shot(page, 'rooms');
-    const row = rooms?.rows?.[0] ?? null;
-    rec.step(`the tile ${TILE}: the scene R3998, and ${JOIN_GAME} answered with the lobby's one public row`,
-      Boolean(joined) && typeof lobbyBody?.tlc === 'string' && lobbyBody.tlc.split(',').length === 1
-      && rooms?.rows.length === 1 && row?.tableId === TABLE && row.betAmount === 1_000 && row.capacity === 7 && row.isPrivate === false,
-      { opened, tlc: lobbyBody?.tlc ?? null, rooms: rooms?.rows ?? null, shown: rooms?.shown ?? null });
-
-    // 3. The table, joined by a tap on that row.
-    const fromTable = rec.cc30.length;
-    const tapped = await ev(page, (id) => window.__sbd.joinTable(id), TABLE);
-    const request = await until(() => cc30('out', JOIN_TABLE, fromTable)[0], 30_000);
-    const sat = await until(() => cc30('in', JOIN_TABLE_RESULT, fromTable)[0], 60_000);
-    const body = sat ? sat.data ?? null : null;
-    const seated = await until(async () => { const t = await table(page); return t?.setUp && t.phase !== null ? t : null; }, 90_000);
+    // 2-3. The tile: the scene, at its table.
+    const entered = await throughTheTile(page);
+    const { body, seated } = entered;
     await shot(page, 'table');
-    rec.step(`the row tapped: ${JOIN_TABLE} answered with the table — 52 ceilings, the chip ladder the server sends, the round's md5 — and the player's own wallet`,
-      tapped === 'row tapped' && Boolean(request) && Boolean(sat)
-      && body?.groupId === TABLE && body[TABLE]?.tableId === TABLE
+    rec.step(`the tile ${TILE}: the scene R3998, and ${JOIN_GAME} answered with the table — 52 ceilings, the chip ladder the server sends, the round's md5 — and the player's own wallet`,
+      body?.extendData?.tableId === TABLE && body[TABLE]?.tableId === TABLE && body[SERVICE] === undefined
       && String(body[TABLE].mxa).split(',').length === 52
       && String(body[TABLE].rob) === '1000,5000,10000,50000,100000,500000,1000000,5000000,10000000,50000000'
       && /^[0-9a-f]{32}$/.test(String(body[TABLE].md5)) && commitmentStands(body[TABLE])
+      && body[playerId]?.mn === startedWith
       && Boolean(seated) && seated.ceilings === 52 && seated.chips.includes(STAKE)
       && gold() === startedWith,
       {
-        tapped, groupId: body?.groupId ?? null, rob: body?.[TABLE]?.rob ?? null, md5: body?.[TABLE]?.md5 ?? null,
+        opened: entered.opened, tableId: body?.extendData?.tableId ?? null, rob: body?.[TABLE]?.rob ?? null, md5: body?.[TABLE]?.md5 ?? null,
         cs: body?.[TABLE]?.cs ?? null, keyR: body?.[TABLE]?.keyR ?? null, key: body?.[TABLE]?.key ?? null,
-        ceilings: seated?.ceilings ?? null, chips: seated?.chips ?? null, ledger: gold(),
+        ceilings: seated?.ceilings ?? null, chips: seated?.chips ?? null, mn: body?.[playerId]?.mn ?? null, ledger: gold(),
       });
+    rec.step('the player SEES it: the 52 gates, the chips and the menu button on screen, and the client asked for no other join',
+      isOnScreen(entered.screen) && entered.joins === 0, { screen: entered.screen, tableJoins: entered.joins });
 
     // 4. The crowd at the table (the virtual table: display only, no row and no money of theirs in the books).
     const crowded = await until(async () => {
@@ -735,47 +733,50 @@ async function main() {
         shownStatistic: shownStatistic.statistic, shownPlayers: shownPlayers.users,
       });
 
-    // 10. Out to the room list — with its own two REST calls — and back in mid-round.
-    // Mid-betting, with no bet of this player's in the running round: checkRegisLeaveTable then leaves outright instead of
-    // registering the leave for the close (the branch a player with money on the table takes).
-    await nextBetting(page);
-    const fromBack = rec.cc30.length;
-    const left = await ev(page, () => window.__sbd.leaveTable());
-    const leftResult = await until(() => cc30('in', LEAVE_TABLE_RESULT, fromBack)[0], 30_000);
-    // Back on the room list: its one row again. Its two buttons below are the proof it is the list in front — they belong to
-    // RoomView3998 and to nothing else — so the view's own visibility is reported, not demanded (the node the list draws in
-    // is not the one `seen` can follow to the scene).
-    const backToRooms = await until(() => ev(page, () => window.__sbd.rooms()).then((r) => (r?.rows.length ? r : null)).catch(() => null), 60_000);
-    const history = await ev(page, () => window.__sbd.roomButton('history'));
+    // The lists the table's menu opens: this player's rounds, then the day's top winners — each read while it is the one up.
+    const history = await fromMenu(page, 'history');
     const userHistory = await until(() => answered(USER_HISTORY, restBefore), 30_000);
     await page.waitForTimeout(1_500);
-    // Each popup read while it is the one up: the second press may well close the first.
     const afterHistory = await ev(page, () => window.__sbd.popups());
-    const rank = await ev(page, () => window.__sbd.roomButton('rank'));
+    await shot(page, 'history');
+    await until(async () => ((await ev(page, () => window.__sbd.closeList('HistoryPopup3998'))) === 'closed' ? 'closed' : null), 15_000, 500);
+    const top = await fromMenu(page, 'top');
     const topWinners = await until(() => answered(TOP_WINNERS, restBefore), 30_000);
     await page.waitForTimeout(1_500);
     const afterTop = await ev(page, () => window.__sbd.popups());
-    await shot(page, 'roomlist');
-    rec.step('out of the table: the room list again, its history (getUserHistory) and its top winners (getTopWinnersInfo) answered 200 and both popups up',
-      left === 'left' && Boolean(leftResult) && leftResult.data?.serviceId === SERVICE
-      && backToRooms?.rows.length === 1 && backToRooms.rows[0].tableId === TABLE
-      && history === 'pressed' && rank === 'pressed'
-      && userHistory?.http === 200 && topWinners?.http === 200
+    await shot(page, 'top');
+    await until(async () => ((await ev(page, () => window.__sbd.closeList('TopWinners3998'))) === 'closed' ? 'closed' : null), 15_000, 500);
+    rec.step('the menu\'s lists: the player\'s history (getUserHistory) and the day\'s top winners (getTopWinnersInfo), each shown and answered 200',
+      history === 'pressed' && top === 'pressed' && userHistory?.http === 200 && topWinners?.http === 200
       // The two rounds this player settled, and the 20 racers of its top (V1006) with the player's own day among them.
       && (listOf(userHistory, 'resultList')?.length ?? 0) >= 1 && (listOf(topWinners, 'winners')?.length ?? 0) >= 1
       && afterHistory.history.seen === true && afterTop.top.seen === true,
       {
-        left, leftResult: leftResult?.data ?? null, rooms: backToRooms ? { rows: backToRooms.rows.length, shown: backToRooms.shown } : null, history, rank,
+        history, top,
         userHistory: { http: userHistory?.http ?? null, rounds: listOf(userHistory, 'resultList')?.length ?? null },
         topWinners: { http: topWinners?.http ?? null, winners: listOf(topWinners, 'winners')?.length ?? null },
         popups: { history: afterHistory.history, top: afterTop.top },
       });
 
-    // Back in by the same row: the client left the table above, so the snapshot of the running round comes with this join.
-    const fromBack2 = rec.cc30.length;
-    const tappedBack = await ev(page, (id) => window.__sbd.joinTable(id), TABLE);
-    const satBack = await until(() => cc30('in', JOIN_TABLE_RESULT, fromBack2)[0], 60_000);
-    const running = satBack?.data?.[TABLE] ?? null;
+    // 10. Out by the menu's leave button. Mid-betting, with no bet of this player's in the running round: checkRegisLeaveTable then
+    // leaves outright instead of registering the leave for the close (the branch a player with money on the table takes).
+    await nextBetting(page);
+    const fromBack = rec.cc30.length;
+    const left = await fromMenu(page, 'leave');
+    const leftResult = await until(() => cc30('in', LEAVE_GAME_RESULT, fromBack)[0], 30_000);
+    const lobbyAgain = await until(async () => {
+      const s = await ev(page, () => window.__sbd.state()).catch(() => null);
+      return s?.lobby && s.labels.some((l) => digits(l) === gold()) ? s : null;
+    }, 90_000, 500);
+    await shot(page, 'lobby');
+    rec.step(`out by the menu's leave button: ${LEAVE_REQUEST} answered ${LEAVE_GAME_RESULT}, and the portal's lobby live with the ledger's balance`,
+      left === 'pressed' && leftResult?.data?.serviceId === SERVICE && Boolean(lobbyAgain),
+      { left, leftResult: leftResult?.data ?? null, labels: lobbyAgain?.labels ?? null, ledger: gold() });
+
+    // Back in by the tile: the join carries the snapshot of the running round.
+    const back = await throughTheTile(page);
+    const running = back.body?.[TABLE] ?? null;
+    await shot(page, 'table-again');
     // Resumed: the panel beside the board takes the tail of rh, the newest result SHOWN. An empty tail printed
     // "UNDEFINED / UNDEFINED" there (the run of 2026-12-27) — the frame now carries the round before's.
     const bottom = await until(async () => {
@@ -790,15 +791,15 @@ async function main() {
     const heldAgain = await until(() => (staked(gnAgain, TAI) === STAKE ? true : null), 25_000);
     const snapshot = await until(() => playerFrames(fromBet).find((f) => number(f.gn) === gnAgain && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 25_000);
     await shot(page, 'again');
-    rec.step('back in mid-round: the snapshot carries the running round and the result before it (rh, the panel beside the board), and the stake the player then lays stands in it',
-      tappedBack === 'row tapped' && Boolean(satBack) && typeof running?.gn === 'string' && running.cs !== undefined
+    rec.step('back in by the tile, mid-round: the table on screen again, its snapshot the running round and the result before it (rh, the panel beside the board), and the stake the player then lays stands in it',
+      isOnScreen(back.screen) && back.joins === 0 && typeof running?.gn === 'string' && running.cs !== undefined
       && /^[0-9a-f]{32}$/.test(String(running.md5)) && String(running.mxa).split(',').length === 52
       && typeof running.rh === 'string' && /;[1-6],[1-6],[1-6]:\d+:(3|4|11)$/.test(running.rh)
       && /^\d+ \/ (Tài|Xỉu|Bão)$/.test(bottom?.text ?? '')
       && Boolean(again) && chipAgain === 'chosen' && betAgain === 'sent' && Boolean(heldAgain) && Boolean(snapshot)
       && snapshot.bds === `${TAI}:${STAKE / 100}`,
       {
-        tappedBack, running: running ? { gn: running.gn, cs: running.cs, md5: running.md5, rh: running.rh, ceilings: String(running.mxa).split(',').length } : null,
+        opened: back.opened, screen: back.screen, running: running ? { gn: running.gn, cs: running.cs, md5: running.md5, rh: running.rh, ceilings: String(running.mxa).split(',').length } : null,
         bottom, gn: gnAgain, bds: snapshot?.bds ?? null,
       });
 
