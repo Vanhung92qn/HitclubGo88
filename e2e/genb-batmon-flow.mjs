@@ -133,8 +133,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// The release served until package X reads a lobby jackpot frame's Than Tai row unguarded (patched in the client's source, T588/JackpotsNode.ts:88).
-const KNOWN = /onUpdateJackPotMini/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], chat: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -250,7 +248,7 @@ async function main(browser) {
     const shown = await until(() => ev((name) => window.__bm.popup(name), component), 15_000);
     await page.waitForTimeout(1_500);
     await shot(`popup-${component}`);
-    step(`${what} (${component}) opens without an error`, shown && rec.errors.slice(before).every((e) => KNOWN.test(e)), { pressed, shown, errors: rec.errors.slice(before, before + 3) });
+    step(`${what} (${component}) opens without an error`, shown && rec.errors.length === before, { pressed, shown, errors: rec.errors.slice(before, before + 3) });
     await ev((name) => window.__bm.closePopup(name), component);
     await page.waitForTimeout(700);
   }
@@ -271,7 +269,7 @@ try {
 } finally {
   await browser.close();
 }
-for (const [name, seen] of [['no uncaught error', rec.errors.filter((e) => !KNOWN.test(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seen] of [['no uncaught error', rec.errors], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seen.length === 0 ? 'PASS' : 'FAIL'} ${name}${seen.length === 0 ? '' : ` — ${JSON.stringify(seen.slice(0, 5))}`}`);
   ok = ok && seen.length === 0;
 }

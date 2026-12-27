@@ -9,7 +9,7 @@
 //   2. that button opens PopupActivePhone on tab 1, not the switchboard's tab 3: the profile says
 //      needShowPopupActiveWithSwitchboard is false ([H] T613/PopupActivePhone.ts:111-120)
 //   3. a number that is not a Vietnamese mobile is refused in the portal's words, and nothing is written
-//   4. a mobile number: the popup turns to its code tab, and the six digits are in the player's inbox — one mail of
+//   4. a mobile number: the popup turns to its code tab, says the code went to the inbox, and the six digits are there — one mail of
 //      lobby.mail, whose title and sender are the feature's, holding the code the database keeps
 //   5. a wrong code is refused in the portal's words; the right one activates the number and the popup says so
 //   6. the account popup now shows the number masked, with no activate button
@@ -253,6 +253,7 @@ async function main() {
     return p && p.tab2 ? p : null;
   }, 20_000);
   if (!check('the popup turns to its code tab', Boolean(onTab2) && onTab2.tab2 && !onTab2.tab1, onTab2)) return;
+  check('it says where the code went: the inbox, not a phone (P1)', Boolean(await sawWords('Mã xác thực đã gửi vào Hộp thư của bạn.')));
   check('/api/pay/phone/send-otp answered 200',
     Boolean(await until(() => rest.some((r) => r.asked === '/api/pay/phone/send-otp' && r.status === 200), 10_000)), rest);
   const code = await until(() => openCode() || null, 10_000);

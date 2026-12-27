@@ -262,13 +262,6 @@ function installHelpers() {
 }
 
 class StepFailed extends Error {}
-// Two defects of the client the flow does not hold the server to, neither of them on the money path:
-//  - onUpdateJackPotMini: the lobby's jackpot frame read unguarded (patched in the client's source, T588/JackpotsNode.ts:88);
-//  - _updateColorTransition on a cc.Button whose node is gone: measured at the scene's close, right after the menu's exit button runs
-//    its own fade (RRMainMenu.hideNodeMainMenuPanel) while backToLobby loads the lobby — the engine's setter then throws. A player
-//    tapping exit from the menu walks the same path; the Đào Vàng lane met the same shape (e2e/genb-daovang-flow.mjs) and it waits for
-//    a client patch.
-const KNOWN = /onUpdateJackPotMini|_updateColorTransition/;
 const rec = { startedAt: Date.now(), steps: [], errors: [], foreign: [], httpErrors: [], frames: [], page: null };
 function step(name, ok, detail) {
   rec.steps.push({ name, ok: Boolean(ok), atMs: Date.now() - rec.startedAt, detail: detail ?? null });
@@ -538,7 +531,7 @@ try {
   ok = false;
   console.log(`FAIL 611's switch not closed again: ${String(error?.message ?? error).slice(0, 400)}`);
 }
-for (const [name, seen] of [['no uncaught error', rec.errors.filter((e) => !KNOWN.test(e))], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
+for (const [name, seen] of [['no uncaught error', rec.errors], ['no request to another origin', rec.foreign], ['no HTTP 5xx', rec.httpErrors]]) {
   console.log(`${seen.length === 0 ? 'PASS' : 'FAIL'} ${name}${seen.length === 0 ? '' : ` — ${JSON.stringify(seen.slice(0, 5))}`}`);
   ok = ok && seen.length === 0;
 }
