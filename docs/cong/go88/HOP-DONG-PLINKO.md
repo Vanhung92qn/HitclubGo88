@@ -313,7 +313,8 @@ hai cột và ba ràng buộc để lệnh nói đủ cho một lần **nổ hũ
 
 | Cột | Nghĩa |
 |---|---|
-| `steps smallint[]` | Bước rơi của từng bi, −1 trái / 0 giữa / 1 phải. Số phần tử = số bi của lần thả. |
+| `steps smallint[]` | Ô rơi của từng bi: **khoảng cách từ ô giữa**, `0` = ô giữa … `7` = ô ngoài cùng (§4, bảng hệ số).
+  Số phần tử = số bi của lần thả. Khoảng hợp lệ do `ck_plinko_force_bins` (V892) giữ. |
 | `pop boolean` | Lệnh này là lệnh **ép nổ hũ**. |
 | `stake bigint` | Mức cược lệnh áp cho; `NULL` = hợp mọi mức. Lệnh nổ hũ **bắt buộc** nêu mức. |
 
@@ -340,8 +341,40 @@ hai cột và ba ràng buộc để lệnh nói đủ cho một lần **nổ hũ
 
 ---
 
-## 15. Câu hỏi mở
+## 15. Trang quản trị — "Chỉnh cầu → Plinko"
+
+Một trang cho cả hai cổng (`Plinko.tsx` + `plinko.css`, mục `control` của `gamePages.tsx` mang `portalGame: 608` nên chỉ hiện ở
+cổng có 608). Thanh thống kê, bộ chọn kỳ và màu tiền dùng chung với mục Slot (`SlotParts`); `Hero` của Slot thì **không** (nó
+viết "Slot ·" trước tiêu đề), trang giữ `page-head` của khung.
+
+| Endpoint (`AdminPlinkoEndpoints`) | Quyền | Việc |
+|---|---|---|
+| `GET /api/admin/games/608/plinko-board?from=&to=` | Read | công tắc, núm auto thua, năm hũ, thống kê kỳ + từng ngày, lượt thả gần nhất, lệnh đang chờ, người chơi trong kỳ |
+| `POST …/plinko-order` `{username, steps[], stake?}` | SuperadminWrite | đặt ô rơi cho **lần thả kế tiếp** của một người chơi |
+| `DELETE …/plinko-order?username=` | SuperadminWrite | huỷ lệnh đang chờ |
+| `POST …/plinko-pop` `{username, stake, balls}` | SuperadminWrite | hẹn nổ hũ một mức cược: mọi bi vào ô giữa |
+| `POST …/plinko-auto-lose` `{bp}` | SuperadminWrite | núm auto thua (phần vạn) — trang **Auto thua** gọi, không phải trang này |
+
+- Game id khác 608 ⇒ **404**: trang này là của riêng Plinko. Khoảng ngày qua `AdminDays.Answers`; mọi ghi đều audit trong cùng
+  giao dịch (`PlinkoAdmin`), và ghi đổi kết quả bị từ chối **409 `disabled`** khi đăng ký công khai đang mở (chế độ lab).
+- 🔴 **Ô rơi là khoảng cách từ ô giữa, 0–7** — trang đếm bi theo từng ô, endpoint kiểm `IsBin`, DB kiểm `ck_plinko_force_bins`
+  (V892). Hai đầu cùng nói một điều, như `ck_plinko_force_pop` ở §14.
+- 🔴 Nút **"Hẹn nổ hũ" không nổ ngay**: trang nói thẳng rằng lần thả bi kế tiếp *của đúng người chơi đó, ở đúng mức cược đó,
+  với đúng số bi đó* mới nổ; thả khác thì lệnh vẫn nằm chờ. Mỗi mức cược một hũ riêng nên ô chọn hũ là ô chọn **mức cược**.
+- "Nhà cái giữ" = `total_bet − contribution − bins_won − wheel_won − mini_won − top_up` — đúng phần ròng mà
+  `PlinkoSpinStore` ghi cho tài khoản nhà cái, không phải hiệu cược trừ trả.
+- Công tắc game dùng endpoint chung `/api/admin/games/608/switch` (bước xác thực lại — step-up — cho lần ghi nguy hiểm đầu,
+  rồi 5 phút sau mới hỏi lại). Mở được vì 608 có dòng `game.session_game` (V846): thiếu dòng đó, endpoint chung từ chối
+  **409 `not_openable` / `no_driver`**.
+- Auto thua **không** nằm trên trang này: nó ở trang `Auto thua` cùng các game khác, nhóm slot (phần vạn), ghi
+  `game.plinko_lever.auto_lose_bp` — hạ về 0 thì luôn được, còn bật > 0 thì chỉ trong chế độ lab (phanh mở thì từ chối).
+- Chốt: `PlinkoLeverEndpointTests` (2 bài, PostgreSQL thật), `AdminHostListingTests` (hai bảng đông cứng có đủ 5 endpoint +
+  dịch vụ `PlinkoAdmin`), và màn e2e `plinko-admin` (`e2e/genb-local.mjs`): năm hũ đúng hạt giống, một lệnh 10 bi, huỷ, một
+  lệnh nổ hũ mức 500, công tắc đóng–mở qua step-up, auto thua 5% → 0%, trang ở 390 px, không lỗi trang, không 5xx.
+
+---
+
+## 16. Câu hỏi mở
 
 1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
 2. Bảng xếp hạng `vgs_270`: chưa có mục 608 trong `SimmsJsonRest.RankingGames.cs`.
-3. Trang quản trị P8 (thống kê, đặt kết quả, nổ hũ, công tắc) và auto thua ở `AutoLose.tsx`: gói sau.

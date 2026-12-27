@@ -143,8 +143,8 @@ internal sealed class SimmsJsonLobbyJackpotRows(
 
     /// <summary>
     /// The Witcher's tile and the one key its four bet tabs read (go88.capturedLobby.json:104-108, hitclub.capturedLobby.json:104-108: the
-    /// same <c>gameIdJackpot</c> and <c>mucCuoc</c> under 1K, 5K, 10K and 100K) — the in-game pools are keyed by bet level besides
-    /// (Cc30SlotFrame.PoolKey), which the lobby's table has no column for.
+    /// same <c>gameIdJackpot</c> and <c>mucCuoc</c> under 1K, 5K, 10K and 100K). It is the in-game key too (<c>WitcherFrames.PoolKey</c>):
+    /// the version has ONE pool, which every bet level plays for, so the tile and the game show the same number.
     /// </summary>
     public const string WitcherTileId = "kts_9985";
 
@@ -237,15 +237,15 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             .ToList();
         if (cc30Slots is not null)
         {
-            // The one number four tabs read is the headline one: the GRAND of the largest bet, which the client's own label shows before
-            // the host answers (Config9985.js DEFAULT_TRIAL_JACKPOT 5e7, the tile's jackPotDefault "55,000,000"). A closed game has no row
-            // (Cc30SlotPoolReader.ReadIconPoolsAsync reads the open games alone), and so no made-up 0.
+            // The number four tabs read is the one pool itself (WitcherGame.PoolLevel): the Witcher keeps a single GRAND for every bet
+            // level, and the tile's key is the in-game key. A closed game has no row (Cc30SlotPoolReader.ReadIconPoolsAsync reads the
+            // open games alone), and so no made-up 0.
             var pools = (await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
-                .Where(pool => pool.GameId == WitcherGame.Gid)
+                .Where(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel)
                 .ToList();
             if (pools.Count > 0)
             {
-                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools.MaxBy(pool => pool.BetLevel).Amount));
+                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools[0].Amount));
             }
         }
 

@@ -17,7 +17,8 @@ namespace Platform.Ledger.Tests.Cc30Slot;
 /// are played — a paid spin that pays nothing, one that pops "Săn Tiền Thưởng", a free game, one still open — and each loud on the one
 /// thing it is about, broken on a scratch copy: what a step says against what its transaction moved, a transaction no step owns, a pool
 /// moved by none of its sessions or below its seed, a pool moved at another rate than its own; and a session left waiting told as a
-/// notice, which leaves a run clean.
+/// notice, which leaves a run clean. Every check reads a session's pools by its <c>pool_level</c>, never its bet level: this version
+/// keeps ONE pool, which every bet level plays for (WitcherGame.PoolLevel, V961).
 /// </summary>
 public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
 {
@@ -48,7 +49,7 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         await game.OrderAsync(freed, WitcherOrders.FreeGame, null);
         var free = await game.SpinAsync(freed, "50", Ct);
         await game.PlayOutAsync(freed, 0, Ct);
-        // The first level's pool, seeded by a spin of its own, is the second pool the checks have to tell apart.
+        // A spin of the cheapest level, into the same one pool: the checks read it there, by the session's pool_level.
         var small = await game.Players.PlayerAsync(Funds, Ct);
         await game.OrderAsync(small, WitcherOrders.Nothing, null);
         await game.SpinAsync(small, "10", Ct);
@@ -73,12 +74,11 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
             TransactionKind.Transfer,
             [new Posting(house, -1), new Posting(loser.Main, 1)],
             new LedgerReference(LedgerReferenceKind.Cc30SlotSession, lost.SessionId)));
-        // The fifth level's pool moved by nobody's step; the first level's drained under its seed.
-        var (fifth, fifthAccount) = await PoolAsync(db, 5, JackpotTier.Grand);
-        var (first, firstAccount) = await PoolAsync(db, 1, JackpotTier.Grand);
-        await PostAsync(db, LedgerCommand.Create(IdempotencyKey.From("test:cc30slot-pool:1"), TransactionKind.Transfer, [new Posting(house, -1), new Posting(fifthAccount, 1)]));
-        var drain = await game.BalanceAsync(firstAccount, Ct) - await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE id = {first}") + 1;
-        await PostAsync(db, LedgerCommand.Create(IdempotencyKey.From("test:cc30slot-pool:2"), TransactionKind.Transfer, [new Posting(firstAccount, -drain), new Posting(house, drain)]));
+        // The one pool moved by nobody's step, and then drained under its seed.
+        var (pool, poolAccount) = await PoolAsync(db, WitcherGame.PoolLevel, JackpotTier.Grand);
+        await PostAsync(db, LedgerCommand.Create(IdempotencyKey.From("test:cc30slot-pool:1"), TransactionKind.Transfer, [new Posting(house, -1), new Posting(poolAccount, 1)]));
+        var drain = await game.BalanceAsync(poolAccount, Ct) - await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE id = {pool}") + 1;
+        await PostAsync(db, LedgerCommand.Create(IdempotencyKey.From("test:cc30slot-pool:2"), TransactionKind.Transfer, [new Posting(poolAccount, -drain), new Posting(house, drain)]));
         // The open session has waited eight days.
         await AsOwnerAsync(db, $"UPDATE game.cc30_slot_session SET stepped_at = stepped_at - interval '8 days' WHERE id = {open.SessionId}");
 
@@ -87,8 +87,8 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         Assert.Equal(steps, Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
         Assert.Equal(steps, Subjects(broken, ReconciliationCheck.Cc30SlotStepsLeadToTheSession));
         Assert.Equal([lost.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps));
-        Assert.Equal([.. new[] { fifth, first }.Order()], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions));
-        Assert.Equal([first], Subjects(broken, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed));
+        Assert.Equal([pool], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions));
+        Assert.Equal([pool], Subjects(broken, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed));
         // The session left waiting is told — and is no violation: it holds no money (the adversarial round of step K, L2).
         Assert.Contains(broken.Notices, notice => notice.Subject == open.SessionId && notice.Detail.StartsWith($"cc30 slot session {open.SessionId} ", StringComparison.Ordinal));
         Assert.DoesNotContain(clean.Notices, notice => notice.Subject == open.SessionId);
@@ -98,8 +98,8 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
     public async Task A_pool_moved_at_another_rate_than_its_own_is_named_when_every_sum_holds()
     {
         // The sums of a step (Cc30SlotStepMovedAsItSays) hold whatever rate the pool took: a pool moved at another rate than its own is
-        // seen only on the pool's own entry (the adversarial round of step K, M2). The Witcher has one tier, so a pool stands apart from
-        // another by its bet level alone.
+        // seen only on the pool's own entry (the adversarial round of step K, M2). The Witcher has one tier and one pool, so what each
+        // spin owed it is the rate against the spin's OWN bet - 1,000 of a bet of 100,000, 10 of one of 1,000.
         await using var db = await fixture.CreateDatabaseAsync();
         var game = await Cc30SlotWorld.CreateAsync(db, Ct);
         var big = await game.Players.PlayerAsync(Funds, Ct);
@@ -112,13 +112,58 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         var clean = await Reconciler(db).RunAsync(Ct);
         Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
 
-        // The first level's pool took another rate than its own; the fifth level's is untouched.
-        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_pool SET contribution_bp = contribution_bp + 10 WHERE game_id = {WitcherGame.Gid} AND bet_level = 1 AND tier = {(short)JackpotTier.Grand}");
+        // The one pool took another rate than its own: both spins owed it more than they put in, each at its own bet.
+        await AsOwnerAsync(
+            db,
+            $"UPDATE game.cc30_slot_pool SET contribution_bp = contribution_bp + 10 WHERE game_id = {WitcherGame.Gid} AND bet_level = {WitcherGame.PoolLevel} AND tier = {(short)JackpotTier.Grand}");
 
         var broken = await Reconciler(db).RunAsync(Ct);
-        Assert.Equal([spun.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovedByItsTier));
-        Assert.DoesNotContain(broken.Violations, v => v.Check == ReconciliationCheck.Cc30SlotPoolMovedByItsTier && v.Subject == played.SessionId);
+        Assert.Equal([.. new[] { played.SessionId, spun.SessionId }.Order()], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovedByItsTier));
         Assert.DoesNotContain(broken.Violations, v => Family.Contains(v.Check) && v.Check != ReconciliationCheck.Cc30SlotPoolMovedByItsTier);
+    }
+
+    /// <summary>
+    /// 🔴 A session of the TOP bet level moves the pool of the first: the Witcher keeps one pool, which every level plays for
+    /// (WitcherGame.PoolLevel, V961), and each session writes down which pool that was. Both pool checks read it by that column and
+    /// not by the bet level — read by bet_level, a spin of level 5 would be "a pool moved by no session of its game and bet level",
+    /// and the tier check would find no pool of level 5 to read at all. Spun at every level the run is clean; told that one session
+    /// played for a pool of its own level — one the version does not have — the checks say so.
+    /// </summary>
+    [Fact]
+    public async Task A_session_of_the_top_bet_level_moves_the_pool_of_the_first_and_the_checks_read_it_there()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct);
+        var player = await game.Players.PlayerAsync(Funds, Ct);
+        foreach (var bet in WitcherGame.Ladder.All)
+        {
+            await game.OrderAsync(player, WitcherOrders.Nothing, null);
+            await game.SpinAsync(player, bet.Id, Ct);
+        }
+
+        var top = await game.Players.PlayerAsync(Funds, Ct);
+        await game.OrderAsync(top, WitcherOrders.Jackpot, JackpotTier.Grand);
+        var popped = await game.SpinAsync(top, "50", Ct);
+        Assert.True(popped.JackpotWon > 0);
+
+        var (pool, _) = await PoolAsync(db, WitcherGame.PoolLevel, JackpotTier.Grand);
+        Assert.Equal(
+            1L,
+            await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {WitcherGame.Gid}"));
+        Assert.Equal(
+            6L,
+            await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_session WHERE game_id = {WitcherGame.Gid} AND pool_level = {WitcherGame.PoolLevel}"));
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+
+        // The level-5 session is told it played for a pool of level 5. The pool it really moved is then none of its, and the
+        // pool entries of its transaction are on an account the step knows nothing about.
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_session SET pool_level = 5 WHERE id = {popped.SessionId}");
+
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal([pool], Subjects(broken, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions));
+        Assert.Equal([popped.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db) =>

@@ -249,6 +249,7 @@ Một phiên = một `game.daovang_session`; ký quỹ riêng của phiên (`Acc
 - Bất biến: phiên đang mở ⇒ ký quỹ giữ **đúng tiền cược**; phiên đã xong ⇒ ký quỹ **rỗng**. Đối soát kiểm cả hai.
 - Khoá chống trùng: `dv:bet:<sid>` khi mở, `dv:end:<sid>:<số nước>:<p|m>` khi kết (`p` người chơi, `m` máy/hết hạn).
 - Mỗi nước là `UPDATE … WHERE id = $1 AND picks = $2 AND status = 1` kiểm đúng 1 dòng (rule 18).
+- Phiên bị đặt lệnh hay trúng auto-thua đi **đúng những bút toán trên**, chỉ khác chỗ bàn được viết lại (mục 15).
 
 ## 9. Người chơi khác và số người online
 
@@ -330,3 +331,65 @@ Client Sunwin không có game này (không có `T091`, không có bundle `daovan
 4. **Danh sách người chơi khác** (mục 9): đề xuất chỉ liệt kê phiên **có thắng** (`mX > 0`) — ô hệ số của client in
    `v.toFixed(2)`, phiên thua sẽ là "0.00x". Hay liệt kê cả phiên thua?
 5. **Trang luật** `popupFAQRemoteConfig["daovang"]` (mục 10): chưa cổng nào gửi khoá này cho game nào. Làm riêng một đợt?
+
+## 15. Cần gạt kết quả và trang chỉnh cầu (gói 3)
+
+Bàn Đào Vàng là **bàn của riêng một người**: không có ván chung để "ra kết quả", nên cần gạt không đặt kết quả mà đặt **số cục
+vàng người chơi lấy được trước khi gặp bom** (`rig_gold`, 0 = nổ ngay hòn đầu). Lead chốt 27/12 **phương án B**: cần gạt nằm trên
+phiên và quyết ở **từng nhát đập**, vì quyết một lần lúc rút bàn thì với `mines = 1` câu "hòn đầu là bom" chỉ đúng 1/20 lần.
+
+### 15.1 Lệnh đợi — `game.daovang_force` (V882)
+
+Một dòng = một lệnh **chờ phiên sau** của đúng một người chơi; `uq_daovang_force_pending ON (player_id) WHERE status = 1` nên
+không bao giờ có hai lệnh chờ cùng một người.
+
+| Cột | Nghĩa |
+|---|---|
+| `mines`, `stake` | `NULL` = phiên nào cũng hợp; có số = chỉ phiên đúng số bom / đúng mức cược mới nhận, lệnh còn lại **nằm đợi** |
+| `gold` | số cục vàng cho lấy. `0` = nổ hòn đầu; `NULL` = dọn sạch bàn (= `20 − mines`, tính lúc phiên mở) |
+| `status` | 1 chờ · 2 đã dùng · 3 admin huỷ. `(status = 2) = (applied_session_id IS NOT NULL AND applied_at IS NOT NULL)` |
+| `created_by` | `admin:<tên>` hoặc `worker:<tên>`, ép bằng `CHECK` |
+
+Phiên nhận lệnh trong **cùng giao dịch với tiền cược**: `UPDATE … WHERE id = $1 AND status = 1` rồi kiểm đúng 1 dòng
+(`CLAUDE.md` §3.2 rule 18) ⇒ một lệnh không bao giờ ăn hai phiên. Lời gọi mở phiên gửi lại cùng `idempotency_key` thì cả phần
+nhận lệnh nằm trong phần bị bỏ qua, nên bàn và lệnh vẫn y nguyên.
+
+### 15.2 Ba nguồn kết quả — cột `source` trên `game.daovang_session`
+
+| `source` | Nghĩa | `rig_gold` | `rig_id` |
+|---|---|---|---|
+| 1 `Natural` | bàn rút ngẫu nhiên, không ai đụng | `NULL` | `NULL` |
+| 2 `Order` | lệnh ở §15.1 | số cục vàng của lệnh | id lệnh |
+| 3 `AutoLose` | núm **Auto thua** dùng chung (`game.result_control.auto_lose_percent`, 0–100) trúng | `0` | `NULL` |
+
+`CHECK` ép cả ba hình: `(rig_gold IS NULL) = (source = 1)`, `(rig_id IS NOT NULL) = (source = 2)`,
+`rig_gold BETWEEN 0 AND 20 - mines`, `source <> 3 OR rig_gold = 0`.
+
+### 15.3 Viết lại bàn ở từng nhát đập
+
+`Games.DaoVang/Rigging.cs` (thuần, không I/O): mỗi nhát đập, nếu phiên có `rig_gold` thì **dời đúng một quả bom** sao cho ô người
+chơi vừa chọn ra đúng thứ cần ra — còn thiếu vàng thì dời bom khỏi ô đó, đủ vàng rồi thì dời một quả bom **vào** ô đó. Ô chọn để
+dời lấy bằng `RandomNumberGenerator` (rule 15). Những hòn **đã đập** không bao giờ đổi, và số bom luôn giữ nguyên `mines`.
+
+Trigger `game.daovang_session_guard()` canh đúng hai điều đó ở mức DB:
+
+- `layout` của phiên **không có cần gạt** (`rig_gold IS NULL`) thì cấm đổi, một byte cũng không;
+- phiên có cần gạt thì đổi được, nhưng hòn nào đã nằm trong `opened` mà đổi giữa vàng và bom là `check_violation`.
+
+🔴 Cổng canh là `rig_gold IS NULL` chứ không phải `rig_id IS NULL`: phiên auto-thua cũng viết lại bàn mà **không có dòng lệnh** nào.
+
+Rule 17 vẫn nguyên: bàn chỉ đổi ở **ô người chơi vừa chọn**, và không khung nào mang ô chưa mở xuống client (§7).
+
+### 15.4 Hai cửa sổ `SECURITY DEFINER`
+
+`game.daovang_admin_board(p_day date)` và `game.daovang_admin_session(p_id bigint)` — `STABLE`, chủ là vai `admin_board_reader`
+(V140, `NOLOGIN`), `REVOKE ALL FROM PUBLIC`, chỉ `backoffice_app` được `EXECUTE`. Bảng trả về đếm riêng phiên bị đặt lệnh
+(`ordered`), phiên auto-thua (`autoLost`) và lãi ròng nhà cái từ các phiên đó (`riggedNet`), nên phiên có cần gạt **vẫn vào** thống
+kê tiền chung chứ không bị giấu đi.
+
+### 15.5 Trang `Chỉnh cầu → Đào Vàng`
+
+`Platform.Admin/web/src/DaoVang.tsx` (+ `daovang.css`, ảnh ở `public/daovang/`): phiên đang chạy với bàn thật những hòn đã đập,
+bảng phiên đã xong của một ngày nghiệp vụ, ô đặt lệnh (nổ hòn đầu · cho lấy N cục · dọn sạch bàn), danh sách lệnh chờ và lệnh cũ,
+và thẻ **chi tiết ván**: cả bàn 4×5 kể cả bom chưa lộ, nguồn kết quả, và thang hệ số từng cục. Núm **Auto thua** vẫn chỉ ở trang
+`Auto thua` (quy ước chung), 607 đã có trong danh sách của trang đó.

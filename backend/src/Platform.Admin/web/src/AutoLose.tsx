@@ -21,11 +21,12 @@ const GAMES: Record<number, string> = {
   3012: 'Bầu Cua Bonus',
   601: 'Bát Môn (Hitclub/Go88)',
   602: 'Tam Hoa (Hitclub/Go88)',
+  607: 'Đào Vàng (Hitclub/Go88)',
   612: 'Long Tu (Hitclub/Go88)',
 }
 const SUPPORTED: readonly number[] = [100, 2012, 2009, 420, 206, 2506, 407, 400, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
-const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012, 601, 602, 612]
+const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 3012, 601, 602, 607, 612]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
@@ -41,6 +42,12 @@ const SLOT_IDS: readonly number[] = [199, 2202, 2204, 605, 606]
 // The big slots: a drawn-again spin takes its free spins with it, so the note says so.
 const BIG_SLOTS: readonly number[] = [2204, 605, 606]
 
+// Plinko 608 keeps its auto-lose the mini slots' way too — game.plinko_lever, parts of ten thousand
+// (docs/cong/go88/HOP-DONG-PLINKO.md §14): the balls of a drawn-again drop come only from the losing bins (the middle one and the
+// 0.2x pair). Read from the Plinko board, written by the Plinko endpoint; a row only where this portal's hosts serve it.
+const PLINKO: Record<number, string> = { 608: 'Plinko (Hitclub/Go88)' }
+const PLINKO_IDS: readonly number[] = [608]
+
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
 function vietnamToday(): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
@@ -55,9 +62,10 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<number | null>(null)
   const [reload, setReload] = useState(0)
-  // The portal's own games among PORTAL_SUPPORTED, as /api/admin/portal-games tells them.
+  // The portal's own games among PORTAL_SUPPORTED and PLINKO_IDS, as /api/admin/portal-games tells them.
   const [served, setServed] = useState<readonly number[]>([])
-  const rows: readonly number[] = [...SUPPORTED, ...served, ...SLOT_IDS]
+  const [servedPlinko, setServedPlinko] = useState<readonly number[]>([])
+  const rows: readonly number[] = [...SUPPORTED, ...served, ...SLOT_IDS, ...servedPlinko]
 
   useEffect(() => {
     let alive = true
@@ -66,13 +74,16 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     const today = vietnamToday()
     api.getPortalGames().then((portal) => {
       const own = portal.ok ? PORTAL_SUPPORTED.filter((id) => portal.value.includes(id)) : []
+      const plinko = portal.ok ? PLINKO_IDS.filter((id) => portal.value.includes(id)) : []
       return Promise.all([
         portal,
         own,
+        plinko,
         Promise.all([...SUPPORTED, ...own].map((id) => api.getAutoLose(id).then((r) => [id, r] as const))),
         api.getSlotWatch(undefined, today, today),
+        plinko.length > 0 ? api.getPlinkoBoard(plinko[0], today, today) : null,
       ] as const)
-    }).then(([portal, own, results, slots]) => {
+    }).then(([portal, own, plinko, results, slots, plinkoBoard]) => {
       if (!alive) {
         return
       }
@@ -81,6 +92,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
         return
       }
       setServed(own)
+      setServedPlinko(plinko)
       const next: Record<number, number> = {}
       for (const [id, r] of results) {
         if (r.ok) {
@@ -105,6 +117,16 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
       } else {
         setError('Không tải được % auto thua của Mini Slot.')
       }
+      if (plinkoBoard !== null) {
+        if (plinkoBoard.ok) {
+          next[plinko[0]] = plinkoBoard.value.autoLoseBp / 100
+        } else if (plinkoBoard.status === 401) {
+          onExpired()
+          return
+        } else {
+          setError('Không tải được % auto thua của Plinko.')
+        }
+      }
       setPercent(next)
       setDraft(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, String(v)])))
       setLoading(false)
@@ -122,7 +144,11 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     }
     setBusy(id)
     setError('')
-    const result = SLOTS[id] ? await api.setSlotAutoLose(id, n * 100) : await api.setAutoLose(id, n)
+    const result = PLINKO[id]
+      ? await api.setPlinkoAutoLose(id, n * 100)
+      : SLOTS[id]
+        ? await api.setSlotAutoLose(id, n * 100)
+        : await api.setAutoLose(id, n)
     setBusy(null)
     if (result.ok) {
       setReload((x) => x + 1)
@@ -131,7 +157,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     } else if (result.error === 'forbidden') {
       setError('Cần quyền Super Admin để đổi auto thua.')
     } else if (result.error === 'disabled') {
-      setError('Auto thua của Mini Slot chỉ chạy khi đăng ký công khai đang đóng (chế độ lab).')
+      setError('Auto thua của Mini Slot và của Plinko chỉ bật được khi đăng ký công khai đang đóng (chế độ lab); tắt (0%) thì lúc nào cũng được.')
     } else if (result.error === 'csrf') {
       setError('Phiên bảo vệ đã cũ, tải lại trang rồi thử lại.')
     } else {
@@ -148,6 +174,8 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
             % số ván server cho kết quả về cửa/bên ÍT tiền nhất (người cược to thua). 0 = tắt · 100 = ép mọi ván · ở giữa =
             nhà cái “cắn dần” nhẹ (vd 20 ≈ 1/5 số ván). Chỉ áp khi đăng ký đóng; chỉnh cầu (một ván) được ưu tiên hơn.
             Mini Slot: % lượt quay bị rút lại tới khi không trúng, áp cả bot; lệnh ép một lượt được ưu tiên hơn.
+            Plinko: % lần thả mà mọi bi chỉ rơi vào ô giữa hoặc ô 0.2×, nên lần thả đó chắc chắn trả về ít hơn tiền cược và không có
+            vòng quay; lệnh đặt kết quả cho một người chơi được ưu tiên hơn.
           </p>
         </div>
       </div>
@@ -174,8 +202,12 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                     <div className="acct">
                       <span className="av"><Icon name="dice" /></span>
                       <div>
-                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}{SLOTS[id] ? (BIG_SLOTS.includes(id) ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}</div>
+                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? PLINKO[id] ?? `Game ${id}`}</div>
+                        <div className="id">
+                          #{id}
+                          {SLOTS[id] ? (BIG_SLOTS.includes(id) ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}
+                          {PLINKO[id] ? ' · Plinko (bi chỉ rơi vào ô giữa và 0.2×)' : ''}
+                        </div>
                       </div>
                     </div>
                   </td>

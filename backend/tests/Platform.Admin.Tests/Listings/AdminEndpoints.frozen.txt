@@ -127,6 +127,10 @@ GET /api/admin/games/{id:int}/tamhoa-table | Read/Never | rate admin-address | P
 GET /api/admin/games/{id:int}/tamhoa-preview | Read/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.PreviewAsync | order 0
 POST /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.SetAsync | order 0
 DELETE /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.ClearAsync | order 0
+GET /api/admin/games/{id:int}/daovang-board | Read/Never | rate admin-address | Platform.Admin.AdminDaoVangEndpoints.BoardAsync | order 0
+GET /api/admin/games/{id:int}/daovang-session/{sessionId:long} | Read/Never | rate admin-address | Platform.Admin.AdminDaoVangEndpoints.SessionAsync | order 0
+POST /api/admin/games/{id:int}/daovang-order | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminDaoVangEndpoints.SetAsync | order 0
+DELETE /api/admin/games/{id:int}/daovang-order | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminDaoVangEndpoints.ClearAsync | order 0
 GET /api/admin/games/{id:int}/longtu-table | Read/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.TableAsync | order 0
 GET /api/admin/games/{id:int}/longtu-preview | Read/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.PreviewAsync | order 0
 POST /api/admin/games/{id:int}/longtu-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.SetAsync | order 0
@@ -218,6 +222,11 @@ GET /api/admin/games/{id:int}/xidach-day | Read/Never | rate admin-address | Pla
 GET /api/admin/games/{id:int}/xidach-round/{gn:long} | Read/Never | rate admin-address | Platform.Admin.AdminXiDachEndpoints.RoundAsync | order 0
 POST /api/admin/games/{id:int}/xidach-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminXiDachEndpoints.SetResultAsync | order 0
 DELETE /api/admin/games/{id:int}/xidach-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminXiDachEndpoints.ClearResultAsync | order 0
+GET /api/admin/games/{id:int}/plinko-board | Read/Never | rate admin-address | Platform.Admin.AdminPlinkoEndpoints.BoardAsync | order 0
+POST /api/admin/games/{id:int}/plinko-order | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPlinkoEndpoints.OrderAsync | order 0
+DELETE /api/admin/games/{id:int}/plinko-order | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPlinkoEndpoints.CancelOrderAsync | order 0
+POST /api/admin/games/{id:int}/plinko-pop | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPlinkoEndpoints.PopAsync | order 0
+POST /api/admin/games/{id:int}/plinko-auto-lose | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminPlinkoEndpoints.SetAutoLoseAsync | order 0
 GET /api/admin/bots | Read/Never | rate admin-address | Platform.Admin.AdminBotEndpoints.PageAsync | order 0
 POST /api/admin/bots/preview | Write/Never | rate admin-address | Platform.Admin.AdminBotEndpoints.PreviewAsync | order 0
 POST /api/admin/bots/save | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminBotEndpoints.SaveAsync | order 0

@@ -34,10 +34,12 @@ import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import BatMonPage from './BatMon'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
+import DaoVangPage from './DaoVang'
 import LongTuPage from './LongTu'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
+import PlinkoPage from './Plinko'
 
 /* ---------------------------------------------------------------------------
    The games' pages of the admin panel, block by block (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each game block says its
@@ -241,6 +243,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     ],
   },
   {
+    name: 'DaoVang',
+    pages: [
+      // The gen-B portals' board of twenty rocks (docs/cong/go88/HOP-DONG-DAO-VANG.md): only where their hosts serve it.
+      {
+        view: 'daovang',
+        control: { label: 'Đào Vàng (Hitclub/Go88)', icon: 'coins', portalGame: 607 },
+        render: (page) => <DaoVangPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
     name: 'LongTu',
     pages: [
       // The gen-B portals' two sides of four cards (docs/cong/go88/HOP-DONG-LONG-TU.md): only where their hosts serve it. Its lever can
@@ -260,6 +273,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'aviatorclassic',
         control: { label: 'Aviator (Hitclub/Go88)', icon: 'bolt' },
         render: (page) => <AviatorClassicPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'Plinko',
+    pages: [
+      // The gen-B portals' bins, wheel and mini game (docs/cong/go88/HOP-DONG-PLINKO.md): only where their hosts serve it.
+      {
+        view: 'plinko',
+        control: { label: 'Plinko (Hitclub/Go88)', icon: 'target', portalGame: 608 },
+        render: (page) => <PlinkoPage onExpired={page.onExpired} />,
       },
     ],
   },

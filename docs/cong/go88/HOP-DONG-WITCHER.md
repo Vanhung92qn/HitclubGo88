@@ -40,8 +40,12 @@ XOR, uplink `q52`. `ICc30Game.ServiceId` của game này là `"9985"`.
 - Phiên đang mở gửi kèm trong khung vào bàn dưới khoá `<userId>` (`WitcherFrames.Resume`): lưới của vòng tính tiền,
   các cách thắng của nó, `freeGameTotal` / `freeGameRemain`, lưới vòng miễn phí cuối, `extend.fwm` / `fmbl` / `subSym1`.
   Không có `commandId` (chưa có lệnh nào của phiên mới).
-- Hũ trong game: khoá `TWITCHER_JP_<khoá mức cược>_GRAND` (`Cc30SlotFrame.PoolKey` với tiền tố `TWITCHER_JP_` =
-  `Config9985.js JP_PREFIX_EVENT`). Client cắt tiền tố rồi đọc ký tự mức cược và tên bậc: JP:108, :159-161, :253-258.
+- 🔴 Hũ trong game: khoá **`TWITCHER_JP_GRAND`** — tiền tố `TWITCHER_JP_` (`Config9985.js JP_PREFIX_EVENT`) + tên bậc,
+  **không có ký tự mức cược** (`WitcherFrames.PoolKey`). Bản này **ghi đè** `renderJackpot` của họ: `T553/Jackpot9985.js:20-31`
+  đọc `this.jackpotData[this.JP_Names[0]]`, tức chữ "GRAND" trơ sau khi cắt tiền tố — không phải khoá theo mức cược của lớp cha
+  (`T322/Jackpot.js:98-112`, JP:108, :159-161, :253-258, vốn là dạng của cả họ). Một khoá ⇒ **một quỹ** dùng chung cho cả 5 mức
+  cược (§7, V961). Tự nhiên phải vậy: `jud` đi ra cả kênh `presence-9985-jackpot` mà mọi người chơi cùng mở, nên một khoá trơ
+  không thể mang số của riêng một mức cược.
 
 ## 3. Lệnh lên
 
@@ -99,7 +103,14 @@ Ba điều **chỉ bản ghi mới nói ra**, đã chốt từ nó:
 3. `lastEvent.*.winAmount` của vòng tính tiền gồm **cả hũ** (phiên 2: `jpInfo` 50.001.600, không có `payLines`, mà
    `winAmount` vẫn 50.001.600), còn `normalGameWinAmount` ở tầng khung thì chỉ là tiền cách thắng — phiên 2 bỏ hẳn ô đó.
 
-Hũ trong bản ghi: quỹ lên 300 ở vòng 30.000 và 1.000 ở vòng 100.000 (1 %), về 50.000.000 sau khi nổ = 10.000 xu × 5.000.
+🔴 **Điều thứ tư, tìm ra ngày 2026-12-27** bằng một lượt chạy trình duyệt (`e2e/genb-witcher-flow.mjs`), sau khi gói 1 đã lên main:
+bản ghi viết hũ **một khoá duy nhất**, `TWITCHER_JP_GRAND`, **một ô mỗi khung** — không bao giờ có mức cược trong khoá, dù phiên 0
+và 1 cược bậc 4 còn ba phiên kia bậc 5. Trước đó đúng hai khoá `trialJpl` / `trialJplWin` bị `WitcherFramesTests` bỏ ra là chỗ giấu
+điều này; nay có bài riêng đọc chúng (`The_recorded_trial_pools_name_one_key_with_no_bet_level`).
+
+Hũ trong bản ghi: **một quỹ** mang từ phiên này sang phiên khác, mỗi vòng nuôi 1 % của **chính nó** — 50.000.300 (vòng 30.000) →
+50.000.600 → nổ 50.001.600 rồi về hạt giống 50.000.000 → 50.001.000 → 50.002.000. Hạt giống của bản chơi thử là
+`DEFAULT_TRIAL_JACKPOT` 5e7; quỹ thật của ta gieo 10.000 xu của **bậc 1** = 500.000 (§7).
 
 ## 6. REST và cửa
 
@@ -115,19 +126,43 @@ Bốn tuyến, dưới tiền tố `/cc30/` của cửa (`Cc30SlotRest`):
 🔴 `deploy/portal/Caddyfile` dòng `@genbKtekRest` đã mở thêm bốn tuyến này; cửa phải nạp lại khi deploy.
 `DeployConsistencyTests.PortalCc30` ghim cả danh sách.
 
-## 7. Hũ trên sảnh
+**Lúc nào gọi tuyến nào** (đo bằng lượt trình duyệt 2026-12-27): mở popup lịch sử ⇒ `getHistoryUserSpins`; bấm một hàng ⇒
+**chỉ** `getHistoryUserSpinSummary`, và trang mở ra là trang **tóm tắt** của chính game (`SlotHistorySummary9985`: `#<8 ký tự
+cuối>`, tổng thắng, bốn dòng NORMAL / FREE / JACKPOT / BONUS; `BetDetailHistory.renderTotalPage` xoá tiêu đề và để trống
+`labelTotalWin` — hai thứ ấy là của các trang sau). `getHistoryUserSpinDetails` chỉ đi khi bấm **"next"** sang trang một vòng
+quay (`BetDetailHistory.onNextButton`).
 
-Hai chỗ, **hai khoá khác nhau** — đừng lẫn:
+## 7. Hũ: MỘT quỹ, MỘT khoá
 
-- **Trong game**: `TWITCHER_JP_<khoá mức cược>_GRAND`, một quỹ cho mỗi mức cược (§2).
-- **Trên sảnh**: ô `kts_9985` của cả bốn tab cược (1K, 5K, 10K, 100K) đọc **một** khoá `TWITCHER_JP_GRAND`
-  (LOBBY:104-108, cùng `gameIdJackpot` và `mucCuoc` ở mọi tab; client đọc `t[gameIdJackpot][jackpotMucCuoc]`,
-  `T588/JackpotContent.ts:66-71`). Host gửi số của **mức cược lớn nhất** trong khung 10000 keyed
-  (`SimmsJsonLobbyJackpotRows.ReadKeyedAsync` → `SlotFrames.LobbyKeyedJackpots`) — đúng con số nhãn mặc định của chính
-  client (`jackPotDefault "55,000,000"`, `DEFAULT_TRIAL_JACKPOT` GRAND 5e7). Game đóng thì **không có dòng nào**, không bao
+🔴 Trong game và trên sảnh là **cùng một khoá**, `TWITCHER_JP_GRAND`, và sau nó là **một quỹ duy nhất** mà cả 5 mức cược cùng
+chơi (`WitcherGame.PoolLevel` = 1; `Games.Slots.Cc30.ICc30Slot.PoolBet`). Họ cc30 giữ một quỹ cho **mỗi** mức cược; bản này
+không, vì client chỉ đọc được một khoá.
+
+Ba nguồn nói cùng một điều:
+
+1. `T553/Jackpot9985.js:20-31` đọc `jackpotData[JP_Names[0]]` — khoá có mức cược để nhãn hũ trong game đứng ở 0 (§2);
+2. bản ghi thật của server cũ: `trialJpl` / `trialJplWin` chỉ có `TWITCHER_JP_GRAND`, một ô mỗi khung (§5);
+3. sảnh: ô `kts_9985` của cả bốn tab cược (1K, 5K, 10K, 100K) mang cùng `gameIdJackpot` và cùng `mucCuoc`
+   `TWITCHER_JP_GRAND` (LOBBY:104-108; client đọc `t[gameIdJackpot][jackpotMucCuoc]`, `T588/JackpotContent.ts:66-71`).
+
+Cách ta làm:
+
+- **Quỹ**: một dòng `game.cc30_slot_pool` của `(620, bậc 1, GRAND)`, gieo 10.000 xu của bậc 1 = **500.000**, nuôi **1 % của
+  chính số tiền mỗi vòng cược** (bậc 5 nuôi 1.000, bậc 1 nuôi 10). V960 từng gieo cả 5 bậc; **V961** xoá bốn bậc 2-5 (chúng
+  chưa từng được ghi: 620 chưa bao giờ mở) và khẳng định bằng `RAISE EXCEPTION` nếu bất kỳ cái nào có số dư.
+- **Ván nói ra quỹ nó chơi**: cột `game.cc30_slot_session.pool_level` (V961), viết lúc mở ván từ `ICc30Slot.PoolBet`; nằm
+  trong bộ "mở ván là bất biến" của trigger `trg_cc30_slot_session_guard`. Đối soát và trang quản trị đọc quỹ theo cột đó,
+  **không** theo `bet_level` (`LedgerReconciler.Cc30Slot`, `game.slot_admin_jackpots`) — đọc theo `bet_level` thì ván bậc 5
+  hoá ra "đụng quỹ không phải của mình".
+- **Sảnh**: host gửi số của chính quỹ đó trong khung 10000 keyed (`SimmsJsonLobbyJackpotRows.ReadKeyedAsync` →
+  `SlotFrames.LobbyKeyedJackpots` → `LobbyJackpotRows.WitcherJackpotKey`). Game đóng thì **không có dòng nào**, không bao
   giờ gửi 0 bịa.
-- Danh sách công khai `GET /api100/gameapi/public/jackpot/all` (dây Sunwin, client đời B không gọi) vẫn kê GRAND của từng
-  mức cược khi game mở: `Cc30SlotPoolReader.ReadIconPoolsAsync`.
+- **Danh sách công khai** `GET /api100/gameapi/public/jackpot/all` (dây Sunwin, client đời B không gọi) kê đúng một dòng khi
+  game mở: `Cc30SlotPoolReader.ReadIconPoolsAsync`.
+
+**Tỉ lệ trả**: hạt giống là một số xu cố định của bậc 1, nên phần hũ trong RTP **giảm khi cược lên** — 1,18 % ở bậc 1 và
+1,00 % ở bậc 5; tổng 95,12 % và 94,94 %, cả hai trong dải 94-96 % lead giao (`WitcherRtpTests`). Nếu gieo thẳng 50.000.000
+như bản chơi thử thì bậc 1 lên ~112 % — nên không lấy (lead chốt 2026-12-27).
 
 ## 8. Từ chối
 
@@ -140,4 +175,6 @@ Bảng mã lỗi của họ slot ở SL:319-382 (`0001` hết tiền, `0007` kh�
   Sảnh xác nhận (`configJackpotsNode.mucCuocKt` 1000/5000/10000/100000 cho `kts_9985`) — bậc 30.000 không có tab sảnh riêng.
 - **Một hũ** ("Săn Tiền Thưởng", `JP_NAMES ["GRAND"]`), nổ bằng song kiếm trên cả 5 guồng, **ngay ở vòng tính tiền**:
   phiên kết thúc ở đó.
+- **Một quỹ cho cả 5 mức cược**, khoá `TWITCHER_JP_GRAND`, gieo 500.000 (10.000 xu của bậc 1), nuôi 1 % tiền cược của chính
+  vòng đó; ván ghi `pool_level` để nói nó chơi cho quỹ nào (§7; chủ/lead chốt 2026-12-27, V961).
 - **Vòng miễn phí** 8 lượt, mở bằng 3 Scatter (chỉ guồng 2-3-4).

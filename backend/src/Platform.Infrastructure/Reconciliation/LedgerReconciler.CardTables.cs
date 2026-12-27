@@ -227,7 +227,7 @@ public sealed class CardTablesReconciliation : IReconciliationCheckSet
     // own, two each — 487,500 transactions on production, this part 1.8 s by EXPLAIN ANALYZE; P7b keeps them to about 30
     // days of closed tables, and the tables it must keep whole. The probes run in one process: t.id is a parameter of the
     // outer loop, which parallel workers are not given, so the transactions are gathered first ("+ 0" instead, probing in
-    // parallel workers, took 0.8 s). That is the price, chosen (the lead, 2026-11-26): a run every 5 minutes does not feel
+    // parallel workers, took 0.8 s). That is the price, chosen (the lead, 2026-11-26): the job's run does not feel
     // the second, and "+ 0" alone leaves the planner free to read every entry with a scan once the tables grow. Tài Xỉu's
     // check takes "+ 0" (TaiXiuRoundsReconciliation.RoundPaidSql): under its reference kind sit every round's bets, under this one
     // (CardSeat) only buy-ins and cash-outs.

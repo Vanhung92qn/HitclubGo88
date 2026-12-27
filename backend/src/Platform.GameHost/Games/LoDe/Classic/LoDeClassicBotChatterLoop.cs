@@ -1,3 +1,4 @@
+using Games.LoDe;
 using Platform.Core.Time;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.LoDe;
@@ -7,7 +8,7 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// <summary>
 /// What drives <see cref="LoDeClassicBotChatter"/> on every host (docs/THIET-KE-LO-DE.md §19): a tick every
 /// <see cref="TickEvery"/> with the stations on sale (today's before their cutoff, then the next day's); the crowd's names read
-/// again every <see cref="NamesEvery"/>, the stations' calendar every <see cref="StationsEvery"/>; and today's kept sheets every
+/// again every <see cref="NamesEvery"/>, the stations' calendar and what each region sells every <see cref="StationsEvery"/>; and today's kept sheets every
 /// <see cref="SheetsEvery"/>, each station's first seen told to the chatter. The sheets kept before this host's first look get
 /// no reaction: it would come late. Off while the chat is off. Chat is decoration: a failure is logged now and then and the
 /// loop goes on; nothing it does touches money or writes a row.
@@ -16,6 +17,7 @@ internal sealed partial class LoDeClassicBotChatterLoop(
     LoDeClassicBotChatter chatter,
     LoDeHistoryStore history,
     LoDeClassicStore classic,
+    LoDeDrawStore draws,
     DatabaseWork database,
     LoDeClassicOptions game,
     BusinessCalendar calendar,
@@ -92,6 +94,13 @@ internal sealed partial class LoDeClassicBotChatterLoop(
         {
             known = (now, await database.BoundedAsync(classic.ReadStationsAsync, cancellationToken));
             _stations = known;
+            var catalog = new Dictionary<Region, IReadOnlyList<LoDeCategory>>();
+            foreach (var region in known.Stations.Select(station => station.Region).Distinct())
+            {
+                catalog[region] = await database.BoundedAsync(ct => draws.ReadCatalogAsync(LoDeClassicOptions.GameId, region, ct), cancellationToken);
+            }
+
+            chatter.Sells(catalog);
         }
 
         var today = calendar.BusinessDayOf(now);

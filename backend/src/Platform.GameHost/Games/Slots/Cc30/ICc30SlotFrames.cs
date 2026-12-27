@@ -27,6 +27,14 @@ internal interface ICc30SlotFrames
     string PoolPrefix { get; }
 
     /// <summary>
+    /// A pool's key as this version's client reads it. The family keeps a pool at every bet level and names the level in the key
+    /// (<see cref="Cc30SlotFrame.PoolKey"/>); a version whose client reads ONE key a tier — the Witcher, whose Jackpot9985.renderJackpot
+    /// takes <c>jackpotData[JP_NAMES[0]]</c>, the bare name (T553/Jackpot9985.js:20-31) — leaves the level out and has one pool
+    /// (<see cref="ICc30Slot.PoolBet"/>). Every key of a version goes out through here: the join, the channel's jud, and the trial.
+    /// </summary>
+    string PoolKeyOf(int betLevel, JackpotTier tier) => Cc30SlotFrame.PoolKey(PoolPrefix, betLevel, tier);
+
+    /// <summary>
     /// The join's <c>exD</c>: the bets the client offers (<c>mb</c>, <c>eb</c>) and whatever else the version's join tells — what the
     /// player carries of each level, for a version that carries something (Ông Đồ's ribbons, <c>ed</c>).
     /// </summary>
@@ -71,7 +79,10 @@ internal static class Cc30SlotFrame
     public static string Ladder(IReadOnlyList<long> values) =>
         string.Join(',', values.Select((value, at) => string.Create(CultureInfo.InvariantCulture, $"{BetLadder.KeyOf(at + 1)};{value}")));
 
-    /// <summary>A pool's key in the client's jackpots (Jackpot.ts:117-120): the version's prefix, the bet key ("a" for the tenth level) and the tier.</summary>
+    /// <summary>
+    /// A pool's key in the client's jackpots (Jackpot.ts:117-120): the version's prefix, the bet key ("a" for the tenth level) and the
+    /// tier. The family's own shape; a version whose client reads one key a tier asks through <see cref="ICc30SlotFrames.PoolKeyOf"/>.
+    /// </summary>
     public static string PoolKey(string prefix, int betLevel, JackpotTier tier) =>
         string.Create(CultureInfo.InvariantCulture, $"{prefix}{BetLadder.KeyOf(betLevel)}_{JackpotTiers.Name(tier)}");
 

@@ -62,24 +62,28 @@ Một phiên = một vòng tính tiền + (nếu mở) 8 vòng miễn phí.
 
 ## 4. Cược, hũ, tỉ lệ trả
 
-| Bậc | Khoá | Tổng cược | Xu | Mức gieo quỹ (10.000 xu) |
+| Bậc | Khoá | Tổng cược | Xu | Góp quỹ 1 % |
 |---|---|---|---|---|
-| 1 | `10` | 1.000 | 50 | 500.000 |
-| 2 | `20` | 5.000 | 250 | 2.500.000 |
-| 3 | `30` | 10.000 | 500 | 5.000.000 |
-| 4 | `40` | 30.000 | 1.500 | 15.000.000 |
-| 5 | `50` | 100.000 | 5.000 | 50.000.000 |
+| 1 | `10` | 1.000 | 50 | 10 |
+| 2 | `20` | 5.000 | 250 | 50 |
+| 3 | `30` | 10.000 | 500 | 100 |
+| 4 | `40` | 30.000 | 1.500 | 300 |
+| 5 | `50` | 100.000 | 5.000 | 1.000 |
 
-Góp quỹ **100 phần vạn = 1 %** của tổng cược mỗi vòng tính tiền. Một quỹ cho mỗi bậc, một bậc hũ (GRAND).
+🔴 **MỘT quỹ cho cả 5 bậc** (không phải một quỹ mỗi bậc như họ cc30): quỹ của **bậc 1**, gieo 10.000 xu của bậc đó =
+**500.000**, vì client chỉ đọc được một khoá `TWITCHER_JP_GRAND` (HOP-DONG-WITCHER.md §2, §7; `WitcherGame.PoolLevel`,
+V961 — V960 từng gieo cả 5 bậc). Góp quỹ **100 phần vạn = 1 % của tổng cược chính vòng đó**, bậc nào cũng vào quỹ ấy.
+Một bậc hũ (GRAND).
 
-**Tỉ lệ trả** (`WitcherRtpTests`, hai cách khớp nhau):
+**Tỉ lệ trả** (`WitcherRtpTests`, hai cách khớp nhau). Hạt giống là số xu cố định của bậc 1 nên phần hũ **nhỏ dần khi cược
+lên**; hai đầu thang đều trong dải:
 
-| Phần | Tỉ lệ |
-|---|---|
-| Cách thắng vòng tính tiền | 0,640301 |
-| Vòng miễn phí | 0,299121 (1 trên 364,4 vòng; một lượt mở đáng 109,01 × cược) |
-| Hũ | 0,011758 (1 trên 284.379 = (7/8) × (1/12)^5) |
-| **Tổng** | **0,951180** |
+| Phần | Bậc 1 (cược 1.000) | Bậc 5 (cược 100.000) |
+|---|---|---|
+| Cách thắng vòng tính tiền | 0,640301 | 0,640301 |
+| Vòng miễn phí | 0,299121 (1 trên 364,4 vòng; một lượt mở đáng 109,01 × cược) | 0,299121 |
+| Hũ (1 trên 284.379 = (7/8) × (1/12)^5, cộng 1 % góp quỹ) | 0,011758 | 0,010018 |
+| **Tổng** | **0,951180** | **0,949440** |
 
 Mô phỏng 2.000.000 vòng (hạt `Xoshiro(9_985_620)`): cách thắng 63,8877 % ± 0,1081 %, cùng vòng miễn phí 94,3197 % ± 0,5465 %
 — nằm trong dải **94–96 %** lead chốt.
@@ -91,6 +95,21 @@ Dùng lại nguyên bảng của họ slot cc30 (đã có trên production): `ga
 
 **V960** (EF `20261228160000_Witcher`) chỉ thêm hàng của 620: 5 quỹ GRAND (một mỗi bậc cược, mức gieo 10.000 xu, góp 100
 phần vạn), một hàng `game.game_switch` **ĐÓNG**, một hàng `game.session_game`. Không backfill, không `ALTER TABLE`.
+
+**V961** (EF `20261228161000_WitcherOnePool`) sửa chỗ V960 đoán sai (xem §4 và HOP-DONG-WITCHER.md §7):
+
+- thêm cột `game.cc30_slot_session.pool_level` — bậc cược của **quỹ** ván chơi cho, viết lúc mở ván từ `ICc30Slot.PoolBet`;
+  backfill `= bet_level` cho mọi dòng cũ (**tắt đúng trigger `trg_cc30_slot_session_guard` quanh `UPDATE`** vì nó từ chối
+  mọi thay đổi trên ván đã kết thúc — CLAUDE.md §4, bài học V554), rồi `SET NOT NULL`, `CHECK 1..9`, `GRANT INSERT` cho vai
+  runtime; cột vào bộ bất biến của trigger (`CREATE OR REPLACE`);
+- thay `game.slot_admin_jackpots` của V474: hai mối nối đọc quỹ của một lần nổ theo `s.pool_level` thay vì `s.bet_level`
+  (nếu không, nổ từ ván bậc 5 không tìm ra quỹ nào); `GRANT SELECT (pool_level)` cho `admin_board_reader`;
+- xoá 4 dòng quỹ của bậc 2-5 cùng tài khoản sổ cái rỗng của chúng, sau khi **khẳng định** chưa cái nào được ghi
+  (`RAISE EXCEPTION` nếu số dư ≠ 0 hoặc `entry_seq > 0` — tiền trong quỹ thì phải trả về bằng một giao dịch sổ cái, không
+  xoá tài khoản; migration này không làm việc đó, nó dừng deploy).
+
+Đột biến đã thử (CLAUDE.md §4): bỏ hai dòng `DISABLE/ENABLE TRIGGER` ⇒ `WitcherOnePoolMigrationTests` **đỏ** (migration chết
+trên ván đã kết thúc); khôi phục rồi dựng lại `--no-incremental` ⇒ **xanh**.
 
 ## 6. Can thiệp của admin (sandbox, `docs/TINH-NANG-CHO-PHEP.md`)
 
@@ -107,16 +126,16 @@ chỉnh cầu (chủ chốt). `outcome_from` của phiên ghi nguồn kết qu�
 
 ## 7. Danh sách hũ công khai
 
-`GET /api100/gameapi/public/jackpot/all` kê GRAND của **từng bậc cược** khi công tắc 620 mở, bậc nhỏ trước
-(`Cc30SlotPoolReader.ReadIconPoolsAsync`); game đóng thì không dòng nào. Sảnh đời B đọc hũ ở khung 10000 keyed — một số cho
-cả bốn tab, xem HOP-DONG-WITCHER.md §7.
+`GET /api100/gameapi/public/jackpot/all` kê GRAND của mỗi quỹ khi công tắc 620 mở, bậc nhỏ trước
+(`Cc30SlotPoolReader.ReadIconPoolsAsync`); The Witcher có **một quỹ** nên đúng một dòng, của bậc 1. Game đóng thì không dòng
+nào. Sảnh đời B đọc hũ ở khung 10000 keyed — cùng khoá, cùng số, xem HOP-DONG-WITCHER.md §7.
 
 ## 8. Trang quản trị
 
 Năm tuyến `/api/admin/cc30-slots*` (`AdminCc30SlotEndpoints`) trên các hàm `SECURITY DEFINER` của V282, chủ sở hữu là vai
 `result_setter` / `admin_board_reader` (không phải chủ DB): đặt lệnh, huỷ lệnh, đặt auto thua, bảng theo dõi, danh sách game.
-Bảng theo dõi kể: công tắc, auto thua, 5 quỹ, số phiên theo nguồn kết quả, theo ngày, theo người chơi, ai đang chơi, lệnh
-đang chờ, phiên gần đây. Giao diện React của họ slot cc30 **chưa dựng lại** (gói 2).
+Bảng theo dõi kể: công tắc, auto thua, quỹ (The Witcher: một), số phiên theo nguồn kết quả, theo ngày, theo người chơi, ai
+đang chơi, lệnh đang chờ, phiên gần đây. Giao diện React của họ slot cc30 **chưa dựng lại** (gói 2).
 
 ## 9. Lịch sử
 
@@ -127,9 +146,13 @@ phiên không mở gì. Phiên còn mở **chưa có dòng nào**.
 ## 10. Đối soát và nén
 
 `Cc30SlotReconciliation` (6 phép kiểm + 1 thông báo) đã về lại `ReconciliationCatalog`; RK 25 và AK 67 rời `RetiredKinds`
-(`ReconciliationClaimsTests`). Nén (V281, loại tham chiếu `cc30slot`): phiên đã kết thúc quá 30 ngày đi trọn — bước, lệnh
-admin, giao dịch sổ cái —, phiên mới nhất của game được giữ, phiên đang mở không bao giờ bị đụng; không một số dư nào
-chuyển, không một đời người chơi nào lệch một xu.
+(`ReconciliationClaimsTests`). 🔴 Ba câu của nó nối ván với quỹ theo `s.pool_level`, **không** `s.bet_level` (V961): ván bậc 5
+đụng quỹ bậc 1 là chuyện bình thường của bản này. `Cc30SlotReconciliationTests` có bài riêng cho đúng ca đó — chạy sạch khi
+đúng, và cả hai phép kiểm kêu tên khi ván bị sửa thành "chơi cho quỹ bậc 5".
+
+Nén (V281, loại tham chiếu `cc30slot`): phiên đã kết thúc quá 30 ngày đi trọn — bước, lệnh admin, giao dịch sổ cái —, phiên
+mới nhất của game được giữ, phiên đang mở không bao giờ bị đụng; không một số dư nào chuyển, không một đời người chơi nào
+lệch một xu.
 
 ## 11. Kiểm thử
 

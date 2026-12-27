@@ -4,7 +4,9 @@ namespace Platform.Infrastructure.Reconciliation;
 
 // The cc30 slot family (docs/THIET-KE-SLOT-CC30.md §5, §10): a session keeps no escrow. Each step that moves money is ONE ledger
 // transaction of its own (reference kind 25, the session's id; key cc30slot:<session>:<version>): the player's main account, the
-// game's pools of the session's bet level (kind 67, owner the pool's row) and the house. A step that moves nothing has none. Each
+// game's pools of the session's POOL level (kind 67, owner the pool's row) and the house. A version keeps a pool at every bet level,
+// and its sessions' pool_level is their bet level; one that keeps a single pool for every level (the Witcher) writes that pool's
+// level there, so each check below still reads the pools that session may move (ICc30Slot.PoolBet). A step that moves nothing has none. Each
 // check reads game.cc30_slot_* against the ledger's own entries in the same snapshot as the others — a step commits its rows and its
 // entries together — and names the session (or the pool) that breaks it. What a compaction took is gone with its steps and its
 // transactions alike (V281): the balances keep it, and the ledger's own checks hold them to it.
@@ -34,7 +36,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
     ];
 
     // A step moved what its row says, in its own transaction: the main account its pay (and the bet out, on the paid spin), the pools
-    // of its session's game and bet level what they took (the paid spin's shares, a pool brought to its seed) less what popped, the
+    // of its session's game and pool level what they took (the paid spin's shares, a pool brought to its seed) less what popped, the
     // house the rest — and no other account a coin. A step that moved nothing — a later step that paid nothing — has no transaction.
     private static readonly string Cc30SlotStepSql = $$"""
         SELECT t.session_id,
@@ -54,7 +56,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
                                                                 OR a.kind = {{(short)AccountKind.HouseCapital}})) AS strangers
                                FROM ledger.entry AS e
                                JOIN ledger.account AS a ON a.id = e.account_id
-                               LEFT JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id AND p.game_id = s.game_id AND p.bet_level = s.bet_level
+                               LEFT JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id AND p.game_id = s.game_id AND p.bet_level = s.pool_level
                               WHERE e.transaction_id = x.id) AS m ON true
          WHERE (v.moves AND (x.id IS NULL OR x.reference_kind IS DISTINCT FROM {{LedgerReferenceKind.Cc30SlotSession}}
                              OR x.reference_id IS DISTINCT FROM t.session_id OR m.main <> v.main OR m.pools <> v.pools OR m.strangers > 0))
@@ -96,11 +98,11 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
          LIMIT $1
         """;
 
-    // A pool moves only with the steps of its game's sessions at its bet level: what sat on it is then the steps' account of it
+    // A pool moves only with the steps of its game's sessions whose pool level is its own: what sat on it is then the steps' account of it
     // (Cc30SlotStepSql), and with what a compaction took, its balance (the ledger's own checks).
     private static readonly string Cc30SlotPoolMovesSql = $$"""
         SELECT a.owner_id,
-               format('cc30 slot pool %s (account %s): ledger transaction %s (reference kind %s, %s) moved it %s, and is no step of a session of its game and bet level',
+               format('cc30 slot pool %s (account %s): ledger transaction %s (reference kind %s, %s) moved it %s, and is no step of a session of its game that plays for it',
                       a.owner_id, a.id, x.id, coalesce(x.reference_kind::text, 'none'), coalesce(x.reference_id::text, 'none'), e.amount),
                count(*) OVER ()
           FROM ledger.entry AS e
@@ -108,7 +110,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
           JOIN ledger.transaction AS x ON x.id = e.transaction_id
           LEFT JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id
           LEFT JOIN game.cc30_slot_session AS s ON x.reference_kind = {{LedgerReferenceKind.Cc30SlotSession}} AND s.id = x.reference_id
-         WHERE p.id IS NULL OR s.id IS NULL OR s.game_id <> p.game_id OR s.bet_level <> p.bet_level
+         WHERE p.id IS NULL OR s.id IS NULL OR s.game_id <> p.game_id OR s.pool_level <> p.bet_level
          ORDER BY a.owner_id, x.id
          LIMIT $1
         """;
@@ -126,7 +128,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
          LIMIT $1
         """;
 
-    // Each pool a step moved, moved by its own tier: a paid spin brings each pool of its bet level to its seed and adds that tier's share
+    // Each pool a step moved, moved by its own tier: a paid spin brings each pool of its pool level to its seed and adds that tier's share
     // of the bet (its contribution_bp, rounded down — Jackpots.Contribution); a pop leaves the popped pool at its seed, having paid all
     // it held, the spin's share with it; a later step moves no other pool. Read on each pool's own entry of the step's transaction (its
     // balance before is balance_after less the amount): the sums of Cc30SlotStepSql hold however the shares are spread among the tiers,
@@ -140,7 +142,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
                count(*) OVER ()
           FROM game.cc30_slot_step AS t
           JOIN game.cc30_slot_session AS s ON s.id = t.session_id
-          JOIN game.cc30_slot_pool AS p ON p.game_id = s.game_id AND p.bet_level = s.bet_level
+          JOIN game.cc30_slot_pool AS p ON p.game_id = s.game_id AND p.bet_level = s.pool_level
           LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.Cc30SlotJackpot}} AND a.owner_id = p.id
           LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('cc30slot:%s:%s', t.session_id, t.version)
           LEFT JOIN ledger.entry AS e ON e.transaction_id = x.id AND e.account_id = a.id

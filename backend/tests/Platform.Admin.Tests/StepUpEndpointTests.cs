@@ -54,7 +54,7 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
         Assert.Equal(["admin_user.create", "login.success"], await AuditActionsAsync(db));
 
         // Their neighbours ask no code: the test message, the players' bot's switch, an adjustment under the line, a refusal, a small approval,
-        // a dry run of a background task, a resume of its schedule (V560).
+        // a small move of the promotion budget, a dry run of a background task, a resume of its schedule (V560).
         await AnswersAsync(client, admin.Csrf, "/api/admin/ops-alerts/test", new { }, HttpStatusCode.Conflict, "no_token");
         await AnswersAsync(client, admin.Csrf, "/api/admin/telegram-bot/enabled", new { enabled = false }, HttpStatusCode.NoContent, null);
         await AnswersAsync(client, admin.Csrf, $"/api/admin/players/{Player}/adjust",
@@ -65,6 +65,8 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
             new { approve = false, note = "không hợp lệ" }, HttpStatusCode.Accepted, null);
         await AnswersAsync(client, admin.Csrf, $"/api/admin/money-adjustments/{small}/decide",
             new { approve = true, note = (string?)null }, HttpStatusCode.Accepted, null);
+        await AnswersAsync(client, admin.Csrf, "/api/admin/promo-budget/move",
+            new { requestId = Guid.NewGuid(), amount = StepUp.LargeAmount - 1, note = "dưới ngưỡng" }, HttpStatusCode.Accepted, null);
         await AnswersAsync(client, admin.Csrf, "/api/admin/background-tasks/compaction/dry-run", new { requestId = Guid.NewGuid() }, HttpStatusCode.OK, null);
         await AnswersAsync(client, admin.Csrf, "/api/admin/background-tasks/retention/resume", new { requestId = Guid.NewGuid() }, HttpStatusCode.OK, null);
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'step_up.%'"));
@@ -229,6 +231,8 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
         ($"/api/admin/players/{Player}/adjust", new { requestId = Guid.NewGuid(), amount = StepUp.LargeAmount, reason = "lớn" }),
         ($"/api/admin/players/{Player}/adjust", new { requestId = Guid.NewGuid(), amount = -StepUp.LargeAmount, reason = "lớn" }),
         ($"/api/admin/money-adjustments/{largeRequest}/decide", new { approve = true, note = (string?)null }),
+        ("/api/admin/promo-budget/move", new { requestId = Guid.NewGuid(), amount = StepUp.LargeAmount, note = "lớn" }),
+        ("/api/admin/promo-budget/move", new { requestId = Guid.NewGuid(), amount = -StepUp.LargeAmount, note = "lớn" }),
         ("/api/admin/money-requests/settings", new
         {
             open = false, depositLeast = 10_000, depositMost = 400_000_000, withdrawLeast = 50_000, withdrawMost = 400_000_000, pendingMost = 3,
@@ -272,6 +276,7 @@ public sealed class StepUpEndpointTests(PostgresFixture fixture)
             (SELECT enabled || ' ' || version || ' ' || (chat_id IS NULL) || ' ' || (ping_sealed IS NULL) || ' ' || quiet_from || '-' || quiet_until
                FROM report.ops_bot),
             (SELECT count(*) FROM game.admin_money_adjust WHERE source = 1),
+            (SELECT count(*) FROM lobby.promo_budget_move),
             (SELECT string_agg(id || ':' || status, ',' ORDER BY id) FROM game.admin_money_adjust WHERE source = 2),
             (SELECT open || ' ' || deposit_most || ' ' || withdraw_most FROM game.money_request_settings),
             (SELECT count(*) FROM game.money_request_bank),

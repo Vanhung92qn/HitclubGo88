@@ -13,8 +13,8 @@ namespace Platform.Infrastructure.Reconciliation;
 /// <para>So each window opens at the earlier of now and the last run that COMPLETED, less its two hours: least(now, last) − window.
 /// Completed is <c>failed IS NULL</c> in report.reconcile_run (V212): a run with violations completed too — it read its whole window and
 /// reported what it found, so the next one need not read from an older clean run (a violation that lasts does not widen the windows). A
-/// run that failed read nothing, and is passed over. Every run, the same way: runs every 5 minutes open their windows about 2 hours and
-/// 5 minutes back, as before; a worker back after hours, or the first run that completes after failed ones, reads back to the last run
+/// run that failed read nothing, and is passed over. Every run, the same way: runs half an hour apart open their windows about 2 hours
+/// and a half back; a worker back after hours, or the first run that completes after failed ones, reads back to the last run
 /// that completed.</para>
 /// <para>ran_at is clock_timestamp() at the row's INSERT, AFTER its run: ran_at − window still overlaps the window of that run (it
 /// opened at its start − window), on the safe side, while a run lasts less than its window.</para>
@@ -22,7 +22,7 @@ namespace Platform.Infrastructure.Reconciliation;
 /// run's snapshot — ran_at − snapshot &lt; 2 hours. A round that ended after the snapshot is not in that run; the next opens at
 /// ran_at − 2 hours, so it reads that round only while ran_at − 2 hours is before the snapshot. Under it, by induction, no round falls
 /// between two runs, whatever order their rows commit in: a row committed after a run's snapshot is not seen by that run, which then
-/// opens at an older one — wider, never narrower. The runs every 5 minutes keep it by being short (61–91 s on production, 2026-12-15),
+/// opens at an older one — wider, never narrower. The job's runs keep it by being short (61–91 s on production, 2026-12-15),
 /// not by a check: a statement may run 2 minutes, and there are some 235 (step M5c, the portal lead's H3: not enforced on them). The
 /// operator's catch-up (CatchUpReconciliation, the worker's reconcile-catch-up), whose statements may run far longer, keeps it by a
 /// limit on the whole run (<see cref="CatchUpLimit"/>).</para>
@@ -39,7 +39,7 @@ public sealed partial class LedgerReconciler
     /// <summary>
     /// How long the operator's catch-up may take (CatchUpReconciliation, the worker's reconcile-catch-up; step M5c): the whole run —
     /// it is given up at this — and each of its statements, on its connection and on the server (one number, the portal lead's H2). For
-    /// when the windows reach back further than a run every 5 minutes reads in its 2 minutes a statement, and every such run fails.
+    /// when the windows reach back further than a run of the job reads in its 2 minutes a statement, and every such run fails.
     /// Under the shortest window by more than a quarter of an hour, which is the row written after the run (on the platform's pool, 30 s
     /// a statement): its ran_at is then less than a window after its snapshot — the invariant the windows rest on (remarks above). Over
     /// it, the rounds that ended while the run was reading would be read by no run.
@@ -60,7 +60,7 @@ public sealed partial class LedgerReconciler
     // One row when the last run that completed is older than a window — the one threshold where there is anything to say: while that
     // run is younger than a window, a window of its own length already overlaps the one that run read, and no round falls between them;
     // older, and the rounds between are read only because the window reaches back to it. Its subject is that run
-    // (report.reconcile_run.id). None kept: no run to name, no row (the windows read every round; production keeps a row every 5 minutes
+    // (report.reconcile_run.id). None kept: no run to name, no row (the windows read every round; production keeps every run's row
     // for 7 days).
     internal const string WindowNoticeSql = $"""
         SELECT last.id,
