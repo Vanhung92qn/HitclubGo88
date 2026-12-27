@@ -2,7 +2,7 @@
   "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
   "browser": "159.0.8154.113",
   "sources": {
-    "tools/faq-images/longtu.json": "80458cbe6f0e03380fb1895dbfc3a5977b7866653b9c009035722a47c9b87df2",
+    "tools/faq-images/longtu.json": "61658c2ae588fde7ef7ea72f1ee047d867007df47cba44178ed92479ca8a8186",
     "tools/faq-images/template.html": "537561e5b60aacb0c4e4538b036dda77798a9363c2140ea61bd4d8b57b931b43",
     "tools/faq-images/render.mjs": "790103e2f084aeaf0fb86f5fde9983466ef00514c9e3857aab828ed98b623a8f",
     "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
