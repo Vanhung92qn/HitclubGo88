@@ -107,6 +107,39 @@ Mục mới nhất ở trên cùng.
   (`Assert.Throws: No exception was thrown`); khôi phục bằng cách **ghi tệp mới** (mtime = bây giờ) rồi build `--no-incremental`
   ⇒ xanh lại.
 
+## 2026-12-27 — Lô Đề 302: chat trên socket mini đời B, vé hiện trong cột vé, khách ảo mua vé (chat 27, gói 3)
+
+- **Việc**: 302 vẫn chat bằng dây Sunwin (`/lode/ws`, một socket riêng, phòng trong bộ nhớ host) mà **không client nào ở đây mở**; client đời B
+  chat trên **socket mini**, plugin `lodeChatPlugin` (hợp đồng [`docs/cong/go88/HOP-DONG-LO-DE.md`](cong/go88/HOP-DONG-LO-DE.md) §9). Viết
+  `LoDeClassicChat` theo khuôn `KenoTwentyOfEightyChat` (bộ lệnh 1105/1106/1111/1112 trùng hình với 1205/1206/1211/1212): 1105 trả `cH` 30 mục
+  mới nhất — dòng chat và vé xếp theo thời gian, cũ trước —, 1106 không trả gì, 1111 nói trong phòng của **chat live lõi** (`game.live_chat`,
+  gid 302, nên câu giữ qua deploy và qua host khác), 1112 là vé.
+- **1112 server tự phát** (quyết định 6 của phiếu): sau `COMMIT` của mỗi vé thật — cả `/lotte/order` lẫn Nuôi số — và cho vé của khách ảo.
+  Trang có hàm gửi 1112 (`sendRequestDatCuoc`) nhưng **không ai gọi**, nên lệnh này không khai ở chiều vào: trang không giả được vé của người khác.
+- **Khách ảo mua vé**: `LoDeClassicBotChatter` nay nói trong chính phòng này, và 70% lần hô số kèm vé của nó trong cột vé — đài đang bán, một
+  danh mục mà miền đó bán đúng kiểu vừa hô, giá tính bằng `TicketAdmission.CostOf` như vé thật (không quá 1.000.000 xu), cuộn giá xuống khi kiểu
+  đắt. Vé khách ảo **không có dòng nào trong bảng, không xu, không sổ cái**; host giữ 30 vé gần nhất trong bộ nhớ để lịch sử 1105 vẫn thấy chúng.
+  Vòng lặp đọc thêm danh mục từng miền mỗi 10 phút (`LoDeDrawStore.ReadCatalogAsync`).
+- **Xoá hẳn**: `/lode/ws`, `LoDeChatSocket`, `LoDeChatRoom`, `LoDeChatLine`, `LoDeClassicHosting.ChatSocketPath` + `WarningName`, và test của
+  chúng (`LoDeChatTests`, `LoDeChatSocketTests`, `LoDeClassicSocketTests`); ba tên vào `RetiredNamesTests`. Câu §8 (khoá chat) của 302 nay đi
+  bằng **popup lỗi của host** như mọi game đời B, không còn dòng cảnh báo riêng trong phòng (đợt B3b hết hiệu lực cho 302).
+- **Tệp chính**: `Games/LoDe/Classic/LoDeClassicChat.cs` + `LoDeClassicChatWatch.cs` (mới), `LoDeClassicBotChatter.cs`, `LoDeClassicBotChatterLoop.cs`,
+  `LoDeClassicHosting.cs`, `LoDeClassicRest.cs` + `.AutoOrder.cs` (`TellSold` sau COMMIT), `Realtime/ZoneCommands.cs` + `Dialects/SocketDialects.cs`,
+  `Platform.Infrastructure/Games/LoDe/LoDeHistoryStore.cs` (`ReadChatTicketsAsync`). Không migration, không số V.
+- **Kiểm** (PG 55513): `LoDeClassicChatFramesTests` 3 (hộp 30 mục xếp theo thời gian, tip và dòng rỗng không vào; thân vé "18,000" → trang viết
+  "18K"; khung 1111 và khung lỗi so **trọn chuỗi**), `SocketGatewayTests.Lo_de_302_chat_…` 1 bài đầu–cuối trên PostgreSQL thật (3 trang nghe,
+  một vé mua qua REST ⇒ 1112 cho cả ba, vé khách ảo ⇒ 1112, số dư dưới 20.000 ⇒ popup, 1106 rồi 1105 lại ⇒ lịch sử còn đủ, `game.live_chat`
+  đúng hai dòng), `LoDeClassicBotChatterTests` +2 (mọi vé của khách ảo có giá đúng công thức và đi kèm dòng hô của chính nó; không có danh mục
+  thì không vé nào), `*LoDe*` GameHost 82, `GameHostCompositionTests` 4 (ghi lại 4 golden: mất `/lode/ws`, thêm ba lệnh zone và phòng chat lõi 302).
+- **Cạm bẫy**: (a) thời gian của vé đã bán là **đồng hồ DB** (`lode_ticket.placed_at` mặc định) còn của dòng chat là đồng hồ host ⇒ bài đầu–cuối
+  không ghim thứ tự xen kẽ của hai loại, việc xếp theo thời gian ghim ở bài thuần; (b) golden composition nằm trong `bin`, sửa tệp nguồn xong
+  phải **build lại** rồi mới chạy, không thì so với bản cũ; (c) e2e dùng dll đã dựng sẵn — migrator cũ hơn nhánh thì DB thiếu bảng của main mới
+  (`game.number_game_round`), phải `dotnet build` cả solution trước khi chạy pha.
+- **Sửa một bài đua của 2303** (`SocketGatewayTests.LoDeMd5Chat.cs`, chỉ tệp test — không đụng `Games/LoDe/Md5/*`): bài gửi câu "chưa mở bàn"
+  bằng đúng login mà **một nhịp sau** mở trang, nên khi máy bận, host đọc khung đó sau lúc trang vào ⇒ câu được nhận và bài đỏ (gặp khi bài 302
+  mới chạy trước nó). Đó là đua trong bài chứ không phải luật: nay câu đó do một login **không bao giờ mở trang** nói, nên host đọc lúc nào cũng
+  bỏ; "nói mà không ai nghe" vẫn được chứng minh bằng `room.Listening` và bảng `game.live_chat` ở cuối bài.
+
 ## 2026-12-27 — Lượt deploy 17: khách ảo Hắc Hồng, ô thưởng 3012 trên trang chỉnh cầu, Nuôi số 302, đăng nhập hỏi OTP; mở Long Tu (lead)
 
 - `2821b73a9`, Hitclub 08:20, Go88 08:23, game-probe PASS 56 game ở cả hai cổng. Migration: V921 (cài đặt khách ảo của 610), V956 (ô thưởng trong lệnh đặt kết quả của 3012).

@@ -240,6 +240,9 @@ public sealed class RetiredNamesTests
         ("HandKey", "Xi Dach plays public tables alone: a player has one hand, keyed by its id (cleanup 2D-solo, V737)"),
         ("XiDachTableKind", "Xi Dach plays public tables alone: no solo table (cleanup 2D-solo, V737)"),
         ("BrainRules", "every Tien Len brain plays the rules of its table, handed by TienLenBotGame (bots for Tien Len 2001 and 3001)"),
+        ("LoDeChatRoom", "Lo De 302 chats on the generation-B minigame socket, in the core live chat's room (ticket 27, package 3)"),
+        ("LoDeChatSocket", "Lo De 302 chats on the generation-B minigame socket, in the core live chat's room (ticket 27, package 3)"),
+        ("LoDeChatLine", "Lo De 302 chats on the generation-B minigame socket, in the core live chat's room (ticket 27, package 3)"),
     ];
 
     /// <summary>Retired folders, from the repository's root.</summary>
