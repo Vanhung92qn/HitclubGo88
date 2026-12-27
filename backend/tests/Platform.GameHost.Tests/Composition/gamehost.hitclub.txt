@@ -5,6 +5,7 @@ Games.BanCa.IRandomSource #0: Singleton type Games.BanCa.CryptoRandomSource
 Games.BauCua.IRandomSource #0: Singleton type Games.BauCua.CryptoRandomSource
 Games.DaoVang.IRandomSource #0: Singleton type Games.DaoVang.CryptoRandomSource
 Games.Sicbo.IRandomSource #0: Singleton type Games.Sicbo.CryptoRandomSource
+Games.Sicbo.SicboVariant #0: Singleton instance Games.Sicbo.SicboVariant game 407
 Games.TaiXiu.IDieSource #0: Singleton type Games.TaiXiu.CryptoDieSource
 Games.TrenDuoi.IRandomSource #0: Singleton type Games.TrenDuoi.CryptoRandomSource
 Games.XiDach.IRandomSource #0: Singleton type Games.XiDach.CryptoRandomSource
@@ -312,15 +313,14 @@ Platform.GameHost.Games.Sicbo.SicboBetWriter #0: Singleton type Platform.GameHos
 Platform.GameHost.Games.Sicbo.SicboBotChatter #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBotChatter
 Platform.GameHost.Games.Sicbo.SicboBotDirector #0: Singleton type Platform.GameHost.Games.Sicbo.SicboBotDirector
 Platform.GameHost.Games.Sicbo.SicboBotOptions #0: Singleton instance Platform.GameHost.Games.Sicbo.SicboBotOptions
-Platform.GameHost.Games.Sicbo.SicboCrowd #0: Singleton type Platform.GameHost.Games.Sicbo.SicboCrowd
+Platform.GameHost.Games.Sicbo.SicboCrowd #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboCrowd
 Platform.GameHost.Games.Sicbo.SicboDriver #0: Singleton type Platform.GameHost.Games.Sicbo.SicboDriver
 Platform.GameHost.Games.Sicbo.SicboMetrics #0: Singleton type Platform.GameHost.Games.Sicbo.SicboMetrics
 Platform.GameHost.Games.Sicbo.SicboNarrator #0: Singleton type Platform.GameHost.Games.Sicbo.SicboNarrator
-Platform.GameHost.Games.Sicbo.SicboOptions #0: Singleton instance Platform.GameHost.Games.Sicbo.SicboOptions
 Platform.GameHost.Games.Sicbo.SicboRoom #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboRoom
 Platform.GameHost.Games.Sicbo.SicboServices #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboServices
 Platform.GameHost.Games.Sicbo.SicboVirtualTable #0: Singleton type Platform.GameHost.Games.Sicbo.SicboVirtualTable
-Platform.GameHost.Games.Sicbo.SicboVirtualTop #0: Singleton type Platform.GameHost.Games.Sicbo.SicboVirtualTop
+Platform.GameHost.Games.Sicbo.SicboVirtualTop #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboRest -> Platform.GameHost.Games.Sicbo.SicboVirtualTop
 Platform.GameHost.Games.Slots.Bots.SlotBotDriver #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.GameHost.Games.Slots.Bots.SlotBotDriver
 Platform.GameHost.Games.Slots.Cc30.Cc30SlotServices #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.GameHost.Games.Slots.Cc30.Cc30SlotServices
 Platform.GameHost.Games.Slots.Cc30.Cc30SlotTrialRandom #0: Singleton instance Platform.GameHost.Games.Slots.Cc30.Cc30SlotTrialRandom
@@ -524,7 +524,7 @@ Platform.Infrastructure.Games.Plinko.PlinkoPoolReader #0: Singleton factory Plat
 Platform.Infrastructure.Games.Plinko.PlinkoSpinStore #0: Singleton factory Platform.GameHost.Games.Plinko.PlinkoHosting -> Platform.Infrastructure.Games.Plinko.PlinkoSpinStore
 Platform.Infrastructure.Games.RussianRoulette.IRussianRouletteRoundStore #0: Singleton factory Platform.GameHost.Games.RussianRoulette.RussianRouletteHosting -> Platform.Infrastructure.Games.RussianRoulette.IRussianRouletteRoundStore
 Platform.Infrastructure.Games.Sicbo.ISicboRoundStore #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.Infrastructure.Games.Sicbo.ISicboRoundStore
-Platform.Infrastructure.Games.Sicbo.SicboHistoryStore #0: Singleton type Platform.Infrastructure.Games.Sicbo.SicboHistoryStore
+Platform.Infrastructure.Games.Sicbo.SicboHistoryStore #0: Singleton factory Platform.GameHost.Games.Sicbo.SicboRest -> Platform.Infrastructure.Games.Sicbo.SicboHistoryStore
 Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotHistoryStore #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotHistoryStore
 Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotPoolReader
 Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotSessionStore #0: Singleton factory Platform.GameHost.Games.Slots.Cc30.Cc30SlotHosting -> Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotSessionStore
