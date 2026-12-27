@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Tụ Phú Quý: luật thuần của Sicbo Super 3407 (chat 37)
+
+- **Tìm ra luật từ chính bundle, không đoán.** `Sprites/content_bonus.png` (thẻ thứ hai của popup trợ giúp 3932) là trang luật của nhà vận hành cũ: "Sau khi kết thúc cược, mỗi tụ sẽ có cơ hội biến thành Tụ Phú Quý · thay đổi tỷ lệ trả
+  thưởng trên tụ thành tỷ lệ mới một cách ngẫu nhiên · tỷ lệ mới sẽ luôn cao hơn tỷ lệ gốc · trở về tỷ lệ gốc vào cuối ván". Bốn câu đó là hợp đồng của tính năng. Thiết kế đầy đủ: `docs/cong/go88/THIET-KE-SICBO-SUPER.md`.
+- 🔴 **Ba ảnh luật của 3932 KHÔNG có số nào**: cột tỉ lệ và cột trần cược trong `content_helpinfo.png` và `content_maxbet.png` là nền trống, client điền lúc chạy (`PopupHelp3932.js:160-187`); và 52 nhãn trần trong `PopupHelp3932.prefab`
+  đều là chỗ giữ `"200M"`, 48/52 nhãn tỉ lệ là `"x2"`. Khác hẳn 3998, nơi nhãn còn giữ số thật của nhà vận hành cũ. ⇒ tỉ lệ lấy trọn `Paytable.cs`, trần lấy trọn `GateLimits.Dragon`, **không giãn bảy bậc** (bảng client tự điền từ `mxa`).
+- `backend/src/Games.Sicbo/GateBonus.cs` (luật thuần, không I/O): `RaisedGate` (ba số tuyệt đối `gateType:normalPayout:payout` + huy hiệu), `GateBonusBadge` (`None`/`Doubled`/`Tripled` = `bonusType` 1/2/3 của client),
+  `GateBonusSteps` (ba nấc `⌈3r/2⌉` · `2r` · `3r`, trọng số 40/35/25), `GateBonusOdds.Super` (cơ hội **của từng cửa**, phần vạn), `GateBonusDraw.Draw`.
+- **Cơ hội không đều là cố ý**: nó được giải ngược từ mục tiêu "mọi cửa có thể nâng đều trả đúng 95 %" — `q = (0,95/trả_gốc − 1) / (E[nấc] − 1)`. Cửa nào gốc trả thấp thì được nâng thường xuyên hơn. Kết quả: cả 42 cửa nằm trong
+  94,9962 %…95,0028 %, khoảng rộng nhất giữa chúng là **0,0001**; không cửa nào quá 210/216 = 97,2222 %. Kỳ vọng 5,66 cửa mỗi ván, 99,78 % số ván có ít nhất một.
+- **Mười cửa không bao giờ nâng, hai lý do khác nhau.** Chẵn/Lẻ/Tài/Xỉu (1–4) đã ở đúng 97,2222 % — **số học** loại chúng, không phải một ngoại lệ ghi cứng. Cược một mặt (33–38) bị loại vì **dây**: nó là cửa duy nhất trả bậc thang
+  (x2/x3/x4) mà dây chỉ chở MỘT số `payout`, còn x3/x4 đi trong `er` — một danh sách chung cho cả sáu cửa, **không có id** (`GameWriter3932.js:474-484` vứt nửa trái, `CompoBet3932.js:91-97` gán theo thứ tự). Lead chốt để ngoài.
+  `RoundRules.Settle` từ chối thẳng một `RaisedGate` loại này, nên muốn bật phải quyết nghĩa của bậc thang ngay tại đường tiền.
+- **Đường tiền**: `RoundRules.Settle` nhận thêm `raised` (mặc định rỗng) và trả nó trong `RoundOutcome`. Tỉ lệ đã lưu **thay** `Paytable.ReturnMultiple` khi cửa thắng — đọc số ván đã ghi, không tính lại (nấc nhỏ có làm tròn lên: 181 → 272).
+  Ván mang cả Thiềm Thừ lẫn Tụ Phú Quý bị từ chối thay vì tự chọn thứ tự áp dụng. `RoundRules.MostReturned` nhận **trần bội số của bản đang chơi** (88 Thiềm Thừ · 3 Tụ Phú Quý · 1 không có) thay cho hằng số; `GateLimits` là một bảng chứ
+  không thuộc bản nào nên vẫn kiểm theo `HighestBonusMultiple` = 88.
+- **Huy hiệu không được nói dối**: client chỉ có hình cho `bonusType` 2 và 3, nên hai nấc ấy đặt đúng gấp đôi và gấp ba tỉ lệ gốc; `RaisedGate` ném lỗi nếu không. Cả ba bậc mỹ thuật của client (`getRateValueBonus`: ≤ 20, ≤ 100, > 100)
+  đều có cửa dùng tới.
+- Chốt kiểm: `GateBonusReturnTests` 7 bài (phân số chính xác trên 216 cách gieo, không dấu phẩy động) + 5 bài mới trong `RoundRulesTests`; trọn `Games.Sicbo.Tests` 154/154, `Platform.Architecture.Tests` 129/129, solution 0 cảnh báo.
+  **Hai phép đột biến**: (1) cơ hội của Đôi 2281 → 9000 ⇒ bài trần ĐỎ, in "gate 5 returns 149.8264%"; (2) quyết toán bỏ qua tỉ lệ đã lưu ⇒ hai bài tiền ĐỎ. Khôi phục bằng cách ghi tệp mới rồi dựng lại `--no-incremental`.
+- **Cạm bẫy**: tên thành viên enum `Double`/`Triple` làm CA1720 ĐỎ ngay lúc build (trùng tên kiểu) — phải là `Doubled`/`Tripled`. Và `BTMD5_v23932.js` nối `keyR + key` không dấu phân cách là mã CHẾT: `GameDirector3932.js:16` đòi
+  `T445/MD53932`, bố cục thật là `MD5(key[0:keyI] + keyR + key[keyI:])`.
+- **Pha bóp (SQUEEZE) hoá ra không phải việc của máy chủ.** Lead dặn hoãn vì tưởng phải gửi trạng thái 5; đọc mã thì trạng thái 5 chưa bao giờ đi trên dây: `GameDirector3932.js:143-144` lấy `r = cs` rồi chỉ khi NGƯỜI CHƠI bật bóp và `cs`
+  là RESULT/FINISH mới tự đổi sang `SQUEEZE_STATE`; nút và công tắc đều là ô cục bộ (`DataStore3932.js:8,15-19`), không có lệnh nào gửi lên. Máy chủ vẫn gửi 0…4 như Dragon — không có gì để hoãn, cũng không có gì để làm.
+
 ## 2026-12-27 — Bàn đông người lên tầng cc30: một lớp cho mọi game bàn Ktek (chat 37)
 
 - `Cc30Table` (`backend/src/Platform.GameHost/Games/Cc30/Cc30Table.cs`, 427 dòng) giữ toàn bộ sổ sách của một bàn đông người cc30: ai đã vào bàn và số dư của họ, khách của ván (bàn ảo), ghế ngồi (ai nhiều tiền nhất thì ngồi, người với khách
