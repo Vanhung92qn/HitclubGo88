@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt 32: mở Sicbo Dragon, trang chi tiết lịch sử của 621 (lead)
+
+- **2407 Sicbo Dragon mở ở cả hai cổng 21:59** (chat 37 chơi thử đạt 11 chốt ở mỗi cổng, đối soát sạch, bốn popup đều có dòng thật). Mỗi cổng giờ mở 52 trên 63 game. Mã của game đã lên từ lượt 31.
+- **621** (chat 36): trang chi tiết của lịch sử cược mở được. Client 9831 đọc `result.metaDataDetail` ở mọi bước mà không kiểm, đọc `latestWinJackpotInfo` như một danh sách, và gộp bước nổ dây chuyền tên `respin` vào ván trước nó. Đã rà 9985, 9987, 9998, 9999:
+  các game đó đọc một object nên giữ nguyên. Game vẫn đóng, chờ bản client có hình biểu tượng (AK1).
+- **Bài chơi thử từng xanh mà không chứng minh gì** (chat 36, 40, 47): `until()` hỏi ngay lần đầu; "không ô nào trống" không kèm số ô đã nhìn; soi hình trên đúng một bàn. Bốn chốt này đã vào `H:\giao-viec\dot-4\00-CHUNG.md` cho các chat sau.
+
 ## 2026-12-27 — Lượt 31: 621 và 631 vào lại giữa vòng được, mở Sơn Tinh Thuỷ Tinh, tìm ra gốc của các ô trống trên guồng (lead)
 
 - **LIVE** `e8677fd29`: Hitclub 21:05, Go88 21:09, game-probe đạt 63 game ở cả hai cổng, 0 lỗi ở mọi container. `history/getLastResult` không kèm đăng nhập đã trả kết quả thật ở cả hai cổng.
