@@ -39,6 +39,7 @@ import LongTuPage from './LongTu'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
+import PlinkoPage from './Plinko'
 
 /* ---------------------------------------------------------------------------
    The games' pages of the admin panel, block by block (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each game block says its
@@ -272,6 +273,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'aviatorclassic',
         control: { label: 'Aviator (Hitclub/Go88)', icon: 'bolt' },
         render: (page) => <AviatorClassicPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'Plinko',
+    pages: [
+      // The gen-B portals' bins, wheel and mini game (docs/cong/go88/HOP-DONG-PLINKO.md): only where their hosts serve it.
+      {
+        view: 'plinko',
+        control: { label: 'Plinko (Hitclub/Go88)', icon: 'target', portalGame: 608 },
+        render: (page) => <PlinkoPage onExpired={page.onExpired} />,
       },
     ],
   },

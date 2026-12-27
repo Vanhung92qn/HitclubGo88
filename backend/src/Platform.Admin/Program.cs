@@ -32,6 +32,7 @@ IAdminModule[] games =
     new BanCaAdminModule(),
     new SicboAdminModule(),
     new XiDachAdminModule(),
+    new PlinkoAdminModule(),
 ];
 
 var builder = WebApplication.CreateBuilder(args);

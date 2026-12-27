@@ -5,10 +5,10 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.Plinko;
 
 /// <summary>
-/// V891 on a database that already holds orders, not on the empty template (CLAUDE.md §4: a migration tried over a template with
-/// no rows proves nothing — its constraints touch nothing and cannot fail). An order of every status is written on V890's schema;
-/// after V891 each is still there, each reads as "for any level" and "no pop", and the new rules hold from both ends: an ordered
-/// pop must name the level whose pool pays, and must put every ball in the middle bin.
+/// V891 and V892 on a database that already holds orders, not on the empty template (CLAUDE.md §4: a migration tried over a template
+/// with no rows proves nothing — its constraints touch nothing and cannot fail). An order of every status is written on V890's schema;
+/// after the two each is still there, each reads as "for any level" and "no pop", and the new rules hold: an ordered pop must name the
+/// level whose pool pays and must put every ball in the middle bin (V891), and any order may name only a bin the board has (V892).
 /// </summary>
 public sealed class PlinkoAdminMigrationTests(PostgresFixture fixture)
 {
@@ -64,6 +64,11 @@ public sealed class PlinkoAdminMigrationTests(PostgresFixture fixture)
                 var zero = await Assert.ThrowsAsync<PostgresException>(
                     () => InsertAsync(owner, player, [0, 0], pop: false, stake: 0));
                 Assert.Equal("ck_plinko_force_stake", zero.ConstraintName);
+
+                // A bin the board does not have is refused (V892): the rules would throw on it inside the player's own spin.
+                var offBoard = await Assert.ThrowsAsync<PostgresException>(
+                    () => InsertAsync(owner, player, [0, 8], pop: false, stake: null));
+                Assert.Equal("ck_plinko_force_bins", offBoard.ConstraintName);
 
                 // The order this all serves: a pop of a named level, every ball in the middle.
                 Assert.Equal(1, await InsertAsync(owner, player, [0, 0], pop: true, stake: 1_000));

@@ -6032,3 +6032,123 @@ export async function clearDaoVangOrder(id: number, playerId: number): Promise<R
     ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---- Plinko 608 (the Hitclub and Go88 vgs_270, docs/cong/go88/HOP-DONG-PLINKO.md §14): its page's board and its two levers. ----
+
+export interface PlinkoPoolLine {
+  stake: number
+  /** What the pool holds now; never below its seed. */
+  amount: number
+  seed: number
+  contributionBp: number
+  pops: number
+  lastPopWon: number
+  lastPopAt: string | null
+  lastPopName: string | null
+}
+
+/** day: a business day "yyyy-MM-dd", null for the whole span. houseNet: what the house account kept, the pools' money apart. */
+export interface PlinkoFigures {
+  day: string | null
+  spins: number
+  minis: number
+  players: number
+  totalBet: number
+  paid: number
+  jackpotWon: number
+  houseNet: number
+}
+
+/** kind: 1 a paid drop · 2 the mini game a won "Thử Vận May" opened. outcomeFrom: 1 drawn · 2 an order · 3 auto thua. */
+export interface PlinkoSpinLine {
+  id: number
+  kind: number
+  username: string
+  displayName: string
+  test: boolean
+  stake: number
+  balls: number
+  totalBet: number
+  paid: number
+  jackpotWon: number
+  wheelBp: number | null
+  outcomeFrom: number
+  at: string
+}
+
+/** steps: where every ball falls, as distances from the middle bin. pop: the order makes that drop pop stake's jackpot. */
+export interface PlinkoOrderLine {
+  id: number
+  username: string
+  displayName: string
+  steps: number[]
+  pop: boolean
+  stake: number | null
+  createdBy: string
+  createdAt: string
+}
+
+export interface PlinkoPlayerLine {
+  username: string
+  displayName: string
+  test: boolean
+  spins: number
+  totalBet: number
+  paid: number
+  houseNet: number
+}
+
+/** betLevels, ballCounts, bins and multipliers come from the game's own rules: the page cannot offer an order the rules refuse. */
+export interface PlinkoBoard {
+  open: boolean
+  autoLoseBp: number
+  betLevels: number[]
+  ballCounts: number[]
+  /** How many middle-bin balls fill the Spin Bonus bar, one for each of ballCounts. */
+  bars: number[]
+  bins: number
+  multipliers: number[]
+  pools: PlinkoPoolLine[]
+  period: PlinkoFigures
+  days: PlinkoFigures[]
+  spins: PlinkoSpinLine[]
+  orders: PlinkoOrderLine[]
+  players: PlinkoPlayerLine[]
+}
+
+// from, to: yyyy-MM-dd business days, from the oldest day the compaction leaves whole (AdminDays).
+export async function getPlinkoBoard(id: number, from: string, to: string): Promise<Result<PlinkoBoard>> {
+  const res = await fetch(`/api/admin/games/${id}/plinko-board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as PlinkoBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function plinkoWrite(path: string, method: string, body: unknown): Promise<Result<null>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Where every ball of that player's next drop falls, as distances from the middle bin (0..7); stake null fits any bet level.
+ *  404 'no_such_player'; 400 'bad_request' for a ball count, a bin or a bet level the game has none of; 409 'disabled' while
+ *  public sign-up is open. */
+export function orderPlinkoDrop(id: number, username: string, steps: number[], stake: number | null): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-order`, 'POST', { username, steps, stake })
+}
+
+/** The same order, made to pop that bet level's jackpot: every ball in the middle bin, which fills the Spin Bonus bar. */
+export function popPlinkoJackpot(id: number, username: string, stake: number, balls: number): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-pop`, 'POST', { username, stake, balls })
+}
+
+export function cancelPlinkoOrder(id: number, username: string): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-order?username=${encodeURIComponent(username)}`, 'DELETE', null)
+}
+
+/** bp: parts of ten thousand of the drops drawn only from the losing bins. Turning it up is refused with 409 'disabled' while
+ *  public sign-up is open; turning it off (0) never is. */
+export function setPlinkoAutoLose(id: number, bp: number): Promise<Result<null>> {
+  return plinkoWrite(`/api/admin/games/${id}/plinko-auto-lose`, 'POST', { bp })
+}
