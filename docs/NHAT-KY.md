@@ -3,11 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
-## 2026-12-27 — Lượt 32: mở Sicbo Dragon, trang chi tiết lịch sử của 621 (lead)
+## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
-- **2407 Sicbo Dragon mở ở cả hai cổng 21:59** (chat 37 chơi thử đạt 11 chốt ở mỗi cổng, đối soát sạch, bốn popup đều có dòng thật). Mỗi cổng giờ mở 52 trên 63 game. Mã của game đã lên từ lượt 31.
+- 🔴 **2407 Sicbo Dragon mở 21:59 rồi đóng 22:42 vì người chơi chỉ thấy nền đỏ.** Client 3998 không có sảnh bàn (`gameState3998.js:1026-1029` `isLobbyMode()` là false, `RoomLayer` của prefab nằm ở opacity 0), còn server trả danh sách bàn cho lệnh vào game.
+  Giờ vào game là ngồi bàn: `JoinGameResult` và khung bắt kịp (`glt`, client nối lại hỏi trên socket MỚI) đều mang khung bàn và khung người chơi; rời thì trả `client-leave-game-result`. Hàm chung `SicboDragonSession.SitAsync`; bốn hàm dựng khung của sảnh bàn bỏ hẳn.
+  Bundle của ba game bàn còn lại (3932, 3997, 3919) cũng không có sảnh bàn: đã báo chat 37, 43, 50.
+- **Vì sao bài chơi thử vẫn xanh**: nó gọi thẳng component của phòng, và khi kết quả ghi `shown: false` thì chỉ ghi chú. Bài viết lại (`e2e/genb-sicbodragon-flow.mjs`) khẳng định 52 cửa, chip và nút menu nằm trên màn hình (đi từng node cha, opacity và scale khác 0),
+  bấm nút thật trong menu bàn, về sảnh rồi vào lại giữa ván. PASS cả hai cổng, đối soát sạch.
+- **Mọi người ở bàn Ktek hết chung một khuôn mặt**: atlas của client đặt tên khung `Avatar0`…`Avatar59`, server lại gửi `avatar_NN` nên client vẽ `Avatar0` cho tất cả. Giờ ghế, khách ảo, chat, bảng thắng lớn và câu trả lời đăng nhập của cửa cc30 đều mang tên khung,
+  ưu tiên ảnh người chơi đã chọn (`Cc30Session.Avatar`, `Cc30Rest.AvatarOf`). Sicbo, Baccarat và Xì Dách 2422 dùng chung chỗ này.
+- **Nền slot cc30**: bản không có hũ (`JackpotLadder.None`, chat 49); 13 mức cược thay cho 11 (V1080, chat 51: nới bốn CHECK, không đổi dòng nào); bảng thắng mọi hướng đọc số cuộn tuỳ ý và trả tới chuỗi 6 (`Ways.cs`, chat 38). Ba chat gửi riêng để bảy chat slot còn lại dùng ngay.
+- **Trang admin của Sicbo** gọi đúng tên công tắc của bản đang xem, không còn nói 407 ở trang của 2407 (chat 37).
 - **621** (chat 36): trang chi tiết của lịch sử cược mở được. Client 9831 đọc `result.metaDataDetail` ở mọi bước mà không kiểm, đọc `latestWinJackpotInfo` như một danh sách, và gộp bước nổ dây chuyền tên `respin` vào ván trước nó. Đã rà 9985, 9987, 9998, 9999:
   các game đó đọc một object nên giữ nguyên. Game vẫn đóng, chờ bản client có hình biểu tượng (AK1).
+- **621, bài chơi thử** có thêm bước về sảnh rồi vào lại, không miễn trừ lỗi NK1 của client nữa (chat 36): chạy đạt được là khi có bản client 2712b.
+- `e2e/genb-reenter-flow.mjs` (pha `reenter-flow`): mỗi game Ktek có cảnh riêng đi vào từ ô sảnh, ra bằng nút của nó, vào lại, đếm hình hai lần. Trên bản 2712z: 620, 625, 627, 631 đạt; 621 (NK1) và 624 (AK1) đỏ đúng như đã biết, hai game này đang đóng.
 - **Bài chơi thử từng xanh mà không chứng minh gì** (chat 36, 40, 47): `until()` hỏi ngay lần đầu; "không ô nào trống" không kèm số ô đã nhìn; soi hình trên đúng một bàn. Bốn chốt này đã vào `H:\giao-viec\dot-4\00-CHUNG.md` cho các chat sau.
 
 ## 2026-12-27 — Bàn đông người lên tầng cc30: một lớp cho mọi game bàn Ktek (chat 37)
