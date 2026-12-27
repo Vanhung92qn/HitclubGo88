@@ -50,6 +50,42 @@ Mục mới nhất ở trên cùng.
     lần quay **và** mã yêu cầu lấy một lần, trước lần thử đầu tiên.
   - `GuardAsync` nối `identity.player` mà quên đặt nó vào `FROM` ⇒ mọi lần quay ném `42P01`; chính bộ test tiền bắt được.
 
+## 2026-12-27 — Tây Du Ký 606: trang admin, nổ hũ ảo (V871), ảnh luật (chat 32, gói 2)
+
+- **Việc**: gói 2 của 606 sau khi gói 1 LIVE ở hai cổng. Ba phần: trang admin, một dòng `game.slot_virtual_board`, và đọc năm ảnh trợ giúp
+  của client đặt cạnh mã.
+- **Tệp chính**: `Platform.Admin/web/src/{MiniSlot,SlotParts,AutoLose,gameNames}.tsx|ts` · `web/public/minislot/tayduky/symbol-0…14.png`
+  (+ `SOURCES.md` mục 7) · `tools/minislot_admin_art.py` · `Persistence/Sql/V871_tayduky_virtual_board.sql` (+ migration
+  `20261228071000_TayDuKyVirtualBoard`) · `tests/Platform.Ledger.Tests/Slots/TayDuKySchemaTests.cs` · `e2e/minislot-admin.mjs` (pha
+  `minislot-admin`). Hợp đồng: `docs/cong/go88/HOP-DONG-SLOT-LON.md` §4.1, §4.3, §4.4.
+- **Trang admin**: 606 là game thứ tư của mục Slot. Hai thứ mới của chính trang, không riêng 606:
+  - **cờ `Game.gamble`**: trước đây khung X2 bật theo `game.big`, mà 606 là slot lớn **không có X2** ⇒ tách cờ riêng; 606 không hiện ô X2,
+    ba số X2 và câu ghi chú X2, 2204 vẫn đủ;
+  - **bộ kiểm lưới theo cuộn** (`REEL_SYMBOLS`, `COVERS`, `painted`, `gridOk`): ô chỉ nhận ký hiệu cuộn đó có, Wild phủ cả cuộn. Đây đúng
+    là điều `TayDuKyMachine.Accepts` đòi ⇒ lưới trang gửi không bao giờ bị server từ chối (trước đó trang có thể dựng lưới chết).
+- **Ký hiệu**: 15 ảnh cắt từ atlas client. Bẫy: plist `symbols_bad09d30.plist` **trỏ sang ảnh tên khác** (`symbols_4ce66ae5.png`) ⇒
+  `minislot_admin_art.py` đổi `SETS` thành bộ bốn (thư mục, plist, ảnh, khung). Hai client giống từng byte.
+- **V871**: bật nổ hũ ảo cho 606 như V996 làm cho 2202/2204. **Không cần tham số riêng**: `SlotVirtualBoard` đọc thẳng `ISlotMachine` và ba
+  dòng `game.slot_pool`; cho 606 vào theory của `SlotVirtualBoardTests` là chạy được ngay (418 / 160 / 57 lần nổ trong 600 ngày, 82 lần
+  thắng lớn trong 30 ngày — đều trong dải của chính bộ kiểm). **Tin sảnh thì không**: `LobbyAutoNewsService` chỉ đăng game mà
+  `SlotGameNames.NameOf` có tên, bảng đó chỉ còn 199 từ gói dọn 2C ⇒ 2202 và 2204 cũng không lên tin; 606 giống 2204, không thêm gì
+  (đã báo lead).
+- 🔴 **Hai bài đếm toàn cụm đỏ vì gói 1, bắt được ở gói này**: V870 thêm ba dòng `game.slot_pool` và một dòng `game.game_switch` cho 606 ⇒
+  `SlotSectionAdminTests` (ô của mục Slot: 19 → 20) và `GameSwitchTests.BaseStreamSwitches` (47 → 48) đỏ **trên main**. Lead đã sửa cái thứ
+  hai lúc gộp; cái thứ nhất thì chưa ai thấy. **Bài học**: gói thêm một game phải chạy cả `*SlotSectionAdmin*` và `*BigSlotAdmin*`
+  (`game.slot_virtual_board WHERE enabled` cũng là một con số đếm toàn cụm: 9 → 10 vì V871), không chỉ `*GameSwitch*` và
+  `*GenBAllGamesGuard*`.
+- **Ảnh luật** (`PopupHelpTayDuKy.prefab`, 5 trang trong `_atlas/huongdan.plist`): đã cắt và đọc cả năm. Bẫy: **thứ tự trang không theo tên
+  khung** (`page1`→`trang2`, `page2`→`trang1`), một tên khung **có dấu cách ở đầu** (`' trang3'`), và hai khung bị xoay. Mọi câu của ảnh khớp
+  mã: bảng trả từng số, Wild theo cuộn, Jackpot cuộn 1/3/5, bonus từ ≥ 4 ký hiệu với trần 5 lần tổng cược (ta 4,8), lượt miễn phí 5/6/7 đếm
+  Free **thật** ("không tính WILD và JACKPOT" — mã đã đúng), và **cả 20 ảnh dòng khớp từng ô** với `ClientLines`. Bảng đối chiếu ở hợp đồng §4.4.
+- **Một câu của ảnh đọc được hai cách** (đã hỏi lead, đang chạy theo cách đọc của ta): "Biểu tượng WILD JACKPOT có thể thay thế tất cả các
+  biểu tượng khác" — ta đọc là **Wild** thay, Jackpot không; nếu Jackpot cũng thay thì mỗi lần ba Jackpot trên một dòng vừa nổ hũ vừa trả
+  thêm tổ hợp và RTP vọt khỏi dải 94–95 %.
+- **Đo**: pha e2e mới `minislot-admin` lái chính trang admin trong trình duyệt (28 bước): ba hũ = `game.slot_pool`, 15 ký hiệu, không X2 ở
+  606 mà Thần Tài có, lưới mẫu đặt lệnh ⇒ dòng chờ `game.slot_force` đúng 15 ký hiệu, nổ hũ rồi huỷ, bật/tắt bot và nổ hũ ảo, Auto thua
+  5 % rồi 0 %, trang ở 400 px. Hitclub 28/28, Go88 28/28, đối soát sạch.
+
 ## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
 
 - **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.
