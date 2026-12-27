@@ -60,3 +60,15 @@ Cột: **mã** = mã server · **frame** = tên frame client tra (`_name` của 
 | `—` | Chữ tựa "SẮC XUÂN CHỢ TẾT" trên khung tre | `title.png` | `_autoatlas/trang_18b8476ad/Logo_SXCT.png` | — | 200x94 | 45.061 | `3df3a97037d4c6c50adbf40a9cf2989590191b98e94328d017b369210e7db0d4` |
 
 Tổng: **449.898 byte** (440 KB).
+
+## Bản build nào vẽ được những ảnh này (AK1)
+
+🔴 Bundle 9906 **nằm trong danh sách AK1**. Trên bản client hai cổng đang phục vụ (`hitclub-2712z`, `go88-2712z`), mười ba
+frame ký hiệu của bundle mang đuôi băm — `2_bc4a339e`, `3_ebbe25f1`, `4_2798101c`, `5_6553012b`, `6_44df9fbc`, `7_85fa397d`,
+`8_ce3b51eb`, `9_699b0b61`, `J_df71a894`, `Q_62597834`, `K_cc3050aa`, `A_b8e524c2`, `JP_f2517323` — trong khi
+`SlotSymbol9906.changeToSymbol` tra bằng tên trần (`"2"`, `"K"`, `"JP"`…), nên **không ô nào vẽ được** và client không ném
+lỗi ở đâu cả. Bản `hitclub-2712b` / `go88-2712b` (vá AK1 của chat 04) đã trả mười ba tên về nguyên: đo lại trên hai bản
+ấy ra **0** tên có đuôi băm. **Công tắc 622 chỉ mở sau khi bản 2712b được phát hành**, và bài chơi thử
+`e2e/genb-sacxuanchotet-flow.mjs` phải chạy trên bản đó.
+
+Ảnh trong thư mục này lấy từ **nguồn** (`Client/hitclub/assets/…`), nơi AK1 đã vá, nên chúng đúng tên và đúng ảnh.
