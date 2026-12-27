@@ -40,7 +40,7 @@ public sealed class WireDialectTests
     private static readonly short[] GenerationB =
     [
         601, 602, 607, 608, 609, 610, 611, 612,
-        620, 621, 624, 625, 627, 631,
+        620, 621, 624, 625, 627, 628, 631,
         2100, 2303, 2407, 2415, 2420, 2422,
         3012, 4012,
     ];

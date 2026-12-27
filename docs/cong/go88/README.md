@@ -57,6 +57,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Baccarat (`ktek_rng_3997`, mã chuẩn 2420) trên cửa cc30 — game bàn đông người thứ hai của nhóm Ktek, **cũng khoá dài** (bảng đè tên của nó rỗng, `KHAO-SAT-KTEK.md` §4); một bàn 6 ghế, vào game là ngồi bàn; năm cửa punto banco đánh số `1 con đôi, 2 con, 3 hoà, 4 cái, 5 cái đôi`, bài và lượt rút của họ `Games.Baccarat`, bảng trả đọc từ ảnh luật của bundle | [`HOP-DONG-BACCARAT-3997.md`](HOP-DONG-BACCARAT-3997.md) |
 | Sơn Tinh Thuỷ Tinh (`kts_9999`, mã chuẩn 625) trên cửa cc30 — slot Ktek, biến thể A; bản đầu của họ trả theo 20 dòng cố định, Wild lớn ở guồng 2 và 4, mini pick 15 rương, một quỹ hũ mỗi mức cược (gói 1 xong 27/12, công tắc vào đóng) | [`HOP-DONG-SON-TINH-THUY-TINH.md`](HOP-DONG-SON-TINH-THUY-TINH.md) · [`THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](THIET-KE-SLOT-SON-TINH-THUY-TINH.md) |
 | Ngũ Long — "5 Dragon" (`kts_9987`, mã chuẩn 627) trên cửa cc30 — slot Ktek, biến thể A; 243 cách thắng, wild mang chín bội số trên cuộn 2–4, vòng miễn phí `[3,4,4,4,3]` chọn một trong bảy con rồng, hai hũ KIM TÀI và NGÂN LỘC với **mười quỹ khoá theo bậc cược thêm** (mở 27/12 ở hai cổng) | [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
+| Kho Báu Tứ Linh — "Tứ Linh" (`kts_9991`, mã chuẩn 628) trên cửa cc30 — slot Ktek, biến thể A; 243 cách thắng, cược thêm mua linh vật bản vàng (5 bậc), sáu Scatter mở lựa chọn FREE GAME 8 lượt / TOP UP 6 lượt, bát vàng 12 hũ do Wild mở, **32 quỹ hũ khoá theo bậc cược** (phiếu 44; công tắc còn đóng) | [`HOP-DONG-KHO-BAU-TU-LINH.md`](HOP-DONG-KHO-BAU-TU-LINH.md) · [`THIET-KE-SLOT-KHO-BAU-TU-LINH.md`](THIET-KE-SLOT-KHO-BAU-TU-LINH.md) |
 | Bầu Cua Mini (`ktmn_5998`, mã chuẩn 4012) trên cửa cc30 — bàn game Ktek không bàn không ghế, một ván chung; sáu cửa `cellId` 1..6, bảng trả cổ điển 2×/3×/4× (RTP 199/216), hũ Đại Lộc một quỹ chỉ admin nổ, số may mắn sáu chữ số bốc mỗi ván (bản đầu 27/12, công tắc còn đóng) | [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
@@ -135,7 +136,7 @@ Cột **Vào được**:
 | 28 | Ăn Khế Trả Vàng | — · kts_9998 (:148, :152) | ktek_slot_9998 (GBC:142) · g9998b | Có (CL:471) | như #27 |
 | 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | như #27 |
 | 30 | Biệt Đội Mỹ Nữ | — · kts_9996 (:149) | không có | Không | — |
-| 31 | Tứ Linh | — · kts_9991 (:156) | ktek_slot_9991 (GBC:138) · g9991 | Có (CL:4) | như #27 |
+| 31 | Tứ Linh | — · kts_9991 (:156) | ktek_slot_9991 (GBC:138) · g9991 | Có (CL:4) | TuLinh `Cc30` (628) trên cửa cc30: [`HOP-DONG-KHO-BAU-TU-LINH.md`](HOP-DONG-KHO-BAU-TU-LINH.md) · [`THIET-KE-SLOT-KHO-BAU-TU-LINH.md`](THIET-KE-SLOT-KHO-BAU-TU-LINH.md) |
 | 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | NguLong `Cc30` (627) trên cửa cc30: [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |

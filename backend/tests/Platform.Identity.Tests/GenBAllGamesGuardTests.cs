@@ -75,6 +75,7 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [624] = LedgerReferenceKind.Cc30SlotSession,
         [625] = LedgerReferenceKind.Cc30SlotSession,
         [627] = LedgerReferenceKind.Cc30SlotSession,
+        [628] = LedgerReferenceKind.Cc30SlotSession,
         [631] = LedgerReferenceKind.Cc30SlotSession,
     };
 

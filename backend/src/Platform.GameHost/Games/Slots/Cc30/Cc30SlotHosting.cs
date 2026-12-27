@@ -6,6 +6,7 @@ using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
 using Games.Slots.SonTinhThuyTinh;
+using Games.Slots.TuLinh;
 using Games.Slots.Witcher;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
@@ -16,6 +17,7 @@ using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
 using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
+using Platform.GameHost.Games.Slots.TuLinh;
 using Platform.GameHost.Games.Slots.Witcher;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -84,6 +86,7 @@ internal static class Cc30SlotHosting
         AnKheTraVangGame.Gid => (new AnKheTraVangGame(), new AnKheTraVangFrames()),
         SonTinhThuyTinhGame.Gid => (new SonTinhThuyTinhGame(), new SonTinhThuyTinhFrames()),
         NguLongGame.Gid => (new NguLongGame(), new NguLongFrames()),
+        TuLinhGame.Gid => (new TuLinhGame(), new TuLinhFrames()),
         PitchRhythmGame.Gid => (new PitchRhythmGame(), new PitchRhythmFrames()),
         _ => throw new InvalidOperationException(
             $"The cc30 slot {gameId} has no frames in the game host (Cc30SlotHosting.Version). Refusing to start."),

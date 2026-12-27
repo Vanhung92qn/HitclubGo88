@@ -33,6 +33,7 @@ public sealed class Cc30LobbyTilesTests
     [InlineData(624, "AKTV_JP_4_GRAND,AKTV_JP_20_GRAND,AKTV_JP_400_GRAND")]
     [InlineData(625, "STTT_JACKPOT_25,STTT_JACKPOT_50,STTT_JACKPOT_250,STTT_JACKPOT_500,STTT_JACKPOT_2500,STTT_JACKPOT_25000")]
     [InlineData(627, "FDRAGON_JP_3_GRAND,FDRAGON_JP_4_GRAND,FDRAGON_JP_5_GRAND")]
+    [InlineData(628, "TL_JP_1_GRAND,TL_JP_2_GRAND,TL_JP_3_GRAND,TL_JP_5_GRAND,TL_JP_6_GRAND")]
     [InlineData(631, "9710_6_GRAND,9710_7_GRAND,9710_8_GRAND,9710_9_GRAND,9710_a_GRAND")]
     public void A_tile_is_told_the_pools_its_client_reads_under_the_clients_own_keys(short gameId, string keys)
     {
