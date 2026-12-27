@@ -57,12 +57,18 @@ public sealed record NgoKhongSession(
 /// <param name="FreeAwarded">The free spins this step gave: the Scatters' on a paid spin, three on a kill (<c>fg</c>).</param>
 /// <param name="Popped">Whether the jackpot popped on this step.</param>
 /// <param name="Killed">The boss this step killed; 0 for none.</param>
+/// <param name="Free">
+/// 🔴 Whether the step belongs to the free game. It is held HERE and not read off <paramref name="After"/> because the admin
+/// page is served a step of an OPEN session with After, Winner and Reveals cut out (game.slot_admin_seen, V470, through
+/// V963's grids), so <see cref="NgoKhongGame.ReadGrid"/> would read a null.
+/// </param>
 public sealed record NgoKhongShown(
     PlayCommand Command,
     NgoKhongBoard Board,
     int FreeAwarded,
     bool Popped,
     short Killed,
+    bool Free,
     NgoKhongSession After);
 
 /// <summary>The kinds of an operator's order for a paid spin of Hắc Thoại Ngộ Không (docs/TINH-NANG-CHO-PHEP.md).</summary>
@@ -177,7 +183,7 @@ public sealed class NgoKhongGame : ICc30Slot
             marks.Add(monster.At);
         }
 
-        return new Cc30SlotGrid(Reels, Rows, cells, [.. lit], [.. marks], step.After.Free);
+        return new Cc30SlotGrid(Reels, Rows, cells, [.. lit], [.. marks], step.Free);
     }
 
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
@@ -254,7 +260,7 @@ public sealed class NgoKhongGame : ICc30Slot
             ErlangKilled: false,
             Popped: false,
             Forced: forced);
-        return Step(bet, new NgoKhongShown(PlayCommand.NormalSpin, board, free, false, 0, session), null, source);
+        return Step(bet, new NgoKhongShown(PlayCommand.NormalSpin, board, free, false, 0, false, session), null, source);
     }
 
     public Cc30SlotStep? Advance(string state, PlayCommand command, int argument, IRandomSource random)
@@ -456,7 +462,11 @@ public sealed class NgoKhongGame : ICc30Slot
         var pop = popped
             ? new JackpotPop(JackpotTier.Grand, erlangKilled ? NgoKhongPlay.ErlangSeeds * Pools.Seed(JackpotTier.Grand, bet) : 0)
             : null;
-        return Step(bet, new NgoKhongShown(command, board, awarded, popped, killed, after), pop, session.Forced ? OutcomeSource.Forced : OutcomeSource.Drawn);
+        return Step(
+            bet,
+            new NgoKhongShown(command, board, awarded, popped, killed, after.Free, after),
+            pop,
+            session.Forced ? OutcomeSource.Forced : OutcomeSource.Drawn);
     }
 
     private static Cc30SlotStep Step(CoinBet bet, NgoKhongShown shown, JackpotPop? pop, OutcomeSource source) =>
