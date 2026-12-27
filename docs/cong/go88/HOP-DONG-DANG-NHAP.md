@@ -753,11 +753,24 @@ chơi. Mã đúng ⇒ trả lời đăng nhập bình thường của mục 2.3.
 mật khẩu. Vì cửa đứng trước `CreateLoginAsync`, một lần đăng nhập còn nợ mã **không** đẩy phiên đang đăng nhập ở máy khác ra
 (`uq_login_one_live`, V005) — người chơi không mất phiên vì một lời đăng nhập dở dang.
 
-🔴 **Captcha**: ảnh đã bị tiêu ở lần gửi đầu (một ảnh = một lần đoán mật khẩu), nhưng client gửi lại **đúng ảnh đó**. Cổng mở một
-*challenge* trong bộ nhớ (`LoginOtpChallenges`, khoá = SHA-256 của token) khi trả 271, và chỉ lời gọi **mang `otp_code` + đúng token +
-đúng tên** mới được đi qua cửa captcha. Challenge **đóng** khi đăng nhập mở được **và cả khi bị từ chối vì bất cứ lý do nào khác** (mật
-khẩu sai, khoá, bảo trì) ⇒ một ảnh vẫn chỉ đáng **một** lần đoán mật khẩu, đúng như trước. Challenge sống đúng bằng tuổi ảnh
-(`CaptchaPolicy.Lifetime`, 4 phút); cổng khởi động lại thì người chơi quay về một ảnh mới — popup tự xử.
+🔴 **Captcha** (đo trên client thật, e2e `totp-flow` bắt được — khác với điều tôi đoán lúc đầu): mã **271 KHÔNG nằm trong danh sách
+miễn** ở PDN:516-523, nên ngay khi nhận 271 client **vứt ảnh captcha đi, xin ảnh mới (`requestNewCaptcha`) và XOÁ câu trả lời người chơi
+đã gõ**. Vậy mọi lần gửi lại đều mang **một ảnh chưa ai trả lời** ⇒ không cửa captcha nào cho qua được. Cổng mở một *challenge* trong bộ
+nhớ (`LoginOtpChallenges`) khi trả 271 và **khoá theo TÊN TÀI KHOẢN, không theo ảnh** — ảnh của lần gửi lại là ảnh khác, chẳng còn gì
+của lần đầu để nhận ra ngoài cái tên. Lời gọi **mang `otp_code`** mà tài khoản đó đang nợ mã thì **không bị đòi ảnh**; mật khẩu vẫn kiểm
+lại như mọi lần đăng nhập. Challenge **đóng** khi đăng nhập mở được **và cả khi bị từ chối vì bất cứ lý do nào khác** (mật khẩu sai,
+khoá, bảo trì) ⇒ **một ảnh vẫn chỉ đáng một lần đoán mật khẩu**, đúng như trước: muốn mở được challenge thì phải gõ đúng mật khẩu trước
+đã, và một mật khẩu sai trên đường gửi lại là đóng ngay. Challenge sống đúng bằng tuổi ảnh (`CaptchaPolicy.Lifetime`, 4 phút); cổng khởi
+động lại thì người chơi quay về một ảnh mới — popup tự xử. Mang mã mà **không** có challenge nào đứng (hết hạn, đã đóng) ⇒ `400` +
+`auth: 1` như mọi lời gọi thiếu captcha, và popup bật lại ô captcha (PDN:528-531).
+
+Đánh đổi đã cân nhắc: vì challenge khoá theo tên, một người biết tên tài khoản có thể **đóng** challenge của người khác bằng một lời gọi
+mang mã + mật khẩu sai trong 4 phút đó — người chơi phải trả lời lại một ảnh captcha, không hơn. Chiều ngược lại (không đóng khi mật khẩu
+sai) thì challenge thành giấy phép đoán mật khẩu không cần captcha: chọn phía chặt (CLAUDE.md §3 luật 16).
+
+⚠️ **Vết của client** (chưa vá, không chặn): vì ô captcha vẫn bật mà câu trả lời đã bị xoá, mỗi lần bấm OK ở ô 6 số client tự toast
+"Mã xác thực không được để trống!" (`requestLogin2`:452-456) rồi vẫn gửi đi bình thường. Muốn sạch thì phải vá client (thêm 271 vào danh
+sách miễn ở PDN:516 mà **vẫn** giữ toast `message` — hai việc đang nằm chung một điều kiện) — việc của làn client, không đổi phía cổng.
 
 🔴 **Trần mã sai**: 6 số với cửa sổ ±1 bước là không gian nhỏ khi mật khẩu đã biết ⇒ đếm **theo người chơi**, 10 mã sai trong 15 phút
 (`LoginOtpChallenges.WrongCodesAllowed`), đếm **trước** khi đọc mã (sai hay đúng đều là một lần bắn). Hết trần ⇒ mã 1 với câu chữ của
@@ -772,6 +785,10 @@ khoản chưa kích hoạt) đi thẳng như cũ — hai công tắc rút vẫn 
 
 **Thiếu `IDENTITY_TOTP_KEY`**: `ReadAsync` đọc được công tắc mà không cần khoá, nhưng không ai kích hoạt được khi khoá vắng (mục 2.10)
 ⇒ không tài khoản nào ở trạng thái "hỏi mã mà không xác nhận được mã".
+
+**Đi thật đầu–cuối**: `e2e/genb-totp-flow.mjs` (pha `totp-flow` của `e2e/genb-local.mjs`) chạy cả mục 2.10 và 2.11 qua chính client của
+cổng — mã QR vẽ được dưới CSP của cửa, kích hoạt, lưu thiết lập, đăng xuất, 271, mã sai, mã đúng, và đếm đúng **một** ảnh captcha được
+trả lời cho cả lần đăng nhập. PASS ở **cả hai cổng** (27/12).
 
 ## 3. Socket card
 

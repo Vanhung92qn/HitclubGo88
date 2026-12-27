@@ -251,7 +251,8 @@ internal static partial class SimmsJsonRest
     /// ⇒ 400 + <c>auth: 1</c>; the captcha spent and wrong, or unknown, expired, spent ⇒ 203; then the password sign-in, whose refusal
     /// (wrong password, locked, maintenance…) is code 1 with its words. The captcha is spent before the password is tried: one image is one
     /// guess. An account whose authenticator asks at login answers 271 instead (§2.11, <see cref="OtpGate"/>), on which the client sends the
-    /// whole login again with six digits AND the same image — the one case where a spent captcha is let through
+    /// whole login again with six digits — and with a NEW image it has not answered, having thrown the first one away on that reply
+    /// (PopupDangNhap:516-523). A call carrying a code for an account that owes one is the one case where no image is demanded
     /// (<see cref="LoginOtpChallenges"/>).
     /// </summary>
     private static async Task<object> LoginAsync(HttpContext http, SimmsJsonSite site, IIdentityService identity, CancellationToken ct)
@@ -268,7 +269,7 @@ internal static partial class SimmsJsonRest
 
         var challenges = http.RequestServices.GetRequiredService<LoginOtpChallenges>();
         var carriesCode = !string.IsNullOrEmpty(form.OtpCode);
-        if (!(carriesCode && challenges.Stands(form.Token, form.Username))
+        if (!(carriesCode && challenges.Stands(form.Username))
             && await CaptchaRefusalAsync(http, form, ct) is { } refused)
         {
             return refused;
@@ -283,14 +284,14 @@ internal static partial class SimmsJsonRest
                 return new OtpChallengeReply(Fail, OtpRequiredCode, signedIn.Error.Message, TotpType);
             }
 
-            // Any other refusal ends the conversation this image was carrying — a wrong password among them, so a challenged image is
-            // worth exactly one password guess, as a fresh one is.
-            challenges.Close(form.Token);
+            // Any other refusal ends what this account was owed — a wrong password among them, so a challenge is worth exactly one
+            // password guess, as a fresh image is.
+            challenges.Close(form.Username);
             return Error(FailedCode, signedIn.Error.Message);
         }
 
-        // The login opened: the image this attempt carried has nothing left to carry.
-        challenges.Close(form.Token);
+        // The login opened: this account owes nothing any more.
+        challenges.Close(form.Username);
 
         // The security tab lives on this: a page that loads reads the tab's state from the login reply, nowhere else. A read that fails
         // throws on, and the player is told the system is busy — never a login that quietly says "no authenticator".
@@ -314,7 +315,7 @@ internal static partial class SimmsJsonRest
 
             if (string.IsNullOrEmpty(form.OtpCode))
             {
-                challenges.Open(form.Token, form.Username ?? "");
+                challenges.Open(form.Username);
                 return new IdentityError(IdentityFailure.OtpRequired, OtpAsked);
             }
 
@@ -329,8 +330,8 @@ internal static partial class SimmsJsonRest
                 return null;
             }
 
-            // Another try on the same image: the popup asks again, and the captcha it still holds goes on answering for it.
-            challenges.Open(form.Token, form.Username ?? "");
+            // Another try: the popup asks again, and this account goes on owing a code rather than an image.
+            challenges.Open(form.Username);
             return new IdentityError(IdentityFailure.OtpRequired, OtpWrong);
         };
 
