@@ -1,11 +1,13 @@
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
 using Games.Slots.NgoKhong;
+using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
 using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.Witcher;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Platform.GameHost.Games.Slots.NgoKhong;
+using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
 using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
 using Platform.GameHost.Games.Slots.Witcher;
@@ -45,6 +47,11 @@ internal static class Cc30LobbyTiles
         // Sơn Tinh Thuỷ Tinh names the level's COIN in the key: its three bet tabs read STTT_JACKPOT_500, _2500 and _25000
         // (go88.capturedLobby.json:114-118, hitclub.capturedLobby.json the same; T588/JackpotConfigManager.ts:106-109). All six are told.
         new(SonTinhThuyTinhGame.Gid, "kts_9999", _ => true, SonTinhThuyTinhFrames.KeyOf),
+
+        // Ngũ Long's pools are its EXTRA bet's, one GRAND a level (NguLongGame.PoolBet), and the client names levels 3, 4 and 5 alone: the
+        // tile's label the last of jackpotConfig.json's kts_9987 (T588/JackpotConfigManager.ts:97, LobbyViewController.ts:1135-1137), the
+        // jackpot table's two lines FDRAGON_JP_4_GRAND and _5_GRAND (JackpotContent.ts:66-71). Levels 1 and 2 are played for, never shown.
+        new(NguLongGame.Gid, "kts_9987", level => level is >= 3 and <= 5, level => Cc30SlotFrame.PoolKey(NguLongFrames.Prefix, level, JackpotTier.Grand)),
 
         // Nhịp Điệu Sân Cỏ (T589/LobbyConstants.ts:63 SOCCER_BEAST): its four bet tabs read levels 6 to 9 (go88.capturedLobby.json :268,
         // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) and the jackpot table reads the tenth, 9710_a_GRAND

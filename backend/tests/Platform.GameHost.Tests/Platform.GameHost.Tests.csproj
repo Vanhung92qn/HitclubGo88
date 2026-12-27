@@ -85,6 +85,9 @@
          both portals), byte for byte: the three sessions the vendor's server played, its mini game and its jackpot
          (Slots/SonTinhThuyTinhFramesTests). -->
     <None Update="Slots/TutorialData9999b.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Ngũ Long's tutorial as the client holds it (ktek_slot_9987/_frompack/TutorialData9987.json), byte for byte: the four sessions
+         the vendor's server played, the last of them a free game of nineteen frames with a retrigger and a GRAND (Slots/NguLongFramesTests). -->
+    <None Update="Slots/TutorialData9987.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Nhip Dieu San Co's tutorial as the client holds it (ktek_slotv3_9710/_frompack/9710-Tutorials-VND.json), byte for byte: the one
          session the vendor's server played, a paid spin and nine free spins (Slots/PitchRhythmFramesTests). -->
     <None Update="Slots/9710-Tutorials-VND.json" CopyToOutputDirectory="PreserveNewest" />

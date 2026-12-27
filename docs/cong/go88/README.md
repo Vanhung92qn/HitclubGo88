@@ -55,6 +55,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Nhịp Điệu Sân Cỏ (`kts_9710`, mã chuẩn 631) trên cửa cc30 — slot v3 đầu tiên của dòng, biến thể C (khoá ngắn, hũ tên `jud`); bàn 5×4, 20 đường cố định, ba Linh Vật phủ cuộn, thanh 5 điểm, 7 vòng miễn phí, một hũ mỗi mức cược (đang dựng: luật, phép đo 95 % và dây xong, công tắc còn đóng) | [`HOP-DONG-NHIP-DIEU-SAN-CO.md`](HOP-DONG-NHIP-DIEU-SAN-CO.md) · [`THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md`](THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md) |
 | Sicbo Dragon (`ktek_rng_3998`, mã chuẩn 2407) trên cửa cc30 — **game bàn đông người đầu tiên** của nhóm Ktek, khoá dài (`state-updated` lồng, ba khung kia phẳng); sảnh nhiều bàn, 52 cửa của họ `Games.Sicbo`, MD5 ràng buộc, bảng trả do server đẩy (đang dựng, phiếu 37; công tắc đóng) | [`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) |
 | Sơn Tinh Thuỷ Tinh (`kts_9999`, mã chuẩn 625) trên cửa cc30 — slot Ktek thứ hai, biến thể A; bản đầu của họ trả theo 20 dòng cố định, Wild lớn ở guồng 2 và 4, mini pick 15 rương, một quỹ hũ mỗi mức cược (gói 1 xong 27/12, công tắc vào đóng) | [`HOP-DONG-SON-TINH-THUY-TINH.md`](HOP-DONG-SON-TINH-THUY-TINH.md) · [`THIET-KE-SLOT-SON-TINH-THUY-TINH.md`](THIET-KE-SLOT-SON-TINH-THUY-TINH.md) |
+| Ngũ Long — "5 Dragon" (`kts_9987`, mã chuẩn 627) trên cửa cc30 — slot Ktek thứ hai của dòng, biến thể A; 243 cách thắng, wild mang chín bội số trên cuộn 2–4, vòng miễn phí `[3,4,4,4,3]` chọn một trong bảy con rồng, hai hũ KIM TÀI và NGÂN LỘC với **mười quỹ khoá theo bậc cược thêm** (đang dựng, công tắc đóng) | [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -133,7 +134,7 @@ Cột **Vào được**:
 | 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | như #27 |
 | 30 | Biệt Đội Mỹ Nữ | — · kts_9996 (:149) | không có | Không | — |
 | 31 | Tứ Linh | — · kts_9991 (:156) | ktek_slot_9991 (GBC:138) · g9991 | Có (CL:4) | như #27 |
-| 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | như #27 |
+| 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | NguLong `Cc30` (627) trên cửa cc30: [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |
 | 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |

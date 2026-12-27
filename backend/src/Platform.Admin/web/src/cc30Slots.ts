@@ -156,6 +156,31 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       ],
     },
   },
+  627: {
+    name: 'Ngũ Long (Hitclub/Go88)',
+    // The wild's dragon head: the game's own mark, and the only picture that still reads at badge size.
+    badge: '/cc30/627/symbol-13.png',
+    rtp: 95.06,
+    rtpSource: 'NguLongRtpTests: 95,06% ở mức cược rẻ nhất, 94,98% ở mức đắt nhất (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ KIM TÀI (GRAND)',
+      '1:3': 'Nổ hũ NGÂN LỘC (MAJOR)',
+      '2': 'Vòng quay miễn phí (người chơi chọn rồng)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/627',
+      // The violet of the game's own loading art (Sprites/BG_Loading.jpg, hue 292°), lightened so it reads on dark surfaces.
+      accent: '150, 46, 172',
+      symbols: {
+        1: 'Phượng Hoàng', 2: 'Kỳ Lân', 3: 'Cá chép', 4: 'Rùa vàng', 5: 'Bao lì xì',
+        6: 'A', 7: 'K', 8: 'Q', 9: 'J', 10: '10', 11: '9',
+        12: 'Scatter — đồng tiền vàng (3 cái trở lên tính từ cuộn 1: mở vòng quay miễn phí)',
+        13: 'Wild đầu rồng (chỉ cuộn 2, 3, 4; mang hệ số nhân ×1…×40)',
+      },
+      mark: { file: 'mark.png', name: 'Biểu tượng hũ — đủ 4 cuộn nổ NGÂN LỘC, đủ 5 cuộn nổ KIM TÀI' },
+    },
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     // The red shirt: the game's dearest symbol and the one that still reads at badge size (the letters do not).

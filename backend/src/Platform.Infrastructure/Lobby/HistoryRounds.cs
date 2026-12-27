@@ -1345,6 +1345,7 @@ internal static class HistoryWords
         621 => "Hắc Thoại Ngộ Không", // the lobby's gameName of kts_9831, its line break taken out (go88 :192, hitclub :182)
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
+        627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         _ => "Game bài",
     };
@@ -1386,6 +1387,7 @@ internal static class HistoryWords
         621 => "NK",
         624 => "AK",
         625 => "ST",
+        627 => "NL",
         631 => "ND",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1407,6 +1409,7 @@ internal static class HistoryWords
         621 => NgoKhongResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
+        627 => NguLongResult(freeSpins, tiers, freeSteps),
         631 => PitchRhythmResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1496,6 +1499,22 @@ internal static class HistoryWords
                 : "Chim Thần Nhả Ngọc");
         }
 
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Ngũ Long's free game with the spins it came to, and its two jackpots in the words of its rule page (Info_6.png: KIM TÀI for the
+    // GRAND, five jackpot symbols; NGÂN LỘC for the MAJOR, four). The spins are counted, not the dragon named: a dragon grants 6 to 25
+    // and a retrigger adds a NEW dragon's on top (TDATA session 3: 10 then 6), so one session holds two picks while the line reads one
+    // argument - the count is what the player played either way. The ways, the wild's multiplier and the extra bet are the spins' own.
+    private static string? NguLongResult(bool freeSpins, short[] tiers, int freeSteps)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí - " + freeSteps.ToString(CultureInfo.InvariantCulture) + " lượt");
+        }
+
+        said.AddRange(tiers.Select(tier => (JackpotTier)tier == JackpotTier.Grand ? "Nổ hũ KIM TÀI" : "Nổ hũ NGÂN LỘC"));
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 
