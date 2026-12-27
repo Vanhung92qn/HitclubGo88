@@ -217,10 +217,17 @@ Năm bẫy đã dính, đừng dính lại:
 
 ### 9.1 Trang admin của bản: dùng lại `e2e/cc30slot-admin.mjs`
 
-Kịch bản trang admin của họ nhận `E2E_CC30_GAME` (mặc định 620), nên bản mới chạy lại được nguyên si. **Ba chỗ của riêng Witcher
-phải sửa cho bản mình**: `NAME` (tên ở `cc30Slots.ts`), `ORDERS` + `POP` (lệnh của bản) và kỳ vọng quỹ
-`pools === '1:4:500000:100'` cùng mẫu hàng `/^mức 1\|GRAND\|[\d.]+\|500\.000\|1,00%$/` — Witcher có **một** quỹ; bản có quỹ mỗi
-mức cược thì hàng nhiều hơn, và số mức cược là của bản (họ cho tới 11 mức, khoá `b` — đừng viết cứng 10).
+Kịch bản trang admin của họ nhận `E2E_CC30_GAME` (mặc định 620), nên bản mới chạy lại được nguyên si. Từ 27/12 (chat 40, chat 42)
+nó **không còn chỗ nào ghi cứng của riêng Witcher**: thêm bản mình là thêm **một mục vào bảng `VERSIONS`** theo gid, gồm
+
+- `name` — đúng tên ở `cc30Slots.ts`,
+- `orders` — danh sách lệnh **đúng thứ tự** `ICc30Slot.Orders` của bản (trình chọn vẽ theo đúng thứ tự ấy),
+- `pop` — lệnh kịch bản sẽ đặt rồi huỷ (`{ kind, tier, label }`, thường là nổ hũ bậc đắt nhất),
+- `poolsSay` — một câu tả số quỹ, chỉ để in ra trong tên bước.
+
+Gid không có trong bảng thì kịch bản **dừng** chứ không đo nhầm chữ của bản khác. Hai phép so còn lại tự theo sổ: hàng bảng quỹ
+dựng từ `game.cc30_slot_pool` (bao nhiêu quỹ, mầm bao nhiêu, góp bao nhiêu là của từng bản — Witcher 1, Ngũ Long 10, Ăn Khế 20) và
+KPI "Hũ đang giữ" so với **tổng** mọi quỹ (`Cc30SlotPage.tsx:170`).
 
 **Hình lưới thì không phải sửa gì**: bước 8 so lưới trang vẽ với lưới server gửi theo `Reels × Rows` của **chính lưới đó** và bỏ ô
 mã 0 ở cả hai bên, nên bản 6 cuộn hay bản cuộn cao thấp khác nhau chạy nguyên si (§6.1).
