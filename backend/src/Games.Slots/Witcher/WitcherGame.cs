@@ -72,10 +72,22 @@ public sealed class WitcherGame : ICc30Slot
     public static readonly BetLadder Ladder = new([50, 250, 500, 1_500, 5_000], [20], firstExtraKey: 0);
 
     /// <summary>
-    /// "Săn Tiền Thưởng" (Info_4.png), the one jackpot: a seed of 10,000 coins — 50,000,000 at the top bet level, what the
-    /// client's own trial pool starts from (Config9985.js DEFAULT_TRIAL_JACKPOT GRAND 5e7) — fed 1 % of every paid spin's bet.
+    /// "Săn Tiền Thưởng" (Info_4.png), the one jackpot: a seed of 10,000 coins of <see cref="PoolLevel"/> — 500,000 — fed 1 % of every
+    /// paid spin's bet, whatever level it was staked at.
     /// </summary>
     public static readonly JackpotLadder Pools = new([(JackpotTier.Grand, 10_000, 100)]);
+
+    /// <summary>
+    /// 🔴 ONE pool for every bet level, not one a level: the client reads a single key — <c>Jackpot9985.renderJackpot</c> takes
+    /// <c>jackpotData[JP_NAMES[0]]</c>, the bare "GRAND" (T553/Jackpot9985.js:20-31), so the wire key is <c>TWITCHER_JP_GRAND</c>
+    /// (WitcherFrames.PoolKeyOf; the recorded frames' trialJpl spell it so) — and <c>jud</c> goes out on the channel every player
+    /// shares, where one key cannot hold a number of one level. The lobby says the same: all four bet tabs of kts_9985 read the one
+    /// key TWITCHER_JP_GRAND. The pool is the level-1 one, so its seed is 10,000 × 50 = 500,000 and a pop at any level leaves it there.
+    /// </summary>
+    public const int PoolLevel = 1;
+
+    /// <summary>The bet that one pool belongs to: level <see cref="PoolLevel"/> at the version's only extra level.</summary>
+    public static readonly CoinBet PoolOwner = Ladder.At(PoolLevel, Ladder.FirstExtraKey)!.Value;
 
     // Internal storage, not the wire: the version's own JSON, which only this class reads back.
     private static readonly JsonSerializerOptions Json = new() { IgnoreReadOnlyProperties = true };
@@ -93,7 +105,10 @@ public sealed class WitcherGame : ICc30Slot
 
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
-    /// <summary>Every order fits every bet: the jackpot is the one pool of the bet's own level.</summary>
+    /// <summary>The one pool every bet level plays for (<see cref="PoolLevel"/>).</summary>
+    public CoinBet PoolBet(CoinBet bet) => PoolOwner;
+
+    /// <summary>Every order fits every bet: the game has one jackpot, and every level plays for it.</summary>
     public bool Fits(Cc30SlotOrder order, CoinBet bet)
     {
         ArgumentNullException.ThrowIfNull(order);

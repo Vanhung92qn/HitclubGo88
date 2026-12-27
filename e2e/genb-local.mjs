@@ -33,6 +33,11 @@
 //                       minislot-admin-meo is that same script with E2E_MINISLOT_GAME=605, driving Mèo Tài Lộc's levers instead;
 //                       meotailoc-flow is genb-meotailoc-flow.mjs (Mèo Tài Lộc 224 → 605 through the client's own scene: a winning round,
 //                       a losing one, out to the lobby and in again), 605's switch opened on this run's own database by the worker;
+//                       witcher-flow is genb-witcher-flow.mjs (The Witcher 620 — the first Ktek slot, the cc30 slot family's variant A —
+//                       through the client's own scene g9985: the lobby's keyed jackpot of the tile kts_9985, the join on the cc30 socket,
+//                       a spin that pays nothing and two the server draws, the free game of eight the client plays by itself, a jackpot
+//                       popped, both history popups and their detail, out to the lobby), 620's switch opened on this run's own database
+//                       by the script;
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
@@ -188,7 +193,7 @@ const SCRIPTS = {
   'txmd5-admin': 'txmd5-admin.mjs', cardswire: 'genb-cards-wire.mjs', cards: 'genb-flow.mjs', cardsplaces: 'genb-cards-places.mjs',
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs', 'minislot-admin-meo': 'minislot-admin.mjs',
-  'meotailoc-flow': 'genb-meotailoc-flow.mjs',
+  'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
@@ -895,6 +900,7 @@ for (const phase of code === 0 ? phases : []) {
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
+      'witcher-flow': `---- ${portal}: The Witcher 620 (the client's kts_9985) through the page: the join, spins, the free game, a jackpot, both histories`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
       'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,

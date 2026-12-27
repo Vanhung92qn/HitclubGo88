@@ -108,10 +108,11 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.True(board.GetProperty("open").GetBoolean());
         Assert.Equal(2_500, board.GetProperty("autoLoseBp").GetInt32());
         var pools = board.GetProperty("pools").EnumerateArray().ToList();
-        Assert.Equal(5, pools.Count);
-        // ×1's GRAND first: 10,000 coins of 50 at the least (the drawn spin at "10" fed it, and might have popped it).
-        Assert.Equal((1, (int)JackpotTier.Grand), (pools[0].GetProperty("betLevel").GetInt32(), pools[0].GetProperty("tier").GetInt32()));
-        Assert.InRange(pools[0].GetProperty("amount").GetInt64(), 500_000, 500_010);
+        // The Witcher's ONE pool, which every bet level plays for (WitcherGame.PoolLevel, V961).
+        var pool = Assert.Single(pools);
+        // Its GRAND: 10,000 coins of 50 at the least, and what the three spins fed it on top - a pop brought it back to the seed.
+        Assert.Equal((WitcherGame.PoolLevel, (int)JackpotTier.Grand), (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32()));
+        Assert.InRange(pool.GetProperty("amount").GetInt64(), 500_000, 500_010);
         var sources = board.GetProperty("bySource").EnumerateArray().ToDictionary(s => s.GetProperty("source").GetInt32(), s => s);
         Assert.Equal(2, sources[(int)OutcomeSource.Forced].GetProperty("sessions").GetInt32());
         Assert.Equal(1, sources[(int)OutcomeSource.Forced].GetProperty("pops").GetInt32());

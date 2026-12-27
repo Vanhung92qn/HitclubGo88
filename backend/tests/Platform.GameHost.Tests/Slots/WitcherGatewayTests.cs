@@ -25,7 +25,7 @@ namespace Platform.GameHost.Tests.Slots;
 /// <summary>
 /// The Witcher (620) end to end on a generation-B portal's game host — the real host on its one cc30 socket path, a real database, the
 /// socket spoken as the Ktek bundle <c>ktek_slot_9985</c> speaks it (docs/cong/go88/HOP-DONG-WITCHER.md): variant A, so every request and
-/// every key is the LONG name and a step rides under the service and a <c>data</c>. The join's bets, wallet and five GRAND pools; the
+/// every key is the LONG name and a step rides under the service and a <c>data</c>. The join's bets, wallet and one GRAND pool; the
 /// jackpots' channel; a plain paid spin; a free game opened by an order and played out over its eight spins; a socket opened again, which
 /// resumes the session from the join alone; a <c>glt</c>; the jackpot popped by an order, with the <c>wallet-updated</c> that ends a
 /// session; the four history calls; and the ledger left balanced to the coin.
@@ -227,12 +227,12 @@ public sealed class WitcherGatewayTests(PostgresFixture fixture)
         await host.AssertNoCc30MoneyLeftUnbalancedAsync();
     }
 
-    /// <summary>The five GRANDs as the client keys them, each at <paramref name="first"/> times its level's coin over the cheapest.</summary>
-    private static Dictionary<string, long> Pools(long first) =>
-        WitcherGame.Ladder.All.ToDictionary(
-            bet => Cc30SlotFrame.PoolKey(WitcherFrames.Prefix, bet.BetLevel, JackpotTier.Grand),
-            bet => first / WitcherGame.Ladder.Coins[0] * bet.Coin,
-            StringComparer.Ordinal);
+    /// <summary>
+    /// The ONE GRAND as the client keys it: <c>TWITCHER_JP_GRAND</c>, no bet level in the key, the same number whatever the bet
+    /// (WitcherFrames.PoolKey — Jackpot9985.renderJackpot reads that one key, T553/Jackpot9985.js:20-31).
+    /// </summary>
+    private static Dictionary<string, long> Pools(long holds) =>
+        new(StringComparer.Ordinal) { [WitcherFrames.PoolKey] = holds };
 
     private static Dictionary<string, long> Amounts(JsonNode pools) =>
         pools.AsObject().ToDictionary(entry => entry.Key, entry => entry.Value!.GetValue<long>(), StringComparer.Ordinal);

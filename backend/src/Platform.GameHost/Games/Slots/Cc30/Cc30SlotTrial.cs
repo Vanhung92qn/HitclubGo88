@@ -68,19 +68,21 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         Known(step.Pop);
         Carried(bet.BetLevel, step);
 
-        // As a real pool: fed by every spin of its bet level; a pop pays all it holds, this spin's share with it, and the pool goes
-        // back to its seed (Cc30SlotSessionStore).
+        // As a real pool: fed by a share of what this spin staked, held at the level the version plays for (ICc30Slot.PoolBet - its
+        // own, or the one level a version shares); a pop pays all it holds, this spin's share with it, and the pool goes back to its
+        // seed (Cc30SlotSessionStore).
+        var owner = slot.PoolBet(bet);
         long jackpotWon = 0;
         foreach (var tier in slot.Jackpots.Tiers)
         {
-            var holds = checked(Pool(bet.BetLevel, tier) + slot.Jackpots.Contribution(tier, bet));
+            var holds = checked(Pool(owner.BetLevel, tier) + slot.Jackpots.Contribution(tier, bet));
             if (step.Pop?.Tier == tier)
             {
                 jackpotWon = holds;
-                holds = slot.Jackpots.Seed(tier, bet);
+                holds = slot.Jackpots.Seed(tier, owner);
             }
 
-            _pools[(bet.BetLevel, tier)] = holds;
+            _pools[(owner.BetLevel, tier)] = holds;
         }
 
         var session = new Session(Guid.NewGuid(), bet, 1, step.Next, step.State, Paid(step, jackpotWon));
@@ -111,8 +113,9 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         long jackpotWon = 0;
         if (step.Pop is { } pop)
         {
-            jackpotWon = Pool(session.Bet.BetLevel, pop.Tier);
-            _pools[(session.Bet.BetLevel, pop.Tier)] = slot.Jackpots.Seed(pop.Tier, session.Bet);
+            var owner = slot.PoolBet(session.Bet);
+            jackpotWon = Pool(owner.BetLevel, pop.Tier);
+            _pools[(owner.BetLevel, pop.Tier)] = slot.Jackpots.Seed(pop.Tier, owner);
         }
 
         var moved = session with
@@ -144,7 +147,7 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         if (step.Pop is { } pop)
         {
             // The pool as it stood when it popped, the boost apart: the client shows it so before the seed (TutorialMgr.ts:422-430).
-            frame[Cc30SlotWire.TrialPoolWonKey] = new JsonArray(Entry(bet.BetLevel, pop.Tier, jackpotWon));
+            frame[Cc30SlotWire.TrialPoolWonKey] = new JsonArray(Entry(slot.PoolBet(bet).BetLevel, pop.Tier, jackpotWon));
         }
 
         if (_answers.TryAdd(commandId, frame.DeepClone().AsObject()))
@@ -159,11 +162,15 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         return new(frame, null);
     }
 
-    /// <summary>Every pool of every bet level, as the client reads them into its trial jackpots (TutorialMgr.ts:451-457).</summary>
+    /// <summary>
+    /// Every pool the version has, as the client reads them into its trial jackpots (TutorialMgr.ts:451-457): one a bet level and tier
+    /// for the family, one a tier for a version that shares a pool between its levels (<see cref="ICc30Slot.PoolBet"/>) - each key once,
+    /// as the recorded frames carry it.
+    /// </summary>
     private JsonArray PoolsShown()
     {
         var shown = new JsonArray();
-        for (var level = 1; level <= slot.Bets.Coins.Count; level++)
+        foreach (var level in slot.Bets.All.Select(bet => slot.PoolBet(bet).BetLevel).Distinct().Order())
         {
             foreach (var tier in slot.Jackpots.Tiers)
             {
@@ -175,9 +182,9 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
     }
 
     private string Entry(int betLevel, JackpotTier tier, long amount) =>
-        Cc30SlotFrame.PoolKey(frames.PoolPrefix, betLevel, tier) + ";" + Cc30SlotFrame.Amount(amount);
+        frames.PoolKeyOf(betLevel, tier) + ";" + Cc30SlotFrame.Amount(amount);
 
-    /// <summary>What a pool holds: its seed until a spin of its bet level first feeds it.</summary>
+    /// <summary>What a pool holds: its seed until a spin that plays for it first feeds it.</summary>
     private long Pool(int betLevel, JackpotTier tier) =>
         _pools.TryGetValue((betLevel, tier), out var holds) ? holds : checked(slot.Jackpots.SeedCoins(tier) * slot.Bets.Coins[betLevel - 1]);
 

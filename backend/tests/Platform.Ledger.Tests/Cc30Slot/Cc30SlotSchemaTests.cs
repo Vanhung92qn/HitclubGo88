@@ -9,9 +9,9 @@ namespace Platform.Ledger.Tests.Cc30Slot;
 
 /// <summary>
 /// What V280 declares must hold whatever the code does (docs/HOP-DONG-SLOT-CC30.md §6), checked on real PostgreSQL through the
-/// RUNTIME role, as the hosts write: the Witcher brought in closed with its five jackpots (V960), a session that opens with its paid
-/// spin only while its game is open and one at a time, moves one version a step and never changes once finished, steps written once
-/// at their session's version and once per command, and one operator's order waiting at a time.
+/// RUNTIME role, as the hosts write: the Witcher brought in closed with its ONE jackpot (V960, V961), a session that opens with its paid
+/// spin only while its game is open and one at a time, moves one version a step and never changes once finished - its pool level with
+/// the rest - steps written once at their session's version and once per command, and one operator's order waiting at a time.
 /// </summary>
 public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 {
@@ -20,27 +20,33 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_witcher_comes_in_closed_served_by_sessions_with_the_five_jackpots_of_its_rules()
+    public async Task The_witcher_comes_in_closed_served_by_sessions_with_the_one_jackpot_of_its_rules()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
         Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {Gid}"));
         Assert.True(await db.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = {Gid})"));
 
-        // The pools are the rules' (WitcherGame.Pools): the table and the code cannot drift apart.
+        // The pools are the rules' (WitcherGame.Pools): the table and the code cannot drift apart. ONE row, of WitcherGame.PoolLevel -
+        // V960 laid one down at each of the five bet levels and V961 took the other four away, because the client reads a single key.
+        var owner = WitcherGame.PoolOwner;
         var expected = string.Join(
             ',',
-            WitcherGame.Ladder.All.SelectMany(bet => WitcherGame.Pools.Tiers.Select(tier =>
-                $"{bet.BetLevel}:{(short)tier}:{WitcherGame.Pools.Seed(tier, bet)}:{WitcherGame.Pools.ContributionBp(tier)}")));
+            WitcherGame.Pools.Tiers.Select(tier =>
+                $"{owner.BetLevel}:{(short)tier}:{WitcherGame.Pools.Seed(tier, owner)}:{WitcherGame.Pools.ContributionBp(tier)}"));
         Assert.Equal(
             expected,
             await db.ScalarAsync<string>(
                 $"SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = {Gid}"));
-        Assert.Equal(5L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {Gid}"));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {Gid}"));
 
-        // 10,000 coins at the top bet level: the client's own trial pool (Config9985.js DEFAULT_TRIAL_JACKPOT GRAND 5e7).
-        Assert.Equal(50_000_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {Gid} AND bet_level = 5 AND tier = 4"));
+        // 10,000 coins of bet level 1, which every bet level plays for (WitcherGame.PoolLevel).
         Assert.Equal(500_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {Gid} AND bet_level = 1 AND tier = 4"));
+
+        // V961 deleted the four pool rows and their accounts together: no pool account is left without its pool.
+        Assert.Equal(
+            0L,
+            await db.ScalarAsync<long>("SELECT count(*) FROM ledger.account AS a WHERE a.kind = 67 AND NOT EXISTS (SELECT 1 FROM game.cc30_slot_pool AS p WHERE p.id = a.owner_id)"));
 
         Assert.Equal("cc30_slot_jackpot", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 67"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative OR singleton FROM ledger.account_kind WHERE code = 67"));
@@ -81,8 +87,14 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
         await ExecuteAsync(db, $"UPDATE game.cc30_slot_session SET version = 2, won = 500, next_command = 3 WHERE id = {id}");
         Assert.Equal("trg_cc30_slot_session_guard", (await Refused(db, $"UPDATE game.cc30_slot_session SET version = 3, won = 499 WHERE id = {id}")).ConstraintName);
 
-        // What it was opened with: the runtime role may not even name it.
+        // What it was opened with: the runtime role may not even name it - pool_level, which says the pools the session plays for, with it.
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Refused(db, $"UPDATE game.cc30_slot_session SET total_bet = 1 WHERE id = {id}")).SqlState);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Refused(db, $"UPDATE game.cc30_slot_session SET pool_level = 2 WHERE id = {id}")).SqlState);
+
+        // And whoever CAN name it is refused all the same: pool_level joined the opening tuple in V961.
+        Assert.Equal(
+            "trg_cc30_slot_session_guard",
+            (await AdminRefused(db, $"UPDATE game.cc30_slot_session SET version = 3, pool_level = 2 WHERE id = {id}")).ConstraintName);
 
         Assert.Equal("ck_cc30_slot_session_finished", (await Refused(db, $"UPDATE game.cc30_slot_session SET version = 3, status = 2, next_command = NULL WHERE id = {id}")).ConstraintName);
         await ExecuteAsync(db, $"UPDATE game.cc30_slot_session SET version = 3, status = 2, next_command = NULL, finished_at = now() WHERE id = {id}");
@@ -206,6 +218,9 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
         await IdAsync(db, Session(player, version: 1, open: false, betLevel: 10));
         Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, betLevel: 11))).ConstraintName);
         Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, extraLevel: -1))).ConstraintName);
+        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 10, poolLevel: 10));
+        Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 11))).ConstraintName);
+        Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 0))).ConstraintName);
 
         await ExecuteAsync(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 10, '{{}}')");
         Assert.Equal(
@@ -250,13 +265,17 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
         await command.ExecuteNonQueryAsync(Ct);
     });
 
-    /// <summary>The Witcher's bet "50": bet level 5, extra level 0, a coin of 5,000, 100,000 a spin.</summary>
-    private static string Session(TestPlayer player, int version, bool open, string? next = null, string state = "'{}'", int betLevel = 5, int extraLevel = 0) =>
+    /// <summary>
+    /// The Witcher's bet "50": bet level 5, extra level 0, a coin of 5,000, 100,000 a spin - playing for the one pool of level 1
+    /// (<see cref="WitcherGame.PoolLevel"/>), which is what <c>pool_level</c> says.
+    /// </summary>
+    private static string Session(
+        TestPlayer player, int version, bool open, string? next = null, string state = "'{}'", int betLevel = 5, int extraLevel = 0, int poolLevel = WitcherGame.PoolLevel) =>
         $"""
-        INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, extra_level, coin, total_bet, version,
-                                            status, next_command, state, won, outcome_from, business_day, finished_at)
-        VALUES (nextval('game.cc30_slot_session_id_seq'), gen_random_uuid(), {Gid}, {player.Id}, {player.LoginId}, {betLevel}, {extraLevel}, 5000, 100000, {version},
-                {(open ? 1 : 2)}, {next ?? (open ? "3" : "NULL")}, {state}, 0, 1, DATE '2026-12-28', {(open ? "NULL" : "now()")})
+        INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, pool_level, extra_level, coin, total_bet,
+                                            version, status, next_command, state, won, outcome_from, business_day, finished_at)
+        VALUES (nextval('game.cc30_slot_session_id_seq'), gen_random_uuid(), {Gid}, {player.Id}, {player.LoginId}, {betLevel}, {poolLevel}, {extraLevel}, 5000, 100000,
+                {version}, {(open ? 1 : 2)}, {next ?? (open ? "3" : "NULL")}, {state}, 0, 1, DATE '2026-12-28', {(open ? "NULL" : "now()")})
         RETURNING id
         """;
 

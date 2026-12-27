@@ -25,10 +25,16 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
     private const long Bet = 100_000;
     private const long Funds = 10_000_000;
 
-    /// <summary>The seed of bet level 5 and what a spin of 100,000 feeds it (V960; TDATA trialJpl, which rises 1,000 a spin).</summary>
-    private const long Seed = 50_000_000;
+    /// <summary>
+    /// The seed of the Witcher's ONE pool: 10,000 coins of bet level 1, which every bet level plays for (WitcherGame.PoolLevel;
+    /// V960 and V961). What a spin of 100,000 feeds it is 1 % of its own bet, as TDATA trialJpl rises 1,000 a spin.
+    /// </summary>
+    private const long Seed = 500_000;
 
     private const long Share = 1_000;
+
+    /// <summary>The one pool's bet level: a session of any level moves it.</summary>
+    private const int Pool = WitcherGame.PoolLevel;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -49,7 +55,7 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         Assert.Equal(Funds - Bet, await world.BalanceAsync(player.Main, Ct));
 
         // Its first spin brings the pool to its seed, the house paying; the spin's share goes on top.
-        Assert.Equal(Seed + Share, await world.PoolAsync(5, JackpotTier.Grand, Ct));
+        Assert.Equal(Seed + Share, await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         Assert.Equal(house + Bet - Share - Seed, await world.HouseAsync(Ct));
         Assert.Equal(
             $"1:{Share}:0:{Seed}:0:0",
@@ -60,29 +66,40 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         // The next spin only feeds it.
         await world.OrderAsync(player, WitcherOrders.Nothing, null);
         var second = await world.SpinAsync(player, Fifty, Ct);
-        Assert.Equal(Seed + (2 * Share), await world.PoolAsync(5, JackpotTier.Grand, Ct));
+        Assert.Equal(Seed + (2 * Share), await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         Assert.Equal(house + (2 * Bet) - (2 * Share) - Seed, await world.HouseAsync(Ct));
         Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT top_up FROM game.cc30_slot_step WHERE session_id = {second.SessionId}"));
         Assert.Equal(2L, await world.AssertBooksBalanceAsync());
         Assert.Equal(1L, await world.TransactionsAsync(first.SessionId));
     }
 
+    /// <summary>
+    /// 🔴 Every bet level plays for the SAME pool. The family keeps a pool at each bet level; this version keeps one, because its
+    /// client reads one key (WitcherGame.PoolLevel, V961). A spin at each of the five levels feeds that one pool 1 % of what IT
+    /// staked - never a share of the level the pool belongs to - and the pool is seeded once, by the first spin of any level.
+    /// Each session writes down which pool it played for, so the reconciliation reads the right one.
+    /// </summary>
     [Fact]
-    public async Task Each_bet_level_feeds_and_seeds_a_pool_of_its_own()
+    public async Task Every_bet_level_feeds_the_one_pool_and_says_so_in_its_session()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await Cc30SlotWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(Funds, Ct);
 
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {WitcherGame.Gid}"));
+        var holds = Seed;
         foreach (var bet in WitcherGame.Ladder.All)
         {
             await world.OrderAsync(player, WitcherOrders.Nothing, null);
             await world.SpinAsync(player, bet.Id, Ct);
-            Assert.Equal(
-                WitcherGame.Pools.Seed(JackpotTier.Grand, bet) + (bet.TotalBet / 100),
-                await world.PoolAsync(bet.BetLevel, JackpotTier.Grand, Ct));
+            holds += bet.TotalBet / 100;
+            Assert.Equal(holds, await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         }
 
+        Assert.Equal(
+            "1:1,2:1,3:1,4:1,5:1",
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(bet_level || ':' || pool_level, ',' ORDER BY bet_level) FROM game.cc30_slot_session WHERE game_id = {WitcherGame.Gid}"));
         Assert.Equal(5L, await world.AssertBooksBalanceAsync());
     }
 
@@ -222,7 +239,7 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE player_id = {player.Id} AND status = 2 AND applied_session_id = {spin.SessionId}"));
 
         // The pool goes back to its seed, the house filling it.
-        Assert.Equal(Seed, await world.PoolAsync(5, JackpotTier.Grand, Ct));
+        Assert.Equal(Seed, await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         Assert.Equal(Funds - (2 * Bet) + spin.SessionWon, await world.BalanceAsync(player.Main, Ct));
         // Two spins in, two shares out, the seed paid twice (once to fill the pool, once to fill it again after the pop) and the
         // ways of the popping spin paid: what the pool held when it popped came from the house's first filling and those shares.
@@ -255,7 +272,7 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         Assert.Equal([.. Enumerable.Range(1, steps.Count + 1)], (await world.VersionsAsync(spin.SessionId)).AsEnumerable());
 
         // The pool is fed by the paid spin alone: a free spin is not a bet.
-        Assert.Equal(Seed + Share, await world.PoolAsync(5, JackpotTier.Grand, Ct));
+        Assert.Equal(Seed + Share, await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         await world.AssertBooksBalanceAsync();
     }
 
@@ -355,7 +372,7 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         var pops = played.Select(step => step.JackpotWon).Order().ToArray();
 
         Assert.Equal([Seed + Share, Seed + Share], pops);
-        Assert.Equal(Seed, await world.PoolAsync(5, JackpotTier.Grand, Ct));
+        Assert.Equal(Seed, await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         Assert.Equal(2L, await world.AssertBooksBalanceAsync());
     }
 
@@ -393,7 +410,7 @@ public sealed class Cc30SlotSessionStoreTests(PostgresFixture fixture)
         var again = (await world.Store.SpinAsync(order, Ct)).Played!;
         Assert.Equal(played.SessionId, again.SessionId);
         Assert.Equal(Seed + Share, played.JackpotWon);
-        Assert.Equal(Seed, await world.PoolAsync(5, JackpotTier.Grand, Ct));
+        Assert.Equal(Seed, await world.PoolAsync(Pool, JackpotTier.Grand, Ct));
         Assert.Equal(Funds - Bet + played.Paid, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_session"));
         Assert.Equal(1L, await world.AssertBooksBalanceAsync());
