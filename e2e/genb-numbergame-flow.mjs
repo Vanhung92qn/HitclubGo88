@@ -34,6 +34,8 @@
 //      has no tab header the player can press in this build (defect N10), so the step calls the page's own onClickChatTab and says so
 //  12. Mini Game 1, a table of another board: on Go88 its own round on screen; on Hitclub what the page was told of it — that
 //      client throws on every odds of the Mini and Supper tabs and leaves their boards blank (defect N11, excused by build)
+//  12b. the guests (§6.1): their tickets on the page's own "Vé cược" board under names of the crowd, their lines told to the page,
+//      and no line and no bet of theirs anywhere in the books
 //  13. back in the lobby, the balance label = the ledger's
 //  14. the player opens Lô Đề Siêu Tốc 2303 (the tile mn_1005) and says a line there: the same plugin, the same 1311, and that page
 //      DOES print what it is told — proof the host's split by the page a login has open (ISharedChatPluginRoom) left Lô Đề's chat as it was
@@ -157,6 +159,9 @@ function boundRound(orderId) {
 // The room's chat as the host kept it (the line the page said, under this player's name).
 const chatKept = (game, text) => Number(query(
   `SELECT count(*) FROM game.live_chat WHERE game_id = ${game} AND kind = 1 AND player_id = ${playerId} AND text = '${text}'`));
+// Lines of the room that are nobody's of this run: a guest's line is told and kept nowhere, so this stays 0 (contract §6.1).
+const chatOfOthers = (game) => Number(query(
+  `SELECT count(*) FROM game.live_chat WHERE game_id = ${game} AND player_id <> ${playerId}`));
 const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
 function worker(args) {
   const run = spawnSync('dotnet', [cfg.workerDll, ...args], {
@@ -731,7 +736,6 @@ async function main() {
     // 4, 5. The ball of segment 1 bet on, taken, and told to the ticket board.
     const segments = segmentsOf(bound);
     const open1 = segments.find((s) => s.segment === 1);
-    const ticketsBefore = (await ev(page, () => window.__ng.tickets()))?.length ?? 0;
     const bet = await placeBet(page, BALLS[0], 'the winning number');
     const kept = await until(() => betOf(bound, 1, BALLS[0]), 10_000, 250);
     // Read the moment the bet is in the books: the window closes on its own clock, and a settlement would move both of these.
@@ -755,15 +759,18 @@ async function main() {
     // The host's own 1312 after the COMMIT: every page that listens is told the ticket, and this one prints it on its "Vé cược" board.
     const onTicketTab = await ev(page, () => window.__ng.ticketTab());
     const betPanel = await ev(page, () => window.__ng.panels());
+    // The row is looked for BY NAME, never as "one more than before": the guests are placing tickets on this board too (§6.1), and it
+    // holds eight rows — a board already full gains no row when the player's own ticket lands on it.
+    const isMine = (row) => row.user === shortName && row.money === `${STAKE_K}K`
+      && row.table === `(${TABLE_NAMES[0]})` && row.gate === String(BALLS[0]);
     const tickets = await until(async () => {
       const t = await ev(page, () => window.__ng.tickets());
-      return t && t.length > ticketsBefore ? t : null;
+      return t && t.some(isMine) ? t : null;
     }, 20_000, 250);
     await shot(page, 'ticket');
-    const mine = tickets?.[tickets.length - 1];
+    const mine = tickets?.find(isMine);
     rec.step('the bet\'s ticket on the page\'s own board: the player\'s name, "10K", the table in brackets and the gate',
-      Boolean(onTicketTab) && betPanel?.bets === true && Boolean(mine) && mine.user === shortName && mine.money === `${STAKE_K}K`
-      && mine.table === `(${TABLE_NAMES[0]})` && mine.gate === String(BALLS[0]),
+      Boolean(onTicketTab) && betPanel?.bets === true && Boolean(mine),
       {
         tickets, mine, name: displayName, tab: onTicketTab, panels: betPanel,
         told: chatFrames('received', 1312, bet.from).map((f) => f.body).slice(-2),
@@ -912,6 +919,26 @@ async function main() {
         picked: toMini, chooser: mini?.page.chooserLabel, tab: mini?.page.tab, defect: broken ? 'N11' : null,
         told: mini?.told ? { id: mini.told.id, name: mini.told.name, seg: mini.told.ball?.seg, time: mini.told.ball?.time } : null,
         books: mini?.books ?? roundOf(MINI_TABLE), board: (mini?.page ?? await ng(page).catch(() => null))?.boards[MINI_TABLE - 1] ?? null,
+      });
+
+    // 12b. The guests (contract §6.1, V901): while the page watched, the host drew tickets for names of the crowd and lines for them.
+    // A guest's TICKET is the same 1312 frame a player's is, so the page prints it on the "Vé cược" board beside the player's own —
+    // that board is what the step reads. A guest's LINE is a 1311 the page drops while it watches (defect N7), so for those the step
+    // reads what the browser's own socket was told. Nothing of either is in the books: the guests' tickets are told and kept nowhere.
+    const guestTicketsTold = chatFrames('received', 1312, 0).map((f) => f.body).filter((b) => b && b.fu !== displayName);
+    const guestLinesTold = chatFrames('received', 1311, 0).map((f) => f.body).filter((b) => b && b.fu !== displayName);
+    await ev(page, () => window.__ng.ticketTab());
+    await page.waitForTimeout(500);
+    const board = await ev(page, () => window.__ng.tickets());
+    const guestRows = (board ?? []).filter((row) => row.user && row.user !== displayName);
+    const guestNames = new Set(guestRows.map((row) => row.user));
+    await shot(page, 'guests');
+    rec.step('the guests: their tickets on the page\'s own board and their lines told to it, none of them in the books',
+      guestRows.length > 0 && guestNames.size > 1 && guestLinesTold.length > 0 && chatOfOthers(GAME) === 0,
+      {
+        onBoard: guestRows.slice(0, 6), names: guestNames.size, ticketsTold: guestTicketsTold.length,
+        linesTold: guestLinesTold.length, lines: guestLinesTold.slice(0, 4).map((b) => `${b.fu}: ${b.mgs}`),
+        keptInBooks: chatOfOthers(GAME),
       });
 
     // 13. Out to the lobby, and the balance label there = the ledger's.

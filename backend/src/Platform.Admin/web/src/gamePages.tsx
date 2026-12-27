@@ -31,6 +31,7 @@ import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
+import NumberGamePage from './NumberGame'
 import BatMonPage from './BatMon'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
@@ -201,6 +202,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'keno2415',
         control: { label: 'Keno 2415', icon: 'target', portalGame: 2415 },
         render: (page) => <KenoTwentyOfEightyPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'NumberGame',
+    pages: [
+      // The gen-B portals' three balls of 75 over six tables (docs/cong/go88/HOP-DONG-NUMBER-GAME.md): only where their hosts serve it.
+      {
+        view: 'numbergame609',
+        control: { label: 'Number Game 609', icon: 'target', portalGame: 609 },
+        render: (page) => <NumberGamePage onExpired={page.onExpired} />,
       },
     ],
   },

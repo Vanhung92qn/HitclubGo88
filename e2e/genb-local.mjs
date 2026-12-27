@@ -41,7 +41,8 @@
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
-//                       and 2303's opened on this run's own database by the worker;
+//                       and 2303's opened on this run's own database by the worker, its master and a crowd of 800 names on (the room's
+//                       guests: their tickets on the page's own board and their lines in its chat);
 //                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
 //                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
 //                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
@@ -263,6 +264,10 @@ const HACHONG = phases.includes('hachong-wire');
 const RUSSIANROULETTE = phases.includes('russianroulette-wire') || phases.includes('russianroulette-flow');
 const HACHONG_FLOW = phases.includes('hachong-flow');
 // Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
+// Number Game 609 through the page with its room's guests on (HOP-DONG-NUMBER-GAME.md §6.1): its master on here, the guests
+// themselves a crowd of the run's own (below) — V901's production row is a share of a reserve of 25,000, which a run of minutes
+// with a few thousand names would show one guest of.
+const NUMBERGAME_FLOW = phases.includes('numbergame-flow');
 // Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
 // closed again, its master on here, and the guests themselves the bot settings' own row (V955) on the run's database — as production has
 // them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
@@ -475,6 +480,14 @@ const common = {
   ...(BATMON_FLOW ? {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
+  ...(NUMBERGAME_FLOW ? {
+    NumberGame__Bots__Enabled: 'true',
+    // 609's room read from the configuration, not from the bot settings: in a database just migrated every version begins now, and a
+    // name is judged by the version in force when ITS stint began (CrowdNames, up to 20 minutes back) — so a run of minutes would see
+    // almost nobody. A configured timeline is the same at every instant, so the room is full from the first window. Its knobs are then
+    // the code's own (NumberGameGuests: 3 windows in a hundred a guest, 4 lines a minute).
+    Crowd__Reserve: '800', Crowd__Uses__609__Guests__Size: '120', Crowd__Uses__609__Guests__StayMinutes: '10',
+  } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
   ...(HACHONG || HACHONG_FLOW ? { Jackpot__Games__610__Enabled: 'true' } : {}),
   ...(RUSSIANROULETTE ? { Jackpot__Games__611__Enabled: 'true' } : {}),
@@ -494,7 +507,7 @@ const common = {
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
-  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
   // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
   // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
@@ -618,11 +631,11 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW) {
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
   // (V921), about 3 % — enough names here that its felt fills.
-  const CROWD = HACHONG_FLOW ? '4000' : '800';
+  const CROWD = HACHONG_FLOW ? '4000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);
   if (names.status !== 0) process.exit(1);

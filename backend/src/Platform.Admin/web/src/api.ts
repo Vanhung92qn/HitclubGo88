@@ -1454,6 +1454,97 @@ export async function clearKenoTwentyOfEightyResult(id: number): Promise<Result<
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Number Game 609's board for ONE of its six tables (the gen-B portals' Number Game, three balls of 75 — Mini 35; game.number_game_admin_table, V902, with what
+// NumberGameResultAdmin adds by the version's rules): the table's newest round with its three windows — each window's status (0 waiting, 1 open, 2 closed, 3 settled,
+// 4 voided), when it opens and closes, its ball once the close drew it (the operator's board, not the client's wire, where a ball waits for 3) and whether a lever
+// chose it —, the round's money by settling window, gate and the rate the bets were taken at, its real bettors, the newest 60 settled rounds, the set result waiting
+// for the table's NEXT round. A gate is a (kind, index) pair: the wire name is ambiguous (next_h is Next High, Blue and Warrior 2).
+export interface NumberGameGate { kind: number; index: number }
+
+export interface NumberGameTable {
+  now: string
+  board: number
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    segmentSeconds: number
+    endsAt: string
+    settledAt: string | null
+    players: number
+    segments: Array<{ segment: number; status: number; opensAt: string; closesAt: string; ball: number | null; steered: boolean }>
+    staked?: number
+    returned?: number
+    houseNet?: number
+    wins?: NumberGameGate[]
+  } | null
+  gates: Array<{ segment: number; settles: number; kind: number; index: number; wire: string; rate: number; stake: number; players: number }>
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    gates: Array<{ segment: number; kind: number; index: number; wire: string; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{ counter: number; balls: number[] | null; steered: boolean; settledAt: string }>
+  pending: { balls: number[]; createdBy: string; createdAt: string; note: string | null } | null
+}
+
+// What one, two or three balls would do to a table's newest round (NumberGameResultAdmin, by NumberGameRules.SettleSegment), window by window and in total. A draw
+// shorter than three balls settles only the windows it covers — the third is the one that pays Warrior.
+export interface NumberGamePreview {
+  tableId: number
+  balls: number[]
+  segments: Array<{ segment: number; ball: number; wins: NumberGameGate[]; staked: number; returned: number; houseNet: number }>
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export async function getNumberGameTable(id: number, table: number): Promise<Result<NumberGameTable>> {
+  const res = await fetch(`/api/admin/games/${id}/numbergame-table?table=${table}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NumberGameTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewNumberGame(id: number, table: number, balls: number[]): Promise<Result<NumberGamePreview>> {
+  const res = await fetch(`/api/admin/games/${id}/numbergame-preview?table=${table}&balls=${balls.join(',')}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NumberGamePreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function bestNumberGame(id: number, table: number): Promise<Result<NumberGamePreview>> {
+  const res = await fetch(`/api/admin/games/${id}/numbergame-best?table=${table}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NumberGamePreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setNumberGameResult(
+  id: number, table: number, balls: number[], note: string | null,
+): Promise<Result<NumberGameTable['pending']>> {
+  const res = await fetch(`/api/admin/games/${id}/numbergame-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ table, balls, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: NumberGameTable['pending'] }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearNumberGameResult(id: number, table: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/numbergame-result?table=${table}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // Bát Môn 601's board (the gen-B portals' eight gates on four wheels; game.batmon_admin_table, V752, with what BatMonResultAdmin adds by the game's
 // rules): the newest round (or the one asked by number) — its cells (rs.d: a cell per wheel, wheel × 8 + gate) and X2 cells only once its bets are
 // closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding), with the gate each wheel stopped on, the wheels on their X2 cell (hits),

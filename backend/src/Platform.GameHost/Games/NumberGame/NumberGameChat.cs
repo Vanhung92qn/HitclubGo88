@@ -148,6 +148,14 @@ internal sealed partial class NumberGameChat : ILivestreamChatListener, ISharedC
     }
 
     /// <summary>
+    /// A guest's ticket (<see cref="NumberGameGuests"/>): the same frame as a player's, told to every zone listening here and kept
+    /// NOWHERE — there is no bet, no row, no escrow and no ledger entry behind it, so no history ever shows it again. Its bet id is 0:
+    /// nothing of the game owns it.
+    /// </summary>
+    public void TellGuest(string name, short tableId, string gateLabel, long amount, DateTimeOffset at) =>
+        Tell(new NumberGameTicket(BetId: 0, name, tableId, gateLabel, amount, at));
+
+    /// <summary>
     /// Work loop: whether the line of this zone is this room's — the zone listens through a watch of this room, which 1305 of a page
     /// of THIS game put there, in place of whatever the plugin was watched with before (a 2303 page's watch). The player looking at
     /// another page of the plugin owns nothing here.
@@ -296,18 +304,24 @@ internal sealed partial class NumberGameChat : ILivestreamChatListener, ISharedC
 internal static class NumberGameChatFrames
 {
     /// <summary>
-    /// The answer to 1305: <c>bH</c>, the room's newest lines and tickets by time, oldest first, at most
-    /// <see cref="NumberGameChat.HistoryLines"/>. A line <c>{fu, mgs, iB: 0}</c>; a ticket <c>{fu, mgs, iB: 1}</c>, its <c>mgs</c> the
-    /// JSON TEXT of <c>{money, dai, type}</c> (CNC:93-100).
+    /// The answer to 1305: <c>bH</c>, the room's newest lines and tickets by time, at most <see cref="NumberGameChat.HistoryLines"/>.
+    /// A line <c>{fu, mgs, iB: 0}</c>; a ticket <c>{fu, mgs, iB: 1}</c>, its <c>mgs</c> the JSON TEXT of <c>{money, dai, type}</c>
+    /// (CNC:93-100).
+    /// <para>
+    /// The newest are chosen by time; what is kept is then put TICKETS FIRST, LINES LAST, each kind oldest first. The client reads only
+    /// the last few of <c>bH</c> into its chat box (ticket 04 of round 4, 2026-12-27), so a busy board would otherwise leave the box
+    /// empty; the order BETWEEN the two kinds is read by neither client (each goes by <c>iB</c> to a board of its own).
+    /// </para>
     /// </summary>
     public static JsonArray Box(IEnumerable<LivestreamChatLine> lines, IEnumerable<NumberGameTicket> tickets)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(tickets);
-        var told = lines.Where(Said).Select(line => (line.At, Node: (JsonObject)Line(line)))
-            .Concat(tickets.Select(ticket => (At: ticket.PlacedAt, Node: TicketLine(ticket))))
+        var told = lines.Where(Said).Select(line => (line.At, IsLine: true, Node: (JsonObject)Line(line)))
+            .Concat(tickets.Select(ticket => (At: ticket.PlacedAt, IsLine: false, Node: TicketLine(ticket))))
             .OrderBy(entry => entry.At)
             .TakeLast(NumberGameChat.HistoryLines)
+            .OrderBy(entry => entry.IsLine)
             .Select(entry => (JsonNode?)entry.Node);
         return Frame(new JsonObject { ["cmd"] = NumberGameChat.Subscribe, ["bH"] = new JsonArray([.. told]) });
     }

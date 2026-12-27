@@ -582,6 +582,75 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
   `PostgresFixture` gọi `Assert.Skip` và lượt chạy vẫn in **"Passed!"**. Lần đầu `MigrationStreamTests` ra `total: 8, succeeded: 1,
   skipped: 7` mà exit 0. Chạy test có DB phải đặt **cả** `ConnectionStrings__PlatformTest` **và** `PLATFORM_REQUIRE_DATABASE=1` (biến thứ hai
   biến "bỏ qua" thành lỗi), rồi đọc dòng `skipped:`.
+## 2026-12-27 — Number Game 609: trang chỉnh cầu của admin (chat 21 đợt 4, gói 4)
+
+- **Việc**: "Chỉnh cầu → Number Game 609" trong trang quản trị. Một bàn mỗi lần: ván đang chạy với ba cửa sổ và quả banh của từng cửa
+  sổ, tiền thật trên từng cửa theo phân đoạn quyết toán, bảng người chơi thật (số dư, lãi/lỗ đời, IP, cược từng cửa), cầu 60 ván đã
+  quyết toán — bên cạnh **set kết quả**: chọn 1–3 banh cho ván **kế tiếp** của bàn, thử xem bộ banh đó để lại cho nhà cái bao nhiêu,
+  và nút "Nhà lời nhất" cân đúng phép auto thua (`NumberGameAutoLose.Worst`) qua ba cửa sổ. Auto thua vẫn ở trang **Auto thua** (609
+  thêm vào `GAMES` + `PORTAL_SUPPORTED` của `AutoLose.tsx`), công tắc ở trang Games.
+- **Tệp chính**: `backend/src/Platform.Infrastructure/Persistence/Sql/V902_number_game_admin_table.sql` + migration
+  `20261228100200_NumberGameAdminTable`; `backend/src/Platform.Infrastructure/Backoffice/NumberGameResultAdmin.cs`;
+  `backend/src/Platform.Admin/AdminNumberGameEndpoints.cs` + `Program.cs`; `backend/src/Platform.Admin/web/src/NumberGame.tsx`,
+  `numbergame.css`, `api.ts`, `gamePages.tsx`, `AutoLose.tsx`; `backend/tests/Platform.Admin.Tests/NumberGameLeverEndpointTests.cs`.
+- **Nghiệp vụ**: không đổi đồng nào của người chơi. Set kết quả đi đúng đường V900 đã có: một bộ banh **chờ** của bàn, ván kế **gắn**
+  nó ở lần đóng đầu tiên (`applied_round_id`), các cửa sổ sau đọc lại theo ván. Set bị **từ chối (409)** khi cổng còn mở đăng ký —
+  cổng phòng thí nghiệm — và cả lần từ chối cũng ghi `audit.event`; mọi set/clear đều ghi audit trong cùng giao dịch.
+- **Cạm bẫy**:
+  - **Phần nhà cái giữ được tính bằng luật của chính bản** (`NumberGameRules.SettleSegment` trên tiền của bảng), không phải bản sao
+    luật trong SQL hay trong trang React — V902 chỉ đưa ra **tiền theo cửa và tỉ lệ đã chốt**, phần còn lại là C#.
+  - **Nhãn cửa trên trang đi theo (kind, index)**, không theo tên dây: ba kind dùng chung `next_h` và ba kind dùng chung `next_l`
+    (`NumberGameBetTypes.WireName`) nên tên dây là nhập nhằng.
+  - **Quả banh trên bảng admin lấy từ lúc ĐÓNG (status 2), không phải lúc quyết toán**: đây là bảng của người vận hành, khác dây
+    client (§3.4 — client chỉ thấy banh khi phân đoạn đã trả). Trang nói rõ điều đó.
+  - V902 là một hàm `SECURITY DEFINER` của `admin_board_reader`, `backoffice_app` **chỉ** được EXECUTE: `BackofficeSchemaTests`
+    (162 bài) vẫn xanh, tức vai admin không chạm thẳng bảng ván/lệnh.
+- **Phép kiểm**: `NumberGameLeverEndpointTests` (3 bài, PostgreSQL thật) đi **qua chính các endpoint**: 404 cho game khác, 403 khi
+  thiếu CSRF, 400 cho bàn thứ bảy / banh ngoài bàn Mini / một banh hai lần, rồi set → bảng chờ → thử tiền (10 K Tài trên banh 40 trả
+  19 100) → "Nhà lời nhất" không bao giờ ra banh Tài thắng → đóng (`SetResult`, banh 40) → quyết toán đúng số → cửa sổ 2 lấy banh 60
+  của bộ đã gắn; auto thua 100 % đặt qua trang làm người chơi thật thua và bảng ghi `steered`; và cổng mở đăng ký thì set bị 409.
+  Thêm: `AdminHostListing` ghi lại (5 đường + 1 dịch vụ), `*Composition*` hai host, 127 bài Architecture, 162 bài Identity.
+
+## 2026-12-27 — Number Game 609: khách ảo đặt vé và nói chuyện (chat 21 đợt 4, gói 3)
+
+- **Việc**: trang 609 có bảng "Vé cược" hiện vé của người khác và một hộp chat — bàn rỗng thì trông như game chết. Thêm lớp khách ảo:
+  `NumberGameGuests` (BackgroundService, nhịp 1 s) rút tên từ kho tên chung (`CrowdNameStore`, `CrowdUseKind.Guests`), `NumberGameGuestBets`
+  rút vé trong mỗi cửa sổ cược, `NumberGameGuestTalk` rút câu nói. Hàng cài đặt bot của 609 là **V901** (40 khách × 10 phút, đỉnh 100,
+  `bet_percent` 3, chat 240 dòng/giờ, `talk_unwatched` false, 14 dòng lịch sử); master `NumberGame__Bots__Enabled: "true"` trong
+  `deploy/compose.portal.yml`.
+- **Tệp chính**: `backend/src/Platform.GameHost/Games/NumberGame/NumberGameGuests.cs`, `…/NumberGameGuestBets.cs`, `…/NumberGameGuestTalk.cs`,
+  `…/NumberGameChat.cs` (`TellGuest`), `…/NumberGameHosting.cs`; `backend/src/Platform.Infrastructure/Games/Crowd/CrowdDay.cs` (609 → đỉnh 100);
+  `backend/src/Platform.Infrastructure/Persistence/Sql/V901_number_game_bot_settings.sql` + migration `20261228100100_NumberGameBotSettings`;
+  `deploy/compose.portal.yml`; `docs/cong/go88/HOP-DONG-NUMBER-GAME.md` §6.1.
+- **Nghiệp vụ**: không đổi đồng nào. Vé của khách **chỉ được kể** — không cược, không dòng ván, không ký quỹ, không bút toán, `BetId: 0`
+  (khuôn `BauCuaVirtualTable`); Number Game là nhà cái đối ứng nên tiền người chơi không phụ thuộc ai khác. Lịch sử hộp chat (1305) vẫn chỉ
+  có vé của người thật.
+- **Cạm bẫy**:
+  - **Không vẽ gì khi không ai xem**: host chỉ rút vé và nói khi `NumberGameChat.Listening > 0` (hoặc `LiveBotKnobs.Talks`) ⇒ host không có
+    trang 609 nào mở thì không đọc bàn. Hạt giống `talk_unwatched = false` nói đúng điều mã làm, không phải một công tắc thứ hai.
+  - **Nhãn cửa của khách là nhãn client tự viết** và **giống hệt hai cổng**; khác biệt "3nd"/"3rd" (lỗi N11) chỉ ở nút trên bàn, không bao
+    giờ vào `bet_desc` ⇒ vé của khách đọc đúng ở cả Hitclub lẫn Go88.
+  - **V901 phải thử trên DB có dòng, không phải template rỗng** (CLAUDE.md §4): `NumberGameBotSettingsMigrationTests` dùng
+    `PostgresFixture.MigrateThroughAsync` — bản cài đặt mới chép đúng mọi game đang đứng, 609 thêm 80 chỗ = 0,0032 kho tên (trần 0,5), chạy
+    lại V901 thì không tạo gì.
+  - Đột biến: đổi master compose thành `"false"` ⇒ `DeployConsistencyTests` ĐỎ, khôi phục thì xanh.
+- **Phép kiểm đầu–cuối**: pha `numbergame-flow` xanh trọn **hai cổng** (28 PASS, 0 FAIL, đối soát sạch mỗi lượt) với bước 12b mới —
+  bảng "Vé cược" của trang in 7 tên khách khác nhau ở go88 (142 vé kể, 18 dòng chat) và 5 tên ở hitclub (148 vé, 18 dòng), còn
+  `game.live_chat` của 609 **không có dòng nào** của người khác. Hai cạm bẫy của chính phép kiểm:
+  - **Kho tên của một lượt chạy phải được giữ từ TRƯỚC đó**: `e2e/genb-local.mjs` ghi một bản cài đặt bot riêng cho lượt chạy (609 lên
+    400 khách × 10 phút, `bet_percent` 25) **hiệu lực từ 30 phút trước**. Mỗi tên được xét theo các chỗ của bản cài đặt đang hiệu lực
+    **lúc phiên 20 phút của NÓ bắt đầu** (`CrowdNames`), nên bản hiệu lực từ lúc chạy chỉ với tới vài tên — lượt đầu đo được đúng 1 dòng
+    chat và 0 vé.
+  - **Bảng "Vé cược" giữ 8 hàng** và xoá hàng cũ nhất (`NumberGameController.ts:696`): bước 6 trước đây đợi "bảng dài thêm một hàng" ⇒
+    đỏ ngay khi có khách ảo. Giờ tìm vé của người chơi **theo tên**.
+- **Một lần đỏ không lặp lại**: lượt hitclub đầu ném một lỗi engine `_updateColorTransition` (cc.Button đổi màu khi node đã bị huỷ,
+  lúc rời cảnh về sảnh — không khung mã game nào trong vết, không dính đường tiền); chạy lại thì không còn. Cùng hình dạng với lỗi làn
+  Đào Vàng đã đo ở cả hai cổng (`e2e/genb-daovang-flow.mjs:146-149`). Không thêm ô ngoại lệ cho nó: một lần không lặp lại thì chưa đủ
+  để tha.
+- **Lỗi client N11 nâng mức**: hợp đồng §8 ghi N11 là **vá chặn mở game** (lead chốt) — Hitclub giữ công tắc 609 ĐÓNG tới khi bản vá client
+  phát hành; phép kiểm sau khi vá: bước đổi bàn của `numbergame-flow` đi đủ sáu bàn, mỗi bàn ≥ 2 lần `odds`, rồi bỏ ô ngoại lệ
+  `MINI_SUPPER_LABEL_DEFECT` trong `e2e/genb-numbergame-flow.mjs`.
+
 ## 2026-12-27 — Plinko 608 (client `vgs_270`): luật, tiền, dây và một ván trên client thật (chat 34, gói 1+2)
 
 - **Việc**: game mới, **họ mới**. Bi rơi qua bàn đinh 8 bậc (15 ô, hệ số `0 · 0,2 · 0,5 · 2 · 6 · 25 · 150 · 1000`); bi vào ô giữa nạp thanh Lượt Quay, đầy thì

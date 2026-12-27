@@ -110,6 +110,12 @@ x-portal-app-env: &portal-app-env
   # the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests and how much they say are its row of the bot settings
   # (V845, page "Bot & bàn ảo"). Only the gamehost reads it.
   LoDe__Md5__Bots__Enabled: "true"
+  # Number Game 609's guests (a generation-B game; the lead's ticket of 2026-12-27, docs/cong/go88/HOP-DONG-NUMBER-GAME.md section 6.1):
+  # display only - the crowd's names (kind 3) shown placing tickets on the page's "Ve cuoc" board and talking in its chat - never a bet, a
+  # row, an escrow or a ledger entry, so no history ever shows one. ON, written here and not in .env; the master alone
+  # (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many guests, their bet share and how much they say are its row of the bot settings
+  # (V901, page "Bot & ban ao"). Nothing is drawn while no login has 609's page open. Only the gamehost reads it.
+  NumberGame__Bots__Enabled: "true"
   # Đào Vàng's virtual people (607, a generation-B game; the lead's ticket of 2026-12-27, docs/cong/go88/HOP-DONG-DAO-VANG.md section 9):
   # display only - the crowd's names (kind 3) shown having taken money in its "who is playing" list, and the count of players beside them -
   # never a session, a row or a ledger entry. The game has no table, no seat and no chat. ON, written here and not in .env; the master alone
