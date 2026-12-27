@@ -72,6 +72,34 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       mark: { file: 'mark.png', name: 'Song kiếm — đủ 5 cuộn thì nổ hũ' },
     },
   },
+  624: {
+    name: 'Ăn Khế Trả Vàng (Hitclub/Go88)',
+    // Chim phượng Wild: ảnh duy nhất đọc được ở cỡ huy hiệu (bốn người trong khung nhìn na ná nhau).
+    badge: '/cc30/624/symbol-11.png',
+    rtp: 95.32,
+    rtpSource: 'AnKheTraVangRtpTests: 95,32% ở cả năm mức cược (hũ tính cả)',
+    orders: {
+      '1:4': 'Chim Thần Nhả Ngọc — nổ hũ GRAND',
+      '1:3': 'Chim Thần Nhả Ngọc — nổ hũ MAJOR',
+      '1:2': 'Chim Thần Nhả Ngọc — nổ hũ MINOR',
+      '1:1': 'Chim Thần Nhả Ngọc — nổ hũ MINI',
+      '2': 'Đảo Vàng — mở vòng quay miễn phí (người chơi chọn chim)',
+      '3': 'Chim Thần Nhả Ngọc — bàn xu không can thiệp',
+      '4': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/624',
+      // Nền trời của game (9998_BG_MainG.jpg); hình số liệu vẫn nằm trên nền của hệ thống.
+      accent: '53, 166, 234',
+      symbols: {
+        1: 'Người em (10)', 2: 'Vợ người em (J)', 3: 'Người anh (7)', 4: 'Vợ người anh (9)',
+        5: 'Cây khế (3)', 6: 'Túi vàng (6)', 7: 'Mảnh vườn (5)', 8: 'Túp lều (2)', 9: 'Giếng nước (8)',
+        10: 'Khóm tre (4)', 11: 'Wild chim phượng (K) — nhân hệ số trong vòng miễn phí',
+        12: 'Scatter khế (A) — 3 cái ở cột 2, 3, 4 mở Đảo Vàng',
+        13: 'Bonus túi vàng (R) — 3 cái ở cột 2, 3, 4 mở Chim Thần Nhả Ngọc',
+      },
+    },
+  },
 }
 
 /** The gids of the family the panel knows a name for, ascending. */

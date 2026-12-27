@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Plinko;
 using Games.Plinko;
 using Games.Slots;
+using Games.Slots.Cc30;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
 using BaccaratGates = Games.Baccarat.Gates;
@@ -1341,6 +1342,7 @@ internal static class HistoryWords
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
+        624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         _ => "Game bài",
     };
 
@@ -1378,6 +1380,7 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         620 => "WT",
+        624 => "AK",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1395,6 +1398,7 @@ internal static class HistoryWords
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
+        624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1411,6 +1415,33 @@ internal static class HistoryWords
         if (tiers.Length > 0)
         {
             said.Add("Săn Tiền Thưởng - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Ăn Khế Trả Vàng's free game "Đảo Vàng" (9998_Info_2.png: one of three birds, each its own spins and multiplier) and its mini game
+    // "Chim Thần Nhả Ngọc" (9998_Info_1.png: twelve coins, three of a jackpot wins it). The multiplier, the spins and which coins came out
+    // are the steps' own: the line does not tell them.
+    private static string? AnKheTraVangResult(bool picked, int option, bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins || option > 0)
+        {
+            said.Add(option switch
+            {
+                1 => "Đảo Vàng - chim trắng",
+                2 => "Đảo Vàng - chim vàng",
+                3 => "Đảo Vàng - chim đỏ",
+                _ => "Đảo Vàng",
+            });
+        }
+
+        if (picked)
+        {
+            said.Add(tiers.Length > 0
+                ? "Chim Thần Nhả Ngọc - nổ hũ " + string.Join(", ", tiers.Select(tier => JackpotTiers.Name((JackpotTier)tier)))
+                : "Chim Thần Nhả Ngọc");
         }
 
         return said.Count == 0 ? null : string.Join(", ", said);

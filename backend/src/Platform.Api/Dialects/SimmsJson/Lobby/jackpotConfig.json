@@ -56,7 +56,7 @@
   "qs_txgo-101": {"jackpotKeys": [], "indexKey": "0"},
   "kts_9999": {"jackpotKeys": ["STTT_JACKPOT_500", "STTT_JACKPOT_2500", "STTT_JACKPOT_25000"], "indexKey": "0"},
   "kts_9991": {"jackpotKeys": ["TL_JP_2_GRAND", "TL_JP_5_GRAND", "TL_JP_6_GRAND"], "indexKey": "0"},
-  "kts_9998": {"jackpotKeys": ["AKTV_JP_20_GRAND", "AKTV_JP_100_GRAND", "AKTV_JP_400_GRAND", "AKTV_JP_1000_GRAND"], "indexKey": "0"},
+  "kts_9998": {"jackpotKeys": ["AKTV_JP_400_GRAND"], "indexKey": "0"},
   "kts_9987": {"jackpotKeys": ["FDRAGON_JP_3_GRAND", "FDRAGON_JP_4_GRAND", "FDRAGON_JP_5_GRAND"], "indexKey": "0"},
   "kts_9968": {"jackpotKeys": ["FTGONG_JP_4_GRAND", "FTGONG_JP_5_GRAND", "FTGONG_JP_6_GRAND"], "indexKey": "0"},
   "kts_9988": {"jackpotKeys": ["AICAP_JP_1_GRAND", "AICAP_JP_3_GRAND", "AICAP_JP_5_GRAND"], "indexKey": "0"},

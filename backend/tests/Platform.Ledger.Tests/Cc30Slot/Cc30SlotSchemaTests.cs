@@ -1,3 +1,4 @@
+using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
 using Games.Slots.Witcher;
 using Npgsql;
@@ -50,6 +51,43 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 
         Assert.Equal("cc30_slot_jackpot", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 67"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative OR singleton FROM ledger.account_kind WHERE code = 67"));
+    }
+
+    /// <summary>
+    /// Ăn Khế Trả Vàng (V1025): twenty pools, four tiers at each of its five bet levels - the opposite of the Witcher, because this
+    /// version's client reads a jackpot key per bet (AKTV_JP_&lt;totalBet / 250&gt;_&lt;TIER&gt;). Seeded so many coins of each level's own
+    /// coin, which is what holds its return at 95 % whatever a spin stakes.
+    /// </summary>
+    [Fact]
+    public async Task An_khe_tra_vang_comes_in_closed_with_a_pool_of_every_tier_at_every_bet_level()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const short gid = AnKheTraVangGame.Gid;
+
+        Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {gid}"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = {gid})"));
+
+        // The pools are the rules' (AnKheTraVangGame.Pools): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            AnKheTraVangGame.Ladder.All.SelectMany(bet => AnKheTraVangGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{AnKheTraVangGame.Pools.Seed(tier, bet)}:{AnKheTraVangGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(20L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+
+        // The two ends of the ladder, spelled out: Mini of bet 250 is 200 coins of 10, Grand of bet 100,000 is 100,000 coins of
+        // 4,000 - the 400,000,000 the vendor's own server paid in the recorded session.
+        Assert.Equal(2_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 1 AND tier = 1"));
+        Assert.Equal(400_000_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 5 AND tier = 4"));
+
+        // No pool of it has been played for yet, so no ledger account of one exists (the first paid spin makes it).
+        Assert.Equal(
+            0L,
+            await db.ScalarAsync<long>(
+                $"SELECT count(*) FROM ledger.account AS a JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id WHERE a.kind = 67 AND p.game_id = {gid}"));
     }
 
     [Fact]
