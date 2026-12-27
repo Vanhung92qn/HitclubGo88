@@ -45,6 +45,13 @@ const DICE_AT: ReadonlyArray<CSSProperties> = [
 ]
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
+// A bonus cell as the setter holds it: no gate until the admin picks one, no payout until it picks one (the close draws it then).
+type PickedCell = { gate: number | null; dice: number; payout: number | null }
+// As many as the version's table lights a round (BonusTable.CellsPerRound = 2, contract §2), none of them picked yet.
+const CELLS_PER_ROUND = 2
+function noCells(): PickedCell[] {
+  return Array.from({ length: CELLS_PER_ROUND }, () => ({ gate: null, dice: 1, payout: null }))
+}
 type Table = api.BauCuaTable
 type Round = NonNullable<Table['round']>
 type Phase = 'none' | 'start' | 'betting' | 'locked' | 'open' | 'paid' | 'void'
@@ -95,10 +102,15 @@ function ms(at: string): number {
 function diceOf(r: { die1: number | null; die2: number | null; die3: number | null }): number[] | null {
   return r.die1 === null || r.die2 === null || r.die3 === null ? null : [r.die1, r.die2, r.die3]
 }
-// What a gate gives back over its stake (Games.BauCua/Paytable.ReturnMultiple): as many times as it shows, and the stake; 0 when it does not.
-function returnMultiple(gate: number, dice: readonly number[]): number {
+// What a gate gives back over its stake (Games.BauCua/Paytable.ReturnMultiple): as many times as it shows, and the stake; 0 when it
+// does not. A bonus cell of that gate naming exactly that many dice pays its own multiple instead (Bầu Cua Bonus, contract §8.1).
+function returnMultiple(gate: number, dice: readonly number[], cells?: readonly api.BauCuaCell[] | null): number {
   const shown = dice.filter((d) => d === gate).length
-  return shown === 0 ? 0 : shown + 1
+  const cell = (cells ?? []).find((c) => c.gate === gate && c.dice === shown && c.payout !== null)
+  return cell ? (cell.payout ?? 0) + 1 : shown === 0 ? 0 : shown + 1
+}
+function cellsOf(r: { cells?: api.BauCuaCell[] | null }): api.BauCuaCell[] | null {
+  return r.cells ?? null
 }
 function calm(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -163,6 +175,17 @@ function Die({ gate, small, style }: { gate: number; small?: boolean; style?: CS
   )
 }
 
+/** One bonus cell of Bầu Cua Bonus: the gate it lights, how many dice it names and what it pays. */
+function Lit({ cell, small }: { cell: api.BauCuaCell; small?: boolean }): ReactNode {
+  return (
+    <span className={`bc-lit${small ? ' small' : ''}`} title={`${nameOf(cell.gate)} ra đúng ${cell.dice} viên: ăn ${cell.payout ?? '?'} lần`}>
+      <img src={icon(cell.gate)} alt={nameOf(cell.gate)} />
+      <b>{cell.dice} viên</b>
+      <i>{cell.payout === null ? 'rút bảng' : `×${cell.payout}`}</i>
+    </span>
+  )
+}
+
 /** The slot's cells as they stopped: four on 2012. */
 function Cells({ cells }: { cells: readonly number[] }): ReactNode {
   return (
@@ -185,11 +208,11 @@ function Who({ name, username, playerId, label }: { name: string; username: stri
   )
 }
 
-function Stakes({ gates, dice }: { gates: readonly api.BauCuaStake[]; dice: readonly number[] | null }): ReactNode {
+function Stakes({ gates, dice, cells }: { gates: readonly api.BauCuaStake[]; dice: readonly number[] | null; cells?: readonly api.BauCuaCell[] | null }): ReactNode {
   return (
     <div className="bc-stakes">
       {gates.map((g) => (
-        <span key={g.gate} className={dice && returnMultiple(g.gate, dice) > 0 ? 'won' : undefined}>
+        <span key={g.gate} className={dice && returnMultiple(g.gate, dice, cells) > 0 ? 'won' : undefined}>
           <img src={icon(g.gate)} alt={nameOf(g.gate)} />
           {compact(g.amount)}
         </span>
@@ -347,6 +370,7 @@ function Stage({ table, skew, jackpot }: { table: Table | null; skew: number; ja
 function Gates({ table, total }: { table: Table | null; total: number }): ReactNode {
   const round = table?.round ?? null
   const dice = round ? diceOf(round) : null
+  const cells = round ? cellsOf(round) : null
   const most = Math.max(1, ...(table?.gates ?? []).map((g) => g.stake + g.virtualStake))
   const guests = table?.guests ?? null
   return (
@@ -355,13 +379,15 @@ function Gates({ table, total }: { table: Table | null; total: number }): ReactN
         const g = table?.gates.find((x) => x.gate === gate)
         const stake = g?.stake ?? 0
         const shown = g?.virtualStake ?? 0
-        const times = dice ? returnMultiple(gate, dice) - 1 : 0
+        const times = dice ? returnMultiple(gate, dice, cells) - 1 : 0
+        const lit = (cells ?? []).find((c) => c.gate === gate) ?? null
         return (
-          <article key={a.key} className={`bc-gate ${a.key}${times > 0 ? ' won' : ''}`}>
+          <article key={a.key} className={`bc-gate ${a.key}${times > 0 ? ' won' : ''}${lit ? ' lit' : ''}`}>
             <div className="bc-gate-art">
               <img src={gold(gate)} alt="" />
               <h3>{a.name}</h3>
-              {times > 0 ? <span className="bc-times">ra {times} viên</span> : null}
+              {times > 0 ? <span className="bc-times">ăn {times} lần</span> : null}
+              {lit ? <Lit cell={lit} small /> : null}
             </div>
             <div className="bc-gate-body">
               <div className="bc-gate-real">
@@ -383,7 +409,7 @@ function Gates({ table, total }: { table: Table | null; total: number }): ReactN
                 <dd>{guests === null ? '—' : (g?.virtualPlayers ?? 0)}</dd>
                 <dt>Nhà cái nếu ra 3 {a.name}</dt>
                 <dd>
-                  <Net value={total - stake * 4} />
+                  <Net value={total - stake * returnMultiple(gate, [gate, gate, gate], cells)} />
                 </dd>
               </dl>
             </div>
@@ -398,14 +424,14 @@ function Gates({ table, total }: { table: Table | null; total: number }): ReactN
 // The two levers: the round's three dice, the jackpot's pop
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-function Preview({ dice, table, total }: { dice: readonly number[]; table: Table | null; total: number }): ReactNode {
+function Preview({ dice, table, total, cells }: { dice: readonly number[]; table: Table | null; total: number; cells?: readonly api.BauCuaCell[] | null }): ReactNode {
   const gates = [...new Set(dice)].sort((a, b) => a - b)
-  const paid = gates.reduce((sum, gate) => sum + (table?.gates.find((g) => g.gate === gate)?.stake ?? 0) * returnMultiple(gate, dice), 0)
+  const paid = gates.reduce((sum, gate) => sum + (table?.gates.find((g) => g.gate === gate)?.stake ?? 0) * returnMultiple(gate, dice, cells), 0)
   return (
     <div className="bc-preview">
       {gates.map((gate) => {
         const g = table?.gates.find((x) => x.gate === gate)
-        const shown = returnMultiple(gate, dice) - 1
+        const shown = returnMultiple(gate, dice, cells) - 1
         return (
           <div key={gate}>
             <span>
@@ -435,21 +461,32 @@ function Setter({
   table: Table | null
   total: number
   busy: boolean
-  onSet: (dice: readonly number[]) => void
+  onSet: (dice: readonly number[], cells: readonly api.BauCuaCell[]) => void
   onClear: () => void
 }): ReactNode {
   const [picked, setPicked] = useState<number[]>([])
+  const [lit, setLit] = useState<PickedCell[]>(noCells)
   const pending = table?.pending ?? null
-  // A result already waiting when the page opens is what the dice show; from then on they are the admin's own.
+  const bonus = table?.bonus ?? null
+  // A result already waiting when the page opens is what the dice and the cells show; from then on they are the admin's own.
   const seen = useRef<number | null>(null)
   useEffect(() => {
     if (table && seen.current !== gid) {
       seen.current = gid
       setPicked(table.pending ? [table.pending.die1, table.pending.die2, table.pending.die3] : [])
+      setLit(
+        table.pending?.cells && table.pending.cells.length === CELLS_PER_ROUND
+          ? table.pending.cells.map((c) => ({ gate: c.gate, dice: c.dice, payout: c.payout }))
+          : noCells(),
+      )
     }
   }, [gid, table])
   const open = table?.round?.status === 1
   const full = picked.length === 3
+  // The cells: none at all (the close draws them, as it does an unset round's), or every one of them on a gate of its own.
+  const chosen: api.BauCuaCell[] = lit.every((c) => c.gate !== null) ? lit.map((c) => ({ gate: c.gate ?? 0, dice: c.dice, payout: c.payout })) : []
+  const litState = lit.every((c) => c.gate === null) ? 'none' : chosen.length > 0 && chosen[0].gate !== chosen[1].gate ? 'ok' : 'bad'
+  const change = (at: number, part: Partial<PickedCell>): void => setLit((all) => all.map((c, i) => (i === at ? { ...c, ...part } : c)))
 
   return (
     <section className="card card-pad bc-setter reveal d2">
@@ -469,6 +506,13 @@ function Setter({
             <small>
               {pending.createdBy} · {clock(pending.createdAt)}
             </small>
+            {pending.cells ? (
+              <span className="bc-lits">
+                {pending.cells.map((c, i) => (
+                  <Lit key={i} cell={c} small />
+                ))}
+              </span>
+            ) : null}
           </span>
           <button type="button" className="btn" disabled={busy} onClick={onClear}>
             Huỷ cầu
@@ -507,12 +551,70 @@ function Setter({
           )
         })}
       </div>
-      {full ? <Preview dice={picked} table={table} total={total} /> : null}
+      {bonus ? (
+        <div className="bc-cells-pick">
+          <h3>
+            Ô thưởng <small>tuỳ chọn — không chọn thì vẫn rút theo bảng</small>
+          </h3>
+          {lit.map((c, at) => (
+            <div key={at} className="bc-cell-pick">
+              <div className="bc-pick six">
+                {ANIMALS.map((a, gate) => (
+                  <button
+                    key={a.key}
+                    type="button"
+                    className={`bc-mascot ${a.key}${c.gate === gate ? ' on' : ''}`}
+                    disabled={lit.some((o, k) => k !== at && o.gate === gate)}
+                    aria-label={`Ô ${at + 1}: ${a.name}`}
+                    onClick={() => change(at, { gate: c.gate === gate ? null : gate })}
+                  >
+                    <img src={gold(gate)} alt="" />
+                    <span>{a.name}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="bc-cell-row">
+                <div className="bc-dice-count" role="group" aria-label={`Ô ${at + 1}: số viên`}>
+                  {[1, 2, 3].map((n) => (
+                    <button key={n} type="button" className={c.dice === n ? 'on' : undefined} onClick={() => change(at, { dice: n, payout: null })}>
+                      {n} viên
+                    </button>
+                  ))}
+                </div>
+                <label className="bc-cell-pay">
+                  <span>Hệ số</span>
+                  <select
+                    className="input"
+                    value={c.payout === null ? '' : String(c.payout)}
+                    onChange={(e) => change(at, { payout: e.target.value === '' ? null : Number(e.target.value) })}
+                  >
+                    <option value="">Rút theo bảng</option>
+                    {bonus.rows
+                      .filter((row) => row.dice === c.dice)
+                      .map((row) => (
+                        <option key={row.payout} value={row.payout}>
+                          ×{row.payout} ({((row.weight / bonus.totalWeight) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%)
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+          ))}
+          {litState === 'bad' ? <p className="bc-warn">Chọn đủ {CELLS_PER_ROUND} ô, mỗi ô một con khác nhau — hoặc bỏ trống cả hai để máy rút.</p> : null}
+          {litState === 'ok' ? (
+            <button type="button" className="btn" onClick={() => setLit(noCells())}>
+              Bỏ ô đã chọn
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {full ? <Preview dice={picked} table={table} total={total} cells={chosen} /> : null}
       <div className="bc-actions">
-        <button type="button" className="btn primary" disabled={busy || !full} onClick={() => onSet(picked)}>
+        <button type="button" className="btn primary" disabled={busy || !full || litState === 'bad'} onClick={() => onSet(picked, chosen)}>
           {pending ? 'Thay cầu đang chờ' : 'Đặt cầu'}
         </button>
-        <button type="button" className="btn" disabled={picked.length === 0} onClick={() => setPicked([])}>
+        <button type="button" className="btn" disabled={picked.length === 0 && litState === 'none'} onClick={() => { setPicked([]); setLit(noCells()) }}>
           Chọn lại
         </button>
       </div>
@@ -642,6 +744,7 @@ function Jackpot({ table, busy, onPop, onOpen }: { table: Table | null; busy: bo
 function Bettors({ table, guests }: { table: Table | null; guests: number | null }): ReactNode {
   const round = table?.round ?? null
   const dice = round ? diceOf(round) : null
+  const cells = round ? cellsOf(round) : null
   const paid = round?.status === 3
   const bettors = table?.bettors ?? []
   return (
@@ -661,7 +764,7 @@ function Bettors({ table, guests }: { table: Table | null; guests: number | null
           {bettors.map((b) => (
             <div key={b.playerId} className="bc-person">
               <Who {...b} />
-              <Stakes gates={b.gates} dice={dice} />
+              <Stakes gates={b.gates} dice={dice} cells={cells} />
               <div data-label="Tổng cược" className="bc-num">{fmt(b.stake)}</div>
               <div data-label="Được trả" className="bc-num">
                 {paid && b.returned !== null ? (
@@ -669,7 +772,7 @@ function Bettors({ table, guests }: { table: Table | null; guests: number | null
                     {fmt(b.returned)} <Net value={b.returned - b.stake} />
                   </>
                 ) : dice ? (
-                  <span className="bc-dim">{fmt(b.gates.reduce((sum, g) => sum + g.amount * returnMultiple(g.gate, dice), 0))}</span>
+                  <span className="bc-dim">{fmt(b.gates.reduce((sum, g) => sum + g.amount * returnMultiple(g.gate, dice, cells), 0))}</span>
                 ) : (
                   <span className="bc-dim">chờ mở bát</span>
                 )}
@@ -679,6 +782,51 @@ function Bettors({ table, guests }: { table: Table | null; guests: number | null
           ))}
         </div>
       )}
+    </section>
+  )
+}
+
+/** The bonus cells of the version that has them: the round's, and the table they are drawn from. */
+function BonusBoard({ table }: { table: Table | null }): ReactNode {
+  const bonus = table?.bonus ?? null
+  const round = table?.round ?? null
+  const cells = round ? cellsOf(round) : null
+  const counts = [1, 2, 3]
+  return (
+    <section className="card card-pad reveal d2">
+      <Head
+        title="Ô thưởng"
+        note={bonus ? `${bonus.cellsPerRound} ô mỗi ván, mỗi ô một con, rút lúc khoá cược — admin đặt được ở ô "Đặt kết quả".` : undefined}
+      />
+      <div className="bc-lits big">
+        {cells && cells.length > 0 ? (
+          cells.map((c, i) => <Lit key={i} cell={c} />)
+        ) : (
+          <span className="bc-dim">{round?.status === 1 ? 'Ván đang cược: ô thưởng rút lúc khoá cược.' : 'Chưa có ô thưởng của ván này.'}</span>
+        )}
+      </div>
+      {bonus ? (
+        <div className="bc-table">
+          {counts.map((n) => {
+            const rows = bonus.rows.filter((row) => row.dice === n)
+            if (rows.length === 0) return null
+            return (
+              <div key={n} className="bc-table-row">
+                <b>{n} viên</b>
+                <span>
+                  {rows.map((row) => (
+                    <i key={row.payout}>
+                      ×{row.payout}
+                      <small>{((row.weight / bonus.totalWeight) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%</small>
+                    </i>
+                  ))}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      ) : null}
+      <p className="bc-dim">Bản này không có hũ. Một ô chỉ ăn khi con của nó ra ĐÚNG số viên ghi trên ô; ăn theo hệ số của ô thay cho trả thường.</p>
     </section>
   )
 }
@@ -781,6 +929,13 @@ function History({ table, onOpen }: { table: Table | null; onOpen: (gn: number) 
               <img src={icon(h.die3)} alt={nameOf(h.die3)} />
             </span>
             {h.reels ? <Cells cells={h.reels} /> : null}
+            {h.cells ? (
+              <span className="bc-lits">
+                {h.cells.map((c, i) => (
+                  <Lit key={i} cell={c} small />
+                ))}
+              </span>
+            ) : null}
             {h.players > 0 ? <Net value={h.stake - h.returned} /> : <small>không cược</small>}
           </button>
         ))}
@@ -841,6 +996,13 @@ function RoundSheet({ gid, gn, onClose, onExpired }: { gid: number; gn: number; 
             <div className="bc-sheet-result">
               {dice ? dice.map((d, i) => <Die key={i} gate={d} />) : <span className="bc-dim">{detail.round.status === 4 ? 'Ván đã huỷ, cược đã hoàn.' : 'Chưa có kết quả.'}</span>}
               {detail.round.reels ? <Cells cells={detail.round.reels} /> : null}
+              {detail.round.cells ? (
+                <span className="bc-lits">
+                  {detail.round.cells.map((c, i) => (
+                    <Lit key={i} cell={c} />
+                  ))}
+                </span>
+              ) : null}
             </div>
             <p className="bc-dim">
               Mở {new Date(detail.round.opensAt).toLocaleString('vi-VN')}
@@ -886,7 +1048,7 @@ function RoundSheet({ gid, gn, onClose, onExpired }: { gid: number; gn: number; 
                     {settled && b.returned !== null ? <Net value={b.returned - b.stake} /> : '—'}
                     {detail.pop?.real.find((r) => r.playerId === b.playerId) ? <small>hũ {fmt(detail.pop.real.find((r) => r.playerId === b.playerId)?.won ?? 0)}</small> : null}
                   </span>
-                  <Stakes gates={b.gates} dice={dice} />
+                  <Stakes gates={b.gates} dice={dice} cells={detail.round.cells} />
                 </li>
               ))}
             </ul>
@@ -1006,12 +1168,13 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
     window.setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 4900)
   }
 
-  async function setCau(dice: readonly number[]): Promise<void> {
+  async function setCau(dice: readonly number[], cells: readonly api.BauCuaCell[]): Promise<void> {
     setBusy(true)
-    const r = await api.setBauCuaResult(gid, dice[0], dice[1], dice[2], null)
+    const r = await api.setBauCuaResult(gid, dice[0], dice[1], dice[2], null, cells)
     setBusy(false)
     if (r.ok) {
-      toast('ok', `Đã đặt cầu ${dice.map(nameOf).join(' · ')}: áp lúc khoá cược.`)
+      const lit = cells.length === 0 ? '' : `, ô thưởng ${cells.map((c) => `${nameOf(c.gate)} ${c.dice} viên ${c.payout === null ? '(rút bảng)' : `×${c.payout}`}`).join(' · ')}`
+      toast('ok', `Đã đặt cầu ${dice.map(nameOf).join(' · ')}${lit}: áp lúc khoá cược.`)
       setReload((x) => x + 1)
     } else if (r.status === 401) onExpired()
     else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
@@ -1067,7 +1230,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
 
       <div className="bc-top">
         <Stage key={gid} table={table} skew={skew} jackpot={jackpot} />
-        <Setter gid={gid} table={table} total={total} busy={busy} onSet={(dice) => void setCau(dice)} onClear={() => void clearCau()} />
+        <Setter gid={gid} table={table} total={total} busy={busy} onSet={(dice, cells) => void setCau(dice, cells)} onClear={() => void clearCau()} />
       </div>
       <Gates table={table} total={total} />
       <div className="bc-mid">
@@ -1075,10 +1238,7 @@ export default function BauCua({ onExpired }: { onExpired: () => void }): ReactN
         {jackpot ? (
           <Jackpot key={gid} table={table} busy={busy} onPop={(gate) => void pop(gate)} onOpen={setSheet} />
         ) : (
-          <section className="card card-pad reveal d2">
-            <Head title="Ô thưởng" />
-            <p className="bc-dim">Bản này không có hũ. Ô thưởng rút lúc chốt ván, từ bảng đã duyệt; admin không đặt ô (cầu đặt ở trên vẫn áp, ô vẫn rút).</p>
-          </section>
+          <BonusBoard table={table} />
         )}
       </div>
       <Today day={day} />

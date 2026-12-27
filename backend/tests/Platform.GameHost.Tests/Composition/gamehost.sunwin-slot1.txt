@@ -505,6 +505,7 @@ GET /health/version order 0 rate - handler Platform.Infrastructure.Hosting.Platf
 GET /lode/lotte/all-provinces order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/categories/{region} order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/cities order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
+GET /lode/lotte/draw-schedule order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/results order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/lotte/stats order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 GET /lode/user order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
@@ -526,6 +527,7 @@ GET /volta/volta/statistics/{league}/{eventId} order 0 rate c5-live-address hand
 POST /cc30/action/3971/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda
 POST /cc30/action/3979/getTablePlayers order 0 rate - handler Platform.GameHost.Games.Sicbo.SicboRest.lambda
 POST /cc30/auth/token/login order 0 rate - handler Platform.GameHost.Games.Cc30.Cc30Rest.lambda
+POST /lode/lotte/auto-order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /lode/lotte/order order 0 rate - handler Platform.GameHost.Games.LoDe.Classic.LoDeClassicRest.lambda
 POST /volta/volta/place-bet order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.PlaceBetAsync
 ## zone requests: the host's table, in its order

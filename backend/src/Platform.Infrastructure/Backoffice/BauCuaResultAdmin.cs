@@ -1,6 +1,8 @@
 using System.Data;
+using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using Games.BauCua.Bonus;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -9,8 +11,15 @@ using Platform.Infrastructure.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
 
-/// <summary>A pending Bầu Cua admin set-result override (chỉnh cầu): three animals (eid 0..5).</summary>
-public sealed record BauCuaResultOverrideRow(short GameId, int Die1, int Die2, int Die3, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+/// <summary>
+/// A bonus cell a set lights (Bầu Cua Bonus, V956): the gate, how many of the round's dice it names (1..3), and what it pays in profit —
+/// null for "drawn from the version's table at the close", as an unset round's cell is.
+/// </summary>
+public readonly record struct BauCuaOverrideCell(int Gate, int Dice, int? Payout);
+
+/// <summary>A pending Bầu Cua admin set-result override (chỉnh cầu): three animals (eid 0..5), and the bonus cells it lights, if any.</summary>
+public sealed record BauCuaResultOverrideRow(
+    short GameId, int Die1, int Die2, int Die3, string CreatedBy, DateTimeOffset CreatedAt, string? Note, IReadOnlyList<BauCuaOverrideCell> Cells);
 
 public enum BauCuaResultSetResult
 {
@@ -28,6 +37,9 @@ public sealed record BauCuaResultSetOutcome(BauCuaResultSetResult Result, BauCua
 /// </summary>
 public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
+    private const string PendingSql =
+        "SELECT game_id, die1, die2, die3, created_by, created_at, note, bonus_gates, bonus_dice, bonus_payouts FROM game.baucua_result_override";
+
     /// <summary>
     /// The board the chỉnh-cầu page shows, as one JSON document built by the read-only V982 gate; its jackpot says whether it runs
     /// (<c>on</c>: JackpotSwitch, the setting the jackpot ask reads), so the page offers no ask the ask would refuse.
@@ -46,6 +58,20 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         if (board["jackpot"] is JsonObject jackpot)
         {
             jackpot["on"] = JackpotSwitch.Read(configuration, gameId).On;
+        }
+
+        // The version's bonus table (Bầu Cua Bonus, contract §2): the lines a cell is drawn from, so the page offers the multipliers
+        // the game has and says what a blank one will be drawn from. A version without cells has no such key.
+        if (gameId == BauCuaBonusGame.GameId)
+        {
+            var table = BauCuaBonusGame.Table;
+            board["bonus"] = new JsonObject
+            {
+                ["cellsPerRound"] = table.CellsPerRound,
+                ["totalWeight"] = table.TotalWeight,
+                ["rows"] = new JsonArray([.. table.Rows.Select(row =>
+                    (JsonNode)new JsonObject { ["dice"] = row.Dice, ["payout"] = row.Payout, ["weight"] = row.Weight })]),
+            };
         }
 
         return board.ToJsonString();
@@ -74,17 +100,28 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
     public async Task<BauCuaResultOverrideRow?> PendingAsync(short gameId, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            "SELECT game_id, die1, die2, die3, created_by, created_at, note FROM game.baucua_result_override WHERE game_id = $1 AND status = 1",
-            connection);
+        await using var command = new NpgsqlCommand($"{PendingSql} WHERE game_id = $1 AND status = 1", connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
         return await ReadRowAsync(command, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Sets (or replaces) the three animals the game's next close is forced to. Refused while sign-up is open.</summary>
+    /// <summary>
+    /// Sets (or replaces) the three animals the game's next close is forced to, and the bonus cells it lights with them (none for a
+    /// version without cells). Refused while sign-up is open.
+    /// </summary>
     public async Task<BauCuaResultSetOutcome> SetAsync(
-        short gameId, int die1, int die2, int die3, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)
+        short gameId,
+        int die1,
+        int die2,
+        int die3,
+        IReadOnlyList<BauCuaOverrideCell> cells,
+        long actorUserId,
+        string actorUsername,
+        string? note,
+        IPAddress? ip,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(cells);
         var by = $"admin:{actorUsername}";
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
@@ -93,14 +130,15 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
         {
             await BackofficeAudit.WriteAsync(
                 connection, transaction, actorUserId, "baucua.result.set.refused", $"game:{gameId}",
-                $"{{\"die1\":{die1},\"die2\":{die2},\"die3\":{die3},\"reason\":\"sign_up_open\"}}", ip, cancellationToken).ConfigureAwait(false);
+                $"{{\"die1\":{die1},\"die2\":{die2},\"die3\":{die3}{CellsAudit(cells)},\"reason\":\"sign_up_open\"}}", ip, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
             return new BauCuaResultSetOutcome(BauCuaResultSetResult.Disabled, null);
         }
 
         await CancelPendingAsync(connection, transaction, gameId, cancellationToken).ConfigureAwait(false);
         await using (var insert = new NpgsqlCommand(
-            "INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, note) VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, note, bonus_gates, bonus_dice, bonus_payouts)"
+            + " VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             connection,
             transaction))
         {
@@ -110,18 +148,30 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)die3 });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = by });
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+            insert.Parameters.Add(new NpgsqlParameter
+            {
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint,
+                Value = cells.Count == 0 ? DBNull.Value : cells.Select(cell => (short)cell.Gate).ToArray(),
+            });
+            insert.Parameters.Add(new NpgsqlParameter
+            {
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint,
+                Value = cells.Count == 0 ? DBNull.Value : cells.Select(cell => (short)cell.Dice).ToArray(),
+            });
+            insert.Parameters.Add(new NpgsqlParameter
+            {
+                NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Integer,
+                Value = cells.Count == 0 ? DBNull.Value : cells.Select(cell => cell.Payout).ToArray(),
+            });
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await BackofficeAudit.WriteAsync(
             connection, transaction, actorUserId, "baucua.result.set", $"game:{gameId}",
-            $"{{\"die1\":{die1},\"die2\":{die2},\"die3\":{die3}}}", ip, cancellationToken).ConfigureAwait(false);
+            $"{{\"die1\":{die1},\"die2\":{die2},\"die3\":{die3}{CellsAudit(cells)}}}", ip, cancellationToken).ConfigureAwait(false);
 
         BauCuaResultOverrideRow? pending;
-        await using (var read = new NpgsqlCommand(
-            "SELECT game_id, die1, die2, die3, created_by, created_at, note FROM game.baucua_result_override WHERE game_id = $1 AND status = 1",
-            connection,
-            transaction))
+        await using (var read = new NpgsqlCommand($"{PendingSql} WHERE game_id = $1 AND status = 1", connection, transaction))
         {
             read.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
             pending = await ReadRowAsync(read, cancellationToken).ConfigureAwait(false);
@@ -163,9 +213,25 @@ public sealed class BauCuaResultAdmin(NpgsqlDataSource dataSource, IConfiguratio
             return null;
         }
 
+        var cells = new List<BauCuaOverrideCell>();
+        if (!await reader.IsDBNullAsync(7, cancellationToken).ConfigureAwait(false))
+        {
+            var gates = await reader.GetFieldValueAsync<short[]>(7, cancellationToken).ConfigureAwait(false);
+            var dice = await reader.GetFieldValueAsync<short[]>(8, cancellationToken).ConfigureAwait(false);
+            var payouts = await reader.GetFieldValueAsync<int?[]>(9, cancellationToken).ConfigureAwait(false);
+            cells.AddRange(gates.Select((gate, at) => new BauCuaOverrideCell(gate, dice[at], payouts[at])));
+        }
+
         return new BauCuaResultOverrideRow(
             reader.GetInt16(0), reader.GetInt16(1), reader.GetInt16(2), reader.GetInt16(3),
             reader.GetString(4), reader.GetFieldValue<DateTimeOffset>(5),
-            await reader.IsDBNullAsync(6, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(6));
+            await reader.IsDBNullAsync(6, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(6),
+            cells);
     }
+
+    /// <summary>The cells of a set as its audit row tells them; empty text when it lights none.</summary>
+    private static string CellsAudit(IReadOnlyList<BauCuaOverrideCell> cells) =>
+        cells.Count == 0
+            ? string.Empty
+            : $",\"cells\":[{string.Join(',', cells.Select(cell => $"{{\"gate\":{cell.Gate},\"dice\":{cell.Dice},\"payout\":{(cell.Payout is { } pay ? pay.ToString(CultureInfo.InvariantCulture) : "null")}}}"))}]";
 }

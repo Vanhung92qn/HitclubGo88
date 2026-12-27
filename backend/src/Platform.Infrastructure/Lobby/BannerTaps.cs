@@ -129,6 +129,37 @@ public static partial class BannerTapTargets
         "sbt_1004", "bop_1",
     }.ToFrozenSet(StringComparer.Ordinal);
 
+    /// <summary>
+    /// What the EVENT POPUP's button can be asked to do (V834): its own switch is a smaller one than a banner's
+    /// (T587/TabEventController.ts:70-128 onClickedContentBtn, both clients). <see cref="BannerTap.Nothing"/> leaves the button dead
+    /// (<c>interactable</c> false, :129-139); <see cref="BannerTap.Deposit"/> is its <c>nap</c> case; <see cref="BannerTap.Tile"/> is its
+    /// <c>game</c> case, which opens a tile exactly as a banner's default does (:124-125, onScrollBanner + onClickIConGame). Its other
+    /// cases want a configuration this line does not send (<c>bannerfull</c>: T614/PopupRemoteBanner.ts) or a deposit tab the page does
+    /// not offer; <c>rut</c> has no banner case to share, so it is left out of both.
+    /// </summary>
+    public static readonly FrozenSet<BannerTap> EventTaps = new[] { BannerTap.Nothing, BannerTap.Deposit, BannerTap.Tile }.ToFrozenSet();
+
+    /// <summary>
+    /// Why <paramref name="argument"/> cannot be the argument of <paramref name="tap"/> on an EVENT, or null: <see cref="Refusal"/>'s
+    /// reasons, and <c>not_an_event_tap</c> for a tap the popup's button does not know (<see cref="EventTaps"/>).
+    /// </summary>
+    public static string? EventRefusal(BannerTap tap, string? argument) =>
+        EventTaps.Contains(tap) ? Refusal(tap, argument) : "not_an_event_tap";
+
+    /// <summary>
+    /// What an event's button reads as <c>eventType</c>: the popup's own name for the tap, or "" when it does nothing. Its <c>gameid</c>
+    /// is the tile's id, and nothing for the other two (<c>!eventType &amp;&amp; gameid</c> is what makes the client read it as the game
+    /// case, :72).
+    /// </summary>
+    /// <exception cref="ArgumentException">A tap the popup's button does not know.</exception>
+    public static string EventTypeOf(BannerTap tap) => tap switch
+    {
+        BannerTap.Nothing => "",
+        BannerTap.Deposit => "nap",
+        BannerTap.Tile => "game",
+        _ => throw new ArgumentException($"The event popup's button cannot do the tap {tap}.", nameof(tap)),
+    };
+
     /// <summary>The clients' <c>gameid</c> of a tap: the switch's case name, or for <see cref="BannerTap.Tile"/> the tile's id.</summary>
     /// <exception cref="ArgumentException">A tap no client knows, or a tile tap without its id.</exception>
     public static string GameIdOf(BannerTap tap, string? argument) =>

@@ -20,6 +20,16 @@ public interface IIdentityService
     Task<IdentityResult<SignedIn>> SignInAsync(string username, string password, ClientInfo client, CancellationToken cancellationToken);
 
     /// <summary>
+    /// A password sign-in with a SECOND factor (the generation-B login's authenticator, docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.11):
+    /// <paramref name="otp"/> is asked once, after the password is proved right and BEFORE any login is opened — so a sign-in that still
+    /// owes a code leaves no live login and replaces none. Its refusal is returned as the sign-in's own. A test double, and every wire
+    /// without a second factor, inherits the plain sign-in.
+    /// </summary>
+    Task<IdentityResult<SignedIn>> SignInAsync(
+        string username, string password, ClientInfo client, LoginOtpGate? otp, CancellationToken cancellationToken) =>
+        SignInAsync(username, password, client, cancellationToken);
+
+    /// <summary>
     /// <c>loginToken</c>: a page load or a tab coming back. Exchanges the refresh token for a new one (rotation) and
     /// issues fresh credentials of the SAME login, whose WebSocket handle does not change.
     /// </summary>
@@ -305,10 +315,24 @@ public enum IdentityFailure
 
     /// <summary>A maintenance window of the whole site runs, and the person is not on its pass list (V561).</summary>
     Maintenance,
+
+    /// <summary>
+    /// The password is right, and the account's authenticator owes a code: either none came, or the one that came is not this moment's
+    /// (<see cref="LoginOtpGate"/>). The generation-B login answers it with code 271, on which the client asks the player for six digits
+    /// and sends the whole login again.
+    /// </summary>
+    OtpRequired,
 }
 
 /// <param name="Message">Shown to the player as is.</param>
 public sealed record IdentityError(IdentityFailure Failure, string Message);
+
+/// <summary>
+/// The second factor of a password sign-in, asked with the player's id once the password is proved right: null to let the login open,
+/// or the error the player is shown. Everything it needs about the attempt (the code typed, the image it came with) is the caller's,
+/// closed over — the identity service knows only "allowed" or "not".
+/// </summary>
+public delegate Task<IdentityError?> LoginOtpGate(long playerId, CancellationToken cancellationToken);
 
 /// <summary>A value, or the error a player is shown. Built by <see cref="IdentityResult"/>.</summary>
 public sealed record IdentityResult<T>

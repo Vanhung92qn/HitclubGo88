@@ -653,12 +653,15 @@ export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => pos
 export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
 
 /**
- * One lobby banner ("Banner sảnh", V530, V831) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
+ * One row of "Banner sảnh" (V530, V831, V834) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
  * 0 nothing · 1 link · 2 a lobby tile · 3..17 a popup) and `tapArg` its one argument; `action`, `link` and `gameId` are Sunwin's, which no
- * portal of this line serves.
+ * portal of this line serves. `spot` says which list the row is in — 0 the lobby's banner strip, 1 the event popup's news, which alone
+ * carries a `title`.
  */
 export interface LobbyBanner {
   id: number
+  spot: 0 | 1
+  title: string | null
   imageType: 1 | 2
   imageHash: string
   bytes: number
@@ -700,6 +703,14 @@ export interface LobbyBannerRules {
   settingKeys: string[]
   /** Sunwin's full-screen games: no page of this line reads it. */
   lobbyGames: number[]
+  /** News the event popup holds, and how long one line may be (V834). */
+  mostEvents: number
+  mostTitleLength: number
+  /** The popup's frame: a picture is drawn there at its own pixels, so one bigger is refused. */
+  eventWidth: number
+  eventHeight: number
+  /** The taps the popup's button knows, a subset of a banner's. */
+  eventTaps: number[]
 }
 
 /** The live-chat button's links (V531); null = unset. */
@@ -735,6 +746,24 @@ async function postBannerPicture(path: string, file: File): Promise<Result<{ id:
 
 export const addLobbyBanner = (file: File): Promise<Result<{ id: number }>> => postBannerPicture('/api/admin/lobby/banners', file)
 export const setLobbyBannerImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/banners/${id}/image`, file)
+
+/** A news item of the event popup: the picture is the body, the line comes in the query (V834). */
+export const addLobbyEvent = (file: File, title: string): Promise<Result<{ id: number }>> =>
+  postBannerPicture(`/api/admin/lobby/events?title=${encodeURIComponent(title)}`, file)
+export const setLobbyEventImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/events/${id}/image`, file)
+
+/** The line, what the button opens, the switch and the window — what the event popup's rows save. */
+export interface LobbyEventSettings {
+  title: string
+  tap: number
+  argument: string | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+}
+
+export const setLobbyEvent = (id: number, settings: LobbyEventSettings): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/lobby/events/${id}/update`, settings)
 
 export interface LobbyBannerSettings {
   action: number
@@ -1275,6 +1304,14 @@ export async function setAutoLose(id: number, percent: number): Promise<Result<n
 }
 
 // Bầu Cua set-result (chỉnh cầu): three animals, eid 0..5 (0 nai, 1 bầu, 2 gà, 3 cá, 4 cua, 5 tôm).
+// A bonus cell of Bầu Cua Bonus (3012, V956): the gate it lights, how many of the round's dice it names, and what it pays in profit —
+// null only in a set that left it to the close to draw from the version's table.
+export interface BauCuaCell {
+  gate: number
+  dice: number
+  payout: number | null
+}
+
 export interface BauCuaResult {
   die1: number
   die2: number
@@ -1282,6 +1319,7 @@ export interface BauCuaResult {
   createdBy: string
   createdAt: string
   note: string | null
+  cells: BauCuaCell[]
 }
 
 export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult | null>> {
@@ -1291,11 +1329,18 @@ export async function getBauCuaResult(id: number): Promise<Result<BauCuaResult |
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function setBauCuaResult(id: number, die1: number, die2: number, die3: number, note: string | null): Promise<Result<BauCuaResult>> {
+export async function setBauCuaResult(
+  id: number,
+  die1: number,
+  die2: number,
+  die3: number,
+  note: string | null,
+  cells?: readonly BauCuaCell[],
+): Promise<Result<BauCuaResult>> {
   const res = await fetch(`/api/admin/games/${id}/baucua-result`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
-    body: JSON.stringify({ die1, die2, die3, note }),
+    body: JSON.stringify({ die1, die2, die3, note, cells: cells && cells.length > 0 ? cells : null }),
   })
   return res.ok
     ? { ok: true, value: ((await res.json()) as { result: BauCuaResult }).result }
@@ -1842,6 +1887,7 @@ export interface BauCuaTable {
     die2: number | null
     die3: number | null
     reels: number[] | null
+    cells: BauCuaCell[] | null
     set: boolean
     stake: number
     returned: number | null
@@ -1856,6 +1902,7 @@ export interface BauCuaTable {
     die2: number
     die3: number
     reels: number[] | null
+    cells: BauCuaCell[] | null
     set: boolean
     popped: boolean
     endedAt: string
@@ -1863,8 +1910,18 @@ export interface BauCuaTable {
     returned: number
     players: number
   }>
-  pending: { die1: number; die2: number; die3: number; createdBy: string; createdAt: string; note: string | null } | null
+  pending: {
+    die1: number
+    die2: number
+    die3: number
+    createdBy: string
+    createdAt: string
+    note: string | null
+    cells: BauCuaCell[] | null
+  } | null
   jackpot: { pot: number; seed: number; cap: number | null; contributionBps: number; on: boolean; asks: BauCuaAsk[] } | null
+  // The version's bonus table (3012 alone): the lines a cell is drawn from. Absent where the version lights no cell.
+  bonus?: { cellsPerRound: number; totalWeight: number; rows: Array<{ dice: number; payout: number; weight: number }> }
 }
 
 export async function getBauCuaTable(id: number): Promise<Result<BauCuaTable>> {
@@ -1921,6 +1978,7 @@ export interface BauCuaRoundDetail {
     die2: number | null
     die3: number | null
     reels: number[] | null
+    cells: BauCuaCell[] | null
   }
   bettors: BauCuaBettor[]
   pop: (BauCuaPop & { askedBy: string; askedAt: string }) | null

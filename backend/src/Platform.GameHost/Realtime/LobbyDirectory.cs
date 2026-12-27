@@ -169,6 +169,13 @@ internal interface ILobbyListener
     /// never waits.
     /// </summary>
     void TickerChanged();
+
+    /// <summary>
+    /// News was published, whether or not it changed what the lobby's cmd 104 says: a wire that counts its unread news by a call of
+    /// its own (generation B) queues the nudge that makes the client ask again; one that reads cmd 104's own numbers does nothing
+    /// here, since <see cref="TickerChanged"/> was called already if there was anything to say. Any thread; never waits.
+    /// </summary>
+    void NewsPublished();
 }
 
 /// <summary>
@@ -189,6 +196,7 @@ internal sealed class LobbyMember : IDisposable
     // The lobby's bell and news mark (cmd 104 ur, na), and the badge events that reached it: under _lock.
     private InboxBadge _badge;
     private long _badgeEvents;
+    private long _newsPublished;
 
     internal LobbyMember(LobbyDirectory directory, long playerId, ILobbyListener listener)
     {
@@ -286,6 +294,22 @@ internal sealed class LobbyMember : IDisposable
         }
     }
 
+    /// <summary>
+    /// Any thread: how many times news was published while this lobby has been here. A wire whose unread news is a call of its own
+    /// (generation B: the inbox's <c>inbox_system</c>) is nudged once per rise of this, whatever the news mark says — the mark is a
+    /// yes-or-no that lights once and never falls, so a second item would never move it (<see cref="OfferNewNews"/>).
+    /// </summary>
+    public long NewsPublishes
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _newsPublished;
+            }
+        }
+    }
+
     /// <summary>Any thread: the badge events that reached this lobby so far — a read asked for now is older than any that comes after.</summary>
     public long BadgeEvents
     {
@@ -302,18 +326,38 @@ internal sealed class LobbyMember : IDisposable
     /// Any thread: the player's badges as a <c>player.inbox</c> told them — newer than any read asked for before it. A cmd 104
     /// is queued when they change what the lobby shows.
     /// </summary>
-    public void OfferInbox(InboxBadge badge) => ChangeBadge(_ => badge, fromEvent: true, eventsAtAsk: 0);
+    public void OfferInbox(InboxBadge badge) => _ = ChangeBadge(_ => badge, fromEvent: true, eventsAtAsk: 0);
 
-    /// <summary>Any thread: news was published (<c>lobby.news</c>): the lobby's news mark lights, a cmd 104 queued if it was off.</summary>
-    public void OfferNewNews() => ChangeBadge(static shown => shown with { NewNews = true }, fromEvent: true, eventsAtAsk: 0);
+    /// <summary>
+    /// Any thread: news was published (<c>lobby.news</c>): the lobby's count of publishes rises, then its news mark lights — a cmd 104
+    /// queued if it was off. The count rises first, so the push that a lit mark queues reads it already.
+    /// <para>
+    /// The mark lights ONCE and never falls, so from the second item on it queues nothing: then the news event itself is what tells the
+    /// listener (<see cref="ILobbyListener.NewsPublished"/>), which a wire that counts its inbox by a call of its own answers with a
+    /// nudge. One push either way — never two for one item.
+    /// </para>
+    /// </summary>
+    public void OfferNewNews()
+    {
+        lock (_lock)
+        {
+            _newsPublished++;
+        }
+
+        if (!ChangeBadge(static shown => shown with { NewNews = true }, fromEvent: true, eventsAtAsk: 0))
+        {
+            Listener.NewsPublished();
+        }
+    }
 
     /// <summary>
     /// Any thread: the badges a read found, asked for when <paramref name="eventsAtAsk"/> events had reached the lobby — dropped
     /// if one came since: it is newer than the read. A cmd 104 is queued when they change what the lobby shows.
     /// </summary>
-    public void OfferBadgeRead(InboxBadge badge, long eventsAtAsk) => ChangeBadge(_ => badge, fromEvent: false, eventsAtAsk);
+    public void OfferBadgeRead(InboxBadge badge, long eventsAtAsk) => _ = ChangeBadge(_ => badge, fromEvent: false, eventsAtAsk);
 
-    private void ChangeBadge(Func<InboxBadge, InboxBadge> change, bool fromEvent, long eventsAtAsk)
+    /// <returns>Whether the badges changed and the listener was told; false when nothing moved.</returns>
+    private bool ChangeBadge(Func<InboxBadge, InboxBadge> change, bool fromEvent, long eventsAtAsk)
     {
         lock (_lock)
         {
@@ -323,13 +367,13 @@ internal sealed class LobbyMember : IDisposable
             }
             else if (_badgeEvents != eventsAtAsk)
             {
-                return;
+                return false;
             }
 
             var badge = change(_badge);
             if (badge == _badge)
             {
-                return;
+                return false;
             }
 
             _badge = badge;
@@ -337,6 +381,7 @@ internal sealed class LobbyMember : IDisposable
 
         // Outside the lock, as an offer of balances: the push reads the badges in its turn.
         Listener.TickerChanged();
+        return true;
     }
 
     /// <summary>Leaves the directory: nothing more is pushed to this lobby.</summary>

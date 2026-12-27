@@ -112,6 +112,52 @@ public sealed class GenBBoardsTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Plinko's own board (docs/cong/go88/HOP-DONG-PLINKO.md §12): the spins of 608 whose jackpot paid, newest first, asked with
+    /// the client's 270. A spin that did not pop is not here; the mini game a won "Thử Vận May" opened is, and its row says
+    /// <c>totalBet</c> 0 — the one thing the cell words instead of printing (go88 T648/LSHPlinkoItem.ts:29-33). Every key as that
+    /// cell reads it, and no login name at any byte.
+    /// </summary>
+    [Fact]
+    public async Task The_jackpot_history_of_plinko_is_its_popped_spins_newest_first_and_words_a_try_by_its_total_bet()
+    {
+        await using var api = await ApiAsync(null);
+        var client = api.CreateClient();
+        var me = await SignUpAsync(api, "boardpk01", "boardshowpk1");
+        var other = await SignUpAsync(api, "boardpk02", "boardshowpk2");
+        await OpenPlinkoAsync(api.Db);
+
+        // A paid spin that did not pop, my paid spin that did, and their won "Thử Vận May", which stakes nothing and pops.
+        await PlinkoSpinAsync(api.Db, 9001, me.PlayerId, kind: 1, stake: 1_000, balls: 10, jackpot: 0, at: "2026-12-20T01:00:00Z");
+        await PlinkoSpinAsync(api.Db, 9002, me.PlayerId, kind: 1, stake: 1_000, balls: 10, jackpot: 5_000_000, at: "2026-12-20T01:01:00Z");
+        await PlinkoSpinAsync(api.Db, 9003, other.PlayerId, kind: 2, stake: 500, balls: 0, jackpot: 2_500_000, at: "2026-12-20T01:02:00Z");
+
+        var raws = new List<string>();
+        var (board, boardRaw) = await JackpotsAsync(client, "270", offset: 0, limit: 6);
+        raws.Add(boardRaw);
+        var (rows, total) = AssertJackpotPage(board);
+        Assert.Equal(2, total);
+        Assert.Equal(2, rows.Count);
+        await AssertPlinkoPopAsync(api, rows[0], 9003, "boardshowpk2", stake: 500, totalBet: 0);
+        await AssertPlinkoPopAsync(api, rows[1], 9002, "boardshowpk1", stake: 1_000, totalBet: 10_000);
+
+        // A page of one, skipping one: the older pop, the same total.
+        var (second, secondRaw) = await JackpotsAsync(client, "270", offset: 1, limit: 1);
+        raws.Add(secondRaw);
+        var (secondRows, secondTotal) = AssertJackpotPage(second);
+        Assert.Equal(2, secondTotal);
+        Assert.Equal(9002L, Assert.Single(secondRows).GetProperty("content").GetProperty("sessionId").GetInt64());
+
+        // 608 is what it runs as, not what its client asks with: the board answers 270 alone.
+        var (wrong, wrongRaw) = await JackpotsAsync(client, "608", offset: 0, limit: 6);
+        raws.Add(wrongRaw);
+        var (wrongRows, wrongTotal) = AssertJackpotPage(wrong);
+        Assert.Empty(wrongRows);
+        Assert.Equal(0, wrongTotal);
+
+        AssertNoLoginName(raws, "boardpk01", "boardpk02");
+    }
+
+    /// <summary>
     /// The ranking is each player's net of the business day (Asia/Ho_Chi_Minh, CLAUDE.md rule 14): the rows of [the day's 00:00, the next
     /// day's 00:00) in that zone, the most first, ties by the lower player id, above 0 only. The API's clock is now, held still; the rows
     /// are laid about the day's bounds, so a day counted in UTC — or bounds off by one — moves a row in or out.
@@ -439,6 +485,57 @@ public sealed class GenBBoardsTests(PostgresFixture fixture)
     }
 
     /// <summary>Exactly these keys, spelled exactly so: a renamed or extra key fails here, not in the client.</summary>
+    private static async Task AssertPlinkoPopAsync(ApiOverDatabase api, JsonElement row, long spin, string displayName, long stake, long totalBet)
+    {
+        AssertKeys(row, "timestamp", "content");
+        Assert.Equal(
+            await api.Db.ScalarAsync<long>($"SELECT floor(extract(epoch FROM created_at) * 1000)::bigint FROM game.plinko_spin WHERE id = {spin}"),
+            row.GetProperty("timestamp").GetInt64());
+        var content = row.GetProperty("content");
+
+        // No "symbols": Plinko's cell reads none, and a null one is not written.
+        AssertKeys(content, "displayName", "betting", "jackpot", "gameId", "sessionId", "totalBet");
+        Assert.Equal(displayName, content.GetProperty("displayName").GetString());
+        Assert.Equal(stake, content.GetProperty("betting").GetInt64());
+        var won = await api.Db.ScalarAsync<long>($"SELECT jackpot_won FROM game.plinko_spin WHERE id = {spin}");
+        Assert.True(won > 0);
+        Assert.Equal(won, content.GetProperty("jackpot").GetInt64());
+        Assert.Equal(270, content.GetProperty("gameId").GetInt32());
+        Assert.Equal(spin, content.GetProperty("sessionId").GetInt64());
+        Assert.Equal(totalBet, content.GetProperty("totalBet").GetInt64());
+        Assert.Equal(totalBet, await api.Db.ScalarAsync<long>($"SELECT total_bet FROM game.plinko_spin WHERE id = {spin}"));
+    }
+
+    /// <summary>608's switch open: game.plinko_spin refuses a row of a closed game (trg_plinko_spin_assert_open, V890).</summary>
+    private static async Task OpenPlinkoAsync(TestDatabase db)
+    {
+        await using var command = db.Admin.CreateCommand("UPDATE game.game_switch SET open = true WHERE game_id = 608");
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+    }
+
+    /// <summary>
+    /// One row of game.plinko_spin as its store writes it (V890): a paid spin (kind 1) bets its level on every ball, the mini game a
+    /// won "Thử Vận May" opened (kind 2) drops none and stakes nothing. The board reads neither the balls nor the mini game, so the
+    /// row carries the least its constraints allow.
+    /// </summary>
+    private static async Task PlinkoSpinAsync(TestDatabase db, long id, long playerId, short kind, long stake, int balls, long jackpot, string at)
+    {
+        var totalBet = stake * balls;
+        await using var command = db.Admin.CreateCommand(
+            $"""
+            INSERT INTO game.plinko_spin (id, request_id, kind, game_id, player_id, login_id, pool_id, stake, balls, total_bet, steps,
+                                          wheel_bp, mini, bins_won, wheel_won, mini_won, contribution, top_up, jackpot_won, meter_points,
+                                          outcome_from, created_at)
+            SELECT {id}, gen_random_uuid(), {kind}, 608, {playerId}, l.id, p.id, {stake}, {balls}, {totalBet},
+                   array_fill(0::smallint, ARRAY[{balls}]), NULL, jsonb_build_object('r', '[]'::jsonb), 0, 0, 0, {(kind == 1 ? 1 : 0)}, 0, {jackpot},
+                   array_fill(0::smallint, ARRAY[{balls}]), 1, '{at}'
+              FROM game.plinko_pool AS p
+             CROSS JOIN LATERAL (SELECT id FROM identity.login WHERE player_id = {playerId} ORDER BY id LIMIT 1) AS l
+             WHERE p.game_id = 608 AND p.stake = {stake}
+            """);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+    }
+
     private static void AssertKeys(JsonElement element, params string[] keys) =>
         Assert.Equal(keys.Order(StringComparer.Ordinal), element.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
 

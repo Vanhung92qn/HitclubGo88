@@ -1,0 +1,1221 @@
+[
+  [
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "subSym1": [
+              6
+            ]
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "7",
+                "7",
+                "J",
+                "J",
+                "7",
+                "6",
+                "7",
+                "7",
+                "7",
+                "6",
+                "8",
+                "6",
+                "7",
+                "4",
+                "10"
+              ],
+              "winAmount": 108000,
+              "payLines": [
+                "7;108000.00;3;6;12"
+              ],
+              "subSym1": [
+                6
+              ]
+            },
+            "commandId": "83c1b44d9f5749059a195cb97b288040"
+          },
+          "id": "270493d7-afa7-4bb8-9aab-4a108d58b8f1",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "83c1b44d9f5749059a195cb97b288040",
+          "version": 1,
+          "betId": "60",
+          "winAmount": 108000,
+          "normalGameMatrix": [
+            "7",
+            "7",
+            "J",
+            "J",
+            "7",
+            "6",
+            "7",
+            "7",
+            "7",
+            "6",
+            "8",
+            "6",
+            "7",
+            "4",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "7;108000.00;3;6;12"
+          ],
+          "normalGameWinAmount": 108000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50000300"
+          ],
+          "updateTrialBet": 30000
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9985": {
+        "data": {
+          "extend": {},
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "7",
+                "6",
+                "9",
+                "8",
+                "6",
+                "Q",
+                "7",
+                "2",
+                "8",
+                "6",
+                "4",
+                "3",
+                "10",
+                "6",
+                "3"
+              ]
+            },
+            "commandId": "40bb51253bbc424fbcb866abfd8b0443"
+          },
+          "id": "6b57272b-5186-4d79-8e6e-f558ed7e9d4b",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "40bb51253bbc424fbcb866abfd8b0443",
+          "version": 1,
+          "betId": "60",
+          "normalGameMatrix": [
+            "7",
+            "6",
+            "9",
+            "8",
+            "6",
+            "Q",
+            "7",
+            "2",
+            "8",
+            "6",
+            "4",
+            "3",
+            "10",
+            "6",
+            "3"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50000600"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "subSym1": [
+              0,
+              5,
+              8,
+              9,
+              13
+            ]
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "2",
+                "Q",
+                "8",
+                "6",
+                "7",
+                "6",
+                "9",
+                "J",
+                "9",
+                "5",
+                "A",
+                "4",
+                "4",
+                "8",
+                "6"
+              ],
+              "jpInfo": "0;50001600.00",
+              "winAmount": 50001600,
+              "subSym1": [
+                0,
+                5,
+                8,
+                9,
+                13
+              ]
+            },
+            "commandId": "50034a97ef3940bd95208871be44df9e"
+          },
+          "id": "1f9fe481-3c09-4abf-8f2b-d409145d04a2",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "50034a97ef3940bd95208871be44df9e",
+          "version": 1,
+          "betId": "50",
+          "winAmount": 50001600,
+          "winJackpotAmount": 50001600,
+          "normalGameMatrix": [
+            "2",
+            "Q",
+            "8",
+            "6",
+            "7",
+            "6",
+            "9",
+            "J",
+            "9",
+            "5",
+            "A",
+            "4",
+            "4",
+            "8",
+            "6"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJplWin": [
+            "TWITCHER_JP_GRAND;50001600"
+          ],
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50000000"
+          ],
+          "updateTrialBet": 100000
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9985": {
+        "data": {
+          "extend": {},
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "K",
+                "K",
+                "K",
+                "5",
+                "5",
+                "J",
+                "J",
+                "5",
+                "6",
+                "7",
+                "5",
+                "5",
+                "6",
+                "8",
+                "6"
+              ],
+              "winAmount": 2460000,
+              "payLines": [
+                "J;60000.00;3;3;4",
+                "5;2400000.00;4;12;40"
+              ]
+            },
+            "commandId": "c554b1c7492140e5b803ecd15cdf2500"
+          },
+          "id": "79732f19-e3c7-4a25-bc81-4d58eb10b7f2",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "c554b1c7492140e5b803ecd15cdf2500",
+          "version": 1,
+          "betId": "50",
+          "winAmount": 2460000,
+          "normalGameMatrix": [
+            "K",
+            "K",
+            "K",
+            "5",
+            "5",
+            "J",
+            "J",
+            "5",
+            "6",
+            "7",
+            "5",
+            "5",
+            "6",
+            "8",
+            "6"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "J;60000.00;3;3;4",
+            "5;2400000.00;4;12;40"
+          ],
+          "normalGameWinAmount": 2460000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50001000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9985": {
+        "data": {
+          "extend": {},
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "8",
+                "7",
+                "6",
+                "7",
+                "A",
+                "5",
+                "9",
+                "A",
+                "J",
+                "4",
+                "3",
+                "A",
+                "6",
+                "2",
+                "7"
+              ],
+              "freeGame": 8
+            },
+            "commandId": "98eaf053b74147b7ad7b7ab6365a2442"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "98eaf053b74147b7ad7b7ab6365a2442",
+          "version": 1,
+          "betId": "50",
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 8,
+          "freeGameTotal": 8,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 2,
+            "fmbl": 1
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "9",
+                "2",
+                "10",
+                "J",
+                "4",
+                "10",
+                "K",
+                "K",
+                "K",
+                "Q",
+                "7",
+                "8",
+                "K1",
+                "8",
+                "10"
+              ],
+              "winAmount": 90000,
+              "payLines": [
+                "10;90000.00;3;3;6;1.0"
+              ],
+              "fwm": 2,
+              "fmbl": 1,
+              "flwc": 1
+            },
+            "commandId": "59d077e9fa5a4e91bcae361f8b3c5e26"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "59d077e9fa5a4e91bcae361f8b3c5e26",
+          "version": 2,
+          "betId": "50",
+          "winAmount": 90000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 7,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "9",
+            "2",
+            "10",
+            "J",
+            "4",
+            "10",
+            "K",
+            "K",
+            "K",
+            "Q",
+            "7",
+            "8",
+            "K1",
+            "8",
+            "10"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "10;90000.00;3;3;6;1.0"
+          ],
+          "freeGameWinAmount": 90000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 2,
+            "fmbl": 3
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "K1",
+                "3",
+                "J",
+                "3",
+                "8",
+                "8",
+                "K",
+                "K",
+                "K",
+                "3",
+                "10",
+                "Q",
+                "8",
+                "K1",
+                "3"
+              ],
+              "winAmount": 52980000,
+              "payLines": [
+                "3;52380000.00;5;27;388;2.0",
+                "8;600000.00;3;12;10;2.0"
+              ],
+              "fwm": 2,
+              "fmbl": 3,
+              "flwc": 2
+            },
+            "commandId": "42b0581ad70c4ad489e1707c00d947c4"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "42b0581ad70c4ad489e1707c00d947c4",
+          "version": 3,
+          "betId": "50",
+          "winAmount": 53070000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 6,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "K1",
+            "3",
+            "J",
+            "3",
+            "8",
+            "8",
+            "K",
+            "K",
+            "K",
+            "3",
+            "10",
+            "Q",
+            "8",
+            "K1",
+            "3"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "3;52380000.00;5;27;388;2.0",
+            "8;600000.00;3;12;10;2.0"
+          ],
+          "freeGameWinAmount": 53070000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 3
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "Q",
+                "2",
+                "9",
+                "10",
+                "8",
+                "J",
+                "K",
+                "K",
+                "K",
+                "J",
+                "2",
+                "2",
+                "10",
+                "K1",
+                "5"
+              ],
+              "fwm": 3,
+              "flwc": 1
+            },
+            "commandId": "c3138eb6be0948c08d393b8c0ee790eb"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "c3138eb6be0948c08d393b8c0ee790eb",
+          "version": 4,
+          "betId": "50",
+          "winAmount": 53070000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 5,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "Q",
+            "2",
+            "9",
+            "10",
+            "8",
+            "J",
+            "K",
+            "K",
+            "K",
+            "J",
+            "2",
+            "2",
+            "10",
+            "K1",
+            "5"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 53070000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 3,
+            "fmbl": 1
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "4",
+                "9",
+                "5",
+                "9",
+                "5",
+                "4",
+                "K",
+                "K",
+                "K",
+                "J",
+                "4",
+                "Q",
+                "5",
+                "8",
+                "K1"
+              ],
+              "winAmount": 9030000,
+              "payLines": [
+                "5;450000.00;3;3;30;1.0",
+                "9;120000.00;3;3;8;1.0",
+                "4;8460000.00;5;9;188;3.0"
+              ],
+              "fwm": 3,
+              "fmbl": 1,
+              "flwc": 1
+            },
+            "commandId": "be53fab129cc444e8eb41311d58f640e"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "be53fab129cc444e8eb41311d58f640e",
+          "version": 5,
+          "betId": "50",
+          "winAmount": 62100000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 4,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "4",
+            "9",
+            "5",
+            "9",
+            "5",
+            "4",
+            "K",
+            "K",
+            "K",
+            "J",
+            "4",
+            "Q",
+            "5",
+            "8",
+            "K1"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "5;450000.00;3;3;30;1.0",
+            "9;120000.00;3;3;8;1.0",
+            "4;8460000.00;5;9;188;3.0"
+          ],
+          "freeGameWinAmount": 62100000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 4
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "8",
+                "4",
+                "K1",
+                "2",
+                "7",
+                "Q",
+                "K",
+                "K",
+                "K",
+                "J",
+                "10",
+                "Q",
+                "K1",
+                "3",
+                "K1"
+              ],
+              "winAmount": 6660000,
+              "payLines": [
+                "7;540000.00;3;9;12;3.0",
+                "Q;2160000.00;5;54;8;3.0",
+                "2;3960000.00;3;9;88;3.0"
+              ],
+              "fwm": 4,
+              "flwc": 3
+            },
+            "commandId": "4be8a7c322e44c548e1f0e7366bb362d"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "4be8a7c322e44c548e1f0e7366bb362d",
+          "version": 6,
+          "betId": "50",
+          "winAmount": 68760000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 3,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "8",
+            "4",
+            "K1",
+            "2",
+            "7",
+            "Q",
+            "K",
+            "K",
+            "K",
+            "J",
+            "10",
+            "Q",
+            "K1",
+            "3",
+            "K1"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "7;540000.00;3;9;12;3.0",
+            "Q;2160000.00;5;54;8;3.0",
+            "2;3960000.00;3;9;88;3.0"
+          ],
+          "freeGameWinAmount": 68760000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 4
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "6",
+                "8",
+                "7",
+                "4",
+                "7",
+                "5",
+                "K",
+                "K",
+                "K",
+                "6",
+                "J",
+                "J",
+                "10",
+                "10",
+                "5"
+              ],
+              "winAmount": 180000,
+              "payLines": [
+                "7;180000.00;3;3;12;1.0"
+              ],
+              "fwm": 4
+            },
+            "commandId": "0fc4c367f1084616877dd3b571bae00e"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "0fc4c367f1084616877dd3b571bae00e",
+          "version": 7,
+          "betId": "50",
+          "winAmount": 68940000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 2,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "6",
+            "8",
+            "7",
+            "4",
+            "7",
+            "5",
+            "K",
+            "K",
+            "K",
+            "6",
+            "J",
+            "J",
+            "10",
+            "10",
+            "5"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "7;180000.00;3;3;12;1.0"
+          ],
+          "freeGameWinAmount": 68940000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 4,
+            "fmbl": 1
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "6",
+                "2",
+                "10",
+                "4",
+                "7",
+                "4",
+                "K",
+                "K",
+                "K",
+                "Q",
+                "2",
+                "Q",
+                "K1",
+                "4",
+                "4"
+              ],
+              "fwm": 4,
+              "fmbl": 1,
+              "flwc": 1
+            },
+            "commandId": "a75806a18e3c4e2f9a2b90185098d64d"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "a75806a18e3c4e2f9a2b90185098d64d",
+          "version": 8,
+          "betId": "50",
+          "winAmount": 68940000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 1,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "6",
+            "2",
+            "10",
+            "4",
+            "7",
+            "4",
+            "K",
+            "K",
+            "K",
+            "Q",
+            "2",
+            "Q",
+            "K1",
+            "4",
+            "4"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 68940000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9985": {
+        "data": {
+          "extend": {
+            "fwm": 4,
+            "fmbl": 3
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "10",
+                "Q",
+                "10",
+                "6",
+                "2",
+                "J",
+                "K",
+                "K",
+                "K",
+                "Q",
+                "3",
+                "Q",
+                "K1",
+                "6",
+                "K1"
+              ],
+              "fwm": 4,
+              "fmbl": 3,
+              "flwc": 2
+            },
+            "commandId": "dd2fcba33644483884422f773b8fe82d"
+          },
+          "id": "95941071-7a04-4739-b27f-5868e1b5d825",
+          "userId": "user167",
+          "serviceId": "9985",
+          "commandId": "dd2fcba33644483884422f773b8fe82d",
+          "version": 9,
+          "betId": "50",
+          "winAmount": 68940000,
+          "normalGameMatrix": [
+            "8",
+            "7",
+            "6",
+            "7",
+            "A",
+            "5",
+            "9",
+            "A",
+            "J",
+            "4",
+            "3",
+            "A",
+            "6",
+            "2",
+            "7"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "10",
+            "Q",
+            "10",
+            "6",
+            "2",
+            "J",
+            "K",
+            "K",
+            "K",
+            "Q",
+            "3",
+            "Q",
+            "K1",
+            "6",
+            "K1"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 68940000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9985",
+          "trialJpl": [
+            "TWITCHER_JP_GRAND;50002000"
+          ],
+          "isFinishedTutorial": true
+        }
+      }
+    }
+  ]
+]
