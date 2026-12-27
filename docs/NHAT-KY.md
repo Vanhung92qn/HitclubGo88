@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: trả hũ của HITCLUB ở bàn ta (chat 05, bước 2)
+
+- **Việc**: HITCLUB nổ hũ thì người thật đứng cửa nổ ở bàn ta được chia theo phần cược của mình trên cửa đó, vốn nhà cái trả. Bàn Xóc Đĩa nổ cùng lúc với
+  kết quả ván; bàn Tài Xỉu, và ván nào thiếu số, trả khi lịch sử hũ của HITCLUB tới, kèm dòng chat hệ thống.
+- **Tệp chính**: V813 (`game.live_source_pay`, `game.live_source_pop_outcome`), `LiveBetStore.SourceJackpot`, `LiveRoundDriver`, `LiveGenerationBJackpot`,
+  trang `LiveJackpot.tsx`.
+- **Nghiệp vụ** (`THIET-KE-HU.md` §13.10): mỗi ván chia một lần dù báo mấy lần. Lịch sử khác số đã chia thì chỉ ghi lại, không bù. Hũ lỗi không chặn tiền ván.
+- 🔴 **Chưa trả gì cho tới khi đặt mốc** ở `game.live_source_pay` (mặc định `infinity`), từng game một.
+- **Đo được**: số nổ đúng bằng hũ ở kết quả ván liền trước, không cộng phần góp của ván nổ. Nhờ vậy mới nổ cùng kết quả được, vì lịch sử hũ tới sau 85 giây.
+- **Cạm bẫy**: mẫu số có cả khách ảo đã hiện, mà bàn ảo chỉ sống trong RAM. Lần nổ báo muộn cần số cược đó nên phải giữ lại lúc khoá ván (`game.live_guest_close`).
+- **Test**: `LiveSourceJackpotPayTests` (báo trước, báo sau, báo hai lần, host đổi giữa chừng), bài socket 2306. Đột biến: bỏ khách ảo khỏi mẫu số ⇒ người chơi
+  nhận 500 triệu thay vì 100 triệu, 5 bài đỏ.
+
 ## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: có hình người chia, đúng bàn HITCLUB (lead)
 
 - **Việc**: chủ muốn mở game là hình phát luôn, giữ trọn HITCLUB. Vé của HITCLUB khoá tên miền, nhưng một máy chủ phát lại bên ngoài gửi nguyên

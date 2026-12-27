@@ -271,6 +271,9 @@ Cửa `eid` 0..6 theo nút (`T774/XDLiveEntryButton.ts:24, 82-83`): 0 "4 Đỏ",
 - **Số tiền tới muộn**: monitor chỉ đọc lại `pops` khi có kết nối mới, khoảng 5 phút (1311) và 15 phút (1310). `tableBet` luôn `null`, `winners` luôn 20.
 - **Đo một lần nổ thật** (1311, 27/12): ván 1037320 hũ 1.544.904.135, không nổ; ván 1037321 `popped`, `gate` "4", kết quả 3, `amount`
   10.000.000. Cửa nổ không theo kết quả đĩa; số đã nổ không có trong khung kết quả. Bàn 1310 chưa có lần nổ nào để đo.
+- **Số đã nổ = hũ của ván liền trước** (đo cùng lần nổ đó): lịch sử hũ ghi ván 1037321 `amount` 1.544.904.135, cửa 4, lúc 13:43:04. Đúng bằng
+  hũ ở kết quả ván 1037320, không cộng phần góp của ván nổ. Dòng này tới sau kết quả 85 giây, sớm hơn mức 5 phút ở trên.
+- Khung kết quả gốc của ván nổ còn hai ô chưa rõ nghĩa: `jPTp` = 1 và `tJpV2` = 0. Không đọc, không gửi.
 
 `gate` là `eid` gốc của HITCLUB. Client của ta là client của họ nên cùng số với dây ở §2 và §3 (`LiveSourceGates`, có bài test giữ hai bên bằng nhau):
 
