@@ -136,12 +136,14 @@ public sealed class GenerationBRestTests
         Assert.Equal(76 + 6, lobby["lobbyInfo"]!.AsArray().Count);
         Assert.Equal(4, JsonNode.Parse(bytes)!["bannerInfo"]!["configBanner"]!.AsArray().Count);
         // jackpotConfig is the clients' own table of the tiles' jackpot labels (T588/JackpotConfigManager.ts:6-163: 35 games, 29 labels), Bát
-        // Môn's, Hắc Hồng's, Tam Hoa's and Cò Quay Nga's: whole, since the client lays each of its two objects over its default (:171-175); its
-        // sorts are left to the client. Tam Hoa's 89 is not in the clients' gameIdMapping, the three others' are.
+        // Môn's, Hắc Hồng's, Tam Hoa's, Cò Quay Nga's and Thỏ Ngố's: whole, since the client lays each of its two objects over its default
+        // (:171-175); its sorts are left to the client. Tam Hoa's 89 is not in the clients' gameIdMapping, the three others' are. Thỏ Ngố's
+        // tile has a label from here alone: the clients' 29 name SOCCER_BEAST (9710) but no key for the rabbit, so without this entry its
+        // tile would show its default.
         var labels = JsonNode.Parse(bytes)!["jackpotConfig"]!.AsObject();
         Assert.Equal(["gameIdMapping", "jackpots"], labels.Select(field => field.Key));
         Assert.Equal(35 + 2, labels["gameIdMapping"]!.AsObject().Count);
-        Assert.Equal(29 + 4, labels["jackpots"]!.AsObject().Count);
+        Assert.Equal(29 + 5, labels["jackpots"]!.AsObject().Count);
         Assert.Equal(99, (int)labels["gameIdMapping"]!["vgmn_99"]!);
         Assert.Equal("""{"jackpotKeys":[],"indexKey":"0"}""", labels["jackpots"]!["vgmn_99"]!.ToJsonString());
         Assert.Equal(88, (int)labels["gameIdMapping"]!["vgmn_88"]!);

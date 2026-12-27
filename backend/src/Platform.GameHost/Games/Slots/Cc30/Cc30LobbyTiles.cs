@@ -3,6 +3,7 @@ using Games.Slots.Cc30;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
+using Games.Slots.ThoNgo;
 using Games.Slots.SonTinhThuyTinh;
 using Games.Slots.TuLinh;
 using Games.Slots.Witcher;
@@ -10,6 +11,7 @@ using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
+using Platform.GameHost.Games.Slots.ThoNgo;
 using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
 using Platform.GameHost.Games.Slots.TuLinh;
 using Platform.GameHost.Games.Slots.Witcher;
@@ -66,6 +68,12 @@ internal static class Cc30LobbyTiles
         // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) and the jackpot table reads the tenth, 9710_a_GRAND
         // (jackpotConfig.json :69, T588/JackpotConfigManager.ts:154-157).
         new(PitchRhythmGame.Gid, "kts_9710", level => level is >= 6 and <= 10, level => Cc30SlotFrame.PoolKey(PitchRhythmFrames.Prefix, level, JackpotTier.Grand)),
+
+        // Thỏ Ngố: its three bet tabs read levels 1, 3 and 5 (go88.capturedLobby.json :138, :378, :639; hitclub.capturedLobby.json
+        // :2648, :2895, :3124) and the tile's own label the tenth, 9697_a_GRAND — the LAST key of its jackpotConfig.json row
+        // (LobbyViewController.ts:1170-1193 takes a[a.length - 1]), the dearest of them, as Nhịp Điệu Sân Cỏ's does. Its other six
+        // levels keep pools the lobby never shows.
+        new(ThoNgoGame.Gid, "kts_9697", level => level is 1 or 3 or 5 or 10, level => Cc30SlotFrame.PoolKey(ThoNgoFrames.Prefix, level, JackpotTier.Grand)),
     ];
 
     /// <summary>

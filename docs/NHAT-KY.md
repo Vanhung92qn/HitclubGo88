@@ -90,6 +90,54 @@ Mục mới nhất ở trên cùng.
   chênh lệch 1:21 − 1:7; (4) đóng cược rút mà không ghi ⇒ bốn bài ĐỎ. Khôi phục bằng cách ghi tệp mới rồi dựng `--no-incremental`.
 - **Còn lại của bản Super**: khung dây `gb`/`gbw` (gửi sau COMMIT), đối soát và bốn chỗ đếm, MD5 của 3932, trang chỉnh cầu.
 
+## 2026-12-28 — Thỏ Ngố 9697 (gid 632): luật, dây và chỗ đứng trong nền (chat 48)
+
+- **Bản thứ năm của họ cc30 slot**, phương ngữ C (slot v3) như Nhịp Điệu Sân Cỏ 631. Luật thuần ở `backend/src/Games.Slots/ThoNgo/`
+  (`ThoNgoSymbols`, `ThoNgoBoard`, `ThoNgoReels`, `ThoNgoSpin`, `ThoNgoGame`), dây ở
+  `backend/src/Platform.GameHost/Games/Slots/ThoNgo/ThoNgoFrames.cs`, hũ ở `V1065_thongo.sql` (EF `20261229080000`).
+  Không thêm loại tài khoản hay loại tham chiếu nào: tiền đi đúng lớp cc30 đã có (AK 67, RK 25).
+- **Luật**: lưới 5×4, 25 dòng, tổng cược = 25 xu. Bốn loại bánh trung thu rơi xuống làm wild: Thập Cẩm (thưởng nóng 0,5× tổng
+  cược), Khoai Môn (+1 lượt giữ), Matcha (hệ số ×2), Tuyết (không hiệu ứng). Đủ bốn bánh vào một hộp quà thì cuộn đó thành
+  **Cột WILD**, hệ số `1 + số Matcha`, giữ `số Khoai Môn` lượt, trả `số Thập Cẩm × 0,5 × tổng cược`, và +1 lượt miễn phí trong
+  vòng miễn phí. Hệ số một dòng = tổng hệ số các ô wild trong chuỗi (tối thiểu 1). 3/4/5 Scatter ⇒ 6 lượt miễn phí (+3/+10 tổng
+  cược). Hũ GRAND chỉ nổ trong vòng miễn phí, qua Hộp May Mắn (`grp`), cột đó ×10 và giữ tới hết vòng. Trần ván ×10.000 tổng
+  cược, **không tính hũ**.
+- **Tỉ lệ trả 95,09 %** (`ThoNgoRtpTests`, 2.000.000 lượt ở mức 7; đo lại 10.000.000 lượt: dòng 84,888 · tiền mặt 7,447 ·
+  scatter 0,019 · miễn phí 0,904 · hũ 1,830). Một cột WILD mỗi 13,6 lượt, một vòng miễn phí mỗi 502 lượt, một lần nổ hũ mỗi
+  59.880 lượt; trần ván chưa bao giờ chạm.
+- **Khung dây so từng khoá với khung thật của server cũ**: `9697_TutorialData_VND.json` chép nguyên byte từ bundle client (có
+  chốt sha256 trong bài test), 9 bước — lượt tính tiền mở vòng, 8 lượt miễn phí, nổ hũ ở bước 8, chạm trần ở bước 9.
+  `ThoNgoFramesTests` chơi lại đúng những lưới đó rồi so từng khoá, từng giá trị.
+- 🔴 **Cạm bẫy của client 9697** (đều đã có bài chặn):
+  - `saveBetDataResume` đọc `fMx` bằng `indexOf("K-10")` **không kiểm null** ⇒ khung vào lại sau khi đã nổ hũ phải luôn có lưới
+    vòng miễn phí; `hasNearWinJackpot` đọc `cakeInfos` của cuộn Hộp May Mắn cũng không kiểm ⇒ `cRPF` phải kể **đủ năm cuộn**.
+  - `metaDataDetail` của **mọi** bước phải mang đủ sáu mảng `sPN/sPF/iCLN/iCLF/cRPN/cRPF`; thiếu một cái là client văng chứ
+    không phải "bàn trống".
+  - `jpAmt` phải đi từ bước nổ tới hết vòng (không chỉ bước nổ) thì băng-rôn tổng thắng mới giữ da "Jackpot"; `jp` thì chỉ ở
+    đúng bước nổ.
+  - `nRP` là ô chết: `NormalGameWriterModule9697.ts:31` tháo ra rồi bỏ đi — không gửi.
+  - `grp` là **chuỗi** ("3"), `mW` là boolean JSON thật, còn các cờ khác vẫn là "T"/"F".
+- **Nhận một thua ép**: `DrawNothing` giữ nguyên các Cột WILD đang đứng rồi quay lại tối đa 2.000 lần cho tới khi không ăn dòng
+  nào; nếu không còn đủ hai cuộn trống thì dựng thẳng lưới rẻ nhất (`Losing`), vét cạn 8 ký hiệu trên mỗi cuộn nên chắc chắn là
+  nhỏ nhất. Đột biến chứng minh: bỏ vòng quay lại ⇒ đỏ ở cả ba cuộn 0/1/2; đổi "nhỏ nhất" thành "lớn nhất" ⇒ đỏ.
+- **Công tắc 632 ĐÓNG** trong V1065. Hình biểu tượng của bundle 9697 đang dính lỗi tên sprite-frame của bộ dịch ngược, chờ gói
+  client AK1 như 621/624.
+- **Chốt kiểm (PG 55550, cả hai biến môi trường, 0 bỏ qua)**: `*ThoNgo*` 31 (30 chạy, 1 bỏ qua có chủ ý — bài đo 10 triệu lượt) ·
+  `ThoNgoFramesTests` 9/9 · `Cc30LobbyTilesTests` 8/8 · `ThoNgoSchemaTests` 1/1 trên PostgreSQL thật · `GenBAllGamesGuard` 1/1 ·
+  `MaintenanceWordsTests` 3/3 · `GameStatusCoverageTests` 2/2 · TRỌN `Platform.Api.Tests` 199/199.
+- 🔴 **`WireDialectTests` đã đỏ sẵn trên main** trước khi chat này đụng vào: danh sách `Each_portal_serves_its_own_games_and_no_other_portals`
+  dừng ở Tam Hoa 602 (`0cca9dd87`) trong khi `WireDialects.GamesOf` đã nhận thêm 607–612, 620–631, 2407 và 4012. Đã cập nhật đủ 22 id (kèm
+  632) và ghi vào chú thích rằng thêm game thì sửa cả hai chỗ trong cùng commit. **Bẫy**: lớp này không nằm trong bộ test các làn hay chạy,
+  nên nhiều làn thêm game mà không ai thấy đỏ.
+- **Golden Composition của host đổi đúng một dòng** (`ICc30Game #6: Cc30SlotGame game 632 service 9697`, hai cấu hình `hitclub` và
+  `hitclub-slot1`, 1085→1087 và 980→982 dòng): lead ghi lại lúc gộp bằng `HOST_COMPOSITION_RECORD`, chat không đụng.
+- **Bẫy môi trường**: PostgreSQL của làn từ chối `platform_test` (`28P01`) ⇒ `PostgresFixture` ném ở `InitializeAsync` ⇒ **mọi** bài của
+  `Platform.GameHost.Tests`, `Platform.Ledger.Tests`, `Platform.Identity.Tests` đỏ ở **0 ms** kèm "Test Assembly Cleanup Failure" — trông
+  như lỗi của mã mới. Chạy lại cùng lớp mà **thiếu** hai biến môi trường thì nó XANH (bài DB tự bỏ qua), đúng cái bẫy ở
+  `00-CHUNG.md`. Sửa bằng `ALTER USER` trên container của làn rồi kiểm lại bằng một lần đăng nhập TCP thật.
+
+## 2026-12-27 — Lượt 32: mở Sicbo Dragon, trang chi tiết lịch sử của 621 (lead)
+
 ## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
 - 🔴 **2407 Sicbo Dragon mở 21:59 rồi đóng 22:42 vì người chơi chỉ thấy nền đỏ.** Client 3998 không có sảnh bàn (`gameState3998.js:1026-1029` `isLobbyMode()` là false, `RoomLayer` của prefab nằm ở opacity 0), còn server trả danh sách bàn cho lệnh vào game.
