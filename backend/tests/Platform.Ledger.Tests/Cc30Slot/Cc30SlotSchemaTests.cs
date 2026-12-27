@@ -1,4 +1,5 @@
 using Games.Slots.Cc30;
+using Games.Slots.NgoKhong;
 using Games.Slots.Witcher;
 using Npgsql;
 using Platform.Infrastructure.Games;
@@ -50,6 +51,39 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 
         Assert.Equal("cc30_slot_jackpot", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 67"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative OR singleton FROM ledger.account_kind WHERE code = 67"));
+    }
+
+    /// <summary>
+    /// Hắc Thoại Ngộ Không comes in the same way (V1001, ticket 36): closed, served by sessions, with ELEVEN pools — one GRAND a
+    /// bet level, because its client reads a key a level (docs/cong/go88/HOP-DONG-NGO-KHONG.md §7). Each seed is 20,000 coins of
+    /// its own level, which is the number the client's own trial starts from, and the feed is 1 % of the spin.
+    /// </summary>
+    [Fact]
+    public async Task Ngo_khong_comes_in_closed_served_by_sessions_with_one_jackpot_of_each_of_its_eleven_bet_levels()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const short gid = NgoKhongGame.Gid;
+
+        Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {gid}"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = {gid})"));
+
+        // The pools are the rules' (NgoKhongGame.Pools): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            NgoKhongGame.Ladder.All.SelectMany(bet =>
+                NgoKhongGame.Pools.Tiers.Select(tier =>
+                    $"{bet.BetLevel}:{(short)tier}:{NgoKhongGame.Pools.Seed(tier, bet)}:{NgoKhongGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(11L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+
+        // The eleven the client's trial starts from (Config9831.js DEFAULT_TRIAL_JACKPOT, and the recording's trialJpl).
+        Assert.Equal(
+            "400000,800000,1200000,2000000,4000000,8000000,12000000,20000000,40000000,200000000,400000000",
+            await db.ScalarAsync<string>($"SELECT string_agg(seed::text, ',' ORDER BY bet_level) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(11L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid} AND contribution_bp = 100"));
     }
 
     [Fact]
