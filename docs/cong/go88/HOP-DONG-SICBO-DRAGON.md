@@ -1,7 +1,9 @@
 # Hợp đồng — Sicbo Dragon (`ktek_rng_3998`, mã chuẩn **2407**)
 
 Bản Ktek "Sicbo Rồng" của hai cổng Hitclub và Go88. Đây là **game bàn đông người đầu tiên** trên cửa cc30 khoá dài;
-phần khung dùng chung đã ở `Platform.Protocol/Cc30/KtekTableWire.cs` (Baccarat phiếu 43, Rồng Hổ phiếu 50 dùng lại).
+phần khung dùng chung đã ở `Platform.Protocol/Cc30/KtekTableWire.cs`. 🔴 Chỉ bundle 3998 và Xì Dách 7994 nói khoá dài:
+Baccarat 3997, Sicbo Super 3932 và Rồng Hổ 3919 nói **tên ngắn** (`Cc30Wire`) — bằng chứng ở `KHAO-SAT-KTEK.md` §4.
+Nên phiếu 43 và 50 dùng lại *phần bàn đông người* của chat này, không dùng lại các tên cửa ở đây.
 
 Mọi dòng dưới đây đọc từ mã client, dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết tắt:
 
@@ -332,9 +334,11 @@ Tên lệnh của những thứ chết vẫn giữ trong `KtekTableWire` cho gam
 
 ---
 
-## 12. Câu hỏi còn mở cho lead
+## 12. Lead đã chốt (2026-12-27)
 
-| Mã | Câu |
-|---|---|
-| L-D1 | Bao nhiêu bàn công khai, và trần nào? Bàn công khai phân biệt nhau bằng **trần** (§2), không bằng mức cược. `CFG.BETTING_VALUE` là `{min: 1.000, max: 1.000.000.000}`, `CFG.CHIPS.rob` có 10 mệnh giá 1.000 → 50.000.000. Đề nghị: **một bàn công khai**, mức cược tối thiểu 1.000, trần `GateLimits.Measured` của họ, hiện tới 6 người khác, phần còn lại đứng — vì bàn đông người có ý nghĩa khi dồn vào một chỗ, và ảnh luật không nói tới nhiều mức. Nếu anh muốn nhiều bàn thì khách ảo vẫn **chia** cho các bàn, không nhân (kho tên 0,0105 một lần cho cả game). |
-| L-D2 | Khuôn MD5 của Super 3407 (§7.4) — chốt ở gói 2. |
+| Mã | Câu | Chốt |
+|---|---|---|
+| L-D1 | Bao nhiêu bàn công khai, và trần nào? Bàn công khai phân biệt nhau bằng **trần** (§2), không bằng mức cược. `CFG.BETTING_VALUE` là `{min: 1.000, max: 1.000.000.000}`, `CFG.CHIPS.rob` có 10 mệnh giá 1.000 → 50.000.000. | **Một bàn công khai**, mức cược tối thiểu 1.000, trần `GateLimits.Measured` của họ. `tl` (bàn mật khẩu) để trống. Số người ngồi và số người đứng đi theo khách ảo của game. |
+| L-D2 | Khuôn MD5 của Super 3407 (§7.4) — `keyR` chèn giữa `key` ở vị trí `keyI`. | Chốt ở gói 2, không đoán trước ở đây. |
+| L-D3 | Cam kết ràng buộc ⇒ ván bị lái không khớp khi băm lại (§7.4). | Giữ nguyên, giống 407 và Tài Xỉu MD5 đang chạy; không hỏi chủ. Trang admin phải ghi rõ câu đó **cạnh nút đặt kết quả**, như `apps/admin/src/pages/TaiXiuMd5.tsx:31`. |
+| L-D4 | Ba đường REST thiếu ở `@genbKtekRest` (§10). | Chat này tự thêm vào `deploy/portal/Caddyfile` trong gói của mình, **kèm bài test canh tệp đó**. Lead không sửa tay lúc deploy. |

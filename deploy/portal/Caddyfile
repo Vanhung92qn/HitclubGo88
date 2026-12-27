@@ -250,8 +250,10 @@ http://:8080 {
 	# Its REST (the lead's B2, 2026-12-16: no client patch): API_URL "" makes its three calls relative to the page — the token login, the
 	# history popup, the top winners popup —, which the cc30 door serves under /cc30/ (Cc30Rest.Prefix): rewritten there, the query kept, to
 	# whichever game host colour runs. These paths alone; another Ktek game brings its own — The Witcher 9985 brings the cc30 slot family's
-	# four (Cc30SlotRest: its spins, their summary and detail, and its jackpot history). Plain REST: no socket settings.
-	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot
+	# four (Cc30SlotRest: its spins, their summary and detail, and its jackpot history), and Sicbo Dragon 2407 brings a crowded table's three
+	# (its own action/* for the top winners and the table's player list, the last result the board reads, and the history switch). Plain REST:
+	# no socket settings.
+	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot /action/3998/* /history/getLastResult /history/update-settings
 	handle @genbKtekRest {
 		rewrite * /cc30{uri}
 		reverse_proxy {
