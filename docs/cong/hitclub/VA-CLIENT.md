@@ -1263,7 +1263,7 @@ việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Đã 
 
 #### Kết quả build và kiểm gói Y (bản build `fa790affa`, 27/12)
 
-**Trạng thái: đã build và kiểm, CHƯA phát hành (chờ chủ).** Build bằng dòng lệnh như bản 26/12, 01:03–02:34, exit 0, ra `Client/_build/hitclub-2712/web-mobile`
+**Trạng thái: đã build và kiểm, không phát hành riêng: chủ duyệt 27/12 phát hành bản gộp ở mục gói Z.** Build bằng dòng lệnh như bản 26/12, 01:03–02:34, exit 0, ra `Client/_build/hitclub-2712/web-mobile`
 (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về nhật ký editor và bản build (12 325 tệp). Hai dòng FAIL đã biết, như bản 26/12: thư mục của các bản editor KHÁC có tệp; kho của
   2.4.15 rỗng trước build.
@@ -1286,9 +1286,9 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn:
 Lỗi trang còn thấy khi chạy các kịch bản (`configJackpotsNode`, `rows`, `length`): bản đang chạy cũng có, cùng kịch bản. Chưa kiểm: mọi thứ sau đăng nhập trên server thật, một vé
 hoàn thật, và bản build này với server đang chạy (`tools/client_live.mjs`).
 
-### Chờ gói Z — Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back (27/12, phiếu 04), sau bản build `fa790affa`
+### Gói Z — bản build `e8e90d79e` (27/12, phiếu 04), sau bản `fa790affa`
 
-**Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Lỗi, vá, người chơi thấy gì khác, số đo và các việc không vá: mục cùng tên của
+**Đã build và kiểm 27/12, chưa phát hành** (kết quả ở cuối mục). Bản build có cả gói Y; chủ duyệt 27/12 phát hành bản gộp khi kiểm xong. Lỗi, vá, người chơi thấy gì khác, số đo và các việc không vá: mục cùng tên của
 [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Thêm một vá chỉ Hitclub có: N11. Commit trên `portal/hitclub-m1` (chưa push), sau `fa790affa`:
 
 | Commit | Vá |
@@ -1299,10 +1299,10 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
 | `111d35965` | N4: bàn Mini, cược "Banh thứ 2" |
 | `2bd1b1e08` | N6: lý do từ chối cược của server |
 | `1bd522574` | N9: nhãn Next Combo của bàn Supper |
-| `f7f70e6e8` | N10: hai nhãn tab để mở chat 609. 🔴 **CHỜ CHỦ DUYỆT trước khi build** |
+| `f7f70e6e8` | N10: hai nhãn tab để mở chat 609 (chủ duyệt 27/12) |
 | `5c4fc170c` | BCB5: nút Back của mọi màn dùng thanh đầu chung |
 | `6e7461e3b` | K10: hộp chat Keno 2415 giữ đủ các dòng |
-| `5c430e6a8` | K11: nhãn tab để mở chat Keno 2415. 🔴 **CHỜ CHỦ DUYỆT trước khi build** |
+| `5c430e6a8` | K11: nhãn tab để mở chat Keno 2415 (chủ duyệt 27/12) |
 | `a6ade9fa9` | LY1: thẻ khách hàng thân thiết, trả lời tới sau khi đóng hộp tài khoản |
 | `3d2c8266e` | DN1: câu báo thừa khi đăng nhập bằng mã Authenticator |
 | `2df48b064` | LT1: hộp chat Long Tu 612 tự cuộn xuống dòng vừa tới |
@@ -1310,9 +1310,12 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
 | `1dda8abd2` | RB1: bảng cầu Tài Xỉu, MD5, xí ngầu live, Xóc Đĩa live khi lịch sử ngắn |
 | `dc7c073b6` | V-TH-2: lịch sử Tam Hoa 602 dài dần |
 | `f3e2a17c5` | P1: popup "Kích hoạt SĐT" báo mã nằm ở đâu theo server |
+| `52b789465` | BL1: hết màn đen khi đổi màn |
+| `e8e90d79e` | P2: nút "MỞ TELEGRAM" khi server gửi `url` |
 
 - Cùng dòng với Go88. Khác: thư mục `T645/` (Go88 `T644/`); BCB5 ở `T639/HeaderUi.ts:335-336` (Go88 `T638/HeaderUi.ts:383-384`); LY1 ở
-  `T627/LayerLoyalty.ts` (Go88 `T626/`); RB1 ở `T744/TXSTLiveDragonTail.ts` (Go88 `T743/`).
+  `T627/LayerLoyalty.ts` (Go88 `T626/`); RB1 ở `T744/TXSTLiveDragonTail.ts` (Go88 `T743/`); BL1 ở `T592/LoadingScene.ts:686-708`, `:1055-1072`,
+  `T070/BaseScene.ts:577-582`, `:624-633`, `T589/MiniGameNode.ts:1287` (Go88 lệch dòng).
 - 🔴 **N11** `subgames/numbergame/scripts/T645/TableMiniNumberGameUI.ts:115-125`, `TableSupperNumberGameUI.ts:83-88`, và hai prefab `_frompack/TableMiniNumberGameContent.prefab`,
   `_frompack/TableSupperNumberGameContent.prefab`.
   - Lỗi: lớp cha của Hitclub đặt tên cửa thứ ba của Warrior là `l3rd` / `l3rdBtn`, hai lớp con vẫn ghi `l3nd` / `l3ndBtn` ⇒ khung tỉ lệ đầu tiên của bốn bàn Mini và Supper ném lỗi, và
@@ -1323,3 +1326,19 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
   - Kiểm bằng Preview, sáu bàn, mỗi bàn ba lượt hỏi tỉ lệ: trước `[3, 3, 0, 0, 0, 0]` lượt hỏi tiếp và ném `Cannot set properties of undefined (setting 'string')`; sau
     `[3, 3, 3, 3, 3, 3]`, 0 lỗi. Cửa "Blue"/"Red" của Supper và "2nd"/"3rd" của Mini gửi đúng `next_h` / `next_l`.
   - Chưa kiểm: pha e2e `numbergame-flow` với server thật, chờ bản build gói Z.
+
+#### Kết quả build và kiểm gói Z (bản build `e8e90d79e`, 27/12)
+
+**Trạng thái: đã build, chưa phát hành.** Build bằng dòng lệnh như gói Y, 13:35–15:50 (máy bận nên lâu), exit 0, ra `Client/_build/hitclub-2712z/web-mobile` (thư mục mới).
+- `buildcheck.py post`: đạt mọi mục về bản build (12 325 tệp, 8 `script src`, không profile). Tệp nhật ký của editor không đọc được vì editor Go88 mở sẵn đang giữ nó, nên phần nhật ký kiểm trên đầu ra dòng lệnh
+  (`dot-y/post-stdout.py`), như Go88 ở gói Y: 0 dòng lỗi, 58 gói. Ba dòng FAIL đã biết: kho của các bản editor khác (hai dòng), và ba dòng `Load profile failed: local://settings.json` chỉ có ở đầu ra dòng lệnh.
+- Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/hitclub-2712z/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
+  ⇒ `b8977a4caefb511cbb838d1a1fcaa9b122833e9e14e67111637610ea1292846f`.
+- So với bản đang chạy (`hitclub-2612`): 12 245 tệp trùng từng byte, 80 tệp mới hoặc đổi, 79 tên cũ bỏ đi. So với bản gói Y (`hitclub-2712`): 17 tệp mới hoặc đổi. Truy hai chiều: tệp nào cũng về một
+  tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong bản build. Engine không đổi (`cocos2d-js-min.46407.js`).
+
+### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm (27/12, phiếu 04), sau bản build `e8e90d79e`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Nhánh riêng `portal/hitclub-next` (chưa push), ngay trên `e8e90d79e`:
+`547874e7e` SP1 (`T589/LobbyViewController.ts:406-410`, `T589/LobbyGameInfo.ts:23`, `:56-61`); `34676a127` HT1 (hai tệp hộp tài khoản ở `T627/`, Go88 `T626/`; còn lại cùng dòng). Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
+dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở sảnh từ 316 MB còn 70 MB.

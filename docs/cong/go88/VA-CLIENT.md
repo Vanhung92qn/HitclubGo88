@@ -2342,7 +2342,7 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 
 #### Kết quả build và kiểm gói Y (bản build `e0ac4b3df`, 27/12)
 
-**Trạng thái: đã build và kiểm, CHƯA phát hành (chờ chủ).** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
+**Trạng thái: đã build và kiểm, không phát hành riêng: chủ duyệt 27/12 phát hành bản gộp ở mục gói Z.** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
 (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile). Hai dòng FAIL đã biết, như Hitclub. Tệp nhật ký của editor bị mất (xem cạm bẫy), nên
   phần nhật ký kiểm trên đầu ra dòng lệnh đã lưu: 0 dòng lỗi, 58 gói, một lần "Generating html". Dòng FAIL thứ ba là ba dòng `Load profile failed: local://settings.json` chỉ có ở
@@ -2391,10 +2391,11 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 | Popup "CÀI ĐẶT" trong game | ô chọn giờ, "XÓA TOÀN BỘ", "LƯU" | LƯU báo "Không thể kết nối đến máy chủ, xin hãy thử lại." (đã bấm); XÓA TOÀN BỘ cũng vậy [đọc mã] |
 | Popup lịch sử cược của mọi game | thùng rác cạnh ô đen | hỏi "Bạn có chắc chắn muốn xóa lịch sử cược không?", XOÁ thì báo lỗi kết nối [đọc mã] |
 
-### Chờ gói Z — Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back (27/12, phiếu 04), sau bản build `e0ac4b3df`
+### Gói Z — bản build `dfe04d110` (27/12, phiếu 04), sau bản `e0ac4b3df`
 
-**Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Gói Z build sau khi gói Y phát hành. Commit trên `portal/go88-m1` (chưa push),
-sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
+Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back, màn đen khi đổi màn, nút mở Telegram.
+**Đã vá ở nguồn và thử bằng Preview 27/12; Hitclub đã build trước, Go88 đang build, chưa phát hành.** Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
+bản gộp khi kiểm xong, gói Y không phát hành riêng. Commit trên `portal/go88-m1` (chưa push), sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
 Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 
 | Commit | Vá | Người chơi thấy gì khác |
@@ -2404,10 +2405,10 @@ Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 | `f9a214286` | N4: bàn Mini, cược "Banh thứ 2" gửi nhầm cửa "Banh thứ 3" | không: hai tỉ lệ bằng nhau, và server đang tự đọc nhãn để sửa |
 | `8f80c59cf` | N6: cược bị từ chối | thấy lý do của server, không còn một câu chung cho mọi lỗi |
 | `3f48b6b9f` | N9: bàn Supper, popup cược Next Combo | "Tài 37.5/Chẵn" thay cho "Tài 1.91/Chẵn" (1.91 là tỉ lệ, 37.5 là ngưỡng) |
-| `92dfb2f24` | N10: mở được hộp chat 609 | 🔴 **thêm hai nhãn tab "CHAT" và "CƯỢC MỚI" trên bảng vé: bản gốc giấu. CHỜ CHỦ DUYỆT trước khi build** |
+| `92dfb2f24` | N10: mở được hộp chat 609 | 🔴 **thêm hai nhãn tab "CHAT" và "CƯỢC MỚI" trên bảng vé: bản gốc giấu** (chủ duyệt 27/12) |
 | `bcac853ca` | BCB5: nút Back của mọi màn dùng thanh đầu chung | không gì; hết một lỗi trong F12 khi rời màn trong giây đầu |
 | `ba9236f02` | K10: hộp chat Keno 2415 | đủ các dòng chat; trước đây mở màn ra chỉ thấy dòng cuối |
-| `4058065d7` | K11: mở được hộp chat Keno 2415 | 🔴 **thêm nhãn tab "CHAT" cạnh "CƯỢC MỚI": bản gốc giấu. CHỜ CHỦ DUYỆT trước khi build**, cùng câu hỏi với N10 |
+| `4058065d7` | K11: mở được hộp chat Keno 2415 | 🔴 **thêm nhãn tab "CHAT" cạnh "CƯỢC MỚI": bản gốc giấu** (chủ duyệt 27/12) |
 | `ca3035044` | LY1: thẻ khách hàng thân thiết trong hộp tài khoản | không gì; hết một lỗi trong F12 khi đóng hộp tài khoản trước lúc server trả lời |
 | `a35fa1223` | DN1: đăng nhập của tài khoản bật Authenticator | mỗi câu báo hiện một lần, không còn câu "Mã xác thực không được để trống!" lúc bấm OK ở ô 6 số |
 | `7a5e9cf71` | LT1: hộp chat Long Tu 612 | hộp tự cuộn xuống dòng vừa tới, của mình cũng vậy; trước đây phải tự kéo |
@@ -2415,6 +2416,8 @@ Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 | `ea8627888` | RB1: bảng cầu Tài Xỉu, MD5, xí ngầu live, Xóc Đĩa live | bảng cầu hiện khi lịch sử dưới khoảng 50 ván; trước đây trống |
 | `0c346d0df` | V-TH-2: lịch sử Tam Hoa 602 | vào bàn lúc chưa có ván nào thì bảng cầu dài dần; trước đây trống cả buổi |
 | `da9a7cfc5` | P1: popup "Kích hoạt SĐT" | câu báo theo server: mã nằm trong Hộp thư, không phải SMS |
+| `a1ac94f93` | BL1: đổi màn (đăng nhập → sảnh, sảnh ↔ game) | màn cũ đứng yên tới khi màn mới lên; trước đây đen vài giây |
+| `dfe04d110` | P2: popup "Kích hoạt SĐT", nút mở Telegram | 🔴 khi server gửi `url`: thêm nút "MỞ TELEGRAM" cạnh "XÁC NHẬN". Server chưa gửi thì như P1 |
 
 Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) §8. Gốc `assets/scripts/`, popup và cảnh ở `assets/subgames/numbergame/`. Dòng sau vá:
 - **N7** `T644/NumberGameController.ts:651-661`: `1311` vẽ như Keno vẽ `1211` (vá K5): cùng `tst` thì một lần, tên mình vàng, tên khác cam.
@@ -2445,7 +2448,15 @@ Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md)
   - Trang hai của ô đó (96 chỗ) bật cả 96 chỗ dù lịch sử ngắn, chỗ trống hiện biểu tượng ĐỎ của ô mẫu. Nay chỉ bật chỗ có ván, ván mới nhất nằm cạnh chữ "Mới". Đủ 96 ván thì như cũ.
 - **RB1** `T094/TaiXiuDragonTail.ts:296-298` (hai bảng của Xóc Đĩa live kế thừa), `T743/TXSTLiveDragonTail.ts:264-266`: cùng chỗ đọc với HH1. Nay chưa tới ván đầu thì bảng lùi tiếp thay vì ném lỗi.
 - **V-TH-2** `T053/DWController.ts:481-484`: mỗi ván mới đẩy ván cũ nhất ra dù lịch sử ngắn. Nay chỉ bỏ khi quá 100 ván, số ván server gửi.
-- **P1** `T613/PopupActivePhone.ts:223-225` ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §2.12): có `msg` thì hiện `msg`, không có thì giữ câu gốc.
+- **P1** `T613/PopupActivePhone.ts:224-226` ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §2.12): có `msg` thì hiện `msg`, không có thì giữ câu gốc.
+- **BL1** `T592/LoadingScene.ts:680-702`, `:1073-1090`; `T070/BaseScene.ts:566-571`, `:613-622`; `T589/MiniGameNode.ts:1292`.
+  - Lỗi: client làm mờ màn cũ về đen rồi mới dựng màn mới, và engine dựng màn mới trong một tác vụ liền (sảnh khoảng 4 giây trên Chrome thật). Suốt lúc đó màn hình đen.
+  - Vá: bỏ đoạn làm mờ; màn cũ và vòng tải đứng yên tới khi màn mới bắt đầu. **Thời gian dựng không đổi**: khoảng đen thành khoảng đứng hình.
+  - `MiniGameNode` vẫn bật đúng lúc cũ, vì `start()` của nó phải chạy trước `onLoad` của sảnh (nó và sảnh cùng ghi `WSMiniGamesHandle.onclose`, ai sau thì thắng). Nó trong suốt tới khi màn
+    đăng nhập huỷ.
+  - Cùng khuôn, không vá vì không màn nào dùng: `LoadingSceneWebcc.ts`, `T244/LoadingScreenKol.js`.
+- **P2** `T613/PopupActivePhone.ts:227`, `:239-265`: `postSendOtp` trả thêm `url` thì hiện nút, bấm mới mở (`callOpenUrl`, tab mới, `noopener`). Chỉ nhận địa chỉ bắt đầu bằng `https://t.me/`. Nút là
+  bản sao của "XÁC NHẬN" tạo lúc chạy, không sửa prefab. Địa chỉ mang mã dùng một lần: client không ghi ra F12, và popup đóng là mất.
 
 #### Kiểm bằng Preview (27/12)
 
@@ -2478,12 +2489,17 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 | cùng phép đo, những lịch sử vốn vẽ được | — | bốn bảng RB1 không đổi một ô; Hắc Hồng chỉ thêm các ván cũ từng bị bỏ, dài hơn 69 ván thì không đổi; Xóc Đĩa 2009 và Võ (không vá) không đổi |
 | V-TH-2, vào lúc chưa có ván nào, một ván xong | lịch sử 0 ván, 0 dấu | 1 ván, 1 dấu |
 | P1, `msg` có; rỗng; thiếu; bị từ chối | — | câu của server; câu gốc; câu gốc; lý do từ chối, ở lại ô nhập số |
+| BL1, đăng nhập → sảnh, thời gian đen liền nhau (đọc lại từng khung hình, chỉ đo Hitclub trước vá) | Chrome thật 4,4 giây; Preview 8,9–15,1 giây | màn cũ sáng tới lúc đổi; một, hai khung đầu của màn mới đen, 0,06–0,6 giây (một lượt Go88 1,1 giây) |
+| BL1, sảnh → game; game → sảnh | 0,8–2,0 giây; 0,06–0,9 giây | như trên |
+| BL1, tải game bị từ chối | — | sảnh còn nguyên, "Tải game thất bại!", vòng tải tắt |
+| P2, có `url`; hỏi lại lần hai; bấm chuột thật | — | nút hiện, theo câu trả lời mới, bấm mới mở đúng địa chỉ; "XÁC NHẬN" vẫn gửi `verify-otp` |
+| P2, thiếu; rỗng; không phải chữ; `https://t.me.example.com` | — | không có nút, "XÁC NHẬN" ở giữa như gốc |
 
 **Cùng khuôn với HH1 và HH2, đã xem** (đặt cược, thắng và thua, lịch sử 0, 1 và 30 ván, hai cổng). Bát Môn 601, Tam Hoa 602, Long Tu 612, Cò Quay Nga 611: nhãn trừ lúc đặt và cộng khi màn kết quả xong
 (khoảng 15, 19, 6 và 27 giây sau khung kết quả), 0 lỗi. Bảng cầu của bốn bàn đó không có chỗ đọc quá cuối mảng. Bầu Cua Bonus 3012: chỉ đọc mã, đã vá từ V-BCB-2.
 
 - Kiểm cú pháp TypeScript mọi tệp đã sửa: 0 lỗi. Editor biên dịch đủ (đếm ghi chú "Portal patch" trong bản biên dịch).
-- Ảnh của HH1 và P1 cũng ở thư mục dưới: `hh1-hac-hong-truoc-va.png`, `hh1-hac-hong-sau-va.png`, `hh1-trang-hai-truoc-sau.png`, `p1-popup-sdt-sau-va.png`.
+- Ảnh của HH1 và P1 cũng ở thư mục dưới: `hh1-hac-hong-truoc-va.png`, `hh1-hac-hong-sau-va.png`, `hh1-trang-hai-truoc-sau.png`, `p1-popup-sdt-sau-va.png`, `p2-mo-telegram.png`.
 - Ảnh: `Client/_anh-preview/goi-z-2712/` (ngoài repo). `n10-bon-anh.png` và `k11-bon-anh-keno.png` để chủ xem: hiện nay, chỉ bật nhãn, sau vá, bảng chat.
 - **Chưa kiểm**: pha e2e `numbergame-flow`, và `e2e/genb-baucuabonus-flow.mjs` sau khi bỏ `_updateColorTransition` khỏi `KNOWN`. Cả hai chạy trên bản build, nên chờ gói Z. Pha `totp-flow` cũng vậy (bỏ được ô
   miễn LY1), `e2e/genb-longtu-flow.mjs` (bỏ `rawData is not defined` khỏi `KNOWN`), `e2e/genb-hachong-flow.mjs` (bỏ `showPopUp` và
@@ -2501,4 +2517,51 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
   Hộp dưới 14 dòng thì các dòng dồn xuống đáy hộp sau vá LT1 (lệnh cuộn gốc nay mới chạy tới); dòng nào cũng nằm trong khung.
 - **Mã 6 số sai thì một ô 6 số nữa mở chồng lên ô cũ** (`T619/PopupDangNhap.ts`, `processLoginWithEAuthenticator`): lỗi sẵn có, để nguyên; bỏ cuộc thì phải đóng hai lần;
   đăng nhập được thì cả hai mất theo màn [SUY].
+- **Nút "Tin tức" (TT1): để ẩn như client gốc, cả hai cổng** (lead chốt 27/12). Prefab giấu nút: `iconTinTuc` ở menu đầu sảnh (`_frompack/NewLobby.prefab`), `btnTinTuc` ở ba danh sách phòng
+  (`RoomScenebinhThuong.prefab`, `RoomScenebinhThuongXocDia.prefab`, `RoomSceneChongQuay.prefab` trong `subgames/game_chung/_frompack/`); không script nào bật. Muốn hiện thì phải xếp lại menu, vì
+  chỗ của nút đã có nút khác: Hitclub `iconTinTuc` y −42,9 và `IconCongDong` y −48,9; Go88 `iconTinTuc` y −34,9 và `IconHoTro` y −36. Kèm một vá mã: `HeaderUi.onClickTinTuc` đang chỉ hiện
+  "Tính năng sắp ra mắt !". Tin tức tới được qua Nhiệm vụ → "Sự kiện" và banner loại "events" ([`../THIET-KE-SANH-DOI-B.md`](../THIET-KE-SANH-DOI-B.md) §3.4).
+- **Dựng sảnh mất khoảng 4 giây**: vá SP1, để gói sau (mục cuối tệp này).
 - N3 (câu chạy ≤ 1 dòng), N5, N8: giữ như gốc, theo hợp đồng.
+
+### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm (27/12, phiếu 04), sau bản build `dfe04d110`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Nhánh riêng `portal/go88-next` (chưa push), ngay trên
+`dfe04d110`. Hitclub: cùng vá.
+
+| Commit | Vá | Người chơi thấy gì khác |
+|---|---|---|
+| `6c7195a42` | SP1: ô game ở sảnh | màn đăng nhập đứng hình ngắn hơn nhiều trước khi sảnh hiện; hình và hoạt cảnh của các ô không đổi |
+| `b4352a54e` | HT1: hộp tài khoản và popup SĐT đóng trước khi server trả lời | hết vòng tải nằm lại tới 20 giây; số dư két vẫn được cập nhật |
+
+- **SP1** `T589/LobbyViewController.ts:360-364`, `T589/LobbyGameInfo.ts:23`, `:56-61`.
+  - Lỗi: khoảng 90% thời gian dựng sảnh là Spine của các ô game. Nhiều ô dùng chung một tệp Spine (Go88 7 ô trên một tệp; Hitclub 7, 6, 6, 2 ô trên bốn tệp). Ở chế độ cache chung, mỗi khi ô sau đổi
+    hoạt cảnh, engine tính nốt cả hoạt cảnh của ô trước ngay tại chỗ (`engine/extensions/spine/skeleton-cache.js:105-119`).
+  - Vá, phần một: mỗi ô một cache riêng (`PRIVATE_CACHE`), khung hình được tính dần khi chạy.
+  - Vá, phần hai: ô nằm ngoài màn hình thì tạm dừng. **Bỏ phần này là hỏng**: lúc bắt đầu cuộn, client bật lại mọi ô (`showAllItemOutOfView`), các ô chưa tính xong cùng tính dồn, và lần cuộn đầu tiên
+    khựng tới 2 giây (đã đo).
+
+Đo trên bản build gói Y có cùng thay đổi chép vào tệp mã chính, Chrome thật chạy ẩn, 1280 × 720, dữ liệu giả, hai lượt mỗi kiểu, máy đang bận build. Kịch bản `dot-z/next/` của làn (ngoài repo):
+
+| | Hitclub trước | Hitclub sau | Go88 trước | Go88 sau |
+|---|---|---|---|---|
+| Dựng các ô game (`initGameIcons`), ms | 4.578; 5.030 | 390; 542 | 1.818; 2.426 | 145; 144 |
+| Khung hình dài nhất lúc vào sảnh, ms | 4.929; 5.444 | 661; 946 | 2.024; 2.686 | 286; 288 |
+| Vào lại sảnh sau một game, `initGameIcons`, ms | 284; 328 | 361; 338 | 105; 177 | 112; 188 |
+| Bộ đệm hình (`backingStorageSize`) sau 60 giây ở sảnh, MB | 315,6 | 69,9 | 104,4 | 45,4 |
+| Bộ nhớ riêng của tiến trình trang, cùng lúc, MB | 923 | 630 | 625 | 555 |
+| Như trên, sau khi vào một game rồi về sảnh, MB | 1.158 | 856 | 835 | 767 |
+
+- **Hình từng ô, trước và sau** (Hitclub 25 ô, Go88 11 ô): mọi khung hình của mọi hoạt cảnh trùng nhau từng byte (đỉnh, chỉ số, màu, ảnh), và ảnh chụp riêng từng ô ở ba thời điểm trùng từng điểm ảnh.
+- **Bộ nhớ**: giảm vì chỉ những ô đã hiện trên màn hình mới được tính. Cuộn qua hết sảnh thì mỗi ô giữ đúng số khung như trước, nên mức cao nhất bằng bản cũ [SUY, từ số khung và cỡ khung bằng nhau].
+- Cuộn sảnh hết chiều dài rồi về, Hitclub: ô nào vào màn hình cũng hiện và chạy, 0 lỗi mới.
+- Kiểm cú pháp TypeScript của mọi tệp đã sửa: 0 lỗi.
+- **Chưa kiểm SP1**: độ mượt lúc cuộn và máy yếu (số đo đang bị nhiễu vì máy bận), Preview của editor, máy thật, tab khác của sảnh.
+- **HT1** `T626/PopupUserInfo.ts:367-372`, `T626/LayerUserSecurityEAuthen.ts:142-143`, `:152-154`, `T613/PopupActivePhone.ts:113-116`, `:225-228`, `:238-240` (chat 03 báo 27/12, từ `e2e/genb-phone-flow.mjs`).
+  - Lỗi: mở popup "Kích hoạt SĐT" là huỷ hộp tài khoản; `postSafeLoad` và `eAuthenticator.info` trả lời sau đó thì callback ghi vào nhãn đã mất và ném lỗi. Callback của két ném **trước** khi lưu
+    `extraMoney` và trước `hideLoading()`, nên số dư két không cập nhật và vòng tải nằm lại tới lần `showLoading` / `hideLoading` kế tiếp, lâu nhất khoảng 20 giây
+    (`T641/CommonPrefabsManager.ts`, `showLoading` tự hẹn giờ tắt). Ảnh e2e của chat 03 (`hitclub-2612`) không có vòng tải: popup SĐT tự gọi lại hai hàm đó [SUY].
+  - Vá: node đã mất thì chỉ bỏ qua phần vẽ; số dư vẫn lưu, vòng tải vẫn tắt. Cùng khuôn, vá luôn: ảnh QR tải xong sau khi đóng, popup SĐT đóng trước khi `postSafeLoad` hoặc `postSendOtp` trả lời.
+  - Đo trước vá, bản build gói Y của Hitclub, trả lời thay server, bài `ht` của `dot-z/make-z2.mjs`: sáu tình huống đóng sớm đều ném lỗi; đóng hộp tài khoản hoặc popup SĐT lúc đang chờ két thì vòng tải còn đó 0,9 giây sau
+    khi server đã trả lời; hộp tài khoản đóng sớm thì `extraMoney` giữ số cũ. Để mở thì không lỗi.
+  - **Chưa kiểm HT1 sau vá**: chờ Preview, sau hai bản build gói Z. Bản build gói Z chưa có vá này.
