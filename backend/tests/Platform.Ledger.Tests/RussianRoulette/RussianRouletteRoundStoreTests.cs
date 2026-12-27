@@ -146,7 +146,7 @@ public sealed class RussianRouletteRoundStoreTests(PostgresFixture fixture)
         for (var i = 0; i < 8; i++)
         {
             var round = await world.OpenAsync(lease, Ct);
-            Assert.False((await world.Store.CloseAsync(lease, round.Id, Ct)).Closed);
+            Assert.False((await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Closed);
             var close = await world.CloseAsync(lease, round.Id, Ct);
             var (drawn, _) = await world.CommitmentAsync(round.Id);
 
@@ -159,7 +159,7 @@ public sealed class RussianRouletteRoundStoreTests(PostgresFixture fixture)
                     $"SELECT starter || '/' || winner || '/' || chamber || '/' || result_source || '/' || reels::text FROM game.russianroulette_round WHERE id = {round.Id}"));
             var closed = (await world.Store.ReadRoundAsync(round.Id, Ct))!;
             Assert.Equal(RoundSchedule.ShowsFor(drawn.Chamber, jackpot: false), closed.EndsAt!.Value - closed.SettlesAt);
-            Assert.False((await world.Store.CloseAsync(lease, round.Id, Ct)).Closed);
+            Assert.False((await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Closed);
             await world.SettleAsync(lease, round.Id, Ct);
             await world.PastEndAsync(round.Id, Ct);
         }
@@ -404,7 +404,7 @@ public sealed class RussianRouletteRoundStoreTests(PostgresFixture fixture)
         var next = await world.Store.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct);
         Assert.NotNull(next);
 
-        Assert.False((await world.Store.CloseAsync(next, round.Id, Ct)).Closed);
+        Assert.False((await world.Store.CloseAsync(next, round.Id, JackpotClose.Nothing, Ct)).Closed);
         Assert.True(await world.Store.FreezeMissedCloseAsync(next, round.Id, Ct));
         Assert.True(await world.Store.VoidAsync(next, round.Id, Ct));
 
@@ -506,7 +506,7 @@ public sealed class RussianRouletteRoundStoreTests(PostgresFixture fixture)
             // Whatever the close does, the bettors are told to stop: a close that threw would otherwise leave them betting for ever.
             try
             {
-                while (!(await world.Store.CloseAsync(lease, round.Id, Ct)).Closed)
+                while (!(await world.Store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct)).Closed)
                 {
                     await Task.Delay(10, Ct);
                 }
@@ -674,7 +674,7 @@ public sealed class RussianRouletteRoundStoreTests(PostgresFixture fixture)
         var logger = new RecordingLogger<RussianRouletteRoundStore>();
         var store = new RussianRouletteRoundStore(db.App, db.Ledger, TimeProvider.System, RussianRouletteWorld.SignUpClosed, logger);
         await world.ShiftAsync(round.Id, RussianRouletteWorld.PastClose, Ct);
-        var close = await store.CloseAsync(lease, round.Id, Ct);
+        var close = await store.CloseAsync(lease, round.Id, JackpotClose.Nothing, Ct);
 
         Assert.True(close.Closed);
         Assert.Equal(((await world.CommitmentAsync(round.Id)).Drawn, ResultSource.Drawn), (close.Outcome!, close.Source!.Value));
