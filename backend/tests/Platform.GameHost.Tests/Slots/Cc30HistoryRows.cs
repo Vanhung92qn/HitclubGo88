@@ -12,10 +12,13 @@ namespace Platform.GameHost.Tests.Slots;
 internal static class Cc30HistoryRows
 {
     /// <param name="data">The <c>data</c> of a getHistoryUserSpins answer.</param>
-    /// <param name="lines">The version's fixed lines (<c>bettingLines</c>); null for a version paying ways, whose row carries none.</param>
+    /// <param name="lines">
+    /// The version's fixed lines (<c>bettingLines</c>) as that version spells them — a number for most, text for Linh Châu Ất Tỵ, whose
+    /// own cell hands the row to a base that counts commas; null for a version paying ways, whose row carries none.
+    /// </param>
     /// <param name="free">Sessions the test knows played free spins (<c>fg</c>).</param>
     /// <param name="plain">Sessions the test knows played none.</param>
-    public static async Task AssertAsync(TestDatabase db, JsonNode data, int? lines, IReadOnlyList<string> free, IReadOnlyList<string> plain)
+    public static async Task AssertAsync(TestDatabase db, JsonNode data, JsonNode? lines, IReadOnlyList<string> free, IReadOnlyList<string> plain)
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(data);
@@ -36,7 +39,7 @@ internal static class Cc30HistoryRows
             Assert.Equal(coin, row["betDenom"]!.GetValue<long>());
             if (lines is { } count)
             {
-                Assert.Equal(count, row["bettingLines"]!.GetValue<int>());
+                Assert.Equal(count.ToJsonString(), row["bettingLines"]!.ToJsonString());
             }
             else
             {

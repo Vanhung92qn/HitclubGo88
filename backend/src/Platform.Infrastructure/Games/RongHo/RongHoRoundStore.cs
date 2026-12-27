@@ -838,8 +838,10 @@ public sealed class RongHoRoundStore(
     /// <summary>
     /// Posts a batch of requests as ONE ledger transaction: the players' main accounts and the round's escrow are locked;
     /// the round is read FOR SHARE (a close waits for this batch, or this batch for the close) and must be betting on the
-    /// database's clock. A request ADDS its amounts to its gates; one whose (round, player, idx) is already in the round is
-    /// a resend, answered with nothing taken; <see cref="BetAdmission"/> decides the rest on what was read. What they take
+    /// database's clock. A request names the player's TOTAL on each gate it names (<see cref="BetRequest"/>); one whose
+    /// (round, player, idx) is already in the round is a resend when the round holds every total it names, answered with
+    /// nothing taken, and another request under that number when it asks for more, refused; <see cref="BetAdmission"/>
+    /// decides the rest on what was read. What they take
     /// moves from the players to the escrow with the bets, gate totals and positions. A batch that takes nothing applies
     /// nothing. Resend a batch whose outcome was not known with the SAME key: what the first attempt applied is read back.
     /// </summary>
@@ -959,9 +961,8 @@ public sealed class RongHoRoundStore(
             minimumStake = reader.GetInt64(1);
         }
 
+        // What each player of the batch already has on each gate of the round: what a request's totals are held against.
         var players = batch.Requests.Select(r => r.PlayerId).Distinct().ToList();
-
-        // What each player of the batch already holds on each gate of the round: the gate limit is checked against it.
         var held = new Dictionary<(long PlayerId, int GateId), long>();
         foreach (var (player, stakes) in await ReadPlayerStakesAsync(context.CreateCommand(PlayerStakesSql), batch.RoundId, players, cancellationToken).ConfigureAwait(false))
         {
@@ -971,7 +972,9 @@ public sealed class RongHoRoundStore(
             }
         }
 
-        // Requests whose (player, idx) is already in the round: a resend of a request taken before, answered as such.
+        // Requests whose (player, idx) is already in the round: a resend of a request taken before (the client resends a
+        // lot it has no answer for) when the round already holds every total it names — another request under that number
+        // (another tab of the player, numbering on its own) when it asks for more, refused.
         var stored = new HashSet<(long PlayerId, long Index)>();
         await using (var resent = context.CreateCommand(
             """
@@ -990,6 +993,11 @@ public sealed class RongHoRoundStore(
                 stored.Add((reader.GetInt64(0), reader.GetInt64(1)));
             }
         }
+
+        var already = batch.Requests
+            .Where(r => stored.Contains((r.PlayerId, r.Index)) && r.IsMetBy(held))
+            .Select(r => (r.PlayerId, r.Index))
+            .ToHashSet();
 
         var live = new Dictionary<long, long>();
         await using (var logins = context.CreateCommand(
@@ -1011,10 +1019,18 @@ public sealed class RongHoRoundStore(
         }
 
         var fresh = batch.Requests.Where(r => !stored.Contains((r.PlayerId, r.Index))).ToList();
+        var others = batch.Requests.Where(r => stored.Contains((r.PlayerId, r.Index)) && !already.Contains((r.PlayerId, r.Index))).ToList();
         var balancesByPlayer = balances.Where(b => b.Key != escrow).ToDictionary(b => playerOfAccount[b.Key], b => b.Value);
-        var decisions = BetAdmission.Decide(fresh, open, minimumStake, limits, live, held, balancesByPlayer);
-        var taken = decisions.Where(d => d.Accepted).ToList();
+        var decisions = BetAdmission.Decide(fresh, open, minimumStake, limits, live, held, balancesByPlayer, refusedBefore: others);
+        // Taken: what moves money. Accepted with nothing to take — its totals were already the player's — moves none and is
+        // answered as already taken; nothing of it is written.
+        var taken = decisions.Where(d => d.Accepted && d.Taken > 0).ToList();
+        var met = decisions.Where(d => d.Accepted && d.Taken == 0).Select(d => d.Request.RequestId).ToHashSet();
         var refused = decisions.Where(d => !d.Accepted).ToDictionary(d => d.Request.RequestId, d => d.Refusal);
+        foreach (var other in others)
+        {
+            refused[other.RequestId] = BetRefusal.Malformed;
+        }
 
         if (taken.Count > 0)
         {
@@ -1033,7 +1049,7 @@ public sealed class RongHoRoundStore(
             answers[request.RequestId] = refused.TryGetValue(request.RequestId, out var refusal)
                 ? new RongHoBetAnswer(RongHoBetFate.Refused, refusal, Empty, balanceAfter.GetValueOrDefault(request.PlayerId))
                 : new RongHoBetAnswer(
-                    stored.Contains((request.PlayerId, request.Index)) ? RongHoBetFate.AlreadyTaken : RongHoBetFate.Taken,
+                    already.Contains((request.PlayerId, request.Index)) || met.Contains(request.RequestId) ? RongHoBetFate.AlreadyTaken : RongHoBetFate.Taken,
                     null,
                     standing.TryGetValue(request.PlayerId, out var stakes) ? stakes : Empty,
                     balanceAfter.GetValueOrDefault(request.PlayerId));
@@ -1054,7 +1070,7 @@ public sealed class RongHoRoundStore(
         return (postings, outcome);
     }
 
-    /// <summary>What the requests add: a bet row is what one request put on one gate, a position its total, a gate total its sum.</summary>
+    /// <summary>What the requests take — not their totals: a bet row is what one request put on one gate.</summary>
     private static async Task WriteTakenAsync(LedgerTransactionContext context, long roundId, List<BetDecision> taken, CancellationToken cancellationToken)
     {
         var byPlayer = taken.GroupBy(d => d.Request.PlayerId).Select(g => (Player: g.Key, Stake: g.Sum(d => d.Taken))).ToList();

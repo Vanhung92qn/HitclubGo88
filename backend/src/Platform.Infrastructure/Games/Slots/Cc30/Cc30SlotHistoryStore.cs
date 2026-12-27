@@ -12,8 +12,13 @@ namespace Platform.Infrastructure.Games.Slots.Cc30;
 /// <param name="ExtraLevel">The session's extra level: Santa's bought free game is 1 (its history row tells it, <c>metaData.eb</c>).</param>
 /// <param name="FreeSpins">The free spins it played (its <c>fg</c> steps): what lights a row's "Free" dot.</param>
 /// <param name="FreeWon">What those free spins paid, their pools aside (the steps after them, a respin, a tumble, are their own).</param>
+/// <param name="GambleFollows">
+/// The session this one gambled the win of, for a session that is a gamble round (one step of
+/// <see cref="PlayCommand.GambleSpin"/>); null for every other session. It is the player's session before this one, which is
+/// what the round staked off under their account lock (<see cref="Cc30SlotSessionStore.GambleAsync"/>).
+/// </param>
 public sealed record Cc30SessionLine(
-    Guid PublicId, DateTimeOffset OpenedAt, long TotalBet, long Won, int Option, long BonusWon, long JackpotWon, int ExtraLevel = 0, int FreeSpins = 0, long FreeWon = 0, long Coin = 0);
+    Guid PublicId, DateTimeOffset OpenedAt, long TotalBet, long Won, int Option, long BonusWon, long JackpotWon, int ExtraLevel = 0, int FreeSpins = 0, long FreeWon = 0, long Coin = 0, Guid? GambleFollows = null);
 
 /// <summary>A page of a player's finished sessions, newest first, and how many there are.</summary>
 public sealed record Cc30SessionPage(long Total, IReadOnlyList<Cc30SessionLine> Lines);
@@ -51,7 +56,14 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
                    count(*) OVER (), s.extra_level,
                    (SELECT count(*) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 3)::integer,
                    coalesce((SELECT sum(t.won) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 3), 0)::bigint,
-                   s.coin
+                   s.coin,
+                   CASE WHEN EXISTS (SELECT 1 FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 6)
+                        THEN (SELECT p.public_id
+                                FROM game.cc30_slot_session AS p
+                               WHERE p.player_id = s.player_id AND p.game_id = s.game_id AND p.id < s.id
+                               ORDER BY p.id DESC
+                               LIMIT 1)
+                   END
               FROM game.cc30_slot_session AS s
              WHERE s.player_id = $1 AND s.game_id = $2 AND s.status = 2
              ORDER BY s.id DESC
@@ -69,7 +81,8 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 lines.Add(new Cc30SessionLine(
-                    reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt16(8), reader.GetInt32(9), reader.GetInt64(10), reader.GetInt64(11)));
+                    reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt16(8), reader.GetInt32(9), reader.GetInt64(10), reader.GetInt64(11),
+                    reader.IsDBNull(12) ? null : reader.GetGuid(12)));
                 total = reader.GetInt64(7);
             }
         }

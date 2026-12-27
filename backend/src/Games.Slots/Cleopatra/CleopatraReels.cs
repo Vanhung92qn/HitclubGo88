@@ -16,7 +16,7 @@ public static class CleopatraReels
     /// about once in 78.
     /// </summary>
     public static readonly WeightedSymbols Paying = new(
-        (Cleo, 4),
+        (Pharaoh, 4),
         (Horus, 6),
         (Anubis, 9),
         (Pyramid, 12),

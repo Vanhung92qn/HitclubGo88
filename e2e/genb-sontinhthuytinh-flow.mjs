@@ -589,6 +589,9 @@ async function attach(context, page) {
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
+// The commands the page sent, each counted once: an answer slower than about two seconds makes the client send the same command again
+// under the same commandId, and the server answers it from the step it already wrote.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.commandId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = (page) => ev(page, () => window.__slot.game());
 
@@ -769,10 +772,10 @@ async function main() {
     const awarded = opened.step?.freeSpinCount ?? 0;
     const freeRequests = await until(async () => {
       sawTotal(await slot(page).catch(() => null));
-      const n = cc30('out', FREE_REQUEST, freeFrom).length;
+      const n = commandsSent(FREE_REQUEST, freeFrom);
       return awarded > 0 && n >= awarded ? n : null;
     }, 300_000, 200)
-      ?? cc30('out', FREE_REQUEST, freeFrom).length;
+      ?? commandsSent(FREE_REQUEST, freeFrom);
     await until(async () => { sawTotal(await slot(page).catch(() => null)); return digits(result?.win) === played?.won ? result : null; }, 90_000, 200);
     const freeWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `sontinhthuytinh-${cfg.portal}-freegame.png`) });
@@ -806,7 +809,7 @@ async function main() {
 
     // One chest, so the session is open with something in it, and then out of the game.
     const firstPick = await ev(page, () => window.__slot.pressChest());
-    const afterOne = await until(() => { const n = cc30('out', MINI_REQUEST, miniFrom).length; return n >= 1 ? n : null; }, 30_000);
+    const afterOne = await until(() => { const n = commandsSent(MINI_REQUEST, miniFrom); return n >= 1 ? n : null; }, 30_000);
     // Which cell went out is read from the request itself, not from the component that was pressed: the chest names its own
     // index to the callback (T542/ItemMiniGame9999b.js:139-151 over TableMiniGame9999b.createTableMiniGame) and the run has seen
     // the two disagree, so the frame is the ground truth. The contract to check is that the session opens THAT cell and no
@@ -867,21 +870,21 @@ async function main() {
     // (miniGameClick refuses a fourth: countMiniGame < 3).
     const picks = [];
     while (picks.length < CHESTS) {
-      const sent = cc30('out', MINI_REQUEST, miniFrom).length;
+      const sent = commandsSent(MINI_REQUEST, miniFrom);
       if (sent >= CHESTS) break;
       const board = await ev(page, () => window.__slot.chests()).catch(() => []);
       if (!board.some((x) => !x.opened)) break;
       picks.push({ shut: board.filter((x) => !x.opened).length, ...(await ev(page, () => window.__slot.pressChest())) });
-      await until(() => { const n = cc30('out', MINI_REQUEST, miniFrom).length; return n > sent ? n : null; }, 60_000, 250);
+      await until(() => { const n = commandsSent(MINI_REQUEST, miniFrom); return n > sent ? n : null; }, 60_000, 250);
     }
     const miniBooks = miniSession ? await until(() => { const row = sessionOf(miniSession); return row?.status === 2 ? row : null; }, 120_000, 500) : null;
     const miniWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 90_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `sontinhthuytinh-${cfg.portal}-minigame.png`) });
     rec.step(`the chests that were left: ${MINI_REQUEST} ${CHESTS} times for the whole mini game and no more, the session finished in the books, and the ledger = before − ${BET} + what the chests paid`,
-      picks.every((p) => p.pressed === true) && cc30('out', MINI_REQUEST, miniFrom).length === CHESTS
+      picks.every((p) => p.pressed === true) && commandsSent(MINI_REQUEST, miniFrom) === CHESTS
       && miniBooks?.status === 2 && miniBooks.totalBet === BET && miniBooks.won > 0
       && gold() === minied.before - BET + miniBooks.won && Boolean(miniWallet),
-      { picks, requests: cc30('out', MINI_REQUEST, miniFrom).length, books: miniBooks, ledger: gold(), wallet: (miniWallet ?? await slot(page)).wallet });
+      { picks, requests: commandsSent(MINI_REQUEST, miniFrom), books: miniBooks, ledger: gold(), wallet: (miniWallet ?? await slot(page)).wallet });
 
     // 8. The jackpot, ordered. The pop pays THIS level's pool as this spin leaves it: what it held before plus this spin's own share of
     // its stake. The other five pools do not move, which is what a pool a bet level means.

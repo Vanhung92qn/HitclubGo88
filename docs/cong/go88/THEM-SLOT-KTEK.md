@@ -142,6 +142,9 @@ public Cc30SlotGrid? ReadGrid(string shown)
 `symbol-<mã>.png`, thêm `title.png`, `mark.png` và ảnh của `swapped` nếu có. Tên frame trong prefab là nguồn sự thật — đọc
 `_frompack/SlotSymbol<service>.prefab` (mảng `symbols`) rồi tra uuid sang tệp qua `.meta`, đừng đoán theo tên tệp (bản dịch ngược
 tách tệp trùng tên vào `Sprites/_2/`, `Sprites/_9/`… nên `Sprites/K1.png` và `Sprites/_9/K.png` là hai thứ khác nhau).
+🔴 Có bản **không để ảnh ký hiệu trong `Sprites/` chút nào**: Kho Báu Tứ Linh 9991 để cả 17 ảnh trong `_autoatlas/trang_17f87744c/`,
+và ở đó tên tệp lệch tên ô nặng hơn nữa — `3.png` ở gốc đúng là ô `3` (rồng) nhưng `2.png` ở gốc là **một khung sáng**, còn cá chép
+(ô `2`) nằm ở `4/2.png`. Chép theo tên tệp ra **8 trên 17 ảnh sai**. Đi qua prefab là bắt buộc, không phải lời khuyên.
 
 Lệnh chép (Git Bash, chạy từ `backend/src/Platform.Admin/web/public`; nguồn chỉ đọc, hai cổng giống hệt nhau — đã băm đối chiếu):
 
@@ -171,6 +174,11 @@ px, byte, sha256 — và dòng chứng minh mã nào là ảnh nào (`_frompack/
 Một tệp SQL trong dải V của chat (xem §10), nội dung tối thiểu như `V960_witcher.sql`: các hàng `game.cc30_slot_pool` (mầm +
 `contribution_bp`) và `game.game_switch` **đóng**. Kèm một migration EF cùng mốc trong dải của chat, bọc `EmbeddedSql.Read(...)`,
 `Down` ném `NotSupportedException`.
+
+🔴 **Ba dòng bắt buộc, kể cả bản không có hũ** (V1071, 28/12): `game.game_switch` (đóng) · `game.session_game` (phiên của
+chính người chơi dẫn ván, không có lệnh chạy nền) · **`game.cc30_slot_version`** — danh sách bản của họ cc30 mà trang admin đọc
+để liệt kê game. Trước V1071 trang admin tìm game của họ bằng bảng quỹ hũ, nên bản KHÔNG có hũ (Khủng Long 633) không có ô
+tổng quan, không có dòng công tắc và thống kê ngày về 0 sau khi nén. Quên dòng này thì `Cc30SlotVersionTests` đỏ.
 
 Đối soát: họ đã đăng ký sẵn (`Cc30SlotReconciliation` trong `ReconciliationCatalog.cs:28,61`) và đọc theo `game_id`, nên bản mới
 **không phải thêm câu nào**. Chạm vào `LedgerReconciler.Cc30Slot.cs` thì phải chạy trọn `*Reconcil*` và ghi lại

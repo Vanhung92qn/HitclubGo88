@@ -46,7 +46,7 @@ Luật, theo ảnh luật trong bundle (`Sprites/_2/Info_Page1.png`, `Sprites/In
 | | |
 |---|---|
 | Ma trận | 5 cuộn × 3 hàng, **243 cách**, trả từ cuộn 1 sang phải, mỗi ký hiệu chỉ trả chuỗi dài nhất |
-| Bảng trả (5/4/3 cuộn, xu) | Cleopatra `2` 388/188/88 · Horus `3` 188/80/48 · Anubis `4` 88/40/30 · Kim tự tháp `5` 68/32/18 · Ankh `6` 50/24/14 · bài A `7` 40/20/12 · bài K `8` 32/16/10 · bài Q `9` 24/14/8 · bài J `J` 12/8/6 · bài 10 `10` 8/6/3 |
+| Bảng trả (5/4/3 cuộn, xu) | Pharaoh `2` 388/188/88 · Horus `3` 188/80/48 · Anubis `4` 88/40/30 · Kim tự tháp `5` 68/32/18 · Ankh `6` 50/24/14 · bài A `7` 40/20/12 · bài K `8` 32/16/10 · bài Q `9` 24/14/8 · bài J `J` 12/8/6 · bài 10 `10` 8/6/3 |
 | 🔴 Thứ tự `J` và `10` | `Info_Page2.png` trả theo bậc bài **A > K > Q > J > 10**, nên `J` (12/8/6) cao hơn `10` (8/6/3) — **ngược** với thứ tự `SYMBOL_SMALL_NAME_LIST` của `Config9988.js:74`, vốn chỉ là thứ tự ảnh nhỏ. Bản ghi xác nhận: `"J;300000.00;3;1;6;10"` |
 | Scatter `A` | **chỉ cuộn 2-3-4** (`Config9988.js:61-65`); đủ **3** con ⇒ **10 lượt miễn phí** |
 | Vòng miễn phí | hệ số nhân **tăng 1 mỗi lượt**: 1, 2, … 10 (`infoPage2Left.csv`; `SlotGameWriter9988.js:717-719` tính `freeGameTotal − freeGameRemain + 1`). **Không** mở thêm lượt: bản ghi không bàn miễn phí nào có Scatter, và nhánh `freeGame` của writer không đọc `freeGame` |
@@ -60,7 +60,7 @@ Luật, theo ảnh luật trong bundle (`Sprites/_2/Info_Page1.png`, `Sprites/In
 Chỗ ảnh luật **không** nói — tỉ lệ ra từng ký hiệu, tỉ lệ ra Scatter, tỉ lệ ra Bọ, mật độ Wild trong vòng miễn phí, tỉ lệ rơi
 của bàn bonus, tỉ lệ ra Thần RA, trọng số các giá trị Bọ — chọn cho ra 95 %; số chọn ghi ở `CleopatraReels.cs` và tóm ở §4.
 
-**Ba luật đọc ra từ bản ghi, ảnh luật không nói:**
+**Bốn luật đọc ra từ bản ghi, ảnh luật không nói:**
 
 1. **Ba lượt quay lại đặt lại về 3** mỗi khi có ô mới rơi, và trừ 1 khi không ô nào rơi. Bản ghi TDATA bước 15→27:
    `bonusGameRemain` đi 3, 3, 3, 3, 3, 3, 3, 3, **2**, 3, **2**, **1** rồi hết — và đúng ba bước có `totalBonusCredit` đứng yên
@@ -69,6 +69,11 @@ của bàn bonus, tỉ lệ ra Thần RA, trọng số các giá trị Bọ — 
    mọi con Bọ biến mất; các bước sau rơi thêm Bọ nhưng `bonus1` đứng im ở `"0;424"`, `"10;424"` tới hết.
 3. **Bàn bonus trả một lần duy nhất, ở bước kết thúc**: chỉ khung của bước 27 mang `winAmount` = 6.500.000 =
    `totalBonusCredit` 1.300 × xu 5.000. Mọi bước trước trả 0.
+4. 🔴 **Mọi lượt tính tiền đều đặt giá trị cho con Bọ nó rơi**, dù ít hơn năm con và không mở bonus nào. Bước 4 của bản ghi
+   có **một** con Bọ và vẫn mang `extend.bonusListInNormal: ["8;68"]`, `extend.bonus` và `totalBonusCredit: 68` — client vẽ
+   con số lên con Bọ của bàn thường. Vì thế `CleopatraSession` giữ **hai** bàn: `Laid` (con Bọ của lượt tính tiền, đứng yên
+   tới khung cuối của phiên, là `bonusListInNormal`) và `Board` (bàn bonus như nó đang đứng). "Mở bonus hay chưa" đọc từ
+   `Laid.Scarabs >= 5`, không từ "Board có hay không".
 
 Máy chủ chọn thêm: **Thần RA chỉ rơi khi trên bàn đang có ít nhất một con Bọ để gom** — nếu không nó là ô chết. Bản ghi không
 bác bỏ được điều này (mọi lượt rơi RA đều có Bọ trên bàn), và nó là cách đọc duy nhất khiến ký hiệu có nghĩa ở mọi lượt.
@@ -193,7 +198,9 @@ thư mục ấy. Lưới của một bước bonus vẽ **bàn như lúc rơi**:
 |---|---|
 | `Games.Slots.Tests` | `CleopatraRulesTests` (bảng trả theo ảnh luật, 243 cách đối chiếu **từng bàn** của bản ghi, Wild chỉ vòng miễn phí, Scatter chỉ cuộn 2-3-4, hệ số nhân 1…10, bàn bonus đặt lại/trừ dần và trả một lần, Thần RA gom trọn, bốn lệnh admin, gamble), `CleopatraRtpTests` (tỉ lệ trả hai đầu thang + gamble trả lại đúng 100 %) |
 | `Platform.Ledger.Tests` | `Cc30SlotGambleStepTests` (một lượt gamble thua đối soát sạch dưới cả sáu phép kiểm của họ; và những gì DB từ chối dù mã có làm gì: góp vào hũ, nổ hũ, được bù, bước thứ hai là gamble, bước đầu là lệnh khác) |
-| gói sau | `Platform.GameHost.Tests` `CleopatraFramesTests`, `Platform.Ledger.Tests` `Cc30SlotSchemaTests`, `Platform.Identity.Tests` `*Cc30Slot*`, e2e `genb-cleopatra-flow.mjs` và `cc30slot-admin.mjs` với `E2E_CC30_GAME=630` |
+| `Platform.GameHost.Tests` | `CleopatraFramesTests` — **khung vàng**: cả 33 khung của bản ghi dựng lại từ lưới của chính nó và so **từng khoá** (ba phiên một lượt, vòng miễn phí 11 khung kể cả cú nổ, bàn bonus 13 khung, ba lượt gamble), cộng khung `join`, khung vào lại, khung lấy tiền về, năm khoá quỹ và lịch sử (hàng, cuộn, một bước, thẻ gamble) |
+| `Platform.Ledger.Tests` (bản này) | `CleopatraSchemaTests` — V1056 trên PostgreSQL thật: công tắc đóng, `session_game`, năm quỹ bằng đúng `CleopatraGame.Pools`/`.Ladder`, không dòng nào trong `game.slot_pool` |
+| gói sau | `Platform.Identity.Tests` `*Cc30Slot*`, e2e `genb-cleopatra-flow.mjs` và `cc30slot-admin.mjs` với `E2E_CC30_GAME=630` |
 
 **Phép đột biến (27/12/2026, CLAUDE.md §4).** Chốt kiểm được chứng minh là kêu, không phải đồ trang trí:
 
@@ -209,6 +216,13 @@ Khôi phục bằng **ghi tệp mới** (`os.replace`, mtime mới — không `c
 (`main = won + jackpot_won + boost − total_bet`) **giữ nguyên `version`**: lượt gamble mang version 1 và đúng là bị trừ tiền
 đem nhân, nên nó tính đúng. Chỉ chỗ góp hũ ở dòng 152 mới phải đọc theo lệnh.
 
+**Ba chỗ bản ghi sửa lại thiết kế (gói 2).** Khung vàng bắt được ba điều mà đọc mã client không ra:
+
+1. `winJackpotAmount` **dính** từ khung nổ tới khung cuối của phiên (bước 10→14), không chỉ ở khung nổ. Không phải trường của
+   phiên: khung tính nó bằng `SessionWon − bet.Pay(session.WonCoins)` — luật đếm xu, quỹ trả tiền, phần chênh **là** quỹ.
+2. `bonus1Transform` luôn **bằng** `bonus1`, dù "transform" ở mọi ô khác nghĩa là "như lúc rơi" (xem hợp đồng §4).
+3. `isFinished` của khung gamble là của **lượt** (`false` khi còn lượt), không phải của hàng phiên (xong ngay khi ghi).
+
 ## 12. Còn lại
 
-- Gói 2: dây (`CleopatraFrames`), migration, sảnh, lịch sử; gói 3: trang quản trị + chơi thử trên client thật ở hai cổng.
+- Gói 3: trang quản trị + chơi thử trên client thật ở hai cổng.

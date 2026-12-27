@@ -172,6 +172,9 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
   const won = (board?.bySource ?? []).reduce((sum, s) => sum + s.won, 0)
   const sessions = (board?.bySource ?? []).reduce((sum, s) => sum + s.sessions, 0)
   const drawn = (board?.bySource ?? []).find((s) => s.source === 1)
+  // The gamble is counted apart (V1057): it pays back every coin it takes, so counting it with the spins would pull the return
+  // towards 100 % and hide what the machine gives back. A version with no gamble has three zeroes here and no card.
+  const gamble = board?.gamble ?? { rounds: 0, bet: 0, won: 0 }
   const waiting = (board?.orders ?? []).filter((o) => o.status === 1)
   const recent = useMemo(() => board?.recent ?? [], [board])
   const idsKey = recent.map((r) => r.id).join(',')
@@ -267,6 +270,13 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
         <Kpi label="Hũ đang giữ" value={<Running value={held} />} sub={`${pools.length} quỹ`} tone="gold" />
         <Kpi label="Nhà cái giữ lại" value={<HouseNet value={bet - won} big />} sub={`${money(sessions)} phiên · cược ${compact(bet)}`} />
         <Kpi label="Trả lại (RTP)" value={percent(rtpOf(bet, won))} sub={drawn ? `phần tự rút: ${percent(rtpOf(drawn.bet, drawn.won))}` : 'chưa có phiên nào'} />
+        {gamble.rounds > 0 ? (
+          <Kpi
+            label="Nhân đôi (tính riêng)"
+            value={<HouseNet value={gamble.bet - gamble.won} big />}
+            sub={`${money(gamble.rounds)} lượt · đặt ${compact(gamble.bet)} · trả lại ${percent(rtpOf(gamble.bet, gamble.won))}`}
+          />
+        ) : null}
         <Kpi
           label="Auto thua"
           value={`${((game?.autoLoseBp ?? board?.autoLoseBp ?? 0) / 100).toFixed(2).replace('.', ',')}%`}
@@ -520,6 +530,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
           <p className="sl-sub">
             Lưới là <b>lượt quay tính tiền</b> mở phiên, vẽ bằng ký hiệu của chính game; ô sáng là ô ăn tiền
             {art.mark ? <> và {art.mark.name.toLowerCase()}</> : null}. Bấm một dòng để xem cả các lượt miễn phí.
+            {gamble.rounds > 0 ? ' Lượt nhân đôi là phiên riêng, không có lưới, và không tính vào tỉ lệ trả của máy.' : ''}
           </p>
         ) : null}
         {recent.length === 0 ? (
@@ -555,7 +566,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
                       {art ? (
                         <td>{paid?.grid ? <Grid art={art} grid={paid.grid} /> : <span className="sl-sub">—</span>}</td>
                       ) : null}
-                      <td>mức {s.betLevel}</td>
+                      <td>{s.gamble ? <span className="sl-pill accent">Nhân đôi</span> : `mức ${s.betLevel}`}</td>
                       <td className="num">{money(s.bet)}</td>
                       <td className="num">{money(s.won)}{s.pops > 0 ? <span className="sl-pill accent">nổ hũ</span> : null}</td>
                       <td><span className={`sl-pill${s.source === 1 ? '' : ' warn'}`}>{SOURCE_NAMES[s.source] ?? s.source}</span></td>

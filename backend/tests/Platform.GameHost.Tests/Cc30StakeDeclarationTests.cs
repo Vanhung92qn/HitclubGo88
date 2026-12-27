@@ -26,7 +26,7 @@ public sealed class Cc30StakeDeclarationTests
             // The join (a session resumed), the session's later steps, its glt; a trial session's later steps (no money) and its end.
             "Cc30SlotWire.Join", "Cc30SlotWire.FreeSpinOption", "Cc30SlotWire.FreeSpin", "Cc30SlotWire.MiniGame", "Cc30SlotWire.Respin",
             "Cc30SlotWire.LatestState", "Cc30SlotWire.TrialFreeSpinOption", "Cc30SlotWire.TrialFreeSpin", "Cc30SlotWire.TrialMiniGame",
-            "Cc30SlotWire.TrialRespin", "Cc30SlotWire.TrialLeave",
+            "Cc30SlotWire.TrialRespin", "Cc30SlotWire.TrialGamble", "Cc30SlotWire.TrialLeave",
         ]),
         ["xidach2422"] = (typeof(XiDachAutoDrawTo21Game), "XiDach/AutoDrawTo21/XiDachAutoDrawTo21Session.cs", XiDachAutoDrawTo21Game.StakeRequests,
         [
@@ -100,7 +100,7 @@ public sealed class Cc30StakeDeclarationTests
             .ToArray();
 
         // It saw the map: every request of the family is in it but glt, which is sent as itself (GSS:725).
-        Assert.Equal(12, renamed.Length);
+        Assert.Equal(14, renamed.Length);
         Assert.Contains(("client-normal-spin-request", Cc30SlotWire.NormalSpin), renamed);
         Assert.All(renamed, pair => Assert.Equal(
             Cc30SlotGame.StakeRequests.Contains(pair.Short),

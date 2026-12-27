@@ -62,11 +62,26 @@ internal interface ICc30SlotFrames
     JsonObject? HistoryRowMetaData(Cc30SessionLine line) => null;
 
     /// <summary>
+    /// The answer to a gamble request that stakes nothing — the player taking their win instead of gambling it
+    /// (<c>gg</c>/<c>ggt</c> with a <c>totalBet</c> of 0). No money moves and nothing is written, so there is no step to build a
+    /// frame from: the version writes one itself, out of the command and what the player keeps. Null for a version with no
+    /// gamble (<see cref="Games.Slots.Cc30.ICc30SlotGamble"/>), whose seat never asks.
+    /// </summary>
+    /// <param name="publicId">The id the frame carries: the command's own, taken once and kept for every attempt of it.</param>
+    /// <param name="won">What the player keeps: what their newest session paid.</param>
+    JsonObject? Collected(Guid publicId, long won, string commandId) => null;
+
+    /// <summary>
     /// The version's lines, as a row of getHistoryUserSpins tells them (<c>bettingLines</c>): read where the version pays fixed lines (its
     /// config's PAY_LINE_ALLWAYS false: cc-common r006/SlotBetCellHistory.ts:73; the slotlib cell r110/BetCellHistoryModule.ts:113-115);
     /// null for a version paying ways, whose cell shows its own text instead.
+    /// 🔴 A node, not a number, because the two readings of this one field want different SPELLINGS of the same count. The slotlib cell
+    /// takes either (<c>Number(e) &gt; 0 ? "" + Number(e)</c>, T307/BetCellHistoryModule.ts:92-97), but the older cc-common cell counts the
+    /// commas of a LIST (<c>t.bettingLines.match(/,/g)</c>, T244/BetCellHistory.js:59), so a version whose own cell calls that base before
+    /// writing its own label — Linh Châu Ất Tỵ's does — throws on a JSON number and needs the count as text. Every other version sends a
+    /// number, as it always has.
     /// </summary>
-    int? BettingLines => null;
+    JsonNode? BettingLines => null;
 }
 
 /// <summary>What every version's frames write alike.</summary>

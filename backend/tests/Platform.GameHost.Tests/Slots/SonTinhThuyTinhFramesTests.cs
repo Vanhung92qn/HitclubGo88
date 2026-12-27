@@ -244,7 +244,7 @@ public sealed class SonTinhThuyTinhFramesTests
         Assert.Equal("normal", detail["mode"]!.GetValue<string>());
         Assert.Equal(20, detail["bettingLines"]!.GetValue<int>());
         Assert.Equal(bet.Coin, detail["betDenom"]!.GetValue<long>());
-        Assert.Equal(SonTinhThuyTinhSymbols.Lines, ((ICc30SlotFrames)Frames).BettingLines!.Value);
+        Assert.Equal(SonTinhThuyTinhSymbols.Lines, ((ICc30SlotFrames)Frames).BettingLines!.GetValue<int>());
     }
 
     /// <summary>

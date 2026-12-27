@@ -71,7 +71,7 @@ Thân lồng dưới `data["9988"].data` (biến thể A). Các ô TDATA thật 
 | `winAmount` | 18 | **tổng** phiên đã trả, kể cả hũ |
 | `bonusGameTotal` · `bonusPlayRemain` · `bonusGameRemain` | 13/13/12 | 3 · 1 · số lượt quay lại còn |
 | `freeGameTotal` · `freeGameRemain` · `freeGameTableFormat` · `freeGameWinAmount` | 11/10/10/10 | 10 · còn mấy lượt · `[3,3,3,3,3]` · tiền các lượt miễn phí trả, **không** kể hũ |
-| `winJackpotAmount` | 5 | tiền hũ của phiên |
+| `winJackpotAmount` | 5 | tiền hũ của phiên — **dính**, từ khung nổ tới khung cuối (bước 10→14), không chỉ ở bước nổ |
 | `normalGamePayLines` · `normalGameWinAmount` | 2 | các cách của lượt tính tiền |
 | `expiredTime` · `savedTimeOfPlaySession` | 6 | đếm ngược của gamble (cũng có trong `extend`) |
 | `isTrialMode` · `trialWallet` · `trialJpl` | 33 | chỉ của chế độ chơi thử |
@@ -93,9 +93,16 @@ Thân lồng dưới `data["9988"].data` (biến thể A). Các ô TDATA thật 
 `amount` = `payableSymbol × combination × multiplier × xu`. Không có chỉ số dòng trên dây: `T519/SlotTablePayline9988.js`
 `showNormalPayline(symbolId, winReelCount)` tự tô mọi ô mang ký hiệu đó (hoặc `"K"`) trên các cuộn `0…winReelCount-1`.
 
-**Chuỗi `bonus` / `bonus1`**: `"index;value"` (`convertBonus`). `bonusTransform` / `bonus1Transform` là bàn **như lúc rơi**,
-`bonus` / `bonus1` là bàn **còn lại sau khi Thần RA gom**. `T519/InterlacedTable9988.js` `stopSpinWithEffect` vẽ cái trước,
-`changeMatrix` (vào lại) vẽ cái sau.
+**Chuỗi `bonus` / `bonus1`**: `"index;value"` (`convertBonus`). `bonusTransform` là bàn **như lúc rơi** (mọi con Bọ trên bàn
+trước khi gom), `bonus` là bàn **còn lại sau khi Thần RA gom**. `T519/InterlacedTable9988.js` `stopSpinWithEffect` vẽ cái
+trước, `changeMatrix` (vào lại) vẽ cái sau.
+
+🔴 `bonus1Transform` thì **không** theo lối đó: nó luôn **bằng** `bonus1`. Bước 16 của TDATA — lượt duy nhất có Thần RA rơi —
+ghi `"0;424"`, `"10;424"` ở **cả hai** ô, tuy lúc rơi hai con RA còn trắng tay. Server ta ghi y vậy: cả hai ô lấy từ bàn
+**sau** khi gom.
+
+🔴 Thứ tự trong `bonusTransform` **không** phải lúc nào cũng tăng dần: bước 19 ghi `"9;88"`, `"4;38"`, `"13;18"`. Client đọc
+từng mục một và tự xếp lại theo ô, nên thứ tự không phải một phần của hợp đồng — tập hợp mới là.
 
 ## 5. Bản ghi thật của server cũ
 
@@ -150,6 +157,21 @@ Hình dạng server (lead chốt 27/12/2026): **mỗi lượt `gg` là một phi
 bước `command = 6`, `version = 1`, `total_bet` = tiền đem nhân, `won` = 0 hoặc 2×. Lý do và các điều kiện kiểm:
 [`THIET-KE-SLOT-BI-MAT-CLEOPATRA.md`](THIET-KE-SLOT-BI-MAT-CLEOPATRA.md) §5.
 
+🔴 `isFinished` của khung gamble là của **lượt**, không phải của hàng phiên: `false` khi còn lượt (TDATA `gambleSpin` 4 rồi
+3), `true` ở lượt kết thúc cuộc gamble — thua, hoặc thắng lượt thứ năm. Hàng phiên thì xong ngay khi ghi, vì tiền đã vào ví
+sau mỗi lượt; nếu khung cũng nói "xong" thì `_checkGambleAvailable` (`SlotGameWriter9988.js:928-935`, đòi `isFinished` và
+một khoản thắng) sẽ mời gamble lần nữa đè lên lượt đang chơi. Bỏ ngang giữa chừng không mất gì: `join` chỉ nối lại phiên
+**chưa** xong (GSS:1129) và kho không giữ phiên nào mở.
+
+Lấy tiền về (`totalBet` = 0) trả một khung `gambleResult: {}` với `winAmount` là khoản giữ lại, `isFinished: true`, và **id
+riêng của lệnh** — không phải id phiên vừa lấy tiền: gửi lại id cũ ở `version` cũ sẽ bị `_checkMismatchData` đọc ra là bước
+lộn thứ tự.
+
+`extend.expiredTime` / `extend.savedTimeOfPlaySession` server ta luôn gửi **0 / 0**, như 27 trong 33 khung ghi được. Client
+đọc 0 là "không có hạn nào" và tự đếm 58 giây theo đồng hồ của nó (`SlotGameDirector9988.js:347`,
+`GambleGameDirector9988.js:87`; `expiredTime` qua `getGambleExpireData` thành −3.000, vẫn truthy, nên `getTimeRemain` ra
+≈55 giây). Nhờ vậy khung không cần đồng hồ nào — `Cc30SlotHosting.Version` dựng khung không có dịch vụ.
+
 Dòng lịch sử của một lượt gamble mang `metaData.prevPlaySessionId` và `metaData.gambleUserBet`; client tự dán nhãn
 `"GambleX2"` thay cho `"243"` (`T517/BetCellHistory9988.js:52-57`).
 
@@ -165,8 +187,12 @@ Dòng lịch sử của một lượt gamble mang `metaData.prevPlaySessionId` v
 | Bàn bonus trả từng bước hay một lần? | **một lần, ở bước cuối** | chỉ khung bước 27 có `winAmount` |
 | Thần RA cũ có gom lại không? | **không** | `bonus1` đứng im `"0;424"`, `"10;424"` suốt bước 17→27 |
 
-## 11. Chỗ cắm trong nền (gói 2)
+## 11. Chỗ cắm trong nền (gói 2 — xong)
 
-Theo [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md): `Cc30Slots.All`, `Cc30SlotHosting.Version`, `Cc30LobbyTiles.All`,
-`WireDialect`, `jackpotConfig.json` (đã có sẵn ô `kts_9988`), `SimmsJsonRest.AllGamesHistory`, `HistoryRounds`, `BannerTaps`,
-migration V1056, mục admin `cc30Slots.ts` — và cửa `gg` của họ (`Cc30SlotSessionStore`), là phần tầng họ còn lại.
+Theo [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md): `Cc30Slots.All`, `Cc30SlotHosting.Version` (`CleopatraFrames`),
+`Cc30LobbyTiles.All`, `WireDialects.GamesOf`, `SimmsJsonRest.AllGamesHistory` (ô `Text`: `kts_9988` **có** trong
+`allowShowGameYourBet`), `HistoryRounds` (tên, mã `CL`, dòng kết quả), migration V1056 — và cửa `gg` của họ
+(`Cc30SlotWire`, `Cc30SlotGame.GambleAsync`/`CollectAsync`, `Cc30SlotTrial.Gamble`, `Cc30SlotSessionStore.GambleAsync`,
+`Cc30SessionLine.GambleFollows`, `ICc30SlotFrames.Collected`), là phần tầng họ còn lại.
+
+`jackpotConfig.json` và `BannerTaps` đã có sẵn ô `kts_9988` — không phải thêm. Mục admin `cc30Slots.ts` là gói 3.

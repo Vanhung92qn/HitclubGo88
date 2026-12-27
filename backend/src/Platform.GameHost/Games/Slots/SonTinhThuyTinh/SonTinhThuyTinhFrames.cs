@@ -297,7 +297,7 @@ internal sealed class SonTinhThuyTinhFrames : ICc30SlotFrames
     }
 
     /// <summary>The twenty fixed lines, which a row of getHistoryUserSpins shows as its own label (S/T536/BetCellHistory9999b.js:53).</summary>
-    public int? BettingLines => Lines;
+    public JsonNode? BettingLines => JsonValue.Create(Lines);
 
     /// <summary>What the client calls each mode of a step, in the scroll and in the detail (BetDetailHistory9999b.js:18-26).</summary>
     private static string ModeOf(PlayCommand command) => command switch

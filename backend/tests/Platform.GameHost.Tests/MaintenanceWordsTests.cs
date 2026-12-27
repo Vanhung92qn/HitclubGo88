@@ -22,15 +22,16 @@ public sealed class MaintenanceWordsTests
     private static readonly short[] ProductionGames =
     [
         1, 2, 4, 5, 6, 7, 8, 100, 199, 206, 302, 313, 320, 321, 322, 323, 324, 327, 328, 400, 407, 420, 435,
-        601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 620, 621, 624, 625, 627, 631,
-        2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305, 2306, 2400, 2407, 2415, 2422, 2506, 2507, 3001, 3012, 4012,
+        601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 620, 621, 622, 623, 624, 625, 627, 628, 629, 630, 631, 632, 633,
+        2001, 2002, 2004, 2005, 2007, 2008, 2009, 2012, 2100, 2202, 2204, 2303, 2305, 2306, 2400, 2407, 2415, 2420, 2422, 2506, 2507, 3001, 3012, 3407, 4012,
     ];
 
     /// <summary>
-    /// Sunwin's own card versions, which share their names with the Hitclub and Go88 versions of the same games: no portal reaches both —
-    /// the generation-B tables take 2001, 3001, 2002, 2004, 2005, 2007 and 2008, "never Sunwin's" (SocketDialects.SimmsJsonTables).
+    /// Sunwin's own versions, which share their names with the Hitclub and Go88 versions of the same games: no portal reaches both — the
+    /// generation-B tables take 2001, 3001, 2002, 2004, 2005, 2007 and 2008, "never Sunwin's" (SocketDialects.SimmsJsonTables), and their one
+    /// Baccarat is 2420.
     /// </summary>
-    private static readonly short[] SunwinCardVersions = [1, 2, 4, 5, 7, 8];
+    private static readonly short[] SunwinVersions = [1, 2, 4, 5, 7, 8, 420];
 
     [Fact]
     public void The_lines_say_what_closes_from_when_to_when_in_Vietnams_time()
@@ -56,7 +57,7 @@ public sealed class MaintenanceWordsTests
         // game it does not know, is never told as a game's.
         var names = ProductionGames.Select(MaintenanceWords.NameOf).ToArray();
         Assert.All(names, name => Assert.False(name.StartsWith("Game ", StringComparison.Ordinal), name));
-        var reachedTogether = ProductionGames.Except(SunwinCardVersions).Select(MaintenanceWords.NameOf).ToArray();
+        var reachedTogether = ProductionGames.Except(SunwinVersions).Select(MaintenanceWords.NameOf).ToArray();
         Assert.Equal(reachedTogether.Length, reachedTogether.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal("Lô Đề", MaintenanceWords.NameOf(302));
         Assert.Equal("Lô Đề Siêu Tốc", MaintenanceWords.NameOf(2303));

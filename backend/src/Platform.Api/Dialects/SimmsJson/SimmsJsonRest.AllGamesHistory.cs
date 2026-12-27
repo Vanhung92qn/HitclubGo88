@@ -77,13 +77,22 @@ internal static partial class SimmsJsonRest
             [2422] = new("ktc_7994", "Xi Dach"),                          // :167; gameNameConvert :151; not in allowShowGameYourBet
             [620] = new("kts_9985", "TW:The Witcher"),                    // T589/LobbyConstants.ts:49; gameNameConvert :135; not in allowShowGameYourBet
             [621] = new("kts_9831"),                                      // T589/LobbyConstants.ts:61 (WUKONG); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [622] = new("kts_9906"),                                      // T589/LobbyConstants.ts:55 (MEOU); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [623] = new("kts_9848"),                                      // T589/LobbyConstants.ts:62 (LINHCHAUATTY), both portals; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [624] = new("kts_9998", "AKTV:An Khe Tra Vang"),              // T589/LobbyConstants.ts:21; gameNameConvert :129; not in allowShowGameYourBet
             [625] = new("kts_9999", "STTT:Son Tinh Thuy Tinh"),           // T589/LobbyConstants.ts:32; gameNameConvert :128 (Go88 :127); not in allowShowGameYourBet
             [627] = new("kts_9987"),                                      // T589/LobbyConstants.ts:51 (FIVEDRAGON), GAMEID T642:157; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [628] = new("kts_9991"),                                      // T589/LobbyConstants.ts; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [629] = new("kts_9968", "FortuneGong:FortuneGong"),         // T589/LobbyConstants.ts:52 (FORTUNE_GONG), GAMEID T642:171; gameNameConvert :141 (Hitclub :142); not in allowShowGameYourBet
+            [630] = new("kts_9988", "AiCap:Bi Mat Cleopatra", AllGamesCell.Text), // T589/LobbyConstants.ts:46; gameNameConvert :134; IS in allowShowGameYourBet (T607/RMCGameYourBetOK.ts:13) and has no case of its own, so plain text (LSCAllItem.ts:194-195)
             [631] = new("kts_9710"),                                      // T589/LobbyConstants.ts:63; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [632] = new("kts_9697"),                                      // the lobby's own tile (no LobbyConstants line); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [633] = new("kts_9809"),                                      // not in LobbyConstants.ts at all: the id is the captured lobby's (go88 :2409, hitclub :1032); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [2420] = new("ktrng_3997"),                                   // :166 (H T643 :164); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2507] = new("ktrng_3919"),                                   // the lobby's tile (both captures): GAMEID has no line for it, nor gameNameConvert a key; not in allowShowGameYourBet
+            [3407] = new("ktrng_3932"),                                   // :164 (H T643 :162); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131
             [3001] = new("vgcg_11"),                                      // :137

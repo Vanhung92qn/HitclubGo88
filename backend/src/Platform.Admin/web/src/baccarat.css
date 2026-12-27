@@ -1,7 +1,9 @@
-/* Baccarat Kim Tài — chỉnh cầu (docs/THIET-KE-BACCARAT.md §4.11). Kim Tài's own palette, read off the client's art (the
-   owner's assets, served from /baccarat/): Cái gold, Con orchid, Hoà ember, the pairs azure; the table a deep violet felt
-   with a gold rim. Everything is scoped under .bac so the rest of the admin keeps its indigo system. A real stylesheet: the
-   admin CSP is default-src 'self' with no 'unsafe-inline' (baucua.css). */
+/* Baccarat — chỉnh cầu, ONE page a version (docs/THIET-KE-BACCARAT.md §4.11). Kim Tài's own palette, read off the client's
+   art (the owner's assets, served from /baccarat/): Cái gold, Con orchid, Hoà ember, the pairs azure; the table a deep violet
+   felt with a gold rim. A version with art of its own takes the gate colours of THAT art under a class of its own
+   (.bac.v2420 below) — the stage and the cards alone: the panel, the background and the system colours never move, because
+   the owner has said he does not want the page wrapped in a game's skin. Everything is scoped under .bac so the rest of the
+   admin keeps its indigo system. A real stylesheet: the admin CSP is default-src 'self' with no 'unsafe-inline' (baucua.css). */
 
 .bac {
   --bac-player: #c026d3;
@@ -22,6 +24,28 @@
   --bac-felt-muted: rgba(236, 226, 255, .62);
   --bac-cell: 26px;
 }
+
+/* Baccarat Classic 2420 (the Ktek bundle ktek_rng_3997): its gates' own colours — Con xanh lơ, Cái đỏ, Hoà xanh lá, đôi bạc.
+   The three gate colours and the pair's are the averages of the most saturated pixels of this version's own sprites, not a
+   choice (public/baccarat-classic/SOURCES.md); each -hi is that colour lightened for text on the dark felt. The felt, the
+   gold rim and every other variable stay the family's. Its felt words are two lines where Kim Tài's are one, so its labels
+   stand a little taller. */
+.bac.v2420 {
+  --bac-player: #3ac4e1;
+  --bac-player-rgb: 58, 196, 225;
+  --bac-player-hi: #a5ecf8;
+  --bac-banker: #dc2d2d;
+  --bac-banker-rgb: 220, 45, 45;
+  --bac-banker-hi: #fca5a5;
+  --bac-tie: #12810b;
+  --bac-tie-rgb: 18, 129, 11;
+  --bac-tie-hi: #86efac;
+  --bac-pair: #939393;
+  --bac-pair-rgb: 147, 147, 147;
+  --bac-pair-hi: #e2e8f0;
+}
+.bac.v2420 .bac-box-label { height: 30px; }
+.bac.v2420 .bac-hand-label { height: 30px; }
 
 /* ---------- the page's top: the felt and the controls side by side ---------- */
 .bac-top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }

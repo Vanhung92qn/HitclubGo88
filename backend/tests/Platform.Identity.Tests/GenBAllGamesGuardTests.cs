@@ -46,7 +46,9 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [4012] = LedgerReferenceKind.BauCuaRound,
         [2422] = LedgerReferenceKind.XiDachRound,
         [2407] = LedgerReferenceKind.SicboRound,
+        [2420] = LedgerReferenceKind.BaccaratRound,
         [2507] = LedgerReferenceKind.RongHoRound,
+        [3407] = LedgerReferenceKind.SicboRound,
         [2400] = LedgerReferenceKind.BanCaSession,
         [2001] = LedgerReferenceKind.TableRound,
         [3001] = LedgerReferenceKind.TableRound,
@@ -71,10 +73,17 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [607] = LedgerReferenceKind.DaoVangSession,
         [620] = LedgerReferenceKind.Cc30SlotSession,
         [621] = LedgerReferenceKind.Cc30SlotSession,
+        [622] = LedgerReferenceKind.Cc30SlotSession,
+        [623] = LedgerReferenceKind.Cc30SlotSession,
         [624] = LedgerReferenceKind.Cc30SlotSession,
         [625] = LedgerReferenceKind.Cc30SlotSession,
         [627] = LedgerReferenceKind.Cc30SlotSession,
+        [628] = LedgerReferenceKind.Cc30SlotSession,
+        [629] = LedgerReferenceKind.Cc30SlotSession,
+        [630] = LedgerReferenceKind.Cc30SlotSession,
         [631] = LedgerReferenceKind.Cc30SlotSession,
+        [632] = LedgerReferenceKind.Cc30SlotSession,
+        [633] = LedgerReferenceKind.Cc30SlotSession,
     };
 
     /// <summary>

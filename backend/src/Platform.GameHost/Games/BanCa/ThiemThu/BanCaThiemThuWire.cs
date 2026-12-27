@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.BanCa;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Protocol.BanCa;
@@ -14,10 +15,10 @@ namespace Platform.GameHost.Games.BanCa.ThiemThu;
 internal sealed class BanCaThiemThuWire : IBanCaWire
 {
     /// <summary>
-    /// "avatar_NN" of the player's id, as before: the default its id gives, whatever it chose (<c>Cc30Rest.AvatarOf</c>, the frame of that
-    /// name, CC/r001/utils2.ts:245-275).
+    /// "avatar_NN" of the player's id, as before: the default its id gives, whatever it chose (the frame of that name,
+    /// CC/r001/utils2.ts:245-275) — Sunwin's own spelling (<see cref="AvatarUrls"/>), not the generation-B atlas's.
     /// </summary>
-    public string AvatarOf(long playerId, short? avatarId) => Cc30Rest.AvatarOf(playerId);
+    public string AvatarOf(long playerId, short? avatarId) => Path.GetFileNameWithoutExtension(AvatarUrls.UrlFor(playerId));
 
     /// <summary>1007 an array (docs §3.3): room 1's 0, then rooms 3 and 4 — room 4's 2033 reads its own entry unguarded.</summary>
     public JsonObject LobbyJackpots(IReadOnlyDictionary<RoomKind, long> amounts) =>

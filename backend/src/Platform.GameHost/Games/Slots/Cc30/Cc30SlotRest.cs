@@ -204,7 +204,7 @@ internal static class Cc30SlotRest
         [property: JsonPropertyName("selectedOption")] int SelectedOption,
         [property: JsonPropertyName("freeGameTotal")] int FreeGameTotal,
         [property: JsonPropertyName("totalFreeWinAmount")] long TotalFreeWinAmount,
-        [property: JsonPropertyName("bettingLines"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BettingLines,
+        [property: JsonPropertyName("bettingLines"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonNode? BettingLines,
         [property: JsonPropertyName("metaData"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? MetaData = null);
 
     private sealed record DetailPage(

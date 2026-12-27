@@ -148,7 +148,29 @@ Kỳ vọng **5,66** cửa mỗi ván; 99,78 % số ván có ít nhất một.
    tròn lên (181 → 272) nên tính lại là có đường trôi.
 3. **Gửi `gb` SAU KHI COMMIT.** Không gửi gì về Tụ Phú Quý trước lúc đóng cược — kể cả cho khách ảo và bot.
 4. **Quyết toán đọc số đã lưu**, không rút lại, không tra bảng. Ván chết giữa chừng rồi chạy lại dùng đúng bộ cửa đã ghi.
-5. Cột mới trên bảng ván của họ phải cho **NULL** để ván 407 và 2407 không cần backfill.
+5. Không thêm cột vào `game.sicbo_round` mà thêm **bảng con** `game.sicbo_round_rich_gate` (§4.10): ván 407 và 2407
+   không có dòng nào ở đó nên không cần backfill — đúng cái mà "cột cho NULL" nhắm tới.
+
+### 4.10 Bảng ván: `game.sicbo_round_rich_gate` (V1009)
+
+Tổ trưởng hỏi **cột cho NULL trên bảng ván**. Làm bằng **bảng con** thay vì cột, lý do ghi ngay đầu V1009:
+
+- **Không phải backfill một dòng nào** — đúng mục đích của "cột cho NULL" (bài học V554, 2026-12-08: `UPDATE` backfill
+  trên bảng đầy dòng đánh thức trigger `BEFORE UPDATE` và giết migrator).
+- Một ván nâng được tới **42 cửa**, một cặp cột không chứa nổi.
+- Mọi bất biến mà C# giữ thì DB cũng giữ, bằng `CHECK` và bằng khoá chứ không bằng quy ước (CLAUDE.md §3): một cửa
+  một lần mỗi ván (khoá chính `(round_id, gate)`), tỉ lệ mới **luôn cao hơn** tỉ lệ gốc, huy hiệu "×2" đúng gấp đôi và
+  "×3" đúng gấp ba, và **không bao giờ** nâng Cược một mặt (cửa 33–38).
+
+Hai trigger khoá cửa lại:
+
+- `trg_sicbo_round_rich_gate_assert_insert_at_close` (`AFTER INSERT` theo **câu lệnh**, bảng chuyển tiếp `written`): đọc ván
+  `FOR SHARE` và đòi trạng thái = 2, nên dòng chỉ vào được trong chính giao dịch đóng cược (`GAM03`).
+- `trg_sicbo_round_rich_gate_never_changes` (`BEFORE UPDATE OR DELETE` theo dòng): luôn ném `GAM03`.
+
+Vai trò runtime chỉ có `SELECT` và `INSERT`: không `UPDATE`, không `DELETE` — ổ khoá thứ hai trên cùng cánh cửa.
+
+Công tắc `game_switch` của 3407 do V1009 đặt **ĐÓNG**; mở bằng `game-switch 3407 open` khi bài chơi thử đạt ở cả hai cổng.
 
 ### 4.9 Trần cược và khoảng an toàn JavaScript
 
@@ -211,15 +233,31 @@ Phép đột biến đã chạy (CLAUDE.md §4):
 
 Cả hai lần khôi phục bằng cách ghi tệp mới (mtime mới) rồi dựng lại `--no-incremental`; sau khôi phục 154/154, 0 bỏ qua.
 
-Còn phải có (gói sau, khi cắm vào kho ván và máy chủ):
+Đã có (gói kho ván) — `SicboRichGateTests`, 5 bài trên PostgreSQL thật qua vai trò runtime:
 
-- Ván chết giữa chừng sau khi đóng cược: lần chạy lại đọc đúng bộ cửa đã ghi, không rút lại.
-- Admin đặt kết quả rồi mà bộ cửa vẫn là bộ đã ghi lúc đóng cược.
-- Khung `gb` chỉ rời máy chủ sau COMMIT.
+- Đóng cược ghi đúng bộ cửa nó rút (Đôi 2 ×2 = 22, Tổng 9 ×3 = 21), đọc lại y nguyên; Dragon không hỏi nguồn ngẫu
+  nhiên lần nào và không ghi dòng nào.
+- Quyết toán trả theo tỉ lệ ĐÃ LƯU và ván vẫn cân tới từng xu (đặt 18.000, trả 236.000, quỹ nhà xuống đúng 218.000).
+- Máy chủ chết sau khi đóng cược: máy tiếp quản cầm một nguồn ngẫu nhiên **ném lỗi nếu bị hỏi**, vẫn trả đúng 1:21.
+- Admin đặt kết quả (6-6-6) và auto thua 100 %: bộ cửa vẫn là bộ đã ghi lúc đóng cược.
+- DB từ chối: chèn khi ván còn mở (`GAM03`), nâng Cược một mặt, huy hiệu nói dối, "nâng" không cao hơn, `UPDATE` và
+  `DELETE` (`GAM03` với chủ DB, `42501` với vai trò runtime).
+
+Phép đột biến của gói kho ván:
+
+3. Quyết toán bỏ tham số `raised` ⇒ hai bài tiền ĐỎ (295.000 thành 155.000, 300.000 thành 160.000) — đúng phần chênh lệch
+   giữa 1:21 và 1:7.
+4. Đóng cược rút mà không ghi (bỏ `WriteRichGatesAsync` ở đường đóng thường) ⇒ bốn bài ĐỎ.
+
+Khôi phục bằng cách ghi tệp mới rồi dựng lại `--no-incremental`; sau khôi phục 62/62 bài Sicbo của
+`Platform.Ledger.Tests` xanh, 0 bỏ qua.
+
+Còn phải có (gói dây):
+
+- Khung `gb` / `gbw` chỉ rời máy chủ sau COMMIT.
 
 ## 9. Còn lại
 
-- Đăng ký `SicboVariants.Super` và cho `SicboVariant` mang `GateBonusOdds` (gói sau).
-- Cột ván, bảng DB, đối soát, bốn chỗ đếm của một game mới.
+- Đối soát và bốn chỗ đếm của một game mới.
 - Trang chỉnh cầu của admin (mẫu Sun Rồng bản 2), ảnh chụp 390×844 và 1440×900, sáng và tối.
-- Hợp đồng dây (sẽ đặt cạnh hợp đồng của Dragon) và một dòng trong [`README.md`](README.md).
+- Khung dây theo [`HOP-DONG-SICBO-SUPER.md`](HOP-DONG-SICBO-SUPER.md) (khảo sát xong 28/12; mục 13 của nó liệt kê chỗ còn phải đọc).

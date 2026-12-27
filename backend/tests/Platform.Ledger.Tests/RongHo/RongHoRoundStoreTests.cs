@@ -6,8 +6,8 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Ledger.Tests.RongHo;
 
 /// <summary>
-/// Rồng Hổ's rounds in the database (docs/THIET-KE-RONG-HO.md §4-5): the cards at the open, additive bets taken whole and
-/// never twice, the close (and auto-lose in it), a settlement against the house to the coin — a tie's refunds included —,
+/// Rồng Hổ's rounds in the database (docs/THIET-KE-RONG-HO.md §4-5): the cards at the open, bets naming a gate's total
+/// taken whole and never twice, the close (and auto-lose in it), a settlement against the house to the coin — a tie's refunds included —,
 /// voids, and the escrow brake; on real PostgreSQL, through the runtime role, every money result read back from the ledger.
 /// Expected amounts are worked out by hand from the paytable (Dragon/Tiger 2x, tie 10x, colour gates 4x, a tie refunds every
 /// other gate), never by the code under test.
@@ -214,11 +214,12 @@ public sealed class RongHoRoundStoreTests(PostgresFixture fixture)
         var p2 = await world.Players.PlayerAsync(Funds, Ct);
         var house = await world.HouseCapitalAsync();
 
-        // Ten batches each, sent at once; each batch one request of 1,000 on its own idx.
+        // Ten batches each, sent at once; each batch one request naming the gate's total after one more 1,000 chip. In
+        // whatever order they land, each takes what its total is above what the round holds: 10,000 a player in all.
         await Task.WhenAll(Enumerable.Range(1, 10).SelectMany(i => new[]
         {
-            world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, i, (Gate.Tiger, 1_000))),
-            world.BetAsync(round.Id, Ct, RongHoWorld.Request(p2, i, (Gate.DragonBlack, 1_000))),
+            world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, i, (Gate.Tiger, i * 1_000))),
+            world.BetAsync(round.Id, Ct, RongHoWorld.Request(p2, i, (Gate.DragonBlack, i * 1_000))),
         }));
 
         Assert.Equal(20_000, await world.EscrowAsync(round.Id, Ct));
@@ -229,6 +230,190 @@ public sealed class RongHoRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(130_000, await world.BalanceAsync(p2.Main, Ct));
         Assert.Equal(house - 20_000, await world.HouseCapitalAsync());
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+    }
+
+    /// <summary>
+    /// A request names the gate's TOTAL: four taps of a 1,000,000 chip on Rồng are four requests naming 1, 2, 3 then
+    /// 4 million, and the round holds 4,000,000 — not the 10,000,000 an additive reading would have taken.
+    /// </summary>
+    [Fact]
+    public async Task Requests_naming_a_gates_growing_total_take_only_what_each_adds()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(10_000_000, Ct);
+
+        foreach (var index in Enumerable.Range(1, 4))
+        {
+            var request = RongHoWorld.Request(p1, index, (Gate.Dragon, index * 1_000_000L));
+            var answer = (await world.BetAsync(round.Id, Ct, request)).Answers[request.RequestId];
+            Assert.Equal((RongHoBetFate.Taken, index * 1_000_000L), (answer.Fate, answer.Stakes[(int)Gate.Dragon]));
+        }
+
+        Assert.Equal(6_000_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(4_000_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(4_000_000L, (await world.Store.ReadGateTotalsAsync(round.Id, Ct))[(int)Gate.Dragon]);
+        Assert.Equal(
+            [1_000_000L, 1_000_000, 1_000_000, 1_000_000],
+            (await world.Store.ReadRoundBetsAsync(round.Id, Ct)).Select(b => b.Amount));
+    }
+
+    /// <summary>
+    /// A request under a number the round already holds: a RESEND when every total it names is held — the client resends a
+    /// lot it has no answer for — and another request (another tab, numbering on its own) when it asks for more, refused
+    /// without taking a coin.
+    /// </summary>
+    [Fact]
+    public async Task A_number_the_round_holds_is_a_resend_when_its_totals_are_held_and_another_request_when_it_asks_more()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        var first = RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000));
+        Assert.Equal(RongHoBetFate.Taken, (await world.BetAsync(round.Id, Ct, first)).Answers[first.RequestId].Fate);
+
+        // Word for word the same request, a new request id: the round holds its total.
+        var resent = first with { RequestId = Guid.NewGuid() };
+        var again = (await world.BetAsync(round.Id, Ct, resent)).Answers[resent.RequestId];
+
+        // The same number asking for more: not that request.
+        var more = RongHoWorld.Request(p1, 1, (Gate.Dragon, 15_000));
+        var other = (await world.BetAsync(round.Id, Ct, more)).Answers[more.RequestId];
+
+        Assert.Equal((RongHoBetFate.AlreadyTaken, (BetRefusal?)null), (again.Fate, again.Refusal));
+        Assert.Equal(10_000L, again.Stakes[(int)Gate.Dragon]);
+        Assert.Equal((RongHoBetFate.Refused, BetRefusal.Malformed), (other.Fate, other.Refusal));
+        Assert.Equal(90_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(10_000, await world.EscrowAsync(round.Id, Ct));
+        var row = Assert.Single(await world.Store.ReadRoundBetsAsync(round.Id, Ct));
+        Assert.Equal(((int)Gate.Dragon, 10_000L), (row.GateId, row.Amount));
+    }
+
+    /// <summary>
+    /// Two requests of one socket that cross on the way: the later total lands first and takes it all, and the earlier one,
+    /// naming less than the round then holds, takes nothing — a position never shrinks.
+    /// </summary>
+    [Fact]
+    public async Task A_request_that_arrives_after_a_larger_total_takes_nothing_and_shrinks_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+
+        var second = RongHoWorld.Request(p1, 2, (Gate.Dragon, 20_000));
+        var late = RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000));
+        var twenty = (await world.BetAsync(round.Id, Ct, second)).Answers[second.RequestId];
+        var ten = (await world.BetAsync(round.Id, Ct, late)).Answers[late.RequestId];
+
+        Assert.Equal(RongHoBetFate.Taken, twenty.Fate);
+        // Accepted with nothing to take: answered already taken, with what the round holds.
+        Assert.Equal((RongHoBetFate.AlreadyTaken, (BetRefusal?)null), (ten.Fate, ten.Refusal));
+        Assert.Equal(20_000L, ten.Stakes[(int)Gate.Dragon]);
+        Assert.Equal(80_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(20_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(20_000L, Assert.Single(await world.Store.ReadRoundBetsAsync(round.Id, Ct)).Amount);
+    }
+
+    /// <summary>
+    /// Two sockets of one player bet at the same instant, each numbering its requests on its own: the ledger serialises them
+    /// on the player's main account, the first takes its totals, and the second — its number already in the round, asking
+    /// for a gate the round does not hold — is refused whole. Neither can spend the other's chips.
+    /// </summary>
+    [Fact]
+    public async Task Two_sockets_of_one_player_numbering_on_their_own_collide_and_only_one_number_one_is_taken()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+
+        var tab = RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000)) with { Socket = Guid.NewGuid() };
+        var phone = RongHoWorld.Request(p1, 1, (Gate.Tiger, 4_000)) with { Socket = Guid.NewGuid() };
+        var outcomes = await Task.WhenAll(
+            world.BetAsync(round.Id, Ct, tab),
+            world.BetAsync(round.Id, Ct, phone));
+
+        var fates = new[] { outcomes[0].Answers[tab.RequestId], outcomes[1].Answers[phone.RequestId] };
+        var took = Assert.Single(fates, a => a.Fate == RongHoBetFate.Taken);
+        var refused = Assert.Single(fates, a => a.Fate == RongHoBetFate.Refused);
+        Assert.Equal(BetRefusal.Malformed, refused.Refusal);
+
+        var stake = Assert.Single(await world.Store.ReadRoundBetsAsync(round.Id, Ct));
+        Assert.Equal(stake.Amount, took.Stakes[stake.GateId]);
+        Assert.Equal(Funds - stake.Amount, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(stake.Amount, await world.EscrowAsync(round.Id, Ct));
+    }
+
+    /// <summary>
+    /// A request built while an earlier one of its socket was unanswered names that one's chips again in its totals: the
+    /// earlier one refused, the client took those chips back, so this one is refused with it and takes nothing. Another
+    /// socket's number of the same value is not that request.
+    /// </summary>
+    [Fact]
+    public async Task A_request_naming_in_its_remains_one_the_batch_refused_is_refused_and_takes_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(Funds, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Dragon, 10_000)));
+
+        // Another tab numbers on its own: its 1 asks more than the round holds under 1 (refused before the batch is
+        // decided), its 3 is below the minimum; what names them, or names what names them, is refused with them.
+        var tab = Guid.NewGuid();
+        var one = RongHoWorld.Request(p1, 1, (Gate.Dragon, 20_000)) with { Socket = tab };
+        var two = RongHoWorld.Request(p1, 2, (Gate.Dragon, 30_000)) with { Socket = tab, Remains = [1] };
+        var three = RongHoWorld.Request(p1, 3, (Gate.Tiger, 999)) with { Socket = tab };
+        var four = RongHoWorld.Request(p1, 4, (Gate.Tiger, 2_000)) with { Socket = tab, Remains = [3] };
+        var five = RongHoWorld.Request(p1, 5, (Gate.Tiger, 3_000)) with { Socket = tab, Remains = [2, 4] };
+        var other = RongHoWorld.Request(p1, 6, (Gate.Tiger, 5_000)) with { Socket = Guid.NewGuid(), Remains = [1, 3] };
+        var outcome = await world.BetAsync(round.Id, Ct, one, two, three, four, five, other);
+
+        Assert.Equal(
+            [
+                (RongHoBetFate.Refused, (BetRefusal?)BetRefusal.Malformed),
+                (RongHoBetFate.Refused, BetRefusal.NamesARefusedRequest),
+                (RongHoBetFate.Refused, BetRefusal.BelowMinimum),
+                (RongHoBetFate.Refused, BetRefusal.NamesARefusedRequest),
+                (RongHoBetFate.Refused, BetRefusal.NamesARefusedRequest),
+                (RongHoBetFate.Taken, null),
+            ],
+            new[] { one, two, three, four, five, other }.Select(r => (outcome.Answers[r.RequestId].Fate, outcome.Answers[r.RequestId].Refusal)));
+        Assert.Equal(85_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(15_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(
+            [((int)Gate.Dragon, 10_000L), ((int)Gate.Tiger, 5_000L)],
+            (await world.Store.ReadRoundBetsAsync(round.Id, Ct)).Select(b => (b.GateId, b.Amount)));
+    }
+
+    /// <summary>
+    /// The per-gate cap (100,000,000) holds the TOTAL, the money already on the gate included: a total of exactly the cap
+    /// takes what is left, and one coin more is refused — though it would add only a little.
+    /// </summary>
+    [Fact]
+    public async Task The_gate_cap_holds_the_total_with_the_money_already_on_the_gate_in_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await RongHoWorld.CreateAsync(db, Ct);
+        var round = await world.BettingAsync(await world.LeaseAsync(cancellationToken: Ct), DragonOnABlackKing, Ct);
+        var p1 = await world.Players.PlayerAsync(200_000_000, Ct);
+        await world.BetAsync(round.Id, Ct, RongHoWorld.Request(p1, 1, (Gate.Dragon, 99_000_000)));
+
+        var toTheCap = RongHoWorld.Request(p1, 2, (Gate.Dragon, 100_000_000));
+        var overIt = RongHoWorld.Request(p1, 3, (Gate.Dragon, 100_000_001));
+        var capped = (await world.BetAsync(round.Id, Ct, toTheCap)).Answers[toTheCap.RequestId];
+        var refused = (await world.BetAsync(round.Id, Ct, overIt)).Answers[overIt.RequestId];
+
+        Assert.Equal((RongHoBetFate.Taken, 100_000_000L), (capped.Fate, capped.Stakes[(int)Gate.Dragon]));
+        Assert.Equal((RongHoBetFate.Refused, BetRefusal.OverLimit), (refused.Fate, refused.Refusal));
+        Assert.Equal(100_000_000, await world.BalanceAsync(p1.Main, Ct));
+        Assert.Equal(100_000_000, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(
+            [99_000_000L, 1_000_000L],
+            (await world.Store.ReadRoundBetsAsync(round.Id, Ct)).Select(b => b.Amount));
     }
 
     // ---- Voids and the brake ----

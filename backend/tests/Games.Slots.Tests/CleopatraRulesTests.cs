@@ -70,7 +70,7 @@ public sealed class CleopatraRulesTests
 
     /// <summary>The pay table of Sprites/Info_Page2.png, symbol by symbol, for a run of three, four and five reels.</summary>
     [Theory]
-    [InlineData(Cleo, 88, 188, 388)]
+    [InlineData(Pharaoh, 88, 188, 388)]
     [InlineData(Horus, 48, 80, 188)]
     [InlineData(Anubis, 30, 40, 88)]
     [InlineData(Pyramid, 18, 32, 68)]
@@ -245,7 +245,7 @@ public sealed class CleopatraRulesTests
         var bet = CleopatraGame.Ladder.Of("50")!.Value;
         var game = new CleopatraGame();
         var random = new Xoshiro(630_3);
-        var step = CleopatraGame.Opened(bet, CleopatraSpin.DrawFreeGame(random), null, false, OutcomeSource.Forced);
+        var step = Spun(bet, CleopatraSpin.DrawFreeGame(random), random);
         Assert.Equal(PlayCommand.FreeSpin, step.Next);
 
         for (var spin = 1; spin <= CleopatraSpin.FreeSpinsGiven; spin++)
@@ -461,9 +461,13 @@ public sealed class CleopatraRulesTests
                 continue;
             }
 
-            return CleopatraGame.Opened(bet, spin, null, false, OutcomeSource.Drawn).State;
+            return Spun(bet, spin, random).State;
         }
     }
+
+    /// <summary>A paid spin's step, its scarabs — however many — laid and drawn as the game lays them.</summary>
+    private static Cc30SlotStep Spun(CoinBet bet, CleopatraSpin spin, IRandomSource random) =>
+        CleopatraGame.Opened(bet, spin, CleopatraBonus.Open(spin.Matrix, random), false, OutcomeSource.Drawn);
 
     private static (int Reels, int Ways, int Pay) Shape(WayWin win) => (win.Reels, win.Ways, win.Pay);
 
@@ -488,7 +492,7 @@ public sealed class CleopatraRulesTests
 
     private static short Of(string name) => name switch
     {
-        "2" => Cleo,
+        "2" => Pharaoh,
         "3" => Horus,
         "4" => Anubis,
         "5" => Pyramid,

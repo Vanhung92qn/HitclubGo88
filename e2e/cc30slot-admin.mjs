@@ -49,6 +49,25 @@ const VERSIONS = {
     // so the return does not move along the ladder (docs/cong/go88/HOP-DONG-NGO-KHONG.md §7).
     poolsSay: 'eleven, the GRAND of each of the eleven bet levels',
   },
+  622: {
+    name: 'Sắc Xuân Chợ Tết (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí, lượt đầu của vòng có 3 ký hiệu hũ)',
+      'Vòng quay miễn phí (10 lượt)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí, lượt đầu của vòng có 3 ký hiệu hũ)' },
+    // V1015: one tier, the GRAND, but a pool of its own at every one of the seven bet levels - the key names the level
+    // (9906_7_GRAND), and the seed is 20,000 coins OF THAT LEVEL, so the return does not move along the ladder.
+    poolsSay: 'seven, the GRAND of each of the seven bet levels',
+  },
+  623: {
+    name: 'Linh Châu Ất Tỵ (Hitclub/Go88)',
+    orders: ['Nổ hũ GRAND (ba Cây Phát Tài)', 'Vòng quay miễn phí (8 lượt)', 'Không trúng gì'],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (ba Cây Phát Tài)' },
+    // V1020: one tier, the GRAND, and a pool of its own at every one of the ten bet levels - the key names the level
+    // (9848_7_GRAND), and the seed is 10.000 coins OF THAT level, 500 spins at every one of them.
+    poolsSay: 'ten, the GRAND of each of the ten bet levels',
+  },
   624: {
     name: 'Ăn Khế Trả Vàng (Hitclub/Go88)',
     orders: [
@@ -79,6 +98,30 @@ const VERSIONS = {
     // V1030: one GRAND at every bet level - its key names the level's coin (STTT_JACKPOT_<coin>), so the six bets never share one.
     poolsSay: 'six, the GRAND of each of six bet levels',
   },
+  629: {
+    name: 'Cung Hỷ Phát Tài (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (đi qua vòng quay miễn phí)', 'Nổ hũ MAJOR (đi qua vòng quay miễn phí)',
+      'Nổ hũ MINOR (đi qua vòng quay miễn phí)', 'Nổ hũ MINI (đi qua vòng quay miễn phí)',
+      'Vòng quay miễn phí (10 lượt)', 'Thu xu lớn nhất trên thanh thưởng', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (đi qua vòng quay miễn phí)' },
+    // V1050: four tiers at every one of the six bet levels, the key naming the level (FTGONG_JP_5_GRAND) - the dearest ladder of
+    // the family so far (docs/cong/go88/HOP-DONG-CUNG-HY-PHAT-TAI.md §7).
+    poolsSay: 'twenty-four, four tiers at each of six bet levels',
+  },
+  630: {
+    name: 'Bí Mật Cleopatra (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi Wild phủ cả 5 cuộn)',
+      'Vòng quay miễn phí (10 lượt, hệ số nhân 1→10)',
+      'Vòng bonus giữ-và-quay (5 con Bọ)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi Wild phủ cả 5 cuộn)' },
+    // V1056: one tier, the GRAND, and a pool of its own at every one of the five bet levels - the key names the level
+    // (AICAP_JP_3_GRAND), so the seed of 10,000 coins costs the same share of every bet.
+    poolsSay: 'five, the GRAND of each of the five bet levels',
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     orders: [
@@ -87,6 +130,30 @@ const VERSIONS = {
     ],
     pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi nổ ở lượt thứ hai)' },
     // V1060: one tier, the GRAND, but a pool of its own at every one of the ten bet levels - the key names the level (9710_7_GRAND).
+    poolsSay: 'ten, the GRAND of each of the ten bet levels',
+  },
+  628: {
+    name: 'Kho Báu Tứ Linh (Hitclub/Go88)',
+    orders: [
+      'Bát vàng nổ hũ GRAND (chỉ mở khoá từ bậc mua 3)',
+      'Bát vàng nổ hũ MAJOR (chỉ mở khoá từ bậc mua 3)',
+      'Bát vàng nổ hũ MINOR', 'Bát vàng nổ hũ MINI',
+      'Mở lựa chọn vòng miễn phí (FREE GAME 8 lượt hoặc TOP UP 6 lượt)',
+      'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Bát vàng nổ hũ GRAND (chỉ mở khoá từ bậc mua 3)' },
+    // V1045: the client's panel keys the pools by the BET level (TL_JP_<bet>_<tier>), and it draws all four tiers, so every one of
+    // the eight bet levels holds four (docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md §7).
+    poolsSay: 'thirty-two, four tiers at each of eight bet levels',
+  },
+  632: {
+    name: 'Thỏ Ngố (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi ném bánh vào Hộp May Mắn tới khi nổ, có thể nổ nhiều lần)',
+      'Vòng quay miễn phí (6 lượt)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi ném bánh vào Hộp May Mắn tới khi nổ, có thể nổ nhiều lần)' },
+    // V1065: one tier, the GRAND, and a pool of its own at each of the ten bet levels - the key names the level (9697_7_GRAND).
     poolsSay: 'ten, the GRAND of each of the ten bet levels',
   },
 };

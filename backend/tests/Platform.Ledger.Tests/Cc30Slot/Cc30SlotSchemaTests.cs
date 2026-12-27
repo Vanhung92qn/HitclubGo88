@@ -1,6 +1,7 @@
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
 using Games.Slots.NgoKhong;
+using Games.Slots.TuLinh;
 using Games.Slots.Witcher;
 using Npgsql;
 using Platform.Infrastructure.Games;
@@ -122,6 +123,44 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
             0L,
             await db.ScalarAsync<long>(
                 $"SELECT count(*) FROM ledger.account AS a JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id WHERE a.kind = 67 AND p.game_id = {gid}"));
+    }
+
+    /// <summary>
+    /// Kho Báu Tứ Linh (V1045): thirty-two pools, four tiers at each of its EIGHT bet levels, because its client keys the panel by
+    /// the bet level and not by the extra one (T322/Jackpot.js, which T557/Jackpot9991.js does not override) — exactly the
+    /// thirty-two keys of its Config9991.js DEFAULT_TRIAL_JACKPOT.
+    /// </summary>
+    [Fact]
+    public async Task Tu_linh_comes_in_closed_with_a_pool_of_every_tier_at_every_one_of_its_eight_bet_levels()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const short gid = TuLinhGame.Gid;
+
+        Assert.False(await db.ScalarAsync<bool>($"SELECT open FROM game.game_switch WHERE game_id = {gid}"));
+        Assert.True(await db.ScalarAsync<bool>($"SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = {gid})"));
+
+        // The pools are the rules' (TuLinhGame.Pools): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            TuLinhGame.Ladder.All
+                .Where(bet => bet.ExtraLevel == 1)
+                .SelectMany(bet => TuLinhGame.Pools.Tiers.Select(tier =>
+                    $"{bet.BetLevel}:{(short)tier}:{TuLinhGame.Pools.Seed(tier, bet)}:{TuLinhGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                $"SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+        Assert.Equal(32L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {gid}"));
+
+        // The one seed the recorded server showed: Mini of bet level 5 is 200 coins of 2,500, and the bowl it paid was 503,300 —
+        // that seed with 3,300 contributed on top (docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md §7).
+        Assert.Equal(500_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 5 AND tier = 1"));
+        Assert.Equal(12_500_000_000L, await db.ScalarAsync<long>($"SELECT seed FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 8 AND tier = 4"));
+
+        // The four tiers are fed 15, 20, 25 and 40 basis points, one per cent of a paid spin in all.
+        Assert.Equal(
+            100L,
+            await db.ScalarAsync<long>($"SELECT sum(contribution_bp) FROM game.cc30_slot_pool WHERE game_id = {gid} AND bet_level = 1"));
     }
 
     [Fact]
