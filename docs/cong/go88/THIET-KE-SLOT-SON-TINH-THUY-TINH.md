@@ -1,15 +1,16 @@
 # Thiết kế: Sơn Tinh Thuỷ Tinh (625) trên ngăn xếp slot cc30
 
-Ngày: 2026-12-27 · Trạng thái: ĐANG LÀM (gói 1 chat 41 đợt 4 — luật thuần và bài đo).
+Ngày: 2026-12-27 · Trạng thái: ĐANG LÀM (gói 1 và gói 2 chat 41 đợt 4 — luật, bài đo, khung dây, V1030, sảnh, lịch sử,
+trang admin).
 Dây: [`HOP-DONG-SON-TINH-THUY-TINH.md`](HOP-DONG-SON-TINH-THUY-TINH.md).
 Khuôn chung của họ: [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md) · [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) §3.2 (biến thể A).
 
 Mục lục: 1 Quyết định · 2 Luật thuần · 3 Phiên và bước · 4 Cược, hũ, tỉ lệ trả · 5 Bảng DB · 6 Can thiệp của admin ·
-7 Danh sách hũ công khai · 8 Trang quản trị · 9 Lịch sử · 10 Đối soát và nén · 11 Kiểm thử · 12 Còn lại
+7 Danh sách hũ công khai · 8 Trang quản trị · 9 Lịch sử · 10 Đối soát và nén · 11 Kiểm thử (11.1 chạy thử bằng trình duyệt) · 12 Còn lại
 
 ## 1. Quyết định
 
-Bản thứ hai của họ slot cc30, sau The Witcher 620 ([`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md)). Dùng lại nguyên
+Bản thứ ba của họ slot cc30, sau The Witcher 620 và Ăn Khế Trả Vàng 624 ([`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md)). Dùng lại nguyên
 ngăn xếp đó: bảng phiên `game.cc30_slot_*`, loại tài khoản AK 67, loại tham chiếu RK 25, khoá chống trùng
 `cc30slot:<phiên>:<bước>` — **không xin số mới nào**.
 
@@ -136,9 +137,11 @@ Tần suất: vòng miễn phí 1/100,8 (5,53 vòng một lần mở, 5,85 kể 
 
 ## 5. Bảng DB
 
-Gói 2. Dùng nguyên bảng của họ; migration trong dải **V1030–V1034**, mốc EF trong
-`[20261229010000, 20261229020000)`: sáu hàng `game.cc30_slot_pool` (mầm 10 000 × xu, 100 bp), `game.game_switch` 625 **đóng**,
-`game.session_game` 625.
+XONG (gói 2). Dùng nguyên bảng của họ, **không một câu DDL**: `V1030_sontinhthuytinh.sql`, mốc EF
+`20261229010000_SonTinhThuyTinh` (trong dải được cấp `[20261229010000, 20261229020000)`; V1031–V1034 còn trống). Sáu hàng
+`game.cc30_slot_pool` (bậc 4, mầm 10 000 × xu ⇒ 250 000 … 250 000 000, góp 100 bp), `game.game_switch` 625 **đóng**,
+`game.session_game` 625. Bài đọc lại trên PostgreSQL thật: `Platform.Ledger.Tests/Cc30Slot/SonTinhThuyTinhMigrationTests`
+— so **thẳng với luật** (`SonTinhThuyTinhGame.Pools` và thang cược), nên bảng và mã không trôi khỏi nhau.
 Dòng của game trong danh mục [`../../README.md`](../../README.md) đi cùng gói đó: `tools/doc_refs.py` đòi mỗi game trong danh mục có một công tắc trong migration.
 
 ## 6. Can thiệp của admin
@@ -150,13 +153,21 @@ Bốn lệnh (`SonTinhThuyTinhOrders`), tất cả vừa với mọi mức cư�
 
 `jackpotConfig.json:57` đã có sẵn `kts_9999` với ba khoá `STTT_JACKPOT_500`, `_2500`, `_25000` và `indexKey "0"`;
 `BannerTaps.cs:125` đã liệt kê `kts_9999`; `SimmsJsonLobby` đã vá hàng hũ ghi nhầm `sceneName "g9999"` thành `g9999b`
-(gói 0 chat 35) ⇒ **không cần vá client**. Ô sảnh là một dòng ở `Cc30LobbyTiles`.
+(gói 0 chat 35) ⇒ **không cần vá client**. Ô sảnh là **một dòng** ở `Cc30LobbyTiles.All`
+(`new(SonTinhThuyTinhGame.Gid, "kts_9999", _ => true, SonTinhThuyTinhFrames.KeyOf)`): đẩy **cả sáu** quỹ, mỗi quỹ một
+khoá `STTT_JACKPOT_<xu>`; client tra ba khoá ô của nó và bỏ qua phần còn lại. Game đóng thì không có quỹ nào ra
+(`Cc30SlotPoolReader.ReadIconPoolsAsync` chỉ đọc game đang mở), nên không có số 0 bịa.
 
 ## 8. Trang quản trị
 
-Gói 3: một mục trong `Platform.Admin/web/src/cc30Slots.ts` với ảnh huy hiệu, ảnh ký hiệu của chính game trong
-`web/public/cc30/625/` kèm `SOURCES.md`. Wild vẽ **cao ba ô** ở guồng 2 và 4 (`tall`), và đổi hình theo guồng (`swapped`:
-KST ở guồng 2, KTT ở guồng 4).
+XONG (gói 2, gộp vào gói 2 theo lead 27/12): một mục trong `Platform.Admin/web/src/cc30Slots.ts` với ảnh huy hiệu
+(Mị Nương) và 15 ảnh ký hiệu trong `web/public/cc30/625/` kèm `SOURCES.md`. Wild vẽ **cao ba ô** ở guồng 2 và 4 (`tall`),
+và đổi hình theo guồng (`swapped`: KST ở guồng 2, KTT ở guồng 4).
+
+🔴 **Ảnh là ảnh CẮT, không phải chép nguyên byte** như The Witcher: bundle này không có PNG riêng cho ký hiệu tĩnh, cả 15
+frame mà mảng `symbols` của `_frompack/SlotSymbol9999b.prefab` trỏ tới đều nằm trong `_atlas/staticSymbols.png`. Mảng
+`blurSymbols` của chính prefab ấy mới là 15 tệp `Sprites/*.png` rời — **ảnh nhoè lúc quay**, trùng tên y hệt, rất dễ chép
+nhầm. Khung cắt, băm và lệnh cắt lại: `web/public/cc30/625/SOURCES.md`.
 
 ## 9. Lịch sử
 
@@ -168,11 +179,13 @@ hàng là **một chỗ**: lúc viết ô `matrix` của khung. Ba kiểu bướ
 
 ## 10. Đối soát và nén
 
-Gói 2. Theo họ: `HistoryRounds.Cc30SlotsAsync`, `HistoryWords.Cc30CodeOf`, `ServiceOf`, `SimmsJsonRest.AllGamesHistory`.
+XONG (gói 2). Theo họ: `HistoryRounds.NameOf` / `Cc30CodeOf` (mã `ST`) / `Cc30Result`, và
+`SimmsJsonRest.AllGamesHistory` (`kts_9999` ⇄ `STTT:Son Tinh Thuy Tinh`). Ván kể một trong ba: "Vòng quay miễn phí",
+"Bonus mở rương", "Nổ hũ GRAND".
 
 ## 11. Kiểm thử
 
-`backend/tests/Games.Slots.Tests/SonTinhThuyTinh*`, 23 bài:
+Luật — `backend/tests/Games.Slots.Tests/SonTinhThuyTinh*`, 23 bài:
 
 - **`SonTinhThuyTinhRecordedTests`** — ba phiên mà server của nhà cung cấp đã chạy cho hướng dẫn của client
   (`_frompack/TutorialData9999b.json`): từng lưới, từng dòng, từng số tiền. Bắt được bảng trả, bảng dòng, chiều ma trận,
@@ -182,6 +195,17 @@ Gói 2. Theo họ: `HistoryRounds.Cc30SlotsAsync`, `HistoryWords.Cc30CodeOf`, `S
 - **`SonTinhThuyTinhRtpTests`** — tỉ lệ trả tính **chính xác** (dạng đóng) và **mô phỏng** 1 000 000 vòng tính tiền khớp
   nhau; thêm một bài chứng minh máy phiên trả đúng bằng vòng lặp mô phỏng, đồng xu một.
 
+Khung và nền — gói 2:
+
+- **`Platform.GameHost.Tests/Slots/SonTinhThuyTinhFramesTests`**, 9 bài: phát lại cả ba phiên của bản ghi qua luật rồi qua
+  khung, so **từng khoá** với khung thật của server cũ (`TutorialData9999b.json` chép nguyên byte vào thư mục bài đo,
+  sha256 `1f82c2c2…c8d15da`); thêm bài cho khoá quỹ thử, `extendData.mBet`, danh sách khoá của `Resume`, chỗ đổi chiều ma
+  trận, và "không khung nào, không bước lịch sử nào lộ rương chưa mở".
+- **`Platform.Ledger.Tests/Cc30Slot/SonTinhThuyTinhMigrationTests`** trên PostgreSQL thật (§5).
+- **`Platform.GameHost.Tests/Composition`**: hai tệp vàng `gamehost.hitclub*.txt` thêm **đúng hai dòng** cho 625, và
+  **không** thêm dòng nào cho kho phiên, bơm hũ, đồng hồ hay dịch vụ của họ — bằng chứng rằng cổng phục vụ hai bản vẫn
+  chỉ có **một** bộ dịch vụ họ.
+
 Ba phép đột biến, đều đỏ (27/12):
 
 | Đột biến | Bài đỏ |
@@ -190,8 +214,30 @@ Ba phép đột biến, đều đỏ (27/12):
 | Chỉ ba hàng ngang mới nổ hũ (bỏ 17 dòng gãy) | `Five_wilds_pop_on_a_crooked_line_too` |
 | Wild nặng 135 thay vì 134 | `The_return_reckoned_exactly_is_the_approved_rate` |
 
+### 11.1 Chạy thử bằng trình duyệt thật (`e2e/genb-sontinhthuytinh-flow.mjs`, pha `sontinhthuytinh-flow`)
+
+Mười hai bước qua chính cảnh `g9999` của client đã phát hành: mở công tắc trên database của lượt chạy, đăng nhập, hũ có
+khoá ở sảnh, vào ô `kts_9999`, `jud` sáu khoá, một vòng không trúng, hai vòng server tự quay, vòng miễn phí 5 lượt, mini
+pick 15 rương **bỏ dở giữa chừng rồi vào lại**, nổ hũ, hai popup lịch sử, ra sảnh. Chạy cùng `cc30slot-admin`
+(`E2E_CC30_GAME=625`) nên cùng một lượt vừa chơi vừa xem trang quản trị.
+
+🔴 Bốn chỗ lượt chạy bắt được mà bài đơn lẻ không thấy — ba là **bài đọc sai**, một là **lỗi thật của máy chủ**:
+
+| Chỗ | Thật ra |
+|---|---|
+| **Khung vào lại thiếu `lastEvent`** (lỗi máy chủ) | Cảnh game **chết** khi vào lại giữa mini pick: `formatData` của họ đọc `t.lastEvent` trước khi người viết của bản chạy. Đã sửa: `SonTinhThuyTinhFrames.ResumeEvent` (hợp đồng §4.1), thêm hai bài khung |
+| Nhãn ví | Bản này đặt `isFormatWallet: false` trong cảnh, nên ví ghi bằng `formatMoney` ("5,000,000") chứ **không** rút gọn như The Witcher ("5M"): `T322/Wallet.js:9, 25-35` → `T251/animateNumberLabel.js:25-55` |
+| Bước không có `betId` | Khung của bản này nói `betValuePerLine` (xu) và `betLines` (**danh sách** 20 dòng); `betId` không có ô nào trong cả 11 khung của bản ghi |
+| Số tiền trên cutscene | Không đọc bằng đường con: cảnh **nối sẵn** nhãn vào script của cutscene (`winAmount`, `count`, `winReward`), có chỗ trỏ vào `cc.Node`, có chỗ trỏ thẳng vào `cc.Label`. Đọc bằng đường con ra `null` mà bài vẫn "thấy popup" |
+
+Hai chỗ nữa của riêng lượt chạy: popup tổng thưởng của vòng miễn phí **tự đóng** (phải đọc trang ở từng nhịp chờ, giữ số
+lớn nhất đã hiện), và phiên đang mở nằm trên trả lời vào bàn **dưới id người chơi** (`Cc30SlotGame.JoinAsync`), nhận ra
+bằng `stateType`.
+
+Một chỗ ở kịch bản dùng chung `e2e/cc30slot-admin.mjs`: bước mở một hàng đòi **mọi** bước có ô lưới, mà một lượt mở rương
+thì không quay guồng nào (`ReadGrid` trả null) — nay so từng bước với lưới máy chủ gửi cho đúng bước đó.
+
 ## 12. Còn lại
 
-- Gói 2: khung (`SonTinhThuyTinhFrames`, phương ngữ dài), migration V1030–V1034, nối sảnh / lịch sử / đối soát, host.
-- Gói 3: trang quản trị, ảnh luật, e2e hai cổng.
+- Gói 3: ảnh luật trong game, chơi thử trên prod, rồi mở công tắc.
 - Công tắc 625 để **đóng** cho tới khi chủ dự án hoặc lead mở.
