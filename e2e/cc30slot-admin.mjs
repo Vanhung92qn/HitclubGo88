@@ -17,7 +17,8 @@
 //   8. the last sessions are drawn with the game's own symbols: every cell the page draws is the cell the server sent for that
 //      session (GET /api/admin/cc30-slots/<gid>/grids, V963), every picture of them loads, and a row opened shows the free spins
 //      too. Those rows only exist when somebody has played: run the version's own flow in the same stack first
-//      (E2E_PHASES=witcher-flow,cc30slot-admin or E2E_PHASES=ankhe-flow,cc30slot-admin), and the step says so when empty;
+//      (E2E_PHASES=witcher-flow,cc30slot-admin, ankhe-flow,cc30slot-admin or sontinhthuytinh-flow,cc30slot-admin), and the step
+//      says so when empty;
 //   9. the page at 390 px no wider than the screen; no page error, no 5xx.
 // Nothing here moves money: the runner reconciles the books once the phase is over.
 //
@@ -62,6 +63,13 @@ const VERSIONS = {
     // V1035: its key names the EXTRA bet level, not the bet level, so the five extra levels hold two pools each
     // (docs/cong/go88/HOP-DONG-NGU-LONG.md §7).
     poolsSay: 'ten, two tiers at each of five extra bet levels',
+  },
+  625: {
+    name: 'Sơn Tinh Thuỷ Tinh (Hitclub/Go88)',
+    orders: ['Nổ hũ GRAND', 'Vòng quay miễn phí', 'Mini game 15 rương', 'Không trúng gì'],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND' },
+    // V1030: one GRAND at every bet level - its key names the level's coin (STTT_JACKPOT_<coin>), so the six bets never share one.
+    poolsSay: 'six, the GRAND of each of six bet levels',
   },
 };
 const V = VERSIONS[GAME];
@@ -339,10 +347,15 @@ async function run(page, dir) {
       return steps.length === 0 ? null : steps.map((s) => ({ head: s.querySelector('.sl-kicker')?.textContent ?? '', cells: s.querySelectorAll('.cc-cell, .cc-reel.tall').length }));
     }), STEP_MS, 500);
     const whole = await gridsOf(page, [first.id], 16);
-    step('the row opened shows every step of the session, the paid spin first',
-      opened !== null && opened.length === (whole[0]?.steps?.length ?? -1) && opened[0].head.includes('Lượt tính tiền')
-      && opened.every((s) => s.cells > 0),
-      { opened, steps: whole[0]?.steps?.length });
+    // A step of a version is drawn with the grid the server sent FOR THAT STEP, and some steps have none: a pick of a mini game
+    // spins no reels, so ICc30Slot.ReadGrid gives null for it and the page draws the step with no cell at all (Sơn Tinh Thuỷ
+    // Tinh's chests, 27/12). So the check is step by step against what came, not "every step has cells".
+    const servedSteps = whole[0]?.steps ?? [];
+    step('the row opened shows every step of the session, the paid spin first, each with the grid the server sent for it',
+      opened !== null && servedSteps.length > 0 && opened.length === servedSteps.length
+      && opened[0].head.includes('Lượt tính tiền')
+      && opened.every((s, at) => (servedSteps[at]?.grid ? s.cells > 0 : s.cells === 0)),
+      { opened, served: servedSteps.map((s) => (s?.grid ? 'grid' : 'no grid')) });
     await page.screenshot({ path: path.join(dir, `cc30slot-admin-${GAME}-grids.png`), fullPage: true });
 
     // The same drawing on the dark surface: the grids are the game's own pictures on the version's own frame, and they have to
