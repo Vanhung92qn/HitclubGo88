@@ -75,6 +75,9 @@
     <!-- The Witcher's tutorial as the client holds it (ktek_slot_9985/_frompack/TutorialDataSpin9985.json), byte for byte: the five
          sessions the vendor's server played, its paid frames and its free game (Slots/WitcherFramesTests). -->
     <None Update="Slots/TutorialDataSpin9985.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Hắc Thoại Ngộ Không's tutorial as the client holds it (ktek_slot_9831/_frompack/TutorialData9831.json), byte for byte:
+         one session of 43 steps, its paid spin, its free spins and its respins (Slots/NgoKhongFramesTests). -->
+    <None Update="Slots/TutorialData9831.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
