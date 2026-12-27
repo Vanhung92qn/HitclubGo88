@@ -81,6 +81,12 @@ Mục mới nhất ở trên cùng.
   bản phát hành (LY1 `LayerLoyalty.clearMilestoneItems`; callback `postSafeLoad` và `getQRCode`/`showQRCode` ghi vào node đã bị huỷ — popup
   SĐT huỷ hộp tài khoản), và một lượt `page.goto` quá hạn 30 s lúc máy đang tải. `genb-phone-flow.mjs` chưa có cơ chế "lỗi đã biết của một
   bản build" như `genb-flow.mjs` (`KNOWN_DEFECTS`, lead duyệt từng chữ ký) — đã báo lead.
+- **Lead duyệt gói 4 (lượt deploy 25) và chọn cách A cho chốt lỗi trang** (27/12): thêm `e2e/genb-phone-defects.mjs` — miễn trừ theo chữ
+  ký, buộc vào **đúng bản build** nhận bằng cả commit lẫn bảng sha256 (như `LOG_DEVICE_DEFECT`), cho bốn bản `*-2612` (đang phát hành) và
+  `*-2712` (gói Y). LY1 đã vá ở gói Z (`a6ade9fa9` Hitclub, `ca3035044` Go88) nên bản mang vá ấy **phải sạch**; SP1 (callback
+  `postSafeLoad` và `showQRCode` ghi vào node đã huỷ) chưa vá ở đâu, `file:dòng` đã gửi chat 04. Bài thuần
+  `node --test e2e/genb-phone-defects.test.mjs` 4/4 chạy trên chính ba chuỗi lỗi ba lượt e2e đã thấy; đột biến bỏ tên hàm khỏi chữ ký LY1
+  ⇒ bài "lỗi hình dạng khác vẫn đỏ" ĐỎ, khôi phục ⇒ xanh lại.
 
 ## 2026-12-27 — Lượt deploy 23: mức cược thứ mười một của slot cc30, hết dòng log đỏ lúc vào game (lead)
 

@@ -1,0 +1,62 @@
+// node --test e2e/genb-phone-defects.test.mjs — the phone flow's excuse list against the page errors three runs of 27/12 really saw
+// (their text copied from the runs' output), and against errors it must never excuse.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { KNOWN_DEFECTS, excuseOf } from './genb-phone-defects.mjs';
+
+const HITCLUB_2612 = ['5ae4efb7b8da40632ed9662b429c95f28407ade8', '423e43711caa82ca9402e00b7c53ccf2f2210a6a6cef9e7c8024339db183ad4b'];
+const GO88_2712 = ['e0ac4b3df1abd5f66628291b976a16190ae50cf5', '36dc8171192731f35c8a65d9a2c6daa6d5fc646ced960e0315ce35a8e3289d0b'];
+
+// As Playwright's pageerror gave them (the first four stack lines, joined by " | "), with the site's own origin.
+const SEEN = {
+  LY1: "TypeError: Cannot read properties of null (reading 'length') |     at e.clearMilestoneItems (https://genb.test:18710/assets/main/index.5bec0.js:1:5568884) |     at e.bindMilestones (https://genb.test:18710/assets/main/index.5bec0.js:1:5569120)",
+  SP1safe: "TypeError: Cannot set properties of null (setting 'string') |     at https://genb.test:18710/assets/main/index.5bec0.js:1:7598064 |     at t.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4358809)",
+  SP1qr: "TypeError: Cannot read properties of null (reading 'node') |     at e.showQRCode (https://genb.test:18710/assets/main/index.5bec0.js:1:5584212) |     at e.<anonymous> (https://genb.test:18710/assets/main/index.5bec0.js:1:5583894) |     at i.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4357761)",
+};
+
+test('the three errors the runs saw are excused on a build the lead named, by their own key', () => {
+  assert.equal(excuseOf(...HITCLUB_2612, SEEN.LY1), 'LY1');
+  assert.equal(excuseOf(...HITCLUB_2612, SEEN.SP1safe), 'SP1');
+  assert.equal(excuseOf(...HITCLUB_2612, SEEN.SP1qr), 'SP1');
+  for (const text of Object.values(SEEN)) {
+    assert.notEqual(excuseOf(...GO88_2712, text), null);
+  }
+});
+
+test('nothing is excused on a build nobody has looked at: another commit, or the same commit built again', () => {
+  const [commit, table] = HITCLUB_2612;
+  for (const text of Object.values(SEEN)) {
+    assert.equal(excuseOf('0000000000000000000000000000000000000000', table, text), null);
+    assert.equal(excuseOf(commit, '0'.repeat(64), text), null);
+    assert.equal(excuseOf('', '', text), null);
+  }
+});
+
+test('an error of another shape fails the phase, however much it looks like one of these', () => {
+  const others = [
+    // The phone popup's own code, which no entry covers.
+    "TypeError: Cannot set properties of null (setting 'string') |     at e.onClickXacNhan (https://genb.test:18710/assets/main/index.5bec0.js:1:7600000)",
+    // The loyalty signature without its function, and the function without its error.
+    "TypeError: Cannot read properties of null (reading 'length') |     at e.bindMilestones (https://genb.test:18710/assets/main/index.5bec0.js:1:5569120)",
+    "TypeError: Cannot read properties of undefined (reading 'length') |     at e.clearMilestoneItems (https://genb.test:18710/assets/main/index.5bec0.js:1:5568884)",
+    'Error: WebSocket closed before the connection was established',
+    '',
+  ];
+  for (const text of others) {
+    assert.equal(excuseOf(...HITCLUB_2612, text), null);
+  }
+});
+
+test('every build named carries its commit and its table, and every key has a signature', () => {
+  assert.equal(KNOWN_DEFECTS.size, 4);
+  for (const [build, keys] of KNOWN_DEFECTS) {
+    const [commit, table, ...rest] = build.split(' ');
+    assert.deepEqual(rest, []);
+    assert.match(commit, /^[0-9a-f]{40}$/);
+    assert.match(table, /^[0-9a-f]{64}$/);
+    assert.ok(keys.length > 0);
+    for (const key of keys) {
+      assert.equal(excuseOf(commit, table, SEEN[key] ?? SEEN[`${key}safe`]), key);
+    }
+  }
+});
