@@ -1,0 +1,121 @@
+/* Chỉnh cầu — Long Tu 612 (LongTu.tsx), built on Tam Hoa's sheet (tamhoa.css). Two sides: xanh and đỏ, one custom property each through the
+   w1/w2 classes (w3 is the draw); the cards are drawn in the suit's own colour. On the system's own surfaces (light, dark, One Dark).
+   A real stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline', so nothing is styled inline. Classes all
+   lt-prefixed: the SPA's CSS is global. The one motion (the turn running) stops when the machine asks for less. */
+.lt-page { --lt-gold: #d9a520; --lt-felt: #1f2a3d; }
+:root[data-theme="dark"] .lt-page, :root[data-theme="onedark"] .lt-page { --lt-gold: #ffc53d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .lt-page { --lt-gold: #ffc53d; }
+}
+
+.lt-page .w1 { --side: #2f6fe0; }
+.lt-page .w2 { --side: #e0363b; }
+.lt-page .w3 { --side: #8a8f98; }
+
+.lt-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.lt-left, .lt-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .lt-top { grid-template-columns: minmax(0, 1fr); } }
+
+.lt-dim { color: var(--text-muted); font-size: 12px; }
+.lt-up { color: var(--success); font-weight: 700; }
+.lt-down { color: var(--danger); font-weight: 700; }
+.lt-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+.lt-miss { color: var(--danger); font-size: 12px; line-height: 1.45; font-weight: 600; }
+.lt-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; font-size: inherit; }
+.lt-link:hover { text-decoration: underline; }
+
+.lt-gn { display: inline-flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 18px; }
+.lt-gn small { font-weight: 500; font-size: 11px; opacity: .65; }
+
+.lt-rail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.lt-step { padding: 4px 12px; border-radius: 999px; background: rgba(127, 127, 127, .14); font-size: 13px; opacity: .65; }
+.lt-step.done { opacity: .9; }
+.lt-step.now { background: var(--lt-gold); color: #2a2110; opacity: 1; font-weight: 600; animation: lt-pulse 1.6s ease-in-out infinite; }
+@keyframes lt-pulse { 50% { box-shadow: 0 0 0 4px rgba(217, 165, 32, .25); } }
+@media (prefers-reduced-motion: reduce) { .lt-step.now { animation: none; } }
+
+/* A side: its colour dot, its name beside it. */
+.lt-side { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; font-size: 12px; }
+.lt-side i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--side); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+
+/* A card: its rank and its pip, in the suit's colour; its back while it is not turned over. */
+.lt-card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 30px; min-height: 40px; padding: 2px 0; border-radius: 6px; background: #fff; color: #1b1b1b; font-weight: 700; line-height: 1.05; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.lt-card b { font-size: 14px; }
+.lt-card i { font-style: normal; font-size: 13px; }
+.lt-card.s1, .lt-card.s2 { color: #1b1b1b; }
+.lt-card.s3, .lt-card.s4 { color: #d3222a; }
+.lt-card.back { background: repeating-linear-gradient(135deg, #30415e, #30415e 4px, #26344c 4px, #26344c 8px); color: rgba(255, 255, 255, .7); font-weight: 600; }
+
+.lt-result { display: flex; flex-direction: column; gap: 8px; min-height: 40px; margin-bottom: 12px; font-size: 13px; }
+.lt-result-side { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.lt-result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lt-void { font-weight: 600; }
+.lt-lever { padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: var(--lt-gold); color: #2a2110; font-weight: 600; font-size: 11px; }
+
+/* The table: a row per side — its name and score, then its four cards with the quote and the real money on each cell. */
+.lt-board { display: grid; gap: 8px; }
+.lt-row { display: grid; grid-template-columns: 96px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: stretch; padding: 6px; border-radius: 10px; background: var(--lt-felt); color: #fff; }
+.lt-row.won { outline: 2px solid #2eb872; outline-offset: -2px; }
+.lt-row-name { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-left: 4px; font-size: 13px; }
+.lt-row-name b { font-size: 20px; color: var(--lt-gold); font-variant-numeric: tabular-nums; }
+.lt-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 4px 2px; border-radius: 8px; background: rgba(255, 255, 255, .05); }
+.lt-cell.has { box-shadow: inset 0 0 0 2px var(--side); }
+.lt-cell.shut { opacity: .55; }
+.lt-cell.last { background: rgba(255, 255, 255, .02); }
+.lt-cell small { font-size: 11px; opacity: .85; }
+.lt-cell .lt-odd { font-weight: 700; color: var(--lt-gold); }
+.lt-cell.shut .lt-odd { color: rgba(255, 255, 255, .6); }
+.lt-cell .lt-money { opacity: .8; }
+.lt-cell.has .lt-money { opacity: 1; font-weight: 700; }
+@media (max-width: 560px) {
+  .lt-row { grid-template-columns: 72px repeat(4, minmax(0, 1fr)); }
+  .lt-card { width: 26px; min-height: 36px; }
+}
+
+.lt-foot { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; opacity: .85; }
+
+/* The road: a round per dot, in the colour of the side that won. */
+.lt-road { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.lt-dot { display: inline-flex; padding: 3px; border-radius: 8px; background: var(--surface-2); }
+.lt-dot i { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--side); }
+.lt-dot.steered { box-shadow: inset 0 0 0 2px var(--lt-gold); }
+.lt-history { margin-top: 4px; }
+.lt-hand { display: flex; align-items: center; gap: 2px; margin: 2px 0; }
+.lt-hand .lt-card { width: 24px; min-height: 32px; }
+.lt-hand .lt-card b { font-size: 12px; }
+.lt-hand .lt-card i { font-size: 11px; }
+
+.lt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; font-size: 12px; }
+.lt-chip-line { display: inline-flex; align-items: center; gap: 3px; }
+.lt-chip-line em { font-style: normal; color: var(--text-muted); }
+.lt-label { padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.lt-label.user { background: rgba(46, 184, 114, .16); color: var(--success); }
+.lt-label.vip { background: rgba(217, 165, 32, .2); color: var(--lt-gold); }
+.lt-label.admin, .lt-label.test { background: rgba(127, 127, 127, .18); }
+
+.lt-lookup { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.lt-lookup .input { max-width: 160px; }
+.lt-looked { display: grid; gap: 8px; }
+
+/* The set result: the two sides and the draw, each with what it would leave the house and whether this round can still reach it. */
+.lt-pending { display: grid; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 10px; background: rgba(217, 165, 32, .12); }
+.lt-pending-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 13px; }
+.lt-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.lt-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; padding: 6px 4px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); cursor: pointer; font-size: 13px; }
+.lt-pick i { width: 16px; height: 16px; border-radius: 50%; background: var(--side); opacity: .55; }
+.lt-pick:hover:not(:disabled) i { opacity: 1; }
+.lt-pick.on { border-color: var(--side); box-shadow: inset 0 0 0 2px var(--side); }
+.lt-pick.on i { opacity: 1; }
+.lt-pick small { font-size: 12px; font-weight: 700; }
+.lt-pick em { font-style: normal; font-size: 10px; color: var(--text-muted); }
+.lt-pick.out { opacity: .6; }
+.lt-pick.out em { color: var(--danger); font-weight: 700; }
+.lt-pick:disabled { cursor: not-allowed; opacity: .45; }
+.lt-preview { display: flex; flex-direction: column; gap: 4px; min-height: 44px; margin-bottom: 10px; font-size: 13px; }
+.lt-go { width: 100%; margin-top: 10px; }
+
+/* The orders already given: the newest ten, with what became of each. */
+.lt-sets { display: grid; gap: 6px; }
+.lt-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.lt-set.s1 { box-shadow: inset 0 0 0 1px var(--lt-gold); }
+.lt-set.s3 { opacity: .7; }

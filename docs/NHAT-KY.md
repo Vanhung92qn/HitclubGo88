@@ -285,6 +285,47 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy — cụm PG test dùng chung giữa các phiên**: một lượt Go88 chết ở bước cuối với `28P01 password authentication failed for user "platform_app"` — phiên khác migrate cùng cụm đã đổi mật
   khẩu vai trò toàn cụm giữa chừng. Chạy lại là xanh; mọi bước của pha đã PASS trước đó.
 
+## 2026-12-27 — Long Tu 612 (client `vgmn_203`): họ game mới từ luật tới trang chỉnh cầu, khách ảo và ảnh luật (chat 25, phiếu 25)
+
+- **Việc**: game mới, **họ mới**. Hai bên xanh/đỏ, mỗi bên 4 lá; điểm = số lá (A=1 … K=13), bên cao điểm hơn thắng, bằng điểm thì hoà và hoàn vốn. Ba vòng
+  cược: mỗi vòng lật thêm một lá mỗi bên rồi mở cược 15 s (khoá 2 s cuối); lá thứ tư chỉ lật ở kết quả. Sáu ô (vòng × bên), mỗi ô một hệ số riêng. Hợp đồng dây:
+  [`cong/go88/HOP-DONG-LONG-TU.md`](cong/go88/HOP-DONG-LONG-TU.md).
+- **Tệp chính**: `Games.LongTu/*` (luật thuần: `Deck`, `Odds`, `RoundRules`, `Commitment`, `Lever`); `V940_longtu.sql` (bảng họ) + `V941_longtu_admin.sql` (hàm
+  đọc của trang admin) + `V942_longtu_bot_settings.sql` (dòng 612 của bảng cài bot), mốc EF `20261228140000`–`20261228142000`;
+  `Platform.Infrastructure/Games/LongTu/*` (`LongTuRoundStore` là đường tiền, `LongTuHistoryStore`), `Backoffice/LongTuResultAdmin.cs`;
+  `Reconciliation/LedgerReconciler.LongTu.cs` (9 phép); `Platform.Protocol/LongTu/*`; `Platform.GameHost/Games/LongTu/*` (người kể, người lái, lệnh, bàn ảo,
+  chat ảo); `Platform.Admin/web/src/LongTu.tsx` + `longtu.css`; `SimmsJsonRest.LongTuHistory.cs`; `tools/faq-images/longtu.json`.
+- **Nghiệp vụ**:
+  - **Hệ số tính từ thế bài**, không phải hằng: `⌊(97 × số_cách − 100 × hoà) / thắng⌋` phần trăm, đếm **đúng** mọi cách chia các lá chưa lật ⇒ mọi ô, mọi thế
+    bài, mọi cách cược đều trả về như nhau (đo 96,77 %, chênh đúng phần làm tròn xuống). Ô **không thể thắng**, ô có hệ số **≤ 1,00** và ô **> ×100** đều
+    **đóng** (`eid -1`, `odd 0`) — kẹp xuống ×100 là bán cơ hội ×500 với giá ×100, máy in tiền ngược.
+  - 🔴 **Giá là một phần của lệnh cược**: hệ số lúc nhận được ghi vào dòng cược và quyết toán đọc từ đó — không bao giờ tính lại, nên cần gạt đổi lá cuối cũng
+    không đụng được tiền của cược đã đặt.
+  - 🔴 **Cần gạt chỉ đổi lá thứ 4 của mỗi bên** (ba lá đầu đã lộ và đã được cược theo hệ số công bố) ⇒ kết quả admin đặt **có thể không áp được**; bản chờ ở lại
+    và đếm `missed`, trang chỉnh cầu hiện "Đã lỡ N ván". Auto thua chọn trong các bên **làm được**, hoà kể cả.
+  - 🔴 **Cam kết**: `md5` công bố lúc mở là của **tám lá rút**, và `rs.t` luôn kể đúng tám lá đó; ván cần gạt hiện lá khác ⇒ đánh dấu bằng cột `result_source`
+    trên dòng ván (như Tam Hoa, Hắc Hồng), **không bao giờ** bịa chuỗi `rs.t`. Đối soát chỉ kiểm cam kết với ván `result_source = 1`.
+  - **Trang admin đọc game qua một cửa**: `game.longtu_admin_table` (SECURITY DEFINER, chủ là vai `admin_board_reader` NOLOGIN); `backoffice_app` không có
+    quyền nào trên bảng ván, và `result_key` **không cấp cho phía admin** — bảng chỉ trả các lá **đã lật** (`drawn_blue[1:up]`), nên trang không nhìn trước
+    được lá sắp lật.
+  - **Bàn ảo** (V942, chỉ hiển thị): khách ảo đặt **trong vòng của mình** và **không bao giờ trên ô đóng**; tiền ảo đi cùng tiền thật ở tổng ô, `tTU` và danh
+    sách người chơi (20 tên, cảnh chỉ 4 ghế), nhưng cần gạt không cân nó. Chat nói như người gõ và chỉ nói điều đúng, không hé lá thứ tư trước khi quyết toán.
+  - **Ảnh luật**: client mở `PopupFAQRemote` bằng chính `GAMEID.LONG_TU` trong prefab riêng của game ⇒ thiếu mục trong `popupFAQRemoteConfig` là hiện bảng
+    "tải thất bại". Thêm khoá `vgmn_203` + ảnh `longtu-rules-landscape` (1240×530, vừa đúng khung 1255×535 cỡ RAW). Trang **không** nhắc mã băm: ván cần gạt
+    hiện lá khác với lá mà mã băm kể, hứa kiểm được là hứa điều game không phải lúc nào cũng giữ.
+- **Kiểm**: `Games.LongTu.Tests` (luật, cam kết, hệ số, RTP) · `Platform.Ledger.Tests` `*LongTu*` **24/24** trên PostgreSQL thật (gồm cược, quyết toán, hoàn,
+  trang admin, đối soát sạch) · `LongTuVirtualTableTests` **8/8** (thuần) · `LongTuRulesImageTests` 1/1 · `FaqImagesTests` 19/19 · `Platform.Api.Tests`
+  **195/195** · `Platform.Architecture.Tests` **127/127** · `*AdminHostListing*` 2/2 (đóng băng lại) · `GameHostComposition` 4/4 (ghi lại hai golden
+  `gamehost.hitclub*`).
+- **Đột biến**: bỏ lát cắt `[1:l.up]` trong V941 ⇒ `LongTuAdminTests` ĐỎ đúng chỗ nó canh (bảng trả về cả bốn lá của một ván đang mở: `[25]` thành
+  `[25, 16, 12, 7]`); khôi phục bằng cách **ghi tệp mới** rồi chạy lại trên build `--no-incremental` ⇒ xanh.
+- **Cạm bẫy**:
+  - `--filter-class "*A*|*B*"` **không** nhận dấu `|`: chạy 0 bài và vẫn báo "Zero tests ran" (exit 5) — lọc từng lớp một.
+  - Bài `GameHostCompositionTests` chạy với `HOST_COMPOSITION_RECORD` thì **ghi** golden chứ không so: nó xanh cả khi golden sai. Ghi xong phải chạy lại
+    **không** có biến đó.
+  - Tệp sửa bằng Python/Write trên máy Windows ra **CRLF** ⇒ `RepositoryHygieneTests` đỏ dù blob trong git vẫn LF; và **lock của ảnh FAQ băm chính tệp
+    manifest trong cây làm việc**, nên sau khi sửa CRLF→LF phải chạy lại `tools/faq-images/render.mjs`.
+
 ## 2026-12-27 — Plinko 608: lệnh nổ hũ của nhà vận hành (V891) (chat 34, gói 4a)
 
 **Việc**: dạy `game.plinko_force` nói đủ cho một lệnh **ép nổ hũ**, để trang quản trị P8 chỉ còn phải gọi.

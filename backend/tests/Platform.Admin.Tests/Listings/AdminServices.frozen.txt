@@ -41,6 +41,7 @@ Platform.Infrastructure.Backoffice.LobbyBannerAdmin -> Platform.Infrastructure.B
 Platform.Infrastructure.Backoffice.LobbyLookAdmin -> Platform.Infrastructure.Backoffice.LobbyLookAdmin | Singleton
 Platform.Infrastructure.Backoffice.LobbyNotifyAdmin -> factory Platform.Infrastructure.Backoffice.BackofficeServiceCollectionExtensions | Singleton
 Platform.Infrastructure.Backoffice.LobbyPostingAdmin -> Platform.Infrastructure.Backoffice.LobbyPostingAdmin | Singleton
+Platform.Infrastructure.Backoffice.LongTuResultAdmin -> Platform.Infrastructure.Backoffice.LongTuResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.MaintenanceAdmin -> Platform.Infrastructure.Backoffice.MaintenanceAdmin | Singleton
 Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin -> Platform.Infrastructure.Backoffice.MaintenanceScheduleAdmin | Singleton
 Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin -> Platform.Infrastructure.Backoffice.MoneyAdjustmentAdmin | Singleton

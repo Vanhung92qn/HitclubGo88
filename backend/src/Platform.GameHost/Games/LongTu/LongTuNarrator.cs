@@ -26,8 +26,9 @@ namespace Platform.GameHost.Games.LongTu;
 /// is drawn at the open and lies in the database through the betting, but the store hands a round's cards over only as the database's clock
 /// turns them (<see cref="LongTuRoundRecord.TurnedBlue"/>) and its <see cref="LongTuRoundRecord.Reveal"/> only once it is settled, and this
 /// narrator builds a result from nothing else. A round refunded tells each of its bettors here, kept through any table.</para>
-/// <para>The table's numbers and its players are read in ONE place (<see cref="ILongTuTableFigures"/>; §6.3). Its chat is the players
-/// watching here (no bot chat): a line told to every zone here, kept for a joiner (its last <see cref="ChatShown"/>) and across a deploy
+/// <para>The table's numbers and its players are read in ONE place (<see cref="ILongTuTableFigures"/>; §6.3): the real players, and with
+/// the virtual table on its guests beside them (<see cref="LongTuVirtualTable"/>, §8.4). Its chat is the players watching here and, with
+/// the table on, its guests (<see cref="LongTuGuestChatter"/>): a line told to every zone here, kept for a joiner (its last <see cref="ChatShown"/>) and across a deploy
 /// with the bot settings in the database.</para>
 /// <para>A zone joining (15000), or one that fell behind, gets the table as it stands (<see cref="TableAsync"/>). What it tells is published
 /// before the version that tells it: a table read at a version shows every moment told up to it, so what waits up to that version is
@@ -88,6 +89,9 @@ internal sealed partial class LongTuNarrator(
     /// <summary>The zones watching here.</summary>
     public int Watching => _watchers.Count;
 
+    /// <summary>The paid rounds the table shows, oldest first — what its road says (<see cref="LongTuGuestChatter"/>); empty until read.</summary>
+    public ImmutableArray<LongTuPast> Road => Volatile.Read(ref _told)?.History ?? [];
+
     /// <summary>Work loop of the zone's socket, its 15000: a watcher for the zone from now on, in place of the one it had.</summary>
     public LongTuWatcher Watch(long playerId, string displayName, IZoneWatches zone)
     {
@@ -143,7 +147,7 @@ internal sealed partial class LongTuNarrator(
 
         var betting = phase == LongTuPhase.Waiting
             ? LongTuBetting.Empty
-            : await database.BoundedAsync(token => figures.ReadBettingAsync(round!.Id, token), cancellationToken);
+            : await database.BoundedAsync(token => figures.ReadBettingAsync(round!, now, token), cancellationToken);
         LongTuResult? result = null;
         LongTuOwnResult? own = null;
         if (phase == LongTuPhase.Result)
@@ -189,7 +193,7 @@ internal sealed partial class LongTuNarrator(
             watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
         }
 
-        return await figures.ReadSeatsAsync(watching, cancellationToken);
+        return await figures.ReadSeatsAsync(watching, view.Current, view.DatabaseNow ?? time.GetUtcNow(), cancellationToken);
     }
 
     /// <summary>
@@ -518,7 +522,8 @@ internal sealed partial class LongTuNarrator(
     private async Task TellBetsAsync(LongTuRoundRecord round, CancellationToken stop)
     {
         _betsToldAt = time.GetTimestamp();
-        var read = await database.BackgroundAsync(token => figures.ReadBettingAsync(round.Id, token), stop);
+        var now = view.DatabaseNow ?? time.GetUtcNow();
+        var read = await database.BackgroundAsync(token => figures.ReadBettingAsync(round, now, token), stop);
 
         // Nothing awaited from here.
         var told = Volatile.Read(ref _told)!;
@@ -670,7 +675,9 @@ internal sealed partial class LongTuNarrator(
     /// (the client shows one less, <c>setTotalUser</c> LTC:796-800). The seats told beside it (<c>tPs</c>) carry the gold a read brought,
     /// so they can be a second behind this count.
     /// </summary>
-    private int AtTable() => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().Count();
+    private int AtTable() =>
+        _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().Count()
+        + figures.GuestsAt(view.Current, view.DatabaseNow ?? time.GetUtcNow());
 
     /// <summary>
     /// Who is at the table: the players whose zones watch the game here, as the table's figures have them. NOT through the database's
@@ -685,7 +692,7 @@ internal sealed partial class LongTuNarrator(
             watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
         }
 
-        return [.. await figures.ReadSeatsAsync(watching, stop)];
+        return [.. await figures.ReadSeatsAsync(watching, view.Current, view.DatabaseNow ?? time.GetUtcNow(), stop)];
     }
 
     private static ImmutableArray<LongTuPast> Appended(ImmutableArray<LongTuPast> history, LongTuPast past)

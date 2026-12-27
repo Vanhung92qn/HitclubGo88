@@ -252,18 +252,22 @@ Platform.GameHost.Games.LoDe.Md5.LoDeMd5Crowd #0: Singleton type Platform.GameHo
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Driver #0: Singleton factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Games.LoDe.Md5.LoDeMd5Driver
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Narrator #0: Singleton type Platform.GameHost.Games.LoDe.Md5.LoDeMd5Narrator
 Platform.GameHost.Games.LoDe.Md5.LoDeMd5Options #0: Singleton instance Platform.GameHost.Games.LoDe.Md5.LoDeMd5Options
-Platform.GameHost.Games.LongTu.ILongTuTableFigures #0: Singleton type Platform.GameHost.Games.LongTu.LongTuRealTableFigures
+Platform.GameHost.Games.LongTu.ILongTuTableFigures #0: Singleton factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.ILongTuTableFigures
 Platform.GameHost.Games.LongTu.LongTuBetCommand #0: Singleton type Platform.GameHost.Games.LongTu.LongTuBetCommand
 Platform.GameHost.Games.LongTu.LongTuBets #0: Singleton type Platform.GameHost.Games.LongTu.LongTuBets
+Platform.GameHost.Games.LongTu.LongTuBotOptions #0: Singleton instance Platform.GameHost.Games.LongTu.LongTuBotOptions
 Platform.GameHost.Games.LongTu.LongTuChatCommand #0: Singleton type Platform.GameHost.Games.LongTu.LongTuChatCommand
 Platform.GameHost.Games.LongTu.LongTuCommands #0: Singleton type Platform.GameHost.Games.LongTu.LongTuCommands
+Platform.GameHost.Games.LongTu.LongTuCrowd #0: Singleton factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuCrowd
 Platform.GameHost.Games.LongTu.LongTuDriver #0: Singleton type Platform.GameHost.Games.LongTu.LongTuDriver
 Platform.GameHost.Games.LongTu.LongTuMetrics #0: Singleton type Platform.GameHost.Games.LongTu.LongTuMetrics
-Platform.GameHost.Games.LongTu.LongTuNarrator #0: Singleton type Platform.GameHost.Games.LongTu.LongTuNarrator
+Platform.GameHost.Games.LongTu.LongTuNarrator #0: Singleton factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuNarrator
 Platform.GameHost.Games.LongTu.LongTuPlayersCommand #0: Singleton type Platform.GameHost.Games.LongTu.LongTuPlayersCommand
+Platform.GameHost.Games.LongTu.LongTuRealTableFigures #0: Singleton type Platform.GameHost.Games.LongTu.LongTuRealTableFigures
 Platform.GameHost.Games.LongTu.LongTuRoundView #0: Singleton type Platform.GameHost.Games.LongTu.LongTuRoundView
 Platform.GameHost.Games.LongTu.LongTuSubscribeCommand #0: Singleton type Platform.GameHost.Games.LongTu.LongTuSubscribeCommand
 Platform.GameHost.Games.LongTu.LongTuUnsubscribeCommand #0: Singleton type Platform.GameHost.Games.LongTu.LongTuUnsubscribeCommand
+Platform.GameHost.Games.LongTu.LongTuVirtualTable #0: Singleton type Platform.GameHost.Games.LongTu.LongTuVirtualTable
 Platform.GameHost.Games.NumberGame.NumberGameChat #0: Singleton type Platform.GameHost.Games.NumberGame.NumberGameChat
 Platform.GameHost.Games.NumberGame.NumberGameDriver #0: Singleton type Platform.GameHost.Games.NumberGame.NumberGameDriver
 Platform.GameHost.Games.NumberGame.NumberGameMetrics #0: Singleton type Platform.GameHost.Games.NumberGame.NumberGameMetrics
@@ -482,6 +486,7 @@ Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton
 Platform.Infrastructure.Games.BauCua.IBauCuaBonusCells [key 3012] #0: Singleton factory Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusHosting -> Platform.Infrastructure.Games.BauCua.IBauCuaBonusCells
 Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore [key 2012] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore
 Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore [key 3012] #0: Singleton factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Platform.Infrastructure.Games.BauCua.IBauCuaRoundStore
+Platform.Infrastructure.Games.Crowd.CrowdNameStore #0: Singleton factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.Infrastructure.Games.Crowd.CrowdNameStore
 Platform.Infrastructure.Games.Crowd.CrowdSettingsStore #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.Crowd.CrowdSettingsStore
 Platform.Infrastructure.Games.Crowd.CrowdTimeline #0: Singleton factory Platform.GameHost.Games.Bots.BotSettingsHosting -> Platform.Infrastructure.Games.Crowd.CrowdTimeline
 Platform.Infrastructure.Games.DaoVang.DaoVangOptions #0: Singleton instance Platform.Infrastructure.Games.DaoVang.DaoVangOptions
@@ -586,100 +591,102 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 #31: factory Platform.GameHost.Games.RussianRoulette.RussianRouletteHosting -> Platform.GameHost.Games.RussianRoulette.RussianRouletteDriver
 #32: factory Platform.GameHost.Games.RussianRoulette.RussianRouletteHosting -> Platform.GameHost.Games.RussianRoulette.RussianRouletteRoundView
 #33: factory Platform.GameHost.Games.RussianRoulette.RussianRouletteHosting -> Platform.GameHost.Games.RussianRoulette.RussianRouletteNarrator
-#34: factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuDriver
-#35: factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuRoundView
-#36: factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuNarrator
-#37: type Platform.GameHost.Games.Slots.Cc30.Cc30SlotJackpotPump
-#38: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
-#39: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
+#34: type Platform.GameHost.Games.LongTu.LongTuCrowdRoster
+#35: factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuDriver
+#36: factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuRoundView
+#37: factory Platform.GameHost.Games.LongTu.LongTuHosting -> Platform.GameHost.Games.LongTu.LongTuNarrator
+#38: type Platform.GameHost.Games.LongTu.LongTuGuestChatter
+#39: type Platform.GameHost.Games.Slots.Cc30.Cc30SlotJackpotPump
 #40: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
 #41: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
 #42: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
 #43: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
-#44: factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Games.LoDe.Md5.LoDeMd5Driver
-#45: factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Games.LoDe.Md5.LoDeMd5Narrator
-#46: type Platform.GameHost.Games.LoDe.Md5.LoDeMd5GuestChatter
-#47: factory Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyHosting -> Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyDriver
-#48: factory Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyHosting -> Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyNarrator
-#49: factory Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Hosting -> Microsoft.Extensions.Hosting.IHostedService
-#50: factory Platform.GameHost.Games.XiDach.XiDachHosting -> Microsoft.Extensions.Hosting.IHostedService
-#51: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
-#52: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#44: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
+#45: factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Microsoft.Extensions.Hosting.IHostedService
+#46: factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Games.LoDe.Md5.LoDeMd5Driver
+#47: factory Platform.GameHost.Games.LoDe.Md5.LoDeMd5Hosting -> Platform.GameHost.Games.LoDe.Md5.LoDeMd5Narrator
+#48: type Platform.GameHost.Games.LoDe.Md5.LoDeMd5GuestChatter
+#49: factory Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyHosting -> Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyDriver
+#50: factory Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyHosting -> Platform.GameHost.Games.Keno.TwentyOfEighty.KenoTwentyOfEightyNarrator
+#51: factory Platform.GameHost.Games.XiDach.AutoDrawTo21.XiDachAutoDrawTo21Hosting -> Microsoft.Extensions.Hosting.IHostedService
+#52: factory Platform.GameHost.Games.XiDach.XiDachHosting -> Microsoft.Extensions.Hosting.IHostedService
 #53: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
-#54: factory Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusHosting -> Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusNarrator
-#55: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.BalanceReader
-#56: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyTickerPump
-#57: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.SocketDrain
-#58: type Platform.GameHost.Realtime.RealtimeMetricsLog
-#59: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuRoundView
-#60: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuPositionReader
-#61: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.BetWriter
-#62: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.RoundDriver
-#63: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuNarrator
-#64: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBotDirector
-#65: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdDirector
-#66: type Platform.GameHost.Games.Slots.SlotGambleSweeper
-#67: type Platform.GameHost.Games.Slots.SlotJackpotPump
-#68: factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.GameHost.Games.Slots.Bots.SlotBotDriver
-#69: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LoginSweep
-#70: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.PlayerRestrictions
-#71: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyPush
-#72: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboDriver
-#73: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboBetWriter
-#74: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboNarrator
-#75: factory Platform.GameHost.Games.Sicbo.SicboBotHosting -> Platform.GameHost.Games.Sicbo.SicboBotDirector
-#76: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratDriver
-#77: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratBetWriter
-#78: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratNarrator
-#79: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.LiveBetWriter
-#80: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.LiveRoundDrivers
-#81: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Shell.LiveTables
-#82: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Chat.LivestreamChat
-#83: type Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowdRoster
-#84: type Platform.GameHost.Games.RongHo.Live.RongHoLiveBotChatter
-#85: type Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowdRoster
-#86: type Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotChatter
-#87: type Platform.GameHost.Games.XocDia.C5.XocDiaC5CrowdRoster<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
-#88: type Platform.GameHost.Games.XocDia.C5.XocDiaC5BotChatter<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
-#89: type Platform.GameHost.Games.Sicbo.Live.SicboLiveCrowdRoster
-#90: type Platform.GameHost.Games.Sicbo.Live.SicboLiveBotChatter
-#91: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveGuestFollower
-#92: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowdRoster
-#93: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotChatter
-#94: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotGuestFollower
-#95: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotCrowdRoster
-#96: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotChatter
-#97: type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoCrowdRoster
-#98: type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoBotChatter
-#99: factory Platform.GameHost.Games.Volta.Classic.VoltaClassicHosting -> Platform.GameHost.Games.Volta.VoltaBoard
-#100: type Platform.GameHost.Games.Volta.VoltaCrowdRoster
-#101: type Platform.GameHost.Games.Volta.VoltaBotChatter
-#102: type Platform.GameHost.Games.Roulette.Live.RouletteLiveCrowdRoster
-#103: type Platform.GameHost.Games.Roulette.Live.RouletteLiveBotChatter
-#104: type Platform.GameHost.Games.Live.C5.C5LiveBus
-#105: type Platform.GameHost.Games.Cc30.Cc30Bus
-#106: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
-#107: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#54: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#55: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#56: factory Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusHosting -> Platform.GameHost.Games.BauCua.Bonus.BauCuaBonusNarrator
+#57: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.BalanceReader
+#58: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyTickerPump
+#59: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.SocketDrain
+#60: type Platform.GameHost.Realtime.RealtimeMetricsLog
+#61: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuRoundView
+#62: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuPositionReader
+#63: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.BetWriter
+#64: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.RoundDriver
+#65: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.TaiXiuNarrator
+#66: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicBotDirector
+#67: factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.GameHost.Games.TaiXiu.Classic.TaiXiuClassicCrowdDirector
+#68: type Platform.GameHost.Games.Slots.SlotGambleSweeper
+#69: type Platform.GameHost.Games.Slots.SlotJackpotPump
+#70: factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.GameHost.Games.Slots.Bots.SlotBotDriver
+#71: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LoginSweep
+#72: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.PlayerRestrictions
+#73: factory Platform.GameHost.Realtime.RealtimeEndpoints -> Platform.GameHost.Realtime.LobbyPush
+#74: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboDriver
+#75: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboBetWriter
+#76: factory Platform.GameHost.Games.Sicbo.SicboHosting -> Platform.GameHost.Games.Sicbo.SicboNarrator
+#77: factory Platform.GameHost.Games.Sicbo.SicboBotHosting -> Platform.GameHost.Games.Sicbo.SicboBotDirector
+#78: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratDriver
+#79: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratBetWriter
+#80: factory Platform.GameHost.Games.Baccarat.BaccaratHosting -> Platform.GameHost.Games.Baccarat.BaccaratNarrator
+#81: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.LiveBetWriter
+#82: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.LiveRoundDrivers
+#83: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Shell.LiveTables
+#84: factory Platform.GameHost.Games.Live.LiveHosting -> Platform.GameHost.Games.Live.Chat.LivestreamChat
+#85: type Platform.GameHost.Games.RongHo.Live.RongHoLiveCrowdRoster
+#86: type Platform.GameHost.Games.RongHo.Live.RongHoLiveBotChatter
+#87: type Platform.GameHost.Games.BauCua.Live.BauCuaLiveCrowdRoster
+#88: type Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotChatter
+#89: type Platform.GameHost.Games.XocDia.C5.XocDiaC5CrowdRoster<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+#90: type Platform.GameHost.Games.XocDia.C5.XocDiaC5BotChatter<Platform.GameHost.Games.XocDia.C5Live.XocDiaC5Live>
+#91: type Platform.GameHost.Games.Sicbo.Live.SicboLiveCrowdRoster
+#92: type Platform.GameHost.Games.Sicbo.Live.SicboLiveBotChatter
+#93: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveGuestFollower
+#94: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveCrowdRoster
+#95: type Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotChatter
+#96: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotGuestFollower
+#97: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotCrowdRoster
+#98: type Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotChatter
+#99: type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoCrowdRoster
+#100: type Platform.GameHost.Games.Baccarat.LongBao.BaccaratLongBaoBotChatter
+#101: factory Platform.GameHost.Games.Volta.Classic.VoltaClassicHosting -> Platform.GameHost.Games.Volta.VoltaBoard
+#102: type Platform.GameHost.Games.Volta.VoltaCrowdRoster
+#103: type Platform.GameHost.Games.Volta.VoltaBotChatter
+#104: type Platform.GameHost.Games.Roulette.Live.RouletteLiveCrowdRoster
+#105: type Platform.GameHost.Games.Roulette.Live.RouletteLiveBotChatter
+#106: type Platform.GameHost.Games.Live.C5.C5LiveBus
+#107: type Platform.GameHost.Games.Cc30.Cc30Bus
 #108: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
-#109: factory Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
-#110: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
-#111: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#109: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#110: factory Platform.GameHost.Games.BauCua.BauCuaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#111: factory Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.FourReels.BauCuaFourReelsNarrator
 #112: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
-#113: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
-#114: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowdRoster
-#115: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
-#116: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
-#117: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
-#118: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
-#119: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
-#120: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
-#121: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
-#122: type Platform.GameHost.Games.BanCa.BanCaBus
-#123: type Platform.GameHost.Games.BanCa.BanCaSweeper
-#124: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
-#125: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
-#126: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
-#127: type Microsoft.AspNetCore.Hosting.GenericWebHostService
+#113: factory Platform.GameHost.Games.XocDia.XocDiaHosting -> Microsoft.Extensions.Hosting.IHostedService
+#114: factory Platform.GameHost.Games.XocDia.SevenGates.XocDiaSevenGatesHosting -> Microsoft.Extensions.Hosting.IHostedService
+#115: factory Platform.GameHost.Games.Aviator.AviatorHosting -> Microsoft.Extensions.Hosting.IHostedService
+#116: type Platform.GameHost.Games.Aviator.Classic.AviatorClassicCrowdRoster
+#117: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Platform.GameHost.Games.LoDe.Classic.LoDeClassicDriver
+#118: factory Platform.GameHost.Games.LoDe.Classic.LoDeClassicHosting -> Microsoft.Extensions.Hosting.IHostedService
+#119: type Platform.GameHost.Games.LoDe.Classic.LoDeClassicBotChatterLoop
+#120: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.TrenDuoiNarrator
+#121: type Platform.GameHost.Games.TrenDuoi.TrenDuoiSweeper
+#122: factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Platform.GameHost.Games.TrenDuoi.Bots.TrenDuoiBotDriver
+#123: factory Platform.GameHost.Games.BanCa.BanCaHosting -> Platform.GameHost.Games.BanCa.BanCaDesks
+#124: type Platform.GameHost.Games.BanCa.BanCaBus
+#125: type Platform.GameHost.Games.BanCa.BanCaSweeper
+#126: type Platform.GameHost.Games.BanCa.BanCaJackpotSeeder
+#127: type Platform.GameHost.Games.BanCa.BanCaJackpotPump
+#128: type Platform.GameHost.Games.BanCa.BanCaCrowdRoster
+#129: type Microsoft.AspNetCore.Hosting.GenericWebHostService
 ## endpoints: sorted
 * /health/live order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync
 * /health/ready order 0 rate - handler Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckMiddleware.InvokeAsync

@@ -127,6 +127,10 @@ GET /api/admin/games/{id:int}/tamhoa-table | Read/Never | rate admin-address | P
 GET /api/admin/games/{id:int}/tamhoa-preview | Read/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.PreviewAsync | order 0
 POST /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.SetAsync | order 0
 DELETE /api/admin/games/{id:int}/tamhoa-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminTamHoaEndpoints.ClearAsync | order 0
+GET /api/admin/games/{id:int}/longtu-table | Read/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.TableAsync | order 0
+GET /api/admin/games/{id:int}/longtu-preview | Read/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.PreviewAsync | order 0
+POST /api/admin/games/{id:int}/longtu-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.SetAsync | order 0
+DELETE /api/admin/games/{id:int}/longtu-result | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminLongTuEndpoints.ClearAsync | order 0
 GET /api/admin/games/{id:int}/aviator-table | SuperadminRead/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.GetAviatorTableAsync | order 0
 POST /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.SetAviatorCrashAsync | order 0
 DELETE /api/admin/games/{id:int}/aviator-crash | SuperadminWrite/Never | rate admin-address | Platform.Admin.AdminGameEndpoints.ClearAviatorCrashAsync | order 0

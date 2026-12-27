@@ -35,6 +35,7 @@ import BatMonPage from './BatMon'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
 import DaoVangPage from './DaoVang'
+import LongTuPage from './LongTu'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
@@ -248,6 +249,18 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'daovang',
         control: { label: 'Đào Vàng (Hitclub/Go88)', icon: 'coins', portalGame: 607 },
         render: (page) => <DaoVangPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'LongTu',
+    pages: [
+      // The gen-B portals' two sides of four cards (docs/cong/go88/HOP-DONG-LONG-TU.md): only where their hosts serve it. Its lever can
+      // miss — only the last card of each side may be swapped — so the page is the one that says so.
+      {
+        view: 'longtu',
+        control: { label: 'Long Tu (Hitclub/Go88)', icon: 'cube', portalGame: 612 },
+        render: (page) => <LongTuPage onExpired={page.onExpired} />,
       },
     ],
   },

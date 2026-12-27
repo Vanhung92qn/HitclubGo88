@@ -189,7 +189,7 @@ internal sealed partial class LongTuBets(
             {
                 metrics.Bet("taken");
                 var own = outcome.Holding ?? await store.ReadHoldingAsync(round.Id, session.PlayerId, CancellationToken.None);
-                var table = await figures.ReadBettingAsync(round.Id, CancellationToken.None);
+                var table = await figures.ReadBettingAsync(round, rounds.DatabaseNow ?? time.GetUtcNow(), CancellationToken.None);
                 return LongTuFrames.OwnBets(own, table.Table.Stakes);
             }
 
