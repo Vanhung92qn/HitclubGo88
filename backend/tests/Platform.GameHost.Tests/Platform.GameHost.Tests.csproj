@@ -113,6 +113,9 @@
     <!-- Khung Long's tutorial as the client holds it (ktek_slotv3_9809/_frompack/9809_Tutorial_VND.json), byte for byte: the one
          recording of its frames there is, and what KhungLongFramesTests reads its shape from. -->
     <None Update="Slots/9809_Tutorial_VND.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Sac Xuan Cho Tet's tutorial as the client holds it (ktek_slot_9906/_frompack/TutorialData9906.json), byte for byte: the one
+         session the vendor's server played, a paid spin and sixteen steps of a free game that pops the GRAND (Slots/SacXuanChoTetFramesTests). -->
+    <None Update="Slots/TutorialData9906.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

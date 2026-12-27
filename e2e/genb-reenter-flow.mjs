@@ -39,6 +39,7 @@ cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 const GAMES = [
   { game: 620, tile: 'kts_9985' },
   { game: 621, tile: 'kts_9831' },
+  { game: 622, tile: 'kts_9906' },
   { game: 623, tile: 'kts_9848' },
   { game: 624, tile: 'kts_9998' },
   { game: 625, tile: 'kts_9999' },

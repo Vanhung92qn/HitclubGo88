@@ -49,6 +49,17 @@ const VERSIONS = {
     // so the return does not move along the ladder (docs/cong/go88/HOP-DONG-NGO-KHONG.md §7).
     poolsSay: 'eleven, the GRAND of each of the eleven bet levels',
   },
+  622: {
+    name: 'Sắc Xuân Chợ Tết (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí, lượt đầu của vòng có 3 ký hiệu hũ)',
+      'Vòng quay miễn phí (10 lượt)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí, lượt đầu của vòng có 3 ký hiệu hũ)' },
+    // V1015: one tier, the GRAND, but a pool of its own at every one of the seven bet levels - the key names the level
+    // (9906_7_GRAND), and the seed is 20,000 coins OF THAT LEVEL, so the return does not move along the ladder.
+    poolsSay: 'seven, the GRAND of each of the seven bet levels',
+  },
   623: {
     name: 'Linh Châu Ất Tỵ (Hitclub/Go88)',
     orders: ['Nổ hũ GRAND (ba Cây Phát Tài)', 'Vòng quay miễn phí (8 lượt)', 'Không trúng gì'],

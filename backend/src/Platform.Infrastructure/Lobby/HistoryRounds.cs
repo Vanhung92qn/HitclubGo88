@@ -1351,6 +1351,7 @@ internal static class HistoryWords
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
         621 => "Hắc Thoại Ngộ Không", // the lobby's gameName of kts_9831, its line break taken out (go88 :192, hitclub :182)
+        622 => "Sắc Xuân Chợ Tết",     // the lobby's gameName of kts_9906, "Sắc xuân chợ tết" (go88 :403, hitclub :162), each word capitalised
         623 => "Linh Châu Ất Tỵ",        // the lobby's gameName of kts_9848 (go88 :183, hitclub :173), icon linhchauatty
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
@@ -1406,6 +1407,7 @@ internal static class HistoryWords
         623 => "AT",      // Ất Tỵ: "LC" of Linh Châu is already Xóc Đĩa Live's (LiveCodeOf 322), and no two codes repeat
         624 => "AK",
         625 => "ST",
+        622 => "SX",
         629 => "CH",
         627 => "NL",
         628 => "TL",
@@ -1435,6 +1437,7 @@ internal static class HistoryWords
         623 => LinhChauResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
+        622 => SacXuanChoTetResult(freeSpins, tiers),
         629 => CungHyPhatTaiResult(freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
         628 => TuLinhResult(option, freeSpins, tiers, freeSteps),
@@ -1639,6 +1642,24 @@ internal static class HistoryWords
         if (freeSpins)
         {
             said.Add("Lượt quay miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Sắc Xuân Chợ Tết's free game (Info_2.png: ten free spins on three Scatters) and the GRAND its three jackpot symbols pop inside
+    // that free game (Info_3.png). The two mascots' multipliers and the falls are the spins' own: the line does not tell them.
+    private static string? SacXuanChoTetResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
         }
 
         if (tiers.Length > 0)
