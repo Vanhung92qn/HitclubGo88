@@ -653,12 +653,15 @@ export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => pos
 export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
 
 /**
- * One lobby banner ("Banner sảnh", V530, V831) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
+ * One row of "Banner sảnh" (V530, V831, V834) as the page reads it: no bytes. `tap` is what a tap does on this line's wire (BannerTap:
  * 0 nothing · 1 link · 2 a lobby tile · 3..17 a popup) and `tapArg` its one argument; `action`, `link` and `gameId` are Sunwin's, which no
- * portal of this line serves.
+ * portal of this line serves. `spot` says which list the row is in — 0 the lobby's banner strip, 1 the event popup's news, which alone
+ * carries a `title`.
  */
 export interface LobbyBanner {
   id: number
+  spot: 0 | 1
+  title: string | null
   imageType: 1 | 2
   imageHash: string
   bytes: number
@@ -700,6 +703,14 @@ export interface LobbyBannerRules {
   settingKeys: string[]
   /** Sunwin's full-screen games: no page of this line reads it. */
   lobbyGames: number[]
+  /** News the event popup holds, and how long one line may be (V834). */
+  mostEvents: number
+  mostTitleLength: number
+  /** The popup's frame: a picture is drawn there at its own pixels, so one bigger is refused. */
+  eventWidth: number
+  eventHeight: number
+  /** The taps the popup's button knows, a subset of a banner's. */
+  eventTaps: number[]
 }
 
 /** The live-chat button's links (V531); null = unset. */
@@ -735,6 +746,24 @@ async function postBannerPicture(path: string, file: File): Promise<Result<{ id:
 
 export const addLobbyBanner = (file: File): Promise<Result<{ id: number }>> => postBannerPicture('/api/admin/lobby/banners', file)
 export const setLobbyBannerImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/banners/${id}/image`, file)
+
+/** A news item of the event popup: the picture is the body, the line comes in the query (V834). */
+export const addLobbyEvent = (file: File, title: string): Promise<Result<{ id: number }>> =>
+  postBannerPicture(`/api/admin/lobby/events?title=${encodeURIComponent(title)}`, file)
+export const setLobbyEventImage = (id: number, file: File): Promise<Result<{ id: number }>> => postBannerPicture(`/api/admin/lobby/events/${id}/image`, file)
+
+/** The line, what the button opens, the switch and the window — what the event popup's rows save. */
+export interface LobbyEventSettings {
+  title: string
+  tap: number
+  argument: string | null
+  enabled: boolean
+  startsAt: string | null
+  endsAt: string | null
+}
+
+export const setLobbyEvent = (id: number, settings: LobbyEventSettings): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/lobby/events/${id}/update`, settings)
 
 export interface LobbyBannerSettings {
   action: number

@@ -60,6 +60,17 @@ public static class BannerImages
     /// <summary>How far the picture's proportions may stray from the frame's before the page warns, in percent.</summary>
     public const int FramePercent = 3;
 
+    /// <summary>
+    /// The event popup's picture, in points: the <c>content_event</c> node of both clients' quest popup
+    /// (<c>_frompack/PopupEventsDaily.prefab</c>, 706 × 441 in each). Unlike a banner's, that sprite is sized RAW (Sprite
+    /// <c>_sizeMode</c> 2), so the picture is NOT stretched: its own pixels are its size on screen, centred in the popup. A smaller one
+    /// simply draws smaller; a larger one spills out of the popup, so <see cref="IsPastEventFrame"/> refuses it.
+    /// </summary>
+    public const int EventWidth = 706;
+
+    /// <inheritdoc cref="EventWidth" />
+    public const int EventHeight = 441;
+
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>
@@ -99,6 +110,12 @@ public static class BannerImages
 
         return picture.Width is < LeastSide or > MostSide || picture.Height is < LeastSide or > MostSide ? (null, "bad_size") : (picture, null);
     }
+
+    /// <summary>
+    /// Whether a picture of <paramref name="width"/> × <paramref name="height"/> is larger than the event popup draws
+    /// (<see cref="EventWidth"/> × <see cref="EventHeight"/>) in either direction, and so would spill out of it.
+    /// </summary>
+    public static bool IsPastEventFrame(int width, int height) => width > EventWidth || height > EventHeight;
 
     /// <summary>Whether a picture of <paramref name="width"/> × <paramref name="height"/> strays from the frame's proportions past <see cref="FramePercent"/> %.</summary>
     public static bool IsOffFrame(int width, int height) =>

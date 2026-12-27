@@ -60,6 +60,7 @@ Platform.Infrastructure.Lobby.HistoryWindowStore #0: Singleton type Platform.Inf
 Platform.Infrastructure.Lobby.LobbyBannerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyBannerStore
 Platform.Infrastructure.Lobby.LobbyLookStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyLookStore
 Platform.Infrastructure.Lobby.LobbyMailbox #0: Singleton type Platform.Infrastructure.Lobby.LobbyMailbox
+Platform.Infrastructure.Lobby.LobbyNews #0: Singleton type Platform.Infrastructure.Lobby.LobbyNews
 Platform.Infrastructure.Lobby.LobbyTickerStore #0: Singleton type Platform.Infrastructure.Lobby.LobbyTickerStore
 Platform.Infrastructure.Lobby.PlayerSafe #0: Singleton type Platform.Infrastructure.Lobby.PlayerSafe
 Platform.Infrastructure.Lobby.QuestStore #0: Singleton type Platform.Infrastructure.Lobby.QuestStore

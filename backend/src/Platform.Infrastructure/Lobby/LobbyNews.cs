@@ -9,6 +9,15 @@ namespace Platform.Infrastructure.Lobby;
 public sealed record NewsItem(long Id, string Title, string Content, string Url, DateTimeOffset PublishedAt);
 
 /// <summary>
+/// One news item as a generation-B mailbox shows it (T621/ItemMail.ts): <see cref="Read"/> is this player's own mark, and
+/// <see cref="Url"/> is empty when the item has none.
+/// </summary>
+public sealed record MailboxNewsItem(long Id, string Title, string Content, string Url, DateTimeOffset PublishedAt, bool Read);
+
+/// <summary>The news in a player's mailbox: the items in view that it has not hidden, and how many of them it has not read.</summary>
+public sealed record InboxNews(IReadOnlyList<MailboxNewsItem> Items, int Unread);
+
+/// <summary>
 /// The lobby's news (docs/HOP-DONG-TAI-KHOAN-SANH.md §3): published and retracted by a person — the worker's
 /// <c>lobby-news</c>, later the admin panel (P8) through this same service — and read by every player, the newest
 /// <see cref="ShownAtMost"/>. A retracted item is hidden, never deleted.
@@ -20,6 +29,23 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
     /// (MessagePopup.ts:222-229 shows it on a view that does not exist).
     /// </summary>
     public const int ShownAtMost = 20;
+
+    /// <summary>
+    /// What a generation-B mailbox is served of the news ($1 the player): the admin's own items in view, newest first, less the ones
+    /// this player hid, each with this player's read mark (V833). The automatic items are left out on purpose — a mailbox entry per
+    /// jackpot pop would bury the mail a person wrote; they keep to the Sunwin news list (<see cref="ReadShownAsync"/>).
+    /// </summary>
+    private static readonly string InboxSql =
+        $"""
+        SELECT n.id, n.title, n.content, coalesce(n.url, '') AS url, n.published_at, s.read_at IS NOT NULL AS is_read
+          FROM (SELECT a.id, a.title, a.content, a.url, a.published_at
+                  FROM lobby.news AS a
+                 WHERE a.retracted_at IS NULL AND a.source = 0
+                 ORDER BY a.published_at DESC, a.id DESC
+                 LIMIT {ShownAtMost}) AS n
+          LEFT JOIN lobby.news_state AS s ON s.news_id = n.id AND s.player_id = $1
+         WHERE s.hidden_at IS NULL
+        """;
 
     // V035's CHECKs, told before the database is asked.
     public const int MaxTitleLength = 200;
@@ -223,6 +249,88 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
 
         return items;
     }
+
+    /// <summary>
+    /// What a generation-B mailbox shows of the news, newest first, and how many of them the player has not read. The source of
+    /// the list is <see cref="InboxSql"/>: the admin's own items alone.
+    /// </summary>
+    public async Task<InboxNews> ReadForMailboxAsync(long playerId, CancellationToken cancellationToken)
+    {
+        // One statement, one snapshot: the count is of the items the list was read from, as the mailbox's own read is.
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT n.id, n.title, n.content, n.url, n.published_at, n.is_read, u.unread
+              FROM (SELECT count(*)::integer AS unread FROM ({InboxSql}) AS c WHERE NOT c.is_read) AS u
+              LEFT JOIN LATERAL (SELECT * FROM ({InboxSql}) AS m ORDER BY m.published_at DESC, m.id DESC) AS n ON true
+            """);
+        command.Parameters.Add(Bigint(playerId));
+        var items = new List<MailboxNewsItem>();
+        var unread = 0;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            unread = reader.GetInt32(6);
+            if (!await reader.IsDBNullAsync(0, cancellationToken).ConfigureAwait(false))
+            {
+                items.Add(new MailboxNewsItem(
+                    reader.GetInt64(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.GetFieldValue<DateTimeOffset>(4),
+                    reader.GetBoolean(5)));
+            }
+        }
+
+        return new InboxNews(items, unread);
+    }
+
+    /// <summary>How many of the news in the player's mailbox it has not read: the bell's <c>inbox_system</c>.</summary>
+    public async Task<int> CountUnreadForMailboxAsync(long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand($"SELECT count(*)::integer FROM ({InboxSql}) AS c WHERE NOT c.is_read");
+        command.Parameters.Add(Bigint(playerId));
+        return (int)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// The player read one news item: true when it is an admin item in view. Reading it again keeps the first time. No notify —
+    /// the client's own counter falls on the click (T621/PopupMail.ts:130), as it does for a mail it reads.
+    /// </summary>
+    public Task<bool> MarkReadAsync(long playerId, long newsId, CancellationToken cancellationToken) => MarkAsync(
+        """
+        INSERT INTO lobby.news_state AS s (news_id, player_id, read_at)
+        SELECT n.id, $1, clock_timestamp() FROM lobby.news AS n WHERE n.id = $2 AND n.source = 0 AND n.retracted_at IS NULL
+        ON CONFLICT (news_id, player_id) DO UPDATE SET read_at = coalesce(s.read_at, excluded.read_at)
+        """,
+        playerId,
+        newsId,
+        cancellationToken);
+
+    /// <summary>
+    /// The player deleted one news item: hidden from it from now on, and from nobody else. True when it is an admin item — hidden
+    /// now, or already (a delete sent again is no failure, as a mail's is none). A retracted item may still be hidden: the client
+    /// deletes from the list it has.
+    /// </summary>
+    public Task<bool> HideForPlayerAsync(long playerId, long newsId, CancellationToken cancellationToken) => MarkAsync(
+        """
+        INSERT INTO lobby.news_state AS s (news_id, player_id, hidden_at)
+        SELECT n.id, $1, clock_timestamp() FROM lobby.news AS n WHERE n.id = $2 AND n.source = 0
+        ON CONFLICT (news_id, player_id) DO UPDATE SET hidden_at = coalesce(s.hidden_at, excluded.hidden_at)
+        """,
+        playerId,
+        newsId,
+        cancellationToken);
+
+    private async Task<bool> MarkAsync(string sql, long playerId, long newsId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(sql);
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(Bigint(newsId));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
     private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
 }

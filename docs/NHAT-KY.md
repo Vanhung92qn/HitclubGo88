@@ -106,6 +106,34 @@ Mục mới nhất ở trên cùng.
   606 mà Thần Tài có, lưới mẫu đặt lệnh ⇒ dòng chờ `game.slot_force` đúng 15 ký hiệu, nổ hũ rồi huỷ, bật/tắt bot và nổ hũ ảo, Auto thua
   5 % rồi 0 %, trang ở 400 px. Hitclub 28/28, Go88 28/28, đối soát sạch.
 
+## 2026-12-27 — Tin tức đời B: chữ vào hộp thư, ảnh vào popup sự kiện; nút "Tin tức" của client là nút chết (chat 01, gói 4 + 5)
+
+- **Nút "Tin tức" chết ở cả hai cổng**: đầu sảnh (Hitclub `T639/HeaderUi.ts:258-266`, Go88 `T638:310-318`) và trong bàn (`T639/RoomController.ts:217`,
+  `T638:227`) — **cả nhánh `if` lẫn `else`** đều `showPopupMessageUtil("Tính năng sắp ra mắt !")`, không hồ sơ nào bật lại được. Nên tin đi hai
+  đường client thật sự vẽ: **hộp thư** (chữ) và **popup sự kiện** (ảnh + nút). Bảng đối chiếu: `docs/cong/THIET-KE-SANH-DOI-B.md` §3.4–3.5.
+- **Gói 4 — tin chữ vào hộp thư** (V833 `lobby.news_state`): `/api/inbox/system` trả tin của admin (`source = 0`) như thư người gửi `SYSTEM`,
+  **id tin = id news + 1e15** nên không bao giờ đụng id thư (đọc/xoá định tuyến theo ngưỡng; vẫn dưới 2^53 − 1). Hộp thư client nối hai danh
+  sách thành một (`T621/PopupMail.ts:64-109`) nên không có "tab system" nhìn thấy được — tin nằm trên cùng như tin ghim. Tin tự sinh (nổ hũ,
+  bảng vàng) **không** vào hộp thư. Trạng thái đọc/xoá theo từng người; "xoá" là ẩn riêng người đó.
+- **Chuông cho mỗi tin**: `ISocketDialect.CountsInboxByItself` — dây đời B tự đếm hộp thư bằng lời gọi riêng, nên mỗi lần đăng tin đều được huých
+  `cmd 7 t=3` để client hỏi lại; dấu `NewNews` của cmd 104 chỉ bật **một lần** nên không nói gì về tin thứ hai. **Một lần kể cho một tin, không
+  bao giờ hai**: tin đầu đi theo đường badge đổi, các tin sau theo `ILobbyListener.NewsPublished()` (gửi cả hai thì socket nhận thừa một 104).
+  Dây Sunwin không đổi một byte.
+- **Gói 5 — ảnh vào popup sự kiện** (V834): `game.lobby_banner` thêm `spot` (0 băng banner, 1 popup) và `title`; hai danh sách đánh số và đếm
+  trần riêng, mọi hàm ghi đều có `AND spot = …`. Hồ sơ gửi `popupEventConfig.lsEvents` + `images_url`. Popup vẽ ảnh **đúng kích thước gốc**
+  (sprite RAW, khung 706 × 441) nên trang từ chối ảnh quá khung (`past_event_frame`) thay vì kéo giãn — ngược với banner sảnh.
+- **Đã kiểm**: `SocketProtocolTests` **285/285**; `GenerationB*` (Api) **76/76**; `LobbyBannerSchemaTests` **9/9**, `LobbyEventPopupMigrationTests`
+  **1/1**, `LobbyBannerEndpointTests` (admin) **5/5**, `AdminHostListingTests` 2/2, `ApiCompositionTests` 7/7, `GenBInboxTests` 6/6,
+  `LobbyDirectoryTests` 8/8 — trên PostgreSQL thật. Trang admin chụp ở 390 × 844 và 1440 × 900, sáng và tối: không tràn ngang, không ô nhập
+  < 16 px, không nút < 44 px.
+- **Cạm bẫy**:
+  - **Mốc "đã kể tới đâu" phải lấy lúc ĐĂNG NHẬP, không phải lúc đẩy lần đầu**: lấy lúc đẩy thì tin đăng ngay sau khi đăng nhập bị nuốt (cú huých
+    đó chính là lần đẩy đầu tiên). `SocketSession._newsAtJoin`.
+  - **Migration thử trên template rỗng là xanh giả** (CLAUDE.md §4): `LobbyEventPopupMigrationTests` seed một hàng mỗi hình dạng rồi mới chạy V834.
+  - `python ... write_text()` trên Windows đổi LF thành CRLF — repo ép `eol=lf`, phải mở/ghi bằng `newline=""`.
+  - Golden hồ sơ đời B (`GenerationBRestTests`) liệt kê từng khoá: thêm `images_url` là phải thêm một dòng.
+  - `JsonSerializer` mặc định escape chữ có dấu (`\u1EBF`) — so chuỗi byte-for-byte phải tính điều đó.
+
 ## 2026-12-27 — Lượt deploy 13: Hắc Hồng 610 và Lô Đề 302 mở ở hai cổng, trang admin Quỹ khuyến mãi (lead)
 
 - **Lượt 13**, `8519d09e9`, LIVE Hitclub 05:50, Go88 05:53: Hắc Hồng 610 (V920, chat 23), trang admin "Quỹ khuyến mãi" (V842, chat 06). game-probe 49/49, không dòng Error nào.

@@ -24,6 +24,25 @@ public sealed record ShownBanner(
     public string Name => BannerTapTargets.NameOf(Id);
 }
 
+/// <summary>
+/// An event the lobby's event popup shows now: on and inside its window (V834, spot 1). The same row shape as a banner, with its own
+/// line in the popup's list and only the taps that popup's button knows (<see cref="BannerTapTargets.EventTaps"/>).
+/// </summary>
+public sealed record ShownEvent(long Id, string Title, byte[] Hash, BannerImageType Type, BannerTap Tap, string? TapArgument)
+{
+    /// <summary>
+    /// The file name its picture is served under, as a banner's is (<see cref="BannerCommands.FileNameOf"/>): an event carries no Sunwin
+    /// action, so never the phone-activation prefix.
+    /// </summary>
+    public string FileName => BannerCommands.FileNameOf(Id, Hash, Type, BannerAction.Nothing);
+
+    /// <summary>What the popup's button reads as <c>eventType</c> (<see cref="BannerTapTargets.EventTypeOf"/>).</summary>
+    public string EventType => BannerTapTargets.EventTypeOf(Tap);
+
+    /// <summary>What it reads as <c>gameid</c>: the tile's id for a tile tap, and nothing otherwise.</summary>
+    public string? GameId => Tap == BannerTap.Tile ? TapArgument : null;
+}
+
 /// <summary>One banner picture as stored: its bytes, kind and sha256.</summary>
 public sealed record BannerImage(byte[] Bytes, BannerImageType Type, byte[] Hash)
 {
@@ -50,14 +69,43 @@ public sealed record SupportLinks(string? Chat, string? VipChat)
 /// </summary>
 public sealed class LobbyBannerStore(NpgsqlDataSource dataSource)
 {
-    // "Now" is the database's clock, as the page's "showing" says (game.admin_lobby_banners).
+    // "Now" is the database's clock, as the page's "showing" says (game.admin_lobby_banners). Spot 0 is the lobby's banner strip; the
+    // event popup's own rows (spot 1, V834) are read by ReadEventsAsync.
     private const string ShownSql =
         """
         SELECT id, image_hash, image_type, action, link, game_id, tap, tap_arg
           FROM game.lobby_banner
-         WHERE enabled AND (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at > now())
+         WHERE spot = 0 AND enabled AND (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at > now())
          ORDER BY position, id
         """;
+
+    private const string EventsSql =
+        """
+        SELECT id, title, image_hash, image_type, tap, tap_arg
+          FROM game.lobby_banner
+         WHERE spot = 1 AND enabled AND (starts_at IS NULL OR starts_at <= now()) AND (ends_at IS NULL OR ends_at > now())
+         ORDER BY position, id
+        """;
+
+    /// <summary>The event popup's events shown now, in order, without their pictures.</summary>
+    public async Task<IReadOnlyList<ShownEvent>> ReadEventsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(EventsSql);
+        var shown = new List<ShownEvent>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            shown.Add(new ShownEvent(
+                reader.GetInt64(0),
+                reader.GetString(1),
+                (byte[])reader[2],
+                (BannerImageType)reader.GetInt16(3),
+                (BannerTap)reader.GetInt16(4),
+                reader.IsDBNull(5) ? null : reader.GetString(5)));
+        }
+
+        return shown;
+    }
 
     /// <summary>The banners shown now, in order, without their pictures.</summary>
     public async Task<IReadOnlyList<ShownBanner>> ReadShownAsync(CancellationToken cancellationToken)
