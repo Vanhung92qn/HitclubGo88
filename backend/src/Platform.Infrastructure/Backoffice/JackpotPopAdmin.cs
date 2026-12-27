@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 using Games.Aviator;
 using Games.BatMon;
+using Games.HacHong;
 using Games.RussianRoulette;
 using Games.TamHoa;
 using Microsoft.Extensions.Configuration;
@@ -73,8 +74,9 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
     /// <summary>
     /// The ask function of the game <paramref name="gameId"/>, with a room or without: null when no game this panel pops is that one.
     /// Every Aviator version (<see cref="AviatorVersions"/>) through Aviator's own (V203), on gate 0 alone. Bát Môn 601 through its own
-    /// (V752), on a gate 0..7. Tam Hoa 602 through its own (V792), on a gate 1..3. Cò Quay Nga 611 through its own
-    /// (V932), on a chamber 1..6. Xóc Đĩa 2009 with a room through its own (V803), its
+    /// (V752), on a gate 0..7. Tam Hoa 602 through its own (V792), on a gate 1..3. Hắc Hồng 610 through its own (V922), on a SUIT entry
+    /// 5..8 alone — a pop deals a straight flush of the suit asked, which pays four entries at once (contract §8.4). Cò Quay Nga 611 through
+    /// its own (V932), on a chamber 1..6. Xóc Đĩa 2009 with a room through its own (V803), its
     /// Phoenix room 9 on gate 7 alone — "the bowl's gate" —, answered in jsonb. Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 through theirs (V811),
     /// on gates 1..2 and 1..7.
     /// </summary>
@@ -90,6 +92,7 @@ public sealed class JackpotPopAdmin(NpgsqlDataSource dataSource, IConfiguration 
             TaiXiuGameId => "SELECT game.admin_ask_taixiu_jackpot($1, $2, $3, $4)::text",
             BatMonGame.GameId => "SELECT game.admin_ask_batmon_jackpot($1, $2, $3, $4)::text",
             TamHoaGame.GameId => "SELECT game.admin_ask_tamhoa_jackpot($1, $2, $3, $4)::text",
+            HacHongGame.GameId => "SELECT game.admin_ask_hachong_jackpot($1, $2, $3, $4)::text",
             RussianRouletteGame.GameId => "SELECT game.admin_ask_russianroulette_jackpot($1, $2, $3, $4)::text",
             LiveJackpotAdmin.TaiXiuGameId or LiveJackpotAdmin.XocDiaGameId => "SELECT game.admin_ask_live_jackpot($1, $2, $3, $4)::text",
             _ when AviatorVersions.Find(gameId) is not null => "SELECT game.admin_ask_aviator_jackpot($1, $2, $3, $4)::text",

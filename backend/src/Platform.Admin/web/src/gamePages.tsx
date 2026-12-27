@@ -31,7 +31,9 @@ import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
+import NumberGamePage from './NumberGame'
 import BatMonPage from './BatMon'
+import HacHongPage from './HacHong'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
 import DaoVangPage from './DaoVang'
@@ -206,6 +208,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     ],
   },
   {
+    name: 'NumberGame',
+    pages: [
+      // The gen-B portals' three balls of 75 over six tables (docs/cong/go88/HOP-DONG-NUMBER-GAME.md): only where their hosts serve it.
+      {
+        view: 'numbergame609',
+        control: { label: 'Number Game 609', icon: 'target', portalGame: 609 },
+        render: (page) => <NumberGamePage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
     name: 'BatMon',
     pages: [
       // The gen-B portals' eight gates on four wheels (docs/cong/go88/HOP-DONG-BAT-MON.md): only where their hosts serve it.
@@ -213,6 +226,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'batmon',
         control: { label: 'Bát Môn (Hitclub/Go88)', icon: 'target', portalGame: 601 },
         render: (page) => <BatMonPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'HacHong',
+    pages: [
+      // The gen-B portals' three cards on nine entries (docs/cong/go88/HOP-DONG-HAC-HONG.md): only where their hosts serve it.
+      {
+        view: 'hachong',
+        control: { label: 'Hắc Hồng (Hitclub/Go88)', icon: 'panel', portalGame: 610 },
+        render: (page) => <HacHongPage onExpired={page.onExpired} />,
       },
     ],
   },

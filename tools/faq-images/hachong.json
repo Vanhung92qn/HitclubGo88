@@ -1,0 +1,234 @@
+{
+  "about": "Hac Hong 610 (generation B, both portals): the text of the two pages of its remote FAQ popup (key hacHong: 0 the rules, 1 the jackpot) and every number in them, the server's own rules. The client carries no rules text of its own — HHPopupManager.showHelpPopup only calls PopupFAQRemote.setGameID('hacHong') (client:scripts/T125/HHPopupManager.ts:45) — and its popup, HH_PopupFAQRemote, shows the image RAW inside a view 1051x540. render.mjs draws the images from it; Platform.GameHost.Tests HacHongRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, the same in both). 🔴 The jackpot page says what is true of every round that pops — it shows a straight flush of the suit it pops — and never the converse: a fair deal that happens to be a straight flush pays its entries and pops nothing (docs/cong/go88/HOP-DONG-HAC-HONG.md §8.4), and that a pop is an operator's ask is not told to players.",
+  "numbers": {
+    "deck": {
+      "value": 52,
+      "source": "repo:backend/src/Games.HacHong/Deck.cs:44"
+    },
+    "dealt": {
+      "value": 3,
+      "source": "repo:backend/src/Games.HacHong/Deck.cs:53"
+    },
+    "entries": {
+      "value": 9,
+      "source": "repo:backend/src/Games.HacHong/Entries.cs:42"
+    },
+    "betSeconds": {
+      "value": 12,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:282"
+    },
+    "redHundredths": {
+      "value": 200,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:26"
+    },
+    "blackHundredths": {
+      "value": 200,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:27"
+    },
+    "straightHundredths": {
+      "value": 2800,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:28"
+    },
+    "pairHundredths": {
+      "value": 550,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:29"
+    },
+    "flushHundredths": {
+      "value": 1900,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:30"
+    },
+    "suitHundredths": {
+      "value": 168,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:31"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:71"
+    },
+    "exampleReturn": {
+      "value": 20000,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:71"
+    },
+    "leastStake": {
+      "value": 500,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:154"
+    },
+    "mostPerEntry": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.HacHong/RoundRules.cs:159"
+    },
+    "contributionBasisPoints": {
+      "value": 100,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V920_hachong.sql:380"
+    },
+    "seed": {
+      "value": 50000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V920_hachong.sql:380"
+    },
+    "jackpotExample": {
+      "value": 200000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "entryExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "stakeExample": {
+      "value": 500000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    },
+    "shareExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+    }
+  },
+  "sections": {
+    "play": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "kind": "lead",
+          "text": "Mỗi ván chia **${dealt} lá** từ một bộ **${deck} lá**. Đặt cược trong **${betSeconds} giây**, hết giờ bàn lật bài.",
+          "source": "repo:backend/src/Games.HacHong/Deck.cs:53; repo:backend/src/Games.HacHong/RoundRules.cs:282"
+        },
+        {
+          "text": "Có **${entries} cửa**: Đỏ, Đen, Sảnh, Đôi, Thùng, Bích, Nhép, Rô, Cơ. Đặt bao nhiêu cửa cũng được, mỗi cửa ăn thua riêng — một ván có thể trả nhiều cửa cùng lúc.",
+          "source": "repo:backend/src/Games.HacHong/Entries.cs:42"
+        },
+        {
+          "text": "__Đen__ hai lá bích hoặc nhép trở lên · __Đỏ__ còn lại · __Sảnh__ ba hạng liền nhau (A-Q-K cũng là sảnh) · __Đôi__ hai lá cùng hạng · __Thùng__ ba lá cùng chất.",
+          "source": "repo:backend/src/Games.HacHong/Outcome.cs:37; repo:backend/src/Games.HacHong/Outcome.cs:43; repo:backend/src/Games.HacHong/Outcome.cs:46; repo:backend/src/Games.HacHong/Outcome.cs:40"
+        },
+        {
+          "text": "__Bích, Nhép, Rô, Cơ__: ba lá có ít nhất một lá chất đó là thắng.",
+          "source": "repo:backend/src/Games.HacHong/Outcome.cs:64"
+        }
+      ]
+    },
+    "pays": {
+      "label": "TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "__Đỏ__ **x${redHundredths|percent}** · __Đen__ **x${blackHundredths|percent}** · __Sảnh__ **x${straightHundredths|percent}** · __Đôi__ **x${pairHundredths|percent}** · __Thùng__ **x${flushHundredths|percent}** · __Bích, Nhép, Rô, Cơ__ **x${suitHundredths|percent}**",
+          "source": "repo:backend/src/Games.HacHong/RoundRules.cs:26"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược. Ví dụ: cược ${exampleStake} cửa Đen, ba lá ra đen thì nhận về **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.HacHong/RoundRules.cs:71"
+        },
+        {
+          "text": "Mỗi lần đặt từ **${leastStake}**, tối đa **${mostPerEntry}** cho một cửa mỗi ván.",
+          "source": "repo:backend/src/Games.HacHong/RoundRules.cs:154; repo:backend/src/Games.HacHong/RoundRules.cs:159"
+        }
+      ]
+    },
+    "check": {
+      "label": "KIỂM TRA KẾT QUẢ",
+      "lines": [
+        {
+          "text": "Mở ván, bàn công bố **mã băm** của ba lá sắp chia. Lật bài xong, chuỗi kết quả hiện ra: băm lại chuỗi đó phải ra đúng mã đã công bố.",
+          "source": "repo:backend/src/Games.HacHong/Commitment.cs:63"
+        },
+        {
+          "kind": "centre",
+          "text": "Mã băm và chuỗi kết quả của từng ván nằm trong lịch sử cược.",
+          "source": "repo:backend/src/Games.HacHong/Commitment.cs:38"
+        }
+      ]
+    },
+    "pool": {
+      "label": "HŨ HẮC HỒNG",
+      "lines": [
+        {
+          "text": "Mỗi ván, **${contributionBasisPoints|percent}%** tiền cược của cả bàn cộng vào hũ. Nổ xong, hũ bắt đầu lại từ **${seed}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V920_hachong.sql:380"
+        }
+      ]
+    },
+    "pops": {
+      "label": "KHI NÀO NỔ HŨ",
+      "lines": [
+        {
+          "kind": "lead",
+          "text": "Ván nổ hũ là ván ba lá ra **sảnh đồng chất**: ba hạng liền nhau, cùng một chất. Hũ về cửa chất đó.",
+          "source": "repo:backend/src/Games.HacHong/Outcome.cs:51; repo:backend/src/Platform.Infrastructure/Persistence/Sql/V920_hachong.sql:122"
+        },
+        {
+          "text": "Ván đó cũng trả như thường: sảnh đồng chất thắng cả Sảnh, Thùng, cửa chất đó và Đỏ hoặc Đen.",
+          "source": "repo:backend/src/Games.HacHong/Outcome.cs:57"
+        }
+      ]
+    },
+    "share": {
+      "label": "AI ĐƯỢC CHIA",
+      "lines": [
+        {
+          "text": "Mọi người đang cược ở cửa nổ được chia theo tiền cược, cộng thêm ngoài tiền thắng của cửa.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        },
+        {
+          "kind": "fraction",
+          "text": "Tiền cược của bạn x Tiền hũ\nTổng tiền cược ở cửa nổ",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        },
+        {
+          "kind": "centre",
+          "text": "Ví dụ: hũ ${jackpotExample}, cửa nổ có ${entryExample}, bạn cược ${stakeExample} thì được chia **${shareExample}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:109"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "hachong-rules-landscape",
+      "key": "hacHong",
+      "width": 1040,
+      "height": 532,
+      "fontSize": 22,
+      "lineHeight": 1.27,
+      "lineGap": 7,
+      "labelGap": 7,
+      "sectionGap": 14,
+      "zones": [
+        {
+          "x": 30,
+          "y": 4,
+          "width": 980,
+          "height": 524,
+          "sections": [
+            "play",
+            "pays",
+            "check"
+          ]
+        }
+      ],
+      "about": "HH_PopupFAQRemote, page 0 (HHPopupManager.showHelpPopup, client:scripts/T125/HHPopupManager.ts:45): its view is 1051x540 and the sprite is RAW (sizeMode 2), so the image is shown at its own size, centred 25 px below the popup's middle; the page arrows sit outside the popup (x ±575 of 1079) and the page number below it (y -313.66). No portrait image: setGameID names no orientation, so fetchImg takes URLs"
+    },
+    {
+      "name": "hachong-hu-landscape",
+      "key": "hacHong",
+      "width": 1040,
+      "height": 520,
+      "fontSize": 23,
+      "lineHeight": 1.32,
+      "lineGap": 10,
+      "labelGap": 8,
+      "sectionGap": 20,
+      "zones": [
+        {
+          "x": 30,
+          "y": 8,
+          "width": 980,
+          "height": 506,
+          "sections": [
+            "pool",
+            "pops",
+            "share"
+          ]
+        }
+      ],
+      "about": "HH_PopupFAQRemote, page 1: as page 0"
+    }
+  ]
+}

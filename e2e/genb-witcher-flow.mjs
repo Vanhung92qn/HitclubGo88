@@ -113,6 +113,7 @@ const pool = (betLevel) => Number(query(
      LEFT JOIN ledger.account AS a ON a.kind = 67 AND a.owner_id = p.id
     WHERE p.game_id = ${GAME} AND p.bet_level = ${betLevel}`));
 const seedOf = (betLevel) => Number(query(`SELECT seed FROM game.cc30_slot_pool WHERE game_id = ${GAME} AND bet_level = ${betLevel}`));
+const contributionBp = (betLevel) => Number(query(`SELECT contribution_bp FROM game.cc30_slot_pool WHERE game_id = ${GAME} AND bet_level = ${betLevel}`));
 // The session the client is playing, as the books hold it.
 const sessionOf = (publicId) => {
   const row = query(`SELECT id, total_bet, won, status, version, coalesce(next_command::text, '') FROM game.cc30_slot_session WHERE public_id = '${publicId}'`);
@@ -644,7 +645,9 @@ async function main() {
       const row = sessionId ? sessionOf(sessionId) : null;
       return row?.status === 2 ? row : null;
     }, 240_000, 1_000);
-    const freeRequests = cc30('out', FREE_REQUEST, freeFrom).length;
+    // The books can hold the last free spin before its frame reaches the recorder: wait for the count rather than read it once.
+    const freeRequests = await until(() => { const n = cc30('out', FREE_REQUEST, freeFrom).length; return n >= FREE_SPINS ? n : null; }, 30_000)
+      ?? cc30('out', FREE_REQUEST, freeFrom).length;
     const result = await until(async () => { const s = await slot(page); return s?.freeResult ? s.freeResult : null; }, 60_000);
     const freeWallet = await until(async () => { const s = await slot(page); return s.wallet === walletLabel(gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `witcher-${cfg.portal}-freegame.png`) });
@@ -656,24 +659,29 @@ async function main() {
         freeRequests, books: played, popup: result, ledger: gold(), wallet: (freeWallet ?? await slot(page)).wallet });
     const freeSession = sessionId;
 
-    // 7. The jackpot, ordered.
+    // 7. The jackpot, ordered. The pop pays the pool as this spin leaves it: what it held before plus this spin's own share of
+    // its stake. The session's own won is more than that when the same spin also pays lines (HOP-DONG-WITCHER.md §5: winAmount
+    // of the frame carries both), so the two are read apart.
+    const poolBefore = pool(BET_LEVEL);
+    const popAmount = poolBefore + Math.floor((BET * contributionBp(BET_LEVEL)) / 10_000);
     order(ORDER.jackpot, GRAND);
     const popped = await spinThrough(page, 'jackpot');
     const jackpotSession = popped.step?.id ?? null;
     const popBooks = jackpotSession ? await until(() => { const row = sessionOf(jackpotSession); return row?.status === 2 ? row : null; }, 60_000, 500) : null;
     const won = popBooks?.won ?? 0;
     // The cutscene turns its node on before it fills its amount, and closes itself afterwards: keep the last amount it showed
-    // rather than the first frame of it, and wait for the pop the books hold.
+    // rather than the first frame of it, and wait for the pop.
     let effect = null;
-    await until(async () => { const s = await slot(page); if (s?.jackpotEffect?.win) effect = s.jackpotEffect; return digits(effect?.win) === won ? effect : null; }, 60_000, 100);
+    await until(async () => { const s = await slot(page); if (s?.jackpotEffect?.win) effect = s.jackpotEffect; return digits(effect?.win) === popAmount ? effect : null; }, 60_000, 100);
     const popWallet = await until(async () => { const s = await slot(page); return s.wallet === walletLabel(gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `witcher-${cfg.portal}-jackpot.png`) });
     const jpInfo = popped.step?.lastEvent?.normalGameResult?.jpInfo ?? null;
-    rec.step('the jackpot an operator ordered: jpInfo on the last event, the pop\'s own cutscene with the amount, the pool back at exactly its seed, the ledger up by the pop',
-      popped.pressed === 'pressed' && jpInfo === `0;${won}.00` && won >= seeded && Boolean(effect) && digits(effect.win) === won
-      && popped.step?.winJackpotAmount === won && pool(BET_LEVEL) === seedOf(BET_LEVEL)
+    rec.step('the jackpot an operator ordered: jpInfo on the last event, the pop\'s own cutscene with the amount, the pool back at exactly its seed, the ledger up by the whole win',
+      popped.pressed === 'pressed' && jpInfo === `0;${popAmount}.00` && popAmount >= seeded && Boolean(effect) && digits(effect.win) === popAmount
+      && popped.step?.winJackpotAmount === popAmount && won >= popAmount && pool(BET_LEVEL) === seedOf(BET_LEVEL)
       && gold() === popped.before - BET + won && Boolean(popWallet),
-      { jpInfo, books: popBooks, cutscene: effect, pool: pool(BET_LEVEL), seed: seedOf(BET_LEVEL), ledger: gold(), wallet: (popWallet ?? await slot(page)).wallet });
+      { jpInfo, pop: popAmount, poolBefore, books: popBooks, cutscene: effect, pool: pool(BET_LEVEL), seed: seedOf(BET_LEVEL),
+        ledger: gold(), wallet: (popWallet ?? await slot(page)).wallet });
 
     // 8. The bet history.
     const total = sessionsPlayed();
@@ -701,10 +709,10 @@ async function main() {
     await page.screenshot({ path: path.join(cfg.artifacts, `witcher-${cfg.portal}-detail.png`) });
     rec.step('the pop\'s row opened: getHistoryUserSpinSummary answered and its summary page says the session, what it won and that the pop is what paid it',
       pressedDetail === 'pressed' && detail?.shown === true && String(detail.session) === String(jackpotSession)
-      && summaryRest?.http === 200 && digits(detail.summary.kinds?.JACKPOT) === won
+      && summaryRest?.http === 200 && digits(detail.summary.kinds?.JACKPOT) === popAmount && digits(detail.summary.totalWin) === won
       // "#" + the last eight of the play session (SlotHistorySummary9985.updateData).
       && String(detail.summary.session ?? '').endsWith(String(jackpotSession).slice(-8)),
-      { pressed: pressedDetail, detail, summary: summaryRest ?? null, won });
+      { pressed: pressedDetail, detail, summary: summaryRest ?? null, won, pop: popAmount });
     // The next page is one spin of the session: that is what asks for getHistoryUserSpinDetails.
     const detailFrom = rec.rest.length;
     const pressedNext = await ev(page, () => window.__slot.detailNext());
@@ -730,8 +738,9 @@ async function main() {
     const shows = JSON.stringify(jackpotHistory?.labels ?? []);
     rec.step('the jackpot history popup: jackpothistory/slot answered, the pop listed with its amount and the player\'s own name',
       opened9 === 'pressed' && jackpotRest?.http === 200 && jackpotHistory?.empty === false
-      && shows.includes(won.toLocaleString('en-US')) && shows.includes(displayName),
-      { opened: opened9, rest: jackpotRest ?? null, history: jackpotHistory, won, displayName });
+      // The jackpot history lists the POP, not what the whole spin paid.
+      && shows.includes(popAmount.toLocaleString('en-US')) && shows.includes(displayName),
+      { opened: opened9, rest: jackpotRest ?? null, history: jackpotHistory, pop: popAmount, displayName });
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.jackpotHistoryClose));
     await page.waitForTimeout(1_200);
 

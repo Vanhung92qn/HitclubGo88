@@ -221,7 +221,7 @@ public static class MaintenanceVerdict
     /// <summary>
     /// No reconciliation kept within this: the job is not running. The longest gap a running job leaves is a deploy's — the pause after
     /// the last run kept, a run the old worker's stop cuts short, the new worker's first-run delay, then a whole run
-    /// (<see cref="ReconciliationService"/>) — each run taken at <see cref="ReconcileRunAtMost"/>: 50 minutes with the job's defaults.
+    /// (<see cref="ReconciliationService"/>) — each run taken at <see cref="ReconcileRunAtMost"/>: 54 minutes with the job's defaults.
     /// It was 15 ("it runs every 5 minutes, so two have been missed": its pause then), which such a deploy crossed once the pause began after a run
     /// and the first run waited (2026-12-14): an urgent alert that was not.
     /// </summary>

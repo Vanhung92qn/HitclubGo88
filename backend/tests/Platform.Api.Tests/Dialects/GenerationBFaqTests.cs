@@ -9,8 +9,8 @@ namespace Platform.Api.Tests.Dialects;
 /// <summary>
 /// The remote FAQ's images (Tài Xỉu MD5 step M6, part 1, docs/cong/go88/HOP-DONG-TAI-XIU-MD5.md §11 item 3; Tài Xỉu 100's rules,
 /// docs/cong/go88/HOP-DONG-TAI-XIU.md §6; Xóc Đĩa 2009's, docs/cong/go88/HOP-DONG-XOC-DIA.md §20; Aviator's, docs/cong/go88/HOP-DONG-AVIATOR.md §1;
-/// the Live tables', docs/cong/THIET-KE-C5-DOI-B.md §2.15; Long Tu 612's, docs/cong/go88/HOP-DONG-LONG-TU.md §10;
-/// Cò Quay Nga 611's, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §10):
+/// the Live tables', docs/cong/THIET-KE-C5-DOI-B.md §2.15; Long Tu 612's, docs/cong/go88/HOP-DONG-LONG-TU.md §10; Đào Vàng 607's,
+/// docs/cong/go88/HOP-DONG-DAO-VANG.md §16; Cò Quay Nga 611's, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §10):
 /// on a generation-B api, each image tools/faq-images drew, under <c>/faq/&lt;image&gt;-&lt;sha8&gt;.png</c>
 /// alone, GET alone; on Sunwin's, none. The profile's popupFAQRemoteConfig points each help button at its own
 /// (<see cref="SimmsJsonFaq.ReleaseLoadsRemoteImages"/>, true since package X).
@@ -45,9 +45,10 @@ public sealed class GenerationBFaqTests
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        // Seen: the twenty-seven images were there to serve, MD5's four, Tài Xỉu 100's two, Lô Đề's two, Xóc Đĩa's three, Aviator's, Bầu Cua
-        // Bonus's, Bát Môn's two, Long Tu's, Cò Quay Nga's and the Live tables' ten (a folder read wrongly would pass on nothing).
-        Assert.Equal(27, images.Count);
+        // Seen: the thirty-one images were there to serve, MD5's four, Tài Xỉu 100's two, Lô Đề's two, Xóc Đĩa's three, Aviator's, Bầu Cua
+        // Bonus's, Đào Vàng's, Plinko's, Bát Môn's two, Hắc Hồng's two, Long Tu's, Cò Quay Nga's and the Live tables' ten (a folder read wrongly would pass on
+        // nothing).
+        Assert.Equal(31, images.Count);
         Assert.Contains(images.Keys, name => name.StartsWith("txmd5-rules-landscape-", StringComparison.Ordinal));
         Assert.Contains(images.Keys, name => name.StartsWith("taixiu-rules-portrait-", StringComparison.Ordinal));
 
@@ -87,7 +88,7 @@ public sealed class GenerationBFaqTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/faq/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(27, images.Count);
+        Assert.Equal(31, images.Count);
     }
 
     [Theory]
@@ -119,7 +120,7 @@ public sealed class GenerationBFaqTests
 
         // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then each help button, in the client's keys.
         Assert.Equal(
-            ["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST", "xocDia", "aviator", "bauCuaBonus", "8Gates", "taixiuLive", "vgmn_203", "RussianRoulette", .. C5Keys],
+            ["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST", "xocDia", "aviator", "bauCuaBonus", "daovang", "plinko", "8Gates", "hacHong", "taixiuLive", "vgmn_203", "RussianRoulette", .. C5Keys],
             config.Select(p => p.Key));
         Assert.Equal(ApiHost.Origin + "/faq/", config["url"]!.GetValue<string>());
         foreach (var (key, landscapePrefab, portraitPrefab, pages, portraits) in new[]
@@ -132,7 +133,11 @@ public sealed class GenerationBFaqTests
             ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 3, 0),
             ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
             ("bauCuaBonus", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
+            ("daovang", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
+            ("plinko", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
             ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", 2, 0),
+            // Hắc Hồng opens a prefab of its own and asks for no path (HHPopupManager.showHelpPopup): the entry carries the common popup's.
+            ("hacHong", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote", 2, 0),
             ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 1),
             // Long Tu asks under the client's own GAMEID.LONG_TU and opens its own prefab, so neither path is read; landscape alone.
             ("vgmn_203", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),

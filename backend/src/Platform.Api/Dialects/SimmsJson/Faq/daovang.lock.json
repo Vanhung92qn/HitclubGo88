@@ -1,0 +1,24 @@
+{
+  "about": "Written by tools/faq-images/render.mjs: do not edit. The sha256 of the sources the images were drawn from, and of the images.",
+  "browser": "159.0.8154.113",
+  "sources": {
+    "tools/faq-images/daovang.json": "fe1fe21098a20e9c41c580cc79ffbf9527709600a2c4c368bc4d71256d4baaab",
+    "tools/faq-images/template.html": "537561e5b60aacb0c4e4538b036dda77798a9363c2140ea61bd4d8b57b931b43",
+    "tools/faq-images/render.mjs": "790103e2f084aeaf0fb86f5fde9983466ef00514c9e3857aab828ed98b623a8f",
+    "tools/faq-images/fonts/SourceSans3-Regular.ttf": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+    "tools/faq-images/fonts/SourceSans3-Semibold.ttf": "a3f4f8dcf343a8f24dc61951de93f3ba1558b15cd250ba24af8a40e957081b7d",
+    "tools/faq-images/fonts/SourceSans3-Bold.ttf": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+    "tools/faq-images/fonts/OFL.txt": "56af9b9c6715597e458284a474dc118a50a4150e9d547c70f7b4a33c3e6a9328",
+    "tools/faq-images/dice/dice-1.png": "e6865340f31c4d9439c7bf99b964bc9acd39708e08cc8cdb98fafba106df5957",
+    "tools/faq-images/dice/dice-6.png": "f65387121b144c92ecab7f06492c7288e1358385ace82bfe0281d34d7ff6a9e4"
+  },
+  "images": {
+    "daovang-rules-landscape": {
+      "file": "backend/src/Platform.Api/Dialects/SimmsJson/Faq/daovang-rules-landscape.png",
+      "key": "daovang",
+      "width": 1200,
+      "height": 520,
+      "sha256": "b5ded5f5bb7ce0ad0cda2bc50b7e8e955741726177424037844f4c4aa56f9afd"
+    }
+  }
+}

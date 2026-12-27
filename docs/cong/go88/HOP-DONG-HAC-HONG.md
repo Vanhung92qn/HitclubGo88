@@ -365,6 +365,15 @@ Mục 2. Một cược đứng một mình trước nhà cái; không cắt ph�
 
 Set kết quả **đi trước** nổ hũ: ask hũ của ván đó bị huỷ kèm lý do (`JackpotStore.Reasons.ForcedAtAsk`).
 
+Trang chỉnh cầu (`HacHong.tsx`, gói 3): bảng ván đọc qua `game.hachong_admin_table` (V922) — ván đang chạy, tiền thật từng cửa
+kèm số trả nếu cửa đó về, khách ảo của bàn (V975), người cược thật, 100 ván đã quyết toán, set đang chờ, quỹ hũ. Đặt ba lá bằng
+`POST /api/admin/games/610/hachong-result` (Superadmin + CSRF), xem trước bằng `GET …/hachong-preview?cards=a,b,c` — cả hai tính
+bằng chính luật game (`HacHongResultAdmin` gọi `RoundRules.Settle`), không có bản sao luật nào trong SQL. Auto thua vẫn chỉ ở
+trang Auto thua (`AutoLose.tsx`, 610 trong danh sách game).
+
+🔴 **Sảnh đồng chất đặt tay vẫn không nổ**: `result_source` = 2, không ghi `game.jackpot_pop`, quỹ không đụng tới — trang nói
+đúng câu đó cạnh ba lá đã chọn (`HacHongAdminTests`).
+
 ### 8.4 Hũ ([`../../THIET-KE-HU.md`](../../THIET-KE-HU.md), Mô hình A bản 2)
 
 - Quỹ ảo ngoài sổ: gieo **50.000.000**, góp **100 phần vạn** (1 %) mỗi ván, không trần — bằng Bát Môn (V750), game mini anh em của
@@ -378,6 +387,35 @@ Set kết quả **đi trước** nổ hũ: ask hũ của ván đó bị huỷ k�
 - Chia theo cược ở cửa nổ, trả từ `HouseCapital` bằng một giao dịch `JackpotPop` (RK 24) **trước** giao dịch quyết toán; quỹ về
   lại mức gieo. `p.jpV` của `5006` là suất của chính người chơi.
 - Ván nổ dài thêm 5 s (mục 4) và đi ra client với `rs.tc` = 2.
+- Lệnh nổ của trang quản trị đi qua `game.admin_ask_hachong_jackpot(game, gate, by, note)` (V922, chủ `jackpot_asker`): chỉ nhận
+  cửa 5..8, từ chối `gate` ở mọi cửa khác và khi không truyền cửa; `no_pool` · `closed` (không có ván đang nhận cược, còn hơn 1 s
+  trước khi khoá) · `forced` (có set kết quả đang chờ) · `standing` (ván đã có lệnh); ván được giữ `FOR SHARE` nên một lượt đóng
+  đang chạy phải chờ lệnh, và ngược lại. Trang chỉ hiện **bốn nút chất**; `JackpotPopAdmin` từ chối trước khi vào SQL nếu công
+  tắc hũ của 610 đang tắt.
+
+### 8.5 Bàn ảo: khách ảo, ghế và chat ([`../../THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16)
+
+- **Công tắc**: `HacHong:Bots:Enabled` (compose master, §16.2) bật bàn ảo. `HacHong:Bots:ChatEnabled` chỉ dùng khi **không có**
+  cài đặt bot (cấu hình của test); có cài đặt thì `chat_on` và `chat_per_hour` của hàng 610 nói thay. Tắt công tắc thì bàn chỉ
+  còn người thật, không một con số nào dưới đây đổi khác.
+- **Hàng khách lấy từ cài đặt bot** (`game.bot_game_settings`, hàng 610 do **V921** thêm — một bản mới chép nguyên bản đang
+  hiệu lực lúc chạy, **không game nào bị nhường chỗ**): ghế 0 chỗ / 10 phút, khách đứng **600** chỗ / 15 phút, `day_permille`
+  theo giờ (chép của Bát Môn), `racers` 20, chat bật **600** câu/giờ, bảng vinh danh bật (100.000.000–500.000.000).
+  Chỗ tên: `600 × 20 / 15 = 800` trên 24.750 ⇒ **0,0323**; tổng đang dùng 0,349 + 0,0323 còn dưới trần 0,5 mà mọi host kiểm
+  lúc nhận bản cài đặt. 610 cũng vào `CrowdDay.SeedPeak` (100).
+- 🔴 **Khách ảo không bao giờ chạm tiền**: không hàng `game.hachong_round_player`, không bút toán, không tài khoản, không ví.
+  Họ là **tên** của đám đông (`identity.player.kind = 3`), chia cho các game bằng `CrowdNames` — một tên chỉ ở một chỗ một lúc.
+- Họ hiện ở: `tTU` (người nghe thật + khách), tổng mỗi cửa của `5000`/`5007` (`tbU`, `v`), sáu ghế `tPs` (sáu người giàu nhất
+  trong người thật **và** khách), danh sách người chơi `5016`, và chat `5008`.
+- **Quỹ hũ lớn theo tiền họ đặt**: `HacHongVirtualTable.ShownToTheClose` đưa số đã hiện lúc chốt vào `CloseAsync`, nên quỹ chạy
+  cả khi chưa người thật nào cược — vẫn đúng Mô hình A bản 2, quỹ ảo ngoài sổ, không một bút toán nào.
+- **Chat như người gõ thật** (`HacHongChatComposer`, `HacHongGuestChatter`): một phần tư số tên là người hay nói; câu đi theo pha
+  của ván (đang cược, đang chia, đang lật, đã lật), theo cầu (cửa nóng, cửa nguội), theo kết quả của chính người nói và theo hũ;
+  mỗi người một giọng (viết tắt, bỏ dấu, kéo dài chữ), giờ trong ngày đổi lời chào. **Không** dùng câu nhanh có sẵn của client.
+  Câu cũ còn nguyên khi vào lại bàn (`cH`).
+- 🔴 **Một hàng mới của cài đặt bot chỉ "đầy" sau chừng hai mươi phút**: một tên được xử theo bản cài đặt đang hiệu lực **lúc
+  phiên 20 phút của chính nó bắt đầu** (`CrowdNames`), mà bản mới của V921 còn giữ 90 giây nữa mới hiệu lực. Sau khi triển khai,
+  bàn đầy dần trong hai mươi phút — không phải lỗi, và e2e `hachong-flow` chờ đúng khoảng đó.
 
 ## 9. Số dư
 
@@ -394,6 +432,12 @@ Set kết quả **đi trước** nổ hũ: ask hũ của ván đó bị huỷ k�
 | Lịch sử cược | `GET <bet_history_url>/?from=<(trang−1)×9>&size=9&game_id=vgmn_88`, có token | HPM:51-56; SLC:57-72, 22 |
 | Bảng xếp hạng | `GET <urlRanking>top/vgmn_88/daily/win`, 20 dòng `{fullname, total}` | HBX:25-44; HXI:22-47 |
 | Luật | `PopupFAQRemote.setGameID("hacHong")` — nội dung tải từ xa, client không mang chữ luật | HPM:45-50 |
+
+Ảnh luật (nút "?"): hai trang ngang `hachong-rules-landscape` (1040×532: cách chơi, tiền nhận về, kiểm tra kết quả) và
+`hachong-hu-landscape` (1040×520: hũ, khi nào nổ, ai được chia), vẽ từ `tools/faq-images/hachong.json` bằng
+`tools/faq-images/render.mjs`, phục vụ ở `popupFAQRemoteConfig` dưới khoá `hacHong` (`SimmsJsonRest.Faq.cs`). Hắc Hồng mở prefab
+của chính nó nên `path`/`pathPortrait` của mục này không ai đọc; không có ảnh dọc (`setGameID` không nói hướng ⇒ `fetchImg` lấy
+`URLs`). Số trong ảnh ghim vào mã bằng `HacHongRulesImageTests`; khoá ảnh bằng `FaqImagesTests`.
 
 Lịch sử cược trả mỗi dòng `{created_time_ts, game_stake, game_winlost, game_ticket_status, game_your_bet}` (HHI:31-89):
 - `game_your_bet` là **chuỗi JSON**: `{sid, md5, rs: {t, d: [3 lá]}, bs: [{eid, b, wm}], tB, tW, jpV?}` (HHD:112-184).
@@ -439,7 +483,22 @@ cổng 27/12/2026); công tắc game 610 do lead mở (27/12/2026).
 | HLH:51-53 đọc `t.jpl` | Thiếu `jpl` ⇒ TypeError | **Luôn** gửi `jpl` (mảng rỗng được) |
 | HHC:529-532 `if (t) {…}` cho `tTU` | `tTU` = 0 không cập nhật nhãn | Không quan trọng: `tTU` ≥ 1 khi có người nghe |
 
-Chưa phát hiện lỗi nào cần **vá client**. Nếu phát sinh, ghi mục "Chờ gói" trong báo cáo cho lead (chat 04 vá).
+**Hai lỗi của client phải vá (đo 27/12 trên build `go88-1712` commit `cea147504`, Hitclub `7800956ec` — một bản TRƯỚC bản cổng đang phục vụ;
+pha `hachong-flow`)** — server không tránh được, đã ghi cho gói client:
+
+🔴 Bản build nằm trong `C:\Hitclubgo88\Client\<cổng>\build\web-mobile` là bản **14/12** (`b29a73f31`), chậm hai lần phát hành so với
+cái cổng đang phục vụ (`C:\Hitclubgo88\Client\_build\go88-2612`, `…\hitclub-2612`, phát hành 26/12 — mục "ĐÃ PHÁT HÀNH" của
+`VA-CLIENT.md` từng cổng). Đo trên bản cũ ra **lỗi đã vá rồi**: lượt chạy 27/12 trên bản 14/12 thấy nhãn hũ sảnh đứng ở `0` (lỗi
+`JackpotsNode.onUpdateJackPotMini`, đã vá ở `7aa7b1547`) và popup "?" ném `TypeError: i.getContent is not a function` (đã vá ở
+`064cb30a2`, vá FAQ-1); trên bản đang phát hành cả hai **chạy đúng** — nhãn hũ hiện `50.000.150`, popup "?" lấy đủ hai trang. Chạy e2e
+thì trỏ `E2E_CLIENT_ROOT` vào bản đang phát hành.
+
+| Lỗi | Hậu quả người chơi thấy | Trạng thái |
+|---|---|---|
+| `HHDragonTail.showPopUp` đọc `t[t.length]` không kiểm khi `startIndex` = 0 (`subgames/hachong/scripts/T122/HHDragonTail.ts:286`) | Lịch sử chỉ có **một** ván ⇒ `TypeError: Cannot read properties of undefined (reading 'd')` ⇒ `HHStatistic.onUpdateLastRoundHandle` chết trước khi vẽ ⇒ bảng cầu trống | **Chưa vá** (còn trên bản đang phát hành): ghi cho gói client Z. Bàn đã chạy nhiều ván thì không gặp |
+| Nhãn tiền trên bàn không vẽ lại sau khi trả thưởng: `HHController.onReceiveMessage` chỉ vẽ khi `isCanGetREFRESH_MONEY` (go88 `T120/HHController.ts:199-212`, hitclub cùng dòng), mà client tắt cờ đó ở `END_GAME` (`:161`, `:563`); sau khi trả thưởng nhãn chỉ được vẽ lại qua `coinMovePayoutToMineDone` (`:332-344`) → `GamePlayManager.refreshMoneyUI` (go88 `T606/GamePlayManager.ts:1001-1006`, hitclub `T606/:934-939`), hàm **phát lại khung 317 đã lưu** (go88 `T642/WSCardGameHandle.ts:364`, hitclub `T643/:363`) | Server trả đúng: `5006` mang `wm` = tiền nhận về và card socket đẩy 317 với số dư mới, client **mang** số dư mới (`GamePlayManager.gold`) — nhưng nhãn trên bàn còn đứng ở số trước khi trả cho tới ván sau (đo 27/12 trên bản đang phát hành, bước 5b của `hachong-flow`: đặt 3 × 500 Đỏ/Đen/bích, `wm` = 1.840, sổ cái 5.000.340, `carried` 5.000.340, nhãn `gold` vẫn 4.998.500) | **Chưa vá** (còn trên bản đang phát hành): ghi cho gói client Z (vẽ lại nhãn khi 317 đến sau khi hoạt ảnh xong, hoặc bật cờ ở `REFRESH_MONEY_SYN`) |
+
+Nếu phát sinh thêm, ghi mục "Chờ gói" trong báo cáo cho lead (chat 04 vá).
 
 ## 13. Không có bản Sunwin
 
@@ -465,11 +524,28 @@ Gói 1 (dây chạy được) — **đã làm**:
 - dòng hũ của ô sảnh (mục 11): `SimmsJsonLobbyJackpotRows` + `vgmn_88` trong `jackpotConfig`;
 - một lượt đi thật trên client thật: `e2e/genb-hachong-wire.mjs`, pha `hachong-wire` của `e2e/genb-local.mjs`.
 
-Gói 2 (bàn ảo): 6 ghế khách ảo + khách xem, chat bot kiểu gõ tay (`HacHongGuestLines.cs`), migration cài đặt bot chép từ bản đang
-hiệu lực lúc chạy, 610 vào `CrowdDay.SeedPeak`.
+Gói 2 (bàn ảo) — **đã làm**:
+- `HacHongCrowd` + `HacHongCrowdRoster` (tên đám đông của 610), `HacHongVirtualTable` (kế hoạch cược mỗi ván, ví ảo, ghế),
+  `HacHongVirtualTableFigures` (trộn người thật với khách cho `tTU`, tổng mỗi cửa, sáu ghế, danh sách người chơi);
+- `HacHongChatComposer` + `HacHongGuestChatter`: chat kiểu gõ tay theo pha ván, theo cầu, theo kết quả và theo hũ;
+- **V921** `20261228121000_HacHongBotSettings`: bản cài đặt bot mới có hàng 610, chép nguyên bản đang hiệu lực; 610 vào
+  `CrowdDay.SeedPeak`; `HacHongBotSettingsMigrationTests` trên PostgreSQL thật;
+- quỹ hũ lớn theo tiền khách ảo đặt (`ShownToTheClose` → `IHacHongRoundStore.CloseAsync`);
+- một lượt đi thật trên **màn hình** client thật: `e2e/genb-hachong-flow.mjs`, pha `hachong-flow`.
 
-Gói 3 (trang admin): `HacHong.tsx` + `hachong.css`, 610 vào `AutoLose.tsx`, `AdminHacHongEndpoints.cs`, set kết quả ba lá, bảng
-điều khiển hũ (chỉ bốn cửa chất), lịch sử hũ, danh sách người chơi; migration V922.
+Gói 3 (trang admin + ảnh luật) — **đã làm**:
+- **V922** `20261228122000_HacHongAdmin`: `game.hachong_admin_table` (chủ `admin_board_reader`, quyền đọc theo từng cột — không
+  có `drawn`, `result_key`, `md5`) và `game.admin_ask_hachong_jackpot` (chủ `jackpot_asker`, chỉ cửa chất);
+- `HacHongResultAdmin` + `AdminHacHongEndpoints` (bảng ván, xem trước ba lá, đặt và xoá set kết quả, sau cổng sandbox và có
+  nhật ký `audit.event`), 610 trong `JackpotPopAdmin`;
+- `HacHong.tsx` + `hachong.css` + 610 trong `AutoLose.tsx`, `gameNames.ts`, `gamePages.tsx`, `api.ts`; hai danh sách đông cứng
+  của host quản trị vẽ lại;
+- ảnh luật nút "?": `tools/faq-images/hachong.json` → hai ảnh + khoá, khoá `hacHong` trong `SimmsJsonRest.Faq.cs` (mục 10);
+- 7 bài `HacHongAdminTests` trên PostgreSQL thật (bảng không lộ cam kết, tiền từng cửa, set/xoá có nhật ký, lệnh nổ chỉ cửa
+  chất, quyền của ba vai) + một phép đột biến (cấp `drawn` cho `admin_board_reader` ⇒ đỏ), 3 bài `HacHongRulesImageTests`;
+- một lượt `hachong-flow` trên build `go88-1712`, `hitclub-1712` (một bản trước bản đang phát hành), xanh ở **cả hai cổng** 27/12:
+  nút "?" lấy hai ảnh của cổng (200/200), popup vẽ cả hai trang; ván của mình đặt ba cửa Đỏ/Đen/bích nên lượt nào cũng có trả
+  thưởng để đo (ba lá luôn có hai lá cùng màu ⇒ một trong Đỏ/Đen trả 2,00).
 
 ## 16. Câu hỏi cho lead
 

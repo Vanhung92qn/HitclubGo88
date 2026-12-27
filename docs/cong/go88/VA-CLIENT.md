@@ -2391,7 +2391,7 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 | Popup "CÀI ĐẶT" trong game | ô chọn giờ, "XÓA TOÀN BỘ", "LƯU" | LƯU báo "Không thể kết nối đến máy chủ, xin hãy thử lại." (đã bấm); XÓA TOÀN BỘ cũng vậy [đọc mã] |
 | Popup lịch sử cược của mọi game | thùng rác cạnh ô đen | hỏi "Bạn có chắc chắn muốn xóa lịch sử cược không?", XOÁ thì báo lỗi kết nối [đọc mã] |
 
-### Chờ gói Z — Number Game 609, chat Keno 2415, đăng nhập hỏi mã và nút Back (27/12, phiếu 04), sau bản build `e0ac4b3df`
+### Chờ gói Z — Number Game 609, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã và nút Back (27/12, phiếu 04), sau bản build `e0ac4b3df`
 
 **Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Gói Z build sau khi gói Y phát hành. Commit trên `portal/go88-m1` (chưa push),
 sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
@@ -2410,6 +2410,7 @@ Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 | `4058065d7` | K11: mở được hộp chat Keno 2415 | 🔴 **thêm nhãn tab "CHAT" cạnh "CƯỢC MỚI": bản gốc giấu. CHỜ CHỦ DUYỆT trước khi build**, cùng câu hỏi với N10 |
 | `ca3035044` | LY1: thẻ khách hàng thân thiết trong hộp tài khoản | không gì; hết một lỗi trong F12 khi đóng hộp tài khoản trước lúc server trả lời |
 | `a35fa1223` | DN1: đăng nhập của tài khoản bật Authenticator | mỗi câu báo hiện một lần, không còn câu "Mã xác thực không được để trống!" lúc bấm OK ở ô 6 số |
+| `7a5e9cf71` | LT1: hộp chat Long Tu 612 | hộp tự cuộn xuống dòng vừa tới, của mình cũng vậy; trước đây phải tự kéo |
 
 Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) §8. Gốc `assets/scripts/`, popup và cảnh ở `assets/subgames/numbergame/`. Dòng sau vá:
 - **N7** `T644/NumberGameController.ts:651-661`: `1311` vẽ như Keno vẽ `1211` (vá K5): cùng `tst` thì một lần, tên mình vàng, tên khác cam.
@@ -2430,6 +2431,9 @@ Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md)
 - **DN1** `T619/PopupDangNhap.ts:453-455`, `:565-566` ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md), mã 271). Lần gửi lại có mã 6 số thì không báo thiếu captcha; câu của 271 đã hiện ở `:518` nên
   không hiện lần hai. Thứ client gửi lên không đổi.
   - Không làm theo cách miễn 271 ở `:518` như 272–274: khi đó client giữ ảnh captcha đã dùng, người chơi đóng ô 6 số rồi đăng nhập lại thì bị báo "Mã xác thực không đúng" dù không gõ sai (đã đo).
+- **LT1** `assets/subgames/longtu/scripts/`: `T596/TempChatController.ts:207-209`, `T593/FPCChatController.ts:63-65`, `T595/LongTuController.ts:380-382`. `loadChat` đọc `rawData`, tham số thứ bảy
+  mất lúc dịch ngược và không nơi nào khai báo: mỗi khung `15008` ném `ReferenceError`, nên hộp không cuộn và hàng không được cất. Không chỗ gọi nào truyền sẵn, nên nay `processChat` đưa dòng gốc
+  của server vào. Dòng của nhà cái (`c` khác 0) không cất, như lịch sử vốn bỏ dòng không tên.
 
 #### Kiểm bằng Preview (27/12)
 
@@ -2453,11 +2457,13 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 | DN1, đăng nhập nợ mã | câu của server hiện hai lần | một lần |
 | DN1, bấm OK với mã sai; mã đúng | thêm "Mã xác thực không được để trống!" ở cả hai | chỉ "Mã OTP không đúng."; vào thẳng |
 | DN1, đóng ô 6 số rồi đăng nhập lại; sai mật khẩu; mã 209, 264, 270, 272, 273, 274, 552 | — | như trước |
+| LT1, hộp đủ 30 dòng đang kéo lên đầu, thêm hai dòng | dòng mới nằm khuất dưới 360 px; mỗi dòng ném `rawData is not defined` | hộp ở đúng dòng cuối; 0 lỗi |
+| LT1, thêm 23 dòng rồi ẩn chat của một người | chỉ còn 30 dòng lịch sử, mất cả dòng mới của người khác | bỏ đúng 20 dòng của người đó, dòng của người khác còn |
 
 - Kiểm cú pháp TypeScript mọi tệp đã sửa: 0 lỗi. Editor biên dịch đủ (đếm ghi chú "Portal patch" trong bản biên dịch).
 - Ảnh: `Client/_anh-preview/goi-z-2712/` (ngoài repo). `n10-bon-anh.png` và `k11-bon-anh-keno.png` để chủ xem: hiện nay, chỉ bật nhãn, sau vá, bảng chat.
 - **Chưa kiểm**: pha e2e `numbergame-flow`, và `e2e/genb-baucuabonus-flow.mjs` sau khi bỏ `_updateColorTransition` khỏi `KNOWN`. Cả hai chạy trên bản build, nên chờ gói Z. Pha `totp-flow` cũng vậy (bỏ được ô
-  miễn LY1). Mọi thứ sau đăng nhập trên server thật cũng chưa. Máy chủ giả của bài DN1 làm theo luật server trong hợp đồng, không phải server thật.
+  miễn LY1), và `e2e/genb-longtu-flow.mjs` (bỏ `rawData is not defined` khỏi `KNOWN`). Mọi thứ sau đăng nhập trên server thật cũng chưa. Máy chủ giả của bài DN1 làm theo luật server trong hợp đồng, không phải server thật.
 
 #### Không vá trong gói Z
 
@@ -2467,6 +2473,8 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 - **Câu hướng dẫn captcha ở popup đăng nhập ("Hãy nhập các ký tự màu xanh"): đã hiện sẵn, không cần vá.** Client mở `PopupDangNhapPublic.prefab` (`T641/CommonPrefabsManager.ts`,
   `showPopupDangNhap`), prefab này đã nối `lbMessage`; `PopupDangNhap.prefab` thì chưa nối nhưng không nơi nào mở. Đo trên bản build chưa vá, hai cổng: câu của `c.message` hiện ngay trên hàng captcha,
   không đè ô mật khẩu, ảnh hay nút, và ẩn theo captcha. Ảnh `captcha-dang-nhap-chua-va.png`.
+- **Long Tu 612, lịch sử chat dưới 30 dòng**: các dòng mới đầu tiên thay chỗ dòng cũ thay vì thêm vào (3 dòng cũ thêm 2 vẫn là 3). Lỗi sẵn có, để nguyên: bàn có khách ảo chat nên lịch sử sớm đủ 30 dòng [SUY].
+  Hộp dưới 14 dòng thì các dòng dồn xuống đáy hộp sau vá LT1 (lệnh cuộn gốc nay mới chạy tới); dòng nào cũng nằm trong khung.
 - **Mã 6 số sai thì một ô 6 số nữa mở chồng lên ô cũ** (`T619/PopupDangNhap.ts`, `processLoginWithEAuthenticator`): lỗi sẵn có, để nguyên; bỏ cuộc thì phải đóng hai lần;
   đăng nhập được thì cả hai mất theo màn [SUY].
 - N3 (câu chạy ≤ 1 dòng), N5, N8: giữ như gốc, theo hợp đồng.

@@ -12,10 +12,13 @@ namespace Platform.Infrastructure.Games.Plinko;
 /// <param name="TotalBet">What the spin staked in all; 0 on the mini game a won "Thử Vận May" opened, which the board words.</param>
 public sealed record PlinkoPopLine(long SpinId, long Stake, long TotalBet, string DisplayName, long JackpotWon, DateTimeOffset At);
 
+/// <summary>A player's net of a day's Plinko spins, above 0.</summary>
+public sealed record PlinkoDayWinner(long PlayerId, string DisplayName, long Net);
+
 /// <summary>
-/// What Plinko's own jackpot board reads (docs/cong/go88/HOP-DONG-PLINKO.md §13): the spins of a game whose jackpot paid,
-/// newest first. A spin of either kind is here — the mini game a won "Thử Vận May" opened pops the jackpot too, and stakes
-/// nothing, which is why the client's cell words a <c>totalBet</c> of 0. Read failures throw (CLAUDE.md rule 20).
+/// What Plinko's own boards read (docs/cong/go88/HOP-DONG-PLINKO.md §13, §13.1): the spins of a game whose jackpot paid, newest
+/// first, and a day's net winners. A spin of either kind is in both — the mini game a won "Thử Vận May" opened pops the jackpot
+/// too, and stakes nothing, which is why the client's cell words a <c>totalBet</c> of 0. Read failures throw (CLAUDE.md rule 20).
 /// </summary>
 public sealed class PlinkoHistoryStore(NpgsqlDataSource dataSource)
 {
@@ -67,7 +70,47 @@ public sealed class PlinkoHistoryStore(NpgsqlDataSource dataSource)
         return (items, count);
     }
 
+    /// <summary>
+    /// The winners of the spins in [<paramref name="from"/>, <paramref name="until"/>) — the bounds of a business day, as the caller
+    /// has them from BusinessCalendar (CLAUDE.md rule 14) —, the most first, ties by the lower player id: each player's net of those
+    /// spins, all a spin paid (the bins, the wheel, the mini game, the jackpot) less what it staked, above 0 only.
+    /// </summary>
+    public async Task<IReadOnlyList<PlinkoDayWinner>> ReadDayWinnersAsync(
+        short gameId, DateTimeOffset from, DateTimeOffset until, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        var winners = new List<PlinkoDayWinner>(limit);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT w.player_id, p.display_name, w.net
+              FROM (SELECT s.player_id,
+                           sum(s.bins_won + s.wheel_won + s.mini_won + s.jackpot_won - s.total_bet)::bigint AS net
+                      FROM game.plinko_spin AS s
+                     WHERE s.game_id = $1 AND s.created_at >= $2 AND s.created_at < $3
+                     GROUP BY s.player_id) AS w
+              JOIN identity.player AS p ON p.id = w.player_id
+             WHERE w.net > 0
+             ORDER BY w.net DESC, w.player_id
+             LIMIT $4
+            """,
+            Statement);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Timestamp(from));
+        command.Parameters.Add(Timestamp(until));
+        command.Parameters.Add(Integer(limit));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            winners.Add(new PlinkoDayWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+        }
+
+        return winners;
+    }
+
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 
     private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 }

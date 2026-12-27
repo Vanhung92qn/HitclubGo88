@@ -1,0 +1,132 @@
+/* Chỉnh cầu — Hắc Hồng 610 (HacHong.tsx), a copy of Tam Hoa's sheet (tamhoa.css). The felt's two colours — hồng (red) and hắc (black) — and
+   the four suits, one custom property each through the e0..e8 classes; on the system's own surfaces (light, dark, One Dark). A real stylesheet
+   (bundled, served from 'self'): the admin CSP has no 'unsafe-inline', so nothing is styled inline. Classes all hh-prefixed: the SPA's CSS is
+   global. The one motion (the step running) stops when the machine asks for less. Touch: every button at least 36 px tall, the pickers 44. */
+.hh-page { --hh-gold: #d9a520; --hh-felt: #1f2a3d; --hh-red: #d33a3f; --hh-black: #30384a; }
+:root[data-theme="dark"] .hh-page, :root[data-theme="onedark"] .hh-page { --hh-gold: #ffc53d; --hh-black: #59617a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .hh-page { --hh-gold: #ffc53d; }
+}
+
+/* The nine entries by their eid: Đỏ, Đen, the three hands, the four suits. */
+.hh-page .e0 { --entry: #d33a3f; }
+.hh-page .e1 { --entry: #3a4254; }
+.hh-page .e2 { --entry: #2f6fe0; }
+.hh-page .e3 { --entry: #8a5ad6; }
+.hh-page .e4 { --entry: #2fae4e; }
+.hh-page .e5, .hh-page .e6 { --entry: #3a4254; }
+.hh-page .e7, .hh-page .e8 { --entry: #d33a3f; }
+
+.hh-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.hh-left, .hh-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .hh-top { grid-template-columns: minmax(0, 1fr); } }
+
+.hh-dim { color: var(--text-muted); font-size: 12px; }
+.hh-up { color: var(--success); font-weight: 700; }
+.hh-down { color: var(--danger); font-weight: 700; }
+.hh-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0; }
+.hh-warn { color: var(--danger); font-size: 12px; line-height: 1.4; }
+.hh-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; font-size: inherit; }
+.hh-link:hover { text-decoration: underline; }
+
+.hh-gn { display: inline-flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 18px; }
+.hh-gn small { font-weight: 500; font-size: 11px; opacity: .65; }
+
+.hh-rail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.hh-step { padding: 4px 12px; border-radius: 999px; background: rgba(127, 127, 127, .14); font-size: 13px; opacity: .65; }
+.hh-step.done { opacity: .9; }
+.hh-step.now { background: var(--hh-gold); color: #2a2110; opacity: 1; font-weight: 600; animation: hh-pulse 1.6s ease-in-out infinite; }
+@keyframes hh-pulse { 50% { box-shadow: 0 0 0 4px rgba(217, 165, 32, .25); } }
+@media (prefers-reduced-motion: reduce) { .hh-step.now { animation: none; } }
+
+/* A card face: rank over suit, red suits in red. */
+.hh-card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 34px; height: 46px; border-radius: 6px; background: #fdfdfb; color: #1b1b1b; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); font-variant-numeric: tabular-nums; }
+.hh-card b { font-size: 15px; line-height: 1; font-weight: 700; }
+.hh-card i { font-style: normal; font-size: 14px; line-height: 1.1; }
+.hh-card.red { color: var(--hh-red); }
+.hh-card.sm { width: 24px; height: 32px; }
+.hh-card.sm b { font-size: 11px; }
+.hh-card.sm i { font-size: 10px; }
+.hh-hand { display: inline-flex; gap: 4px; }
+
+/* The entries a hand pays, as chips. */
+.hh-won { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.hh-won b { padding: 1px 7px; border-radius: 999px; background: var(--entry); color: #fff; font-size: 11px; font-weight: 700; }
+
+.hh-result { display: flex; flex-direction: column; gap: 8px; min-height: 52px; margin-bottom: 12px; font-size: 13px; }
+.hh-result-hand { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.hh-result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hh-void { font-weight: 600; }
+.hh-lever, .hh-jp, .hh-sf { padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: var(--hh-gold); color: #2a2110; font-weight: 600; font-size: 11px; }
+.hh-jp { background: var(--danger); color: #fff; }
+.hh-sf { background: rgba(127, 127, 127, .22); color: inherit; }
+
+/* The nine entries as on the client's felt: Đỏ and Đen across the top, the three hands, the four suits. */
+.hh-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.hh-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 76px; padding: 6px; border-radius: 10px; color: #fff; background: var(--hh-felt); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--entry) 55%, transparent); font-size: 13px; }
+.hh-box.wide { grid-column: span 2; }
+.hh-box-name { font-weight: 700; }
+.hh-box .hh-rate { font-size: 10px; opacity: .7; }
+.hh-box b { font-size: 14px; font-weight: 700; opacity: .55; font-variant-numeric: tabular-nums; }
+.hh-box.has b { opacity: 1; color: var(--hh-gold); }
+.hh-box .hh-ghost { font-size: 10px; opacity: .75; }
+.hh-box.won { outline: 2px solid #2eb872; outline-offset: -2px; }
+@media (max-width: 560px) { .hh-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.hh-foot { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; opacity: .85; }
+
+/* The road: a round per dot, hồng or hắc as the hand came. */
+.hh-road { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.hh-dot { display: inline-flex; padding: 3px; border-radius: 8px; background: var(--surface-2); }
+.hh-dot i { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-style: normal; font-size: 10px; font-weight: 700; }
+.hh-dot.red i { background: var(--hh-red); }
+.hh-dot.black i { background: var(--hh-black); }
+.hh-dot.steered { box-shadow: inset 0 0 0 2px var(--hh-gold); }
+.hh-dot.jp { box-shadow: inset 0 0 0 2px var(--danger); }
+.hh-history { margin-top: 4px; }
+
+.hh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; font-size: 12px; }
+.hh-chip-line { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--entry) 18%, transparent); }
+.hh-label { padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.hh-label.user { background: rgba(46, 184, 114, .16); color: var(--success); }
+.hh-label.vip { background: rgba(217, 165, 32, .2); color: var(--hh-gold); }
+.hh-label.admin, .hh-label.test { background: rgba(127, 127, 127, .18); }
+
+.hh-lookup { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.hh-lookup .input { max-width: 160px; }
+.hh-looked { display: grid; gap: 8px; }
+
+/* The set result: three slots, a suit, a rank. */
+.hh-pending { display: grid; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 10px; background: rgba(217, 165, 32, .12); }
+.hh-pending-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.hh-slots { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; min-height: 48px; }
+.hh-slot { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 48px; padding: 0; border: 1px dashed var(--border-soft); border-radius: 8px; background: none; color: var(--text-muted); cursor: pointer; font-size: 13px; }
+.hh-slot.empty { cursor: default; }
+.hh-slot:not(.empty) { border-style: solid; }
+
+.hh-suits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.hh-suit { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; padding: 2px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); color: inherit; cursor: pointer; font-size: 11px; touch-action: manipulation; }
+.hh-suit b { font-size: 16px; line-height: 1; }
+.hh-suit.red b { color: var(--hh-red); }
+.hh-suit.on { border-color: var(--hh-gold); box-shadow: inset 0 0 0 2px var(--hh-gold); }
+.hh-suit:disabled { cursor: not-allowed; opacity: .45; }
+
+.hh-ranks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.hh-rank { min-height: 36px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); color: inherit; cursor: pointer; font-size: 13px; font-weight: 600; touch-action: manipulation; }
+.hh-rank.on { border-color: var(--hh-gold); box-shadow: inset 0 0 0 2px var(--hh-gold); }
+.hh-rank.taken { background: color-mix(in srgb, var(--hh-gold) 24%, transparent); }
+.hh-rank:disabled { cursor: not-allowed; opacity: .4; }
+.hh-add { width: 100%; }
+
+.hh-preview { display: flex; flex-direction: column; gap: 6px; min-height: 52px; margin: 10px 0; font-size: 13px; }
+.hh-go { width: 100%; margin-top: 10px; }
+
+/* The jackpot: its pot, a pop on each suit, its newest asks. */
+.hh-pot { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.hh-pot b { font-size: 22px; color: var(--hh-gold); font-variant-numeric: tabular-nums; }
+.hh-pop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.hh-asks { display: grid; gap: 6px; }
+.hh-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.hh-ask > b:first-child { padding: 1px 7px; border-radius: 999px; background: var(--entry); color: #fff; font-size: 11px; }
+.hh-ask.s2 { box-shadow: inset 0 0 0 1px var(--hh-gold); }
+.hh-ask.s3 { opacity: .7; }

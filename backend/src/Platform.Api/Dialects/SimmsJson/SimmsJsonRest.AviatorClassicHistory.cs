@@ -107,14 +107,26 @@ internal static partial class SimmsJsonRest
             .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]);
 
     /// <summary>
-    /// The ranking of the business day the picker asked for (contract §10.1): each player's net of 2506's rounds that ended that day,
-    /// above 0 (<see cref="AviatorHistoryStore.ReadTopWinnersAsync"/>), ranked together with that day's racers, with the day ranked and the
-    /// days on either side.
+    /// The games whose ranking popup has the date picker (<c>isEnableChooseDate</c>, T611/PopupXepHangGame.ts:360-362): Aviator, Đào Vàng and Plinko. A
+    /// method, not a table: the boards are static fields of other files of this class, whose order of initialisation is not ours to state.
     /// </summary>
-    private static async Task<DatedTopReply> AviatorClassicWinnersAsync(IServiceProvider services, DateOnly today, string asked, int take, CancellationToken ct)
+    private static RankedGame? DatedTopGameOf(string gid) => gid switch
+    {
+        AviatorClassicHistory => AviatorClassicBoard,
+        DaoVangHistory => DaoVangBoard,
+        PlinkoRanking => PlinkoBoard,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The ranking of the business day the picker asked for (contract §10.1): each player's net of the game that day, above 0
+    /// (<see cref="AviatorHistoryStore.ReadTopWinnersAsync"/> and its like), ranked together with that day's racers, with the day ranked and
+    /// the days on either side.
+    /// </summary>
+    private static async Task<DatedTopReply> DatedWinnersAsync(IServiceProvider services, RankedGame game, DateOnly today, string asked, int take, CancellationToken ct)
     {
         var day = AviatorClassicRankingDayOf(asked, today);
-        var rows = await WinsBoardAsync(services, AviatorClassicBoard, day.Day, day.Day, ct);
+        var rows = await WinsBoardAsync(services, game, day.Day, day.Day, ct);
         return new DatedTopReply(
             Ok, OkCode, "", [.. rows.Take(take).Select(row => TopRowOf(row.PlayerId, row.DisplayName, row.Amount))],
             RankingDayText(day.Day), day.Next is { } next ? RankingDayText(next) : null, day.Prev is { } prev ? RankingDayText(prev) : null);

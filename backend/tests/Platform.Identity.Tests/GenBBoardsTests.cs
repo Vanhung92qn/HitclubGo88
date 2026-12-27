@@ -158,6 +158,75 @@ public sealed class GenBBoardsTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Plinko's ranking (docs/cong/go88/HOP-DONG-PLINKO.md §13.1): each player's net of 608's spins of the business day its popup's picker
+    /// names, today without one — the jackpot and the mini game a won "Thử Vận May" opened with it, a spin a second out of the day not —,
+    /// with the day ranked and the days on either side, all three keys always written.
+    /// </summary>
+    [Fact]
+    public async Task The_ranking_of_plinko_is_each_players_net_of_the_day_its_picker_names()
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var day = Calendar.BusinessDayOf(now);
+        var (start, eve) = (Calendar.StartOf(day), Calendar.StartOf(day.AddDays(-1)));
+        await using var api = await ApiAsync(new HeldClock(now));
+        var client = api.CreateClient();
+        var a = await SignUpAsync(api, "boardpk11", "boardshowpk11");
+        var b = await SignUpAsync(api, "boardpk12", "boardshowpk12");
+        var c = await SignUpAsync(api, "boardpk13", "boardshowpk13");
+        await OpenPlinkoAsync(api.Db);
+
+        // Today. A: a jackpot of 5,000,000 on ten balls of 1,000, and ten that pay nothing: +4,980,000. B: ten balls of 100 that pay nothing.
+        // C: a try's mini game, which stakes nothing, pops 2,500,000. Yesterday: B pops 400,000 on ten balls of 100, a second before today.
+        await PlinkoSpinAsync(api.Db, 9101, a.PlayerId, kind: 1, stake: 1_000, balls: 10, jackpot: 5_000_000, at: Text(start));
+        await PlinkoSpinAsync(api.Db, 9102, a.PlayerId, kind: 1, stake: 1_000, balls: 10, jackpot: 0, at: Text(now));
+        await PlinkoSpinAsync(api.Db, 9103, b.PlayerId, kind: 1, stake: 100, balls: 10, jackpot: 0, at: Text(now));
+        await PlinkoSpinAsync(api.Db, 9104, c.PlayerId, kind: 2, stake: 500, balls: 0, jackpot: 2_500_000, at: Text(now));
+        await PlinkoSpinAsync(api.Db, 9105, b.PlayerId, kind: 1, stake: 100, balls: 10, jackpot: 400_000, at: Text(start.AddSeconds(-1)));
+        await PlinkoSpinAsync(api.Db, 9106, c.PlayerId, kind: 1, stake: 100, balls: 10, jackpot: 400_000, at: Text(eve.AddSeconds(-1)));
+
+        var raws = new List<string>();
+        foreach (var asked in new[] { "", "&date=" + Shown(day), "&date=2026-12-27", "&date=" + Shown(day.AddDays(1)) })
+        {
+            var (today, todayRaw) = await TopAsync(client, a.Session, "vgs_270" + asked);
+            raws.Add(todayRaw);
+            AssertDated(today, day, next: null, prev: day.AddDays(-1), (a.PlayerId, "boardshowpk11", 4_980_000), (c.PlayerId, "boardshowpk13", 2_500_000));
+        }
+
+        var (before, beforeRaw) = await TopAsync(client, a.Session, "vgs_270&date=" + Shown(day.AddDays(-1)));
+        raws.Add(beforeRaw);
+        AssertDated(before, day.AddDays(-1), next: day, prev: day.AddDays(-2), (b.PlayerId, "boardshowpk12", 399_000));
+
+        // Six days before today is the picker's last: no day before it.
+        var (last, lastRaw) = await TopAsync(client, a.Session, "vgs_270&date=" + Shown(day.AddDays(-6)));
+        raws.Add(lastRaw);
+        AssertDated(last, day.AddDays(-6), next: day.AddDays(-5), prev: null);
+
+        // No session, no board; 608 is what it runs as, not what its popup asks with.
+        var (ended, _) = await TopAsync(client, null, "vgs_270");
+        Assert.NotEqual("OK", ended.RootElement.GetProperty("status").GetString());
+        var (wrong, wrongRaw) = await TopAsync(client, a.Session, "608");
+        raws.Add(wrongRaw);
+        AssertRanking(wrong);
+
+        AssertNoLoginName(raws, "boardpk11", "boardpk12", "boardpk13");
+
+        static string Shown(DateOnly day) => day.ToString("dd'/'MM'/'yyyy", CultureInfo.InvariantCulture);
+
+        static void AssertDated(JsonDocument reply, DateOnly date, DateOnly? next, DateOnly? prev, params (long PlayerId, string Name, long Net)[] rows)
+        {
+            var root = reply.RootElement;
+            AssertKeys(root, "status", "code", "message", "data", "date", "next", "prev");
+            Assert.Equal(Shown(date), root.GetProperty("date").GetString());
+            Assert.Equal(next is { } after ? Shown(after) : null, root.GetProperty("next").GetString());
+            Assert.Equal(prev is { } earlier ? Shown(earlier) : null, root.GetProperty("prev").GetString());
+            Assert.Equal(
+                rows.Select(row => (row.PlayerId.ToString(CultureInfo.InvariantCulture), row.Name, row.Net)),
+                root.GetProperty("data").EnumerateArray().Select(row => (
+                    row.GetProperty("uid").GetString()!, row.GetProperty("fullname").GetString()!, row.GetProperty("game_winlost").GetInt64())));
+        }
+    }
+
+    /// <summary>
     /// The ranking is each player's net of the business day (Asia/Ho_Chi_Minh, CLAUDE.md rule 14): the rows of [the day's 00:00, the next
     /// day's 00:00) in that zone, the most first, ties by the lower player id, above 0 only. The API's clock is now, held still; the rows
     /// are laid about the day's bounds, so a day counted in UTC — or bounds off by one — moves a row in or out.
