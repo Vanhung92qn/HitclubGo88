@@ -37,8 +37,9 @@ cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 // The game in the books and the client's id of its lobby tile. Bầu Cua Mini 4012 is no scene: it opens over the lobby. Sicbo Dragon 2407
 // goes home through its table's menu, and its own flow (genb-sicbodragon-flow.mjs) leaves by it and comes back in.
 const GAMES = [
-  { game: 620, tile: 'kts_9985' }, { game: 621, tile: 'kts_9831' }, { game: 624, tile: 'kts_9998' }, { game: 625, tile: 'kts_9999' },
-  { game: 627, tile: 'kts_9987' }, { game: 628, tile: 'kts_9991' }, { game: 631, tile: 'kts_9710' }, { game: 2422, tile: 'ktc_7994' },
+  { game: 620, tile: 'kts_9985' }, { game: 621, tile: 'kts_9831' }, { game: 622, tile: 'kts_9906' }, { game: 624, tile: 'kts_9998' },
+  { game: 625, tile: 'kts_9999' }, { game: 627, tile: 'kts_9987' }, { game: 628, tile: 'kts_9991' }, { game: 631, tile: 'kts_9710' },
+  { game: 2422, tile: 'ktc_7994' },
 ];
 const asked = (env.E2E_REENTER ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
 const games = asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;

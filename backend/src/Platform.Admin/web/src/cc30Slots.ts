@@ -98,6 +98,32 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       },
     },
   },
+  622: {
+    name: 'Sắc Xuân Chợ Tết (Hitclub/Go88)',
+    // The red envelope: the dearest symbol, the one the left mascot eats, and the only one that still reads at badge size.
+    badge: '/cc30/622/symbol-2.png',
+    rtp: 94.72,
+    rtpSource: 'SacXuanChoTetRtpTests: 94,74% ở mức cược 7 và 94,61% ở mức 1, mỗi mức 8.000.000 lượt (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí, lượt đầu của vòng có 3 ký hiệu hũ)',
+      '2': 'Vòng quay miễn phí (10 lượt)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/622',
+      title: '/cc30/622/title.png',
+      // The envelope's own red, the Tết red of the whole scene: the mean of every red pixel of symbol-2.png.
+      accent: '210, 59, 27',
+      symbols: {
+        2: 'Bao lì xì (mèo bên trái nuốt: +1 hệ số trái)', 3: 'Túi vàng (hổ bên phải nuốt: +1 hệ số phải)',
+        4: 'Bánh tét', 5: 'Bánh chưng', 6: 'Quả quýt', 7: 'Giỏ hoa cúc',
+        8: 'Chữ A', 9: 'Chữ K', 10: 'Chữ J', 11: 'Chữ Q',
+        12: 'Wild — chữ Hỷ (chỉ cuộn 2–5, thay mọi ký hiệu trả tiền)',
+        13: 'Scatter — gian hàng chợ Tết (3 cái: 10 lượt miễn phí; trong vòng, mỗi cái thêm 1 lượt)',
+        14: 'Ký hiệu hũ (chỉ ra ở vòng miễn phí; 3 cái nổ GRAND)',
+      },
+    },
+  },
   623: {
     name: 'Linh Châu Ất Tỵ (Hitclub/Go88)',
     // The snake of the year, which is the Wild: the one symbol that reads at badge size (the fruit and the envelopes do not).

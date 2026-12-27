@@ -187,9 +187,18 @@ còn `Platform.Api/Dialects/SimmsJson/Lobby/jackpotConfig.json` đã có sẵn `
 
 ## 8. Trang quản trị
 
-Một mục ở `Platform.Admin/web/src/cc30Slots.ts` (gid 622) + ảnh ký hiệu ở `web/public/cc30/622/`, nguồn ghi ở `SOURCES.md` của
-thư mục ấy. Không endpoint mới. Lưới vẽ bằng `Cc30SlotGrid` 6 × 4 với `NoCell` ở chân cuộn thấp — trang không vẽ gì ở ô ấy và
-căn giữa phần cuộn thật có (gói E).
+Gói E, **đã làm**. Một mục ở `Platform.Admin/web/src/cc30Slots.ts` (gid 622) + **14 ảnh** chép nguyên byte ở
+`web/public/cc30/622/` (13 ký hiệu + chữ tựa, 449.898 byte), nguồn và sha256 từng tệp ghi ở `SOURCES.md` của thư mục ấy.
+Không endpoint mới, không sửa gì khác: trang, danh sách "Chỉnh cầu" và trang Auto thua đều đọc `CC30_SLOT_IDS`.
+
+Lưới vẽ bằng `Cc30SlotGrid` 6 × 4 với `NoCell` ở chân cuộn thấp — trang không vẽ gì ở ô ấy và căn giữa phần cuộn thật có.
+Khối `art` **không có** trường hình dạng: số cuộn và số hàng lấy từ lưới server gửi.
+
+🔴 Hai cái bẫy khi chép ảnh, đã ghi lại trong `SOURCES.md`:
+- **Chữ trên ảnh không phải mã.** Mã `8` vẽ chữ **A**, mã `9` vẽ chữ **K** — mà Scatter của bản này mới là `A` (mã 13) và Wild
+  mới là `K` (mã 12). Chính chỗ này buộc đổi tên `LetterA`/`LetterK` → `Eight`/`Nine` trong mã nguồn.
+- **Cùng tên tệp ở hai nhánh.** `_autoatlas/trang_18b14f4c5/` có cả `2.png` ở gốc lẫn `2/2.png` trong thư mục con, và chúng là
+  hai ảnh khác nhau. Lấy đúng nhánh bằng `__uuid__` trong `_frompack/SlotSymbol9906.prefab`, không đoán theo tên.
 
 ## 9. Lịch sử
 
@@ -209,8 +218,8 @@ Của họ, không thêm câu nào: `Cc30SlotReconciliation` đọc theo `game_i
 | `Platform.GameHost.Tests` | `SacXuanChoTetFramesTests` — so từng ô với TDATA (gói C) |
 | `Platform.Ledger.Tests` | `SacXuanChoTetSchemaTests` — đọc lại bảy dòng quỹ từ PostgreSQL thật và so từng mức với `SacXuanChoTetGame.Pools` và `.Ladder`, công tắc đóng, có dòng `game.session_game` (gói D) · `WireDialectTests` (622 trong danh sách đời B) |
 | `Platform.Identity.Tests` | `*Cc30Slot*`, `GenBAllGamesGuardTests`, `SlotSectionAdminTests` (gói C, D) |
-| `e2e` | `genb-sacxuanchotet-flow.mjs` + `cc30slot-admin.mjs` với `E2E_CC30_GAME=622` (gói F) |
+| `e2e` | `cc30slot-admin.mjs` với `E2E_CC30_GAME=622` và `genb-reenter-flow.mjs` (gói E đã khai 622 ở cả hai) · `genb-sacxuanchotet-flow.mjs` (gói F) |
 
 ## 12. Còn lại
 
-- Gói E (trang quản trị) và F (chơi thử trên client thật) chưa làm. Gói A, B, C, D xong.
+- Gói F (chơi thử trên client thật) chưa làm. Gói A, B, C, D, E xong.
