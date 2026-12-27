@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Đào Vàng 607: ảnh luật của nút "?" (chat 33 đợt 4, gói 4)
+
+- **Việc**: nút "?" trong menu thoát gọi `showPopupFAQRemote("daovang")` (`PopupBackDaoVang.ts:59-65`) **không kèm hướng** ⇒
+  client mở `PopupFAQ/PopupFAQRemote` ở ngang. Client **không có ảnh luật sẵn** cho game này (bundle `daovang` không chứa trang
+  luật nào) và bảng trả cũng là của ta, nên ảnh do ta vẽ, như Aviator và Bầu Cua Bonus. Tệp: `tools/faq-images/daovang.json`,
+  `backend/src/Platform.Api/Dialects/SimmsJson/Faq/daovang-rules-landscape.png` + `daovang.lock.json`,
+  khoá `daovang` trong `SimmsJsonRest.Faq.cs`. Hợp đồng: mục 16 của `docs/cong/go88/HOP-DONG-DAO-VANG.md`.
+- **Nghiệp vụ**: profile gửi `popupFAQRemoteConfig["daovang"]` đủ mười hai ô của lớp client, `URLs` một tên băm,
+  `URLsPortrait` rỗng (client tự lùi về `URLs`). Ảnh đi qua tuyến `/faq/<ảnh>-<sha8>.png` sẵn có — **không thêm tuyến, không
+  thêm dịch vụ**. Nội dung một trang 1200×520: cách chơi · đặt cược (1 000 – 100 000 000, 1–15 bom) · chế độ tự động · hệ số và
+  trả thưởng (97 %, ví dụ 3 bom / 3 hòn vàng ⇒ x1,62 nhận 16 200, cao nhất x179 213,32) · nhận tiền (NHẬN, dọn sạch bàn, tự nhận
+  sau 30 phút, vào lại đúng ván cũ).
+- **Cạm bẫy**:
+  - 🔴 **Manifest phải là LF.** `Path.write_text` của Python trên Windows đổi `\n` thành CRLF; `.gitattributes` ép `eol=lf` nên
+    bản trong git là LF, còn khoá `daovang.lock.json` lại băm bản CRLF ⇒ `FaqImagesTests` sẽ ĐỎ ở mọi lần checkout sạch (và trên
+    Linux). Ghi lại bằng `newline=""` rồi vẽ lại; kiểm bằng `git ls-files --eol`.
+  - `render.mjs` vẽ **mọi** manifest và chỉ ghi khi **tất cả** đạt. `txmd5-rules-portrait` (588×1584) chập chờn "two draws
+    differ" khi máy đang tải nặng — chạy lại là xong, không ghi gì ra nên không hỏng tệp nào.
+  - Chữ thường của ảnh là **màu trắng trên nền trong suốt**: mở bằng trình xem nền trắng thì chỉ thấy các từ in đậm màu vàng.
+    Đúng như mọi ảnh luật khác, popup của client có nền tối.
+  - Font chữ 22 (cỡ của Aviator) **tràn vùng**: 635 px trên 504 px. Hạ còn 20 và rút gọn vài dòng thì vừa; `render.mjs` tự báo
+    đúng số px nên không phải đoán.
+- **Chốt kiểm**: `DaoVangRulesImageTests` 2/2 (ghim **mọi** con số của ảnh vào `Board`, `BetAdmission`, `Paytable`,
+  `DaoVangOptions`; chứng minh hệ số cao nhất đúng là lớn nhất trong cả 15 bàn), `FaqImagesTests` 19/19, **trọn**
+  `Platform.Api.Tests` 195/195 (profile đời B đổi: `GenerationBFaqTests` nay đếm 26 ảnh và có nút mới).
+
 ## 2026-12-27 — Đào Vàng 607: cần gạt kết quả và trang chỉnh cầu (chat 33 đợt 4, gói 3, V882)
 
 - **Việc**: bàn Đào Vàng là bàn của riêng một người, không có ván chung để "ra kết quả". Nên cần gạt đặt **số cục vàng người
