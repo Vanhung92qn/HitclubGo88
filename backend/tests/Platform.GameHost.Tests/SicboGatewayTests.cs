@@ -947,7 +947,12 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
                         return message;
                     }
 
-                    seen.Add(message.Event + (message.Payload is JsonObject o && o["cs"] is { } cs ? "(" + cs.GetValue<string>().Split(':')[0] + ")" : ""));
+                    // The phase, for the report alone: a packed "phase:st:nt" string in Tai Phu's dialect, a plain number in
+                    // Sicbo Super's. A diagnostic that throws hides the timeout it was written to explain.
+                    var phase = message.Payload is JsonObject o && o["cs"] is JsonValue value
+                        ? value.TryGetValue<string>(out var packed) ? packed.Split(':')[0] : value.ToJsonString()
+                        : null;
+                    seen.Add(message.Event + (phase is null ? "" : "(" + phase + ")"));
                 }
             }
 
