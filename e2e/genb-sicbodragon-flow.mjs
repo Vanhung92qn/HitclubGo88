@@ -694,7 +694,14 @@ async function main() {
     const chatOpened = await ev(page, () => window.__sbd.openChat());
     await page.waitForTimeout(1_500);
     const line = `rồng ${Math.floor(Math.random() * 1e6)}`;
-    const said = await ev(page, (l) => window.__sbd.say(l), line);
+    // The box takes the line and the client sends nothing while it is asking for the table again (gameState3998's panic mode, which a
+    // phase told more than a second late puts it in): the player types it once more, and so does this.
+    const written = () => cc30('out', CHAT_MESSAGE, fromChat).length > 0;
+    let said = null;
+    for (let go = 0; go < 4 && !written(); go++) {
+      said = await ev(page, (l) => window.__sbd.say(l), line);
+      await until(written, 4_000, 200);
+    }
     const mine = await until(() => cc30('in', CHAT_MESSAGE, fromChat).find((m) => String(m.data?.content ?? '').endsWith(line)), 30_000);
     const guests = await until(() => {
       const heard = cc30('in', CHAT_MESSAGE, fromChat).filter((m) => !String(m.data?.content ?? '').endsWith(line));

@@ -559,7 +559,7 @@ const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [],
   foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [],
   // Every symbol seen standing on a board, and the ones that drew nothing (AK1); and the moment the player pressed back (NK1).
-  boardArt: { seen: {}, blank: [] }, leftAtMs: null, firstError: null, afterLeaving: null,
+  boardArt: { seen: {}, blank: [], hidden: [] }, leftAtMs: null, firstError: null, afterLeaving: null,
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -640,15 +640,27 @@ const ev = (page, fn, arg) => page.evaluate(fn, arg);
 // a single board of twenty cells can miss all ten of the hash-tailed ones (a run of 27/12 drew none of them and the check passed).
 // The run reads the scene hundreds of times, over the base game, the free game and the pop, so what it saw is nearly every symbol -
 // and the check says how many distinct ones it saw, so "clean" cannot mean "looked at nothing".
+// 🔴 A cell that shows nothing is AK1 only when the picture under it is not its symbol's own, and only when it STAYS so. The symbols of a
+// win go to opacity 0 with their own picture still on them, while their spine plays and while the next ones fall: a build with every
+// picture (2712b, 28/12) had eight of them "blank" at once, and ten more on a board at rest. AK1 leaves the picture of the symbol that
+// stood there before. It counts on a board at rest - the spin button ready -, or once it has stood in the same cell for HIDDEN_MS.
+const HIDDEN_MS = 3_000;
+const ownPicture = (cell) => cell.frame === `${SERVICE}_${cell.symbol}`;
+// The cells of a board that carry a symbol. A board no spin has dressed yet names fewer than its twenty.
+const standing = (seen) => (seen?.cells ?? []).filter((cell) => cell.onScreen && cell.symbol);
 const slot = async (page) => {
   const state = await ev(page, () => window.__slot.ngokhong());
-  for (const cell of state?.cells ?? []) {
-    if (!cell.onScreen || !cell.symbol) continue;
-    rec.boardArt.seen[cell.symbol] = (rec.boardArt.seen[cell.symbol] ?? 0) + 1;
-    if ((cell.opacity === 0 || cell.frame === null) && rec.boardArt.blank.length < 40) {
-      rec.boardArt.blank.push({ symbol: cell.symbol, opacity: cell.opacity, frame: cell.frame, atMs: rec.now() });
-    }
-  }
+  const { seen, blank, hidden } = rec.boardArt;
+  (state?.cells ?? []).forEach((cell, at) => {
+    if (!cell.onScreen || !cell.symbol) { hidden[at] = null; return; }
+    seen[cell.symbol] = (seen[cell.symbol] ?? 0) + 1;
+    if ((cell.opacity !== 0 && cell.frame !== null) || ownPicture(cell)) { hidden[at] = null; return; }
+    if (hidden[at]?.symbol !== cell.symbol) hidden[at] = { symbol: cell.symbol, since: rec.now(), told: false };
+    const forMs = rec.now() - hidden[at].since;
+    if (hidden[at].told || (!state.spinnable && forMs < HIDDEN_MS) || blank.length >= 40) return;
+    hidden[at].told = true;
+    blank.push({ symbol: cell.symbol, opacity: cell.opacity, frame: cell.frame, atMs: rec.now(), forMs, atRest: state.spinnable });
+  });
   return state;
 };
 
@@ -769,6 +781,9 @@ async function main() {
       && JSON.stringify(Object.keys(join?.jp ?? {}).sort()) === JSON.stringify([...LOBBY_KEYS].sort())
       && shown.trialMode === false,
       { tile, socket: socket ?? null, sent: joinSent?.data ?? null, join, screen: shown });
+
+    // The board as a player finds it on coming in, before any spin: what coming in again is held to (10b).
+    const asFound = standing(await until(async () => { const s = await slot(page); return s?.spinnable && standing(s).length > 0 ? s : null; }, 60_000, 500)).length;
 
     // The rung the scene opened at, read off its own store, and the money of that rung: every step after this one counts in it.
     BET = Number(shown?.currentBetData ?? 0);
@@ -1087,11 +1102,13 @@ async function main() {
     // 10b. In again, and out again. A scene that was torn down badly the first time takes its wreckage into the second: the board
     // comes back with pictures missing or the game does not open at all, which one trip through cannot show (chat 04, NK1).
     const again = await until(() => ev(page, (id) => { const o = window.__slot.openGame(id); return o === 'no tile' ? null : o; }, TILE).catch(() => null), 30_000, 1_000);
+    // The board is held to what the first coming in found before any spin, and read once the spin button is ready.
     const board = await until(async () => {
       const seen = await slot(page);
-      return seen?.ready && seen.cells && seen.cells.length >= CELLS ? seen : null;
+      return seen?.spinnable && standing(seen).length >= asFound ? seen : null;
     }, 90_000, 500);
-    const onBoard = (board?.cells ?? []).filter((cell) => cell.onScreen && cell.symbol);
+    await page.screenshot({ path: path.join(cfg.artifacts, `ngokhong-${cfg.portal}-again.png`) });
+    const onBoard = standing(board);
     const leftAgain = await ev(page, () => window.__slot.back());
     const lobbyAgain = await until(async () => {
       const st = await ev(page, () => window.__slot.state()).catch(() => null);
@@ -1099,8 +1116,8 @@ async function main() {
       return st?.loggedIn && st.lobby && !g ? st : null;
     }, 90_000, 500);
     rec.step('in again from the lobby and out again: the board comes up whole the second time too, and the lobby comes back (🔴 NK1 again)',
-      again === 'tile pressed' && Boolean(board) && onBoard.length >= CELLS && leftAgain === 'pressed' && Boolean(lobbyAgain),
-      { opened: again, cells: onBoard.length, wallet: board?.wallet ?? null, left: leftAgain, labels: lobbyAgain?.labels ?? null });
+      again === 'tile pressed' && Boolean(board) && asFound > 0 && onBoard.length >= asFound && leftAgain === 'pressed' && Boolean(lobbyAgain),
+      { opened: again, cells: onBoard.length, theFirstTime: asFound, wallet: board?.wallet ?? null, left: leftAgain, labels: lobbyAgain?.labels ?? null });
 
     // 11. The money.
     const { bet: stakedAll, won: paidAll } = books();

@@ -462,8 +462,8 @@ function installHelpers() {
       const v = this.live('BetDetailHistory9998b');
       if (!v || !this.seen(v.node)) return null;
       // A row opens on its SUMMARY page, and this version's summary is the picture one (SlotHistorySummaryImages9998 over
-      // T328/SlotHistorySummaryImagesv2:44-70): "#" + the last eight of the session, what it won, and a line for each kind its
-      // prefab carries — FREE, FREE_1, FREE_2, FREE_3 and JACKPOT, with no NORMAL and no BONUS.
+      // T328/SlotHistorySummaryImagesv2:44-70): "#" + the last eight of the session, what it won, and a line for each kind the
+      // session has — NORMAL, the bird's own FREE_1, FREE_2 or FREE_3, and JACKPOT.
       const sum = this.live('SlotHistorySummaryImages9998');
       const said = (label) => (label && label.node && label.node.activeInHierarchy ? label.string : null);
       const kinds = sum ? Object.fromEntries(sum.content.children.filter((n) => n.active).map((n) => {
@@ -485,12 +485,12 @@ function installHelpers() {
     },
     detailClose() {
       const v = this.live('BetDetailHistory9998b');
-      const b = v && v.closeBtn ? v.closeBtn.getComponent(cc.Button) : null;
+      const b = v && v.closeButton ? v.closeButton.getComponent(cc.Button) : null;
       return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no close button';
     },
     betHistoryClose() {
       const v = this.live('BetHistory9998b');
-      const b = v && v.closeBtn ? v.closeBtn.getComponent(cc.Button) : null;
+      const b = v && v.closeButton ? v.closeButton.getComponent(cc.Button) : null;
       return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no close button';
     },
     jackpotRows() {
@@ -689,6 +689,20 @@ async function logIn(page, tag = '') {
   return before;
 }
 
+// The page loaded again. The client signs itself in with the session it stored (GET /api/user/verify) and shows no login popup; one
+// whose stored session is gone asks again. Either way the player ends in the lobby, on the ledger's balance.
+async function comeBack(page, tag) {
+  await page.goto(cfg.base, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+  const back = await until(async () => {
+    const s = await ev(page, () => (window.__slot ? { ...window.__slot.state(), token: window.__slot.captchaToken() } : null)).catch(() => null);
+    return (s?.loggedIn && s.lobby && s.labels.some((l) => digits(l) === gold())) || (s?.loginSeen && s.token) ? s : null;
+  }, 150_000, 250);
+  if (!back?.loggedIn) { await logIn(page, tag); return; }
+  rec.step(`the page loaded again signs itself in with its stored session: the lobby, its label the ledger's balance${tag}`, true, { labels: back.labels, ledger: gold() });
+  await until(() => ev(page, () => window.__slot.pressAt('Canvas/MiniGameNode/PopupNode/PopupWarningPhishing/popup/full/btnClose')).then((r) => r === 'pressed'), 8_000, 500);
+  await page.waitForTimeout(1_000);
+}
+
 // The keyed jackpot frame the lobby is told (10000 with JsKt): what the tile kts_9998 shows, read from the wire itself.
 function keyedJackpots() {
   const frames = rec.frames.filter((f) => f.direction === 'received' && f.cmd === 10_000 && typeof f.body?.JsKt === 'string');
@@ -753,18 +767,27 @@ async function spinThrough(page, label, watchReels = true) {
   return { label, ready: Boolean(ready), pressed, from, before, sent: sent?.data ?? null, step, session, want, landed: Boolean(landed), cells, blankCells };
 }
 
+// The coins the server has answered since <from>, oldest first.
+const miniResults = (from) => cc30('in', STATE_UPDATED, from).map(stepOf).map((f) => f?.lastEvent?.miniGameResult).filter(Boolean);
+
 // 🔴 Back in with the board half open. The client reads t.lastEvent and then miniGameResult / freeSpinResult / normalSpinResult
 // (T523/DataStore9998b.js:19-46): a resume frame carrying none of the three throws on undefined.type and the scene dies on the way
 // back in. The board itself is rebuilt from miniGameRemain and miniGameMatrix (T526/SlotGameWriter9998b.js:117-130).
+// 🔴 The page comes here FROZEN (step 7 pauses it as the tap goes out): the client opens the next coin by itself when an auto spin
+// brought the board, and one opened between this reading and the reload puts the join a coin ahead of what is asked of it.
 async function rejoinMidPick(page, publicId, opened) {
   const row = sessionOf(publicId);
   const board = Array.from({ length: AnKheCoins }, (_, at) => (at < opened.length ? opened[at].symbolMini : 0));
-  await logIn(page, ' (back in with the board half open)');
+  await comeBack(page, ' (back in with the board half open)');
   const back = await enterTile(page);
   const resume = resumeOf(back.join);
   const frame = resume?.frame ?? null;
   const alive = await until(async () => { const s = await slot(page); return s?.miniGameRemain === 1 ? s : null; }, 60_000, 250);
-  const coins = await ev(page, () => window.__slot.coins()).catch(() => []);
+  // The board comes on once the intro has gone, a moment after the state says a mini game is owed.
+  const coins = await until(async () => {
+    const seen = await ev(page, () => window.__slot.coins()).catch(() => []);
+    return seen.length === AnKheCoins ? seen : null;
+  }, 30_000, 200) ?? [];
   rec.step('back in while the mini game still has coins shut: the join carried the session under the player\'s own id, its lastEvent the coin opened last, and the board came back with the coins already opened and the rest still shut',
     Boolean(back.tile) && Boolean(back.joinSent) && Boolean(frame)
     && String(frame.id) === String(publicId) && frame.isFinished === false
@@ -949,21 +972,33 @@ async function main() {
       const asked = cc30('out', MINI_REQUEST, miniFrom).length;
       const pressedCoin = await ev(page, () => window.__slot.pressCoin());
       if (!pressedCoin.pressed) { picks.push(pressedCoin); break; }
+      // The tap that is followed by leaving: paused as soon as its request is out, the client asks for no other coin. The socket
+      // still carries the answers, and the recorder reads them.
+      const leaving = !cameBack;
+      if (leaving) {
+        await until(() => cc30('out', MINI_REQUEST, miniFrom).length > asked, 30_000, 50);
+        await ev(page, () => cc.director.pause());
+        await until(() => miniResults(miniFrom).length === cc30('out', MINI_REQUEST, miniFrom).length, 15_000, 200);
+      }
       const answered = await until(() => (cc30('out', MINI_REQUEST, miniFrom).length > asked
         ? cc30('in', STATE_UPDATED, miniFrom).map(stepOf).filter((s) => s?.lastEvent?.miniGameResult).pop() : null), 30_000, 200);
       picks.push({ index: pressedCoin.index, result: answered?.lastEvent?.miniGameResult ?? null });
-      if (answered?.lastEvent?.miniGameResult?.jackpotId) break;
-      // 7a. With the board half open, come back in: the resume frame of a mini pick, which is where a slot of this family dies.
-      if (!cameBack && popSession && sessionOf(popSession)?.status !== 2) {
-        const got = cc30('in', STATE_UPDATED, miniFrom).map(stepOf).map((f) => f?.lastEvent?.miniGameResult).filter(Boolean);
-        if (got.length > 0) cameBack = await rejoinMidPick(page, popSession, got);
+      // 7a. With the board half open, come back in: the resume frame of a mini pick, which is where a slot of this family dies. A board
+      // already played out has nothing to come back to: the page goes on from where it was paused.
+      if (leaving) {
+        const got = miniResults(miniFrom);
+        if (got.length > 0 && !got.some((r) => r.jackpotId) && sessionOf(popSession)?.status === 1) cameBack = await rejoinMidPick(page, popSession, got);
+        else await ev(page, () => cc.director.resume());
       }
+      if (answered?.lastEvent?.miniGameResult?.jackpotId) break;
     }
     const popBooks = popSession ? await until(() => { const row = sessionOf(popSession); return row?.status === 2 ? row : null; }, 90_000, 500) : null;
     const won = popBooks?.won ?? 0;
-    // Every coin opened, as the wire has it: one request each, one miniGameResult each, the jackpot named on the last.
+    // Every coin opened, as the wire has it: one request each, one miniGameResult each, the jackpot named on the last - whose frame
+    // reaches the page after the books say the session is finished.
+    await until(() => miniResults(miniFrom).length >= cc30('out', MINI_REQUEST, miniFrom).length, 15_000, 200);
     const taps = cc30('out', MINI_REQUEST, miniFrom).length;
-    const opens = cc30('in', STATE_UPDATED, miniFrom).map(stepOf).map((f) => f?.lastEvent?.miniGameResult).filter(Boolean);
+    const opens = miniResults(miniFrom);
     const lastPick = opens[opens.length - 1] ?? null;
     // The cutscene turns its node on before it fills its amount: keep the last amount it showed and wait for the pop.
     let effect = null;
@@ -1016,23 +1051,32 @@ async function main() {
     rec.step('the detail\'s next page: getHistoryUserSpinDetails answered and the page of one spin is drawn',
       pressedNext === 'pressed' && detailsRest?.http === 200 && Boolean(stepPage),
       { pressed: pressedNext, details: detailsRest ?? null, page: stepPage ?? null });
-    // The free game's own row, which is where the bird is read: its summary carries the FREE_3 line and no plain FREE.
-    await ev(page, () => window.__slot.detailClose());
-    await page.waitForTimeout(800);
-    const pressedFree = await ev(page, (id) => window.__slot.pressDetail(id), freeSession);
+    // The free game's own row, which is where the bird is read: its summary carries the FREE_3 line and no plain FREE. The spin
+    // that opened the free game may have paid by itself, and that part is the NORMAL line's.
+    const openingWin = opened.step?.lastEvent?.normalSpinResult?.winAmount ?? 0;
+    const detailClosed = await ev(page, () => window.__slot.detailClose());
+    // The list is off the screen while the detail stands (T328/BetHistory.js openBetDetail), and back once it has closed.
+    const pressedFree = await until(async () => {
+      const said = await ev(page, (id) => window.__slot.pressDetail(id), freeSession);
+      return said === 'pressed' ? said : null;
+    }, 15_000, 300) ?? 'no row';
     const freeDetail = await until(async () => {
       const d = await ev(page, () => window.__slot.betDetail());
-      return d?.shown && String(d.session) === String(freeSession) && d.summary?.kinds ? d : null;
+      // The page opens on zeros (SlotHistorySummaryImagesv2.resetLabelTotalDetail) and fills in with the answer.
+      return d?.shown && String(d.session) === String(freeSession) && digits(d.summary?.totalWin) === played.won ? d : null;
     }, 30_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `ankhe-${cfg.portal}-freedetail.png`) });
     rec.step(`the free game's row opened: its summary puts what the free spins paid on the line of the bird that was pressed (FREE_${BIRD}), not on the plain FREE one`,
-      pressedFree === 'pressed' && Boolean(freeDetail)
-      && digits(freeDetail.summary.kinds?.[`FREE_${BIRD}`]) === played.won
+      detailClosed === 'pressed' && pressedFree === 'pressed' && Boolean(freeDetail)
+      && digits(freeDetail.summary.kinds?.[`FREE_${BIRD}`]) === played.won - openingWin
+      && digits(freeDetail.summary.kinds?.NORMAL ?? '0') === openingWin
       && freeDetail.summary.kinds?.FREE === undefined,
-      { pressed: pressedFree, kinds: freeDetail?.summary?.kinds ?? null, freeWon: played.won });
-    await ev(page, () => window.__slot.detailClose());
-    await page.waitForTimeout(800);
-    await ev(page, () => window.__slot.betHistoryClose());
+      { closed: detailClosed, pressed: pressedFree, kinds: freeDetail?.summary?.kinds ?? null, won: played.won, openingWin });
+    const lastClosed = await ev(page, () => window.__slot.detailClose());
+    const listClosed = await until(async () => ((await ev(page, () => window.__slot.betHistoryClose())) === 'pressed' ? 'pressed' : null), 15_000, 300);
+    const listGone = await until(async () => (await ev(page, () => window.__slot.betRows())).length === 0, 15_000, 300);
+    rec.step('the detail and then the history closed by their own buttons: the board again', lastClosed === 'pressed' && listClosed === 'pressed' && listGone === true,
+      { detail: lastClosed, list: listClosed, gone: listGone });
     await page.waitForTimeout(1_200);
 
     // 9. The jackpot history.
