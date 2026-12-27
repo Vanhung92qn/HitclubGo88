@@ -269,6 +269,12 @@ public sealed class LinhChauFramesTests
             """["0:normal","1:free","2:free","3:free","4:free","5:free","6:free","7:free","8:free"]""",
             Frames.HistoryScroll(record).ToJsonString());
 
+        // 🔴 The ROW of getHistoryUserSpins spells its twenty lines as TEXT, alone in the family: T568/BetCellHistory9848.js:8 hands the
+        // row to the old cc-common cell before writing its own label, and that one counts the commas of a list
+        // (t.bettingLines.match(/,/g), T244/BetCellHistory.js:59). A JSON number there is "match is not a function" and the popup draws
+        // no row at all — which is what a run on the real client showed (28/12). The step's own page keeps the number, asserted below.
+        Assert.Equal("\"20\"", Frames.BettingLines!.ToJsonString());
+
         // The step that popped: its own page shows the pool as a list, which is what this client reads (BetDetailHistory9848.js:95-97).
         var popped = Frames.HistoryStep(record, 5, UserId)!;
         Assert.Equal("free", popped["mode"]!.GetValue<string>());
