@@ -89,6 +89,8 @@ Mục mới nhất ở trên cùng.
   đó thì bàn ta chia. 2305 vẫn `infinity`: chưa đo được lần nổ thật nào, bật cũng phải có lời chủ. Tắt lại: đặt `since` về `'infinity'`.
 - Kết cục từng lần nổ đọc ở `game.live_source_pop_outcome`: `pop_id` là đã chia, `reason` là vì sao không (3 = không có người thật ở cửa nổ, bình thường; 4 = không biết khách ảo, và `pay_error` mà `paid_at` trống lâu, là phải xem).
 - Lần nổ thứ tư ghi được: ván 1037443, 16:11:08, cửa 5 (`eid` 1), 33.983.005. Trước mốc bật nên không chia.
+- **Lần chia đầu tiên**: ván 1037542, 18:13:15, cửa 6 (`eid` 3), 343.532.087. Hai cổng cùng ghi và chia trong vòng một giây sau kết quả (`paid_at` 18:13:16), lần đối soát kế tiếp sạch (18:29:52 và 18:32:55). Ván đó không có người thật đặt nên cả hũ nằm ở
+  phần của khách ảo, không có bút toán nào vào ví.
 - **Kỳ Lô Đề 302 đầu tiên**: ba đài miền Nam khoá cược 16:00:00, tới 16:39:31 hai nguồn cùng có đủ bảng, quyết toán ngay trong giây đó ở cả hai cổng. So cả bảng 18 số của ba đài với trang Minh Ngọc: trùng từng số. Hai nguồn đăng đủ sau giờ quay khoảng
   24 phút, nên vé miền Nam có kết quả khoảng 16:40 chứ không phải 16:15. Ba đài miền Trung cũng tự quyết toán, 17:37:52 ở Hitclub và 17:37:26 ở Go88, trùng từng số với cùng trang. Miền Bắc khoá 18:00, quyết toán 18:34:32 ở Hitclub và 18:35:32 ở Go88 (hai nguồn đăng đủ sau giờ quay khoảng 19 phút), đủ 27 số. Chưa có vé nào nên đường trả thưởng thật vẫn chưa chạy trên production.
 
