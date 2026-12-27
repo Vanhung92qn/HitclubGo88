@@ -101,6 +101,21 @@ public interface ISlotMachine
     /// <summary>A draw that pops the jackpot on one of <paramref name="lines"/>: what an operator's forced pop lays.</summary>
     IReadOnlyList<short> DrawJackpot(IRandomSource random, IReadOnlyList<int> lines);
 
+    /// <summary>
+    /// Whether these are symbols an operator may lay for a player's next spin. By default the symbols the version shows, for a
+    /// version whose whole draw is the grid an operator lays. Mèo Tài Lộc's lays the opening grid alone
+    /// (<see cref="Complete"/>).
+    /// </summary>
+    bool AcceptsOrder(IReadOnlyList<short> laid) => Accepts(laid);
+
+    /// <summary>
+    /// What an operator laid, made into a draw of this version: by default what was laid, which <see cref="Accepts"/> already
+    /// takes. A version that draws more than an operator lays draws the rest here, and what comes back must be a draw
+    /// <see cref="Accepts"/> takes — the chooser demands it of every forced spin.
+    /// </summary>
+    /// <param name="free">Whether the spin spends one of the player's free spins, as <see cref="Draw(IRandomSource, bool)"/>.</param>
+    IReadOnlyList<short> Complete(IRandomSource random, IReadOnlyList<short> laid, bool free) => laid;
+
     /// <summary>Whether these are symbols this version can show: the right count, each one its place may hold.</summary>
     bool Accepts(IReadOnlyList<short> symbols);
 

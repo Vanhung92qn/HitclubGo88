@@ -33,6 +33,7 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   602: 'Tam Hoa',
   603: 'Catte',
   604: 'Cào Rùa',
+  605: 'Mèo Tài Lộc',
   606: 'Tây Du Ký',
   2001: 'Tiến Lên Đếm Lá',
   2002: 'Sâm Lốc',
@@ -69,7 +70,7 @@ export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number
   { name: 'Volta', games: [313] },
   { name: 'Lô Đề', games: [302, 2303] },
   { name: 'Game bài', games: [1, 2, 4, 5, 7, 8] },
-  { name: 'Mini Slot', games: [199, 2202, 2204, 606] },
+  { name: 'Mini Slot', games: [199, 2202, 2204, 605, 606] },
   { name: 'Khác', games: [206, 400, 2400, 2506] },
 ]
 
