@@ -2253,7 +2253,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván 
 
 ### Gói Y — bản build `e0ac4b3df` (27/12, phiếu 04 việc 3), sau bản `7be4e0f3e`
 
-**Đã build và kiểm 27/12, chưa phát hành** (kết quả ở mục "Kết quả build và kiểm gói Y" bên dưới).
+**Đã build và kiểm 27/12, phát hành cùng gói Z** (kết quả ở mục "Kết quả build và kiểm gói Y" bên dưới).
 Commit trên `portal/go88-m1` (chưa push), sau `7be4e0f3e`; Hitclub có đủ các vá này và thêm một vá riêng (TR-1), mục cùng tên của
 [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md).
 
@@ -2342,7 +2342,7 @@ repo): mở đúng cảnh game, gọi đúng hàm đã vá, đẩy khung giả v
 
 #### Kết quả build và kiểm gói Y (bản build `e0ac4b3df`, 27/12)
 
-**Trạng thái: đã build và kiểm, không phát hành riêng: chủ duyệt 27/12 phát hành bản gộp ở mục gói Z.** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
+**Trạng thái: đã build và kiểm, không phát hành riêng: lên cùng gói Z 27/12 (mục dưới).** Build bằng dòng lệnh như bản Hitclub cùng ngày, 02:48–05:04, exit 0, ra `Client/_build/go88-2712/web-mobile`
 (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile). Hai dòng FAIL đã biết, như Hitclub. Tệp nhật ký của editor bị mất (xem cạm bẫy), nên
   phần nhật ký kiểm trên đầu ra dòng lệnh đã lưu: 0 dòng lỗi, 58 gói, một lần "Generating html". Dòng FAIL thứ ba là ba dòng `Load profile failed: local://settings.json` chỉ có ở
@@ -2394,8 +2394,8 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 ### Gói Z — bản build `dfe04d110` (27/12, phiếu 04), sau bản `e0ac4b3df`
 
 Number Game 609, bảng cầu Hắc Hồng, chat Keno 2415 và Long Tu 612, đăng nhập hỏi mã, nút Back, màn đen khi đổi màn, nút mở Telegram.
-**Đã vá ở nguồn và thử bằng Preview 27/12; Hitclub đã phát hành 27/12, Go88 đã build** (kết quả ở mục "Kết quả build gói Z" bên dưới). Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
-bản gộp khi kiểm xong, gói Y không phát hành riêng. Commit trên `portal/go88-m1` (chưa push), sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
+**Đã vá ở nguồn và thử bằng Preview 27/12; đã phát hành cả hai cổng 27/12** (kết quả ở mục "Kết quả build gói Z" bên dưới). Bản build gói Z có cả gói Y; chủ duyệt 27/12 phát hành
+bản gộp, gói Y không phát hành riêng. Commit trên `portal/go88-m1` (chưa push), sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)); trước đó
 Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 
 | Commit | Vá | Người chơi thấy gì khác |
@@ -2526,16 +2526,32 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 
 #### Kết quả build gói Z (bản build `dfe04d110`, 27/12)
 
-**Trạng thái: đã build, chưa phát hành.** Build bằng dòng lệnh như gói Y, 16:12–18:41 (máy bận nên lâu), exit 0, ra `Client/_build/go88-2712z/web-mobile` (thư mục mới).
+**Trạng thái: ĐÃ PHÁT HÀNH 27/12 20:06 (`go88-2712z`, bản phát hành `a3e02afe8f3d5369`, thay `c28354fd22e1faf9`).** Lead chạy mười pha e2e trên bản này, đều đạt (Lô Đề còn một phép so của bài kiểm, lỗi phía bài). Build bằng dòng lệnh như gói Y, 16:12–18:41 (máy bận nên lâu), exit 0, ra `Client/_build/go88-2712z/web-mobile` (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 308 tệp, 8 `script src`, không profile) và về nhật ký thật của editor (0 dòng lỗi, 58 gói). Hai dòng FAIL đã biết: kho của các bản editor khác.
 - Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/go88-2712z/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
   ⇒ `f4365153303acca3fd15d367c4484a94b6a7ad1d1bc93d91000819164cd26bc2`.
 - So với bản đang chạy (`go88-2612`): 12 229 tệp trùng từng byte, 79 tệp mới hoặc đổi, 78 tên cũ bỏ đi. So với bản gói Y (`go88-2712`): 15 tệp mới hoặc đổi, 12 293 tệp trùng. Truy hai chiều: tệp nào cũng về một
   tệp nguồn đã vá, và tệp nguồn nào cũng có mặt trong bản build, trừ tệp engine: `cocos2d-js-min.0cbd6.js` trùng từng byte với tệp của bản gói Y (khác bản đang chạy chỉ do bộ nén, đã chứng minh ở mục gói Y).
 
-### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini (27/12, phiếu 04), sau bản build `dfe04d110`
+Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, so từng số với Preview hoặc với bản gói Y:
 
-**Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Nhánh riêng `portal/go88-next` (chưa push), ngay trên
+| Việc | Bản mới |
+|---|---|
+| 28 bài của gói Z | như cột "Sau" của bảng Preview (khác: thời gian tải, vị trí theo thanh công cụ của Preview) |
+| BL1, đăng nhập → sảnh | đen 0,23 giây, một khung hình |
+| BL1, vào game; về sảnh; về màn đăng nhập; tải game bị từ chối | đen 0,1–0,17 giây; 0,1 giây; 0,1 giây; sảnh còn nguyên, "Tải game thất bại!" |
+| 15 bài của gói Y | trùng bản gói Y |
+| Các bài của gói X: sảnh, 21 popup luật, Bát Môn, Tam Hoa, Aviator, phòng Xóc Đĩa, ẩn/hiện trang 10 lần | trùng bản gói Y; `lobby_art_check` 0 MISSING, 0 MISFIT, 5 DEFAULT (như gói Y) |
+
+Cạm bẫy khi kiểm:
+- **Popup "CẢNH BÁO LỪA ĐẢO" che gần hết sảnh và gần như đen**: bộ đo màn đen (đếm 35 điểm) tính nhầm nó là 1–2 giây đen lúc bấm vào game. Muốn chắc thì chụp khung hình (`dot-z/z-blq2.js`).
+- **Máy chủ thử để quên giữ cổng của bài kiểm**: ba bài đầu mở nhầm bản Hitclub mà vẫn `exit=0`; lộ ra vì tấm ghép tên `Hit_IconGame.plist`. Trước khi kiểm một bản build thì dừng hết máy chủ thử của mình.
+
+Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha e2e của lead, P2 với bot thật.
+
+### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon (27/12, phiếu 04), sau bản build `dfe04d110`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/go88-m1` (chưa push), sau
 `dfe04d110`. Hitclub: cùng vá.
 
 | Commit | Vá | Người chơi thấy gì khác |
@@ -2543,6 +2559,7 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 | `6c7195a42` | SP1: ô game ở sảnh | màn đăng nhập đứng hình ngắn hơn nhiều trước khi sảnh hiện; hình và hoạt cảnh của các ô không đổi |
 | `b4352a54e` | HT1: hộp tài khoản và popup SĐT đóng trước khi server trả lời | hết vòng tải nằm lại tới 20 giây; số dư két vẫn được cập nhật |
 | `d420b044b` | BM1: popup kết quả gần đây của Bầu Cua Mini 4012 | hết dòng "undefined" và hết ván lặp hai lần |
+| `ce68e24b2` | SD1: hình đổi chế độ sáng/tối ở bàn Sicbo Dragon 2407 | không (chỉ hết lỗi trong console) |
 
 - **SP1** `T589/LobbyViewController.ts:360-364`, `T589/LobbyGameInfo.ts:23`, `:56-61`.
   - Lỗi: khoảng 90% thời gian dựng sảnh là Spine của các ô game. Nhiều ô dùng chung một tệp Spine (Go88 7 ô trên một tệp; Hitclub 7, 6, 6, 2 ô trên bốn tệp). Ở chế độ cache chung, mỗi khi ô sau đổi
@@ -2584,3 +2601,8 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
     không đổi. Chưa kiểm: Preview, REST thật.
   - 🔴 Cùng lượt đo thấy một lỗi của **server**, không vá ở client: `gn` của 4012 gửi dạng số thì `t.matchId.replace` ném lỗi giữa lúc mở bát, đồng hồ không dừng và bát không mở theo giờ (bài `dot-z/z-bg.js`). Phải gửi
     `"#<số ván>"` như ba bàn Ktek kia. Lead giao chat 22 sửa ở server; 4012 chưa mở tới khi xong.
+- **SD1** `assets/subgames/ktek_rng_3998/scripts/T408/SwitchDynamicAsset3998.js:33-39` (chat 37 báo 27/12 qua lead, từ `e2e/genb-sicbodragon-flow.mjs`).
+  - Lỗi: `switchUIMode` đọc `spriteFrame.name` khi ảnh của node chưa tải xong, nên ném lỗi ở `start` và ở mọi khung hình sau đó tới khi có ảnh. Chỉ ảnh hưởng hình.
+  - Vá: chưa có ảnh thì chưa làm gì; `update` tự gọi lại khi ảnh tới.
+  - Đo trên bản build gói Z của Hitclub, trước và sau khi chép vá vào tệp mã của bundle (bài `dot-z/z-sd.js`): 25–28 lần ném trong 0,4 giây còn 0; ảnh tới sau vẫn đổi đúng chế độ; node có ảnh sẵn không đổi gì.
+    Chưa kiểm: bàn thật. Có bản build mang vá thì chat 37 bỏ mục tha lỗi này.
