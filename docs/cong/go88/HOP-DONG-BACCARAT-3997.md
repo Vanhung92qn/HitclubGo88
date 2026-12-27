@@ -143,7 +143,7 @@ Ba mốc phải nhất quán `st ≤ svt ≤ nt`: `GW:229-254` tính độ dài 
 | 6 | `DealerBox` | ô nhà cái, **không cược** | — |
 
 🔴 Số của cửa trên dây **khác** số của cửa trong họ. Họ giữ nguyên `Gate` (bản `Live` và `LongBao` đang lưu số đó ở
-`game.live_bet.gate`); bản 3997 dịch hai chiều ở một bảng duy nhất, `Games.Baccarat/Ktek3997/Ktek3997Gates.cs`.
+`game.live_bet.gate`); bản Classic dịch hai chiều ở một bảng duy nhất, `Platform.Protocol/Baccarat/Classic/BaccaratClassicGates.cs`.
 
 Bảng cửa của Kim Tài 3971 để đối chiếu: `1 Player, 2 Banker, 3 Tie, 4 PlayerPair, 5 BankerPair`.
 
@@ -176,16 +176,21 @@ Nguồn: `subgames/ktek_rng_3997/Sprites/Info_Baccarat.png`, nguyên văn:
 🔴 Ảnh này viết "1 ăn N" theo **lãi ròng**, không phải tổng — chứng cứ là "1 ăn 0.95": 0,95 chỉ có nghĩa khi là lãi
 ròng, và lãi 0,95 chính là tổng 1,95 của Kim Tài (`Games.Baccarat/Paytable.cs:9`). Quy ra **tổng trả** (phần vạn):
 
-| Cửa dây | Cửa họ | Ảnh nói | Tổng trả | Phần vạn | Tỉ lệ ra | Trả về |
+| Cửa dây | Cửa họ | Ảnh nói | Tổng trả | Phần vạn | Tỉ lệ ra (1 bộ) | Trả về |
 |---:|---|---|---:|---:|---:|---:|
-| 2 | Player | 1 ăn 1 | 2 | 20 000 | 49,38 % (hoà hoàn) | 98,76 % |
-| 4 | Banker | 1 ăn 0.95 | 1,95 | 19 500 | 45,86 % | 98,94 % |
-| 3 | Tie | 1 ăn 9 | 10 | 100 000 | 9,516 % | **95,16 %** |
-| 1, 5 | PlayerPair, BankerPair | 1 ăn 15 | 16 | 160 000 | 7,470 % | **119,5 %** |
+| 2 | Player | 1 ăn 1 | 2 | 20 000 | 49,36 % (hoà hoàn) | 98,7136 % |
+| 4 | Banker | 1 ăn 0.95 | 1,95 | 19 500 | 45,89 % | 98,9883 % |
+| 3 | Tie | 1 ăn 9 | 10 | 100 000 | 9,3615 % | 93,6154 % |
+| 1, 5 | PlayerPair, BankerPair | 1 ăn 15 | 16 | 160 000 | 5,8824 % | 94,1176 % |
 
-🔴 **Hai cửa đôi trả 119,5 %: nhà cái lỗ ở đó.** Chuẩn baccarat là 11:1 (tổng 12) ⇒ 89,64 %, đúng số Kim Tài đang
-dùng. Ảnh nói 15 nên bản này **theo ảnh** (luật của chủ dự án: có ảnh thì ảnh thắng), và trần 60M một cửa giới hạn
-mức phơi. Đổi sang 12 chỉ là một dòng ở `Paytable.Ktek3997` — đã báo lead, chờ chủ chốt.
+🔴 **Bản này chia MỘT bộ bài mỗi ván** (`BaccaratVariants.DecksOf(2420) == 1`), và đó là điều kiện để bảng trên đứng
+được: cửa đôi trả 16 lần chỉ lãi khi một đôi hiếm. Một đôi là **5,8824 %** số ván khi chia 1 bộ (còn 3 lá cùng hạng
+trong 51) nhưng **7,4699 %** khi chia 8 bộ (31 trong 415) ⇒ chia 8 bộ thì cửa đôi trả **119,52 %**, nhà cái lỗ.
+Lead chốt 2026-12-27: **giữ nguyên tỉ lệ của ảnh luật, hạ số bộ bài xuống 1** — người chơi thấy đúng cái client ghi,
+còn số bộ thì client không hiện (không có sự kiện "đổi shoe", mỗi ván một lượt chia mới). Bốn con số trên được ghim ở
+`OddsTests.Classic_returns_less_than_it_takes`; con số 119,52 % ghim ở
+`Classics_rates_lose_the_house_money_out_of_eight_decks` ⇒ ai đổi số bộ về 8 là test đỏ ngay. Chi tiết và bảng theo
+từng số bộ: `docs/THIET-KE-BACCARAT.md` §4.1.
 
 Trần cược mỗi cửa (`mxa`): cửa 2 và 4 là **200 000 000**, cửa 1, 3, 5 là **60 000 000**.
 

@@ -170,9 +170,9 @@ public sealed class BetAdmissionTests
         var limits = GateLimits.Approved;
         Assert.Equal([1_000_000_000L, 1_000_000_000, 120_000_000, 120_000_000, 120_000_000], Enumerable.Range(1, 5).Select(limits.Of));
         Assert.Throws<ArgumentOutOfRangeException>(() => limits.Of(6));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([.. Enumerable.Repeat(MoneyLimits.MaxAbsoluteAmount / 1_000 * 1_000, 5)]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([1_000, 1_000, 1_000, 1_000, 1_500]));
-        Assert.Throws<ArgumentException>(() => new GateLimits([1_000]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([.. Enumerable.Repeat(MoneyLimits.MaxAbsoluteAmount / 1_000 * 1_000, 5)], Paytable.KimTai));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GateLimits([1_000, 1_000, 1_000, 1_000, 1_500], Paytable.KimTai));
+        Assert.Throws<ArgumentException>(() => new GateLimits([1_000], Paytable.KimTai));
     }
 
     [Fact]

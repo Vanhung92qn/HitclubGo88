@@ -50,6 +50,9 @@ public sealed class BaccaratHistoryStore(NpgsqlDataSource dataSource, short game
 
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
 
+    /// <summary>The version's rates, picked once from its game id: a read re-settles a round by the table it was paid by.</summary>
+    private Paytable Paytable { get; } = BaccaratVariants.PaytableOf(gameId);
+
     /// <summary>The newest <paramref name="count"/> rounds whose result phase has started — closed or settled, never voided — newest first.</summary>
     public async Task<IReadOnlyList<BaccaratResultRecord>> ReadResultsAsync(int count, CancellationToken cancellationToken)
     {
@@ -152,7 +155,7 @@ public sealed class BaccaratHistoryStore(NpgsqlDataSource dataSource, short game
         var rounds = new List<BaccaratPlayerRound>(pageRounds.Count);
         foreach (var round in pageRounds)
         {
-            var outcome = RoundRules.Settle(round.Bets, round.Round.Coup);
+            var outcome = RoundRules.Settle(round.Bets, round.Round.Coup, Paytable);
             if (outcome.TotalStake != round.Stake || outcome.TotalReturned != round.Returned)
             {
                 throw new InvalidOperationException(

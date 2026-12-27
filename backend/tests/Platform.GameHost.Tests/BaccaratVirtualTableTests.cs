@@ -35,7 +35,7 @@ public sealed class BaccaratVirtualTableTests
     {
         var guests = Names(40);
         string Drawn(long roundId) => Text(BaccaratVirtualPlan.ForRound(
-            roundId, RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame, guests, 1, 7, 0, GateLimits.Approved, MoneyOf));
+            roundId, RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame, guests, 1, 7, BaccaratWire.SeatCount, 0, GateLimits.Approved, MoneyOf));
 
         Assert.Equal(Drawn(17), Drawn(17));
         Assert.NotEqual(Drawn(17), Drawn(18));
@@ -56,7 +56,7 @@ public sealed class BaccaratVirtualTableTests
         var betting = 0;
         for (long roundId = 1; roundId <= 300; roundId++)
         {
-            var round = BaccaratVirtualPlan.ForRound(roundId, RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame, guests, 0.6, Seats, 0, GateLimits.Approved, MoneyOf);
+            var round = BaccaratVirtualPlan.ForRound(roundId, RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame, guests, 0.6, Seats, BaccaratWire.SeatCount, 0, GateLimits.Approved, MoneyOf);
             Assert.Equal(BaccaratVirtualPlan.FramesOf(RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame), round.Frames.Count);
             var crowd = round.Frames.SelectMany(frame => frame.Crowd).ToList();
             Assert.Equal([1, 2, 3, 4, 5], crowd.Select(flight => flight.Key).Distinct().Order());
@@ -75,7 +75,7 @@ public sealed class BaccaratVirtualTableTests
 
             betting += bets.Count > 0 ? 1 : 0;
             // The rules settle every bet the table shows: whole returns, no remainder refused.
-            RoundRules.Settle([.. bets, .. crowd.Select((flight, i) => new PlacedBet(10_000 + i, 0, flight.Key, flight.Value))], PlayerNine);
+            RoundRules.Settle([.. bets, .. crowd.Select((flight, i) => new PlacedBet(10_000 + i, 0, flight.Key, flight.Value))], PlayerNine, Paytable.KimTai);
         }
 
         Assert.InRange(betting, 250, 300);
@@ -98,7 +98,7 @@ public sealed class BaccaratVirtualTableTests
         long late = 0;
         for (long roundId = 1; roundId <= 400; roundId++)
         {
-            var round = BaccaratVirtualPlan.ForRound(roundId, RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame, [], 1, 0, 0, GateLimits.Approved, MoneyOf);
+            var round = BaccaratVirtualPlan.ForRound(roundId, RoundSchedule.Approved.Betting, BaccaratNarrator.BettingFrame, [], 1, 0, BaccaratWire.SeatCount, 0, GateLimits.Approved, MoneyOf);
             for (var gate = 1; gate <= 5; gate++)
             {
                 totals[gate - 1].Add(round.Frames.Sum(frame => frame.Crowd.GetValueOrDefault(gate)));
@@ -166,7 +166,7 @@ public sealed class BaccaratVirtualTableTests
         // Paid on the round's coup: each guest's money is what it came with, less its bets, plus what they returned.
         table.Shown.Paid(round);
         table.Shown.Paid(round);
-        var returned = RoundRules.Settle(all.Guests, round.Coup).Players.ToDictionary(player => player.PlayerId, player => player.Returned);
+        var returned = RoundRules.Settle(all.Guests, round.Coup, Paytable.KimTai).Players.ToDictionary(player => player.PlayerId, player => player.Returned);
         foreach (var guest in table.Room.Guests())
         {
             var staked = all.Guests.Where(bet => bet.PlayerId == guest.PlayerId).Sum(bet => bet.Amount);
@@ -174,7 +174,7 @@ public sealed class BaccaratVirtualTableTests
         }
 
         // pfe: the crowd's returns under "a", every gate the coup paid back to it — on a tie its sides given back.
-        var wins = BaccaratNarration.Wins(round, [new PlacedBet(1, PlayerId, 1, 10_000)], [.. seats.Select(seat => seat.PlayerId)], all);
+        var wins = BaccaratNarration.Wins(round, [new PlacedBet(1, PlayerId, 1, 10_000)], [.. seats.Select(seat => seat.PlayerId)], Paytable.KimTai, all);
         var reveal = BaccaratNarration.Reveal(round);
         var pwr = BaccaratFrames.PlayerWins(reveal, wins, PlayerId).Split(',');
         Assert.Contains(pwr, entry => entry.StartsWith("a:", StringComparison.Ordinal) && (!tie || entry.Split(':').Length == 3));

@@ -52,7 +52,8 @@ internal static class BaccaratVirtualPlan
     /// The round <paramref name="roundId"/> as the virtual table shows it: <paramref name="guests"/> at the table, its frames
     /// over a betting time of <paramref name="window"/>. <paramref name="fullness"/> is how full the table is, 1 at the evening
     /// peak (the audience's share of its peak): it scales the crowd's money and its flights. <paramref name="seats"/> are the
-    /// seats the guests take beside the players at the table (BaccaratRoom.SeatsFor), <paramref name="standingPlayersMoney"/>
+    /// seats the guests take beside the players at the table (BaccaratRoom.SeatsFor), of <paramref name="seatCount"/> the table
+    /// has — a version's own number, 7 at Kim Tài and 6 at Ktek 3997 —, <paramref name="standingPlayersMoney"/>
     /// the most a player left standing holds, <paramref name="limits"/> each gate's limit. <paramref name="moneyOf"/> is a
     /// guest's money now: the guests sit by it, the richest first (ties: the lower id).
     /// </summary>
@@ -63,6 +64,7 @@ internal static class BaccaratVirtualPlan
         IReadOnlyList<BaccaratCrowdName> guests,
         double fullness,
         int seats,
+        int seatCount,
         long standingPlayersMoney,
         GateLimits limits,
         Func<long, long> moneyOf,
@@ -73,7 +75,8 @@ internal static class BaccaratVirtualPlan
         ArgumentNullException.ThrowIfNull(moneyOf);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(frame, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfNegative(seats);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, BaccaratWire.SeatCount);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seatCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, seatCount);
         if (!(fullness > 0))
         {
             throw new ArgumentOutOfRangeException(nameof(fullness), fullness, "A table is fuller than empty.");

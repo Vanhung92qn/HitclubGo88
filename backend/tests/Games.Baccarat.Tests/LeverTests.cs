@@ -11,13 +11,18 @@ public sealed class LeverTests
 
     private static PlacedBet Bet(long id, int gate, long amount) => new(id, 7, gate, amount);
 
+    /// <summary>Kim Tai's shoe and rates: these cases were written against them.</summary>
+    private const int Decks = Deals.Decks;
+
+    private static readonly Paytable Pays = Paytable.KimTai;
+
     [Fact]
     public void A_search_finds_a_coup_of_every_class_even_the_rarest()
     {
         var random = new SeededSource(7);
         foreach (var target in OutcomeClass.All)
         {
-            var coup = CoupSearch.Find([target], random);
+            var coup = CoupSearch.Find([target], random, Decks);
             Assert.NotNull(coup);
             Assert.Equal(target, OutcomeClass.Of(coup));
         }
@@ -28,26 +33,26 @@ public sealed class LeverTests
     {
         // One deal only, of a natural Player win: no tie in it.
         var source = new ScriptedSource(Deals.DrawsFor(Deals.C(9), Deals.C(3), Deals.C(13), Deals.C(4)));
-        Assert.Null(CoupSearch.Find([new OutcomeClass(Winner.Tie, false, false)], source, mostDeals: 1));
-        Assert.Throws<ArgumentException>(() => CoupSearch.Find([], new SeededSource(1)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CoupSearch.Find(OutcomeClass.All, new SeededSource(1), mostDeals: 0));
+        Assert.Null(CoupSearch.Find([new OutcomeClass(Winner.Tie, false, false)], source, Decks, mostDeals: 1));
+        Assert.Throws<ArgumentException>(() => CoupSearch.Find([], new SeededSource(1), Decks));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CoupSearch.Find(OutcomeClass.All, new SeededSource(1), Decks, mostDeals: 0));
     }
 
     [Fact]
     public void Auto_lose_lets_the_gate_with_the_least_money_win()
     {
         // 10,000 on Player, 1,000 on Banker: a Banker win keeps 10,000 − 950 = 9,050; a tie gives both back and keeps 0.
-        var worst = AutoLose.Worst([Bet(1, Player, 10_000), Bet(2, Banker, 1_000)]);
+        var worst = AutoLose.Worst([Bet(1, Player, 10_000), Bet(2, Banker, 1_000)], Pays);
         Assert.Equal(
             [new OutcomeClass(Winner.Banker, false, false), new OutcomeClass(Winner.Banker, false, true), new OutcomeClass(Winner.Banker, true, false), new OutcomeClass(Winner.Banker, true, true)],
             worst);
-        Assert.All(worst, outcome => Assert.Equal(9_050, RoundRules.Settle([Bet(1, Player, 10_000), Bet(2, Banker, 1_000)], outcome).HouseNet));
+        Assert.All(worst, outcome => Assert.Equal(9_050, RoundRules.Settle([Bet(1, Player, 10_000), Bet(2, Banker, 1_000)], outcome, Pays).HouseNet));
     }
 
     [Fact]
     public void Auto_lose_keeps_pairs_off_when_a_pair_is_backed()
     {
-        var worst = AutoLose.Worst([Bet(1, Banker, 10_000), Bet(2, PlayerPair, 1_000), Bet(3, BankerPair, 1_000)]);
+        var worst = AutoLose.Worst([Bet(1, Banker, 10_000), Bet(2, PlayerPair, 1_000), Bet(3, BankerPair, 1_000)], Pays);
         Assert.Equal([new OutcomeClass(Winner.Player, false, false)], worst);
     }
 
@@ -55,14 +60,14 @@ public sealed class LeverTests
     public void Auto_lose_over_every_gate_gives_the_houses_least_loss_and_over_nothing_every_class()
     {
         PlacedBet[] all = [Bet(1, Player, 5_000), Bet(2, Banker, 5_000), Bet(3, Tie, 5_000), Bet(4, PlayerPair, 5_000), Bet(5, BankerPair, 5_000)];
-        var worst = AutoLose.Worst(all);
-        var best = worst.Select(outcome => RoundRules.Settle(all, outcome).HouseNet).Distinct().Single();
-        Assert.All(OutcomeClass.All, outcome => Assert.True(RoundRules.Settle(all, outcome).HouseNet <= best));
+        var worst = AutoLose.Worst(all, Pays);
+        var best = worst.Select(outcome => RoundRules.Settle(all, outcome, Pays).HouseNet).Distinct().Single();
+        Assert.All(OutcomeClass.All, outcome => Assert.True(RoundRules.Settle(all, outcome, Pays).HouseNet <= best));
         // A Banker win without pairs keeps 25,000 − 9,750 = 15,250; a Player win 25,000 − 10,000 = 15,000; a tie loses 30,000.
         Assert.Equal([new OutcomeClass(Winner.Banker, false, false)], worst);
 
         // Nobody bet: every class keeps 0 — all twelve go to the search, which draws among them by their natural odds.
-        Assert.Equal(OutcomeClass.All, AutoLose.Worst([]));
+        Assert.Equal(OutcomeClass.All, AutoLose.Worst([], Pays));
     }
 
     [Theory]

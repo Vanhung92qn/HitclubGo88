@@ -609,7 +609,7 @@ internal sealed partial class BaccaratDriver : BackgroundService, IDrainParticip
     /// </summary>
     private async Task<TimeSpan> OpenAsync(BaccaratLease lease, CancellationToken stop)
     {
-        var draw = RoundDraw.Draw(_random);
+        var draw = RoundDraw.Draw(_random, _options.Decks);
         if (await _store.OpenAsync(lease, _options.Schedule, _options.MinimumStake, draw, stop) is not { } opened)
         {
             return await IsPausedAsync(stop) ? PausedPoll : Recheck;

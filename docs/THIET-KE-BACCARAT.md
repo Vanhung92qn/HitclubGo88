@@ -1,5 +1,6 @@
-# Thiết kế — Baccarat (họ game) · bản "Kim Tài" (gid 420), đi hết đường tiền
-Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** (§10); thiết kế server của họ Baccarat, bản đầu Kim Tài. Hợp đồng dây: `HOP-DONG-BACCARAT.md`.
+# Thiết kế — Baccarat (họ game) · bản "Kim Tài" (gid 420) và bản "Classic" (gid 2420), đi hết đường tiền
+Ngày: 2026-10-28 (bổ sung bản Classic 2026-12-27) · Trạng thái: 🟢 HIỆN HÀNH — **ĐÃ DUYỆT 2026-10-28** (§10); thiết kế server của họ
+Baccarat. Hợp đồng dây: Kim Tài `HOP-DONG-BACCARAT.md`, Classic `cong/go88/HOP-DONG-BACCARAT-3997.md`.
 
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi · 2. Họ game và bản · 3. Kiến trúc (đường cắm cc30) · 4. Thiết kế chi tiết · 5. Vá client · 6. Kiểm chứng ·
@@ -46,9 +47,23 @@ nặn bài (tuỳ chọn hiển thị cục bộ — không cần server).
 
 - **Họ `Baccarat`** (phần chung mọi bản): luật thuần `Games.Baccarat` (lá, điểm, rút lá, cửa, tỷ lệ, quyết toán, MD5), bảng
   `game.baccarat_*` có cột `game_id`, loại ký quỹ / tham chiếu sổ cái, nén P7b, đối soát.
-- **Bản `KimTai`** (gid 420, dịch vụ `"3971"`): khung dây cc30, người kể, REST. Hiện chỉ MỘT bản ⇒ mã bản tạm ở tầng họ
-  (`Platform.GameHost/Games/Baccarat/`); bản thứ hai tới thì tách ngay `Games/Baccarat/KimTai/` trong cùng đợt. Tầng họ **không ghi
-  cứng gid** (bộ lưu ván nhận gid làm tham số).
+- **Bản `KimTai`** (gid 420, dịch vụ `"3971"`, bundle `cc30-bacc-kimtai-3971`): khung dây cc30, người kể, REST. **Bản này KHÔNG
+  chạy ở cổng nào của dòng Hitclub/Go88** — nó là của dòng Sunwin; mã của nó còn ở đây vì họ game sinh ra cùng nó. Mã bản vẫn nằm
+  ở tầng họ (`Platform.GameHost/Games/Baccarat/`): nó không chạy nên không tách, lead giữ danh sách tệp chỉ-Sunwin để dọn.
+- **Bản `Classic`** (gid 2420, dịch vụ `"3997"`, bundle `ktek_rng_3997`, ô sảnh `ktrng_3997`): bản chạy ở hai cổng của dòng này.
+  Mã riêng ở `Platform.GameHost/Games/Baccarat/Classic/` và `Platform.Protocol/Baccarat/Classic/`.
+- Tầng họ **không ghi cứng gid** (bộ lưu ván nhận gid làm tham số). Phần đổi theo bản được gom vào **một chỗ duy nhất**,
+  `Games.Baccarat.BaccaratVariants`: bảng tỷ lệ (`Paytable`) và **số bộ bài** (`DecksOf`). Thêm một bản = thêm một nhánh ở đó,
+  không rẽ nhánh theo gid ở nơi nào khác.
+
+| | `KimTai` 420 | `Classic` 2420 |
+|---|---|---|
+| Dịch vụ / bàn trên dây | `3971` / `3971000001` | `3997` / `3997T000001` |
+| Ghế client vẽ | 7 (`BTBaseConfig.js:156` MAX_SEAT) | 6 (`ConfigBacarat.js:42` MAX_SEAT) |
+| Tên ô khung | ba tên ngắn (`ep`, `mst`, `lg`) | **tên dài hết** (`BTGameState.js:359-362` trả `{}`) |
+| Bộ bài / ván | 8 | **1** |
+| Con · Cái · Hoà · Đôi | 2 · 1,95 · 9 · 12 | 2 · 1,95 · 10 · 16 |
+| Trần mỗi cửa | Con/Cái 1 tỷ · Hoà, Đôi 120 tr | Con/Cái 200 tr · Hoà, Đôi 60 tr |
 
 ## 3. Kiến trúc
 
@@ -116,7 +131,7 @@ Thư mục mới `Platform.GameHost/Games/Cc30/` (namespace `…Games.Cc30`):
 | Hạng mục | Đề xuất | Nguồn / lý do |
 |---|---|---|
 | Luật điểm, rút lá 3, Hoà hoàn Con/Cái | đúng ảnh luật client (Punto Banco chuẩn) | `HOP-DONG-BACCARAT.md` §9 |
-| Bộ bài | **8 bộ (416 lá), xáo mới mỗi ván** bằng `RandomNumberGenerator` | ván độc lập ⇒ MD5 từng ván có nghĩa, không "đếm lá", xác suất tính chính xác được (§9.2 hợp đồng); không cần sự kiện "đổi shoe" (client Kim Tài không có) |
+| Bộ bài | **theo bản** (`BaccaratVariants.DecksOf`): Kim Tài **8 bộ (416 lá)**, Classic **1 bộ (52 lá)** — xáo mới mỗi ván bằng `RandomNumberGenerator` | ván độc lập ⇒ MD5 từng ván có nghĩa, không "đếm lá", xác suất tính chính xác được (§9.2 hợp đồng); không cần sự kiện "đổi shoe" (client không có). Vì sao Classic 1 bộ: xem khung 🔴 dưới bảng RTP |
 | Đôi | **cùng hạng** (A-A, K-K; 10-K KHÔNG phải đôi) | luật chuẩn + bản 316 của chính client — chờ §10.Q2 |
 | **Tỷ lệ "1 ăn N" (gồm vốn)** | **Con 2 · Cái 1,95 · Hoà 9 · Con đôi 12 · Cái đôi 12** (= 1:1, 0,95:1, 8:1, 11:1 kiểu sòng) | §10.Q1 — bảng dưới |
 | Cược tối thiểu (`rob[0]`) | 1.000 | như Sicbo |
@@ -138,6 +153,24 @@ Thư mục mới `Platform.GameHost/Games/Cc30/` (namespace `…Games.Cc30`):
 
 Mọi cửa < 100 % ở cả hai phương án. Đề xuất N 9 / 12 (= luật sòng và ảnh luật bản 328 của chính client); chủ dự án muốn rộng tay như
 bản live thì chọn Hoà 10 / Đôi 13. Rủi ro tiền lớn nhất một cược: Đôi 120 tr × 12 = 1,44 tỷ xu (≪ 2^53 − 1).
+
+#### 🔴 Vì sao bản Classic chia MỘT bộ bài (lead chốt 2026-12-27)
+
+Ảnh luật trong chính bundle 3997 (`Sprites/Info_Baccarat.png`) ghi thẳng: Nhà Con **1 ăn 1**, Nhà Cái **1 ăn 0,95**, Hoà **1 ăn 9**,
+đôi **1 ăn 15** — tức tổng trả 2 · 1,95 · 10 · 16 lần tiền cược. Ba cửa đầu không có vấn đề gì, nhưng **cửa đôi trả 16 lần thì số bộ
+bài quyết định nhà cái lãi hay lỗ**: một đôi là 7,47 % số ván khi chia 8 bộ, nhưng chỉ 5,88 % khi chia 1 bộ (8 bộ: còn 31 lá cùng hạng
+trong 415; 1 bộ: còn 3 lá trong 51).
+
+| Số bộ | Con | Cái | Hoà (×10) | Đôi (×16) |
+|---|---|---|---|---|
+| 8 bộ | 98,7649 % | 98,9421 % | 95,1560 % | **119,5181 %** 🔴 nhà cái lỗ |
+| 2 bộ | 98,7435 % | 98,9611 % | 94,4191 % | **108,7379 %** 🔴 nhà cái lỗ |
+| **1 bộ** | **98,7136 %** | **98,9883 %** | **93,6154 %** | **94,1176 %** ✅ |
+
+Hai lối ra: hạ tỷ lệ cửa đôi (trái ảnh luật người chơi đọc được), hoặc chia một bộ. Lead chọn **giữ nguyên tỷ lệ của ảnh luật và chia
+một bộ**: người chơi thấy đúng cái client ghi, còn số bộ thì người chơi không thấy (client 3997 không có sự kiện "đổi shoe", mỗi ván
+một lượt chia mới — y như Kim Tài). Bốn con số của bản Classic bị **ghim** ở `OddsTests.Classic_returns_less_than_it_takes`, và
+`Classics_rates_lose_the_house_money_out_of_eight_decks` ghim luôn con số 119,5181 % để ai đổi `DecksOf(2420)` về 8 là test đỏ ngay.
 
 ### 4.2 Lịch một ván (đồng hồ DB)
 
