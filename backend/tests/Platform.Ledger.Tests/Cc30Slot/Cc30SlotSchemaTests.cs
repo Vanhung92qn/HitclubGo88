@@ -306,7 +306,7 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 
     /// <summary>
     /// V391 (L1): the respin, command 5 (PlayCommand.Respin) — a session waits for it and a step is one, a later step's money and no
-    /// more: it pays and pops, never feeds a pool. Command 6 is nothing of the family.
+    /// more: it pays and pops, never feeds a pool. Command 6, a gamble round, is never a later step (V1055, Cc30SlotGambleStepTests).
     /// </summary>
     [Fact]
     public async Task A_session_waits_for_a_respin_and_a_later_step_is_one()
