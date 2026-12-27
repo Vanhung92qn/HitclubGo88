@@ -263,6 +263,9 @@ async function main() {
     if (!entered) throw new Error('not logged in');
   }
   await sleep(7_000);
+  // This phase runs ALONE, never in the same run as phone-flow (the lead met it on 27/12): phone-flow opens the account popup, whose
+  // security tab asks for the QR, and GET /api/user/totp stores a pending secret (SimmsJsonRest.Totp.cs:70-88) — so the player already
+  // has a row here and the check below goes red. Two runs, one phase each; the phases share a player and a database.
   check('no row of the player\'s authenticator yet', row('count(*)')[0] === '0', row('count(*)'));
   check('the account popup opens on its security tab', await inPage(() => window.__tp.openSecurity()));
 

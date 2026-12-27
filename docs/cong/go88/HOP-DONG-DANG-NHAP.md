@@ -813,6 +813,10 @@ khoản chưa kích hoạt) đi thẳng như cũ — hai công tắc rút vẫn 
 cổng — mã QR vẽ được dưới CSP của cửa, kích hoạt, lưu thiết lập, đăng xuất, 271, mã sai, mã đúng, và đếm đúng **một** ảnh captcha được
 trả lời cho cả lần đăng nhập. PASS ở **cả hai cổng** (27/12).
 
+🔴 **Chạy `totp-flow` MỘT MÌNH, không chung lượt với `phone-flow`** (lead gặp 27/12): `phone-flow` mở hộp tài khoản, tab bảo mật của nó
+xin mã QR, mà `GET /api/user/totp` **ghi một bí mật chờ** (`SimmsJsonRest.Totp.cs:70-88`) ⇒ chốt kiểm "no row of the player's
+authenticator yet" của `totp-flow` đỏ oan. Hai pha dùng chung một người chơi và một database, nên tách thành hai lượt chạy.
+
 ### 2.12 Kích hoạt số điện thoại — bot Telegram, dự phòng Hộp thư (chat 03 đợt 4, gói 3b + gói 4, 27/12)
 
 Client: [H] `T613/PopupActivePhone.ts` (PAP) + [H] `T627/PopupUserInfo.ts` (PUI); [G] `T613/PopupActivePhone.ts` (**cùng số dòng**) +
