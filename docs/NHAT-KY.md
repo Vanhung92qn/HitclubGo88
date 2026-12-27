@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Captcha màu bên cạnh captcha thường, nhãn do server gửi (chat 03 đợt 4, gói 3a)
+
+- **Việc**: chủ báo site thật có loại captcha "gõ các ký tự một màu" (ảnh `login.png`), loại đang có chỉ là "gõ hết bốn ký tự"
+  (`dangky.png`). Nay server rút ngẫu nhiên giữa hai loại: **thường** (4 ký hiệu, nhãn `Nhập các ký tự bên dưới`) và **màu**
+  (6 ký hiệu đúng hai màu, chỉ gõ 2–3 ký hiệu của màu được gọi tên, nhãn `Hãy nhập các ký tự màu <đỏ|xanh lá|xanh dương|tím>`).
+  Tỉ lệ `Identity:CaptchaColourShare`, `deploy/compose.portal.yml` đặt `"50"` cho api hai cổng; mặc định trong mã là 0.
+- **Mã**: `Platform.Core/Identity/CaptchaPuzzle.cs` (mới: hai loại, bảng từ màu, cặp màu, `CaptchaKinds`), `CaptchaPainter` (bảng màu
+  có tên, 6 ký hiệu chia đều khung, nhiễu **xám**), `CaptchaAlphabet.Fold` nhận 2–4 ký hiệu, `CaptchaStore` + `IssuedCaptcha` mang cả
+  câu đố, `IdentityOptions.CaptchaKindsFrom` (chỉ chỗ này đọc khoá), `SimmsJsonRest.IssueCaptchaAsync` gửi `c.message`,
+  **V822** nới `ck_captcha_answer` từ đúng 4 thành 2–4 ký hiệu (chỉ nới, không backfill). Hợp đồng:
+  `docs/cong/go88/HOP-DONG-DANG-NHAP.md` mục 2.7.
+- 🔴 **Không chọn được loại theo đường gọi**: ba popup (đăng nhập, đăng ký, đổi mật khẩu) dùng chung một `CaptchaManager.data` và popup
+  đăng nhập còn dùng lại ảnh chưa hết hạn ⇒ `?register=get-captcha` không nói lên gì. Loại rút từng lần cấp.
+- 🔴 **Cặp màu không bao giờ đọc nhầm nhau**: tiếng Việt gọi cả lá lẫn dương là "xanh", nên một ảnh chỉ có (đỏ, xanh lá), (đỏ, xanh
+  dương) hoặc (tím, xanh lá). Nhiễu (sóng, chấm) của loại màu vẽ xám để không ai đếm nhầm nó là ký hiệu.
+- **Không phải vá client**: `c.color` không chỗ nào đọc — nhãn phải đi bằng `c.message`. Tôi từng báo popup đăng nhập thiếu nhãn vì
+  `PopupDangNhap.prefab` không nối `lbMessage`; chat 04 đo lại bản đã phát hành: popup đăng nhập client dựng là
+  `PopupDangNhapPublic.prefab` (có nối), `PopupDangNhap.prefab` không nơi nào dựng ([H] `T642/CommonPrefabsManager.ts`:1162-1164).
+- **Cạm bẫy của e2e** (`e2e/genb-captcha-colour.mjs`, phase `captcha-colour` với tỉ lệ 100):
+  - `showPopupDangKy(t, e)` **không trả về gì** và `e = null` nghĩa là `MiniGameNode.popupNode` — node của sảnh, không có trong cảnh
+    đăng nhập ⇒ popup dựng ra mà không bao giờ hiện. Màn đăng nhập tự truyền node của cảnh ([H] `T592/LoadingScene.ts`:559-568), e2e
+    bấm đúng nút đó.
+  - `spriteFrame.getTexture()` của sprite ra **2048×2048**: đó là atlas của ảnh tạm trong prefab. Đọc `getRect()`, và **chờ** — token
+    về cùng trả lời REST, ảnh về một nhịp sau (`Captcha.showCaptcha` nạp data URI).
+  - Bấm "Đăng nhập" hai lần tạo **hai** popup; ảnh của popup bị huỷ về sau ném `TypeError … spriteFrame` (Cocos `_destruct` xoá tham
+    chiếu của component đã huỷ). Bấm một lần.
+- **Kiểm**: `CaptchaPuzzleTests` (9 bài, có "tỉ lệ nào cũng vẫn phải đọc ảnh" cho 0…100 và "nửa nửa" 400–600/1000),
+  `CaptchaPainterTests` (golden điểm ảnh của loại màu + đếm đúng hai màu có mặt, hai màu kia 0 điểm), `CaptchaStoreTests` trên
+  PostgreSQL thật (V822 nhận 2 ký hiệu, từ chối 1 và 5), `Platform.Architecture.Tests` 127/127, `Platform.Api.Tests` 195/195 (golden
+  Composition ghi lại), `*Composition*` của GameHost 4/4, e2e `captcha-colour` **xanh ở cả hai cổng**.
+
 ## 2026-12-27 — Lượt deploy 14, 15, 16: bảy game mới lên production, máy dò sau deploy báo oan hai lần (lead)
 
 - **Lượt 14** (`fab58fa55`, Hitclub 06:46): Number Game 609 (V900), Cò Quay Nga 611 (V930), hũ của Tam Hoa, Hắc Hồng, Cò Quay Nga bật, mã xác thực OTP của người chơi (V821). **Lượt 15** (`fcb7cd163`,

@@ -112,7 +112,10 @@
 //                       two result sources as production does;
 //                       totp-flow is genb-totp-flow.mjs (a browser: the player's own authenticator through the security tab of the account
 //                       popup — its QR drawn from a data: PNG under the door's CSP, activated, "ask at every login" saved, then asked for
-//                       at the next login as code 271), the api given a sealing key this run makes and throws away
+//                       at the next login as code 271), the api given a sealing key this run makes and throws away;
+//                       captcha-colour is genb-captcha-colour.mjs (a browser: the second kind of captcha — six symbols in two colours, of
+//                       which the player types those of the colour the label names — read off the client's own label at the login popup
+//                       and at the sign-up popup, then answered), the api started with Identity__CaptchaColourShare=100 for that phase
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless it aims a tap by itself (§3.3)
@@ -192,6 +195,7 @@ const SCRIPTS = {
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
+  'captcha-colour': 'genb-captcha-colour.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -837,7 +841,13 @@ if (code === 0 && TABLES) {
 for (const phase of code === 0 ? phases : []) {
   const open = phase === 'open';
   await stop('api');
-  start('Platform.Api', { ...apiEnv(open), ...(FISH_PHASES.includes(phase) ? { Platform__PublicOrigin: FISH_ORIGIN } : {}) }, 'api');
+  // captcha-colour wants the second kind every time: the share is the api's own setting, so the api is started again for that phase
+  // alone (deploy writes 50; the code's default, with no key, is 0).
+  start('Platform.Api', {
+    ...apiEnv(open),
+    ...(FISH_PHASES.includes(phase) ? { Platform__PublicOrigin: FISH_ORIGIN } : {}),
+    ...(phase === 'captcha-colour' ? { Identity__CaptchaColourShare: '100' } : {}),
+  }, 'api');
   if (!await ready(API_PORT, '/health/live')) {
     console.error(`FAIL the api did not come up (${phase}): see ${artifacts}`);
     code = 1;
@@ -872,6 +882,7 @@ for (const phase of code === 0 ? phases : []) {
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
+      'captcha-colour': `---- ${portal}: the colour captcha through the page: its label above the image at the login and at the sign-up, answered`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client

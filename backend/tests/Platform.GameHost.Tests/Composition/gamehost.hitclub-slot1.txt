@@ -27,6 +27,7 @@ Npgsql.NpgsqlDataSource [key slot-bots-lock] #0: Singleton factory Platform.Game
 Npgsql.NpgsqlDataSource [key trenduoi-bots-lock] #0: Singleton factory Platform.GameHost.Games.TrenDuoi.TrenDuoiHosting -> Npgsql.NpgsqlDataSource
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Identity.CaptchaKinds #0: Singleton instance Platform.Core.Identity.CaptchaKinds
 Platform.Core.Identity.IIdentityService #0: Singleton type Platform.Infrastructure.Identity.PostgresIdentityService
 Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedger
 Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts

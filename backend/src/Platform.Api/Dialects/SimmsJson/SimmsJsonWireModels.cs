@@ -136,10 +136,15 @@ internal sealed record CaptchaReply(
     [property: JsonPropertyName("auth")] int Auth,
     [property: JsonPropertyName("c")] CaptchaImage C);
 
-/// <param name="Color">Kept by the client, shown nowhere.</param>
+/// <param name="Color">Kept by the client, read nowhere in either client: always 0, as the colour is named in <paramref name="Message"/>.</param>
 /// <param name="Token">The captcha's token, sent back with the answer.</param>
 /// <param name="B64">The PNG, base64.</param>
-/// <param name="Message">Shown under the image (T024/Captcha.ts showMessage); empty.</param>
+/// <param name="Message">
+/// The label above the image (T024/Captcha.ts showMessage), straight from the puzzle: "Nhập các ký tự bên dưới", or the colour kind's
+/// "Hãy nhập các ký tự màu …". The three popups that show a captcha all wire the label: sign-up (PopupDangKy.prefab), change of
+/// password, and the login — which opens PopupDangNhapPublic.prefab, not PopupDangNhap.prefab ([H] T642/CommonPrefabsManager.ts:1162-1164,
+/// [G] T641/:1093-1095; the latter prefab is instantiated nowhere).
+/// </param>
 internal sealed record CaptchaImage(
     [property: JsonPropertyName("color")] int Color,
     [property: JsonPropertyName("token")] string Token,

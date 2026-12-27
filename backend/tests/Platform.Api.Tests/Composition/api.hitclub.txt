@@ -18,6 +18,7 @@ Platform.Api.Lobby.IBannerImageCache #0: Singleton type Platform.Api.Lobby.Banne
 Platform.Api.Paygate.PaygateEndpoints.MoveLimiter #0: Singleton type Platform.Api.Paygate.PaygateEndpoints.MoveLimiter
 Platform.Core.Cluster.BalancePushPolicy #0: Singleton instance Platform.Core.Cluster.BalancePushPolicy
 Platform.Core.Cluster.IClusterBus #0: Singleton factory Platform.Infrastructure.Cluster.ClusterServiceCollectionExtensions -> Platform.Core.Cluster.IClusterBus
+Platform.Core.Identity.CaptchaKinds #0: Singleton instance Platform.Core.Identity.CaptchaKinds
 Platform.Core.Identity.ICaptchaRandom #0: Singleton type Platform.Core.Identity.SecureCaptchaRandom
 Platform.Core.Identity.ICaptchaStore #0: Singleton type Platform.Infrastructure.Identity.CaptchaStore
 Platform.Core.Identity.IDisplayNameSource #0: Singleton type Platform.Core.Identity.RandomDisplayNames

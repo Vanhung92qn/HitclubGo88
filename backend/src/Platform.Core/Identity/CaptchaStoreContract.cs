@@ -1,12 +1,13 @@
 namespace Platform.Core.Identity;
 
 /// <summary>
-/// The image captcha's tokens (identity.captcha, V575; docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7). One kind serves the login and the
-/// sign-up alike. A token answers once: the first attempt spends it, right or wrong.
+/// The image captcha's tokens (identity.captcha, V575; docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7). The same captcha serves the login
+/// and the sign-up alike — whichever of the two kinds it is (<see cref="CaptchaPuzzle"/>). A token answers once: the first attempt
+/// spends it, right or wrong.
 /// </summary>
 public interface ICaptchaStore
 {
-    /// <summary>A new captcha: its token, for the client, and its answer, to draw. Stored by the token's hash, for <see cref="CaptchaPolicy.Lifetime"/>.</summary>
+    /// <summary>A new captcha: its token, for the client, and the puzzle to draw. Stored by the token's hash, for <see cref="CaptchaPolicy.Lifetime"/>.</summary>
     Task<IssuedCaptcha> IssueAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -18,8 +19,12 @@ public interface ICaptchaStore
 }
 
 /// <param name="Token">For the client (<c>c.token</c>); only its hash is stored.</param>
-/// <param name="Answer">In <see cref="CaptchaAlphabet"/>'s folded form; drawn by <see cref="CaptchaPainter"/>, never sent as text.</param>
-public sealed record IssuedCaptcha(string Token, string Answer);
+/// <param name="Puzzle">What was drawn and what it asks; painted by <see cref="CaptchaPainter"/>. Only its label is sent as text.</param>
+public sealed record IssuedCaptcha(string Token, CaptchaPuzzle Puzzle)
+{
+    /// <summary>What the player must type, in <see cref="CaptchaAlphabet"/>'s folded form — stored, never sent.</summary>
+    public string Answer => Puzzle.Answer;
+}
 
 public static class CaptchaPolicy
 {
