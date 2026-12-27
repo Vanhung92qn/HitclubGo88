@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Cung Hỷ Phát Tài 9968 (gid 629), slot Ktek của họ cc30 (chat 45)
+
+- **Game**: bàn 5×3 trả theo **50 dòng** cố định, sáu mức cược (20…20.000 xu một dòng), biến thể dây A (khoá dài, thân lồng dưới mã dịch vụ `9968`). Chiêng và Wild **không bao giờ rơi một ô**: chúng phủ trọn ba ô của một cuộn
+  (vòng thường chỉ cuộn 1, 3, 5; vòng miễn phí cả năm). Trên đầu mỗi cuộn có một ô **thanh thưởng**; chiêng đứng cuộn nào thì thu ô ấy — xu (nhân hệ số ở vòng miễn phí), 10 lượt miễn phí, hay một vòng quay hũ.
+- 🔴 **Chỉ vòng miễn phí mới nổ hũ được**: hai ô thanh thưởng của cuộn 2 và 4 luôn là "JP" và vòng thường không với tới (`CungHyPhatTaiBar.IsLocked`). **24 quỹ** (4 bậc × 6 mức cược), khoá `FTGONG_JP_<mức>_<BẬC>`;
+  sảnh chỉ vẽ GRAND của mức 3–6. RTP **94,99 %** kể cả hũ, đo trên 2.000.000 lượt, mức nào cũng như nhau vì mọi khoản trả, mầm và mức nuôi đều tỉ lệ thẳng với mức cược.
+- **Tệp chính**: `Games.Slots/CungHyPhatTai/*` (luật thuần), `Platform.GameHost/Games/Slots/CungHyPhatTai/CungHyPhatTaiFrames.cs` (dây), `Persistence/Sql/V1050_cunghyphattai.sql` + EF `20261229050000`,
+  `Platform.Admin/web/src/cc30Slots.ts` mục 629 + 11 ảnh ký hiệu ở `web/public/cc30/629` (cắt từ atlas bằng `tools/cc30_slot_art_9968.py`). Hợp đồng dây: `docs/cong/go88/HOP-DONG-CUNG-HY-PHAT-TAI.md`.
+- 🔴 **Cạm bẫy lớn nhất, và chỉ bài chơi thử trên client thật mới thấy: hũ mà chiêng khoá được ở giữa vòng miễn phí KHÔNG được báo ngay.** Khung đầu tiên mang `bonusGameRemain` là lệnh cho client mở bàn bánh xe
+  (`MiniGameWriter9968.js:49-83`), và `bg` trên kết quả một lượt cũng thế (`FreeGameWriter9968.js:255-288`). Từ bàn đó client thôi xin lượt miễn phí, nó gửi `client-mini-game-request`; server từ chối (9999) vì thứ
+  còn nợ là một lượt miễn phí ⇒ **ván kẹt trên một bàn không quay được**. Bản ghi của chính hãng nói đúng điều đó: phiên 2 của `TutorialData9968.json` thắng bánh xe **trong** vòng mà version 1–10 không mang ô bonus nào;
+  cả ba hiện cùng lúc ở version 11 (bước hết `freeGameRemain`), version 12 chỉ còn `bonusGameTotal`. Nay cả bốn ô gác sau `FreeLeft == 0`, ở `Body` (dùng chung `Step` và `Resume`) lẫn trong kết quả bước.
+  `feature` thì ở lại với **lượt quay** — nó là hoạt ảnh của chính con chiêng ấy, không phải món nợ của phiên. Đột biến đổi cổng thành `true` làm đỏ đúng một bài.
+- **Bài chơi thử** `e2e/genb-cunghyphattai-flow.mjs` (13 bước, cả hai cổng): 24 quỹ ở mầm, ô sảnh mang GRAND của mức 3–6, lệnh admin trả đúng không xu, hai lượt server tự quay, chiêng thu ô xu lớn nhất,
+  vòng miễn phí mở rồi **thoát giữa chừng vào lại**, vòng quay hũ **cũng thoát giữa chừng vào lại**, nổ GRAND, hai trang lịch sử, sổ cái tổng bằng 0 và đối soát sạch.
+- Bốn cạm bẫy của bài chơi thử, ghi để làn sau khỏi mất lượt: (1) `cc.Node.getComponentInChildren` **không xét chính node đó**, mà gần hết nhãn của cảnh nằm trên node lá — phải tự viết `labelOf` xét self trước;
+  (2) tổng cược 1.000 vẽ thành **"1K"** vì `Bet9968.js:102-108` dùng `formatWalletMoney`, mọi số khác dùng `formatMoney`; (3) bốn nhãn hũ **đếm dần lên từ 0** (`T322/Jackpot.renderJP` time 300) nên gần một phút mới
+  tới số thật; (4) số thắng của vòng quay vẽ bằng `GodOfWealth9968.resultLabel` + `resultSprite`, **không** qua `Cutscene/JackpotWin` như các bản khác.
+- Đếm lệnh theo `commandId` (biến thể A) chứ không đếm khung: client gửi lại đúng lệnh cũ khi trả lời chậm hơn khoảng 2 giây, nên đếm khung ra 9 hay 11 trên máy bận trong khi sổ và tiền vẫn đúng.
+
 ## 2026-12-28 — Lượt 34: bảy game Ktek vào nền, công tắc còn đóng (lead)
 
 - **Vào main với công tắc đóng**: Baccarat Classic 2420 (chat 43), Kho Báu Tứ Linh 628 (chat 44), nửa sổ của Sicbo Super 3407 (chat 37), Thỏ Ngố 632 (chat 48), Linh Châu Ất Tỵ 623 (chat 39), Bí Mật Cleopatra 630 (chat 46), và gói 4a của Rồng Hổ
