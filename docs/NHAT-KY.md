@@ -29,8 +29,13 @@ Mục mới nhất ở trên cùng.
   `ledger_compactor` (cũng là **chủ** của `compact_rounds`, nên là vai chạy thật của `SECURITY DEFINER`) có `SELECT (round_id)` + `DELETE`; `admin_board_reader` chỉ `SELECT`. Giống hệt V581 cấp cho `game.taixiu_md5_round`.
 - Chốt kiểm mới: `SicboRichGateCompactionTests` 2 bài — (1) hai ván Super 40 ngày tuổi bị nén, `RowsDeleted["game.sicbo_round_rich_gate"]` = 2, ván mới nhất giữ nguyên bộ cửa của nó, số dư và lịch sử không đổi, đối soát sạch;
   (2) định nghĩa `compact_rounds` của V1009 **bằng đúng** định nghĩa trước nó (V590 `20261214060000_BanCaHaiThan`) cộng một dòng — bài này sẽ đỏ lúc gộp nếu có làn khác chen một định nghĩa vào giữa hai mốc đó.
-- 🔴 **Làn đã REBASE lên main `19a6da335`** (trước đó đứng ở `72306dcb5`, sau 24 commit). Hai hệ quả phải vá trong chính gói này: công tắc 3407 làm `GameSwitchTests.BaseStreamSwitches` 63 → **64** (và `MigrationStreamTests` theo nó),
-  và `LobbyGameNamesTests` đòi mọi game trong `game_switch` có tên người chơi đọc ⇒ `HistoryWords.ServiceOf` thêm `3407 => "Sicbo Super"` (tên của chính client: `T643/MessageCardGameHandler.ts:162`, sảnh ghi `"sicboSuper"`).
+- 🔴 **Làn đã REBASE lên main `19a6da335`** (trước đó đứng ở `72306dcb5`, sau 24 commit). Ba chỗ của "game mới" (`00-CHUNG.md`) phải vá trong chính gói này: `LobbyGameNamesTests` đòi mọi game trong `game_switch` có tên
+  người chơi đọc ⇒ `HistoryWords.ServiceOf` thêm `3407 => "Sicbo Super"` (tên của chính client: `T643/MessageCardGameHandler.ts:162`, sảnh ghi `"sicboSuper"`); `SimmsJsonRest.AllGamesHistory` thêm `[3407] = new("ktrng_3932")`
+  (không có khoá `gameNameConvert`, không nằm trong `allowShowGameYourBet`: `T607/RMCGameYourBetOK.ts:4-34`); và `KindOf` của `GenBAllGamesGuardTests` thêm `[3407] = SicboRound`.
+  **Bốn chỗ đếm** của game mới thì KHÔNG phải sửa: 3407 không có bảng ván mới và không có loại tài khoản mới — `ClosedSwitchSql` (`LedgerReconciler.GameSwitches.cs:54`) và `GameSwitchStore.StatusSql`
+  (`GameSwitches.cs:339`) đều khớp theo `game.sicbo_round.game_id = s.game_id`, nên bản mới vào là có mặt. Đối soát cũng vậy: `SicboReconciliation` khai theo **loại tham chiếu và loại ký quỹ** (`LedgerReconciler.Sicbo.cs:18`),
+  không theo game id.
+  `BaseStreamSwitches` thành **64** vì công tắc 3407 — `00-CHUNG.md` dặn lane đừng chạm con số đó, nhưng lead đã nâng sẵn trên main `1fe2c895f` nên hai bên trùng nhau.
   **Chưa** thêm 3407 vào `WireDialects.GamesOf`: id vào đó ở commit dựng host, không phải bây giờ.
 - **Hợp đồng dây của 3932**: `docs/cong/go88/HOP-DONG-SICBO-SUPER.md`, đọc từ bundle, 14 mục. Khác Dragon (3998 nói khoá DÀI, 3932 nói **tên ngắn**) và khác 407 (3932 dùng dạng số nhiều `tbds`/`pbds`/`cps`/`gwrs`/`pwrs`/`ttbam`,
   `keyI` thay `keyS`, `gr` là `gate:rate`, danh sách người **sai phân** `lps`/`jps`, và máy chủ tự khai `tableAmountMultiplier`/`playerAmountMultiplier`).
