@@ -22,7 +22,10 @@ public sealed partial class DeployConsistencyTests
     /// Sicbo Dragon's five are its own bundle's, Client/hitclub/assets/subgames/ktek_rng_3998/scripts: the user history at
     /// T413/RoomView3998.js:178 and T413/HistoryPopup3998.js:296, the last result at T411/GameLayer3998.js:499 and T411/StatisticPanel3998.js:310,
     /// the top winners at T413/RoomView3998.js:207 and T413/TopWinners3998.js:146, the table's player list at
-    /// T414/ListUserPopupController3998.js:61 and :95, and the history switch at T408/HistorySetting3998.js:120. A path the door drops answers
+    /// T414/ListUserPopupController3998.js:61 and :95, and the history switch at T408/HistorySetting3998.js:120. Rồng Hổ Ktek's three of its
+    /// own are in Client/hitclub/assets/subgames/ktek_rng_3919/scripts: the statistics at T402/PopupAnalytics3919.js:91-105 and
+    /// T367/GameDirector3919.js:604-620, the top winners at T403/PopupTopWinner3919.js:66-71 and the table's player list at
+    /// T379/BTDirector3919.js:908-918 — its user history and its login are the shared paths above. A path the door drops answers
     /// nothing and leaves no line in the browser's network log (CLAUDE.md §4), so each one is named here.
     /// </summary>
     private static readonly string[] KtekRestAsked =
@@ -30,7 +33,9 @@ public sealed partial class DeployConsistencyTests
         "/auth/token/login", "/history/getUserHistory", "/action/7994/getTopWinnersInfo",
         "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
         "/history/getLastResult", "/action/5998/getTopWinnersInfo", "/jackpothistory/rng",
-        "/action/3998/getTopWinnersInfo", "/action/3998/getTablePlayers", "/history/update-settings",
+        "/action/3998/getTopWinnersInfo", "/action/3998/getTablePlayers",
+        "/history/getStatisticHistoryFull", "/action/3919/getTopWinnersInfo", "/action/3919/getTablePlayers",
+        "/history/update-settings",
     ];
 
     [Fact]
@@ -47,10 +52,12 @@ public sealed partial class DeployConsistencyTests
         [
             Regex.Match(rest, @"public const string LoginPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
             Regex.Match(rest, @"public const string UserHistoryPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
+            Regex.Match(rest, @"public const string StatisticHistoryFullPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
         ];
-        Assert.Equal(["auth/token/login", "history/getUserHistory"], mapped);
+        Assert.Equal(["auth/token/login", "history/getUserHistory", "history/getStatisticHistoryFull"], mapped);
         Assert.Contains("app.MapPost(LoginPath,", rest, StringComparison.Ordinal);
         Assert.Contains("app.MapGet(UserHistoryPath,", rest, StringComparison.Ordinal);
+        Assert.Contains("app.MapGet(StatisticHistoryFullPath,", rest, StringComparison.Ordinal);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var socketRoutes = Assert.Single(door, l => l.StartsWith("@genbCc30Socket path ", StringComparison.Ordinal))["@genbCc30Socket path ".Length..]
@@ -61,7 +68,8 @@ public sealed partial class DeployConsistencyTests
         Assert.Equal(
             ["/auth/token/login", "/history/getUserHistory", "/action/7994/*",
              "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
-             "/history/getLastResult", "/action/5998/*", "/jackpothistory/rng", "/action/3998/*", "/history/update-settings"],
+             "/history/getLastResult", "/action/5998/*", "/jackpothistory/rng", "/action/3998/*",
+             "/history/getStatisticHistoryFull", "/action/3919/*", "/history/update-settings"],
             restRoutes);
         Assert.All(KtekRestAsked, path => Assert.True(restRoutes.Any(route => Takes(route, path)), $"The door's @genbKtekRest does not take {path}."));
 
