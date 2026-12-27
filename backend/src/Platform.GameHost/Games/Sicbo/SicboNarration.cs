@@ -146,7 +146,16 @@ internal static class SicboNarration
     /// bonus: its guests among the players, under their ids; its crowd's returns apart (<see cref="SicboRoundWins.Crowd"/>),
     /// told under "a"; both in each gate's net over the table.
     /// </summary>
-    public static SicboRoundWins Wins(SicboRoundRecord round, IReadOnlyList<PlacedBet> bets, IReadOnlyList<long> seated, SicboShownBets? shown = null)
+    /// <param name="raised">
+    /// What Tụ Phú Quý raised in this round, as the close wrote it (Sicbo Super): the frames must tell the rates the ledger
+    /// pays, so the same list goes to both. Empty or left out for a version that raises none.
+    /// </param>
+    public static SicboRoundWins Wins(
+        SicboRoundRecord round,
+        IReadOnlyList<PlacedBet> bets,
+        IReadOnlyList<long> seated,
+        SicboShownBets? shown = null,
+        IReadOnlyList<RaisedGate>? raised = null)
     {
         ArgumentNullException.ThrowIfNull(round);
         ArgumentNullException.ThrowIfNull(bets);
@@ -161,7 +170,7 @@ internal static class SicboNarration
             .. shown.Guests.Select(bet => bet with { BetId = ++next }),
             .. shown.Crowd.OrderBy(gate => gate.Key).Select(gate => new PlacedBet(++next, CrowdBettor, gate.Key, gate.Value)),
         ];
-        var outcome = RoundRules.Settle(all, round.Draw.Dice, round.Draw.Bonus);
+        var outcome = RoundRules.Settle(all, round.Draw.Dice, round.Draw.Bonus, raised);
         var tableNet = outcome.Bets
             .Where(bet => bet.Returned > 0)
             .GroupBy(bet => bet.GateId)

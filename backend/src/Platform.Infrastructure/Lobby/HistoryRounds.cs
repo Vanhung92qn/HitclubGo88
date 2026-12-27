@@ -1358,6 +1358,7 @@ internal static class HistoryWords
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
+        3407 => "Sicbo Super",           // the client's own word for ktrng_3932 (H T643/MessageCardGameHandler.ts:162, G T642:164), the lobby's "sicboSuper"; gameNameConvert has no key for it
         _ => "Game bài",
     };
 

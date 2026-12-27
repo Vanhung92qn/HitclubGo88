@@ -86,6 +86,7 @@ internal static partial class SimmsJsonRest
             [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2420] = new("ktrng_3997"),                                   // :166 (H T643 :164); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2507] = new("ktrng_3919"),                                   // the lobby's tile (both captures): GAMEID has no line for it, nor gameNameConvert a key; not in allowShowGameYourBet
+            [3407] = new("ktrng_3932"),                                   // :164 (H T643 :162); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             // The card tables: none is in allowShowGameYourBet (the cell says "-").
             [2001] = new("vgcg_1"),                                       // :131
             [3001] = new("vgcg_11"),                                      // :137

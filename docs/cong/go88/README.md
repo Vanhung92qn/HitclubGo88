@@ -143,7 +143,7 @@ Cột **Vào được**:
 | 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |
 | 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa, bản `HaiThan` (mã chuẩn 2400) — khác bản `ThiemThu` (400) của Sunwin ở lớp dây, danh mục cá và phòng 4 ([`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md); [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3) |
 | 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
-| 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37; mã chuẩn 3407, khoá NGẮN, có **Tụ Phú Quý** (đang dựng, phiếu 37) — [`THIET-KE-SICBO-SUPER.md`](THIET-KE-SICBO-SUPER.md) |
+| 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37; mã chuẩn 3407, khoá NGẮN, có **Tụ Phú Quý** (đang dựng, phiếu 37) — [`HOP-DONG-SICBO-SUPER.md`](HOP-DONG-SICBO-SUPER.md) · [`THIET-KE-SICBO-SUPER.md`](THIET-KE-SICBO-SUPER.md) |
 | 39 | Roulette | — · ktrng_3994 (:165) | không có | Không | — |
 | 40 | Baccarat | — · ktrng_3997 (:166) | ktek_rng_3997 (GBC:55) · R3997 | Có (ô id `Baccarat`, CL:610) | Baccarat Ktek (mã chuẩn 2420) trên cửa cc30: [`HOP-DONG-BACCARAT-3997.md`](HOP-DONG-BACCARAT-3997.md) |
 | 41 | Aviator | AVIATOR=221 (:108) · vgmn_221 (:175) | r_aviator (GBC:39) · MainAviator | Có (CL:831) | Aviator (506) |

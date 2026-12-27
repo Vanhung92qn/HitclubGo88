@@ -40,6 +40,56 @@ Mục mới nhất ở trên cùng.
 - **Năm chỗ bài chơi thử tự đỏ trên client đúng**, đã sửa và ghi vào `H:\giao-viec\dot-4\KTEK-CHUNG.md`: thoát giữa phiên phải đóng băng trang trước (`cc.director.pause()`); ô opacity 0 mà hình vẫn của đúng ký hiệu thì không phải thiếu hình; bàn chưa quay
   có ít ô mang tên hơn; đọc số trên trang chi tiết sau khi nó điền xong; câu chat chỉ tính khi thấy khung gửi ra.
 
+## 2026-12-28 — P7b mang theo cửa Tụ Phú Quý; hợp đồng dây 3932 (chat 37)
+
+- 🔴 **Bảng con mới suýt làm P7b đứng, đúng kiểu Lô Đề đã đứng 11 đêm.** `game.sicbo_round_rich_gate` có khoá ngoại vào `game.sicbo_round`, mà `ledger.compact_rounds` xoá ván theo lô: đêm đầu tiên một ván Super quá 30 ngày thì
+  cả lô bị từ chối `23503`. Tổ trưởng cảnh báo trước, `CompactionForeignKeyTests` **đỏ 3 bài** đúng như vậy khi em chạy lại. Vá theo đúng khuôn **V555** và **V581**: `V1009` `CREATE OR REPLACE` lại `ledger.compact_rounds`
+  sau `pg_advisory_xact_lock` của bộ nén, thêm đúng MỘT dòng đếm `game.sicbo_round_rich_gate` vào khối `p_reference_kind = 5`. Vòng xoá tự chạy theo các khoá của jsonb đó, cột `round_id`, và vẫn so `deleted <> counted`.
+- **Trigger "không bao giờ đổi" phải cho XOÁ.** Nó từng là `BEFORE UPDATE OR DELETE`; P7b xoá thật nên giờ chỉ còn `BEFORE UPDATE`. Chặn xoá bằng **quyền**, không bằng trigger: `platform_app` chỉ `SELECT` + `INSERT`;
+  `ledger_compactor` (cũng là **chủ** của `compact_rounds`, nên là vai chạy thật của `SECURITY DEFINER`) có `SELECT (round_id)` + `DELETE`; `admin_board_reader` chỉ `SELECT`. Giống hệt V581 cấp cho `game.taixiu_md5_round`.
+- Chốt kiểm mới: `SicboRichGateCompactionTests` 2 bài — (1) hai ván Super 40 ngày tuổi bị nén, `RowsDeleted["game.sicbo_round_rich_gate"]` = 2, ván mới nhất giữ nguyên bộ cửa của nó, số dư và lịch sử không đổi, đối soát sạch;
+  (2) định nghĩa `compact_rounds` của V1009 **bằng đúng** định nghĩa trước nó (V590 `20261214060000_BanCaHaiThan`) cộng một dòng — bài này sẽ đỏ lúc gộp nếu có làn khác chen một định nghĩa vào giữa hai mốc đó.
+- 🔴 **Làn đã REBASE lên main `1fe2c895f`** (trước đó đứng ở `72306dcb5`, sau 26 commit). Ba chỗ của "game mới" (`00-CHUNG.md`) phải vá trong chính gói này: `LobbyGameNamesTests` đòi mọi game trong `game_switch` có tên
+  người chơi đọc ⇒ `HistoryWords.ServiceOf` thêm `3407 => "Sicbo Super"` (tên của chính client: `T643/MessageCardGameHandler.ts:162`, sảnh ghi `"sicboSuper"`); `SimmsJsonRest.AllGamesHistory` thêm `[3407] = new("ktrng_3932")`
+  (không có khoá `gameNameConvert`, không nằm trong `allowShowGameYourBet`: `T607/RMCGameYourBetOK.ts:4-34`); và `KindOf` của `GenBAllGamesGuardTests` thêm `[3407] = SicboRound`.
+  **Bốn chỗ đếm** của game mới thì KHÔNG phải sửa: 3407 không có bảng ván mới và không có loại tài khoản mới — `ClosedSwitchSql` (`LedgerReconciler.GameSwitches.cs:54`) và `GameSwitchStore.StatusSql`
+  (`GameSwitches.cs:339`) đều khớp theo `game.sicbo_round.game_id = s.game_id`, nên bản mới vào là có mặt. Đối soát cũng vậy: `SicboReconciliation` khai theo **loại tham chiếu và loại ký quỹ** (`LedgerReconciler.Sicbo.cs:18`),
+  không theo game id.
+  🔴 `BaseStreamSwitches` để NGUYÊN **64** (số của main sau Rồng Hổ 2507): công tắc 3407 làm nó thành **65**, nhưng `00-CHUNG.md` dặn lane đừng chạm con số đó — lead nâng lúc gộp. Vậy `GameSwitchTests` (2 bài)
+  và `MigrationStreamTests` (1 bài) đỏ trên nhánh này là **đỏ chờ gộp**, không phải lỗi.
+  **Chưa** thêm 3407 vào `WireDialects.GamesOf`: id vào đó ở commit dựng host, không phải bây giờ.
+- **Hợp đồng dây của 3932**: `docs/cong/go88/HOP-DONG-SICBO-SUPER.md`, đọc từ bundle, 14 mục. Khác Dragon (3998 nói khoá DÀI, 3932 nói **tên ngắn**) và khác 407 (3932 dùng dạng số nhiều `tbds`/`pbds`/`cps`/`gwrs`/`pwrs`/`ttbam`,
+  `keyI` thay `keyS`, `gr` là `gate:rate`, danh sách người **sai phân** `lps`/`jps`, và máy chủ tự khai `tableAmountMultiplier`/`playerAmountMultiplier`).
+- 🔴 **Bẫy `pi` bảy ô** (chat 50 đo ở 3919, em kiểm lại ở 3932): bàn đọc `pi.split(":")[6]` làm loại ví rồi `splice(4,1)`; khung nền đọc tiếp `pi.split(":")[4]` của chuỗi ĐÃ xén làm `uenv`, và `isNoLobbyMode = (0 == uenv)`.
+  Dạng sáu ô của 407 **không dùng lại được**: thiếu `uenv` ⇒ `NaN` ⇒ client vẽ menu CÓ SẢNH và người chơi không có nút thoát bàn. Chỉ hai bundle 3919 và 3932 xén ô thứ 4.
+- **Soi main** (tổ trưởng đã sửa cả sáu trên `1fe2c895f`): chạy trọn `Platform.Ledger.Tests` thấy main đỏ sẵn 6 bài không thuộc làn này (`WireDialectTests` ×2 — `PortalGames` 21 id vs `[InlineData]` 7; `LedgerCompactionTests` — `Kinds` 18 vs mảng 17;
+  `JackpotCommandsTests` ×2 — V980 nâng quỹ 2012 lên 50 triệu; `LiveCompactionTests` — V811 cấp `result_raw` cho `admin_board_reader`). Đã báo tổ trưởng, **không tự sửa** — bài học: làn chạy lọc theo tên game
+  thì con số toàn cụm không ai nhìn, trọn bộ mới thấy.
+- **Chốt kiểm của gói này** (sau rebase, dựng cả `Platform.slnx`, 0 cảnh báo): `*SicboRichGate*` 7/7 (5 bài kho ván + 2 bài nén) · `*CompactionForeignKey*` 3/3 · `*LobbyGameNames*` 2/2 ·
+  `*LedgerCompactionTests*` 20/20 · `*WireDialect*` 13/13 · `*Sicbo*` của `Platform.Ledger.Tests` 64/64 · `Platform.GameHost.Tests` `*Sicbo*` 207/207 và `*MaintenanceWords*` 3/3 ·
+  `Games.Sicbo.Tests` 154/154 · `Platform.Architecture.Tests` 129/129 · `*GenBAllGames*` của `Platform.Identity.Tests` 1/1. Mọi lượt 0 bài bị bỏ qua.
+
+## 2026-12-28 — Tụ Phú Quý xuống kho ván: Sicbo Super 3407 có bảng, có công tắc, có đường tiền (chat 37)
+
+- **Bản Super vào `SicboVariants`**: `SicboVariants.Super` (3407) mang luật, bảng trả và trần của Dragon, không Thiềm Thừ, và `RichGates = GateBonusOdds.Super`. `SicboVariant` có thêm `RichGates`, `HasRichGates` và
+  `HighestBonusMultiple` (88 · 3 · 1) — **một chỗ duy nhất** mà một game id chọn giá trị của bản mình.
+- 🔴 **`V1009_sicbo_super.sql` thêm BẢNG CON `game.sicbo_round_rich_gate`, không thêm cột cho NULL như tổ trưởng hỏi.** Lý do viết ngay đầu tệp: (1) không phải backfill một dòng nào — đúng mục đích của
+  "cột cho NULL" (bài học V554, 2026-12-08); (2) một ván nâng được tới 42 cửa, một cặp cột không chứa nổi; (3) mọi bất biến C# giữ thì DB giữ lại bằng `CHECK` và khoá: một cửa một lần mỗi ván,
+  `payout > normal_payout`, huy hiệu 2 đúng gấp đôi và 3 đúng gấp ba, không bao giờ cửa 33–38. Hai trigger: chèn chỉ trong giao dịch đóng cược (`AFTER INSERT` theo câu lệnh, đọc ván `FOR SHARE`, đòi
+  trạng thái 2, `GAM03`) và không bao giờ `UPDATE`/`DELETE` (`GAM03`). Vai trò runtime chỉ có `SELECT` + `INSERT`. Công tắc 3407 đặt **ĐÓNG**.
+- **Rút đúng một lần, lúc đóng cược, trong giao dịch của chính nó.** `SicboRoundStore.CloseAsync` giờ mở giao dịch cả ở **đường đóng thường** (trước là một câu `UPDATE` trần) để ván không bao giờ đóng xong mà
+  thiếu bộ cửa nó sẽ được báo là có. Ở đường có cần: rút **ngoài savepoint của cần**, sau khi dòng đã đóng hẳn — cần cuộn lại không được kéo bộ cửa theo. `GateBonusDraw.Draw` không nhận
+  `Dice`, nên kết quả admin đặt hay auto thua **không lái được** cửa nào lên.
+- **Quyết toán đọc số đã lưu**, trong chính giao dịch sổ cái (`SettlementPostingsAsync` → `RoundRules.Settle(…, raised)`): máy chủ chết giữa chừng rồi chạy lại trả đúng bộ cửa cũ. `ISicboRoundStore` thêm
+  `ReadRichGatesAsync`; `SicboClose` chở `RichGates` về cho máy chủ gửi SAU COMMIT.
+- 🔴 **Cạm bẫy của record khi thêm một danh sách**: `SicboClose` là record, nên `new SicboClose(true, null)` (`RichGates` = null) **khác** cái kho ván trả về với một danh sách RỖNG — năm phép so trong
+  `SicboSteeringTests` đỏ ngay. Sửa bằng cách khai lại chính thuộc tính đó trong thân record và **chuẩn hoá rỗng thành null**, chứ không sửa bài kiểm: hai danh sách không có cửa nào phải bằng nhau.
+- Chốt kiểm: `SicboRichGateTests` 5 bài mới trên PostgreSQL thật (đóng cược ghi đúng bộ nó rút · quyết toán trả 1:21 đã lưu và ván cân tới từng xu · máy tiếp quản cầm nguồn ngẫu nhiên ném lỗi nếu bị
+  hỏi vẫn trả đúng · đặt kết quả 6-6-6 và auto thua 100 % không đổi bộ cửa · DB từ chối sáu kiểu ghi sai). Trọn `*Sicbo*` của `Platform.Ledger.Tests` 62/62 · `Platform.GameHost.Tests` `*Sicbo*`
+  207/207 (có DB) · `Games.Sicbo.Tests` 154/154 · `Platform.Architecture.Tests` 129/129 · solution 0 cảnh báo. **Hai phép đột biến**: (3) quyết toán bỏ tham số `raised` ⇒ hai bài tiền ĐỎ đúng phần
+  chênh lệch 1:21 − 1:7; (4) đóng cược rút mà không ghi ⇒ bốn bài ĐỎ. Khôi phục bằng cách ghi tệp mới rồi dựng `--no-incremental`.
+- **Còn lại của bản Super**: khung dây `gb`/`gbw` (gửi sau COMMIT), đối soát và bốn chỗ đếm, MD5 của 3932, trang chỉnh cầu.
+
 ## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
 - 🔴 **2407 Sicbo Dragon mở 21:59 rồi đóng 22:42 vì người chơi chỉ thấy nền đỏ.** Client 3998 không có sảnh bàn (`gameState3998.js:1026-1029` `isLobbyMode()` là false, `RoomLayer` của prefab nằm ở opacity 0), còn server trả danh sách bàn cho lệnh vào game.
