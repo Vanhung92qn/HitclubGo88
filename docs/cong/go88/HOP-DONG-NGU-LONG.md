@@ -32,15 +32,22 @@ Hai cổng đọc **cùng một bundle**, không khác byte nào ở phần Ktek
 Cửa **cc30** (`Platform.GameHost/Games/Cc30/**`), đúng như The Witcher 620 và cả nhóm Ktek: socket.io v2 ở `/socket.io/`,
 phong bì XOR, uplink `q52`. `ICc30Game.ServiceId` của game này là `"9987"`.
 
-- `extendData` của khung vào bàn mang **một ô**: `mBet` = `"1;250,2;2500,3;10000,4;50000,5;250000"`
-  (`Cc30SlotFrame.Ladder`) — đúng năm giá trị `Config9987.js STEPS` (250, 2.500, 10.000, 50.000, 250.000). Client đọc
-  `mBet` và lấy **ký tự đầu** mỗi khoá làm bậc cược (`Director.js:326-332` → `T245/MoneyDataStore.js:11-36`), nên khoá
-  `1`…`5` của server và khoá `10`…`50` của `STEPS` ra cùng năm bậc.
-- 🔴 **Bậc cược thêm không đi trên dây.** Client giữ lựa chọn của người chơi trong kho của chính nó dưới
-  `EXTRA_BET_KEY` = `"extraBetWithGame"` rồi gửi làm **ký tự thứ hai** của `betId`. Năm bậc thêm
-  (`Config9987.js EXTRA_BET_STEPS` = 1, 2, 4, 6, 10) nhân `TOTAL_BET_CREDIT` 50 ⇒ 50, 100, 200, 300, 500 xu
-  (`NguLongGame.Ladder`) ⇒ 25 cặp `betId`, tổng cược từ 250 tới 2.500.000.
-- Game **không mang gì** từ phiên trước (`TrialCarries.None`) nên khung vào bàn không có `eb`.
+- `extendData` của khung vào bàn mang **hai ô**: `mBet` = `"1;250,2;2500,3;10000,4;50000,5;250000"` và
+  `eBet` = `"1;1,2;2,3;4,4;6,5;10"` (cả hai qua `Cc30SlotFrame.Ladder`). `mBet` đúng năm giá trị `Config9987.js STEPS`
+  (250, 2.500, 10.000, 50.000, 250.000); client đọc nó và lấy **ký tự đầu** mỗi khoá làm bậc cược
+  (`Director.js:326-332` → `T245/MoneyDataStore.js:11-36`), nên khoá `1`…`5` của server và khoá `10`…`50` của `STEPS`
+  ra cùng năm bậc.
+- 🔴 **`eBet` là bắt buộc** (khác The Witcher 620: game đó không có cược thêm). `N/T503/Director9987.js:63-81` dựng
+  `gSlotDataStore.extraBetList` từ nó (cũng lấy **ký tự đầu** mỗi khoá), và **mọi lần bấm quay**
+  `N/T505/MainGameWriter9987.js:508-513` đọc `extraBetList[currentExtraBetData]` để trừ nháp nhãn ví. Thiếu `eBet` ⇒
+  `extraBetList` là `undefined` ⇒ client ném `TypeError` **trước khi** lệnh `ng` rời trang (đã gặp ở lượt e2e
+  2026-12-27), và nhánh `if (i && i.eBet)` cũng là chỗ duy nhất phát `UPDATE_BET` / `UPDATE_EXTRA_BET` lúc vào bàn. Giá
+  trị mỗi khoá là **bội số** của bậc thêm — `ExtraCoins / TOTAL_BET_CREDIT` — đúng `Config9987.js EXTRA_BET_STEPS`.
+- **Bậc thêm người chơi đang chọn** không đi trên dây: client giữ nó trong kho của chính nó dưới `EXTRA_BET_KEY` =
+  `"extraBetWithGame"` rồi gửi làm **ký tự thứ hai** của `betId`. Năm bậc thêm (1, 2, 4, 6, 10) nhân
+  `TOTAL_BET_CREDIT` 50 ⇒ 50, 100, 200, 300, 500 xu (`NguLongGame.Ladder`) ⇒ 25 cặp `betId`, tổng cược từ 250 tới
+  2.500.000.
+- Game **không mang gì** từ phiên trước (`TrialCarries.None`) nên `extendData` không có ô nào ngoài hai thang trên.
 - Phiên đang mở gửi kèm dưới khoá `<userId>` (`NguLongFrames.Resume`): lưới vòng tính tiền và cách thắng của nó,
   `freeGameTotal` / `freeGameRemain`, lưới miễn phí cuối và `freeGameWinAmount`, rồi `extend` (`fsor`, `fgoi`, `subSym`,
   `nnwm`, `fSubSym`). Không có `commandId` — chưa có lệnh nào của phiên mới.

@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.Cc30;
@@ -131,15 +131,17 @@ public sealed class NguLongFramesTests
             moved.Where(entry => entry.By > 0).Distinct().OrderBy(entry => entry.Bet, StringComparer.Ordinal).ThenBy(entry => entry.Key, StringComparer.Ordinal).ToList());
     }
 
-    /// <summary>The join's extendData: one entry a BET level, keyed 1 to 5 — the client keys an entry by the FIRST character of its key
-    /// (Director.js:326-332), so a ladder of all twenty-five bets would leave five entries standing and lose the rest. The numbers are
-    /// Config9987.js STEPS. Ngũ Long carries nothing between sessions.</summary>
+    /// <summary>The join's extendData: two ladders, one entry a level, keyed 1 to 5 — the client keys an entry by the FIRST character
+    /// of its key (Director9987.js:63-81), so a ladder of all twenty-five bets would leave five entries standing and lose the rest.
+    /// <c>mBet</c> is Config9987.js STEPS, <c>eBet</c> its EXTRA_BET_STEPS; the client reads the second on every spin click
+    /// (MainGameWriter9987.js:508-513), so a join without it throws there. Ngũ Long carries nothing between sessions.</summary>
     [Fact]
-    public void The_join_tells_the_five_bet_levels_keyed_one_to_five_and_nothing_else()
+    public void The_join_tells_the_five_bet_levels_and_the_five_extra_levels_keyed_one_to_five_and_nothing_else()
     {
         var extend = ((ICc30SlotFrames)Frames).Extend(new Cc30SlotCarries(new Dictionary<int, string>()));
-        Assert.Equal(["mBet"], extend.Select(entry => entry.Key));
+        Assert.Equal(["mBet", "eBet"], extend.Select(entry => entry.Key));
         Assert.Equal("1;250,2;2500,3;10000,4;50000,5;250000", extend["mBet"]!.GetValue<string>());
+        Assert.Equal("1;1,2;2,3;4,4;6,5;10", extend["eBet"]!.GetValue<string>());
     }
 
     /// <summary>An open session resumed: the paid board, the free spins left, the dragon in play and the last free board.</summary>

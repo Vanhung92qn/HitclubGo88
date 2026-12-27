@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Slots.Cc30;
 using Games.Slots.NguLong;
@@ -31,15 +31,18 @@ internal sealed class NguLongFrames : ICc30SlotFrames
     public string PoolPrefix => Prefix;
 
     /// <summary>
-    /// The bet levels as the join carries them (Director.js:326-332 splits <c>mBet</c> on "," and keys each entry by the FIRST
-    /// character of its key, so one entry a bet level): each level's total bet at the lowest extra level, which is exactly the
-    /// client's own Config9987.js STEPS. The extra levels are the client's to offer — it keeps the player's choice in its own
-    /// storage under EXTRA_BET_KEY and sends it as the second character of <c>betId</c>, so nothing of them goes out here. Ngũ Long
-    /// carries nothing from one session to the next.
+    /// The two ladders as the join carries them (N/T503/Director9987.js:63-81 splits each on "," and keys every entry by the FIRST
+    /// character of its key, so one entry a level). <c>mBet</c> is each bet level's total bet at the lowest extra level, exactly the
+    /// client's own Config9987.js STEPS; <c>eBet</c> is each extra level's multiple of those fifty coins, exactly its
+    /// EXTRA_BET_STEPS. <c>eBet</c> is not optional: the client builds its extraBetList from it and reads that list on every spin
+    /// click (N/T505/MainGameWriter9987.js:508-513), and the branch that first shows the bet and the extra bet hangs off the same
+    /// field (Director9987.js:65-80) — a join without it throws before the spin leaves the page. Ngũ Long carries nothing from one
+    /// session to the next.
     /// </summary>
     JsonObject ICc30SlotFrames.Extend(Cc30SlotCarries carries) => new()
     {
         ["mBet"] = Cc30SlotFrame.Ladder([.. NguLongGame.Ladder.Coins.Select(coin => checked(coin * NguLongSpin.Credits))]),
+        ["eBet"] = Cc30SlotFrame.Ladder([.. NguLongGame.Ladder.ExtraCoins.Select(coins => (long)(coins / NguLongSpin.Credits))]),
     };
 
     public JsonObject Step(Cc30SlotPlayed played, string userId)
