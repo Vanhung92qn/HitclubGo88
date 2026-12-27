@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
+
+- **Trang chỉnh cầu Sicbo phục vụ từng bản theo gid** (chat 37): Sicbo Dragon 2407 có trang riêng, dùng xúc xắc và chữ Tài/Xỉu của chính game đó. V1008 thay `game.sicbo_admin_period` bằng bản nhận `p_game_id`: hàm cũ ghi cứng 407 ở hai chỗ, thẻ thống kê
+  theo khoảng ngày của bản nào cũng ra số của 407.
+- **2407 không có thưởng Thiềm Thừ**, nên cửa admin trả 400 cho lệnh mang thưởng và trang không vẽ khối chọn thưởng, bộ lọc "Có thưởng", chữ Thiềm Thừ. Trang đọc điều đó từ server (`hasBonus`), không ghi cứng gid. Luật chung cho các bản sau: lệnh mà client của
+  bản đó không hiện được thì cửa từ chối, không lặng lẽ bỏ phần thừa.
+- **624 Ăn Khế Trả Vàng** (chat 40): khung vào lại mang `lastEvent` của bước mà phiên đang đứng (mở đồng, vòng miễn phí, hay vòng quay trả tiền). Cùng lỗi và cùng cách sửa với 625 ở lượt 29.
+
 ## 2026-12-27 — Lượt 29: Bầu Cua Mini mở bát được, Sơn Tinh Thuỷ Tinh vào lại giữa phiên được (lead)
 
 - `8024de91a`, Hitclub 18:44, Go88 18:47, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container. **4012 Bầu Cua Mini mở** 18:45 ở Hitclub, 18:47 ở Go88 (chat 22 chơi thử đạt cả hai). 625 vẫn đóng, chờ bài chơi thử của chat 41 đạt.
