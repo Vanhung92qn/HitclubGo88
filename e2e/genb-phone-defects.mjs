@@ -33,6 +33,9 @@ export const KNOWN_DEFECTS = new Map([
   // hitclub-2712 and go88-2712: package Y, built 27/12, waiting for the owner's word. Package Z's LY1 patch is not in them.
   ['fa790affae2793f85ded700d561372fbaae52ac9 51a3ad2cb6f490c348a3890aa774a9d3eaa712fde216bd7b83eb73c126c023cb', ['LY1', 'HT1']],
   ['e0ac4b3df1abd5f66628291b976a16190ae50cf5 36dc8171192731f35c8a65d9a2c6daa6d5fc646ced960e0315ce35a8e3289d0b', ['LY1', 'HT1']],
+  // hitclub-2712z: package Z, built 27/12. It carries the LY1 patch (client a6ade9fa9), so LY1 is NOT excused on it — the phase must go
+  // red if the loyalty tab still throws. HT1's patch (client 34676a127) is in the package after Z, so it is still excused here.
+  ['e8e90d79ebc2db06a4d14e8309bfe79921e28f19 b8977a4caefb511cbb838d1a1fcaa9b122833e9e14e67111637610ea1292846f', ['HT1']],
 ]);
 
 /** The defect this page error is, on this build — null when the phase must fail for it. */
