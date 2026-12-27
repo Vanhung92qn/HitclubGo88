@@ -272,7 +272,14 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         // Nothing more for it before the round locks.
         var after = await client.NextAsync(m => m.Event is "ep" or "cbr" || (m.Event == "tsu" && Phase(m.Data) == 2), Ct);
         Assert.Equal("tsu", after.Event);
-        Assert.Equal(Grant - 2_000, Assert.Single(await host.Db.Ledger.ReadPlayerBalancesAsync([player.PlayerId], Ct)).Gold);
+        // Charged once. Asked of the entries, not of the balance: on a loaded machine the round is settled, and a win paid, by now.
+        Assert.Equal(-2_000L, await host.Db.ScalarAsync<long>(
+            $"""
+            SELECT coalesce(sum(e.amount), 0)::bigint
+              FROM ledger.entry AS e
+              JOIN ledger.account AS a ON a.id = e.account_id
+             WHERE a.kind = {(short)AccountKind.PlayerMain} AND a.owner_id = {player.PlayerId} AND e.amount < 0
+            """));
     }
 
     /// <summary>

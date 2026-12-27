@@ -166,8 +166,10 @@ public sealed class SicboRestTests(PostgresFixture fixture)
             """{"data":{"resultList":[],"totalPage":0,"curPage":1}}""",
             await GetAsync(client, token, "/cc30/history/getUserHistory?gameId=ktrng_3971&size=1&curPage=1"));
 
-        // No token, a "Bearer" one, an unknown one: 401 and nothing more.
-        foreach (var path in new[] { "/cc30/history/getLastResult?gameId=ktrng_3979&size=100", "/cc30/history/getUserHistory?gameId=ktrng_3979&size=1&curPage=1", "/cc30/action/3979/getTopWinnersInfo?size=100" })
+        // No token, a "Bearer" one, an unknown one: 401 and nothing more. The last results alone are the table's own and answered
+        // without one, as the Ktek bundles ask for them (Cc30Rest.PublicAsync); a token that names no login is refused there too.
+        const string LastResults = "/cc30/history/getLastResult?gameId=ktrng_3979&size=100";
+        foreach (var path in new[] { LastResults, "/cc30/history/getUserHistory?gameId=ktrng_3979&size=1&curPage=1", "/cc30/action/3979/getTopWinnersInfo?size=100" })
         {
             foreach (var authorization in new string?[] { null, "Bearer " + token, "tk_nobody" })
             {
@@ -178,6 +180,13 @@ public sealed class SicboRestTests(PostgresFixture fixture)
                 }
 
                 using var response = await client.SendAsync(request, Ct);
+                if (path == LastResults && authorization is null)
+                {
+                    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                    Assert.Equal(await GetAsync(client, token, path), await response.Content.ReadAsStringAsync(Ct));
+                    continue;
+                }
+
                 Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                 Assert.Equal(string.Empty, await response.Content.ReadAsStringAsync(Ct));
             }
