@@ -62,7 +62,7 @@ test('an error of another shape fails the phase, however much it looks like one 
 });
 
 test('every build named carries its commit and its table, and every key has a signature', () => {
-  assert.equal(KNOWN_DEFECTS.size, 5);
+  assert.equal(KNOWN_DEFECTS.size, 6);
   for (const [build, keys] of KNOWN_DEFECTS) {
     const [commit, table, ...rest] = build.split(' ');
     assert.deepEqual(rest, []);
