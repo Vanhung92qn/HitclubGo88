@@ -27,6 +27,8 @@ Mọi dòng dưới đây đọc từ mã client, dẫn `file:dòng` tính từ 
 | `STC` | `subgames/ktek_rng_3919/scripts/T402/StatisticsControl3919.js` |
 | `TH` | `subgames/ktek_rng_3919/scripts/T398/TableHistory3919.js` |
 | `DP` | `subgames/ktek_rng_3919/scripts/T404/DynamicPayout3919.js` |
+| `SB` | `scripts/T394/BTSettingButton3919.js` — menu bàn (có sảnh / không sảnh) |
+| `BD` | `subgames/ktek_rng_3919/scripts/T379/BTDirector3919.js` |
 
 ---
 
@@ -172,7 +174,7 @@ người chơi `v←version, tId←tbId, pbd←pbds, gwr←gwrs, ttb←ttbam, tb
 | `v` | số phiên bản, tăng ngặt cho mọi client | `BGT:355-363` |
 | `gn` | 🔴 **chuỗi** `"#1333"` | `GW:112` `getCurrentSession` cắt `split("#")[1]` |
 | `cs` | `"pha:bắt_đầu_ms:kết_thúc_ms"` | `BGS:2380-2387` tách ra `cs`, `st`, `nt` |
-| `svt` | giờ máy chủ, ms | `GW:283` |
+| `svt` | giờ máy chủ, ms — 🔴 **ở phong bì** (`da.svt`), không phải trong khung: client tự chép sang (`BGS:506-525`, `BGT:355-358`, `BGT:517-524`) | `GW:283` |
 | `cp` | tổng số người ở bàn | `GW:685` |
 | `ps` | ghế: `"id:tên:avatar:xu,…"` | `GW:128-137` |
 | `tbd` | tiền từng cửa của bàn: `"cửa:xu,…"` | `GW:139-156` |
@@ -191,12 +193,33 @@ người chơi `v←version, tId←tbId, pbd←pbds, gwr←gwrs, ttb←ttbam, tb
 
 | Ô | Nghĩa |
 |---|---|
-| `pi` | hàng của chính mình `"id:tên:avatar:xu"` (`GW:1413`, `GW:128-137`) |
+| `pi` | 🔴 hàng của chính mình, **BẢY ô** — xem 4.3 |
 | `pbd` | tiền từng cửa của mình `"cửa:xu,…"` |
 | `ttb` | tổng cược của mình trong ván |
 | `mn` | số dư ví |
 | `idx` | `"curIdx:lastIdx"` — số thứ tự lệnh cược đã trả lời (`BGT:800`, `BGT:652-676`) |
 | `tId` | mã bàn |
+
+### 4.3 🔴 `pi` có BẢY ô, không phải bốn
+
+Khác `ps`. Riêng bundle này (và 3932) có một bước cắt ô ở tầng bàn, nên chỉ số client đọc **lệch** so với ô trên dây:
+
+1. `BGT:1006-1008` đọc `pi.split(":")[6]` → `currentWalletType` (0 = ví chính, `BGS:1952` so bằng `==`).
+2. `BGT:1014-1020` `_reFormatUserData` làm `e.splice(4, 1)` — **bỏ hẳn ô số 4**.
+3. `BGS:2419-2422` đọc `[4]` của chuỗi **đã cắt** → `_uenv`, rồi phát `NO_LOBBY_MODE`.
+4. `GW:128-137` `_parsePlayerByStr` đọc bốn ô đầu của chuỗi đã cắt.
+
+⇒ ô trên dây: `id : tên : avatar : xu : <BỊ BỎ> : uenv : loại_ví`.
+
+🔴 **`uenv` phải là `0`.** `BD:763-765` đặt `isNoLobbyMode = (uenv == 0)`; `SB:49-50, 99-103`
+(`scripts/T394/BTSettingButton3919.js`) chọn **menu bàn** theo cờ đó. Gửi hàng bốn ô ⇒ client đọc `Number(undefined)` ⇒
+`NaN == 0` sai ⇒ lấy menu **có sảnh** (`btnLeaveTable`, `btnHide`, `btnHelp`) trong khi game này **không có sảnh bàn**
+(`BGS:419-421` `isLobbyMode()` = false) ⇒ người chơi **không có nút thoát**.
+
+Nút của menu không-sảnh (`SB:137-195`): `btnOutGame` (thoát game), `btnHistory`, `btnHelp_nlb`, `btnTopWinner`,
+`btnMaxBet_nlb`, `btnHistoryJP`, `btnSetting_nlb`, `btnHide_nlb`. Bài e2e phải bấm đúng nhóm này.
+
+Server ghi: `"<id>:<tên>:<avatar>:<xu>:0:0:0"` (`RongHoKtekFrames.PlayerInfo`).
 
 ---
 
@@ -252,9 +275,29 @@ Hàng người chơi + `cId` = `"a;b;…"` các commandId đã nhận (`BGT:400-
 
 `loạiKếtQuả` (`GD:13-17`): **1** Rồng, **2** Hổ, **3** Hoà.
 
+🔴 **Ai vẽ kết quả — và vẽ mấy lần.** `GW:1394-1408` `makeScriptFinishTableState`: người **đã cược** chỉ lấy `ps` của khung
+bàn, còn người **chưa cược** mới vẽ kết quả từ khung bàn (`tsu` pha 3, phần công khai). Người đã cược vẽ từ khung riêng.
+Mà `GW:1437-1442` chốt "đã vẽ rồi" bằng **`pwr`** (`this._lastPwrs`), không phải bằng `cs`:
+
+```js
+if (!(s !== c.SHOW_RESULT || this._lastPwrs)) { this._lastPwrs = o; if (this.haveABet()) …FinishStatePlayer… }
+```
+
+⇒ **`pse` phải luôn mang `pwr`** (kể cả chuỗi rỗng — chuỗi rỗng vẫn falsy nên phải có người thắng ngồi ghế, hoặc ta chỉ gửi
+`pfe`). Thiếu nó thì `pfe` sau đó vẽ lại cả màn kết quả lần hai. `_lastPwrs` chỉ được xoá khi `gn` đổi (`GW:76`).
+
+🔴 **`mn` của `pfe` là số dư SAU khi trả thưởng.** `GST:263-279` lấy `mn − wam − tam` làm mốc bắt đầu đếm ví lên
+(`displayWallet`). Gửi số dư trước khi trả ⇒ ví nhảy ngược.
+`pfe` còn bị bỏ nếu `gn` khác khung bàn hoặc `v` không lớn hơn hàng người chơi client đang giữ (`GST:263`).
+
+🔴 **`pwr` chỉ dành cho người NGỒI GHẾ**: `GW:226-247` tra `mapPlayerById[id]` và **bỏ** id nào bàn không vẽ. Ngược lại
+`prd` nhận mọi id — id lạ thành `player: null` và chip bay từ mép bàn (`GW:1206-1213`), nên gom người không ghế + khách ảo
+vào một mục `"a"`.
+
 ### 5.7 `psu` — danh sách người
 
-`{v, ps, cp}` (`BGT:319-323`), và `le: {lps, jps, cps}` cho người rời / mới vào (`GW:1316-1363`).
+`{v, ps, cp}` (`BGT:319-323`), và `le: {lps, jps, cps}` cho người rời / mới vào (`GW:1316-1363`): `lps` chỉ là `"id,…"`,
+`jps` là hàng ghế đầy đủ.
 
 ### 5.8 Chat
 
@@ -267,6 +310,14 @@ Hàng người chơi + `cId` = `"a;b;…"` các commandId đã nhận (`BGT:400-
 `client-betting-request` `{serviceId, token, gn, idx, bettingDetails, remains?}` (`BGT:805-836`). 🔴 `GST` để
 `isSupportTraceXnFactor()` = false nên **không** có ô `type` (`BGT:116-119`). `gn` là chuỗi `"#…"` như khung bàn.
 
+### 5.10 Rời bàn → `lg`, không phải `client-leave-table-result`
+
+Nút thoát gửi `client-leave-table-request` `{serviceId, token}` (`BGT:901-920`). Vì `isLobbyMode()` = false nên
+`isLeaveGame = true` và client chờ **một trong ba**: `client-leave-table-result` (cùng `cId`), **`lg`** (cùng `cId`), hoặc
+`ep` (`BGT:923-940`). Chỉ `lg` dẫn tới `LEAVE_GAME_SUCCESS` → `BD:810` `leaveGameSuccess` ⇒ thoát hẳn về sảnh cổng. Trả
+`client-leave-table-result` sẽ đưa client về **sảnh bàn không tồn tại**. ⇒ server trả `lg` `{serviceId, gc, cId}`.
+Hết thời gian chờ mà không có khung nào ⇒ client vào chế độ hoảng.
+
 ---
 
 ## 6. Lịch phiên
@@ -275,7 +326,7 @@ Hàng người chơi + `cId` = `"a;b;…"` các commandId đã nhận (`BGT:400-
 `GST:96-117` nối vòng `0 → 1 → 2 → 3 → 0`, nên **pha 3 là pha cuối**: không có pha 4 như Baccarat.
 
 Thời lượng lấy từ `CFG:93-121`: chia bài 1,5 s, lật bài 2 s, hiện điểm, rồi `TIME_FINISH.CLEAR_TABLE` 3 s; vào lại giữa chừng
-thì `TIME_RESUME.FULL_TIME` 16 s / `FINISH` 8 s. Lịch của ván (chốt theo đó, ghi trong `RongHoKtekSchedule`):
+thì `TIME_RESUME.FULL_TIME` 16 s / `FINISH` 8 s. Lịch của ván (chốt theo đó, ghi trong `RongHoKtekPhases`):
 
 | Pha | `cs` | Dài | Việc |
 |---|---|---|---|
