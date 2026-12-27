@@ -188,6 +188,7 @@ public static class Cc30Slots
     [
         new Games.Slots.Witcher.WitcherGame(),
         new Games.Slots.AnKheTraVang.AnKheTraVangGame(),
+        new Games.Slots.SonTinhThuyTinh.SonTinhThuyTinhGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>
