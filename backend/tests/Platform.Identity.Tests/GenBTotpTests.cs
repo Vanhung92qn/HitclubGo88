@@ -304,15 +304,19 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
             Assert.Equal("OK", alive.RootElement.GetProperty("status").GetString());
         }
 
-        // The retry carries the SAME image and answer — the client never asks for a new one on this path. A wrong code asks again.
-        using (var wrong = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer, "000000"))
+        // 🔴 What the client sends next, read from its own code: on 271 it throws the image away, fetches another and CLEARS the answer
+        // the player typed (PopupDangNhap:516-523), so every retry carries a fresh image with an EMPTY answer. No captcha check could
+        // pass that; the challenge is what lets it through. A wrong code asks again.
+        var second = await CaptchaAsync(api, client);
+        using (var wrong = await LoginAsync(client, "totpuser006", Password, second.Token, "", "000000"))
         {
             var root = wrong.RootElement;
             Assert.Equal(("FAIL", 271, "TOTP"), (root.GetProperty("status").GetString(), root.GetProperty("code").GetInt32(), root.GetProperty("type").GetString()));
             Assert.Equal("Mã OTP không đúng.", root.GetProperty("message").GetString());
         }
 
-        using (var signedIn = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer, NextCode(secret, clock)))
+        var third = await CaptchaAsync(api, client);
+        using (var signedIn = await LoginAsync(client, "totpuser006", Password, third.Token, "", NextCode(secret, clock)))
         {
             Assert.Equal("OK", signedIn.RootElement.GetProperty("status").GetString());
             var data = signedIn.RootElement.GetProperty("data")[0];
@@ -320,14 +324,37 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
             Assert.True(data.GetProperty("allow_login").GetBoolean());
         }
 
-        // That login replaced the one above (one live login per player), and the image has nothing left to carry.
+        // That login replaced the one above (one live login per player), and the account owes nothing any more: the next call carrying a
+        // code answers for its image like any other, and an empty answer is refused.
         using (var replaced = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
         {
             Assert.Equal(401, replaced.RootElement.GetProperty("code").GetInt32());
         }
 
-        using var finished = await LoginAsync(client, "totpuser006", Password, captcha.Token, captcha.Answer, NextCode(secret, clock));
-        Assert.Equal(203, finished.RootElement.GetProperty("code").GetInt32());
+        var fourth = await CaptchaAsync(api, client);
+        using (var finished = await LoginAsync(client, "totpuser006", Password, fourth.Token, "", NextCode(secret, clock)))
+        {
+            // 400 with auth = 1: "answer an image first", which is what the popup puts its captcha box back for (PopupDangNhap:528-531).
+            Assert.Equal(400, finished.RootElement.GetProperty("code").GetInt32());
+            Assert.Equal(1, finished.RootElement.GetProperty("auth").GetInt32());
+        }
+
+        // And a wrong password on the retry ends the challenge: one password guess per image, challenged or not.
+        var fifth = await CaptchaAsync(api, client);
+        using (var owed = await LoginAsync(client, "totpuser006", Password, fifth.Token, fifth.Answer))
+        {
+            Assert.Equal(271, owed.RootElement.GetProperty("code").GetInt32());
+        }
+
+        var sixth = await CaptchaAsync(api, client);
+        using (var guessed = await LoginAsync(client, "totpuser006", "not-the-password", sixth.Token, "", NextCode(secret, clock)))
+        {
+            Assert.Equal(1, guessed.RootElement.GetProperty("code").GetInt32());
+        }
+
+        var seventh = await CaptchaAsync(api, client);
+        using var shut = await LoginAsync(client, "totpuser006", Password, seventh.Token, "", NextCode(secret, clock));
+        Assert.Equal(400, shut.RootElement.GetProperty("code").GetInt32());
     }
 
     /// <summary>

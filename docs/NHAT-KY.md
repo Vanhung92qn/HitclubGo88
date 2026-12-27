@@ -343,23 +343,39 @@ Mục mới nhất ở trên cùng.
 - **Cửa đặt ở đâu**: `LoginOtpGate` — một hàm truyền vào `SignInAsync`, gọi **sau khi** mật khẩu đã đúng và **trước** `CreateLoginAsync`.
   Hai lý do: mã 271 không bao giờ nói hộ rằng mật khẩu đúng cho một tài khoản chưa qua cửa mật khẩu; và một lần đăng nhập còn nợ mã không
   đẩy phiên ở máy khác ra (`uq_login_one_live`, V005). Bản quá tải 5 tham số có mặc định gọi về bản cũ ⇒ mọi nơi gọi khác không phải sửa.
-- 🔴 **Captcha của lần gửi lại**: client gửi lại **đúng ảnh cũ** và không chỗ nào xin ảnh mới (PDN `requestLogin2`:448-459), mà ảnh đã bị
-  tiêu ở lần đầu. Cổng mở một *challenge* trong bộ nhớ (`LoginOtpChallenges`, khoá = SHA-256 của token, sống bằng tuổi ảnh) — chỉ lời gọi
-  mang `otp_code` + đúng token + đúng tên mới được qua cửa captcha. Challenge đóng khi đăng nhập mở được **và cả khi bị từ chối vì lý do
-  khác** (mật khẩu sai, khoá, bảo trì) ⇒ một ảnh vẫn chỉ đáng một lần đoán mật khẩu. Không làm bảng DB: challenge không sống lâu hơn ảnh,
-  cổng khởi động lại thì người chơi quay về ảnh mới.
+- 🔴 **Captcha của lần gửi lại — e2e trên client thật bắt được bản vá đầu tiên là SAI**: tôi đọc PDN:448-459 và kết luận "client gửi lại
+  đúng ảnh cũ" nên khoá challenge theo token của ảnh. Chạy `totp-flow` thì ba bước cuối đỏ: 271 **không** nằm trong danh sách miễn ở
+  PDN:516-523, nên client **vứt ảnh đi, xin ảnh mới và xoá câu trả lời đã gõ** — mọi lần gửi lại mang một ảnh chưa ai trả lời. Sửa:
+  challenge khoá theo **tên tài khoản**, lời gọi mang `otp_code` của tài khoản đang nợ mã thì không bị đòi ảnh. Một ảnh vẫn chỉ đáng một
+  lần đoán mật khẩu: challenge chỉ mở sau khi mật khẩu ĐÚNG, và đóng ngay khi bị từ chối vì bất cứ lý do nào khác. Không làm bảng DB:
+  challenge không sống lâu hơn ảnh (4 phút), cổng khởi động lại thì người chơi quay về ảnh mới.
+  - Bài học: đọc một nhánh của client chưa đủ — nhánh **khác** (danh sách mã được miễn ở một điều kiện cách đó 50 dòng) mới quyết định
+    hành vi. Chỉ lượt chạy trên client thật mới lộ ra.
+  - ⏱ Bản khoá-theo-token (`0cc511264`) đã kịp LIVE ở lượt 17 trước khi e2e chạy. **Không ai gặp** vì `IDENTITY_TOTP_KEY` chưa được bật
+    trên production (không tài khoản nào kích hoạt được Authenticator, nên không tài khoản nào bị hỏi mã); bản sửa này phải LIVE **trước**
+    khi chủ bật khoá.
 - **Trần mã sai**: 10 mã sai / 15 phút **theo người chơi** (`PartitionedRateLimiter`), đếm **trước** khi đọc mã; hết trần thì mọi lần đăng
   nhập của tài khoản đó bị từ chối cho hết cửa sổ, hình dạng giống hệt trần mật khẩu sai.
 - 🔴 **TOCTOU lead bắt được ở `RegisterAsync`** (gói 1b-1): đọc bí mật S1, kiểm mã theo S1, rồi UPDATE theo `player_id` — giữa hai bước có
   thể có một QR mới (S2), và hàng S2 bị xác nhận bằng mã của S1. Nay câu UPDATE mang thêm `AND secret = $4` (chính bytes đã kiểm) ⇒ QR đã
   bị thay thì không xác nhận được gì. Kèm bài tái hiện.
+- **e2e mới `e2e/genb-totp-flow.mjs`** (pha `totp-flow` của `genb-local.mjs`, chạy api với một khoá niêm phong của riêng lượt chạy): cả
+  đường đi trên client thật — tab bảo mật mở ra, **mã QR vẽ được dưới CSP của cổng** (`img-src 'self' data:`, không một
+  `securitypolicyviolation` nào), kích hoạt bằng mã của bí mật mà khoá lượt chạy mở ra, bật "Luôn yêu cầu" + hai công tắc rút rồi đóng
+  popup để client tự lưu, đăng xuất, đăng nhập lại gặp 271, mã sai bị từ chối bằng đúng câu chữ của cổng, mã đúng vào sảnh — và **đúng
+  MỘT ảnh captcha** được trả lời cho cả lần đăng nhập đó.
 - **Kiểm** (PG 55511): `GenBTotpTests` 6 bài (thêm "mã của QR cũ không kích hoạt được QR mới" và "tài khoản hỏi mã nợ 271 tới khi mã
-  đến"); `ApiCompositionTests` 2 (golden `api.hitclub.txt` +1 dòng: `LoginOtpChallenges`); `AvatarEndpointTests` 9.
+  đến"; bài sau nay gửi lại y như client: ảnh mới + câu trả lời rỗng + mã); `ApiCompositionTests` 2 (golden `api.hitclub.txt` +1 dòng:
+  `LoginOtpChallenges`); `AvatarEndpointTests` 9; e2e `totp-flow` PASS ở **cả hai cổng**.
 - **Đột biến** (CLAUDE.md §4), hai phép, cả hai ĐỎ đúng chỗ rồi khôi phục và chạy lại trên bản dựng `--no-incremental`:
   (1) cho `SpendLoginCodeAsync(...) || true` ⇒ bài mã sai gãy; (2) dời lời gọi cửa xuống **sau** `CreateLoginAsync` ⇒ bài "nợ mã thì không
   phiên nào mở" gãy (`Expected: "OK" / Actual: "FAIL"`).
 - **Vá kèm**: `AvatarEndpointTests.The_constraint_rejects_an_avatar_id_out_of_range` còn thử `avatar_id = 21`, mà V820 (gói 1, đã LIVE) đã
   nới `ck_player_avatar` lên 1..60 ⇒ bài đỏ trên main từ lượt 12; nay thử 61.
+- **LY1 — lỗi sẵn có của client, e2e lộ ra** (không phải tab này, không chặn): mở hộp thông tin tài khoản ở bản phát hành nào cũng ném
+  `TypeError: Cannot read properties of null (reading 'length')` tại `LayerLoyalty.clearMilestoneItems` ← `bindMilestones` ← `bindToCard`
+  — thẻ "khách hàng thân thiết" bind trước khi có danh sách mốc của chính nó, và cổng không phục vụ loyalty gì cả. Xảy ra ở **cả hai**
+  cổng, mọi tab. e2e miễn đúng chữ ký đó trên đúng bản build + bảng băm đang có (như LD1/JP1 của các pha khác); có bản vá thì bỏ miễn.
 
 ## 2026-12-27 — Tab bảo mật đời B: Authenticator OTP của người chơi (chat 03, gói 1b-1)
 
