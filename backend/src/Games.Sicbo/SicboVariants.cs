@@ -49,11 +49,14 @@ public static class SicboVariants
         new(TaiPhuGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Measured, BonusOdds.Approved);
 
     /// <summary>
-    /// Sicbo Dragon (2407): the family's rules, the measured schedule and limits, and NO bonus — its bundle has no gate
-    /// bonus and its frames carry none (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §3).
+    /// Sicbo Dragon (2407): the family's rules and paytable, its OWN gate ceilings (<see cref="GateLimits.Dragon"/>, read
+    /// from its bundle's help popup), the least its client lets a player stake (Config3998.js:26-28 BETTING_VALUE.min
+    /// 1,000), and NO bonus — the bundle has no gate bonus of any kind (docs/cong/go88/HOP-DONG-SICBO-DRAGON.md §11).
+    /// The schedule is Tài Phú's measured one: nothing of the former operator's timing survives in the bundle, and the
+    /// client counts down to whatever a frame's <c>nt</c> says (§3.2), so the round owns the lengths.
     /// </summary>
     public static SicboVariant Dragon { get; } =
-        new(DragonGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Measured, BonusOdds.Never);
+        new(DragonGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Dragon, BonusOdds.Never);
 
     /// <summary>Every version, each id once.</summary>
     public static ImmutableArray<SicboVariant> All { get; } = [TaiPhu, Dragon];
