@@ -1,12 +1,21 @@
 # Thiết kế: Ăn Khế Trả Vàng (624) trên ngăn xếp slot cc30
 
-Ngày: 2026-12-27 · Trạng thái: ĐANG DỰNG (phiếu 40). Dây: [`HOP-DONG-AN-KHE-TRA-VANG.md`](HOP-DONG-AN-KHE-TRA-VANG.md).
+Ngày: 2026-12-27 · Trạng thái: ĐÃ DỰNG (phiếu 40) — công tắc game đang **đóng**, lead mở sau khi deploy. Dây: [`HOP-DONG-AN-KHE-TRA-VANG.md`](HOP-DONG-AN-KHE-TRA-VANG.md).
 Khuôn chung của một bản slot Ktek: [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
 
 ## 1. Quyết định
 
-CHƯA VIẾT ĐẦY — gói cuối. Đã chốt: cắm vào tầng họ cc30 đã có (`Games.Slots/Cc30`, không thêm bảng, không thêm loại
-tài khoản — AK 67, RK 25 dùng chung), một pool mỗi (mức cược, bậc hũ), công tắc game vào **đóng**.
+| Quyết định | Vì sao |
+|---|---|
+| Cắm vào tầng họ cc30 đã có (`Games.Slots/Cc30`, `Platform.GameHost/Games/Slots/Cc30`) | một bản slot Ktek nữa; không thêm bảng, không thêm loại tài khoản — AK 67 và RK 25 dùng chung (lead chốt, KTEK-CHUNG) |
+| **Một quỹ mỗi (mức cược, bậc hũ)** ⇒ 20 quỹ | khoá hũ client đọc mang số của mức cược (hợp đồng dây §7) — khác The Witcher, vốn một quỹ |
+| `PoolKeyOf` **đè** ở tầng bản bằng bảng tra năm số `1, 4, 20, 100, 400` | `ICc30SlotFrames.PoolKeyOf` là default interface method; không phải sửa tầng họ (chốt với phiên "Phiếu 35-ktek-khao-sat") |
+| Bậc cược **liền mạch 1..5**, không nới thang của tầng họ | server quyết bậc qua `mBet`; game này không cần 11 bậc như bản 9831 |
+| Tỉ lệ trả **95,32 %, hũ tính cả**, bằng nhau ở mọi mức cược | lead chốt 95 % ± 0,5 điểm; mầm hũ tính bằng **xu** nên tỉ lệ không đổi theo mức |
+| Công tắc game vào **đóng** | KTEK-CHUNG: lead mở sau khi deploy |
+| Không khách ảo, không chat trong bàn | slot không hiện người chơi khác (lead chốt, KTEK-CHUNG) |
+| Không vẽ lại ảnh luật | `9998_Info_1..4.png` đã có sẵn trong bundle |
+| Không thêm tuyến REST, không đổi cửa | bốn tuyến `/cc30/` đã mở từ 620 (hợp đồng dây §6) |
 
 ## 2. Luật thuần (`backend/src/Games.Slots/AnKheTraVang/**`, không I/O)
 
@@ -97,19 +106,68 @@ xếp), `Nothing`. Auto thua: rút tới khi được một lượt không trả
 
 ## 9. Danh sách hũ công khai
 
-CHƯA VIẾT — gói sảnh.
+Hai đường, khác nhau ở **cái gì đọc**:
+
+1. **Trong bàn** — khung vào bàn mang cả **20 quỹ**, mỗi quỹ dưới khoá `AKTV_JP_<1|4|20|100|400>_<TIER>`; `jud` trên kênh
+   `groupChannelName` đẩy số mới (`Cc30SlotJackpotPump` của tầng họ, không sửa gì).
+2. **Ngoài sảnh** — `LobbyJackpotRows.ReadKeyedAsync` thêm **ba hàng keyed** cho ô `kts_9998`: mức cược 2, 3 và 5
+   (khoá `AKTV_JP_4_GRAND`, `AKTV_JP_20_GRAND`, `AKTV_JP_400_GRAND`) — đúng ba khoá hai bản chụp sảnh ghi, chỉ bậc GRAND.
+   Nhãn trên chính ô thì đọc **một** khoá của `jackpotConfig.json` (hợp đồng dây §7.1).
+
+🔴 `ReadKeyedAsync` đọc bảng quỹ **một lần** cho cả hai bản (trước đây một lần cho 620); đó là thay đổi tầng họ duy nhất
+của gói này ngoài `Cc30SlotHosting` — commit `feat(cc30): …` riêng.
 
 ## 10. Trang quản trị
 
-CHƯA VIẾT — gói admin. `ICc30Slot.ReadGrid` đã viết: lưới 5×3 hình chữ nhật, không có ô mã 0, không có ký hiệu phụ.
+**Không có trang mới, không có endpoint mới** (KTEK-CHUNG). Trang "Slot cc30" đã có từ 620 tự hiển game này khi
+`CC30_SLOTS` biết tên nó. Phiếu này thêm đúng **một mục** vào `web/src/cc30Slots.ts`, khoá `624`:
+
+| Ô | Giá trị |
+|---|---|
+| `name` | `Ăn Khế Trả Vàng (Hitclub/Go88)` |
+| `badge` | `/cc30/624/symbol-11.png` — chim phượng Wild (bốn người trong khung nhìn na ná nhau ở cỡ huy hiệu) |
+| `rtp` · `rtpSource` | 95,32 · `AnKheTraVangRtpTests` |
+| `orders` | 7 lệnh: `1:4` `1:3` `1:2` `1:1` (nổ hũ GRAND…MINI) · `2` mở vòng miễn phí · `3` mở mini pick không can thiệp · `4` không trúng gì |
+| `art.dir` · `art.accent` | `/cc30/624` · `53, 166, 234` — nền trời của game (`Sprites/9998_BG_MainG.jpg`) |
+| `art.symbols` | 13 tên tiếng Việt, kèm tên client trong ngoặc (`Người em (10)`…) vì `matrix` trên dây mang chính tên đó |
+
+Không dùng `title`, `tall`, `swapped`, `mark`: lưới game này là **hình chữ nhật 5×3**, mọi ô đều có ký hiệu, không có ký hiệu
+phụ nào (`ICc30Slot.ReadGrid` đã viết ở gói 1; `WaysTable.Lit` chỉ ra ô nào ăn tiền).
+
+**Ảnh**: 13 tệp `symbol-1.png`…`symbol-13.png` trong `web/public/cc30/624/`, chép **từng byte** từ
+`_autoatlas/trang_1e41b0518/` của bundle; `SOURCES.md` cùng thư mục giữ bảng đối chiếu mã ⇄ khung prefab ⇄ tệp ⇄ cỡ ⇄ sha256.
+CSP `default-src 'self'` ⇒ ảnh là tệp thật, không `data:`.
 
 ## 11. Lịch sử
 
-CHƯA VIẾT — gói lịch sử cược.
+Ba tầng, cả ba đều của `AnKheTraVangFrames` trừ tầng cuối:
+
+| Tầng | Hàm | Client đọc |
+|---|---|---|
+| Danh sách phiên | `HistorySummary` | `A/T521/BetCellHistory9998b.js` — `sessionId`, `time`, `totalBetAmount`, `totalWinAmount`, `totalJpWinAmount`, `freeGameTotal`, `bettingLines` |
+| Trang tóm tắt | `HistorySummary` | `SlotHistorySummaryImages9998.js` qua `T328/SlotHistorySummaryImagesv2.js:44-70` — **ảnh**, không phải chữ |
+| Từng bước | `HistoryScroll` + `HistoryStep` | `T328/BetDetailHistory.js:279-315` và `A/T521/SlotTableHistory9998b.js` |
+| Dòng ván ngoài sảnh | `HistoryRounds.Cc30Result` | sảnh đời B — "Đảo Vàng - chim trắng/vàng/đỏ", "Chim Thần Nhả Ngọc - nổ hũ `<TIER>`" |
+
+Ba chỗ riêng của bản này, đều là bẫy:
+
+- 🔴 `matrixResult` của lịch sử xếp **theo cuộn**, còn `matrix` trên dây xếp **theo hàng** (hợp đồng dây §4).
+- `free_option` (bước chọn chim) **không thành tab**: client đếm qua nó (`BetDetailHistory.js:375-390`). Vì
+  `BetHistory.prefab:5151` đặt `hasFreespinOption` = true, các vòng miễn phí đánh số Free1, Free2… và **trường thứ ba**
+  của chuỗi cuộn không được đọc ⇒ để `0`.
+- Trang tóm tắt có **FREE, FREE_1, FREE_2, FREE_3, JACKPOT** nhưng **không có NORMAL, không có BONUS**
+  (`SlotHistorySummaryImages9998.prefab:6034-6244`). Vẫn gửi `totalNormalWinAmount` và `totalBonusWinAmount` — client bỏ
+  qua ô nó không có — và gửi `freeSummary: [{selectOption, winAmount}]` để tiền vòng miễn phí rơi đúng dòng con chim đã chọn.
+- Bàn mini trong lịch sử vẽ **12 ô trong 4 cột** (`matrixFormat = [3,3,3,3]`, ô `c` ở cột `c % 4`, hàng `c / 4`) và **làm mờ**
+  mọi đồng xu mà `latestWinJackpotInfo.jackpotId` không gọi tên ⇒ khoá đó phải là khoá thật của quỹ đã nổ.
 
 ## 12. Đối soát và nén
 
-CHƯA VIẾT — dùng của tầng họ, không có gì riêng.
+Dùng nguyên của tầng họ, **không có gì riêng**: `Cc30SlotReconciler` đối chiếu `game.cc30_slot_session` với sổ cái qua
+RK 25, quỹ hũ qua AK 67; P7b nén `game.cc30_slot_step` theo lịch của họ. Vì game dùng chung bảng và chung loại tham chiếu,
+chỉ cần **một dòng `game.session_game`** (V1025) để đối soát biết ván 624 thuộc họ nào.
+
+`ReconciliationSnapshot.cs` và `BaseStreamSwitches` **không sửa ở làn này** — lead chỉnh lúc gộp (KTEK-CHUNG).
 
 ## 13. Kiểm thử
 
@@ -122,6 +180,8 @@ CHƯA VIẾT — dùng của tầng họ, không có gì riêng.
 
 ## 14. Còn lại
 
-- Khung dây, host, sảnh, lịch sử cược, mục trang admin, e2e: gói sau của phiếu 40.
 - Mức pool `1000` có trong bảng thử của client nhưng ladder hiện tại không dùng tới (tổng cược 250.000 không phải một
-  mức của game). Không tạo quỹ cho nó.
+  mức của game). Không tạo quỹ cho nó, và **bỏ** khoá `AKTV_JP_1000_GRAND` khỏi `jackpotConfig.json`.
+- Nhánh "vừa vòng miễn phí vừa mini pick trong một lượt" của client **không tới được**: mỗi cuộn 2-4 chỉ giữ được
+  một ô đặc biệt, nên không lượt nào vừa đủ ba SCATTER vừa đủ ba BONUS. Không viết nhánh đó ở server.
+- Công tắc game: **lead mở sau khi deploy**.

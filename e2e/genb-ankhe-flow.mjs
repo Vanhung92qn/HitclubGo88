@@ -233,6 +233,23 @@ function installHelpers() {
       return n === s; // a node left over from a scene already unloaded never reaches the live one
     },
     pathOf(node, root) { const a = []; for (let n = node; n && n !== (root || this.scene()); n = n.parent) a.unshift(n.name); return a.join('/'); },
+    // 🔴 Every cell of an open table, as the player sees it. This bundle keys its symbol pictures by the sprite frame's
+    // NAME, and a name the dictionary misses leaves the cell at opacity 0 holding its old node.symbol (patch AK1): the board goes
+    // half empty, the Scatter never reaches the payline table, and the free game's retrigger coins are never made. symbolName is
+    // the name the client ASKED for, node.symbol the one it got, so the two together say which cell lost its picture and to what.
+    cells() {
+      return this.all('SlotTablePayline9998b').filter((t) => t.isValid && t.node.activeInHierarchy)
+        .flatMap((t) => (t.node.reels || []).flatMap((reel, col) => (reel.showSymbols || []).map((node, row) => {
+          const sym = node.getComponent('SlotSymbol9998b') || node.getComponent('SlotSymbol');
+          const face = sym && sym.staticSymbol ? sym.staticSymbol : null;
+          const sprite = face ? face.getComponent(cc.Sprite) : null;
+          return {
+            where: `${t.isFreeMode ? 'free' : 'main'} ${col},${row}`, asked: sym ? sym.symbolName ?? null : null,
+            symbol: node.symbol ?? null, opacity: face ? face.opacity : null,
+            frame: sprite && sprite.spriteFrame ? sprite.spriteFrame.name || '<unnamed>' : null,
+          };
+        })));
+    },
     nodeAt(path) {
       const s = this.scene();
       if (!s) return null;
@@ -625,7 +642,9 @@ function versionLadder() {
 
 // ------------------------------------------------------------------------------------------------ the steps
 async function logIn(page, tag = '') {
-  await page.goto(cfg.base);
+  // domcontentloaded, not load: the page keeps asking for the game's own assets long after the document is up, and a reload while a
+  // game is open never reaches load inside goto's own 30 s (the step that comes back in mid pick timed out on it).
+  await page.goto(cfg.base, { waitUntil: 'domcontentloaded', timeout: 120_000 });
   let lastPress = 0;
   const presses = [];
   const popup = await until(async () => {
@@ -681,17 +700,40 @@ async function enterTile(page) {
   return { from, tile, shown, joinSent, join: joined?.data ?? null };
 }
 
+// The grid a frame carries, reel by reel, as the client's reels hold it: the wire is row-major (T249/utils.js:533-542 reads the
+// cell (reel, row) out of t[reel + 5 * row]), and a reel's showSymbols run top row first.
+const gridOf = (matrix) => (Array.isArray(matrix) && matrix.length === 15
+  ? Array.from({ length: 5 }, (_, reel) => [matrix[reel], matrix[reel + 5], matrix[reel + 10]].join(','))
+  : null);
+
 // A paid spin through the spin button: its request, the step it is answered with, and what the books hold of the session.
-async function spinThrough(page, label) {
+async function spinThrough(page, label, watchReels = true) {
   const ready = await until(async () => { const s = await slot(page); return s?.spinnable ? s : null; }, 60_000);
   const from = rec.cc30.length;
   const before = gold();
+  const spunAt = await ev(page, () => Date.now());
   const pressed = await ev(page, () => window.__slot.spin());
   const sent = await until(() => cc30('out', SPIN_REQUEST, from)[0], 15_000);
   const told = await until(() => cc30('in', STATE_UPDATED, from)[0], 20_000);
   const step = stepOf(told);
   const session = step?.id ? sessionOf(step.id) : null;
-  return { label, ready: Boolean(ready), pressed, from, before, sent: sent?.data ?? null, step, session };
+  // 🔴 Does the board show what the server sent? Two reads, both cheap, both invisible to every other step: the reels must
+  // land on the grid the frame carries, and every cell of the open table must have a picture. A client that draws its own grid, or
+  // draws nothing at all, passes every frame and ledger check there is — nothing else in this flow looks at a symbol.
+  const want = watchReels ? gridOf(step?.lastEvent?.normalSpinResult?.matrix) : null;
+  const landed = want ? await until(async () => {
+    const seen = await ev(page, () => window.__slot.grids()).catch(() => null);
+    const main = seen?.find((g) => !g.free) ?? null;
+    return main && JSON.stringify(main.shown) === JSON.stringify(want) ? main : null;
+  }, 25_000, 200) : null;
+  const cells = want ? await ev(page, () => window.__slot.cells()).catch(() => null) : null;
+  const blankCells = (cells ?? []).filter((c) => !c.frame || !c.opacity);
+  if (want && (!landed || blankCells.length)) {
+    const seen = await ev(page, () => window.__slot.grids()).catch(() => null);
+    console.log(`NOTE the main reels ${landed ? 'landed on' : 'NEVER landed on'} the grid the server sent for ${label}: sent ${JSON.stringify(want)}, shown ${JSON.stringify(seen?.find((g) => !g.free)?.shown ?? null)}`);
+    for (const cell of blankCells) console.log(`  a cell with no picture: ${JSON.stringify(cell)}`);
+  }
+  return { label, ready: Boolean(ready), pressed, from, before, sent: sent?.data ?? null, step, session, want, landed: Boolean(landed), cells, blankCells };
 }
 
 // 🔴 Back in with the board half open. The client reads t.lastEvent and then miniGameResult / freeSpinResult / normalSpinResult
@@ -792,10 +834,14 @@ async function main() {
       { sent: blank.sent, step: blank.step ? { id: blank.step.id, version: blank.step.version, betDenom: blank.step.betDenom, isFinished: blank.step.isFinished, winAmount: blank.step.winAmount ?? null } : null,
         books: blank.session, ledger: gold(), wallet: (blankWallet ?? await slot(page)).wallet });
 
+    rec.step('that spin on the board: the reels land on the grid the frame carries, and every cell of the open table has a picture',
+      blank.landed && Array.isArray(blank.cells) && blank.cells.length >= 15 && blank.blankCells.length === 0,
+      { sent: blank.want, cells: blank.cells?.length ?? null, withoutAPicture: blank.blankCells });
+
     // 5. Two spins the server draws by itself.
     const drawnBefore = gold();
     const drawn = [];
-    for (const round of [1, 2]) drawn.push(await spinThrough(page, `drawn ${round}`));
+    for (const round of [1, 2]) drawn.push(await spinThrough(page, `drawn ${round}`, false));
     const paid = drawn.reduce((sum, s) => sum + (s.session?.won ?? 0), 0);
     const drawnWallet = await until(async () => { const s = await slot(page); return s.wallet === walletLabel(gold()) ? s : null; }, 30_000);
     rec.step('two spins the server drew by itself: two sessions in the books, the ledger = before − two bets + what they paid',
@@ -806,7 +852,7 @@ async function main() {
     // 6. The free game, ordered: the spin offers the three birds, the red one is pressed, and the client plays its twelve spins.
     order(ORDER.freeGame);
     const freeFrom = rec.cc30.length;
-    const opened = await spinThrough(page, 'free game');
+    const opened = await spinThrough(page, 'free game', false);
     const freeSession = opened.step?.id ?? null;
     const offered = await until(async () => { const s = await slot(page); return s?.optionShown ? s : null; }, 60_000, 250);
     const pressedBird = await ev(page, (option) => window.__slot.pressBird(option), BIRD);
@@ -840,6 +886,12 @@ async function main() {
     if (!played) {
       console.log(`the reels, change by change (${watch.length})`);
       for (const w of watch.slice(-40)) console.log(`  ${w.atMs} ${w.text}`);
+      console.log(`  the board, cell by cell ${JSON.stringify(await ev(page, () => window.__slot.cells()).catch(() => null))}`);
+      console.log('the grids the server sent, spin by spin');
+      for (const told of cc30('in', STATE_UPDATED, freeFrom)) {
+        const spin = stepOf(told)?.lastEvent?.freeSpinResult;
+        if (spin) console.log(`  ${told.atMs} ${JSON.stringify(gridOf(spin.matrix))} freeSpin ${spin.freeSpin ?? '-'}`);
+      }
     }
     // A free spin's own Scatters add more, so the count is at least the bird's: read the books, not a fixed number.
     const freeRequests = cc30('out', FREE_REQUEST, freeFrom).length;
@@ -861,7 +913,7 @@ async function main() {
     const popAmount = poolBefore + Math.floor((BET * contributionBp(BET_LEVEL, GRAND)) / 10_000);
     order(ORDER.jackpot, GRAND);
     const miniFrom = rec.cc30.length;
-    const popped = await spinThrough(page, 'mini game');
+    const popped = await spinThrough(page, 'mini game', false);
     const popSession = popped.step?.id ?? null;
     const board = await until(async () => { const s = await slot(page); return s?.miniGameRemain === 1 ? s : null; }, 60_000, 250);
     // The coins, one at a time: each one opened is one client-mini-game-request of its own, and the board is done when the session
