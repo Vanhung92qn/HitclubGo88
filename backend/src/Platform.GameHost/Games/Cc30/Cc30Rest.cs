@@ -30,6 +30,16 @@ internal interface ICc30History
 
     /// <summary><c>history/getUserHistory</c>, the reply's body (<c>{data: …}</c>).</summary>
     Task<object> UserHistoryAsync(HttpRequest request, Session player, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// <c>history/getStatisticHistoryFull</c>, the reply's body (<c>{data: …}</c>): the table's roads and its gate counters,
+    /// nothing of a player's. 🔴 Asked with NO token, as the last results are (PopupAnalytics3919.js:91-105 goes through
+    /// T256/serviceRest.js <c>get</c>, which sets no Authorization), so <paramref name="player"/> is null unless a client sent
+    /// one anyway. A bundle whose statistics popup asks another path of its own (Baccarat Kim Tài's getStatisticBaccarat) or
+    /// has none leaves this as it stands: answered with no round, which is what an unknown <c>gameId</c> is answered.
+    /// </summary>
+    Task<object> StatisticsFullAsync(HttpRequest request, Session? player, CancellationToken cancellationToken) =>
+        Task.FromResult<object>(new Reply<NoStatistics>(new NoStatistics([])));
 }
 
 /// <summary>
@@ -90,6 +100,12 @@ internal static partial class Cc30Rest
     public const string StatisticHistoryPath = Prefix + "history/getStatisticHistory";
 
     /// <summary>
+    /// BTC:243-250 STATISTIC: the roads and gate counters of a game's table. Shared, like the two above: every Ktek bundle whose
+    /// statistics popup asks it sends its own <c>gameId</c> (Rồng Hổ 3919's PopupAnalytics3919.js:91-105, ktrng_3919).
+    /// </summary>
+    public const string StatisticHistoryFullPath = Prefix + "history/getStatisticHistoryFull";
+
+    /// <summary>
     /// The window the player keeps its own bet history for, and "delete it all": the generation-B Ktek bundles ask for it on
     /// THIS path (Sicbo Dragon's HistorySetting3998.js:110-132), while the lobby client asks the api for the same setting on
     /// <c>/api/history/settings</c> — the two carry different credentials (this one the cc30 access token, that one X-TOKEN), so
@@ -138,6 +154,7 @@ internal static partial class Cc30Rest
         app.MapGet(LastResultPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
         app.MapGet(StatisticHistoryPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
         app.MapGet(UserHistoryPath, (HttpContext http) => UserHistoryAsync(http, rest, byGame));
+        app.MapGet(StatisticHistoryFullPath, (HttpContext http) => StatisticsFullAsync(http, rest, byGame));
         var windows = app.Services.GetRequiredService<HistoryWindowStore>();
         app.MapPost(HistorySettingsPath, (HttpContext http) => HistorySettingsAsync(http, rest, windows));
         return app;
@@ -220,6 +237,13 @@ internal static partial class Cc30Rest
             byGame.TryGetValue(http.Request.Query["gameId"].ToString(), out var history)
                 ? history.UserHistoryAsync(http.Request, session, cancellationToken)
                 : Task.FromResult<object>(new Reply<EmptyHistory>(new EmptyHistory([], 0, Parameter(http.Request, "curPage", 1, 1, UnknownGameMaxPage)))));
+
+    /// <summary>The statistics of the game the gameId names; none for an id no game of the host serves. Public, as the last results are.</summary>
+    private static Task StatisticsFullAsync(HttpContext http, Cc30RestServices rest, Dictionary<string, ICc30History> byGame) =>
+        PublicAsync(http, rest, (session, cancellationToken) =>
+            byGame.TryGetValue(http.Request.Query["gameId"].ToString(), out var history)
+                ? history.StatisticsFullAsync(http.Request, session, cancellationToken)
+                : Task.FromResult<object>(new Reply<NoStatistics>(new NoStatistics([]))));
 
     /// <summary>
     /// The configuration the client REPLACES its own with (loadConfigAsync.ts:74-80): what it reads of it on a cc30 path —
@@ -412,6 +436,12 @@ internal static partial class Cc30Rest
 
 /// <summary>Every answer of the calls is <c>{data: …}</c> (GN:847, SR:65-67 → the popups' <c>t.data</c>).</summary>
 internal sealed record Reply<T>([property: JsonPropertyName("data")] T Data);
+
+/// <summary>
+/// What a statistics call of a <c>gameId</c> no game of the host answers is given: no round. The popups read this one field first and
+/// show "no statistics" for an empty list (PopupAnalytics3919.js:114-116).
+/// </summary>
+internal sealed record NoStatistics([property: JsonPropertyName("latestList")] IReadOnlyList<object> LatestList);
 
 /// <summary>The history windows as they stand, in seconds (as the api answers them: <c>SimmsJsonRest.HistorySettingData</c>).</summary>
 internal sealed record HistorySettings(

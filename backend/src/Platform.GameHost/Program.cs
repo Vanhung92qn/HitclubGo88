@@ -13,6 +13,7 @@ using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.Md5;
 using Platform.GameHost.Games.Aviator;
+using Platform.GameHost.Games.RongHo.Ktek;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.Sicbo.Dragon;
 using Platform.GameHost.Games.Sicbo.Super;
@@ -57,6 +58,8 @@ IGameHostModule[] modules =
     new SicboDragonModule(),
     // …and their Sicbo Super (3407, ktek_rng_3932), the same way.
     new SicboSuperModule(),
+    // The generation-B clients' Rồng Hổ (2507, the Ktek bundle ktek_rng_3919): on every host, its switch closed until the owner opens it.
+    new RongHoKtekModule(),
     new BaccaratModule(),
     // The generation-B clients' Baccarat Classic (2420): on a portal that serves it; its switch closed until the owner opens it.
     new BaccaratClassicModule(),

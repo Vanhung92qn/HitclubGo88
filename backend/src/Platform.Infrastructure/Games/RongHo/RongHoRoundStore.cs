@@ -1238,6 +1238,30 @@ public sealed class RongHoRoundStore(
         return new RongHoPlayerStakes(stakes, lastIndex);
     }
 
+    public async Task<IReadOnlyList<RongHoRoundRecord>> ReadShownRoundsAsync(int limit, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        await using var command = dataSource.CreateCommand(
+            $"""
+            {SelectRound}
+             WHERE r.game_id = $1 AND r.status IN ({(short)RongHoRoundStatus.Closed}, {(short)RongHoRoundStatus.Settled})
+               AND r.reveals_at <= clock_timestamp()
+             ORDER BY r.gn DESC
+             LIMIT $2
+            """,
+            QuickStatement);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(Integer(limit));
+        var rounds = new List<RongHoRoundRecord>(limit);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            rounds.Add(ReadRound(reader));
+        }
+
+        return rounds;
+    }
+
     public async Task<IReadOnlyDictionary<int, long>> ReadGateTotalsAsync(long roundId, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand("SELECT g.gate, g.stake FROM game.rongho_round_gate AS g WHERE g.round_id = $1");

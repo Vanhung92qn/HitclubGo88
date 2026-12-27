@@ -35,13 +35,13 @@ public sealed class WireDialectTests
     /// The games of the generation-B portals alone, both of them the same: a game that comes in adds its id here and in
     /// <see cref="WireDialects.GamesOf"/>, in the same commit. Bát Môn, Tam Hoa, Đào Vàng, Plinko, Number Game, Hắc Hồng, Cò Quay Nga, Long
     /// Tu; the cc30 slots 620–634; Tài Xỉu MD5, Lô Đề Siêu Tốc MD5, Sicbo Dragon, Keno 2415, Baccarat Classic 2420, Xì Dách
-    /// AutoDrawTo21; Bầu Cua Bonus and Mini.
+    /// AutoDrawTo21, Rồng Hổ Ktek; Bầu Cua Bonus, Sicbo Super and Bầu Cua Mini.
     /// </summary>
     private static readonly short[] GenerationB =
     [
         601, 602, 607, 608, 609, 610, 611, 612,
         620, 621, 622, 623, 624, 625, 627, 628, 629, 630, 631, 632, 633, 634,
-        2100, 2303, 2407, 2415, 2420, 2422,
+        2100, 2303, 2407, 2415, 2420, 2422, 2507,
         3012, 3407, 4012,
     ];
 

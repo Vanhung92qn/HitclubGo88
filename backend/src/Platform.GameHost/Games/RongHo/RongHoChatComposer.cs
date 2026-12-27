@@ -79,10 +79,17 @@ internal static class RongHoChatComposer
     private const int SlangShare = 35;
 
     /// <summary>A call of gate <paramref name="gateId"/> (1–7): its name, often with a word before or after it.</summary>
-    public static string Call(int gateId, bool slang, Random random)
+    public static string Call(int gateId, bool slang, Random random) => Call(NamesOf(Gates.Of(gateId)), slang, random);
+
+    /// <summary>
+    /// A call of a gate the players call <paramref name="names"/>, its plain name first: its name, often with a word before
+    /// or after it. A version whose board is not the family's seven gates (the Ktek bundle's nineteen) brings its own names.
+    /// </summary>
+    public static string Call(IReadOnlyList<string> names, bool slang, Random random)
     {
+        ArgumentNullException.ThrowIfNull(names);
+        ArgumentOutOfRangeException.ThrowIfZero(names.Count);
         ArgumentNullException.ThrowIfNull(random);
-        var names = NamesOf(Gates.Of(gateId));
         if (random.Next(100) < AnyGateCallChance)
         {
             return Pick(AnyGateCalls, random);

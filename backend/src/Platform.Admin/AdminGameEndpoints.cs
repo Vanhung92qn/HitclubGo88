@@ -46,6 +46,8 @@ public static class AdminGameEndpoints
     public const string JackpotPopPath = "/api/admin/games/{id:int}/jackpot-pop";
     public const string BaccaratResultPath = "/api/admin/games/{id:int}/baccarat-result";
     public const string BaccaratTablePath = "/api/admin/games/{id:int}/baccarat-table";
+    public const string RongHoKtekResultPath = "/api/admin/games/{id:int}/rongho-result";
+    public const string RongHoKtekTablePath = "/api/admin/games/{id:int}/rongho-table";
     public const string AviatorTablePath = "/api/admin/games/{id:int}/aviator-table";
     public const string AviatorCrashPath = "/api/admin/games/{id:int}/aviator-crash";
     public const string AviatorCrashNowPath = "/api/admin/games/{id:int}/aviator-crash-now";
@@ -65,6 +67,12 @@ public static class AdminGameEndpoints
     /// superadmin and CSRF checks, as every other set-result endpoint does: who may not write learns nothing about which gids there are.
     /// </summary>
     private static bool IsBaccarat(int id) => IsGameId(id) && Games.Baccarat.BaccaratVariants.Has((short)id);
+
+    /// <summary>
+    /// Rồng Hổ's version with a board: the Ktek bundle alone (2507, one table, one game). The Dual bundle 507 left this line with
+    /// cleanup 2E, and Rồng Hổ Live 320's results come from the live source, not from here.
+    /// </summary>
+    private const int RongHoKtekGameId = 2507;
 
     private const int MaxNoteLength = 500;
 
@@ -140,6 +148,18 @@ public static class AdminGameEndpoints
         app.MapGet(BaccaratResultPath, GetBaccaratResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BaccaratResultPath, SetBaccaratResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(BaccaratResultPath, ClearBaccaratResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        return app;
+    }
+
+    /// <summary>Rồng Hổ Ktek's set result and board.</summary>
+    public static WebApplication MapAdminRongHoKtekEndpoints(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        app.MapGet(RongHoKtekTablePath, GetRongHoKtekTableAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RongHoKtekResultPath, GetRongHoKtekResultAsync).Access(AdminLevel.Read).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(RongHoKtekResultPath, SetRongHoKtekResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapDelete(RongHoKtekResultPath, ClearRongHoKtekResultAsync).Access(AdminLevel.SuperadminWrite).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -1106,6 +1126,128 @@ public static class AdminGameEndpoints
         return TypedResults.Ok(new ClearResultResponse(cleared));
     }
 
+    // ---- Rồng Hổ Ktek set result (a coup kind 0..4, or the two cards 0..51) + table; superadmin + CSRF; audited. ----
+
+    private static async Task<IResult> GetRongHoKtekTableAsync(int id, HttpContext http, BackofficeAuth auth, RongHoKtekResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != RongHoKtekGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return Results.Content(await rongho.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> GetRongHoKtekResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoKtekResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != RongHoKtekGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        return TypedResults.Ok(new RongHoKtekResultResponse(ToRongHoKtekDto(await rongho.PendingAsync((short)id, ct).ConfigureAwait(false))));
+    }
+
+    private static async Task<IResult> SetRongHoKtekResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoKtekResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != RongHoKtekGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        SetRongHoKtekResultRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<SetRongHoKtekResultRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        // Exactly one choice: a coup kind alone, or both cards alone.
+        var byKind = request?.CoupKind is >= 0 and <= 4 && request.DragonCard is null && request.TigerCard is null;
+        var byCards = request?.CoupKind is null && IsRongHoCard(request?.DragonCard) && IsRongHoCard(request?.TigerCard);
+        if (request is null || !(byKind || byCards) || request.Note is { Length: > MaxNoteLength })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var outcome = await rongho.SetAsync(
+            (short)id, request.CoupKind, request.DragonCard, request.TigerCard,
+            session.Principal.UserId, session.Principal.Username, request.Note, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+
+        // The set is for the round running: refused between two rounds or in its last second ("closed"), and while the round
+        // has a jackpot ask ("popping") — 2507 has no jackpot, so only the family's older versions ever meet that one.
+        return outcome.Result switch
+        {
+            RongHoKtekResultSetResult.Ok => TypedResults.Ok(new RongHoKtekResultResponse(ToRongHoKtekDto(outcome.Pending), outcome.Gn)),
+            RongHoKtekResultSetResult.Closed => AdminHttp.Error(StatusCodes.Status409Conflict, "closed"),
+            RongHoKtekResultSetResult.Popping => AdminHttp.Error(StatusCodes.Status409Conflict, "popping"),
+            _ => AdminHttp.Error(StatusCodes.Status409Conflict, "disabled"),
+        };
+    }
+
+    private static async Task<IResult> ClearRongHoKtekResultAsync(int id, HttpContext http, BackofficeAuth auth, RongHoKtekResultAdmin rongho, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (id != RongHoKtekGameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var cleared = await rongho.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ClearResultResponse(cleared));
+    }
+
+    private static bool IsRongHoCard(int? value) => value is >= 0 and <= 51;
+
+    private static RongHoKtekResultDto? ToRongHoKtekDto(RongHoKtekResultOverrideRow? row) =>
+        row is null ? null : new RongHoKtekResultDto(row.CoupKind, row.DragonCard, row.TigerCard, row.CreatedBy, row.CreatedAt, row.Note);
+
     private static BaccaratResultDto? ToBaccaratDto(BaccaratResultOverrideRow? row) =>
         row is null ? null : new BaccaratResultDto(row.Winner, row.PlayerPair, row.BankerPair, row.CreatedBy, row.CreatedAt, row.Note);
 
@@ -1217,6 +1359,12 @@ public static class AdminGameEndpoints
     public sealed record BaccaratResultDto(int Winner, bool PlayerPair, bool BankerPair, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
 
     public sealed record BaccaratResultResponse(BaccaratResultDto? Result);
+
+    public sealed record SetRongHoKtekResultRequest(int? CoupKind, int? DragonCard, int? TigerCard, string? Note);
+
+    public sealed record RongHoKtekResultDto(int? CoupKind, int? DragonCard, int? TigerCard, string CreatedBy, DateTimeOffset CreatedAt, string? Note);
+
+    public sealed record RongHoKtekResultResponse(RongHoKtekResultDto? Result, long? Gn = null);
 }
 
 // The admin blocks of the games whose endpoints are mapped above (docs/KE-HOACH-TAI-CAU-TRUC.md §2.3 item 6, step B3): each its back-office
@@ -1252,6 +1400,14 @@ internal sealed class BaccaratAdminModule : IAdminModule
     public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<BaccaratResultAdmin>();
 
     public void MapEndpoints(WebApplication app) => app.MapAdminBaccaratEndpoints();
+}
+
+/// <summary>Rồng Hổ Ktek's admin block: its back-office service and endpoints.</summary>
+internal sealed class RongHoKtekAdminModule : IAdminModule
+{
+    public void AddServices(WebApplicationBuilder builder) => builder.Services.AddSingleton<RongHoKtekResultAdmin>();
+
+    public void MapEndpoints(WebApplication app) => app.MapAdminRongHoKtekEndpoints();
 }
 
 /// <summary>Aviator's admin block: its back-office service and endpoints.</summary>
