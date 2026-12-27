@@ -124,6 +124,37 @@ public sealed partial class SocketGatewayTests
         Assert.False(plain.ContainsKey("jPEI"));
     }
 
+    /// <summary>The source tells its own jackpot (V812): the pages and the lobby show that one, and the history its pops, with nobody's share.</summary>
+    [Fact]
+    public async Task Xoc_Dia_Live_gen_B_shows_the_sources_jackpot_and_its_pops_while_the_source_tells_them()
+    {
+        await using var host = await LiveJackpotHostAsync(XocDiaLiveGenB);
+        var narrator = host.Services.GetRequiredService<LiveGenerationBNarrator<XocDiaLiveSevenGatesGame>>();
+        var source = new LiveSourceJackpotStore(host.Db.App);
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, 900, 6, LiveSourceGates.GateOf(XocDiaLiveGenB, 6), 777_000_000, "13:05 27-12"), Ct);
+        await source.RecordAsync(new LiveSourcePop(XocDiaLiveGenB, 901, 8, null, 5), Ct);
+        var feed = await LiveRoadAsync(host, XocDiaLiveGenB, ["4", "1"], () => narrator.Open && narrator.LastTold is { View.Results.Count: 2, Jackpot: > 0 });
+        var (page, table) = await JoinXocDiaLiveGenBAsync(host, await host.SignUpAsync("gbxdlj2", "gbxdljshow2"));
+        using var watching = page;
+        Assert.Equal(LiveJackpotSeed, table["tJpV"]!.GetValue<long>());
+
+        var session = await OpenLiveRoundAsync(host, feed, XocDiaLiveGenB);
+        await new LiveRoundStore(host.Db.App).RecordJackpotAsync(XocDiaLiveGenB, session, new LiveJackpotSighting(Amount: 654_321_000, AmountAtResult: 654_400_000), Ct);
+        await RevealLiveRoundAsync(host, feed, XocDiaLiveGenB, session, "2");
+        var told = await UntilGenerationBLiveAsync(page, 14006);
+        Assert.Equal((false, 654_400_000L), (told["iJp"]!.GetValue<bool>(), told["tJpV"]!.GetValue<long>()));
+        using (var lobby = await GenerationBMiniAsync(host, await host.SignUpAsync("gbxdlj3", "gbxdljshow3")))
+        {
+            Assert.Equal(654_400_000L, (await LobbyJackpotRowAsync(lobby, 10109)).Pool);
+        }
+
+        await SendTextAsync(page, XocDiaLiveGenBFrame("""{"cmd":14011}"""));
+        var line = Assert.Single((await UntilGenerationBLiveAsync(page, 14011))["jpl"]!.AsArray())!;
+        Assert.Equal(
+            (900L, 6L, 777_000_000L, "[]", "13:05 27-12"),
+            (line["sid"]!.GetValue<long>(), line["eid"]!.GetValue<long>(), line["tJpV"]!.GetValue<long>(), line["us"]!.ToJsonString(), line["T"]!.GetValue<string>()));
+    }
+
     /// <summary>A gen-B host on real time whose <paramref name="game"/> runs its jackpot — sign-up closed, as the lab has it —, no guests; the game open.</summary>
     private async Task<GameHostOverDatabase> LiveJackpotHostAsync(short game)
     {

@@ -478,6 +478,7 @@ internal static class LiveGenerationBHosting
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.AddCrowdTimeline();
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.TryAddSingleton<LiveSourceJackpotStore>();
         // The crowd's names, read once for every game of this wire whose virtual table is on.
         services.AddHostedService<LiveGenerationBCrowd>();
         var game = new TGame();

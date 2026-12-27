@@ -8,7 +8,8 @@ import './livejackpot.css'
 // dealer's, so there is nothing to set: the page shows the pot, the round on the table with its real money, and asks a pop on a gate of the
 // round taking bets. The round decides it once the dealer's result is in, just before it is settled; the gate is chosen here, apart from the
 // result, as the clients' rules pictures say. Shared by what each name staked on the gate, the guests' names too; the real players' shares
-// come from the house's capital. The shared parts and their shape: taixiuParts (txp-…); this page's own: livejackpot.css (lj-…).
+// come from the house's capital. While the table shows HITCLUB's own jackpot (V812) there is nothing to ask: the page shows that pot and its
+// pops. The shared parts and their shape: taixiuParts (txp-…); this page's own: livejackpot.css (lj-…).
 
 const POLL_MS = 2000
 const TICK_MS = 250
@@ -26,6 +27,7 @@ const REFUSED: Record<string, string> = {
   standing: 'Ván này đã có lệnh nổ rồi.',
   gate: 'Cửa không hợp lệ.',
   no_pool: 'Game này không có hũ.',
+  source: 'Bàn đang hiện hũ của HITCLUB, trang này không cho nổ được.',
 }
 
 type Gate = { gate: number; name: string; figure: ReactNode; cls: string }
@@ -120,6 +122,7 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
 
   const round = table?.round ?? null
   const pot = table?.jackpot ?? null
+  const source = table?.source ?? null
   const leftMs = round && round.status === 1 ? Math.max(0, new Date(round.closesAt).getTime() - (now + skew)) : 0
   const windowMs = round ? Math.max(1, new Date(round.closesAt).getTime() - new Date(round.opensAt).getTime()) : 1
   const standing = round ? pot?.asks.find((a) => a.gn === round.gn && a.status !== 3) ?? null : null
@@ -165,19 +168,26 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
       <header className="page-head">
         <div>
           <h1 className="page-title">{game.title} <span className="txp-dim">#{gid}</span></h1>
-          <p className="page-sub">
-            Kết quả ván là của dealer nên trang này không chỉnh kết quả. Hũ tự góp theo tiền cược mỗi ván và <b>chỉ nổ khi bạn đặt</b>, ở cửa bạn chọn,
-            không theo cửa dealer ra.
-          </p>
+          {source ? (
+            <p className="page-sub">
+              Bàn đang hiện <b>hũ thật của HITCLUB</b>, nổ khi bên đó nổ. Trang này chỉ để xem. Bàn mới hiện số hũ, chưa nổ và chưa trả hũ này cho
+              người chơi.
+            </p>
+          ) : (
+            <p className="page-sub">
+              Kết quả ván là của dealer nên trang này không chỉnh kết quả. Hũ tự góp theo tiền cược mỗi ván và <b>chỉ nổ khi bạn đặt</b>, ở cửa bạn chọn,
+              không theo cửa dealer ra.
+            </p>
+          )}
         </div>
         <span className={`txp-live${stale ? ' stale' : ''}`} role="status"><i />{table === null ? 'Đang tải…' : stale ? 'Mất kết nối, số liệu cũ' : 'Trực tiếp'}</span>
       </header>
 
       <section className="lj-stage" aria-label="Hũ và ván trên bàn">
         <div className="lj-pot">
-          <span className="lj-eyebrow">Hũ {game.eyebrow}</span>
-          <b className="lj-amount num">{pot ? <Money value={pot.amount} still={still} /> : '—'}</b>
-          <span className="lj-sub">{pot ? `Góp ${(pot.contributionBps / 100).toLocaleString('vi-VN')}% tiền cược, nổ xong về ${fmt(pot.seed)}` : ' '}</span>
+          <span className="lj-eyebrow">Hũ {game.eyebrow}{source ? ' của HITCLUB' : ''}</span>
+          <b className="lj-amount num">{source ?? pot ? <Money value={(source ?? pot)!.amount} still={still} /> : '—'}</b>
+          <span className="lj-sub">{source ? 'Cập nhật theo từng ván của dealer' : pot ? `Góp ${(pot.contributionBps / 100).toLocaleString('vi-VN')}% tiền cược, nổ xong về ${fmt(pot.seed)}` : ' '}</span>
         </div>
 
         <div className="lj-round">
@@ -188,17 +198,22 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
         </div>
         <div className="lj-time" aria-hidden="true"><i ref={(el) => { if (el) el.style.transform = `scaleX(${round?.status === 1 ? Math.min(1, leftMs / windowMs) : 0})` }} /></div>
 
-        <div className={`lj-gates g${game.gates.length}`} role="radiogroup" aria-label="Cửa nổ hũ">
+        <div className={`lj-gates g${game.gates.length}`} role={source ? 'group' : 'radiogroup'} aria-label={source ? 'Tiền thật từng cửa' : 'Cửa nổ hũ'}>
           {game.gates.map((g) => {
             const money = table?.gates.find((x) => x.gate === g.gate)
             const popped = standing?.gate === g.gate
-            return (
-              <button key={g.gate} type="button" role="radio" aria-checked={chosen === g.gate}
-                className={`lj-gate ${g.cls}${chosen === g.gate ? ' on' : ''}${popped ? ' popped' : ''}`} onClick={() => choose(g.gate)}>
+            const face = (
+              <>
                 {g.figure}
                 <span className="lj-name">{g.name}</span>
                 <span className="lj-real num">{money ? compact(money.stake) : '0'}<small>{money ? `${money.players} người thật` : 'chưa có người thật'}</small></span>
                 {popped ? <em>{standing.status === 2 ? 'Đã nổ' : 'Sẽ nổ'}</em> : null}
+              </>
+            )
+            return source ? <div key={g.gate} className={`lj-gate shown ${g.cls}${popped ? ' popped' : ''}`}>{face}</div> : (
+              <button key={g.gate} type="button" role="radio" aria-checked={chosen === g.gate}
+                className={`lj-gate ${g.cls}${chosen === g.gate ? ' on' : ''}${popped ? ' popped' : ''}`} onClick={() => choose(g.gate)}>
+                {face}
               </button>
             )
           })}
@@ -206,7 +221,21 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
       </section>
 
       <div className="lj-cols">
-        <section className="txp-card" aria-label="Nổ hũ">
+        {source ? <section className="txp-card" aria-label="HITCLUB nổ hũ">
+          <CardHead title="HITCLUB nổ hũ" sub="mới nhất trước" />
+          {source.pops.length === 0 ? <p className="txp-empty">Chưa ghi được lần nổ nào.</p> : (
+            <ul className="lj-list pops">
+              {source.pops.map((p) => (
+                <li key={p.gn}>
+                  <span className="lj-who"><b className="num">#{p.gn}</b><small>{p.eid === null ? 'chưa rõ cửa' : p.gate === null ? `cửa lạ (số ${p.eid})` : gateName(p.gate)}</small></span>
+                  <span className="lj-came">{p.amount === null ? <small>Vừa nổ, chờ HITCLUB báo số tiền</small> : <b className="num">{fmt(p.amount)}</b>}
+                    {p.otherEid !== null || p.otherAmount !== null ? <small>HITCLUB báo lại khác: {p.otherEid === null ? '' : `cửa số ${p.otherEid}`}{p.otherEid !== null && p.otherAmount !== null ? ', ' : ''}{p.otherAmount === null ? '' : fmt(p.otherAmount)}. Đang giữ lần báo đầu.</small> : null}</span>
+                  <small className="lj-by">{p.at ?? timeText(p.recordedAt)}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section> : <section className="txp-card" aria-label="Nổ hũ">
           <CardHead title="Nổ hũ" sub={chosen === null ? null : <>cửa <b>{gateName(chosen)}</b></>} />
           <label className="lj-note">
             <span>Ghi chú (không bắt buộc)</span>
@@ -220,7 +249,7 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
             Hũ nổ khi có kết quả dealer, ngay trước lúc trả thưởng, và chia theo tiền cược trên cửa cho mọi người cược cửa đó, kể cả tên khách
             trên bàn. Phần của người thật do vốn nhà cái trả. Cửa không có ai cược, hoặc ván bị huỷ, thì lệnh tự huỷ.
           </p>
-        </section>
+        </section>}
 
         <section className="txp-card" aria-label="Người thật trong ván">
           <CardHead title="Người thật trong ván" sub={table ? `${table.bettors.length} người` : null} />
@@ -238,8 +267,8 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
         </section>
       </div>
 
-      <section className="txp-card" aria-label="Lệnh nổ gần nhất">
-        <CardHead title="Lệnh nổ gần nhất" sub="mới nhất trước" />
+      {source && pot?.asks.length === 0 ? null : <section className="txp-card" aria-label="Lệnh nổ gần nhất">
+        <CardHead title={source ? 'Lệnh nổ của hũ tự góp trước đây' : 'Lệnh nổ gần nhất'} sub="mới nhất trước" />
         {!pot || pot.asks.length === 0 ? <p className="txp-empty">Chưa có lệnh nào.</p> : (
           <ul className="lj-list">
             {pot.asks.map((a) => (
@@ -255,7 +284,7 @@ export default function LiveJackpotPage({ gid, onExpired }: { gid: 2305 | 2306; 
             ))}
           </ul>
         )}
-      </section>
+      </section>}
       <Toasts list={toasts} />
     </div>
   )
