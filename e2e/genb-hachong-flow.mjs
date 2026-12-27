@@ -510,7 +510,7 @@ async function main(browser) {
     const popup = await until(() => ev((name) => window.__hh.popup(name), component), 20_000);
     await page.waitForTimeout(1_500);
     await shot(`popup-${component}`);
-    step(`${what} (${component}) opens without an error`, popup && rec.errors.slice(errorsBefore).every(known), { pressed, popup, errors: rec.errors.slice(errorsBefore, errorsBefore + 3) });
+    step(`${what} (${component}) opens without an error`, popup && rec.errors.length === errorsBefore, { pressed, popup, errors: rec.errors.slice(errorsBefore, errorsBefore + 3) });
     if (component === 'HHPopupFAQRemote') {
       // The "?" button's own pages: the portal serves two for the key hacHong, and the popup draws the first of them.
       const pages = await until(() => ev((name) => window.__hh.faqPages(name), component).then((p) => (p && p.pages >= 2 ? p : null)).catch(() => null), 20_000);

@@ -2,7 +2,7 @@
 // Bát Môn (601, the client's vgmn_99; docs/cong/go88/HOP-DONG-BAT-MON.md) through a gen B portal's client with its guests on (§8.5), on the
 // site e2e/genb-local.mjs makes (phase batmon-flow), in a phone's Chromium held landscape, driven through the client's own components.
 //   1. 601's switch opened on this run's database; logged in through the login popup (the captcha's answer read from the test database)
-//   2. the lobby: its jackpot table is the client's own defaults and vgmn_99 (profile jackpotConfig, §11); the tile's label = the pool
+//   2. the lobby: its jackpot table has vgmn_99 beside the client's own defaults (profile jackpotConfig, §11); the tile's label = the pool
 //   3. the tile: the scene; the round's guests counted, chips of theirs on every gate, the jackpot label = the pool
 //   4. a guest's chat line comes while the page watches, and the pool has grown by the round's end
 //   5. the admin's ask for gate 5 (the worker's jackpot-pop): that round stops all four wheels on it, the page shows the jackpot
@@ -101,6 +101,10 @@ function installHelpers() {
     },
     // Every single jackpot label the lobby's tiles hold, by tile id and index.
     labels() { const l = this.lobby(); return l ? Object.fromEntries([...l.mapSingleJackPotLobby].map(([k, v]) => [k, v && v.isValid ? v.string : null])) : null; },
+    // The lobby scrolled to a tile, as its own banner does (LobbyViewController.onScrollBanner): a label it does not show never counts up.
+    scrollTo(tile) { const l = this.lobby(); if (!l) return false; l.onScrollBanner(tile); return true; },
+    // The lobby asking for the jackpot rows again (WSMiniGamesHandle.subcribeGame): the pump pushes only what moved.
+    askJackpots() { const h = this.manager('WSMiniGamesHandle'); if (!h) return false; h.subcribeGame(true); return true; },
     // The jackpot table the lobby uses, against the client's own defaults: the games whose entry differs in either object.
     jackpotTable() {
       let m = null;
@@ -198,9 +202,18 @@ async function main(browser) {
 
   // 2.
   const table = await ev(() => window.__bm.jackpotTable());
-  step('the lobby\'s jackpot table: the client\'s own and vgmn_99', table && table.sortsKept && JSON.stringify([table.gameIdMapping, table.jackpots]) === '[["vgmn_99"],["vgmn_99"]]', table);
+  // The profile's table differs from the client's own by the games this backend added (88, 89, 98 since); 601's is among them.
+  step('the lobby\'s jackpot table: vgmn_99 among its jackpots, the client\'s own order kept', table && table.sortsKept && table.gameIdMapping.includes('vgmn_99') && table.jackpots.includes('vgmn_99'), table);
   const pool = () => Number(query('SELECT amount FROM game.jackpot_pool WHERE game_id = 601'));
-  const labelled = await until(async () => { const l = await ev(() => window.__bm.labels()); return digits(l?.vgmn_990) >= 50_000_000 ? l : null; }, 60_000);
+  // The tile is scrolled to first: a label the lobby hides has its scheduler paused and never counts up (LobbyViewController.hideNodeOutOfView2 +
+  // GameUtils.runAnimationMoneyWithColom). Asked more than once, for the lobby reads every other answer (isCountUpdateJackpot % 2) — as Hắc Hồng's flow.
+  await ev(() => window.__bm.scrollTo('vgmn_99'));
+  await page.waitForTimeout(1_000);
+  const labelled = await until(async () => {
+    await ev(() => window.__bm.askJackpots());
+    const l = await ev(() => window.__bm.labels());
+    return digits(l?.vgmn_990) >= 50_000_000 ? l : null;
+  }, 60_000, 3_000);
   await shot('lobby');
   step('the tile\'s jackpot label: the pool', labelled, labelled ?? await ev(() => window.__bm.labels()));
 
