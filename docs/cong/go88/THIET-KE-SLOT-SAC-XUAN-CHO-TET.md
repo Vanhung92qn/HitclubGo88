@@ -131,6 +131,19 @@ Hai trọng số được chọn để ra 95 %: bao lì xì và túi vàng cùng
 hai linh vật — nên đây là cần gạt mạnh nhất: 32 → 48 kéo tỉ lệ trả từ 88 % lên 112 %), và quý ở **103 phần vạn** mỗi ô của
 cuộn 2 đến 5, cần gạt nhỏ hơn (≈ 0,2 điểm một phần) để chỉnh nốt.
 
+### 4.4 Bảng DB (gói D, **đã làm**)
+
+`V1015_sacxuanchotet.sql`, mốc EF `20261228220000`: bảy dòng `game.cc30_slot_pool` GRAND (tier 4), **một quỹ mỗi mức cược**,
+hạt giống 20.000 xu **của chính mức đó** (800.000 ở mức 1 … 800.000.000 ở mức 7) và góp 100 phần vạn; `game.game_switch` 622
+**đóng**; một dòng `game.session_game` (không có lease — mỗi lượt quay của chính người chơi phục vụ nó, máy dò sau deploy đọc ở
+đó). Hai đầu của thang quỹ là số của chính bản ghi: `trialJpl` cho `9906_1_GRAND` 800.000 và `9906_7_GRAND` 800.010.000, tức
+800.000.000 cộng 1 % của lượt quay 1.000.000 vừa trừ.
+
+Không có bảng ván riêng: họ cc30 dùng kho phiên chung `game.cc30_slot_*`, ký quỹ `AccountKind.Cc30SlotJackpot` (67), tham chiếu
+`LedgerReferenceKind.Cc30SlotSession` (25). Không thêm loại tài khoản hay bảng ván nào, nên `ClosedSwitchSql`,
+`RoundReconciliationTests` và `CardTableSchemaTests` không phải sửa; `SlotSectionAdminTests` đếm `Cc30Slots.All` nên cũng không.
+Hai danh sách đếm game thì phải thêm 622, cùng commit: `MaintenanceWordsTests.ProductionGames` và `WireDialectTests.GenerationB`.
+
 ## 5. Chỗ ảnh luật không nói
 
 Ảnh luật ấn định bảng trả, hình lưới, trần hệ số, ngưỡng Scatter và ngưỡng hũ. Nó **không** nói: tỉ lệ ra từng ký hiệu, tỉ lệ ra
@@ -194,10 +207,10 @@ Của họ, không thêm câu nào: `Cc30SlotReconciliation` đọc theo `game_i
 |---|---|
 | `Games.Slots.Tests` | `Cc30WaysTests` (gói A: bậc trả thứ sáu, lưới cuộn không đều) · `SacXuanChoTetRulesTests` (hình lưới và ô trống, All Ways hai đầu, Wild chỉ cuộn 2-5, công thức nhân, phép rơi, vòng miễn phí và hũ, bảy mức cược và bảy quỹ, ba lệnh admin) · `SacXuanChoTetRecordedTests` (đánh lại **cả 17 khung** của bản ghi, và sáu lần rơi) · `SacXuanChoTetRtpTests` (tỉ lệ trả) |
 | `Platform.GameHost.Tests` | `SacXuanChoTetFramesTests` — so từng ô với TDATA (gói C) |
-| `Platform.Ledger.Tests` | `Cc30SlotSchemaTests` — mầm hũ của 622 khớp `SacXuanChoTetGame.Pools` (gói D) |
+| `Platform.Ledger.Tests` | `SacXuanChoTetSchemaTests` — đọc lại bảy dòng quỹ từ PostgreSQL thật và so từng mức với `SacXuanChoTetGame.Pools` và `.Ladder`, công tắc đóng, có dòng `game.session_game` (gói D) · `WireDialectTests` (622 trong danh sách đời B) |
 | `Platform.Identity.Tests` | `*Cc30Slot*`, `GenBAllGamesGuardTests`, `SlotSectionAdminTests` (gói C, D) |
 | `e2e` | `genb-sacxuanchotet-flow.mjs` + `cc30slot-admin.mjs` với `E2E_CC30_GAME=622` (gói F) |
 
 ## 12. Còn lại
 
-- Gói C (dây), D (migration), E (trang quản trị), F (chơi thử trên client thật) chưa làm.
+- Gói E (trang quản trị) và F (chơi thử trên client thật) chưa làm. Gói A, B, C, D xong.
