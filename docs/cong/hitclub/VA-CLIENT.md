@@ -1354,8 +1354,9 @@ Mười pha e2e của lead: numbergame, russianroulette, longtu, daovang, baucua
 
 Chưa kiểm: mọi thứ sau đăng nhập ngoài mười pha đó, P2 với bot thật.
 
-### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon (27/12, phiếu 04), sau bản build `e8e90d79e`
+### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon, AK1 tên hình Ktek, NK1 rời game 9831 (27/12, phiếu 04), sau bản build `e8e90d79e`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/hitclub-m1` (chưa push), sau `e8e90d79e`:
-`547874e7e` SP1 (`T589/LobbyViewController.ts:406-410`, `T589/LobbyGameInfo.ts:23`, `:56-61`); `34676a127` HT1 (hai tệp hộp tài khoản ở `T627/`, Go88 `T626/`; còn lại cùng dòng). `1895772f1` BM1 (`T360/StaticPopupController5998.js:57-59`). `206869e69` SD1 (`ktek_rng_3998/scripts/T408/SwitchDynamicAsset3998.js:33-39`). Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
+`547874e7e` và `5faa27038` SP1 (`T589/LobbyViewController.ts:406-410`, `T589/LobbyGameInfo.ts:23`, `:56-65`); `34676a127` HT1 (hai tệp hộp tài khoản ở `T627/`, Go88 `T626/`; còn lại cùng dòng). `1895772f1` BM1 (`T360/StaticPopupController5998.js:57-59`). `206869e69` SD1 (`ktek_rng_3998/scripts/T408/SwitchDynamicAsset3998.js:33-39`). `8bd0776d0` AK1 (tên của 185 hình trong tám gói Ktek, không sửa mã). `735b2e534` NK1 (ba script của `ktek_slot_9831` và engine-patch).
+Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
 dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở sảnh từ 316 MB còn 70 MB.
