@@ -8,6 +8,29 @@ Mục mới nhất ở trên cùng.
 - **LT1**, cả hai cổng: mỗi dòng chat tới ném `rawData is not defined` (tham số mất lúc dịch ngược), nên hộp không tự cuộn và lịch sử trong máy không được cất. Vá ở nguồn, thử bằng Preview, đối chứng bằng bản
   build gói Y. Mục "Chờ gói Z" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md). Có bản build gói Z thì bỏ `rawData is not defined` khỏi `KNOWN` của `e2e/genb-longtu-flow.mjs`.
 
+## 2026-12-27 — Cò Quay Nga 611: trang chỉnh cầu (chat 24, gói 3)
+
+- **Việc**: bước 7 của phiếu 24 — trang admin của 611 (hợp đồng `docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md` mục 8.3, 8.4). Chép khuôn Tam Hoa 602
+  (V792), chính nó chép Bát Môn 601.
+- **Tệp chính**: `Persistence/Sql/V932_russianroulette_admin.sql` (mốc EF `20261228132000_RussianRouletteAdmin`),
+  `Backoffice/RussianRouletteResultAdmin.cs`, `Platform.Admin/AdminRussianRouletteEndpoints.cs` + một dòng ở `Program.cs`,
+  `web/src/RussianRoulette.tsx` + `russianroulette.css` + khối ở `api.ts` + mục ở `gamePages.tsx`, 611 vào `AutoLose.tsx`,
+  tuyến 611 ở `Backoffice/JackpotPopAdmin.cs`.
+- **Nghiệp vụ**: admin đặt **một cặp** — ai bắn trước (10 xanh / 11 đỏ) và viên nào có đạn (1..6) — áp lúc chốt cược ván đang chạy; người sống
+  **không bao giờ được hỏi**, nó suy từ cặp đó theo `Outcome.Of` (viên chẵn thì người bắn trước sống). Nổ hũ chỉ đặt được trên **một viên**:
+  lúc đóng cược viên đó có đạn, tay súng vẫn là người đã rút lúc mở. Thứ tự cần gạt giữ nguyên: đặt kết quả → nổ hũ → auto thua.
+- **Cạm bẫy**:
+  - 🔴 Cửa sổ đọc bàn **không được cấp** `drawn_starter`, `drawn_chamber`, `result_key`, `md5`: sửa gì trong hàm cũng không đọc ra được kết quả
+    rút lúc mở (bài kiểm khẳng định bằng `has_column_privilege` cho cả ba vai trò).
+  - `game.russianroulette_result_text` nhận `(bigint, smallint, smallint, text)`: gọi bằng số nguyên trần thì PostgreSQL báo `42883`
+    "function does not exist" — bài kiểm mở ván của 611 phải `::bigint` / `::smallint`.
+  - Công tắc hũ 611 nằm ở `deploy/compose.portal.yml`, không ở `deploy/compose.yml` ⇒ 611 thuộc danh sách `NotWritten` của
+    `JackpotPopAdminSwitchTests`, như 601 và 602.
+  - `.tbl.compact` của hệ thống có `min-width: 420px`: ở 390 px bảng lịch sử cuộn ngang vô cớ, phải hạ về 0 trong lớp gốc của trang.
+- **Kiểm**: `RussianRouletteAdminTests` 12/12 và `JackpotPopAdminSwitchTests` 25/25 trên PostgreSQL thật; `AdminHostListingTests` 2/2 sau khi
+  đóng băng lại hai danh sách (4 tuyến + 1 dịch vụ mới); `npm run build` (tsc --noEmit + vite) sạch; chụp trang bằng trình duyệt ẩn ở
+  390×844 và 1440×900, nền sáng và tối — không chỗ nào cuộn ngang.
+
 ## 2026-12-27 — Lượt deploy 19: trang quản trị Mèo Tài Lộc, khách ảo và chat Cò Quay Nga, captcha một màu (lead)
 
 - `146e9c375`, Hitclub 10:10, Go88 10:14, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V822 (captcha một màu), V862 (605 vào trang Mini Slot), V931 (khách ảo 611).
