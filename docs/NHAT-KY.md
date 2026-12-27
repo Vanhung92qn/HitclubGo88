@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): luật thuần + phép đo 95 % (chat 39, gói 1)
+
+- **Đọc xong cả game từ client, bản ghi và ảnh luật** trước khi viết dòng mã nào: `docs/cong/go88/HOP-DONG-LINH-CHAU.md` (dây, dẫn `tệp:dòng`) và
+  `docs/cong/go88/THIET-KE-SLOT-LINH-CHAU.md` (luật, số đã chọn, tỉ lệ trả). Bản slot cc30 **biến thể B** thứ hai của dòng (sau 621), 5×3 trên **20 đường cố định**
+  (dùng lớp `Games.Slots/Cc30/Lines.cs` của 625).
+- **Luật** (`backend/src/Games.Slots/LinhChau/**`, 4 tệp): viên **Linh Châu** ba bậc treo trên bàn — lượt tính tiền 45 % được một hệ số ×2/×5/×10; lượt miễn phí
+  được 2–3 hệ số **CỘNG** lại, nâng lên 4 sau một lượt có Wild mà không trúng và đóng ở lượt trúng kế tiếp. Vòng miễn phí 8 lượt, rút ở **đầu lượt** và **độc lập
+  với bàn** (24 / 60 / 149 phần vạn theo bậc châu); Wild trên lượt không trúng chỉ leo châu cho vòng SAU. Ba cây phát tài ở cuộn 2–4 của một lượt miễn phí nổ hũ
+  GRAND của mức cược — **không** kết thúc vòng. Bậc châu đi theo mức cược qua `game.cc30_slot_carry`.
+- **Tỉ lệ trả 95,26 %** (`LinhChauRtpTests`, 2 triệu lượt): đường lượt tính tiền 0,6026 · đường lượt miễn phí 0,3338 · hũ 0,0162. Tính chính xác trước (liệt kê đủ
+  tổ hợp một đường + phân phối dừng của bậc châu) ra 0,95036, rồi đo lại khớp. Một vòng miễn phí mỗi ~73 lượt; một lần nổ hũ mỗi ~101.900 lượt của một mức cược.
+- **Chín khung của bản ghi dựng lại được từng đường**: `LinhChauRulesTests.The_recorded_free_spins_pay_what_their_frames_said` so cả số đường, số ô, tên ký hiệu và
+  tiền từng đường với `pl` thật của server cũ. 33 bài xanh, 0 bỏ qua.
+- **Cạm bẫy đã gặp:**
+  - 🔴 **Khung `v1` của bản ghi là khung DỰNG SẴN của hướng dẫn**: `mx` là 15 ô `"2"` giống hệt nhau (sẽ trúng cả 20 đường) nhưng không trả đồng nào. Lấy nó làm
+    luật là sai ngay từ đầu; chỉ lấy `fg`/`fRe`/`fta`/`tFl`/`mul` của nó.
+  - 🔴 `Config9848.js:212` `INTRO_GAME_PLAY` là **văn bản chép nhầm từ game khác** (nói "15 JP", nhắc ký hiệu `[A]`, `[R]` không hề có). Bảy ảnh luật mới là luật.
+  - 🔴 `T565/DataStore9848.js:53` là `if (!u) { freeGameTrigger = u; }` — chỉ ghi bậc châu khi `tFl` **rỗng**. Khung phải gửi `tFl` 1–3 ở **mọi** bước, nếu không
+    bậc châu của client thành `undefined`.
+  - 🔴 Khoá pool phải đúng `9848_<1 ký tự>_GRAND`: `T565/SlotGameWriter9848.js:295` cắt tên bậc bằng `slice(7, 12)` — vị trí cố định, không tìm dấu `_`.
+  - Mảng `symbols` của `_frompack/SlotSymbol9848.prefab` **đảo hai mục cuối** so với thứ tự tên; client tra bằng **tên khung**, nên chỉ tên khung tin được.
+  - `pl` trường thứ năm là **tổng** các hệ số, không phải tích và không phải tỉ lệ trả (kiểm bằng bốn điểm của bản ghi: 7 = 2+5, 20 = 5+5+10, 19 = 2+10+5+2, 9 = 2+5+2).
+- **Đột biến đã thử**: `MultiplierSum` đổi `Sum()` → `Max()` ⇒ 9 bài khung bản ghi ĐỎ; trọng số Wild 500 → 900 ⇒ `LinhChauRtpTests` ĐỎ. Khôi phục bằng **ghi tệp
+  mới** (mtime mới) rồi `dotnet build --no-incremental` ⇒ 33 bài xanh lại.
+- Còn lại: migration (gói 2), khung + sảnh + lịch sử (gói 3), trang quản trị (gói 4), chơi thử trên client thật ở hai cổng (gói 5). Dòng danh mục trong
+  `docs/README.md` đi cùng gói 2, vì `tools/doc_refs.py` đòi game trong danh mục phải có công tắc trong migration.
+
 ## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
 
 - **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ
