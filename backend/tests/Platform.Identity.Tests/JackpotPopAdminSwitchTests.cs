@@ -56,6 +56,12 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     /// </summary>
     private static readonly short[] RetiredPools = [12, 16, 427, 501, 506, 507, 508, 4156, 4158];
 
+    /// <summary>
+    /// The pools of games whose admin page is not written yet — Hắc Hồng 610 and Cò Quay Nga 611, popped meanwhile by the worker's
+    /// <c>jackpot-pop</c> alone. A page that pops one takes it off this list and adds it to <see cref="Popped"/>: the test below fails until then.
+    /// </summary>
+    private static readonly short[] WaitingForTheirPage = [610, 611];
+
     public static TheoryData<short, int?, int> Games
     {
         get
@@ -186,8 +192,8 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
     /// <summary>
     /// Bầu Cua's versions with a jackpot, pinned: a new one is added to <see cref="JackpotPopAdmin.BauCuaGameIds"/> on purpose. Every
-    /// pool of the migrated database is popped by this panel or is a retired game's, and every Bầu Cua version it pops has
-    /// one; Bầu Cua Bonus (3012) has none, and is not popped.
+    /// pool of the migrated database is popped by this panel, is a retired game's or waits for its page, and every Bầu Cua version it
+    /// pops has one; Bầu Cua Bonus (3012) has none, and is not popped.
     /// </summary>
     [Fact]
     public async Task Bau_Cua_versions_with_a_jackpot_are_pinned_and_every_pool_is_popped_somewhere()
@@ -207,15 +213,16 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
 
         // The read saw the pools: those of the games named here among them.
         Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 2009, 2012, 2305, 2306, 2506 });
-        Assert.Subset(pools.ToHashSet(), RetiredPools.ToHashSet());
+        short[] unpopped = [.. RetiredPools, .. WaitingForTheirPage];
+        Assert.Subset(pools.ToHashSet(), unpopped.ToHashSet());
         foreach (var gameId in pools)
         {
             Assert.True(
-                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || RetiredPools.Contains(gameId),
+                JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true) || unpopped.Contains(gameId),
                 $"game.jackpot_pool has game {gameId}, which no admin page pops.");
         }
 
-        Assert.All(RetiredPools, gameId => Assert.False(JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true)));
+        Assert.All(unpopped, gameId => Assert.False(JackpotPopAdmin.Pops(gameId, room: false) || JackpotPopAdmin.Pops(gameId, room: true)));
 
         Assert.All(JackpotPopAdmin.BauCuaGameIds, gameId => Assert.Contains(gameId, pools));
         Assert.DoesNotContain((short)3012, pools);
