@@ -189,6 +189,39 @@ public interface ICc30Slot
     Cc30SlotStep? Advance(string state, PlayCommand command, int argument, IRandomSource random);
 }
 
+/// <summary>
+/// A version whose client gambles what a finished session paid (<c>gg</c>, <see cref="PlayCommand.GambleSpin"/>): the round
+/// stakes that payment and keeps twice it or nothing. Only a version that declares this is ever asked one; for every other, a
+/// <c>gg</c> is a request the family does not serve.
+/// <para>
+/// A round is a session of its own, so the chain is read off the PREVIOUS session: how much it left and how many rounds it has
+/// used. The store reads both under the player's main account lock, which is the only place that can hold one win to one round
+/// (CLAUDE.md §3.1 rule 11).
+/// </para>
+/// </summary>
+public interface ICc30SlotGamble
+{
+    /// <summary>
+    /// What the next round of the chain may stake, read from the session it follows: what that session paid, where the version
+    /// will take it. 0 for a session that leaves nothing to gamble - one still open, one that paid nothing, one whose rounds are
+    /// used, or a payment the version will not double.
+    /// </summary>
+    /// <param name="state">The <see cref="Cc30SlotStep.State"/> of that session's last step.</param>
+    /// <param name="won">Everything that session paid into the wallet.</param>
+    long StakeOf(string state, long won);
+
+    /// <summary>
+    /// One round: the stake out of the wallet and twice it or nothing back, finished the moment it is answered
+    /// (<see cref="Cc30SlotStep.Next"/> null, always). Null for a round the version does not offer - a hand it does not know, a
+    /// stake it will not take, or a chain with no round left.
+    /// </summary>
+    /// <param name="bet">The bet of the session the stake came from: the round is booked at that level.</param>
+    /// <param name="stake">What <see cref="StakeOf"/> said, which is what the store charges.</param>
+    /// <param name="previous">The <see cref="Cc30SlotStep.State"/> of the session the round follows.</param>
+    /// <param name="chosen">The choice the player made, as their client sends it.</param>
+    Cc30SlotStep? Gamble(CoinBet bet, long stake, string previous, Cc30SlotLevers levers, int chosen, IRandomSource random);
+}
+
 /// <summary>Every version of the family this server runs. Another version joins here, and nowhere else in the family.</summary>
 public static class Cc30Slots
 {
@@ -203,6 +236,7 @@ public static class Cc30Slots
         new Games.Slots.TuLinh.TuLinhGame(),
         new Games.Slots.PitchRhythm.PitchRhythmGame(),
         new Games.Slots.ThoNgo.ThoNgoGame(),
+        new Games.Slots.Cleopatra.CleopatraGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

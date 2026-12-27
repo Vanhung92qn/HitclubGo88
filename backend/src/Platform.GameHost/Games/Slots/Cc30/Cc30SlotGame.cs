@@ -86,6 +86,8 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Cc30SpinOrder> _orders = new(StringComparer.Ordinal);
     private readonly Queue<string> _ordered = new();
+    private readonly Dictionary<string, Cc30GambleOrder> _gambles = new(StringComparer.Ordinal);
+    private readonly Queue<string> _gambled = new();
     private bool _joined;
 
     // The socket's trial play of the version, made at its first trial request; a join or a leave of trial play starts it afresh.
@@ -121,12 +123,14 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         Cc30SlotWire.FreeSpin => StepAsync(PlayCommand.FreeSpin, 0, commandId, stop),
         Cc30SlotWire.MiniGame => StepAsync(PlayCommand.MiniGame, Whole(data, Cc30SlotWire.CellKey, Cc30SlotWire.CellLongKey), commandId, stop),
         Cc30SlotWire.Respin => StepAsync(PlayCommand.Respin, 0, commandId, stop),
+        Cc30SlotWire.GambleSpin => GambleAsync(data, commandId, stop),
         Cc30SlotWire.LatestState => LatestAsync(stop),
         Cc30SlotWire.TrialSpin => TrialSpinAsync(data, commandId, stop),
         Cc30SlotWire.TrialFreeSpinOption => TrialStep(PlayCommand.FreeSpinOption, Whole(data, Cc30SlotWire.OptionKey, Cc30SlotWire.OptionLongKey), commandId),
         Cc30SlotWire.TrialFreeSpin => TrialStep(PlayCommand.FreeSpin, 0, commandId),
         Cc30SlotWire.TrialMiniGame => TrialStep(PlayCommand.MiniGame, Whole(data, Cc30SlotWire.CellKey, Cc30SlotWire.CellLongKey), commandId),
         Cc30SlotWire.TrialRespin => TrialStep(PlayCommand.Respin, 0, commandId),
+        Cc30SlotWire.TrialGamble => TrialGamble(data, commandId),
         Cc30SlotWire.TrialLeave => TrialLeave(commandId),
         _ => Ignored(eventName),
     };
@@ -216,6 +220,61 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         InTheGame();
         Answer(result, command, commandId);
         await WalletIfOverAsync(result, stop);
+    }
+
+    /// <summary>
+    /// <c>gg</c>: one gamble round, which is a session of its own — or, where the request stakes nothing, the player taking
+    /// their win instead (<see cref="CollectAsync"/>). What the round stakes is NOT taken from the request: the store reads the
+    /// player's newest session under their account lock and stakes what it paid (<see cref="Cc30SlotSessionStore.GambleAsync"/>).
+    /// A version with no gamble refuses every one of these.
+    /// </summary>
+    private async Task GambleAsync(JsonObject data, string? commandId, CancellationToken stop)
+    {
+        if (commandId is null)
+        {
+            return;
+        }
+
+        if (game.Slot is not ICc30SlotGamble)
+        {
+            Log.Refused(logger, PlayCommand.GambleSpin, Cc30SlotRefusal.OutOfTurn);
+            Refuse(Cc30SlotRefusal.OutOfTurn, PlayCommand.GambleSpin, commandId);
+            return;
+        }
+
+        var order = await GambleOrderAsync(commandId, Whole(data, Cc30SlotWire.CellKey, Cc30SlotWire.CellLongKey), stop);
+        if (Stakes(data) == 0)
+        {
+            await CollectAsync(order, commandId, stop);
+            return;
+        }
+
+        var result = await services.Store.GambleAsync(order, stop);
+        InTheGame();
+        Answer(result, PlayCommand.GambleSpin, commandId);
+        await WalletIfOverAsync(result, stop);
+    }
+
+    /// <summary>
+    /// The player collecting instead of gambling (<c>gg</c> with a <c>totalBet</c> of 0): no stake, no ledger entry, no row —
+    /// the money was paid into the wallet by the session that won it. Answered with the version's own frame, built from the
+    /// newest session so that the amount told is the one the player holds. Refused where there is nothing to collect, which is
+    /// what a client that has lost track of its session would ask.
+    /// </summary>
+    private async Task CollectAsync(Cc30GambleOrder order, string commandId, CancellationToken stop)
+    {
+        var newest = await services.Database.BoundedAsync(ct => services.Store.NewestAsync(socket.PlayerId, game.Slot.GameId, ct), stop);
+        InTheGame();
+        if (newest is not { Finished: true, SessionWon: > 0 }
+            || game.Frames.Collected(order.PublicId, newest.SessionWon, commandId) is not { } frame)
+        {
+            var refusal = newest is null ? Cc30SlotRefusal.NoSession : Cc30SlotRefusal.OutOfTurn;
+            Log.Refused(logger, PlayCommand.GambleSpin, refusal);
+            Refuse(refusal, PlayCommand.GambleSpin, commandId);
+            return;
+        }
+
+        socket.SendPrivate(Cc30SlotWire.StateUpdated, game.Frames.Dialect.StateUpdated(game.ServiceId, frame), game.ServiceId);
     }
 
     /// <summary>
@@ -392,6 +451,71 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
 
         Log.TrialRefused(logger, command, answer.Refusal);
         Refuse(answer.Refusal, command, commandId);
+    }
+
+    /// <summary><c>ggt</c>: a gamble round of trial play, all in memory (<see cref="Cc30SlotTrial"/>).</summary>
+    private Task TrialGamble(JsonObject data, string? commandId)
+    {
+        if (commandId is not null)
+        {
+            var receivedAt = services.Clock.NowMilliseconds;
+            TrialAnswer(
+                Trial().Gamble(
+                    Whole(data, Cc30SlotWire.CellKey, Cc30SlotWire.CellLongKey),
+                    Stakes(data),
+                    commandId,
+                    services.TrialRandom,
+                    receivedAt,
+                    services.Clock.NowMilliseconds),
+                PlayCommand.GambleSpin,
+                commandId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// What a gamble request says it stakes (<c>totalBet</c>). 🔴 Read for ONE thing: whether it is zero, which is the player
+    /// collecting. A request with no number, or one that is not a whole number, reads as zero — collecting moves no money, so
+    /// the unreadable request fails closed (CLAUDE.md §3.2 rule 16).
+    /// </summary>
+    private static long Stakes(JsonObject data) => data[Cc30SlotWire.StakeLongKey] switch
+    {
+        JsonValue value when value.TryGetValue<long>(out var number) => number,
+        JsonValue value when value.TryGetValue<string>(out var text) && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) => parsed,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// The order of a gamble round: a session id and a public id of its own, kept by command id as a paid spin's is, so the
+    /// same command sent again on this socket asks for the same round — and a collect sent again is answered with the same
+    /// frame.
+    /// </summary>
+    private async Task<Cc30GambleOrder> GambleOrderAsync(string commandId, int option, CancellationToken stop)
+    {
+        lock (_lock)
+        {
+            if (_gambles.TryGetValue(commandId, out var kept) && kept.Option == option)
+            {
+                return kept;
+            }
+        }
+
+        var sessionId = await services.Database.BoundedAsync(ct => services.Store.NextSessionIdAsync(ct), stop);
+        var order = new Cc30GambleOrder(sessionId, Guid.NewGuid(), game.Slot.GameId, socket.PlayerId, socket.LoginId, option, commandId);
+        lock (_lock)
+        {
+            if (_gambles.TryAdd(commandId, order))
+            {
+                _gambled.Enqueue(commandId);
+                while (_gambled.Count > OrdersKept)
+                {
+                    _gambles.Remove(_gambled.Dequeue());
+                }
+            }
+
+            return _gambles[commandId];
+        }
     }
 
     /// <summary>The order of a paid spin: kept by its command id, so the same command sent again on this socket is the same order.</summary>

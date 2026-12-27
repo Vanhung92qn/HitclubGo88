@@ -14,6 +14,15 @@ public sealed record Cc30SpinOrder(long SessionId, Guid PublicId, short GameId, 
 /// <param name="Argument">The option of <c>fo</c>, the cell of <c>mg</c>; 0 for <c>fg</c>.</param>
 public sealed record Cc30StepOrder(short GameId, long PlayerId, string CommandId, PlayCommand Command, int Argument);
 
+/// <summary>
+/// A gamble round as a command asks it (<c>gg</c>): a session of its own, so it carries a session id and a public id of its own,
+/// taken once for the command and kept for every attempt of it. What it stakes is NOT in the order - the store reads that off the
+/// session the round follows, under the player's account lock (<see cref="Games.Slots.Cc30.ICc30SlotGamble"/>); the client's own
+/// <c>totalBet</c> is only read for whether it is zero, which is the player collecting instead of gambling.
+/// </summary>
+/// <param name="Option">The choice the player made (the hand of Bí Mật Cleopatra: 1 left, 2 right).</param>
+public sealed record Cc30GambleOrder(long SessionId, Guid PublicId, short GameId, long PlayerId, long LoginId, int Option, string CommandId);
+
 /// <summary>Why a command was refused. Nothing was written.</summary>
 public enum Cc30SlotRefusal
 {

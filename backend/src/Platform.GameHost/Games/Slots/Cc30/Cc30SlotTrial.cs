@@ -129,6 +129,55 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         return Answer(commandId, command, moved, step, jackpotWon, receivedAt, repliedAt);
     }
 
+    /// <summary>
+    /// A gamble round of trial play (<c>ggt</c>), or the player collecting (a <paramref name="stake"/> of 0). As the paid one:
+    /// a round is a session of its own, of one step, and what it stakes is what the trial session before it won — never the
+    /// number the client sent, which is read only for whether it is zero.
+    /// </summary>
+    public Cc30SlotTrialAnswer Gamble(int option, long stake, string commandId, IRandomSource random, long receivedAt, long repliedAt)
+    {
+        if (Answered(commandId) is { } answered)
+        {
+            return new(answered, null);
+        }
+
+        if (slot is not ICc30SlotGamble gamble)
+        {
+            return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.OutOfTurn);
+        }
+
+        if (_session is not { } session)
+        {
+            return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.NoSession);
+        }
+
+        if (session.Next is not null)
+        {
+            return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.SessionOpen);
+        }
+
+        if (stake == 0)
+        {
+            if (session.Won < 1 || frames.Collected(Guid.NewGuid(), session.Won, commandId) is not { } collected)
+            {
+                return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.OutOfTurn);
+            }
+
+            Trialled(collected, receivedAt, repliedAt);
+            return new(Kept(commandId, collected), null);
+        }
+
+        var staking = gamble.StakeOf(session.State, session.Won);
+        if (staking < 1 || gamble.Gamble(session.Bet, staking, session.State, Cc30SlotLevers.None, option, random) is not { } step)
+        {
+            return Cc30SlotTrialAnswer.Refused(Cc30SlotRefusal.OutOfTurn);
+        }
+
+        var round = new Session(Guid.NewGuid(), session.Bet, 1, step.Next, step.State, step.Won);
+        _session = round;
+        return Answer(commandId, PlayCommand.GambleSpin, round, step, 0, receivedAt, repliedAt);
+    }
+
     private Cc30SlotTrialAnswer Answer(
         string commandId, PlayCommand command, Session session, Cc30SlotStep step, long jackpotWon, long receivedAt, long repliedAt)
     {
@@ -137,6 +186,19 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
             0, session.PublicId, slot.GameId, bet.BetLevel, bet.ExtraLevel, session.Version, commandId, command, step.Shown, step.Won,
             step.Pop?.Tier, jackpotWon, step.Pop?.Boost ?? 0, session.Won, step.Next is null);
         var frame = frames.Step(played, userId);
+        Trialled(frame, receivedAt, repliedAt);
+        if (step.Pop is { } pop)
+        {
+            // The pool as it stood when it popped, the boost apart: the client shows it so before the seed (TutorialMgr.ts:422-430).
+            frame[Cc30SlotWire.TrialPoolWonKey] = new JsonArray(Entry(slot.PoolBet(bet).BetLevel, pop.Tier, jackpotWon));
+        }
+
+        return new(Kept(commandId, frame), null);
+    }
+
+    /// <summary>What every frame of trial play carries over a paid one's: when it was asked and answered, and the trial's pools.</summary>
+    private void Trialled(JsonObject frame, long receivedAt, long repliedAt)
+    {
         frame[Cc30SlotWire.ReceivedAtKey] = receivedAt;
         frame[Cc30SlotWire.RepliedAtKey] = repliedAt;
 
@@ -144,12 +206,11 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
         frame[Cc30SlotWire.TrialModeKey] = true;
         frame[Cc30SlotWire.TrialWalletKey] = new JsonArray();
         frame[Cc30SlotWire.TrialPoolsKey] = PoolsShown();
-        if (step.Pop is { } pop)
-        {
-            // The pool as it stood when it popped, the boost apart: the client shows it so before the seed (TutorialMgr.ts:422-430).
-            frame[Cc30SlotWire.TrialPoolWonKey] = new JsonArray(Entry(slot.PoolBet(bet).BetLevel, pop.Tier, jackpotWon));
-        }
+    }
 
+    /// <summary>The frame as the command's answer, kept so that the command sent again is answered as it was.</summary>
+    private JsonObject Kept(string commandId, JsonObject frame)
+    {
         if (_answers.TryAdd(commandId, frame.DeepClone().AsObject()))
         {
             _answered.Enqueue(commandId);
@@ -159,7 +220,7 @@ internal sealed class Cc30SlotTrial(ICc30Slot slot, ICc30SlotFrames frames, stri
             }
         }
 
-        return new(frame, null);
+        return frame;
     }
 
     /// <summary>

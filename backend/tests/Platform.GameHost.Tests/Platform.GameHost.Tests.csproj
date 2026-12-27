@@ -103,6 +103,9 @@
          session the vendor's server played, a paid spin that lit the round and its eight free spins, one of them popping the GRAND
          (Slots/LinhChauFramesTests). -->
     <None Update="Slots/TutorialDataVND_9848.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bi Mat Cleopatra's tutorial as the client holds it (ktek_slot_9988/_frompack/TutorialData9988_VND.json), byte for byte: the five
+         sessions the vendor's server played, among them a bonus game of twelve frames and three gamble rounds (Slots/CleopatraFramesTests). -->
+    <None Update="Slots/TutorialData9988.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

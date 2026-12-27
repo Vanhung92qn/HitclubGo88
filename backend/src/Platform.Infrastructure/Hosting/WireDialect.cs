@@ -1,4 +1,5 @@
 using Games.Slots.AnKheTraVang;
+using Games.Slots.Cleopatra;
 using Games.Slots.LinhChau;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
@@ -82,8 +83,9 @@ public static class WireDialects
     /// docs/cong/go88/HOP-DONG-WITCHER.md), Hắc Thoại Ngộ Không (621, docs/cong/go88/HOP-DONG-NGO-KHONG.md), Linh Châu Ất Tỵ (623,
     /// docs/cong/go88/HOP-DONG-LINH-CHAU.md), Ăn Khế Trả Vàng (624,
     /// docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md), Sơn Tinh Thuỷ Tinh (625, docs/cong/go88/HOP-DONG-SON-TINH-THUY-TINH.md), Ngũ Long
-    /// (627, docs/cong/go88/HOP-DONG-NGU-LONG.md), Kho Báu Tứ Linh (628, docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md), Nhịp Điệu Sân Cỏ
-    /// (631, docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md) and Thỏ Ngố (632, docs/cong/go88/HOP-DONG-THO-NGO.md).
+    /// (627, docs/cong/go88/HOP-DONG-NGU-LONG.md), Kho Báu Tứ Linh (628, docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md), Bí Mật Cleopatra
+    /// (630, docs/cong/go88/HOP-DONG-BI-MAT-CLEOPATRA.md), Nhịp Điệu Sân Cỏ (631, docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md) and Thỏ
+    /// Ngố (632, docs/cong/go88/HOP-DONG-THO-NGO.md).
     /// A new one is a new id here, in the commit that composes it.
     /// </summary>
     public static PortalGames GamesOf(WireDialect dialect) => dialect switch
@@ -92,8 +94,8 @@ public static class WireDialects
         WireDialect.SimmsJson => new PortalGames([TaiXiuMd5Game.GameId, LoDeMd5Game.GameId, TwentyOfEightyGame.GameId, XiDachVariants.AutoDrawTo21GameId,
             BauCuaBonusGame.GameId, BatMonGame.GameId, TamHoaGame.GameId, DaoVangGame.GameId, PlinkoGame.GameId, NumberGameGame.GameId,
             HacHongGame.GameId, RussianRouletteGame.GameId, LongTuGame.GameId, WitcherGame.Gid, NgoKhongGame.Gid, LinhChauGame.Gid,
-            AnKheTraVangGame.Gid, SonTinhThuyTinhGame.Gid, NguLongGame.Gid, TuLinhGame.Gid, PitchRhythmGame.Gid, ThoNgoGame.Gid,
-            BauCuaMiniGame.GameId, SicboVariants.DragonGameId, BaccaratVariants.ClassicGameId]),
+            AnKheTraVangGame.Gid, SonTinhThuyTinhGame.Gid, NguLongGame.Gid, TuLinhGame.Gid, CleopatraGame.Gid, PitchRhythmGame.Gid,
+            ThoNgoGame.Gid, BauCuaMiniGame.GameId, SicboVariants.DragonGameId, BaccaratVariants.ClassicGameId]),
         _ => throw new InvalidOperationException($"No portal games are set for the wire {dialect}. Refusing to start."),
     };
 

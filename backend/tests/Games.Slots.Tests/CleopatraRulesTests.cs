@@ -245,7 +245,7 @@ public sealed class CleopatraRulesTests
         var bet = CleopatraGame.Ladder.Of("50")!.Value;
         var game = new CleopatraGame();
         var random = new Xoshiro(630_3);
-        var step = CleopatraGame.Opened(bet, CleopatraSpin.DrawFreeGame(random), null, false, OutcomeSource.Forced);
+        var step = Spun(bet, CleopatraSpin.DrawFreeGame(random), random);
         Assert.Equal(PlayCommand.FreeSpin, step.Next);
 
         for (var spin = 1; spin <= CleopatraSpin.FreeSpinsGiven; spin++)
@@ -461,9 +461,13 @@ public sealed class CleopatraRulesTests
                 continue;
             }
 
-            return CleopatraGame.Opened(bet, spin, null, false, OutcomeSource.Drawn).State;
+            return Spun(bet, spin, random).State;
         }
     }
+
+    /// <summary>A paid spin's step, its scarabs — however many — laid and drawn as the game lays them.</summary>
+    private static Cc30SlotStep Spun(CoinBet bet, CleopatraSpin spin, IRandomSource random) =>
+        CleopatraGame.Opened(bet, spin, CleopatraBonus.Open(spin.Matrix, random), false, OutcomeSource.Drawn);
 
     private static (int Reels, int Ways, int Pay) Shape(WayWin win) => (win.Reels, win.Ways, win.Pay);
 

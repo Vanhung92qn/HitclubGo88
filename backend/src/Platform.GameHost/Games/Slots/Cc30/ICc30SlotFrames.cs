@@ -62,6 +62,16 @@ internal interface ICc30SlotFrames
     JsonObject? HistoryRowMetaData(Cc30SessionLine line) => null;
 
     /// <summary>
+    /// The answer to a gamble request that stakes nothing — the player taking their win instead of gambling it
+    /// (<c>gg</c>/<c>ggt</c> with a <c>totalBet</c> of 0). No money moves and nothing is written, so there is no step to build a
+    /// frame from: the version writes one itself, out of the command and what the player keeps. Null for a version with no
+    /// gamble (<see cref="Games.Slots.Cc30.ICc30SlotGamble"/>), whose seat never asks.
+    /// </summary>
+    /// <param name="publicId">The id the frame carries: the command's own, taken once and kept for every attempt of it.</param>
+    /// <param name="won">What the player keeps: what their newest session paid.</param>
+    JsonObject? Collected(Guid publicId, long won, string commandId) => null;
+
+    /// <summary>
     /// The version's lines, as a row of getHistoryUserSpins tells them (<c>bettingLines</c>): read where the version pays fixed lines (its
     /// config's PAY_LINE_ALLWAYS false: cc-common r006/SlotBetCellHistory.ts:73; the slotlib cell r110/BetCellHistoryModule.ts:113-115);
     /// null for a version paying ways, whose cell shows its own text instead.

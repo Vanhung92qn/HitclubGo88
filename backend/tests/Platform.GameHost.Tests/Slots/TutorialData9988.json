@@ -1,0 +1,3400 @@
+[
+  [
+    {
+      "9988": {
+        "step": 1,
+        "data": {
+          "extend": {
+            "expiredTime": 60000,
+            "savedTimeOfPlaySession": 1582278077219
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "5",
+                "4",
+                "J",
+                "J",
+                "5",
+                "6",
+                "7",
+                "5",
+                "5",
+                "6",
+                "5",
+                "6",
+                "7",
+                "4",
+                "10"
+              ],
+              "gambleGame": 5,
+              "winAmount": 32000,
+              "payLines": [
+                "5;32000.00;4;2;32"
+              ]
+            },
+            "commandId": "ea4bf1718f5a48eb992a6299665e29bd"
+          },
+          "id": "1facb595-23fc-4aa5-9321-a9f30f508bd5",
+          "serviceId": "9988",
+          "commandId": "ea4bf1718f5a48eb992a6299665e29bd",
+          "version": 1,
+          "betId": "40",
+          "winAmount": 32000,
+          "normalGameMatrix": [
+            "5",
+            "4",
+            "J",
+            "J",
+            "5",
+            "6",
+            "7",
+            "5",
+            "5",
+            "6",
+            "5",
+            "6",
+            "7",
+            "4",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "5;32000.00;4;2;32"
+          ],
+          "normalGameWinAmount": 32000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "trialWallet": 1000022000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000100",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9988": {
+        "step": 2,
+        "data": {
+          "extend": {
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "5",
+                "J",
+                "2",
+                "7",
+                "8",
+                "J",
+                "6",
+                "A",
+                "8",
+                "4",
+                "7",
+                "2",
+                "2",
+                "3",
+                "3"
+              ]
+            },
+            "commandId": "77ce9bdea109478db06047b631513967"
+          },
+          "id": "86e59787-85bf-46d6-a4b6-3fe346d9b9f1",
+          "serviceId": "9988",
+          "commandId": "77ce9bdea109478db06047b631513967",
+          "version": 1,
+          "betId": "40",
+          "normalGameMatrix": [
+            "5",
+            "J",
+            "2",
+            "7",
+            "8",
+            "J",
+            "6",
+            "A",
+            "8",
+            "4",
+            "7",
+            "2",
+            "2",
+            "3",
+            "3"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "trialWallet": 100012000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9988": {
+        "step": 3,
+        "data": {
+          "extend": {
+            "expiredTime": 60000,
+            "savedTimeOfPlaySession": 1582278874479
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "2",
+                "4",
+                "J",
+                "J",
+                "2",
+                "6",
+                "7",
+                "2",
+                "2",
+                "6",
+                "2",
+                "6",
+                "7",
+                "5",
+                "10"
+              ],
+              "gambleGame": 5,
+              "winAmount": 1880000,
+              "payLines": [
+                "2;1880000.00;4;2;188"
+              ]
+            },
+            "commandId": "dcb46886d183465286fe200e0bd3cb1b"
+          },
+          "id": "af0f0e39-28dd-410b-8084-42765e0afd42",
+          "serviceId": "9988",
+          "commandId": "dcb46886d183465286fe200e0bd3cb1b",
+          "version": 1,
+          "betId": "50",
+          "updateTrialBet": 100000,
+          "winAmount": 1880000,
+          "normalGameMatrix": [
+            "2",
+            "4",
+            "J",
+            "J",
+            "2",
+            "6",
+            "7",
+            "2",
+            "2",
+            "6",
+            "2",
+            "6",
+            "7",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "2;1880000.00;4;2;188"
+          ],
+          "normalGameWinAmount": 1880000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "trialWallet": 101972000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9988": {
+        "step": 4,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "2",
+                "5",
+                "J",
+                "J",
+                "A",
+                "6",
+                "7",
+                "A",
+                "R",
+                "A",
+                "2",
+                "9",
+                "6",
+                "5",
+                "10"
+              ],
+              "freeGame": 10,
+              "bonus": [
+                "8;68"
+              ]
+            },
+            "commandId": "5103e34499844771b0444fd181d1947a"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "5103e34499844771b0444fd181d1947a",
+          "version": 1,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 10,
+          "freeGameTotal": 10,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 5,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "5",
+                "10",
+                "9",
+                "3",
+                "5",
+                "9",
+                "J",
+                "K",
+                "3",
+                "J",
+                "7",
+                "J",
+                "10",
+                "J",
+                "5"
+              ],
+              "winAmount": 130000,
+              "payLines": [
+                "5;90000.00;3;1;18;1",
+                "9;40000.00;3;1;8;1"
+              ]
+            },
+            "commandId": "eda482dbf7f642659a8697b5471c49af"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "eda482dbf7f642659a8697b5471c49af",
+          "version": 2,
+          "betId": "50",
+          "winAmount": 130000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 9,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 130000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 6,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "J",
+                "10",
+                "J",
+                "6",
+                "10",
+                "4",
+                "7",
+                "6",
+                "9",
+                "9",
+                "9",
+                "5",
+                "5",
+                "3",
+                "J"
+              ]
+            },
+            "commandId": "e9682404e0984dab9ccce572cad4a440"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "e9682404e0984dab9ccce572cad4a440",
+          "version": 3,
+          "betId": "50",
+          "winAmount": 130000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 8,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 130000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 7,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "3",
+                "2",
+                "8",
+                "K",
+                "7",
+                "9",
+                "5",
+                "3",
+                "8",
+                "K",
+                "7",
+                "10",
+                "7",
+                "10",
+                "9"
+              ],
+              "winAmount": 1440000,
+              "payLines": [
+                "3;1200000.00;4;1;80;3",
+                "8;240000.00;4;1;16;3"
+              ]
+            },
+            "commandId": "debbbadf7bea4b219eff93fe4e9c9dfb"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "debbbadf7bea4b219eff93fe4e9c9dfb",
+          "version": 4,
+          "betId": "50",
+          "winAmount": 1570000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 7,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 1570000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 8,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "J",
+                "6",
+                "J",
+                "8",
+                "9",
+                "4",
+                "3",
+                "8",
+                "6",
+                "5",
+                "J",
+                "4",
+                "7",
+                "5",
+                "3"
+              ]
+            },
+            "commandId": "5378cfc9c16d4a97983f127bf871bd64"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "5378cfc9c16d4a97983f127bf871bd64",
+          "version": 5,
+          "betId": "50",
+          "winAmount": 1570000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 6,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 1570000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 9,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "10",
+                "2",
+                "8",
+                "5",
+                "6",
+                "3",
+                "K",
+                "2",
+                "6",
+                "10",
+                "9",
+                "K",
+                "8",
+                "2",
+                "8"
+              ]
+            },
+            "commandId": "952b4b552a7442a4884e128ef558c553"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "952b4b552a7442a4884e128ef558c553",
+          "version": 6,
+          "betId": "50",
+          "winAmount": 1570000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 5,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 1570000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50002000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 10,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "K",
+                "4",
+                "5",
+                "K",
+                "6",
+                "6",
+                "7",
+                "K",
+                "K",
+                "K",
+                "K",
+                "K",
+                "7",
+                "K",
+                "K"
+              ],
+              "winAmount": 198720000,
+              "payLines": [
+                "7;32400000.00;5;27;40;6",
+                "6;54000000.00;5;36;50;6",
+                "4;63360000.00;5;24;88;6",
+                "5;48960000.00;5;24;68;6"
+              ],
+              "jackpotInfo": "AICAP_JP_5_GRAND;50002000.00"
+            },
+            "commandId": "6f62dcc96fab4c64ac61edf83f5d676e"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "6f62dcc96fab4c64ac61edf83f5d676e",
+          "version": 7,
+          "betId": "50",
+          "winAmount": 250292000,
+          "winJackpotAmount": 50002000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 4,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 200290000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 11,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "7",
+                "2",
+                "2",
+                "6",
+                "3",
+                "K",
+                "6",
+                "5",
+                "J",
+                "10",
+                "K",
+                "8",
+                "10",
+                "2",
+                "4"
+              ]
+            },
+            "commandId": "d22aa1b53ab244c7afb26ba21827cd1f"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "d22aa1b53ab244c7afb26ba21827cd1f",
+          "version": 8,
+          "betId": "50",
+          "winAmount": 250292000,
+          "winJackpotAmount": 50002000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 3,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 200290000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 12,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "K",
+                "8",
+                "2",
+                "9",
+                "5",
+                "5",
+                "10",
+                "9",
+                "5",
+                "5",
+                "8",
+                "8",
+                "4",
+                "10",
+                "9"
+              ],
+              "winAmount": 2880000,
+              "payLines": [
+                "5;2560000.00;4;2;32;8",
+                "9;320000.00;3;1;8;8"
+              ]
+            },
+            "commandId": "cb12070f257f49c4a04973651f1a766c"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "cb12070f257f49c4a04973651f1a766c",
+          "version": 9,
+          "betId": "50",
+          "winAmount": 253172000,
+          "winJackpotAmount": 50002000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 2,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 203170000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 13,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "K",
+                "2",
+                "5",
+                "K",
+                "6",
+                "6",
+                "7",
+                "K",
+                "K",
+                "K",
+                "K",
+                "K",
+                "7",
+                "2",
+                "2"
+              ],
+              "winAmount": 471960000,
+              "payLines": [
+                "7;16200000.00;5;9;40;9",
+                "2;419040000.00;5;24;388;9",
+                "6;19440000.00;4;18;24;9",
+                "5;17280000.00;4;12;32;9"
+              ]
+            },
+            "commandId": "1f46a8f04b8e42c890f33f6f9a190836"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "1f46a8f04b8e42c890f33f6f9a190836",
+          "version": 10,
+          "betId": "50",
+          "winAmount": 725132000,
+          "winJackpotAmount": 50002000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 1,
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 675130000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 101872000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 14,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "8;68"
+            ],
+            "bonus": [
+              "8;68"
+            ],
+            "totalBonusCredit": 68,
+            "expiredTime": 60000,
+            "savedTimeOfPlaySession": 1582282621734
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "7",
+                "J",
+                "8",
+                "K",
+                "6",
+                "4",
+                "4",
+                "K",
+                "8",
+                "8",
+                "3",
+                "10",
+                "2",
+                "K",
+                "2"
+              ],
+              "winAmount": 4100000,
+              "payLines": [
+                "7;600000.00;3;1;12;10",
+                "8;3200000.00;5;2;32;10",
+                "J;300000.00;3;1;6;10"
+              ]
+            },
+            "commandId": "8379ed238406422db5b80e2f3dc4ee0c"
+          },
+          "id": "cb3471d1-655c-4406-b32a-40b5e8f3a413",
+          "serviceId": "9988",
+          "commandId": "8379ed238406422db5b80e2f3dc4ee0c",
+          "version": 11,
+          "betId": "50",
+          "winAmount": 729232000,
+          "winJackpotAmount": 50002000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "J",
+            "A",
+            "6",
+            "7",
+            "A",
+            "R",
+            "A",
+            "2",
+            "9",
+            "6",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameTotal": 10,
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 679230000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "trialWallet": 1281104000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9988": {
+        "step": 15,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "totalBonusCredit": 310,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "2",
+                "5",
+                "J",
+                "R",
+                "R",
+                "R",
+                "7",
+                "R",
+                "8",
+                "R",
+                "2",
+                "4",
+                "4",
+                "5",
+                "10"
+              ],
+              "bonusGame": 3,
+              "bonus": [
+                "3;68",
+                "4;68",
+                "5;18",
+                "7;88",
+                "9;68"
+              ]
+            },
+            "commandId": "e906e611069942ef8f2d862932ee9529"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "e906e611069942ef8f2d862932ee9529",
+          "version": 1,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 16,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "R1",
+              "J",
+              "J",
+              "J",
+              "J"
+            ],
+            "totalBonusCredit": 848,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R1",
+                "J",
+                "J",
+                "J",
+                "J"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "J",
+                "R",
+                "J",
+                "R",
+                "R1",
+                "R",
+                "R",
+                "J",
+                "J"
+              ],
+              "bonusTransform": [
+                "1;8",
+                "3;68",
+                "4;68",
+                "5;18",
+                "7;88",
+                "9;68",
+                "11;88",
+                "12;18"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 848
+            },
+            "commandId": "d141434d946b41c5be075d8cd4712d94"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "d141434d946b41c5be075d8cd4712d94",
+          "version": 2,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 17,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "13;18"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "J"
+            ],
+            "totalBonusCredit": 866,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "J"
+              ],
+              "matrixTransform": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "J"
+              ],
+              "bonus": [
+                "13;18"
+              ],
+              "bonusTransform": [
+                "13;18"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 866
+            },
+            "commandId": "f6a9c896656944959af4c86cc6a0e4e2"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "f6a9c896656944959af4c86cc6a0e4e2",
+          "version": 3,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 18,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "4;38",
+              "13;18"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "J",
+              "J",
+              "J",
+              "R",
+              "J",
+              "J",
+              "J",
+              "J",
+              "J",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "J"
+            ],
+            "totalBonusCredit": 904,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "R",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "J"
+              ],
+              "matrixTransform": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "R",
+                "J",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "J"
+              ],
+              "bonus": [
+                "4;38",
+                "13;18"
+              ],
+              "bonusTransform": [
+                "4;38",
+                "13;18"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 904
+            },
+            "commandId": "18ec37af250d4ef2b057491fa432b6f7"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "18ec37af250d4ef2b057491fa432b6f7",
+          "version": 4,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 19,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "4;38",
+              "9;88",
+              "13;18"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "J",
+              "J",
+              "J",
+              "R",
+              "J",
+              "J",
+              "J",
+              "J",
+              "R",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "J"
+            ],
+            "totalBonusCredit": 992,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "R",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "J"
+              ],
+              "matrixTransform": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "R",
+                "J",
+                "J",
+                "J",
+                "J",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "J"
+              ],
+              "bonus": [
+                "4;38",
+                "9;88",
+                "13;18"
+              ],
+              "bonusTransform": [
+                "9;88",
+                "4;38",
+                "13;18"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 992
+            },
+            "commandId": "ee8a8088e5c74a0f96d235dba28fdbb8"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "ee8a8088e5c74a0f96d235dba28fdbb8",
+          "version": 5,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 20,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "4;38",
+              "5;18",
+              "7;68",
+              "9;88",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "J",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "J",
+              "R",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1166,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "J",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "J",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "J",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "4;38",
+                "5;18",
+                "7;68",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "4;38",
+                "5;18",
+                "7;68",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1166
+            },
+            "commandId": "9c2828f4a8f9425b8416c1a95b535b1c"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "9c2828f4a8f9425b8416c1a95b535b1c",
+          "version": 6,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 21,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "9;88",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "J",
+              "R",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1204,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "J",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "J",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1204
+            },
+            "commandId": "40b1492500ca438ca1007576bd6ebad8"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "40b1492500ca438ca1007576bd6ebad8",
+          "version": 7,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 22,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "8;88",
+              "9;88",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "R",
+              "R",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1292,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1292
+            },
+            "commandId": "3b8823a78fb44cd79ed22b85cada0fe8"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "3b8823a78fb44cd79ed22b85cada0fe8",
+          "version": 8,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 23,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "8;88",
+              "9;88",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "R",
+              "R",
+              "R1",
+              "J",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1292,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "J",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1292
+            },
+            "commandId": "934f59f0435a4952b41165d340c6f1bf"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "934f59f0435a4952b41165d340c6f1bf",
+          "version": 9,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 2,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 24,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "8;88",
+              "9;88",
+              "11;8",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "R",
+              "R",
+              "R1",
+              "R",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1300,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1300
+            },
+            "commandId": "7e2d68a47fc14dc7bd66e218306eeb3a"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "7e2d68a47fc14dc7bd66e218306eeb3a",
+          "version": 10,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 3,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 25,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "8;88",
+              "9;88",
+              "11;8",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "R",
+              "R",
+              "R1",
+              "R",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1300,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1300
+            },
+            "commandId": "efbb674ea2544c7ca0b1aca37e6752a7"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "efbb674ea2544c7ca0b1aca37e6752a7",
+          "version": 11,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 2,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 26,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "8;88",
+              "9;88",
+              "11;8",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "R",
+              "R",
+              "R1",
+              "R",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1300,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1300
+            },
+            "commandId": "9e18aee47f204f0aba4b238b7c84c66e"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "9e18aee47f204f0aba4b238b7c84c66e",
+          "version": 12,
+          "betId": "50",
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 27,
+        "data": {
+          "extend": {
+            "bonusListInNormal": [
+              "3;68",
+              "4;68",
+              "5;18",
+              "7;88",
+              "9;68"
+            ],
+            "bonus": [
+              "1;38",
+              "4;38",
+              "5;18",
+              "7;68",
+              "8;88",
+              "9;88",
+              "11;8",
+              "13;18",
+              "14;88"
+            ],
+            "bonus1": [
+              "0;424",
+              "10;424"
+            ],
+            "bonusMatrix": [
+              "R1",
+              "R",
+              "J",
+              "J",
+              "R",
+              "R",
+              "J",
+              "R",
+              "R",
+              "R",
+              "R1",
+              "R",
+              "J",
+              "R",
+              "R"
+            ],
+            "totalBonusCredit": 1300,
+            "expiredTime": 0,
+            "savedTimeOfPlaySession": 0
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "matrix": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "matrixTransform": [
+                "R1",
+                "R",
+                "J",
+                "J",
+                "R",
+                "R",
+                "J",
+                "R",
+                "R",
+                "R",
+                "R1",
+                "R",
+                "J",
+                "R",
+                "R"
+              ],
+              "bonus": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonusTransform": [
+                "1;38",
+                "4;38",
+                "5;18",
+                "7;68",
+                "8;88",
+                "9;88",
+                "11;8",
+                "13;18",
+                "14;88"
+              ],
+              "bonus1": [
+                "0;424",
+                "10;424"
+              ],
+              "bonus1Transform": [
+                "0;424",
+                "10;424"
+              ],
+              "totalBonusCredit": 1300,
+              "winAmount": 6500000
+            },
+            "commandId": "0fde620141f647028d2cc6c8d19a09c5"
+          },
+          "id": "f60ac860-bb3d-437a-a85c-9fcd93fbac2c",
+          "serviceId": "9988",
+          "commandId": "0fde620141f647028d2cc6c8d19a09c5",
+          "version": 13,
+          "betId": "50",
+          "winAmount": 6500000,
+          "normalGameMatrix": [
+            "2",
+            "5",
+            "J",
+            "R",
+            "R",
+            "R",
+            "7",
+            "R",
+            "8",
+            "R",
+            "2",
+            "4",
+            "4",
+            "5",
+            "10"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameTotal": 3,
+          "bonusPlayRemain": 1,
+          "isFinished": true,
+          "isTrialMode": true,
+          "trialWallet": 1287504000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ],
+          "isFinishedTutorial": true
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 28,
+        "data": {
+          "id": "66a6a02a-dec5-492c-9703-ad93231efa0b",
+          "serviceId": "9988",
+          "commandId": "0c4274e448b741ed870bf0a8c7d0bb9a",
+          "version": 14,
+          "winAmount": 6500000,
+          "expiredTime": 0,
+          "savedTimeOfPlaySession": 0,
+          "lastEvent": {
+            "gambleResult": {
+              "gambleSpin": 4
+            },
+            "commandId": "0c4274e448b741ed870bf0a8c7d0bb9a"
+          },
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1294004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 28,
+        "data": {
+          "id": "66a6a02a-dec5-492c-9703-ad93231efa0b",
+          "serviceId": "9988",
+          "commandId": "0c4274e448b741ed870bf0a8c7d0bb9a",
+          "version": 14,
+          "winAmount": 13000000,
+          "expiredTime": 0,
+          "savedTimeOfPlaySession": 0,
+          "lastEvent": {
+            "gambleResult": {
+              "gambleSpin": 4
+            },
+            "commandId": "0c4274e448b741ed870bf0a8c7d0bb9a"
+          },
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1294004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 28,
+        "data": {
+          "id": "66a6a02a-dec5-492c-9703-ad93231efa0b",
+          "serviceId": "9988",
+          "commandId": "0c4274e448b741ed870bf0a8c7d0bb9a",
+          "version": 14,
+          "winAmount": 13000000,
+          "expiredTime": 0,
+          "savedTimeOfPlaySession": 0,
+          "lastEvent": {
+            "gambleResult": {
+              "gambleSpin": 4
+            },
+            "commandId": "0c4274e448b741ed870bf0a8c7d0bb9a"
+          },
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1294004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 29,
+        "data": {
+          "id": "66a6a02a-dec5-492c-9703-ad93231efa0b",
+          "serviceId": "9988",
+          "commandId": "07a75adc73604d4f83df5e1aae9d5305",
+          "version": 15,
+          "winAmount": 26000000,
+          "expiredTime": 0,
+          "savedTimeOfPlaySession": 0,
+          "lastEvent": {
+            "gambleResult": {
+              "gambleSpin": 3
+            },
+            "commandId": "07a75adc73604d4f83df5e1aae9d5305"
+          },
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1300504000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 29,
+        "data": {
+          "id": "66a6a02a-dec5-492c-9703-ad93231efa0b",
+          "serviceId": "9988",
+          "commandId": "07a75adc73604d4f83df5e1aae9d5305",
+          "version": 15,
+          "winAmount": 26000000,
+          "expiredTime": 0,
+          "savedTimeOfPlaySession": 0,
+          "lastEvent": {
+            "gambleResult": {
+              "gambleSpin": 3
+            },
+            "commandId": "07a75adc73604d4f83df5e1aae9d5305"
+          },
+          "isFinished": false,
+          "isTrialMode": true,
+          "trialWallet": 1300504000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    },
+    {
+      "9988": {
+        "step": 30,
+        "data": {
+          "id": "66a6a02a-dec5-492c-9703-ad93231efa0b",
+          "serviceId": "9988",
+          "commandId": "439f55d166f84ba182580a081c797ae2",
+          "version": 16,
+          "expiredTime": 0,
+          "savedTimeOfPlaySession": 0,
+          "lastEvent": {
+            "gambleResult": {},
+            "commandId": "439f55d166f84ba182580a081c797ae2"
+          },
+          "isFinished": true,
+          "isTrialMode": true,
+          "trialWallet": 1281004000,
+          "trialJpl": [
+            "AICAP_JP_1_GRAND;250000",
+            "AICAP_JP_2_GRAND;500000",
+            "AICAP_JP_3_GRAND;2500000",
+            "AICAP_JP_4_GRAND;5000200",
+            "AICAP_JP_5_GRAND;50001000"
+          ]
+        }
+      }
+    }
+  ]
+]
