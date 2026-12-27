@@ -28,6 +28,7 @@ Platform.Infrastructure.Backoffice.CardStatsAdmin -> Platform.Infrastructure.Bac
 Platform.Infrastructure.Backoffice.CardTableActionsAdmin -> Platform.Infrastructure.Backoffice.CardTableActionsAdmin | Singleton
 Platform.Infrastructure.Backoffice.CardTablesAdmin -> Platform.Infrastructure.Backoffice.CardTablesAdmin | Singleton
 Platform.Infrastructure.Backoffice.Cc30SlotAdmin -> Platform.Infrastructure.Backoffice.Cc30SlotAdmin | Singleton
+Platform.Infrastructure.Backoffice.DaoVangAdmin -> Platform.Infrastructure.Backoffice.DaoVangAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameAdmin -> Platform.Infrastructure.Backoffice.GameAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameAutoLoseAdmin -> Platform.Infrastructure.Backoffice.GameAutoLoseAdmin | Singleton
 Platform.Infrastructure.Backoffice.GameResultAdmin -> Platform.Infrastructure.Backoffice.GameResultAdmin | Singleton
