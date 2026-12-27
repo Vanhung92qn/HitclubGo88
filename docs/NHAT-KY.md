@@ -55,6 +55,42 @@ Mục mới nhất ở trên cùng.
   quay miễn phí và báo client thiếu lượt. Cộng với luật đếm theo `commandId` của lead (lượt 34), năm chỗ đếm của bài nay đều qua `commandsSent` và đều chờ tới đủ.
 - **Hiện vật**: `…\scratchpad\e2e-hitclub\tulinh-hitclub-*.png` và `…\e2e-go88\tulinh-go88-*.png` (mở bàn, TOP UP, vào lại, FREE GAME, hũ nổ, hai lịch sử, sảnh).
 
+## 2026-12-28 — Sắc Xuân Chợ Tết 9906 (gid 622), slot Ktek lưới quả trám (chat 38)
+
+- **Game**: lưới **quả trám sáu cuộn** `[2,3,4,4,3,2]` = 18 ô, trả **All Ways hai đầu** (trái→phải và phải→trái, hai bộ đường trả `pl` / `rpl` riêng),
+  hai **linh vật** đứng hai đầu bàn (mèo trái, hổ phải), mỗi con một hệ số nhân riêng; có **phép rơi** (`ss`), 3 Scatter mở **10 lượt miễn phí**, một bậc hũ **GRAND**.
+  Bảy mức cược 1.000…1.000.000 xu (25 tín dụng một lượt, xu 40…40.000). Hệ số linh vật: bàn thường bắt đầu ×1 bước +1 trần ×5, vòng miễn phí bắt đầu ×2 bước +2 trần ×20.
+  Luật thuần ở `backend/src/Games.Slots/SacXuanChoTet/` (4 tệp), dây ở `Platform.GameHost/Games/Slots/SacXuanChoTet/SacXuanChoTetFrames.cs` (biến thể **B**, tên ngắn),
+  hợp đồng `docs/cong/go88/HOP-DONG-SAC-XUAN-CHO-TET.md`, chọn tỉ lệ `docs/cong/go88/THIET-KE-SLOT-SAC-XUAN-CHO-TET.md`.
+- **V1015** (mốc EF 20261228220000): **bảy quỹ GRAND**, một quỹ mỗi mức cược, mầm 20.000 xu **của chính mức đó** và góp 100 phần vạn; công tắc **đóng**; một dòng `game.session_game`.
+  Bảy khóa là bắt buộc: hai chỗ đọc của client cộng lại gọi đủ bảy — bốn thẻ mức cược đọc `9906_1_`, `_2_`, `_3_`, `_5_GRAND` (bỏ 4), còn `jackpotConfig.json` đọc `_4_`, `_6_`, `_7_`.
+  RTP đo **94,61 %** ở mức 1 và **94,74 %** ở mức 7, mỗi đầu 8 triệu lượt, hũ tính cả (`SacXuanChoTetRtpTests`).
+- 🔴 **Linh vật ăn một ký hiệu ĐÚNG MỘT LẦN** — lỗi đường tiền nặng nhất của phiếu, đọc dây (gói C) mới thấy luật (gói B) sai. Hệ số đếm **mọi** phong bao đang đứng trên bàn,
+  đúng ra chỉ đếm những cái **vừa rơi xuống**: lượt quay mới thì hai cách như nhau, nhưng mỗi bước rơi thì ký hiệu sống sót bị ăn lần hai, lần ba. Client là trọng tài: nó đánh dấu
+  ký hiệu đã bị ăn (`isPlayedParticle`) và chỉ xóa dấu khi ký hiệu bị nổ hoặc khi cuộn quay lại, rồi vẽ `lmul` của **server** lên con cuối cùng — server đếm thừa thì số trên màn hình nhảy
+  mà không có gì bay vào. Bản ghi của nhà cung cấp **không xử được** (không bước rơi nào trong đó có hệ số 2 hay 3). Sửa xong mất 7 điểm trả, phải chỉnh lại cuộn và đo lại.
+- 🔴 **Đọc MÃ NGUỒN client để hỏi “gói này có dính AK1 không” là SAI** — câu trả lời đúng nằm ở **bản build**. Em đã báo nhầm 9906 sạch vì cây nguồn đã được chat 04 vá rồi;
+  đo lại bản phục vụ: `hitclub-2612` và `*-2712z` có **13 tên khung ký hiệu mang đuôi băm** trong `ktek_slot_9906` (`2_bc4a339e`, `J_df71a894`, `JP_f2517323`…) trong khi `SlotSymbol9906.changeToSymbol`
+  tra theo tên trần ⇒ không ô nào vẽ; `*-2712b` đo ra **0**. Vậy **công tắc 622 mở cùng lần phát hành 2712b**. Ghi ngay cạnh ảnh: `backend/src/Platform.Admin/web/public/cc30/622/SOURCES.md`.
+- 🔴 **Chữ được VẼ không phải là mã**: mã 8 vẽ ra chữ **A**, mã 9 vẽ ra chữ **K**, trong khi Scatter của bản này là khung `"A"` (mã 13) và Wild là khung `"K"` (mã 12) — vì thế luật đổi tên
+  `LetterA`/`LetterK` thành `Eight`/`Nine`. Và `trang_18b14f4c5/` giữ `2.png`, `3.png`, `J.png`, `Q.png` ở **gốc** lẫn `2/2.png`, `2/3.png`, `2/J.png`, `2/Q.png` — hai tệp khác ảnh cùng tên.
+  Chỉ có uuid của `_frompack/SlotSymbol9906.prefab` nói đúng, tên tệp thì không.
+- **Cạm bẫy dây**: `ss` chỉ đi cùng bước **rơi** (lượt quay mới mà có `ss` thì `MainGameWriter9906.js:140-147` cho ký hiệu **thả xuống** thay vì quay cuộn — 9831 gửi mọi bước, bản này cấm);
+  `pro` **không gửi**; một đường trả là **sáu** trường chứ không phải năm như cả họ; `flmul`/`frmul` chỉ đi ở lượt **trao** vòng miễn phí và ở lần vào lại khi vòng đó còn nợ; cú nổ gửi `jp`
+  **một mình**, không `jpAmt`, không phần nhà cái. Lệnh admin “nổ hũ” rơi vào **lượt miễn phí đầu tiên**, không phải lượt trả tiền.
+- **Cạm bẫy e2e**: `BetDetailHistory9906` cho **mỗi lần rơi một dòng** (“Respin1”, “Respin2”…) rồi “Tổng kết” — khác 9831, **không có mũi tên chuyển lần rơi**. Và bốn nút `Cutscene/{BetHistory,
+  TotalWinPanel,JackpotWin,WinEffect}` trong `g9906L.fire` là **vỏ prefab rỗng** (0 con, 0 thành phần), nên mọi thứ bên trong phải tìm qua **lớp thành phần**, không bao giờ qua đường node.
+  Nhãn hũ của cảnh dùng `T322/Jackpot` dùng chung, không có `Jackpot9906` riêng.
+- **Chốt kiểm** (0 bỏ qua ở mọi bài): `SacXuanChoTetRulesTests`, `SacXuanChoTetRecordedTests` (đánh lại cả **17 khung** của bản ghi), `SacXuanChoTetRtpTests`, `SacXuanChoTetFramesTests`,
+  `Cc30SlotGridTests` 16/16, `Cc30StakeDeclarationTests` 4/4, `SacXuanChoTetSchemaTests` 1/1 trên PostgreSQL thật (cổng 55540), `WireDialectTests` 13/13, `LedgerCompactionTests` 20/20,
+  `GameStatusCoverageTests` 2/2, `LobbyGameNamesTests` 2/2, `MaintenanceWordsTests` 3/3, `GenBAllGamesGuardTests` 1/1, `SlotSectionAdminTests` 5/5, `GameHostCompositionTests` 4/4,
+  trọn `Platform.Architecture.Tests` 129/129, `dotnet build Platform.slnx` 0 lỗi, `doc_refs` OK.
+  **Đột biến** (đường tiền): V1015 mức 7 được cấp xu của mức 6 (20.000) thay vì của chính nó (40.000) ⇒ **đỏ đúng một bài**, đúng ở mầm của mức đó; khôi phục bằng tệp ghi mới + build `--no-incremental` ⇒ xanh lại.
+- **Chơi thử trên client thật** (`e2e/genb-sacxuanchotet-flow.mjs`, bản `*-2712b`): **Hitclub 32 PASS / 0 FAIL, Go88 32 PASS / 0 FAIL**. Mỗi cổng 6 phiên trong sổ, **0 giao dịch lệch**,
+  sổ khớp đến từng xu, bảy quỹ đọc lại đúng mầm (800.000 … 800.000.000), quỹ về đúng mầm sau cú nổ, và **mọi ký hiệu đứng trên lưới đều vẽ đúng ảnh của nó** (12 ký hiệu / 3.090 ô ở
+  Hitclub, 3.120 ô ở Go88). Đếm lệnh theo `cId` khác nhau, không đếm khung.
+- **Công tắc 622 vẫn đóng.** Trang quản trị có mục `622` và 14 ảnh chép nguyên byte (449.898 byte, Hitclub và Go88 băm khớp từng tệp).
+
 ## 2026-12-28 — Lượt 34: bảy game Ktek vào nền, công tắc còn đóng (lead)
 
 - **Vào main với công tắc đóng**: Baccarat Classic 2420 (chat 43), Kho Báu Tứ Linh 628 (chat 44), nửa sổ của Sicbo Super 3407 (chat 37), Thỏ Ngố 632 (chat 48), Linh Châu Ất Tỵ 623 (chat 39), Bí Mật Cleopatra 630 (chat 46), và gói 4a của Rồng Hổ
