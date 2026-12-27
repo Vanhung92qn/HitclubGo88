@@ -1232,7 +1232,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật, và một ván 
 ### Gói Y — bản build `fa790affa` (27/12, phiếu 04 việc 3), sau bản `5ae4efb7b`
 
 Mọi vá ở mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md): lỗi, vá, người chơi thấy gì khác, cách kiểm, số đo và các
-việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Đã build và kiểm 27/12, chưa phát hành** (kết quả ở cuối mục). Commit trên
+việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Đã build và kiểm 27/12, phát hành cùng gói Z** (kết quả ở cuối mục). Commit trên
 `portal/hitclub-m1` (chưa push), sau `5ae4efb7b`:
 
 | Commit | Vá |
@@ -1263,7 +1263,7 @@ việc còn chờ ghi ở đó. Thêm một vá chỉ Hitclub có: TR-1. **Đã 
 
 #### Kết quả build và kiểm gói Y (bản build `fa790affa`, 27/12)
 
-**Trạng thái: đã build và kiểm, không phát hành riêng: chủ duyệt 27/12 phát hành bản gộp ở mục gói Z.** Build bằng dòng lệnh như bản 26/12, 01:03–02:34, exit 0, ra `Client/_build/hitclub-2712/web-mobile`
+**Trạng thái: đã build và kiểm, không phát hành riêng: lên cùng gói Z 27/12 (mục dưới).** Build bằng dòng lệnh như bản 26/12, 01:03–02:34, exit 0, ra `Client/_build/hitclub-2712/web-mobile`
 (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về nhật ký editor và bản build (12 325 tệp). Hai dòng FAIL đã biết, như bản 26/12: thư mục của các bản editor KHÁC có tệp; kho của
   2.4.15 rỗng trước build.
@@ -1288,7 +1288,7 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
 
 ### Gói Z — bản build `e8e90d79e` (27/12, phiếu 04), sau bản `fa790affa`
 
-**Đã build và kiểm 27/12, chưa phát hành** (kết quả ở cuối mục). Bản build có cả gói Y; chủ duyệt 27/12 phát hành bản gộp khi kiểm xong. Lỗi, vá, người chơi thấy gì khác, số đo và các việc không vá: mục cùng tên của
+**Đã phát hành 27/12** (kết quả ở cuối mục). Bản build có cả gói Y; chủ duyệt 27/12 phát hành bản gộp. Lỗi, vá, người chơi thấy gì khác, số đo và các việc không vá: mục cùng tên của
 [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Thêm một vá chỉ Hitclub có: N11. Commit trên `portal/hitclub-m1` (chưa push), sau `fa790affa`:
 
 | Commit | Vá |
@@ -1329,7 +1329,7 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
 
 #### Kết quả build và kiểm gói Z (bản build `e8e90d79e`, 27/12)
 
-**Trạng thái: đã build và kiểm, chưa phát hành.** Mã bản phát hành `2f2efab19781e0c3`. Build bằng dòng lệnh như gói Y, 13:35–15:50 (máy bận nên lâu), exit 0, ra `Client/_build/hitclub-2712z/web-mobile` (thư mục mới).
+**Trạng thái: ĐÃ PHÁT HÀNH 27/12 18:06 (`hitclub-2712z`, bản phát hành `2f2efab19781e0c3`, thay `9e1b976fa12a99d5`).** Lead chạy mười pha e2e trên bản này, đều đạt; 609 mở ở Hitclub cùng lúc. Build bằng dòng lệnh như gói Y, 13:35–15:50 (máy bận nên lâu), exit 0, ra `Client/_build/hitclub-2712z/web-mobile` (thư mục mới).
 - `buildcheck.py post`: đạt mọi mục về bản build (12 325 tệp, 8 `script src`, không profile). Tệp nhật ký của editor không đọc được vì editor Go88 mở sẵn đang giữ nó, nên phần nhật ký kiểm trên đầu ra dòng lệnh
   (`dot-y/post-stdout.py`), như Go88 ở gói Y: 0 dòng lỗi, 58 gói. Ba dòng FAIL đã biết: kho của các bản editor khác (hai dòng), và ba dòng `Load profile failed: local://settings.json` chỉ có ở đầu ra dòng lệnh.
 - Bảng băm. Lệnh: `cd C:/Hitclubgo88/Client/_build/hitclub-2712z/web-mobile && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -b > ../sha256.txt && sha256sum ../sha256.txt`
@@ -1350,7 +1350,9 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn, so 
 Cạm bẫy: **mã thoát 0 của một bài trang không có nghĩa là bài đã chạy.** Máy đầy tải thì trang không vào được cảnh (`timeout …` nằm trong kết quả) mà kịch bản vẫn in `exit=0`: tám bài phải chạy lại. Luôn so từng số
 với một lượt đã biết là đúng.
 
-Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha e2e của lead, P2 với bot thật.
+Mười pha e2e của lead: numbergame, russianroulette, longtu, daovang, baucuabonus, lode, phone, totp, hachong, batmon.
+
+Chưa kiểm: mọi thứ sau đăng nhập ngoài mười pha đó, P2 với bot thật.
 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini (27/12, phiếu 04), sau bản build `e8e90d79e`
 
