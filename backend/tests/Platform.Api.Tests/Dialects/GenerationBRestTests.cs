@@ -85,7 +85,7 @@ public sealed class GenerationBRestTests
 
     [Theory]
     [MemberData(nameof(PortalsAndProfiles))]
-    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_four_keys(string portal, string path)
+    public async Task The_profile_differs_from_the_doors_temporary_one_in_exactly_twenty_five_keys(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
@@ -163,6 +163,7 @@ public sealed class GenerationBRestTests
         // commands (SimmsJsonRest.Phone.cs) — the popup opens on the "type a number" tab and the code goes to the player's inbox.
         // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
         // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
+        // nativeMapping, empty, since the owner's console line of 27/12: without it each client writes an error at its login screen.
         Assert.Equal(
             [
                 "activePhoneNumberData.isActiveSms: (absent) -> false",
@@ -209,6 +210,7 @@ public sealed class GenerationBRestTests
                 "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",
+                "nativeMapping: (absent) -> {}",
                 "numbergame.api: (absent) -> \"https://lab.example/numbergame/\"",
                 "numbergame.socket: (absent) -> \"wss://lab.example/ws/numbergame\"",
                 "otp.register: (absent) -> \"https://lab.example/api/user/totp/register\"",
