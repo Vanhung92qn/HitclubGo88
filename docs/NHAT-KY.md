@@ -3,13 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
-## 2026-12-28 — Lượt 35: Cung Hỷ Phát Tài, Khủng Long vào nền; trang admin 2420 và 632 (lead)
+## 2026-12-28 — Lượt 35: ba slot Ktek nữa vào nền, dây của Tụ Phú Quý, ba trang admin (lead)
 
-- **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ) và Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ). Trang chỉnh cầu Baccarat Classic 2420 (chat 43) và trang admin Thỏ Ngố 632 (chat 48). Số công tắc: 72.
+- **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ), Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ), Sắc Xuân Chợ Tết 622 (chat 38). Dây, đường REST và khách ảo của Tụ Phú Quý 3407 (chat 37). Trang chỉnh cầu Baccarat Classic 2420
+  (chat 43), trang admin Thỏ Ngố 632 (chat 48) và Bí Mật Cleopatra 630 (chat 46). Số công tắc: 73.
+- **Lượt nhân đôi của 630 đã có bài trên PostgreSQL thật** (`Cc30SlotGambleStoreTests`): gửi lại trên cùng socket và socket mới, hai lượt đua nhau trên một khoản thắng, mã phiên cũ hơn, sáu cửa từ chối. V1057 tách lượt nhân đôi khỏi tỉ lệ trả của máy trên trang admin.
+- **623: lịch sử cược trắng trơn trên client thật** vì ô của bản này đếm dấu phẩy trong `bettingLines`, nên cần chữ chứ không phải số. `ICc30SlotFrames.BettingLines` giờ là `JsonNode?`; mỗi bản tự chọn cách viết.
+- **Sáu game chờ bản client 2712b** vì tên hình trong gói (AK1): 621, 622, 623, 624, 628, 632. Mở chúng trên bản đang phát hành thì guồng có ô trống. 629, 630, 633, 2420, 3407 không cần bản đó.
 - **Bản client 2712b của Go88 cũng đã chơi thử đạt hết** trên server thật ở máy (13 luồng, gồm vào ra tám game Ktek). Cả hai cổng chờ chủ cho phát hành.
 - **Đột biến của `PortalStartUpTests`**: trả lại dòng cũ của `BaccaratHistoryStore` ⇒ đỏ ở cả hai cổng với đúng câu lỗi đã làm dừng deploy (`No house-banked version of Baccarat has this game id`, 324); khôi phục ⇒ xanh.
 - 🔴 **Bản slot không có hũ biến mất khỏi mục Slot của trang admin**: các hàm SQL của mục đó liệt kê bản cc30 bằng bảng quỹ `game.cc30_slot_pool`. 633 mở ra mà không có công tắc hay số liệu trên trang. Chat 49 thêm bảng `game.cc30_slot_version` (V1071); từ đó mỗi bản mới
   chèn một dòng vào bảng này, cạnh dòng `game.session_game`. 633 chỉ mở sau khi có V1071.
+- **Deploy lượt 34 xong ở cả hai cổng (04:31–04:44)**; máy dò game báo đỏ đúng hai bàn 2305, 2306. Nguồn HITCLUB ngừng gửi ván từ 04:04:47 và 04:05:02 ở cả hai cổng, trước khi Go88 được deploy, nên không phải do bản mới. `deploy-both.sh` dừng khi một cổng báo khác 0: phải tự chạy tiếp cổng kia.
 - **Hai bài đỏ vì máy quá tải, không phải vì mã**: `BaccaratGatewayTests.A_player_joins_bets_on_player_and_banker…` và `…The_bonus_tables_guests_sit_bet…` đặt cược theo đồng hồ của ván; máy chậm thì cược rơi ngoài giờ và bài đọc khung của ván sau. Chạy riêng thì xanh.
 
 ## 2026-12-28 — Cung Hỷ Phát Tài 9968 (gid 629), slot Ktek của họ cc30 (chat 45)
