@@ -83,8 +83,12 @@ public sealed record ThoNgoSpin(
         ? Slide.Formed.Count * ColumnFreeSpin
         : OpensFreeGame ? FreeSpins : 0;
 
-    /// <summary>Pays nothing and opens nothing: what an auto-lose draws until (docs/TINH-NANG-CHO-PHEP.md).</summary>
-    public bool IsBlank => WonMoney == 0 && Scatters == 0 && Slide.Formed.Count == 0;
+    /// <summary>
+    /// No line paid and no Scatter landed: what an auto-lose and an order for nothing draw until
+    /// (docs/TINH-NANG-CHO-PHEP.md). A WILD column that an earlier spin filled the box of still pays its hot bonus here,
+    /// because the player watched that box fill and the bonus was promised before this spin was ordered.
+    /// </summary>
+    public bool IsBlank => Wins.Count == 0 && Scatters == 0;
 
     /// <summary>
     /// What these cells do. The boxes collect first — which is what makes the WILD columns of this spin — and only then are the
@@ -275,29 +279,117 @@ public sealed record ThoNgoSpin(
     }
 
     /// <summary>
-    /// A paid spin, and a free spin, that pays nothing: the rabbit throws nothing and no Scatter lands. A WILD column that an
-    /// EARLIER spin had already filled the box of still stands and may still pay — the player watched that box fill, so
-    /// holding it back would be a lie on the screen; <see cref="IsBlank"/> says whether the spin really came out empty.
+    /// A paid spin, and a free spin, whose lines pay NOTHING: the rabbit throws nothing, no Scatter lands, and the reels are
+    /// drawn again until no line pays at all. A WILD column an EARLIER spin filled the box of still stands — the player
+    /// watched that box fill, so holding it back would be a lie on the screen — and still pays its hot bonus; what this does
+    /// is keep the forced spin from paying a LINE on top of it.
     /// </summary>
+    /// <remarks>
+    /// A line pays on a run of three, so no line pays exactly when each line's first three cells hold two different symbols
+    /// that are not wild. That can be laid when at least two of reels 1, 2 and 3 are free of a WILD column, and cannot when
+    /// two of the three are covered: every line then has one cell of its own to show and the run reaches three whatever it
+    /// is. Where it cannot, <see cref="Losing"/> lays the grid that pays LEAST.
+    /// </remarks>
     public static ThoNgoSpin DrawNothing(CoinBet bet, ThoNgoBoard before, bool free, int luckyReel, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(random);
-        // A box the player already filled turns its reel into a WILD column whatever this spin draws, so there is no blank
-        // draw to look for: drawing two thousand of them would only burn the clock.
-        if (ThoNgoSlide.Of(before, free, luckyReel).Formed.Count == 0)
+        var slide = ThoNgoSlide.Of(before, free, luckyReel);
+        var open = 0;
+        for (var reel = 0; reel < RunForAPay; reel++)
+        {
+            if (!slide.Covered(reel))
+            {
+                open++;
+            }
+        }
+
+        if (open >= 2)
         {
             for (var attempt = 0; attempt < SpinChooser.LosingDraws; attempt++)
             {
                 var spin = Draw(bet, before, free, luckyReel, random, nothing: true);
-                if (spin.IsBlank)
+                if (spin.Wins.Count == 0)
                 {
                     return spin;
                 }
             }
         }
 
-        // The board itself pays: a box the player filled turns its reel into a WILD column whatever this spin draws.
-        return Draw(bet, before, free, luckyReel, random, nothing: true);
+        int[] boxes = free
+            ? []
+            : ThoNgoReels.DrawBoxes(random, reel => slide.Boxes.Any(box => box.Reel == reel), slide.Covered);
+        return Read(bet, before, free, luckyReel, Losing(slide), [], [], boxes);
     }
+
+    /// <summary>How many cells a run must reach to pay: the first three reels decide whether a line pays at all.</summary>
+    private const int RunForAPay = 3;
+
+    /// <summary>
+    /// The grid that pays least under these WILD columns: one symbol over each whole reel, the eight tried against each
+    /// other. Every line sees the same columns, so every line can be held to the same least pay at the same time, and a grid
+    /// of whole reels reaches it — which makes this the least of ALL grids, not only of the plain ones. It is plain to look
+    /// at, and it is laid only where no grid pays nothing at all.
+    /// </summary>
+    private static short[] Losing(ThoNgoSlide slide)
+    {
+        var multipliers = slide.Multipliers;
+        var best = Array.Empty<short>();
+        var least = long.MaxValue;
+        var reels = new short[Reels];
+        var run = new short[Reels];
+        var at = new int[Reels];
+        while (true)
+        {
+            for (var reel = 0; reel < Reels; reel++)
+            {
+                reels[reel] = Cheapest[at[reel]];
+                run[reel] = slide.Covered(reel) ? Column : reels[reel];
+            }
+
+            var read = Pays.Read(run);
+            var multiplier = 0;
+            for (var reel = 0; reel < read.Run; reel++)
+            {
+                multiplier += MultiplierAt(run[reel], reel, multipliers);
+            }
+
+            var pay = PayRates.Pay(1, read.RateBp) * Math.Max(1, multiplier);
+            if (pay < least)
+            {
+                least = pay;
+                best = [.. reels];
+                if (least == 0)
+                {
+                    break;
+                }
+            }
+
+            var carry = Reels - 1;
+            while (carry >= 0 && ++at[carry] == Cheapest.Count)
+            {
+                at[carry] = 0;
+                carry--;
+            }
+
+            if (carry < 0)
+            {
+                break;
+            }
+        }
+
+        var cells = new short[Cells];
+        for (var reel = 0; reel < Reels; reel++)
+        {
+            for (var row = 0; row < Rows; row++)
+            {
+                cells[CellAt(reel, row)] = best[reel];
+            }
+        }
+
+        return cells;
+    }
+
+    /// <summary>The paying symbols from the one worth least, so a tie between two grids that pay the same takes the cheaper symbol.</summary>
+    private static readonly IReadOnlyList<short> Cheapest = [.. Paying.Reverse()];
 }

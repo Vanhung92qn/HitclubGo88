@@ -303,6 +303,55 @@ public sealed class ThoNgoRulesTests
         Assert.Equal(0, spin.Scatters);
     }
 
+    /// <summary>
+    /// 🔴 A forced loss still loses, whatever the board already promised: the WILD column a filled box made stands, and the
+    /// other four reels are drawn again until not one of the twenty-five lines pays (lead, 2026-12-28).
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void An_ordered_loss_pays_no_line_however_a_wild_column_stands(int reel)
+    {
+        var before = new ThoNgoBoard([], [Standing(reel, 2)], [], []);
+        var spin = ThoNgoSpin.DrawNothing(Bet, before, free: false, luckyReel: -1, new Xoshiro((ulong)(9_697_000 + reel)));
+
+        Assert.Empty(spin.Wins);
+        Assert.Equal(0, spin.LineMoney);
+        Assert.Equal(0, spin.WonMoney);
+        Assert.True(spin.IsBlank);
+        Assert.Equal([reel], spin.Slide.Standing.Select(column => column.Reel));   // and the column is still standing
+        Assert.Equal(Enumerable.Repeat(Column, Rows), spin.Matrix.Skip(reel * Rows).Take(Rows));
+    }
+
+    /// <summary>
+    /// 🔴 Two WILD columns over the first two reels leave every line one cell of its own to show, so the run reaches three
+    /// whatever it is and no grid pays nothing. The forced loss then lays the grid that pays LEAST: the cheapest symbol,
+    /// a run of three, and the two columns' multipliers over it.
+    /// </summary>
+    [Fact]
+    public void An_ordered_loss_under_two_columns_on_the_first_reels_pays_the_least_a_grid_can()
+    {
+        var before = new ThoNgoBoard([], [Standing(0, 2), Standing(1, 3)], [], []);
+        var spin = ThoNgoSpin.DrawNothing(Bet, before, free: false, luckyReel: -1, new Xoshiro(9_697_611));
+
+        Assert.Equal(Lines.Count, spin.Wins.Count);
+        Assert.All(spin.Wins, win => Assert.Equal((Jack, 3, 2L, 5), (win.Symbol, win.Run, win.Coins, win.Multiplier)));
+        Assert.Equal(Lines.Count * 2 * 5 * Bet.Coin, spin.LineMoney);
+
+        // Nothing cheaper exists: every other symbol's three pays more, and the run cannot be held under three.
+        foreach (var symbol in Paying.Where(symbol => symbol != Jack))
+        {
+            Assert.True(Pays.RateOf(symbol, 3) > Pays.RateOf(Jack, 3));
+        }
+    }
+
+    /// <summary>A WILD column of this multiplier standing over a reel, with two more spins to go and no Thập Cẩm in its box.</summary>
+    private static ThoNgoColumn Standing(int reel, int multiplier) =>
+        new(reel, multiplier, 3, Lucky: false, [Snow, Snow, Snow, Snow]);
+
     /// <summary>The operator's page reads the grid a step showed back out of the step's own record.</summary>
     [Fact]
     public void The_admin_grid_reads_back_the_cells_a_step_showed()

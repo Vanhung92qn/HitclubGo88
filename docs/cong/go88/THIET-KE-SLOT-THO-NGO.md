@@ -174,9 +174,25 @@ một dòng `game.game_switch` **đóng**, một dòng `game.session_game`.
 `ThoNgoOrders`: **Nổ hũ** (mở Free Game, rồi mỗi lượt miễn phí ném bánh thẳng vào Hộp May Mắn ⇒ lượt thứ hai nổ) ·
 **Mở Free Game** (3 Scatter) · **Không gì cả**.
 
-🔴 **"Không gì cả" và auto-thua không hủy được một Cột WILD mà người chơi đã nhìn thấy hộp đầy.** Lệnh chỉ làm thỏ không
-ném và Scatter không rơi; cột do các lượt trước làm đầy vẫn đứng và vẫn trả. Giấu nó đi là nói dối trên màn hình.
-`ThoNgoSpin.IsBlank` nói thật lượt đó có trắng hay không, và `DrawNothing` không quay vòng tìm cái không tồn tại.
+🔴 **"Không gì cả" và auto-thua: cột vẫn đứng, nhưng lượt đó vẫn phải thua** (lead chốt 28/12).
+
+- Cột WILD mà người chơi đã nhìn thấy hộp đầy thì **vẫn đứng và vẫn trả thưởng nóng của nó**. Giấu đi là nói dối trên màn
+  hình: hộp đầy là trạng thái người chơi đã thấy từ các lượt trước.
+- Nhưng **không đường nào được trả**: `DrawNothing` rút lại bốn cuộn còn lại cho tới khi cả 25 đường đều trắng.
+- Một đường trả khi chuỗi dài 3, nên "không đường nào trả" ⇔ **ba ô đầu của mọi đường có hai ký hiệu khác nhau không phải
+  wild**. Làm được khi **ít nhất hai trong ba cuộn 1, 2, 3 không bị Cột WILD phủ**; không làm được khi hai trong ba cuộn
+  đó bị phủ — lúc ấy mỗi đường chỉ còn một ô của riêng nó, chuỗi chạm 3 dù ô đó là gì.
+- Trường hợp không làm được thì lấy **lưới trả ít nhất**: `ThoNgoSpin.Losing` thử tám ký hiệu trên từng cuộn (mỗi cuộn
+  một ký hiệu) và lấy tổ hợp rẻ nhất. Mọi đường nhìn thấy cùng một bộ cột, nên giữ được mọi đường ở cùng mức rẻ nhất
+  cùng lúc — tức là **rẻ nhất trong MỌI lưới**, không chỉ trong các lưới "một cuộn một ký hiệu". Lưới đó trông phẳng, và
+  chỉ bày ra đúng ở chỗ không có lưới nào trả 0.
+- Ví dụ hai cột WILD ở cuộn 1 và 2: mọi đường thành `wild, wild, "9"` ⇒ chuỗi 3 của `"9"` = 2 xu, nhân hệ số của hai cột.
+  Đó là đáy, và `ThoNgoRulesTests.An_ordered_loss_under_two_columns_on_the_first_reels_pays_the_least_a_grid_can` ghim nó.
+- `ThoNgoSpin.IsBlank` nghĩa là **không đường nào trả và không Scatter nào rơi** — thưởng nóng của hộp đã đầy từ trước
+  không tính vào đó.
+
+**Đột biến đã làm** (28/12): bỏ vòng rút lại trong `DrawNothing` (`return spin;` ngay sau lần rút đầu) ⇒
+`An_ordered_loss_pays_no_line_however_a_wild_column_stands` ĐỎ ở cả năm vị trí cuộn. Khôi phục, xanh lại.
 
 ## 8. Sảnh, lịch sử, trang quản trị
 
