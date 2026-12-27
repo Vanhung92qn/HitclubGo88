@@ -2391,7 +2391,7 @@ Server không có chức năng này và không gửi `deleteLSCConfig`. Ảnh `t
 | Popup "CÀI ĐẶT" trong game | ô chọn giờ, "XÓA TOÀN BỘ", "LƯU" | LƯU báo "Không thể kết nối đến máy chủ, xin hãy thử lại." (đã bấm); XÓA TOÀN BỘ cũng vậy [đọc mã] |
 | Popup lịch sử cược của mọi game | thùng rác cạnh ô đen | hỏi "Bạn có chắc chắn muốn xóa lịch sử cược không?", XOÁ thì báo lỗi kết nối [đọc mã] |
 
-### Chờ gói Z — Number Game 609 và nút Back của các màn (27/12, phiếu 04), sau bản build `e0ac4b3df`
+### Chờ gói Z — Number Game 609, chat Keno 2415, đăng nhập hỏi mã và nút Back (27/12, phiếu 04), sau bản build `e0ac4b3df`
 
 **Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Gói Z build sau khi gói Y phát hành. Commit trên `portal/go88-m1` (chưa push),
 sau `e0ac4b3df`. Hitclub có đủ các vá này và thêm N11 (mục cùng tên của [`../hitclub/VA-CLIENT.md`](../hitclub/VA-CLIENT.md)): tới khi gói Z phát hành,
@@ -2406,6 +2406,10 @@ Hitclub chỉ chơi được 2 trong 6 bàn của 609.
 | `3f48b6b9f` | N9: bàn Supper, popup cược Next Combo | "Tài 37.5/Chẵn" thay cho "Tài 1.91/Chẵn" (1.91 là tỉ lệ, 37.5 là ngưỡng) |
 | `92dfb2f24` | N10: mở được hộp chat 609 | 🔴 **thêm hai nhãn tab "CHAT" và "CƯỢC MỚI" trên bảng vé: bản gốc giấu. CHỜ CHỦ DUYỆT trước khi build** |
 | `bcac853ca` | BCB5: nút Back của mọi màn dùng thanh đầu chung | không gì; hết một lỗi trong F12 khi rời màn trong giây đầu |
+| `ba9236f02` | K10: hộp chat Keno 2415 | đủ các dòng chat; trước đây mở màn ra chỉ thấy dòng cuối |
+| `4058065d7` | K11: mở được hộp chat Keno 2415 | 🔴 **thêm nhãn tab "CHAT" cạnh "CƯỢC MỚI": bản gốc giấu. CHỜ CHỦ DUYỆT trước khi build**, cùng câu hỏi với N10 |
+| `ca3035044` | LY1: thẻ khách hàng thân thiết trong hộp tài khoản | không gì; hết một lỗi trong F12 khi đóng hộp tài khoản trước lúc server trả lời |
+| `a35fa1223` | DN1: đăng nhập của tài khoản bật Authenticator | mỗi câu báo hiện một lần, không còn câu "Mã xác thực không được để trống!" lúc bấm OK ở ô 6 số |
 
 Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) §8. Gốc `assets/scripts/`, popup và cảnh ở `assets/subgames/numbergame/`. Dòng sau vá:
 - **N7** `T644/NumberGameController.ts:651-661`: `1311` vẽ như Keno vẽ `1211` (vá K5): cùng `tst` thì một lần, tên mình vàng, tên khác cam.
@@ -2418,6 +2422,14 @@ Lỗi gốc của N2–N10: [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md)
 - **N10** `NumberGame/NumberGame.fire`, node `CuocTab/TongOn` và `CuocTab/ChatOff`: bật, và dời về (-14,8; 359) và (-164,6; 381,7). Chỉ bật thôi thì chữ "CHAT" nằm sau ô chọn bàn;
   chỗ mới trùng chỗ hai nhãn đó trên bảng chat, nên đổi tab không nhảy. Bỏ N10 thì N7 không ai thấy.
 - **BCB5** `T638/HeaderUi.ts:383-384`: nút khoá một giây rồi bật lại; rời màn trong giây đó thì nút đã huỷ và engine ném `reading 'color'` ở `_updateColorTransition`. Thêm `cc.isValid`.
+- **K10** `T126/ChatKenoController.ts:87-91`: cùng lỗi và cùng cách vá với nửa sau của N7. Keno cắt còn 14 hàng, nên cả các dòng của lịch sử cũng ghi đè nhau.
+- **K11** `assets/subgames/keno/Keno/Keno.fire`, node `TongTab/ChatOff`: bật, đứng đúng chỗ của nó sẵn. Node `TongTab/TongOn` đang nằm đè lên đó nên dời từ x -113 về 36,6, trùng chỗ của nó
+  trên bảng chat.
+- **LY1** `T626/LayerLoyalty.ts:102-106`: hộp tài khoản hỏi `/loyalty/ext/v1/profile` mỗi lần mở; đóng hộp trước khi có trả lời thì engine đã đặt mọi ô của thẻ về null, và
+  `clearMilestoneItems` đọc `length` của null. Nay trả lời tới muộn thì bỏ. Hộp còn mở thì không có lỗi này, ở mọi độ trễ đã thử.
+- **DN1** `T619/PopupDangNhap.ts:453-455`, `:565-566` ([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md), mã 271). Lần gửi lại có mã 6 số thì không báo thiếu captcha; câu của 271 đã hiện ở `:518` nên
+  không hiện lần hai. Thứ client gửi lên không đổi.
+  - Không làm theo cách miễn 271 ở `:518` như 272–274: khi đó client giữ ảnh captcha đã dùng, người chơi đóng ô 6 số rồi đăng nhập lại thì bị báo "Mã xác thực không đúng" dù không gõ sai (đã đo).
 
 #### Kiểm bằng Preview (27/12)
 
@@ -2435,17 +2447,26 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 | N9, bốn cửa Next Combo | `Tài 1.91/…`, `Xỉu 1.96/…` | `Tài 37.5/…`, `Xỉu 37.5/…` |
 | N10, bấm chuột thật vào chỗ hai nhãn | không đổi gì | Vé cược → Chat → Vé cược; bấm tab đang mở thì không đổi gì |
 | BCB5, rời màn trong giây đầu | ném `reading 'color'` | 0 lỗi; ở lại thì nút vẫn bật lại sau 1 giây |
+| K10, lịch sử 2 dòng; rồi thêm 17 dòng; lịch sử 20 dòng | 1 dòng; 3 dòng; 1 dòng mới | 2 dòng; 19 dòng; 14 dòng cuối |
+| K11, bấm chuột thật vào nhãn | nhãn "CHAT" không có | Vé → Chat → Vé; bấm tab đang mở thì không đổi gì; gửi chat ra đúng khung `1211` |
+| LY1, đóng hộp tài khoản rồi trả lời mới tới | ném `reading 'length'` | 0 lỗi; thẻ có mốc thưởng vẫn vẽ đủ khi mở lại |
+| DN1, đăng nhập nợ mã | câu của server hiện hai lần | một lần |
+| DN1, bấm OK với mã sai; mã đúng | thêm "Mã xác thực không được để trống!" ở cả hai | chỉ "Mã OTP không đúng."; vào thẳng |
+| DN1, đóng ô 6 số rồi đăng nhập lại; sai mật khẩu; mã 209, 264, 270, 272, 273, 274, 552 | — | như trước |
 
 - Kiểm cú pháp TypeScript mọi tệp đã sửa: 0 lỗi. Editor biên dịch đủ (đếm ghi chú "Portal patch" trong bản biên dịch).
-- Ảnh: `Client/_anh-preview/goi-z-2712/` (ngoài repo). `n10-bon-anh.png` là bốn kiểu của N10 để chủ xem.
-- **Chưa kiểm**: pha e2e `numbergame-flow`, và `e2e/genb-baucuabonus-flow.mjs` sau khi bỏ `_updateColorTransition` khỏi `KNOWN`. Cả hai chạy trên bản build, nên chờ gói Z. Mọi thứ
-  sau đăng nhập trên server thật cũng chưa.
+- Ảnh: `Client/_anh-preview/goi-z-2712/` (ngoài repo). `n10-bon-anh.png` và `k11-bon-anh-keno.png` để chủ xem: hiện nay, chỉ bật nhãn, sau vá, bảng chat.
+- **Chưa kiểm**: pha e2e `numbergame-flow`, và `e2e/genb-baucuabonus-flow.mjs` sau khi bỏ `_updateColorTransition` khỏi `KNOWN`. Cả hai chạy trên bản build, nên chờ gói Z. Pha `totp-flow` cũng vậy (bỏ được ô
+  miễn LY1). Mọi thứ sau đăng nhập trên server thật cũng chưa. Máy chủ giả của bài DN1 làm theo luật server trong hợp đồng, không phải server thật.
 
 #### Không vá trong gói Z
 
 - **Đào Vàng 607, `T046/DaoVangRewardPanel.ts` `moveToScrollAnim`**: không tái hiện được. Rời màn lúc bảng thưởng đang chạy thì engine tự huỷ hẹn giờ, 0 lỗi; ép gọi hàm sau khi
   huỷ thì ra lỗi khác (`setAnimation`), không phải `_updateColorTransition`. Lỗi mà `e2e/genb-daovang-flow.mjs` bỏ qua nhiều khả năng là BCB5, từ nút Back của sảnh lúc vào game [SUY]. Bỏ
   `_updateColorTransition` khỏi `KNOWN` của tệp đó rồi chạy lại trên bản build gói Z; còn đỏ thì cần nguyên ngăn xếp.
-- **Keno 2415 có đúng hai lỗi như N10 và nửa sau của N7**: node `TongTab/ChatOff` tắt trong `Keno.fire` nên không mở được chat; `T126/ChatKenoController.ts:87` cắt hộp còn 14 hàng.
-  Chờ lead quyết (N10 của Keno cũng là thay đổi người chơi thấy).
+- **Câu hướng dẫn captcha ở popup đăng nhập ("Hãy nhập các ký tự màu xanh"): đã hiện sẵn, không cần vá.** Client mở `PopupDangNhapPublic.prefab` (`T641/CommonPrefabsManager.ts`,
+  `showPopupDangNhap`), prefab này đã nối `lbMessage`; `PopupDangNhap.prefab` thì chưa nối nhưng không nơi nào mở. Đo trên bản build chưa vá, hai cổng: câu của `c.message` hiện ngay trên hàng captcha,
+  không đè ô mật khẩu, ảnh hay nút, và ẩn theo captcha. Ảnh `captcha-dang-nhap-chua-va.png`.
+- **Mã 6 số sai thì một ô 6 số nữa mở chồng lên ô cũ** (`T619/PopupDangNhap.ts`, `processLoginWithEAuthenticator`): lỗi sẵn có, để nguyên; bỏ cuộc thì phải đóng hai lần;
+  đăng nhập được thì cả hai mất theo màn [SUY].
 - N3 (câu chạy ≤ 1 dòng), N5, N8: giữ như gốc, theo hợp đồng.
