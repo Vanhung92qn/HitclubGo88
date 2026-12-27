@@ -159,10 +159,10 @@ const VERSIONS = {
   },
   633: {
     name: 'Khủng Long (Hitclub/Go88)',
-    orders: ['Vòng quay miễn phí (5 lượt)', 'Không trúng gì'],
+    orders: ['Vòng quay miễn phí (5 lượt) — chỉ lượt thường', 'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)'],
     // 🔴 The family's first version with NO JACKPOT, so the order laid here is its free round and carries no tier at all
     // (ICc30Slot.Orders of KhungLongGame). Everything else the page does, it does the same as the others'.
-    pop: { kind: 1, tier: null, label: 'Vòng quay miễn phí (5 lượt)' },
+    pop: { kind: 1, tier: null, label: 'Vòng quay miễn phí (5 lượt) — chỉ lượt thường' },
     // V1070 writes no game.cc30_slot_pool row on purpose: the bundle has no jackpot class and the lobby tile names no pool
     // (docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md §6). The page says so in one line instead of drawing a table.
     poolsSay: null,

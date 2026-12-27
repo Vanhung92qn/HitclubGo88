@@ -26,26 +26,52 @@ public static class KhungLongFill
     public static KhungLongBoard Opening(IRandomSource random, bool fed, int scatters = 0)
     {
         ArgumentNullException.ThrowIfNull(random);
+        if (!fed)
+        {
+            return Calm(FirstSize, KhungLongBoard.FirstLevels, free: false, random);
+        }
+
+        return Filled(Blank(FirstSize, KhungLongBoard.FirstLevels), free: false, fed: true, random, scatters);
+    }
+
+    /// <summary>
+    /// The board a free spin of a STARVED session opens on (<see cref="KhungLong.KhungLongSession.Starved"/>): the session's
+    /// own size and food levels, and nobody able to eat. The ordinary <see cref="FreeOpening"/> is not this: a board it was
+    /// asked to leave unfed still feeds somebody about once in a thousand through <see cref="Pad"/>'s last resort, which on an
+    /// ordinary spin is a harmless crumb and under an auto-lose set to a hundred per cent is the brake slipping.
+    /// </summary>
+    public static KhungLongBoard FreeCalm(KhungLongBoard board, IRandomSource random)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        ArgumentNullException.ThrowIfNull(random);
+        return Calm(board.Size, board.Levels, free: true, random);
+    }
+
+    /// <summary>
+    /// A board no dinosaur on it can eat from. 🔴 A calm board has to be calm: an operator's "pays nothing", the auto-lose and
+    /// a starved round are this and nothing else. The filling can fail it on one board in about a thousand — a hole whose four
+    /// neighbours are four different dinosaurs has no colour left that none of them hunts, and takes the cheapest
+    /// (<see cref="Pad"/>). Drawing again is almost always enough; when it is not, placing the four in the CORNERS makes that
+    /// hole impossible — no cell of a board of five or more is beside two corners, so every hole has three colours to choose
+    /// from. A board the draw could not make calm is therefore made calm by hand, and nothing is thrown on a money path.
+    /// </summary>
+    private static KhungLongBoard Calm(int size, IReadOnlyList<int> levels, bool free, IRandomSource random)
+    {
         for (var tries = 0; tries < Tries; tries++)
         {
-            var board = Filled(Blank(FirstSize, KhungLongBoard.FirstLevels), free: false, fed: fed, random, scatters);
-            if (fed || !Feeds(board))
+            var board = Filled(Blank(size, levels), free, fed: false, random);
+            if (!Feeds(board))
             {
                 return board;
             }
         }
 
-        // 🔴 A calm board has to be calm: an operator's "pays nothing" and the auto-lose are this and nothing else. The filling
-        // can fail it on one board in about a thousand — a hole whose four neighbours are four different dinosaurs has no colour
-        // left that none of them hunts, and takes the cheapest (<see cref="Pad"/>). Placing the four in the CORNERS makes that
-        // hole impossible: no cell of a board of five or more is beside two corners, so every hole has three colours to choose
-        // from. A board the draw could not make calm is therefore made calm by hand, and nothing is thrown on a money path.
-        var corners = Blank(FirstSize, KhungLongBoard.FirstLevels).Cells.ToArray();
+        var corners = Blank(size, levels).Cells.ToArray();
         corners[0] = DinosaurOf(0);
-        corners[FirstSize - 1] = DinosaurOf(1);
-        corners[(FirstSize - 1) * FirstSize] = DinosaurOf(2);
-        corners[(FirstSize * FirstSize) - 1] = DinosaurOf(3);
-        return Filled(new KhungLongBoard(FirstSize, corners, KhungLongBoard.FirstLevels), free: false, fed: false, random);
+        corners[size - 1] = DinosaurOf(1);
+        corners[(size - 1) * size] = DinosaurOf(2);
+        corners[(size * size) - 1] = DinosaurOf(3);
+        return Filled(new KhungLongBoard(size, corners, levels), free, fed: false, random);
     }
 
     /// <summary>How many boards are drawn before the calm one is built by hand.</summary>

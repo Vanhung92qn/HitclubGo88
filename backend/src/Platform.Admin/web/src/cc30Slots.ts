@@ -383,10 +383,16 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
     // The T-Rex: the game's own face, and the one symbol that still reads at badge size (the food does not).
     badge: '/cc30/633/symbol-1.png',
     rtp: 94.79,
-    rtpSource: 'KhungLongRtpTests: 94,79% trên 2.000.000 lượt ở mức cược 7 (bản này KHÔNG có hũ, nên đây là tất cả)',
+    rtpSource: 'KhungLongRtpTests: 94,79% lượt thường trên 2.000.000 lượt ở mức cược 7, và 94,80% cho vòng MUA (340 xu) trên 40.000 lượt — bản này KHÔNG có hũ, nên đây là tất cả',
+    // 🔴 Cả hai lệnh chỉ áp cho lượt THƯỜNG (bậc phụ 0). Lượt mua (bậc phụ 1) đã trả tiền để có vòng miễn phí, nên nó không
+    // nhận lệnh nào; lệnh đang chờ vẫn nằm đó cho lượt thường kế tiếp, không bị ăn mất (KhungLongGame.Fits).
+    //
+    // 🔴 AUTO THUA thì KHÁC: nó vẫn bắt lượt mua. Lệnh nhắm một lượt, còn auto thua là tỉ lệ trên mọi lượt người chơi bấm —
+    // một cái nút mua bước qua được nó là cái phanh không giữ. Lượt mua trúng auto thua vẫn MỞ đủ 5 vòng (đó là thứ đã bán)
+    // nhưng không vòng nào ăn gì và không vòng nào đẻ thêm vòng: cả phiên trả 0 xu (KhungLongSession.Starved).
     orders: {
-      '1': 'Vòng quay miễn phí (5 lượt)',
-      '2': 'Không trúng gì',
+      '1': 'Vòng quay miễn phí (5 lượt) — chỉ lượt thường',
+      '2': 'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)',
     },
     art: {
       dir: '/cc30/633',

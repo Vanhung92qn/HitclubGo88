@@ -63,6 +63,12 @@
 //                       tile kts_9710, the join on the cc30 socket, a spin that pays nothing and two the server draws, a free round left
 //                       in the middle of and resumed from the tile again, a jackpot popped inside its round, both history popups, out to
 //                       the lobby), 631's switch opened on this run's own database by the script;
+//                       khunglong-flow is genb-khunglong-flow.mjs (Khủng Long 633 — the family's first version with NO JACKPOT at all
+//                       and the first with a BUY button on a variant C scene — through the client's own scene g9809: no line for
+//                       kts_9809 on the lobby's jackpot board, the join with its two extra levels, a spin that pays nothing and two the
+//                       server draws with their cascades, a free round left in the middle of and resumed from the tile again, the buy
+//                       button pressed for real, the bet history, out to the lobby), 633's switch opened on this run's own database by
+//                       the script — and 631's with it, so the lobby has a jackpot board for 633 to be absent from;
 //                       tulinh-flow is genb-tulinh-flow.mjs (Kho Báu Tứ Linh 628 — the family's first game whose extra bet BUYS the
 //                       beasts in gold, and the first with two free games to choose between — through the client's own scene g9991: the
 //                       lobby's five keyed jackpots of the tile kts_9991, the join on the cc30 socket, a spin that pays nothing and two
@@ -272,6 +278,7 @@ const SCRIPTS = {
   'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ankhe-flow': 'genb-ankhe-flow.mjs',
   'ngulong-flow': 'genb-ngulong-flow.mjs', 'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
   'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs', 'tulinh-flow': 'genb-tulinh-flow.mjs',
+  'khunglong-flow': 'genb-khunglong-flow.mjs',
   'thongo-flow': 'genb-thongo-flow.mjs',
   'ngokhong-flow': 'genb-ngokhong-flow.mjs',
   'cunghyphattai-flow': 'genb-cunghyphattai-flow.mjs',
@@ -1037,6 +1044,7 @@ for (const phase of code === 0 ? phases : []) {
       'baucuamini-flow': `---- ${portal}: Bầu Cua Mini 4012 (the client's ktmn_5998) through the page: the join, a round won, a round lost, out and back in`,
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
+      'khunglong-flow': `---- ${portal}: Khủng Long 633 (the client's kts_9809) through the page: no pool and no line on the jackpot board, the join, spins with their cascades, a free round left and resumed, the BUY button pressed, the bet history`,
       'tulinh-flow': `---- ${portal}: Kho Báu Tứ Linh 628 (the client's kts_9991) through the page: the join, spins, the choice of free games, TOP UP played, a FREE GAME left and resumed, the golden bowl's GRAND, both histories`,
       'thongo-flow': `---- ${portal}: Thỏ Ngố 632 (the client's kts_9697) through the page: four keyed jackpots, the join, spins, a free round the page was stopped inside and resumed, every pop of one round, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
