@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 (sáng) · Đối soát sổ cái nghỉ 30 phút giữa hai lượt (trước là 5): đỡ đọc ổ đĩa sáu lần
+
+- **Thấy gì.** Đo tải VPS sau lượt 18: PostgreSQL của mỗi cổng đã đọc hơn 4.200 GB từ ổ đĩa trong 10 ngày (Sunwin: 0,1 GB). `pg_stat_statements`:
+  hơn 90 % là các câu đối soát của `worker`. Mỗi lượt đọc trọn `ledger.entry`, `ledger.transaction` và các bảng ván, cứ 5 phút một lượt.
+  Container DB mỗi cổng có 512 MB bộ nhớ, DB đã ~2 GB, nên lượt nào cũng đọc lại từ ổ. Lượt dài dần theo sổ: 7 s ngày 20/12, 46 s ngày 27/12
+  (~95.000 giao dịch mỗi ngày).
+- **Sửa.** `ReconciliationOptions.Interval` 5 → 30 phút. Không bớt phép kiểm nào; cửa sổ của các phép kiểm theo ván vẫn mở từ lượt chạy xong
+  cuối trừ 2 giờ, nên không ván nào lọt. Ngưỡng "đối soát im" tự tính theo: 25 → 50 phút.
+- **Đánh đổi.** Sổ lệch thì trang Vận hành / Bảo trì báo chậm nhất sau nửa giờ, trước là 5 phút.
+- **Còn lại.** Nén sổ cái (P7b) giữ 30 ngày chi tiết, hai cổng chưa bật lịch: đêm đầu tiên có gì để nén là 16/01/2027. Bật lịch là xoá dòng đã nén
+  trên DB thật, phải hỏi chủ trước (`docs/VAN-HANH.md` §18).
+- **Tệp:** `ReconciliationOptions.cs`, `MaintenanceVerdict.cs` (chú thích), `MaintenanceVerdictTests.cs`, `CatchUpReconciliation*.cs` (câu ghi chú),
+  `docs/VAN-HANH.md` §6.
+
 ## 2026-12-27 — Lượt deploy 18: mở Cò Quay Nga, khách ảo Đào Vàng, bản sửa đăng nhập OTP, lệnh nổ hũ Plinko (lead)
 
 - `958939197`, Hitclub 09:02, Go88 09:05, game-probe PASS 56 game ở cả hai cổng. Migration: V881 (cài đặt khách ảo của 607), V891 (lệnh nổ hũ và quyền đọc của trang admin 608).
