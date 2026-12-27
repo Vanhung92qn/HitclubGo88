@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 34: bảy game Ktek vào nền, công tắc còn đóng (lead)
+
+- **Vào main với công tắc đóng**: Baccarat Classic 2420 (chat 43), Kho Báu Tứ Linh 628 (chat 44), nửa sổ của Sicbo Super 3407 (chat 37), Thỏ Ngố 632 (chat 48), Linh Châu Ất Tỵ 623 (chat 39), Bí Mật Cleopatra 630 (chat 46), và gói 4a của Rồng Hổ
+  Ktek 2507 (chat 50: đăng ký cược và trần đọc từ bàn, không ghi cứng một bản). Người chơi chưa thấy gì khác. Số công tắc: 70.
+- **Soát đường tiền một vòng**: phiên cược 2420 (khung `betInfos` mang nghĩa TỔNG, đổi cửa hai chiều ngay ở mép phiên), quỹ theo bậc của 628 và 632, bậc châu của 623, và lượt nhân đôi của 630: mức cược tiếp đọc từ phiên mới nhất dưới khoá ví, số client
+  gửi chỉ để biết có bằng 0 hay không (bằng 0 là lấy tiền về). `Cc30SlotSessionStore.GambleAsync` chưa có bài chạy trên PostgreSQL thật: chat 46 thêm ở gói 3, trước khi mở công tắc 630.
+- **Bản client 2712b của cả hai cổng đã build xong** (Hitclub `89847edc2ce4db31`, Go88 bảng băm `96e05d62…`), sáu vá SP1, HT1, BM1, SD1, AK1, NK1. Phát hành chờ chủ. 621 và 624 mở cùng lần phát hành đó.
+- `e2e/genb-sicbodragon-flow.mjs` không còn miễn trừ lỗi SD1: bản client đang thử đã có vá.
+- **Hàng chờ build của máy dev** (`H:\giao-viec\dot-4\hang.py`) viết lại: ai tới trước chạy trước, ba chỗ cho build (chỗ 2 và 3 chỉ mở khi còn 3 GB RAM trống), hai chỗ riêng cho lệnh test đã build sẵn. Trước đó ba lệnh test ngắn chiếm hết chỗ
+  trong khi năm lệnh build phải đợi.
+- 🔴 **Bài chơi thử Ktek phải đếm lệnh theo mã lệnh, không đếm khung.** Mã là `cId` ở client tên ngắn, `commandId` ở client tên dài. Câu trả lời chậm hơn khoảng 2 giây thì client gửi lại đúng lệnh cũ, cùng mã; server trả lại bước đã ghi, và client bỏ câu trả lời thứ hai (`gameStateSlot.js` xoá `gameCommandId`
+  sau lần đầu). `genb-pitchrhythm-flow` đỏ trên máy bận vì đếm 8 khung `fg` cho 7 lượt, trong khi sổ và tiền đúng. Năm bài (620, 624, 625, 627, 631) đổi sang `commandsSent`; bài của 621 đã đếm thế từ trước.
+- 🔴 **Trang admin của 628 hỏng khi ván còn mở**: `TuLinhGame.ReadGrid` đọc bàn TOP UP từ `After`, mà `game.slot_admin_seen` (V470) cắt `After` khỏi phiên chưa xong ⇒ `NullReferenceException`. Bước TOP UP nay mang bàn của chính nó (`TuLinhShown.TopUp`).
+  Bài chung của họ `Cc30SlotGridTests.Every_grid_of_a_version_is_one_a_page_can_draw` bắt được; làn chỉ chạy lớp test của riêng game nên không thấy. Phiếu slot Ktek sau này: chạy `*Cc30SlotGrid*` trước khi gửi gói.
+- **Lượt nhân đôi (`gg`) của 630 là một lệnh đặt cược**: nó mở phiên riêng và trừ ví, nên người bị cấm chơi game đó không được dùng. Lệnh mới chưa nằm trong `Cc30SlotGame.StakeRequests` nên cửa vào vẫn cho qua; nay có cả tên ngắn lẫn tên dài
+  (`Cc30StakeDeclarationTests` bắt được). Lượt nhân đôi của phiên chơi thử không có tiền nên vẫn đi tiếp.
+- Bàn mở đầu của 621 do client vẽ ngẫu nhiên, ký hiệu cao hai hàng che bớt ô, nên số ô có tên mỗi lần một khác (18 rồi 16). `genb-ngokhong-flow` từng đòi lần vào thứ hai không ít hơn lần đầu và đỏ oan; nay đòi ít nhất 12 ô, ô nào cũng đúng hình.
+- `genb-reenter-flow` nhận nhầm nút về sảnh của màn tải (`Canvas/LoadingScreen/BtnHome`) là đã vào bàn; nay bỏ qua nút nằm dưới `LoadingScreen`.
+- **Hũ Xóc Đĩa Live (2306) nổ thật lần hai** lúc 02:14, phiên 1037934: 1.870.980.797 xu trên cả hai cổng, khớp số HITCLUB, không lỗi. Hũ Tài Xỉu Live (2305) chưa nổ lần nào kể từ khi theo HITCLUB, nên vẫn chưa bật trả.
+- **Gộp hai nhánh cùng thêm một hàm cạnh nhau**: git xen kẽ thân hai hàm giống nhau (`LinhChauResult` và `ThoNgoResult` trong `HistoryRounds.cs`) thành ba xung đột rời. Đừng giữ cả hai ở từng chỗ: viết lại trọn hai hàm.
+
 ## 2026-12-28 — Kho Báu Tứ Linh 9991 (gid 628), slot Ktek thứ bảy của họ cc30 (chat 44)
 
 - **Game**: 5×3 trả 243 đường, tám bậc cược (25…62.500 xu một đường) nhân **năm bậc mua** (8/18/38/68/88 xu) — cược thật = `coin × extraCoins`, và tiền mua là tiền **mua tứ linh ra bản vàng**, chứ không phải mua vòng quay.
@@ -237,8 +258,6 @@ Mục mới nhất ở trên cùng.
   `Platform.GameHost.Tests`, `Platform.Ledger.Tests`, `Platform.Identity.Tests` đỏ ở **0 ms** kèm "Test Assembly Cleanup Failure" — trông
   như lỗi của mã mới. Chạy lại cùng lớp mà **thiếu** hai biến môi trường thì nó XANH (bài DB tự bỏ qua), đúng cái bẫy ở
   `00-CHUNG.md`. Sửa bằng `ALTER USER` trên container của làn rồi kiểm lại bằng một lần đăng nhập TCP thật.
-
-## 2026-12-27 — Lượt 32: mở Sicbo Dragon, trang chi tiết lịch sử của 621 (lead)
 
 ## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
