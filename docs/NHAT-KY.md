@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt 29: Bầu Cua Mini mở bát được, Sơn Tinh Thuỷ Tinh vào lại giữa phiên được (lead)
+
+- **4012**: số phiên đi ra dây là chuỗi `"#1333"` ở khung bàn, `le.gn` và khung người chơi; lệnh cược so với cùng chuỗi đó. Gửi số thì client ném lỗi giữa lúc mở kết quả.
+- **625**: khung vào lại mang `lastEvent` của vòng quay mà phiên đang đứng. Thiếu nó thì người viết chung của họ (`T310/Writer.js`) ném lỗi và cảnh game chết khi người chơi quay lại giữa mini game.
+- Hai lỗi này chỉ bài chơi thử bằng trình duyệt bắt được: bài kiểm của khung ghim đúng hình dạng sai. Phiếu chung của nhóm Ktek đã ghi cả hai để các bản sau không lặp.
+- **Bài chơi thử của game mới viết phần thoát ra vào lại** ở cả lúc đang mini game lẫn lúc đang vòng miễn phí: đó là chỗ 624 và 625 cùng sót.
+
 ## 2026-12-27 — Phát hành client gộp (gói Z) ở Hitclub, mở Number Game 609 (lead)
 
 - Bản phát hành `2f2efab19781e0c3` (`Client/_build/hitclub-2712z`, 12.325 tệp, chỉ 67 tệp mới) thay `9e1b976fa12a99d5` lúc 18:06:56. Chủ dự án đã cho phép từ trưa ("Phát hành khi kiểm xong"). Trang thật tải không có tệp hỏng và không có dòng lỗi nào ở console.
@@ -83,7 +90,7 @@ Mục mới nhất ở trên cùng.
 - Kết cục từng lần nổ đọc ở `game.live_source_pop_outcome`: `pop_id` là đã chia, `reason` là vì sao không (3 = không có người thật ở cửa nổ, bình thường; 4 = không biết khách ảo, và `pay_error` mà `paid_at` trống lâu, là phải xem).
 - Lần nổ thứ tư ghi được: ván 1037443, 16:11:08, cửa 5 (`eid` 1), 33.983.005. Trước mốc bật nên không chia.
 - **Kỳ Lô Đề 302 đầu tiên**: ba đài miền Nam khoá cược 16:00:00, tới 16:39:31 hai nguồn cùng có đủ bảng, quyết toán ngay trong giây đó ở cả hai cổng. So cả bảng 18 số của ba đài với trang Minh Ngọc: trùng từng số. Hai nguồn đăng đủ sau giờ quay khoảng
-  24 phút, nên vé miền Nam có kết quả khoảng 16:40 chứ không phải 16:15. Ba đài miền Trung cũng tự quyết toán, 17:37:52 ở Hitclub và 17:37:26 ở Go88, trùng từng số với cùng trang. Chưa có vé nào nên đường trả thưởng thật vẫn chưa chạy trên production.
+  24 phút, nên vé miền Nam có kết quả khoảng 16:40 chứ không phải 16:15. Ba đài miền Trung cũng tự quyết toán, 17:37:52 ở Hitclub và 17:37:26 ở Go88, trùng từng số với cùng trang. Miền Bắc khoá 18:00, quyết toán 18:34:32 ở Hitclub và 18:35:32 ở Go88 (hai nguồn đăng đủ sau giờ quay khoảng 19 phút), đủ 27 số. Chưa có vé nào nên đường trả thưởng thật vẫn chưa chạy trên production.
 
 ## 2026-12-27 — Lượt deploy 26: phần chia hũ HITCLUB (chưa bật), slot Ăn Khế Trả Vàng (lead)
 
