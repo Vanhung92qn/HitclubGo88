@@ -25,31 +25,32 @@ public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, i
 /// <summary>
 /// A version's bets: the coin of each bet level, keyed from 1, and the coins of each extra level, keyed from 1 — or from 0, for a
 /// version whose client keys its one extra level "0". The client takes each key as the first character of its entry
-/// (Director.ts:404-416): a bet level's key is "1" to "9", then "a" and "b", so a version has at most eleven bet levels; an extra
-/// level's key is a digit, so at most nine of those.
+/// (Director.ts:404-416): a bet level's key is "1" to "9", then "a", "b", "c" and "d", so a version has at most thirteen bet
+/// levels; an extra level's key is a digit, so at most nine of those.
 /// </summary>
 public sealed class BetLadder
 {
     /// <summary>
-    /// The most bet levels a version has: keys "1" to "9", then "a" and "b". Eleven is what Hắc Thoại Ngộ Không offers
-    /// (Config9831.js:83-95 STEPS 1…9, a, b; its recorded trialJpl names 9831_1_GRAND to 9831_b_GRAND), and what the database's
-    /// four CHECKs allow (V1000). A twelfth would be "c", as the USD ladder of another version keys one (Config9985.js:181).
+    /// The most bet levels a version has: keys "1" to "9", then "a", "b", "c" and "d". Thirteen is what Sư Tử Hộ Vệ offers — the
+    /// recorded frames of the real server list a pool of each of them, 9775_1_GRAND to 9775_d_GRAND
+    /// (ktek_slotv3_9775/_frompack/TutorialData9775_VND.json, <c>tJ</c>) — and what the database's four CHECKs allow (V1080). Eleven
+    /// was the limit until then, which is what Hắc Thoại Ngộ Không offers (Config9831.js:83-95 STEPS 1…9, a, b) and the USD
+    /// ladder of another version keys a twelfth, "c" (Config9985.js:181).
     /// </summary>
-    public const int MostBetLevels = 11;
+    public const int MostBetLevels = 13;
 
-    /// <summary>A bet level's key as the client writes it in <c>mb</c>, a <c>bId</c> and a pool's key: "1" to "9", then "a", "b".</summary>
+    /// <summary>A bet level's key as the client writes it in <c>mb</c>, a <c>bId</c> and a pool's key: "1" to "9", then "a", "b", "c", "d".</summary>
     public static string KeyOf(int betLevel) => betLevel is >= 1 and <= MostBetLevels
         ? Keys[betLevel - 1]
-        : throw new ArgumentOutOfRangeException(nameof(betLevel), betLevel, "A bet level is 1 to 11.");
+        : throw new ArgumentOutOfRangeException(nameof(betLevel), betLevel, "A bet level is 1 to 13.");
 
-    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b"];
+    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d"];
 
     /// <summary>The bet level a key names; null for a character that names none.</summary>
     public static int? LevelOf(char key) => key switch
     {
         >= '1' and <= '9' => key - '0',
-        'a' => 10,
-        'b' => 11,
+        >= 'a' and <= 'd' => key - 'a' + 10,
         _ => null,
     };
 
@@ -67,7 +68,7 @@ public sealed class BetLadder
 
         if (coins.Count is < 1 or > MostBetLevels || extraCoins.Count < 1 || firstExtraKey + extraCoins.Count - 1 > 9)
         {
-            throw new ArgumentException("A ladder has one to eleven bet levels and one to nine extra levels, keyed by one character each: the client keys each by one.");
+            throw new ArgumentException("A ladder has one to thirteen bet levels and one to nine extra levels, keyed by one character each: the client keys each by one.");
         }
 
         if (coins.Any(coin => coin < 1) || extraCoins.Any(count => count < 1))

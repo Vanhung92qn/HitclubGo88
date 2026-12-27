@@ -273,31 +273,32 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// V1000 (L2): the family's eleventh bet level — the client keys it "b" (BetLadder.KeyOf), the database keeps it as 11. A pool, a
-    /// session and a carry of level 11 are written; of level 12, none. The Witcher itself has five levels and carries nothing.
+    /// V1080 (L2): the family's thirteenth bet level — the client keys it "d" (BetLadder.KeyOf), the database keeps it as 13. A pool,
+    /// a session and a carry of level 13 are written; of level 14, none. V1000 held the line at 11 until Sư Tử Hộ Vệ (634) brought
+    /// thirteen. The Witcher itself has five levels and carries nothing.
     /// </summary>
     [Fact]
-    public async Task A_pool_a_session_and_a_carry_are_of_bet_level_1_to_11()
+    public async Task A_pool_a_session_and_a_carry_are_of_bet_level_1_to_13()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Gid, open: true, "the tests", "open for the tests", Ct));
 
         var pool = $"INSERT INTO game.cc30_slot_pool (game_id, bet_level, tier, seed, contribution_bp) VALUES ({Gid}, {{0}}, 1, 1000, 0)";
-        await AdminAsync(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 11));
-        Assert.Equal("ck_cc30_slot_pool_bet_level", (await AdminRefused(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 12))).ConstraintName);
+        await AdminAsync(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 13));
+        Assert.Equal("ck_cc30_slot_pool_bet_level", (await AdminRefused(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 14))).ConstraintName);
 
-        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 11));
-        Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, betLevel: 12))).ConstraintName);
+        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 13));
+        Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, betLevel: 14))).ConstraintName);
         Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, Session(player, version: 1, open: false, extraLevel: -1))).ConstraintName);
-        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 11, poolLevel: 11));
-        Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 12))).ConstraintName);
+        await IdAsync(db, Session(player, version: 1, open: false, betLevel: 13, poolLevel: 13));
+        Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 14))).ConstraintName);
         Assert.Equal("ck_cc30_slot_session_pool_level", (await Refused(db, Session(player, version: 1, open: false, poolLevel: 0))).ConstraintName);
 
-        await ExecuteAsync(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 11, '{{}}')");
+        await ExecuteAsync(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 13, '{{}}')");
         Assert.Equal(
             "ck_cc30_slot_carry_bet_level",
-            (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 12, '{{}}')")).ConstraintName);
+            (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 14, '{{}}')")).ConstraintName);
         Assert.Equal(
             "ck_cc30_slot_carry_state",
             (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, {Gid}, 9, '[]')")).ConstraintName);
