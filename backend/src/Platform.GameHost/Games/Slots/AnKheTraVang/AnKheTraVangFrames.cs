@@ -161,11 +161,19 @@ internal sealed class AnKheTraVangFrames : ICc30SlotFrames
     }
 
     /// <summary>
-    /// An open session as the join's <c>&lt;userId&gt;</c> carries it. The client resumes it from the frame's own keys and no
-    /// <c>lastEvent</c> (A/T526/SlotGameWriter9998b.js:11-33 reads <c>matrix</c>, <c>payLines</c>, <c>winAmount</c>,
-    /// <c>betDenom</c>, <c>miniGameRemain</c>, <c>miniGameMatrix</c>, <c>freeSpinOption</c>, <c>freeSpinRemain</c> and
-    /// <c>matrixFreeSpin</c>), which is why a step carries them too: its client replaces the whole session with each frame it is
-    /// sent (T523/DataStore9998b.js:22).
+    /// An open session as the join's <c>&lt;userId&gt;</c> carries it. The client resumes it from the frame's own keys
+    /// (A/T526/SlotGameWriter9998b.js:11-33 reads <c>matrix</c>, <c>payLines</c>, <c>winAmount</c>, <c>betDenom</c>,
+    /// <c>miniGameRemain</c>, <c>miniGameMatrix</c>, <c>freeSpinOption</c>, <c>freeSpinRemain</c> and <c>matrixFreeSpin</c>),
+    /// which is why a step carries them too: its client replaces the whole session with each frame it is sent
+    /// (T523/DataStore9998b.js:22).
+    /// <para>
+    /// 🔴 It must carry a <c>lastEvent</c> all the same, with ONE of the three result keys. The resume runs through the same
+    /// reader as a step (T310/Writer.makeScriptResume → DataStore9998b.formatData:19-66), which reads <c>t.lastEvent</c> and
+    /// then <c>miniGameResult</c> / <c>freeSpinResult</c> / <c>normalSpinResult</c>, and sets <c>type</c> on whichever it finds
+    /// — with none, it throws on <c>undefined</c> and the scene dies on the way back in. The key chosen is also what puts the
+    /// client back in the right mode. The free spin's own <c>freeSpin</c> is left out: it is what the client counts a retrigger
+    /// by, and the spin that gave it is long over.
+    /// </para>
     /// </summary>
     public JsonObject Resume(Cc30OpenSession open, string userId)
     {
@@ -175,7 +183,53 @@ internal sealed class AnKheTraVangFrames : ICc30SlotFrames
             ?? throw new InvalidOperationException($"Session {open.SessionId} is of no bet of Ăn Khế Trả Vàng.");
         var frame = Head(open.PublicId, open.Version, null, bet, finished: false, userId);
         Body(frame, session, bet, open.Won);
+        frame["lastEvent"] = Resumed(session, bet);
         return frame;
+    }
+
+    /// <summary>The <c>lastEvent</c> of a resume: the step the session stands on, read from the session itself.</summary>
+    private static JsonObject Resumed(AnKheTraVangSession session, CoinBet bet)
+    {
+        if (session.Phase == AnKheTraVangPhase.MiniGame && session.Picks.Count > 0)
+        {
+            return new JsonObject
+            {
+                ["miniGameResult"] = new JsonObject { ["symbolMini"] = (int)session.Picks[^1] },
+            };
+        }
+
+        if (session.Phase == AnKheTraVangPhase.FreeGame && session.LastFree is { } free)
+        {
+            var spin = new JsonObject { ["matrix"] = Wire(free.Matrix), ["multiplier"] = free.Multiplier };
+            if (free.Wins.Count > 0)
+            {
+                spin["winAmount"] = bet.Pay(free.WonCoins);
+                spin["payLines"] = Lines(free.Wins, bet);
+            }
+
+            return new JsonObject { ["freeSpinResult"] = spin };
+        }
+
+        // The paid spin is where the session still stands: the birds are not pressed yet, the first coin is not opened yet, or the
+        // bird was pressed and no free spin has been played.
+        var paid = new JsonObject { ["matrix"] = Wire(session.Matrix) };
+        if (session.Wins.Count > 0)
+        {
+            paid["winAmount"] = bet.Pay(session.Wins.Sum(win => win.Coins));
+            paid["payLines"] = Lines(session.Wins, bet);
+        }
+
+        if (session.Phase == AnKheTraVangPhase.FreeOption)
+        {
+            paid["freeSpinOption"] = Options();
+        }
+
+        if (session.Phase == AnKheTraVangPhase.MiniGame)
+        {
+            paid["miniGame"] = MiniGames;
+        }
+
+        return new JsonObject { ["normalSpinResult"] = paid };
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
