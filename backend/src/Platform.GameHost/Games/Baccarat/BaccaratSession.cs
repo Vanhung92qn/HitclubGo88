@@ -49,7 +49,7 @@ internal sealed class BaccaratGame(BaccaratServices services, ILoggerFactory log
 /// client adds <c>version: 1</c> to every request (GameState3971.ts:81-85): read by nobody here.
 /// BGS = cc-common/_restored_scripts/r023/BTGameState.ts, BGT = …/BTGameStateTable.ts.
 /// </summary>
-internal sealed partial class BaccaratSession : ICc30Seat
+internal sealed partial class BaccaratSession : ICc30Seat, ICc30Member
 {
     /// <summary>The <c>v</c> of every server message (live "v4"); the client reads it and drops it (GN:928).</summary>
     public const string MessageVersion = Cc30Session.MessageVersion;
@@ -137,7 +137,7 @@ internal sealed partial class BaccaratSession : ICc30Seat
     public void SendVersioned(string eventName, Func<long, JsonNode> build) => _socket.SendVersioned(eventName, BaccaratWire.ServiceId, build);
 
     /// <summary>A message of the table's channel, encoded once for all: queued only once the client opened that channel.</summary>
-    public void SendTable(Cc30WireMessage[] group) => _socket.SendChannel(BaccaratRoom.TableNamespace, group);
+    public void SendTable(Cc30WireMessage[] group) => _socket.SendChannel(BaccaratWire.TableNamespace, group);
 
     public void Close(Closing closing) => _socket.Close(closing);
 
@@ -212,7 +212,7 @@ internal sealed partial class BaccaratSession : ICc30Seat
             var player = PlayerState(view, version, mine.Stakes, mine.LastIndex, balance.Gold);
             var row = Row(view, player);
             var table = BaccaratFrames.Table(_services.Narrator.TableState(view, Math.Max(1, view.TableVersion - 1)), view.Facts);
-            return joining ? BaccaratFrames.JoinResult(UserId, player, row, table, id) : BaccaratFrames.MultiState(UserId, BaccaratRoom.TableId, row, table, id);
+            return joining ? BaccaratFrames.JoinResult(UserId, player, row, table, id) : BaccaratFrames.MultiState(UserId, BaccaratWire.TableId, row, table, id);
         });
         _socket.BalanceChanged(balance);
     }
@@ -383,7 +383,7 @@ internal sealed partial class BaccaratSession : ICc30Seat
     {
         SendPrivate(Cc30Wire.ChatHistory, new JsonObject
         {
-            ["groupId"] = BaccaratRoom.TableId,
+            ["groupId"] = BaccaratWire.TableId,
             ["listMessageChat"] = _services.Room.ChatHistory(),
             ["serviceId"] = BaccaratWire.ServiceId,
         });
@@ -450,8 +450,8 @@ internal sealed partial class BaccaratSession : ICc30Seat
         return new BaccaratPlayerState(
             version,
             view.Round.Gn,
-            BaccaratRoom.TableId,
-            new BaccaratSeat(PlayerId, DisplayName, BaccaratRoom.AvatarOf(PlayerId), gold),
+            BaccaratWire.TableId,
+            new Cc30TableSeat(PlayerId, DisplayName, BaccaratRoom.AvatarOf(PlayerId), gold),
             stakes,
             index,
             lastIndex);

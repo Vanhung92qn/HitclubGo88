@@ -12,6 +12,7 @@ using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
+using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Tests;
 
@@ -40,7 +41,7 @@ public sealed class SicboBotKnobsTests(PostgresFixture fixture)
         var none = Shown(Settings(settings => settings with { BetPercent = 0 }));
         Assert.Equal(0, none.Guests);
         Assert.True(none.Crowd > 1_000, $"{none.Crowd} crowd chips");
-        Assert.Equal(SicboRoom.SeatCount, none.Seats);
+        Assert.Equal(SicboWire.SeatCount, none.Seats);
     }
 
     [Fact]

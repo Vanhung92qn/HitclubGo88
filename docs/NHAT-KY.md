@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Bàn đông người lên tầng cc30: một lớp cho mọi game bàn Ktek (chat 37)
+
+- `Cc30Table` (`backend/src/Platform.GameHost/Games/Cc30/Cc30Table.cs`, 427 dòng) giữ toàn bộ sổ sách của một bàn đông người cc30: ai đã vào bàn và số dư của họ, khách của ván (bàn ảo), ghế ngồi (ai nhiều tiền nhất thì ngồi, người với khách
+  như nhau), danh sách người ở bàn, chat của bàn và đuôi chat giữ qua một lần deploy. Thành viên là `ICc30Member`, khách là `Cc30Guest`, ghế trên dây là `Cc30TableSeat` (`Platform.Protocol/Cc30`). Tầng này **không biết** cửa cược, ván hay
+  khung dây của game nào. Chat 43 (Baccarat Ktek) và chat 50 (Rồng Hổ) cắm thẳng vào đây.
+- `SicboRoom` 434 → 41 dòng, `BaccaratRoom` 396 → 27 dòng: mỗi cái giờ chỉ còn hàm dựng khai tên dịch vụ, mã bàn và số ghế của game mình (Sicbo thêm phép kiểm `SicboVariants.Find`). 🔴 **`BaccaratRoom` vốn đã là bản chép gần nguyên văn của
+  `SicboRoom`** — so từng dòng chỉ khác tên kiểu, chú thích, và `TableId`/`SeatCount`/`TableNamespace` là hằng tĩnh thay vì thuộc tính. Gộp luôn cả hai, không để lại bản thứ hai cho chat 43 chép tiếp thành bản thứ ba.
+- Năm tên vào danh sách khai tử (`RetiredNamesTests`): `ISicboMember`, `SicboGuest`, `SicboSeat`, `BaccaratGuest`, `BaccaratSeat`. Số ghế về đúng chỗ của nó trên dây: `SicboWire.SeatCount` (mới) và `BaccaratWire.SeatCount` (đã có);
+  `BaccaratWire.TableNamespace` mới, thay `BaccaratRoom.TableNamespace`. Thêm một dòng `docs/THUAT-NGU.md`.
+- **Không đổi hành vi**: không một tệp golden nào đổi (`git status` chỉ có `.cs` và `.md`), mọi chuỗi dây mà test ghim giữ nguyên từng ký tự. Chốt kiểm: `*Sicbo*` 207/207 · `*Baccarat*` 133/133 · `*Cc30*` 96/96 · `*BauCuaMini*` 28/28 ·
+  `*XiDach*` 42/42 · `*Composition*` 4/4 · trọn `Platform.Architecture.Tests` 129/129 — tất cả 0 bỏ qua, và cả `dotnet build` toàn solution 0 cảnh báo.
+- **Cạm bẫy**: `--filter-class "*A*|*B*"` của Microsoft.Testing.Platform **không hiểu dấu `|`** — nó chạy 0 bài rồi thoát 5 ("Zero tests ran", handshake failure), trông y như lỗi hạ tầng; phải gọi từng mẫu một. Và sửa `RetiredNamesTests.cs`
+  xong chạy ngay `--no-build` thì vẫn là DLL cũ: ba bài xanh mà chưa hề đọc năm tên mới — phải build lại đúng dự án đó trước.
+- Còn lại (chưa làm, cố ý): `SeatText`/`Seats`/`PlayerInfo` của `SicboFrames` và `BaccaratFrames` giờ giống nhau từng chữ trên cùng một kiểu. Không gộp lần này vì hai game Ktek sắp tới nói dây tên DÀI, khung của chúng khác hẳn — gộp phần
+  ghi khung là rủi ro không mua được gì.
+
 ## 2026-12-27 — Sicbo Dragon 2407 chơi thử bằng chính client, hai cổng (chat 37)
 
 - `e2e/genb-sicbodragon-flow.mjs`: lái thẳng component của bundle 3998 trong trình duyệt — ô sảnh mở cảnh R3998, bấm dòng bàn công khai, vào bàn bằng dây tên DÀI, bàn đầy khách ảo, một ván lái 6-5-4 trả gấp đôi và một ván 1-2-3 mất trắng,

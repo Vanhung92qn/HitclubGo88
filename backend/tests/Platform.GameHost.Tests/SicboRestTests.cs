@@ -357,7 +357,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
         var token = identity.TokenOf(await world.Players.PlayerAsync(1_000_000, Ct));
 
         // Twenty at the table, bot k with k × 1,000,000 coins: the richest first, fifteen a page, money in hundredths.
-        room.Seat([.. Enumerable.Range(1, 20).Select(id => new SicboGuest(id, $"bot{id}", id * 1_000_000L))]);
+        room.Seat([.. Enumerable.Range(1, 20).Select(id => new Cc30Guest(id, $"bot{id}", id * 1_000_000L))]);
         string Row(int id) => string.Create(CultureInfo.InvariantCulture, $"{id}:bot{id}:{SicboRoom.AvatarOf(id)}:{id * 10_000}:");
 
         Assert.Equal(

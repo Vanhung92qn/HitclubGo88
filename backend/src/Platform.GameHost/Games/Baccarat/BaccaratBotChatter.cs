@@ -1,4 +1,5 @@
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Bots;
 using Platform.Protocol.Baccarat;
@@ -220,7 +221,7 @@ internal sealed partial class BaccaratBotChatter
             var present = _room.Guests();
             var byId = present.ToDictionary(guest => guest.PlayerId);
             var now = _time.GetTimestamp();
-            var told = new List<(BaccaratGuest Guest, string Text)>();
+            var told = new List<(Cc30Guest Guest, string Text)>();
             lock (_lock)
             {
                 Enter(roundId);
@@ -253,7 +254,7 @@ internal sealed partial class BaccaratBotChatter
     }
 
     // Under _lock: an idle line when its time came, by a guest at the table that has not said one this round.
-    private Line? IdleLine(IReadOnlyList<BaccaratGuest> present, long now, BotGameSettings? knobs)
+    private Line? IdleLine(IReadOnlyList<Cc30Guest> present, long now, BotGameSettings? knobs)
     {
         if (_nextIdleAt is not { } idleAt)
         {
@@ -332,7 +333,7 @@ internal sealed partial class BaccaratBotChatter
 
     private long Ticks(TimeSpan span) => (long)(span.TotalSeconds * _time.TimestampFrequency);
 
-    private Dictionary<long, BaccaratGuest> PresentById() => _room.Guests().ToDictionary(guest => guest.PlayerId);
+    private Dictionary<long, Cc30Guest> PresentById() => _room.Guests().ToDictionary(guest => guest.PlayerId);
 
     private void Failed(Exception exception)
     {

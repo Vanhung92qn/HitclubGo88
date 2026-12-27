@@ -49,8 +49,8 @@ public sealed class BaccaratFramesTests
         Key,
         36);
 
-    private static readonly BaccaratSeat An = new(504, "an", "avatar_03", 9_980_000);
-    private static readonly BaccaratSeat Binh = new(77, "binh", "avatar_07", 58_100_950);
+    private static readonly Cc30TableSeat An = new(504, "an", "avatar_03", 9_980_000);
+    private static readonly Cc30TableSeat Binh = new(77, "binh", "avatar_07", 58_100_950);
 
     /// <summary>Newest first: a Banker natural on a Banker pair, a tie, a Banker win, a Player win on a Player pair.</summary>
     private static readonly BaccaratRoadResult[] Road =
@@ -239,7 +239,7 @@ public sealed class BaccaratFramesTests
         Assert.Equal(
             """{"v":8,"ps":"504:an:avatar_03:99800:,77:binh:avatar_07:581009.5:","cp":12}""",
             BaccaratFrames.PlayerList(8, [An, Binh], 12).ToJsonString());
-        Assert.Equal("1:a b c:avatar_01:10:", BaccaratFrames.Seats([new BaccaratSeat(1, "a:b,c", "avatar_01", 1_000)]));
+        Assert.Equal("1:a b c:avatar_01:10:", BaccaratFrames.Seats([new Cc30TableSeat(1, "a:b,c", "avatar_01", 1_000)]));
     }
 
     /// <summary>
@@ -465,7 +465,7 @@ public sealed class BaccaratFramesTests
             .Order()
             .ToList();
         Assert.Equal(mayTakeTheResult.Order(), takers);
-        foreach (var record in new[] { typeof(BaccaratTableState), typeof(BaccaratTableFacts), typeof(BaccaratPlayerState), typeof(BaccaratSeat), typeof(BaccaratNewBets), typeof(BaccaratPlayerBets), typeof(BaccaratRoadResult) })
+        foreach (var record in new[] { typeof(BaccaratTableState), typeof(BaccaratTableFacts), typeof(BaccaratPlayerState), typeof(Cc30TableSeat), typeof(BaccaratNewBets), typeof(BaccaratPlayerBets), typeof(BaccaratRoadResult) })
         {
             Assert.DoesNotContain(record.GetProperties(), property => HoldsAResult(property.PropertyType));
         }

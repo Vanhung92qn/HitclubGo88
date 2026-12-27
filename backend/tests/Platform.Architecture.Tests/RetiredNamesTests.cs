@@ -243,6 +243,11 @@ public sealed class RetiredNamesTests
         ("LoDeChatRoom", "Lo De 302 chats on the generation-B minigame socket, in the core live chat's room (ticket 27, package 3)"),
         ("LoDeChatSocket", "Lo De 302 chats on the generation-B minigame socket, in the core live chat's room (ticket 27, package 3)"),
         ("LoDeChatLine", "Lo De 302 chats on the generation-B minigame socket, in the core live chat's room (ticket 27, package 3)"),
+        ("ISicboMember", "the crowded cc30 table lifted out of Sicbo and Baccarat into Cc30Table (ticket 37)"),
+        ("SicboGuest", "the crowded cc30 table lifted out of Sicbo and Baccarat into Cc30Table (ticket 37)"),
+        ("SicboSeat", "the crowded cc30 table lifted out of Sicbo and Baccarat into Cc30Table (ticket 37)"),
+        ("BaccaratGuest", "the crowded cc30 table lifted out of Sicbo and Baccarat into Cc30Table (ticket 37)"),
+        ("BaccaratSeat", "the crowded cc30 table lifted out of Sicbo and Baccarat into Cc30Table (ticket 37)"),
     ];
 
     /// <summary>Retired folders, from the repository's root.</summary>

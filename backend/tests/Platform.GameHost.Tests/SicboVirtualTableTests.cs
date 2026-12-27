@@ -40,7 +40,7 @@ public sealed class SicboVirtualTableTests
         // The seven richest sit: the player — above the seat band's top — first, the richest guests after it; no guest left
         // standing holds more than a seated one.
         var seats = table.Room.Seats();
-        Assert.Equal(SicboRoom.SeatCount, seats.Count);
+        Assert.Equal(SicboWire.SeatCount, seats.Count);
         Assert.Equal(PlayerId, seats[0].PlayerId);
         Assert.All(seats.Skip(1), seat => Assert.InRange(seat.Money, SicboVirtualTable.LeastMoney, BotSeats.MaxSeatMoney));
         var guestIds = seats.Skip(1).Select(seat => seat.PlayerId).ToHashSet();
@@ -232,7 +232,7 @@ public sealed class SicboVirtualTableTests
                     new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
                 table.Shown.Begin(round, round.Times.Betting);
                 var seats = table.Room.Seats().Where(seat => seat.PlayerId != PlayerId).Select(seat => seat.PlayerId).ToHashSet();
-                Assert.Equal(SicboRoom.SeatCount - players, seats.Count);
+                Assert.Equal(SicboWire.SeatCount - players, seats.Count);
                 Assert.Equal(players == 1, table.Room.Seats().Any(seat => seat.PlayerId == PlayerId));
                 AssertNobodyStandingOutshinesASeat(table, seats, players == 0 ? player : null);
                 seated.AddRange(table.Room.Guests().Where(guest => seats.Contains(guest.PlayerId)).Select(guest => guest.Money));
@@ -257,7 +257,7 @@ public sealed class SicboVirtualTableTests
             Assert.InRange(standing[standing.Count * 9 / 10], 8_000_000, 35_000_000);
             // About one seat in six changes a round: one of the seven, or of the six a player leaves (at 20 rounds and in the
             // order the guests came: 96 % of the seats as they were).
-            Assert.InRange(1 - ((double)changed / (Rounds - 1) / (SicboRoom.SeatCount - players)), 0.78, 0.9);
+            Assert.InRange(1 - ((double)changed / (Rounds - 1) / (SicboWire.SeatCount - players)), 0.78, 0.9);
         }
 
         // The standing player's money, when one stands, counts as a standing guest's.
@@ -314,11 +314,11 @@ public sealed class SicboVirtualTableTests
                     new RoundDraw(new Dice(1 + random.Next(6), 1 + random.Next(6), 1 + random.Next(6)), null, new string('b', Commitment.KeyRLength), new string('a', Commitment.KeyLength)), Md5: string.Empty, Steered: false);
                 table.Shown.Begin(round, round.Times.Betting);
                 var present = table.Crowd.GuestsAt(round.Id, round.Times.Opens, 1);
-                shortRounds += present.Candidates.Count < SicboRoom.SeatCount ? 1 : 0;
+                shortRounds += present.Candidates.Count < SicboWire.SeatCount ? 1 : 0;
                 standingCount += present.Standing.Count;
                 fullnessSum += BotAudience.Fullness(SicboVariants.TaiPhuGameId, round.Times.Opens, Calendar.TimeZone);
                 var seats = table.Room.Seats().Select(seat => seat.PlayerId).ToHashSet();
-                Assert.Equal(SicboRoom.SeatCount, seats.Count);
+                Assert.Equal(SicboWire.SeatCount, seats.Count);
                 Assert.Subset(present.All.Select(guest => guest.PlayerId).ToHashSet(), seats);
                 AssertNobodyStandingOutshinesASeat(table, seats);
                 seated.AddRange(table.Room.Guests().Where(guest => seats.Contains(guest.PlayerId)).Select(guest => guest.Money));

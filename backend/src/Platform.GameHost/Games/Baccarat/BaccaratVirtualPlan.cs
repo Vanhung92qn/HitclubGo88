@@ -2,6 +2,7 @@ using Games.Baccarat;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Protocol.Baccarat;
 
 namespace Platform.GameHost.Games.Baccarat;
 
@@ -72,7 +73,7 @@ internal static class BaccaratVirtualPlan
         ArgumentNullException.ThrowIfNull(moneyOf);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(frame, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfNegative(seats);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, BaccaratRoom.SeatCount);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(seats, BaccaratWire.SeatCount);
         if (!(fullness > 0))
         {
             throw new ArgumentOutOfRangeException(nameof(fullness), fullness, "A table is fuller than empty.");

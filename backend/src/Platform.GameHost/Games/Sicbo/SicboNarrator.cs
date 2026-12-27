@@ -499,7 +499,7 @@ internal sealed partial class SicboNarrator(
         }
     }
 
-    private static string SeatsText(IReadOnlyList<SicboSeat> seats, int count) =>
+    private static string SeatsText(IReadOnlyList<Cc30TableSeat> seats, int count) =>
         SicboFrames.Seats(seats) + "|" + count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool SameTotals(IReadOnlyDictionary<int, long> a, IReadOnlyDictionary<int, long> b) =>

@@ -71,7 +71,7 @@ internal sealed class SicboDragonGame(SicboDragonServices services, ILoggerFacto
 /// </list>
 /// GS = Client/hitclub/assets/scripts/T412/gameState3998.js.
 /// </summary>
-internal sealed partial class SicboDragonSession : ICc30Seat, ISicboMember
+internal sealed partial class SicboDragonSession : ICc30Seat, ICc30Member
 {
     /// <summary>A round that ended this long ago with no next one: the game is stopped, and the client is told "maintenance".</summary>
     public static readonly TimeSpan StoppedAfter = TimeSpan.FromSeconds(30);
@@ -494,7 +494,7 @@ internal sealed partial class SicboDragonSession : ICc30Seat, ISicboMember
             _services.Room.TableId,
             _services.Options.MinimumStake,
             MostOnAGate(_services.Options),
-            SicboRoom.SeatCount,
+            SicboWire.SeatCount,
             _services.Narrator.PlayerCount())];
 
     /// <summary>The most one player may hold on any gate of a version: the lobby row's <c>most</c>.</summary>

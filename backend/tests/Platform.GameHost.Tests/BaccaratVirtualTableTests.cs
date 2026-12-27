@@ -134,7 +134,7 @@ public sealed class BaccaratVirtualTableTests
 
         table.Shown.Begin(round, round.Times.Opens);
         var seats = table.Room.Seats();
-        Assert.Equal(BaccaratRoom.SeatCount, seats.Count);
+        Assert.Equal(BaccaratWire.SeatCount, seats.Count);
         Assert.Equal(PlayerId, seats[0].PlayerId);
         Assert.Equal(seats.Select(seat => seat.Money).OrderByDescending(money => money), seats.Select(seat => seat.Money));
 

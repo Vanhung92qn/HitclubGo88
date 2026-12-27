@@ -292,7 +292,7 @@ public sealed class Cc30BotKnobsTests
                     return new Table
                     {
                         Clock = clock,
-                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new SicboGuest(id, $"guest{id}", 50_000_000 + id))]),
+                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new Cc30Guest(id, $"guest{id}", 50_000_000 + id))]),
                         Tick = chatter.Tick,
                         PlayerJoins = () => room.Join(PlayerId, "player", balances),
                         History = room.ChatHistory,
@@ -314,7 +314,7 @@ public sealed class Cc30BotKnobsTests
                     return new Table
                     {
                         Clock = clock,
-                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new BaccaratGuest(id, $"guest{id}", 50_000_000 + id))]),
+                        SeatGuests = n => room.Seat([.. Enumerable.Range(1, n).Select(id => new Cc30Guest(id, $"guest{id}", 50_000_000 + id))]),
                         Tick = chatter.Tick,
                         PlayerJoins = () => room.Join(PlayerId, "player", balances),
                         History = room.ChatHistory,

@@ -1,5 +1,6 @@
 using Games.Baccarat;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Games.Crowd;
 
@@ -143,7 +144,7 @@ internal sealed class BaccaratVirtualTable(BaccaratCrowd crowd, BaccaratRoom roo
             }
 
             // The seven richest at the table sit, a player or a guest alike (BaccaratRoom.Seat).
-            var (seats, standingPlayersMoney) = room.SeatsFor([.. _money.Select(guest => new BaccaratGuest(guest.Key, string.Empty, guest.Value))]);
+            var (seats, standingPlayersMoney) = room.SeatsFor([.. _money.Select(guest => new Cc30Guest(guest.Key, string.Empty, guest.Value))]);
             _round = BaccaratVirtualPlan.ForRound(
                 round.Id,
                 round.Times.Closes - round.Times.Betting,
@@ -157,7 +158,7 @@ internal sealed class BaccaratVirtualTable(BaccaratCrowd crowd, BaccaratRoom roo
                 crowd.BetPercent);
         }
 
-        room.Seat([.. _round.Guests.Select(guest => new BaccaratGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
+        room.Seat([.. _round.Guests.Select(guest => new Cc30Guest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
         Count(DueBy(round, now));
     }
 
