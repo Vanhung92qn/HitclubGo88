@@ -89,10 +89,14 @@ public sealed class RongHoSchemaTests(PostgresFixture fixture)
         Assert.Equal("GAM04", (await Refused(db, $"UPDATE game.rongho_round_player SET returned = 0 WHERE round_id = {id}")).SqlState);
     }
 
+    /// <summary>
+    /// The tables' own bound is the widest board's, the Ktek bundle's nineteen (V1075). Which gates a version has is its board's to say
+    /// (Games.RongHo.IRongHoBoard), and the bet's admission asks it before a row is written.
+    /// </summary>
     [Theory]
     [InlineData(0)]
-    [InlineData(8)]
-    public async Task A_gate_outside_one_to_seven_is_refused(int gate)
+    [InlineData(20)]
+    public async Task A_gate_outside_the_widest_board_is_refused(int gate)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(100_000, Ct);

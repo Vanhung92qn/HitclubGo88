@@ -347,7 +347,7 @@ caeeb25301fa SELECT r.id,
 5a8d2281ec85 SELECT s.id,
 9688e9b0ae4c SELECT a.owner_id,
 b5bd5712ed5d SELECT p.id,
-d703315de89b SELECT t.session_id,
+8ce8fcf3d448 SELECT t.session_id,
 c660d8da1d02 WITH horizon AS (
 96a7296c5960 SELECT d.id,
 da7f6a1717ae SELECT d.id,
