@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt 31: 621 và 631 vào lại giữa vòng được, mở Sơn Tinh Thuỷ Tinh, tìm ra gốc của các ô trống trên guồng (lead)
+
+- **625 Sơn Tinh Thuỷ Tinh mở ở cả hai cổng 20:26** (chat 41 chơi thử đạt: 30/30 bước và 21/21 bước trang admin ở mỗi cổng, đối soát sạch).
+- **621** (chat 36), bốn lỗi mà bài đơn lẻ không thấy: người chơi vào lại lúc bàn còn nợ một respin thì client hỏi `fg`, server giờ chơi đúng respin đó (trước đây từ chối mãi, client hỏi hai lần mỗi giây); dòng lịch sử có `betDenom`; chi tiết một bước hết trả 503;
+  lưới trang admin bỏ dấu phủ thừa. Sửa ở tầng slot cc30 dùng chung (`Cc30SlotSessionStore.AdvanceAsync`).
+- **631** (chat 47): khung vào lại có `nMx` và `fMx`, vòng miễn phí chạy tiếp được.
+- **Keno 2415**: cược của ván bị huỷ ghi là "hoàn tiền" (trạng thái `"4"`) thay cho "thua". Phần này chờ client gói Z lên cả hai cổng mới gộp.
+- 🔴 **Gốc của 624 treo vòng miễn phí và 621 trống ô là lỗi client** (chat 40 tìm ra): bộ bóc tách gặp hai hình trùng tên thì thêm `_<8 hex>` vào một hình, còn mã game tra hình theo tên tệp. Đã dò cả nhóm Ktek: 9998, 9831, 9710, 3998 dính, và bốn gói chưa làm 9848, 9906,
+  9991, 9697; các game đang mở (620, 625, 627) sạch. Sửa ở gói client sau bằng cách trả hình về tên gốc (`AK1`), không vá từng tệp mã. **621 và 624 đóng tới khi có bản đó.**
+- **Bài học**: khung dây đúng, sổ cái đúng mà bàn vẫn có thể trống hình. Bài chơi thử của slot giờ phải hỏi từng ô có hình sau mỗi lần guồng dừng.
+
 ## 2026-12-27 — Phát hành client gộp (gói Z) ở Go88 (lead)
 
 - Bản phát hành `a3e02afe8f3d5369` (`Client/_build/go88-2712z`, client `dfe04d110`, 12.308 tệp, chỉ 65 tệp mới) thay `c28354fd22e1faf9` lúc 20:06. Chủ dự án đã cho phép từ trưa ("Phát hành khi kiểm xong"). Trang thật tải 162 phản hồi, không tệp hỏng, không dòng
