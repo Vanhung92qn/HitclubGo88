@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lô Đề 302: trang admin biết đếm ngược giờ chốt và soi tiền theo từng con số (chat 27, gói 4)
+
+- **Việc**: trang `LoDeClassic.tsx` vốn đã đủ (ba miền theo thứ tự xổ, đài đang bán, bảng giải + lô tô, ngày sau, thống kê, top người
+  chơi, pill nguồn kết quả), nên gói 4 chỉ thêm đúng hai thứ còn thiếu, giữ nguyên khung trang: **(a) đếm ngược giờ chốt** theo giờ máy
+  chủ (`useLoDeBoard` đã trả `skew`; đồng hồ trình duyệt không được tin) ở đầu mỗi miền và trên thẻ đài đang bán; **(b) tiền theo từng
+  con số** của kỳ chưa xổ — mỗi số: đề/đầu/đuôi đặt, trả nếu ĐB tận cùng là nó, nhà cái giữ, lô 2 số đặt và trả mỗi nháy; thêm 3 càng.
+- **(c) bị bỏ, có lý do**: lead giao "hiện danh sách `overrides`" nhưng 302 **không bao giờ** có dòng nào —
+  `V134_lode_admin_pages.sql:100` trả `'[]'` cho mọi game khác 303, và `game.lode_result_override` có `CHECK (game_id = 303)`
+  (`V133_lode_admin.sql:28`). Làm thì panel rỗng vĩnh viễn; lead chốt bỏ.
+- **V852** (`game.lode_admin_exposure_classic(p_rows int)`, `20261228050000_LoDeClassicExposure`): phải có migration vì `backoffice_app`
+  **không** được SELECT thẳng `game.lode_draw` / `game.lode_ticket` (chỉ `admin_board_reader`, `V131:40`) và
+  `game.lode_admin_exposure()` của V134 ghim cứng 303. Hàm mới trả **mỗi dòng một NHÓM vé giống nhau** (cùng danh mục, kiểu, bộ số,
+  giá) thay vì từng vé, kèm `draw_groups` / `draw_tickets` của cả kỳ: kỳ đông vé không kéo về cả vạn dòng, và bên đọc **biết mình bị
+  cắt**. Chỉ đọc, `STABLE`, `SECURITY DEFINER` của `admin_board_reader`, `EXECUTE` chỉ cho `backoffice_app`.
+- **Tính vẫn là của luật**: `LoDeResultAdmin.BoardAsync` dựng lại vé từ nhóm rồi gọi `Games.LoDe.Exposure.Of` trên bảng giải của miền
+  (`SheetLayout.Of`) — đúng cách trang 2303 làm (`LoDeMd5ResultAdmin.cs:241`), không chép luật sang TypeScript. Trần: 500 nhóm một kỳ
+  (của SQL) và 2.000 vé một kỳ khi dựng lại (phí tính tỉ lệ thuận với số vé × 100 bảng giải) ⇒ quá thì `exposure.partial = true` và
+  trang hiện "⚠ đang cắt".
+- **Tệp chính**: `Persistence/Sql/V852_lode_classic_exposure.sql` + migration, `Backoffice/LoDeResultAdmin.cs`,
+  `Platform.Admin/web/src/LoDeClassic.tsx` · `api.ts` (`LoDeDrawExposure`) · `lode.css`.
+- **Kiểm** (PG 55513): `LoDeResultAdminTests` 2/2 — bài mới mua vé ở **đủ ba miền** (Bắc: đề 45, lô 2 số 45, 3 càng 345; Trung: lô 2 số
+  07 trên bảng 18 giải; Nam: đề 55, kỳ đã chốt chờ kết quả) và soi từng con số, kỳ không vé thì không có `exposure`; gọi thẳng hàm với
+  `p_rows = 1` để ghim trần và `draw_groups`. `AdminDefinerTests` 9/9 (tên hàm + chủ sở hữu vào danh sách đóng), `AdminHostListing` xanh,
+  `npm run build` của admin web xanh (`tsc --noEmit`), `tools/admin_web_snapshot.py HEAD WORKTREE` cho thấy **chỉ** trang Lô Đề đổi —
+  đúng một khối mới, phần còn lại của panel y nguyên.
+- **Cạm bẫy**: `AdminAccessTests.Every_admin_endpoint_declares_its_access_once…` đang ĐỎ sẵn trên main vì
+  `POST /api/admin/promo-budget/move` chưa có trong danh sách `SometimesStepUp` (commit `025783e9c`) — không liên quan gói này, đã báo lead.
+
 ## 2026-12-27 — Lượt deploy 19: trang quản trị Mèo Tài Lộc, khách ảo và chat Cò Quay Nga, captcha một màu (lead)
 
 - `146e9c375`, Hitclub 10:10, Go88 10:14, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V822 (captcha một màu), V862 (605 vào trang Mini Slot), V931 (khách ảo 611).

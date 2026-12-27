@@ -2911,6 +2911,14 @@ export interface LoDeLiveDraw {
   closesAt: string
   tickets: number
   cost: number
+  // 302 only, and only once the draw has a ticket: its money number by number (V852 read, Games.LoDe.Exposure).
+  exposure?: LoDeDrawExposure
+}
+
+/** A 302 draw's money number by number — the shape 2303's draws carry, plus whether the read was cut at its cap. */
+export interface LoDeDrawExposure extends LoDeMd5Exposure {
+  // true: only the draw's dearest tickets are in these numbers, not all of them.
+  partial: boolean
 }
 
 // status: 1 pending, 2 applied, 3 cancelled (reason says why).

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
 import {
@@ -24,6 +24,31 @@ const STATUS: Record<number, { name: string; cls: string }> = {
   2: { name: 'Chờ kết quả', cls: 'wait' },
   3: { name: 'Đã trả thưởng', cls: 'done' },
 }
+// The most numbers the money map lists at once; the rest are behind "xem tất cả".
+const MAP_ROWS = 12
+
+/** The server's clock as this page counts on it (the board's now, less this browser's), a second at a time: never the browser's own. */
+function useServerClock(skew: number): number {
+  const [at, setAt] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setAt(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return at + skew
+}
+
+/** How long until the sale closes: "2 giờ 41", "41 phút 07", "07 giây" — null once it has closed. */
+function until(at: string, now: number): string | null {
+  const left = Math.floor((Date.parse(at) - now) / 1000)
+  if (!Number.isFinite(left) || left <= 0) {
+    return null
+  }
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  if (left >= 3600) {
+    return `${Math.floor(left / 3600)} giờ ${pad(Math.floor((left % 3600) / 60))}`
+  }
+  return left >= 60 ? `${Math.floor(left / 60)} phút ${pad(left % 60)}` : `${left} giây`
+}
 
 /** A station's draw of a day as the schedule shows it: on sale or awaiting results (live), or settled (recent). */
 type DayDraw =
@@ -35,7 +60,9 @@ export default function LoDeClassic({ onExpired }: { onExpired: () => void }): R
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(today)
   const [shownKey, setShownKey] = useState<string | null>(null)
-  const { board, error } = useLoDeBoard(GID, from, to, onExpired)
+  const [mapKey, setMapKey] = useState<string | null>(null)
+  const { board, skew, error } = useLoDeBoard(GID, from, to, onExpired)
+  const now = useServerClock(skew)
 
   const day = to
   const draws: DayDraw[] = [
@@ -46,6 +73,9 @@ export default function LoDeClassic({ onExpired }: { onExpired: () => void }): R
   const upcomingDays = [...new Set(upcoming.map((d) => d.day))].sort()
   const recent = board?.recent ?? []
   const shown = recent.find((r) => `${r.stream}-${r.drawKey}` === shownKey) ?? recent.find((r) => r.day === day) ?? recent[0] ?? null
+  // The draws whose tickets the server mapped number by number: the ones still taking money, dearest first.
+  const mapped = (board?.live ?? []).filter((d) => d.exposure).sort((a, b) => b.cost - a.cost || a.closesAt.localeCompare(b.closesAt))
+  const mapping = mapped.find((d) => `${d.stream}-${d.drawKey}` === mapKey) ?? mapped[0] ?? null
   const regionRows = REGIONS.map((region) => {
     const rows = (board?.streams ?? []).filter((s) => s.region === region)
     return {
@@ -99,16 +129,19 @@ export default function LoDeClassic({ onExpired }: { onExpired: () => void }): R
             const mine = draws.filter((d) => d.draw.region === region)
             const drawing = mine.some((d) => !d.settled && d.draw.status === 2)
             const closes = mine.find((d) => !d.settled)?.draw as api.LoDeLiveDraw | undefined
+            // The countdown runs on the server's clock, and only while the stations of this region are still selling.
+            const left = closes?.status === 1 ? until(closes.closesAt, now) : null
             return (
               <div key={region} className={`ldc-region r${region}`}>
                 <div className="ldc-region-head">
                   <span className="n">{REGION_NAMES[region]}</span>
                   {closes ? <span className="ldc-close num" title="Giờ chốt bán">{clockOf(closes.closesAt)}</span> : null}
+                  {left ? <span className="ldc-left num" title="Đếm ngược theo giờ máy chủ">còn {left}</span> : null}
                   {drawing ? <img className="ldc-live" src={art('live.png')} alt="Đang xổ" title="Đã chốt, đang chờ kết quả" /> : null}
                 </div>
                 {!board ? <div className="ld-empty">…</div> : mine.length === 0 ? <div className="ld-empty small">Không có kỳ.</div> : (
                   <div className="ldc-stations">
-                    {mine.map((d) => <Station key={`${d.draw.stream}-${d.draw.drawKey}`} d={d} on={d.settled && shown?.drawKey === d.draw.drawKey && shown.stream === d.draw.stream} onShow={() => setShownKey(`${d.draw.stream}-${d.draw.drawKey}`)} />)}
+                    {mine.map((d) => <Station key={`${d.draw.stream}-${d.draw.drawKey}`} d={d} now={now} on={d.settled && shown?.drawKey === d.draw.drawKey && shown.stream === d.draw.stream} onShow={() => setShownKey(`${d.draw.stream}-${d.draw.drawKey}`)} />)}
                   </div>
                 )}
               </div>
@@ -157,6 +190,8 @@ export default function LoDeClassic({ onExpired }: { onExpired: () => void }): R
           })}
         </div>
       </div>
+
+      <NumberMoney draws={mapped} picked={mapping} onPick={setMapKey} />
 
       <div className="ld-stats reveal d4">
         <div className="ld-stats-head">
@@ -215,14 +250,128 @@ export default function LoDeClassic({ onExpired }: { onExpired: () => void }): R
   )
 }
 
-function Station({ d, on, onShow }: { d: DayDraw; on: boolean; onShow: () => void }): ReactNode {
+/**
+ * The money riding on each number of a draw that is still taking tickets (V852, mapped by Games.LoDe.Exposure): what the đề, đầu and
+ * đuôi tickets staked on it and what they get back if the special prize ends in it — the house keeps their whole cost less that —, and
+ * what the Lô 2 số tickets staked on it and get back for each time it comes up. The numbers no ticket is on are left out; the dearest
+ * for the house come first. Read only: Lô Đề's results are the state's.
+ */
+function NumberMoney({
+  draws,
+  picked,
+  onPick,
+}: {
+  draws: ReadonlyArray<api.LoDeLiveDraw>
+  picked: api.LoDeLiveDraw | null
+  onPick: (key: string) => void
+}): ReactNode {
+  const [all, setAll] = useState(false)
+  const exposure = picked?.exposure
+  const rows = [...(exposure?.numbers ?? [])].sort(
+    (a, b) => b.paysIfSpecial - a.paysIfSpecial || b.loPaysPerMatch - a.loPaysPerMatch || a.number.localeCompare(b.number),
+  )
+  const some = all ? rows : rows.slice(0, MAP_ROWS)
+
+  return (
+    <div className="ldc-money reveal d3">
+      <div className="ld-panel-head">
+        <h2 className="ld-panel-title">🎯 Tiền theo từng con số <small>kỳ chưa xổ</small></h2>
+        {draws.length > 1 ? (
+          <div className="ldc-money-pick">
+            {draws.map((d) => {
+              const key = `${d.stream}-${d.drawKey}`
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`ld-btn ghost sm${d === picked ? ' on' : ''}`}
+                  aria-pressed={d === picked}
+                  onClick={() => onPick(key)}
+                >
+                  <span className={`ldc-dot r${d.region}`} />{d.name ?? d.stream} <b className="num">{money(d.tickets)} vé</b>
+                </button>
+              )
+            })}
+          </div>
+        ) : null}
+      </div>
+      {!picked || !exposure ? (
+        <div className="ld-empty small">Chưa kỳ nào chưa xổ có vé.</div>
+      ) : (
+        <div className="card card-pad">
+          <div className="ldc-money-head">
+            <b>{picked.name ?? picked.stream}</b>
+            <span className="muted-sm">{dayName(picked.day)} · {REGION_NAMES[picked.region]} · {STATUS[picked.status]?.name ?? ''}</span>
+            <span className="muted-sm num">
+              {money(exposure.tickets)} vé · cược {money(exposure.cost)} · đề/đầu/đuôi {money(exposure.specialCost)} · 3 càng {money(exposure.tripleCost)}
+            </span>
+            {exposure.partial ? <span className="ldc-cut" title="Kỳ quá nhiều vé: chỉ tính phần tiền lớn nhất">⚠ đang cắt</span> : null}
+          </div>
+          {rows.length === 0 ? <div className="ld-empty small">Vé của kỳ này không đặt vào con số nào của bảng đề.</div> : (
+            <div className="table-wrap">
+              <table className="tbl compact">
+                <thead>
+                  <tr>
+                    <th>Số</th>
+                    <th className="num">Đề · đầu · đuôi đặt</th>
+                    <th className="num">Trả nếu về</th>
+                    <th className="num">Nhà cái</th>
+                    <th className="num">Lô 2 số đặt</th>
+                    <th className="num">Trả mỗi nháy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {some.map((row) => {
+                    const house = exposure.specialCost - row.paysIfSpecial
+                    return (
+                      <tr key={row.number}>
+                        <td><b className="num ldc-sp">{row.number}</b></td>
+                        <td className="num">{money(row.staked)}</td>
+                        <td className="num">{money(row.paysIfSpecial)}</td>
+                        <td className={`num ${house >= 0 ? 'pnl-up' : 'pnl-dn'}`}>{signed(house)}</td>
+                        <td className="num">{money(row.loStaked)}</td>
+                        <td className="num">{money(row.loPaysPerMatch)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {rows.length > MAP_ROWS ? (
+            <button type="button" className="ld-btn ghost sm" onClick={() => setAll((on) => !on)}>
+              {all ? 'Thu gọn' : `Xem tất cả ${rows.length} số`}
+            </button>
+          ) : null}
+          {exposure.triples.length > 0 ? (
+            <div className="ldc-triples">
+              <span className="muted-sm">3 càng:</span>
+              {exposure.triples.slice(0, 5).map((t) => (
+                <span key={t.number} className="ldc-triple">
+                  <b className="num">{t.number}</b>
+                  <span className="num">đặt {money(t.staked)} · trả {money(t.paysIfSpecial)}</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Station({ d, now, on, onShow }: { d: DayDraw; now: number; on: boolean; onShow: () => void }): ReactNode {
   if (!d.settled) {
     const s = STATUS[d.draw.status] ?? STATUS[1]
+    const left = d.draw.status === 1 ? until(d.draw.closesAt, now) : null
     return (
       <div className={`ldc-station ${s.cls}`}>
         <div className="ldc-st-head"><b>{d.draw.name ?? d.draw.stream}</b><span className={`ldc-status ${s.cls}`}>{s.name}</span></div>
         <div className="ldc-st-special"><Balls digits="" length={d.draw.region === 1 ? 5 : 6} size="sm" /></div>
-        <div className="ldc-st-foot num">{money(d.draw.tickets)} vé · {short(d.draw.cost)} · chốt {clockOf(d.draw.closesAt)}</div>
+        <div className="ldc-st-foot num">
+          {money(d.draw.tickets)} vé · {short(d.draw.cost)} · chốt {clockOf(d.draw.closesAt)}
+          {left ? <b className="ldc-left">còn {left}</b> : null}
+        </div>
       </div>
     )
   }
