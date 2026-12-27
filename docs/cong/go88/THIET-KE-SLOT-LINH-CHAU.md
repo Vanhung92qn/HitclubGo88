@@ -175,8 +175,26 @@ Lịch sử cược: `SimmsJsonRest.AllGamesHistory.cs` + `HistoryRounds.cs` ("L
 
 ## 9. Trang quản trị (gói 4)
 
-Một dòng trong `Platform.Admin/web/src/cc30Slots.ts` (tên, nhãn, rtp, nguồn rtp, ba lệnh đặt, tranh), ảnh ký hiệu chép
-nguyên byte vào `Platform.Admin/web/public/cc30/623/` kèm `SOURCES.md`; `ReadGrid` đã trả lưới 5 × 3 để trang vẽ.
+Một mục `623` trong `Platform.Admin/web/src/cc30Slots.ts` — và không gì khác: trang riêng dưới **Chỉnh cầu**, hàng ở **Auto
+thua**, tên và huy hiệu trên mọi trang mục Slot đều dựng từ mục ấy. Không thêm endpoint ⇒ `Listings/Admin*.frozen.txt` không đổi.
+
+- `name` `Linh Châu Ất Tỵ (Hitclub/Go88)` · `rtp` **95,04** (số tính đủ tổ hợp ở §5; `rtpSource` ghi cả số đo 95,256 %).
+- `orders` đúng thứ tự `LinhChauGame.Orders`: `1:4` nổ hũ GRAND (ba Cây Phát Tài) · `2` vòng quay miễn phí (8 lượt) · `3` không
+  trúng gì. Trang **không** có ô auto thua (chủ dự án chốt) — chỉ hiện số.
+- `art.accent` = `192, 36, 7`, đỏ Tết của khung hũ `_autoatlas/trang_1d9e897fd/9848_Frame_Jackpot.png` (mầu hay gặp nhất trong
+  vùng đỏ của ảnh). Không có `title`, `tall`, `swapped`, `mark`: bản này không có ảnh chữ tựa, không ký hiệu phủ cả cuộn, không
+  ký hiệu phụ (`ReadGrid` trả `Marks` rỗng).
+- `badge` = `symbol-9.png`, con rắn Wild — ký hiệu duy nhất đọc được ở cỡ huy hiệu.
+
+**Ảnh**: mười tệp `symbol-1.png` … `symbol-10.png` trong `Platform.Admin/web/public/cc30/623/`, chép **nguyên byte** từ
+`_autoatlas/trang_1403a7310/`, tổng **373.409 byte** (dưới trần ~1,5 MB). Bản Go88 giống hệt — đã băm đối chiếu cả mười.
+Nguồn, px, byte, sha256 và bằng chứng "mã nào là ảnh nào" ở `public/cc30/623/SOURCES.md`.
+
+🔴 Mảng `symbols` của `_frompack/SlotSymbol9848.prefab` **đảo hai mục cuối** (`… 9848_9, 9848_JP, 9848_K`) so với
+`SYMBOL_NAME_LIST`: tra theo **tên khung**, không theo chỉ số, nếu không thì Wild và Cây Phát Tài đổi chỗ.
+
+`ReadGrid` (gói 1) đã trả lưới 5 × 3 cho cả lượt tính tiền lẫn lượt miễn phí, nên bước vẽ lưới của `e2e/cc30slot-admin.mjs`
+chạy nguyên si; kịch bản ấy nhận `E2E_CC30_GAME=623` và có mục `623` trong bảng `VERSIONS` của nó (gói 4).
 
 ## 10. Đối soát và nén (gói 2)
 

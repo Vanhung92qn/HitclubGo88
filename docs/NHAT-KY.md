@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): trang quản trị (chat 39, gói 4)
+
+- **Một mục `623` ở `Platform.Admin/web/src/cc30Slots.ts`** và không gì khác — trang riêng dưới Chỉnh cầu, hàng ở Auto thua, tên
+  và huy hiệu trên mọi trang mục Slot đều dựng từ mục ấy. Không thêm endpoint ⇒ `Listings/Admin*.frozen.txt` không đổi. Ba lệnh
+  đúng thứ tự `LinhChauGame.Orders`; trang không có ô auto thua (chủ dự án chốt), chỉ hiện số.
+- **Mười ảnh ký hiệu** chép **nguyên byte** vào `Platform.Admin/web/public/cc30/623/`, tổng **373.409 byte**;
+  `SOURCES.md` ghi nguồn, px, byte, sha256 từng tệp. Bản Go88 giống hệt — đã băm đối chiếu **cả mười**, khớp từng cái.
+  Đã mở xem cả mười ảnh: không ảnh nào in thương hiệu nhà vận hành cũ.
+- 🔴 **Cạm bẫy đã tránh**: mảng `symbols` của `_frompack/SlotSymbol9848.prefab` **đảo hai mục cuối**
+  (`… 9848_9, 9848_JP, 9848_K`) so với `SYMBOL_NAME_LIST` của `T565/Config9848.js:96-101`. Lấy ảnh theo **chỉ số** của mảng thì
+  Wild (mã 9) và Cây Phát Tài (mã 10) đổi chỗ cho nhau; bảng tra đi theo **tên khung** sau khi bỏ tiền tố `9848_`.
+  Chỗ thứ hai: `cctool` tách tệp trùng tên sang thư mục con `2/`, nên `trang_1403a7310/9848_3.png` và
+  `trang_1403a7310/2/9848_3.png` là hai tệp khác nhau — lấy đúng tệp mà uuid của prefab trỏ tới, không đoán theo tên.
+- **`art`**: `accent` `192, 36, 7` (đỏ Tết của khung hũ `9848_Frame_Jackpot.png`), không `title`/`tall`/`swapped`/`mark` — bản
+  này không có ảnh chữ tựa, không ký hiệu phủ cả cuộn, không ký hiệu phụ. `badge` là con rắn Wild.
+- **e2e**: một mục `623` trong bảng `VERSIONS` của `e2e/cc30slot-admin.mjs`; kịch bản chạy nguyên si với `E2E_CC30_GAME=623`
+  (`...process.env` của `genb-local.mjs` cho biến ngoài đi qua), nên **không** thêm phase mới — như 625, 627, 631 đã làm.
+- Số ô của `SlotSectionAdminTests` tự theo `Cc30Slots.All.Count`, không phải sửa tay.
+- Còn lại: chơi thử trên client thật ở hai cổng (gói 5).
+
 ## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): khung dây, sảnh, lịch sử (chat 39, gói 3)
 
 - **`LinhChauFrames`** (`backend/src/Platform.GameHost/Games/Slots/LinhChau/`): biến thể B, khoá ngắn, thân bước **phẳng**. Tám khung
