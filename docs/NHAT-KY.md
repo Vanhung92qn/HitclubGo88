@@ -7,7 +7,7 @@ Mục mới nhất ở trên cùng.
 
 - `44d331012`, Hitclub 17:54, Go88 17:58, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container.
 - Gộp chat 37 và 22, cả hai vào ĐÓNG; danh sách game của cổng lên 63. Mở từng game khi chat của nó chơi thử đạt ở cả hai cổng.
-- **Bầu Cua Mini 4012** (V910–V913) là bản thứ năm của họ Bầu Cua: mỗi ván có một số may mắn sáu chữ số (`game.baucua_round.jp_ticket`, rút lúc mở ván, không đổi nữa). Hũ Đại Lộc chia theo **tổng cược cả ván** của từng người, nên lệnh nổ
+- **Bầu Cua Mini 4012** (V910–V913) là bản thứ sáu của họ Bầu Cua (đếm cả hai bản đã xoá): mỗi ván có một số may mắn sáu chữ số (`game.baucua_round.jp_ticket`, rút lúc mở ván, không đổi nữa). Hũ Đại Lộc chia theo **tổng cược cả ván** của từng người, nên lệnh nổ
   đứng ở đúng một cửa, cửa 0, và không đặt gì lên xúc xắc.
 - **Sicbo Dragon 2407** (V1005–V1007) là bản thứ hai của họ Sicbo: trần cửa bằng 1/5 của 407, nửa công khai của cam kết viết trong ngoặc (`[d1-d2-d3]`, bảy ký tự) vì cửa sổ lịch sử của client cắt đúng ở ký tự thứ bảy. Khách ảo của nó
   lấy đúng chỗ tên mà 407 trả lại.
@@ -16,6 +16,47 @@ Mục mới nhất ở trên cùng.
   server (ba chỗ của `BauCuaMiniFrames` và phép so số phiên của lệnh cược).
 - **Cạm bẫy**: khách ảo của game đời B được bật bằng một dòng ở `deploy/compose.portal.yml`. Máy chơi thử tự đặt biến đó, nên thiếu dòng ấy thì bài chơi thử vẫn đạt mà cổng thật bàn trống. Cả hai nhánh đều sót; giờ
   `DeployConsistencyTests` đòi đủ, và phiếu chung của nhóm Ktek có ghi.
+
+## 2026-12-27 — Bầu Cua Mini 4012 (`ktmn_5998`): bản Ktek đầu tiên có bàn, có ván, có hũ theo số may mắn
+
+- **Phiếu 22 đợt 4.** Bản thứ sáu của họ Bầu Cua: `Mini`, gid chuẩn **4012**, gói client `ktek_rng_5998`, ô sảnh `ktmn_5998`. Hợp đồng
+  dây: `docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md` (đọc cả hai client, mỗi tên ô có `file:dòng`).
+- **Cửa cc30, nhưng là BÀN** — trước nay cc30 ở repo này chỉ có slot (The Witcher 620). Người kể giữ một ván chạy liên tục và đẩy trên
+  kênh `presence-5998`: năm pha `sg/bt/ebt/sr/f`, tiền từng cửa, người ở bàn, hai hũ, cú nổ. Ghế trả lời `joinGame`, `bet`, `betX2`,
+  `sendChat`, `readChat`. Khách ảo và chat của khách lấy từ dòng 4012 của `game.bot_settings` (V912).
+- 🔴 **Cửa và ô là HAI thứ tự khác nhau** (ô 1..6 của client ≠ cửa 0..5 của họ game). Lần chạy đầu của bài chơi thử bắt đúng lỗi này:
+  tiền đặt Nai hiện lên ô Bầu. Đã gom về MỘT chỗ dịch, `BauCuaMiniGates.ByCell`, cả ba chỗ (tiền bàn, ô của người chơi, xúc xắc) đi
+  qua nó. Bài test chỉ so sáu con số sẽ không bao giờ thấy lỗi này — hai thứ tự giữ đúng cùng sáu giá trị.
+- **Hũ: kiểu thứ ba của `BauCuaRoundStore`.** Mini thắng hũ bằng **số may mắn của ván** (`game.baucua_round.jp_ticket`, V910), không
+  liên quan tới xúc xắc: `CloseMiniJackpotAsync` đọc mọi cược của ván gom **theo NGƯỜI** (bất kể con gì), đứng cửa 0 cho tất cả, **không
+  đặt gì** lên xúc xắc, và ghi lại xúc xắc như nó đã rơi. Quyết toán trả phần ví trước rồi mới quyết toán, như FourReels.
+  Một ván 50.000 xu chia 50.067.925: 30.040.755 / 15.020.378 / 5.006.792 — phần lẻ về người có phần dư lớn nhất, hoà thì stake lớn hơn.
+- 🔴 **Đối soát phải học luật mới.** `BauCuaPopSharedEveryWalletOnItsGate` giữ mọi phần hũ bằng cược **trên cửa đã nổ**, mà với Mini
+  cửa đó là một con trong sáu ⇒ check kêu thật trên dữ liệu thật ("player 9001 bet 0 on the gate, its real player's share holds a stake
+  of 2000"). Riêng 4012 thì không lọc theo cửa. Đó cũng là **phép đột biến** của check này: bản cũ đỏ, bản mới xanh, 369/369.
+- **Trang admin**: ba hàm bảng của V982 vốn đã chung cho mọi bản, chỉ thiếu số may mắn ⇒ V913 thêm **một** hàm definer nhỏ
+  `game.baucua_admin_tickets(game_id, gns)`, còn việc ghép vào bảng làm trong C# (`BauCuaResultAdmin`) thay vì chép hai thân hàm dài
+  sang SQL (CLAUDE.md §8). Trang in số padding sáu chữ số đúng như client pad (`RNGBaseUtil.formatJackpotNo`).
+- **Bẫy đã trả giá:**
+  - 🔴 **Python ghi tệp trên Windows biến cả tệp sang CRLF.** `Path.write_text` mặc định `newline=None` ⇒ `\n` thành `\r\n`. Repo ép
+    LF (`.gitattributes text=auto eol=lf`), git chuẩn hoá lúc commit nên `git diff` sạch — nhưng **golden đối soát băm NỘI DUNG tệp
+    nguồn**, mà chuỗi thô C# giữ nguyên xuống dòng của tệp: một lần ghi làm **cả 8** câu SQL Bầu Cua đổi băm, không phải
+    một. `RepositoryHygieneTests.Text_files_use_LF_without_BOM` bắt được 5 tệp nữa. Từ nay: `write_text(..., newline='\n')`.
+  - Golden thành phần (`HostComposition`) ghi bằng `HOST_COMPOSITION_RECORD=` phải **build lại** rồi mới chạy lại: tệp golden là `.cs`
+    biên dịch vào assembly, chạy `--no-build` ngay sau khi ghi thì so với bản cũ.
+  - 🔴 **`gn` phải là CHUỖI `"#1333"`, không phải số.** Client nhét thẳng `gn` của khung bàn vào `InfoMyResultMatch.matchId`
+    (`T358/BackGroundLayerController5998.js:21-24`) rồi popup thống kê gọi `matchId.replace("#", "")`
+    (`T360/StaticPopupController5998.js:107`): số thì ném ngay trong `showResult`, nên `stopClock`, đồng hồ lượt sau và
+    `showNanResult` **không bao giờ chạy** — bát không mở, đồng hồ chạy tiếp. Lượt chơi thử đầu không bắt được vì nó dừng
+    **trước** lần mở bát đầu tiên (lệnh set kết quả bị ràng buộc `ck_bcro_created_by` từ chối: `created_by` phải khớp
+    `^(admin|worker):[a-z0-9_]{3,32}$`). Nay khung gửi `BauCuaMiniFrames.GameNumber`, `NamesTheRound` so với đúng chuỗi đó
+    (client gửi lại nguyên giá trị, `T362/gameState5998.js:819, 876`), bài chơi thử canh `isShowNanResult` và đếm lỗi bị ném.
+    Đột biến: trả ba chỗ về số ⇒ 4/4 `BauCuaMiniGatewayTests` đỏ; khôi phục ⇒ 4/4 xanh.
+  - Cửa cc30 của đời B nhận **chữ ký socket**, không phải access token: bài chơi thử dùng `Tokens.AccessToken` nhận `401` ở bắt tay.
+- **Bài chơi thử**: `e2e/genb-baucuamini-flow.mjs` (pha `baucuamini-flow`). Bầu Cua Mini là **mini game** mở ĐÈ lên sảnh
+  (`T589/LobbyConstants.ts:143`), không đổi scene — ô sảnh không dẫn tới scene riêng như các game khác.
+- **Số đã cấp**: V910–V913 · mốc EF `20261228110000`–`…110300` · PG 55532 · gid 4012. Không thêm `AccountKind` hay
+  `LedgerReferenceKind` nào.
 
 ## 2026-12-27 — Lượt 27: bốn slot Ktek (621, 625, 627, 631), ô sảnh cc30 thành một bảng (lead)
 

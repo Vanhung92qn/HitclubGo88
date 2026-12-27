@@ -67,7 +67,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
 
         await client.OpenChannelAsync(BauCuaMiniNarrator.TableNamespace);
         var betting = await NextPhaseAsync(client, BauCuaMiniWire.PhaseBetting);
-        var gn = betting["gn"]!.GetValue<long>();
+        var gn = RoundNumber(betting);
         Assert.True(betting["nt"]!.GetValue<long>() > betting["st"]!.GetValue<long>(), "A phase carries its own clock.");
         Assert.Null(betting["dr"]);
 
@@ -77,7 +77,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
             ["serviceId"] = Service,
             ["token"] = player.Tokens.Signature,
             ["delay"] = 0,
-            ["gn"] = gn.ToString(CultureInfo.InvariantCulture),
+            ["gn"] = gn,
             ["commandId"] = "b-1",
             ["bettingDetails"] = new JsonArray { new JsonObject { ["type"] = BauCuaMiniGates.Shrimp, ["betAmount"] = 10_000 } },
         });
@@ -91,7 +91,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         // The lock comes before any result, and carries no dice.
         var locked = await NextPhaseAsync(client, BauCuaMiniWire.PhaseEndBetting);
         Assert.Null(locked["dr"]);
-        Assert.Equal(gn, locked["gn"]!.GetValue<long>());
+        Assert.Equal(gn, locked["gn"]!.GetValue<string>());
 
         var result = await NextPhaseAsync(client, BauCuaMiniWire.PhaseShowResult);
         var dice = result["dr"]!.GetValue<string>().Split(',').Select(int.Parse).ToArray();
@@ -131,7 +131,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         await client.OpenChannelAsync(BauCuaMiniNarrator.TableNamespace);
 
         var betting = await NextPhaseAsync(client, BauCuaMiniWire.PhaseBetting);
-        var gn = betting["gn"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture);
+        var gn = RoundNumber(betting);
         await client.RequestAsync(Cc30Wire.Bet, new JsonObject
         {
             ["serviceId"] = Service,
@@ -161,7 +161,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         var again = await JoinAsync(client, player.Tokens.Signature);
         var row = again[player.PlayerId.ToString(CultureInfo.InvariantCulture)]!;
         Assert.Equal("1:2000,2:0,3:0,4:0,5:0,6:4000", row["bds"]!.GetValue<string>());
-        Assert.Equal(gn, again[Service]!["gn"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture));
+        Assert.Equal(gn, again[Service]!["gn"]!.GetValue<string>());
 
         var balances = await host.Db.Ledger.ReadPlayerBalancesAsync([player.PlayerId], Ct);
         Assert.Equal(Grant - 6_000, Assert.Single(balances).Gold);
@@ -182,7 +182,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         {
             ["serviceId"] = Service,
             ["token"] = player.Tokens.Signature,
-            ["gn"] = betting["gn"]!.GetValue<long>().ToString(CultureInfo.InvariantCulture),
+            ["gn"] = RoundNumber(betting),
             ["commandId"] = "b-bad",
             ["bettingDetails"] = new JsonArray { new JsonObject { ["type"] = 7, ["betAmount"] = 1_000 } },
         });
@@ -213,13 +213,14 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         await client.OpenChannelAsync(BauCuaMiniNarrator.TableNamespace);
 
         var betting = await NextPhaseAsync(client, BauCuaMiniWire.PhaseBetting);
-        var gn = betting["gn"]!.GetValue<long>();
+        var name = RoundNumber(betting);
+        var gn = long.Parse(name[1..], CultureInfo.InvariantCulture);
         await client.RequestAsync(Cc30Wire.Bet, new JsonObject
         {
             ["serviceId"] = Service,
             ["token"] = player.Tokens.Signature,
             ["delay"] = 0,
-            ["gn"] = gn.ToString(CultureInfo.InvariantCulture),
+            ["gn"] = name,
             ["commandId"] = "b-1",
             ["bettingDetails"] = new JsonArray { new JsonObject { ["type"] = BauCuaMiniGates.Shrimp, ["betAmount"] = 10_000 } },
         });
@@ -231,7 +232,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         Assert.True(asked.Stands, asked.Refusal);
 
         var finish = await NextPhaseAsync(client, BauCuaMiniWire.PhaseFinish);
-        Assert.Equal(gn, finish["gn"]!.GetValue<long>());
+        Assert.Equal(name, finish["gn"]!.GetValue<string>());
         var cells = finish["dr"]!.GetValue<string>().Split(',').Select(int.Parse).ToArray();
         var multiple = Paytable.ReturnMultiple((Animal)BauCuaMiniGates.GateOf(BauCuaMiniGates.Shrimp), DiceOf(cells));
         await SettledAsync(host, gn);
@@ -253,7 +254,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         var results = await GetAsync(http, player.Tokens.Signature, $"/cc30/history/getLastResult?gameId={BauCuaMiniWire.LobbyGameId}&size=10");
         var round = Assert.Single(
             results["data"]!["resultList"]!.AsArray(),
-            item => item!["gameNum"]!.GetValue<string>() == "#" + gn.ToString(CultureInfo.InvariantCulture))!;
+            item => item!["gameNum"]!.GetValue<string>() == name)!;
         Assert.Equal(cells, round["symbolList"]!.AsArray().Select(symbol => symbol!["type"]!.GetValue<int>()).ToArray());
         Assert.Equal(lucky, round["jpTn"]!.GetValue<int>());
         Assert.True(round["timeMilli"]!.GetValue<long>() > 0);
@@ -261,7 +262,7 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         // 2. The player's own history: one round a page, the gate by NAME, and the ticket block of the pop it shared.
         var history = await GetAsync(http, player.Tokens.Signature, $"/cc30/history/getUserHistory?gameId={BauCuaMiniWire.LobbyGameId}&size=1&curPage=1");
         var mine = Assert.Single(history["data"]!["resultList"]!.AsArray())!;
-        Assert.Equal("#" + gn.ToString(CultureInfo.InvariantCulture), mine["gameNum"]!.GetValue<string>());
+        Assert.Equal(name, mine["gameNum"]!.GetValue<string>());
         Assert.Equal(1, history["data"]!["curPage"]!.GetValue<int>());
         var item = Assert.Single(mine["items"]!.AsArray())!;
         Assert.Equal(("TOM", 10_000L, 10_000L * (multiple - 1)), (item["code"]!.GetValue<string>(), item["value"]!.GetValue<long>(), item["gain"]!.GetValue<long>()));
@@ -349,6 +350,20 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         (Animal)BauCuaMiniGates.GateOf(cells[0]),
         (Animal)BauCuaMiniGates.GateOf(cells[1]),
         (Animal)BauCuaMiniGates.GateOf(cells[2]));
+
+    /// <summary>
+    /// The round's number as the frame carries it, checked to be the text the client needs: it puts <c>gn</c> straight into
+    /// <c>InfoMyResultMatch.matchId</c> (BGL:21-24) and the statistics popup calls <c>matchId.replace("#", "")</c> on it
+    /// (SPC:107), so a bare number throws inside the reveal and the clock never stops. A bet echoes this same text back
+    /// (GS:819, GS:876).
+    /// </summary>
+    private static string RoundNumber(JsonObject frame)
+    {
+        var gn = frame["gn"]!.GetValue<string>();
+        Assert.StartsWith("#", gn, StringComparison.Ordinal);
+        Assert.True(long.TryParse(gn[1..], CultureInfo.InvariantCulture, out var number) && number > 0, $"\"{gn}\" names a round.");
+        return gn;
+    }
 
     /// <summary>The next table frame of <paramref name="phase"/> on the presence channel.</summary>
     private static async Task<JsonObject> NextPhaseAsync(Cc30Client client, string phase)
