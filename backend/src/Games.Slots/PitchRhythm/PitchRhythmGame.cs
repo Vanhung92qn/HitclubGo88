@@ -21,7 +21,12 @@ public sealed record PitchRhythmCarry(int Bar);
 /// A session of Nhịp Điệu Sân Cỏ between its steps: the paid spin it opened with, and the free round in play.
 /// </summary>
 /// <param name="Paid">The paid spin: what a resumed session shows again.</param>
-/// <param name="Bar">The scatter bar of this bet level after the paid spin, which the carry holds too.</param>
+/// <param name="Bar">
+/// The scatter bar as the paid spin's frame tells it (the client's <c>pCL</c>), 0 to <see cref="PitchRhythmSpin.BarFull"/>: the fifth
+/// point IS shown, because the client lights the fifth ball, plays the bar full and clears the bar itself before the next spin stops
+/// (docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md §4.7). What the player carries to the next session is that modulo the full bar
+/// (<see cref="PitchRhythmCarry"/>), which is what the next spin starts counting from.
+/// </param>
 /// <param name="Levels">Where the Mascots stand in the free round; <see cref="MascotLevels.Start"/> as it opens.</param>
 /// <param name="FreeWonCoins">What the free spins have paid so far, without the jackpot: the client's <c>fa</c>.</param>
 /// <param name="Forced">An operator ordered the jackpot: every free spin of this round draws all three Mascots and both Scatters, so the three reach the top.</param>
@@ -201,19 +206,16 @@ public sealed class PitchRhythmGame : ICc30Slot
     {
         ArgumentNullException.ThrowIfNull(spin);
         ArgumentNullException.ThrowIfNull(random);
-        var barAfter = bar;
-        if (!spin.OpensFreeGame)
+        // A paid spin that feeds the bar shows one Scatter at most — two open the free round instead — so the bar the frame tells
+        // reaches the fifth point and never passes it.
+        var barShown = spin.OpensFreeGame ? bar : checked(bar + spin.Scatters);
+        var spent = barShown >= PitchRhythmSpin.BarFull;
+        if (spent && PitchRhythmReels.DrawGift(spin.Expanded, random) is { } gift)
         {
-            barAfter += spin.Scatters;
-            if (barAfter >= PitchRhythmSpin.BarFull)
-            {
-                barAfter -= PitchRhythmSpin.BarFull;
-                if (PitchRhythmReels.DrawGift(spin.Expanded, random) is { } gift)
-                {
-                    spin = PitchRhythmSpin.ReadDrawn(PitchRhythmReels.Fill(spin.Expanded, gift), MascotLevels.Start, free: false, random);
-                }
-            }
+            spin = PitchRhythmSpin.ReadDrawn(PitchRhythmReels.Fill(spin.Expanded, gift), MascotLevels.Start, free: false, random);
         }
+
+        var barAfter = spent ? barShown - PitchRhythmSpin.BarFull : barShown;
 
         var free = spin.OpensFreeGame ? PitchRhythmSpin.FreeSpins : 0;
         var session = new PitchRhythmSession(
@@ -221,7 +223,7 @@ public sealed class PitchRhythmGame : ICc30Slot
             bet.ExtraLevel,
             free > 0 ? PitchRhythmPhase.FreeGame : PitchRhythmPhase.Finished,
             spin,
-            barAfter,
+            barShown,
             free,
             free,
             MascotLevels.Start,

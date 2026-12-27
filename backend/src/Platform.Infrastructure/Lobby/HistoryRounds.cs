@@ -1341,6 +1341,7 @@ internal static class HistoryWords
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
+        631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         _ => "Game bài",
     };
 
@@ -1378,6 +1379,7 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         620 => "WT",
+        631 => "ND",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1395,6 +1397,7 @@ internal static class HistoryWords
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
+        631 => PitchRhythmResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1411,6 +1414,25 @@ internal static class HistoryWords
         if (tiers.Length > 0)
         {
             said.Add("Săn Tiền Thưởng - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Nhịp Điệu Sân Cỏ's free round (Info_4.png: seven free spins on two Scatters) and the jackpot its three Mascots pop when they
+    // stand at the top together (Info_5.png). The Mascots' levels, the scatter bar and the sub wilds are the spins' own: the line does
+    // not tell them.
+    private static string? PitchRhythmResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
         }
 
         return said.Count == 0 ? null : string.Join(", ", said);

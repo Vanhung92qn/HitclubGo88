@@ -144,11 +144,13 @@ Trang chỉnh (gói E) và ô auto-thua riêng theo luật chung của đợt.
 
 ## 7. Danh sách hũ công khai · 8. Trang quản trị · 9. Lịch sử · 10. Đối soát và nén
 
-Gói C, D, E. Hợp đồng dây đi cùng khung kể, ở gói C.
+Gói C, D, E. Hợp đồng dây (khung kể, REST, lịch sử, khoá hũ trên sảnh) xong ở gói C:
+[`HOP-DONG-NHIP-DIEU-SAN-CO.md`](HOP-DONG-NHIP-DIEU-SAN-CO.md).
 
 ## 11. Kiểm thử
 
-`backend/tests/Games.Slots.Tests/PitchRhythmRulesTests.cs` và `PitchRhythmRtpTests.cs`.
+`backend/tests/Games.Slots.Tests/PitchRhythmRulesTests.cs`, `PitchRhythmRtpTests.cs` và
+`backend/tests/Platform.GameHost.Tests/Slots/PitchRhythmFramesTests.cs`.
 
 - **Bản ghi thật là trọng tài.** Ba bước của `_frompack/9710-Tutorials-VND.json` được đọc lại từ `mx0` + ô sub wild + cấp
   trước đó, và phải ra đúng `wFi`, `mul`, `iCa`, `wa` và danh sách đường của bản ghi — kể cả đường toàn wild kể dưới `K1`.
@@ -158,6 +160,10 @@ Gói C, D, E. Hợp đồng dây đi cùng khung kể, ở gói C.
 - **`ReadGrid`**: ô, ô trúng, ô sub wild.
 - **Phép đo và trò chơi là một**: 20.000 lượt chạy qua `PitchRhythmGame.Spin` / `Advance` thật phải ra **đúng từng xu** cùng
   số tiền và cùng số lần nổ hũ như vòng lặp đo.
+- **Khung là bản ghi thật** (gói C): cả **mười** bước của `9710-Tutorials-VND.json` được chơi lại qua luật rồi đóng khung,
+  và so **từng ô một** với bản ghi: đúng tập khoá, đúng giá trị, không thừa ô nào — trừ các ô chơi thử ghi thêm sau
+  (`bt`, `rt`, `wallet`, `trialJpl`, `isTrialMode`) và `isFinishedTutorial` của riêng tệp hướng dẫn. sha256 của bản ghi
+  được kiểm trong chính bài test.
 
 Đột biến (đều đỏ, khôi phục bằng cách ghi tệp mới nên mtime = lúc khôi phục, rồi dựng lại `--no-incremental`):
 
@@ -166,9 +172,12 @@ Gói C, D, E. Hợp đồng dây đi cùng khung kể, ở gói C.
 | Hũ nổ không cắt vòng miễn phí nữa | 1 bài |
 | Lượt mở vòng miễn phí cũng nuôi thanh điểm | 2 bài |
 | `BarOf` đọc thanh của mức cược 1 thay vì mức đang chơi | 2 bài |
+| `fm` luôn là `"1"`, và `pCL` đi cả ở vòng mở miễn phí (gói C) | 1 bài (`PitchRhythmFramesTests`) |
 
 ## 12. Còn lại
 
-- `pCL` (thanh điểm trên dây) **không có trong bản ghi**, kể cả ở bước trả tiền mở vòng: bản ghi là một vòng miễn phí được
-  dựng sẵn. Khi nào khung phát `pCL` là việc của gói C; luật ở đây đã có con số để phát.
+- ~~`pCL` (thanh điểm trên dây) **không có trong bản ghi**~~ — **xong ở gói C**: client bỏ qua thanh ở đúng vòng mở miễn phí
+  (`BaseDirectorModule9710.ts:32`) nên bản ghi không có; khung gửi `pCL` ở mọi vòng tính tiền **không** mở miễn phí, và gửi
+  **5** ở vòng làm đầy thanh (HOP-DONG §4.7). Vì thế `PitchRhythmSession.Bar` là số đi trên dây (0…5) còn `PitchRhythmCarry`
+  là số đó modulo 5.
 - Hình của ba mã rẻ nhất (`"9"`, `"J"`, `"Q"`) ghép vào sprite nào: đọc từ `Spines/9710_Symbol_*` ở gói E.

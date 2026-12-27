@@ -130,6 +130,11 @@ public sealed class PitchRhythmRulesTests
         // The fifth point spends the bar at once: a Mascot Wild it did not draw fills its reel, and the one Scatter lifts it to level 1.
         var filled = PitchRhythmGame.Opened(bet, PitchRhythmSpin.Read(one, [], MascotLevels.Start, free: false), bar: 4, forced: false, OutcomeSource.Drawn, new Xoshiro(2));
         Assert.Equal("{\"Bar\":0}", filled.Carry);
+
+        // The frame of that spin still says FIVE: the client lights the fifth ball and clears the bar itself before the next spin
+        // stops (HOP-DONG-NHIP-DIEU-SAN-CO.md §4.7), so what it is told and what the player carries differ on this one spin.
+        Assert.Equal(PitchRhythmSpin.BarFull, PitchRhythmGame.Read(filled.State).Bar);
+        Assert.Equal(1, PitchRhythmGame.Read(step.State).Bar);
         var gifted = PitchRhythmGame.ReadShown(filled.Shown).Spin;
         Assert.Contains(Mascots, entry => gifted.Landed(entry.Mascot));
         Assert.Equal(1, gifted.Scatters);
