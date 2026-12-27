@@ -2566,7 +2566,7 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
   - Đo trước vá, bản build gói Y của Hitclub, trả lời thay server, bài `ht` của `dot-z/make-z2.mjs`: sáu tình huống đóng sớm đều ném lỗi; đóng hộp tài khoản hoặc popup SĐT lúc đang chờ két thì vòng tải còn đó 0,9 giây sau
     khi server đã trả lời; hộp tài khoản đóng sớm thì `extraMoney` giữ số cũ. Để mở thì không lỗi.
   - **Chưa kiểm HT1 sau vá**: chờ Preview, sau hai bản build gói Z. Bản build gói Z chưa có vá này.
-- **BM1** `T360/StaticPopupController5998.js:55-58` (chat 22 báo 27/12 qua lead: dòng lịch sử in "undefined" ở ô số may mắn).
+- **BM1** `T360/StaticPopupController5998.js:57-59` (chat 22 báo 27/12 qua lead: dòng lịch sử in "undefined" ở ô số may mắn).
   - Lỗi: mỗi lần mở bát, client tự thêm một dòng không có số may mắn (`addResultItem`). Dòng đó bị ẩn; chỉ lượt vẽ sau khi REST trả lời mới bật mọi dòng. Nên người chơi chỉ thấy "undefined" khi ván mở bát
     **đúng lúc popup đang chờ REST**, và khi đó ván ấy hiện hai lần.
   - Không điền số vào dòng thêm tại chỗ được: khung `sr` không mang số may mắn (chỉ `jpwin` ở ván nổ hũ có).

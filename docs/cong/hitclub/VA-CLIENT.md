@@ -1355,5 +1355,5 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini (27/12, phiếu 04), sau bản build `e8e90d79e`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Nhánh riêng `portal/hitclub-next` (chưa push), ngay trên `e8e90d79e`:
-`547874e7e` SP1 (`T589/LobbyViewController.ts:406-410`, `T589/LobbyGameInfo.ts:23`, `:56-61`); `34676a127` HT1 (hai tệp hộp tài khoản ở `T627/`, Go88 `T626/`; còn lại cùng dòng). `1895772f1` BM1 (`T360/StaticPopupController5998.js:55-58`). Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
+`547874e7e` SP1 (`T589/LobbyViewController.ts:406-410`, `T589/LobbyGameInfo.ts:23`, `:56-61`); `34676a127` HT1 (hai tệp hộp tài khoản ở `T627/`, Go88 `T626/`; còn lại cùng dòng). `1895772f1` BM1 (`T360/StaticPopupController5998.js:57-59`). Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
 dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở sảnh từ 316 MB còn 70 MB.
