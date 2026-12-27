@@ -275,12 +275,38 @@ Cảnh Plinko **không có** nút lịch sử của riêng nó (không tệp nà
 - Chốt: `GenBAllGamesGuardTests` (608 ⇒ `PlinkoSpin`, ô phải khác `None`) · `AllGamesDetailHistoryTests` (ván ép 150×: "Cược" = cả tiền cược
   dù ví chỉ đổi phần ròng).
 
-🔴 Còn thiếu (gói sau): lần **nổ hũ** không ghi `game.jackpot_pop` (hũ Plinko nổ trong chính giao dịch lần quay, `plinko_spin.jackpot_won`),
-nên bảng vàng và tin nổ hũ ở sảnh chưa thấy nó. Chỉ là trình bày, không chạm tiền.
+---
+
+## 13. Bảng hũ của chính cảnh Plinko
+
+Nút lịch sử hũ trong cảnh (`PlinkoController.onClickedLSHBtn`, go88 T649:462-479; hitclub T650 cùng chỗ) nạp prefab
+`Slots/LSHView_Plinko` (thành phần `LSHPlinko` ⊂ `SlotLSHView`) rồi gọi `showData(GAME.PLINKO)` với `GAME.PLINKO = 270`
+(`T642/MessageCardGameHandler.ts:116`). `SlotLSHView.showData` (`T074/SlotLSHView.ts:43`) gửi **không kèm phiên**:
+
+```
+GET {jackpot_history_url}?game_id=270&offset=<trang × 9>&limit=9
+```
+
+tức `/api/history/jackpots`, đúng tuyến mọi game đời B dùng chung (`SimmsJsonRest.Boards.cs`).
+
+- **Nguồn**: `game.plinko_spin` có `jackpot_won > 0`, mới nhất trước (`ix_plinko_spin_pops`, V890) — đọc thẳng bảng ván của mình,
+  **y như các mini slot**. Hũ Plinko là tiền của tài khoản riêng (`AccountKind.PlinkoJackpot`), không phải hũ dùng chung
+  `game.jackpot_pop`, thứ mà V031 ghi rõ "là con số bên cạnh game, không bao giờ là tiền" — hai mô hình không trộn.
+- **Cả hai loại ván**: mini game của một "Thử Vận May" thắng (kind 2) cũng nổ hũ được và cược 0; dòng của nó mang `totalBet` 0, và
+  chính ô của client đọc số 0 đó để in chữ "Thử vận may" (`T648/LSHPlinkoItem.ts:29-33`, hitclub `T649` cùng dòng).
+- **Ô một dòng** (`LSHPlinkoItem.initValue`): `timestamp` (mili giây) · `content.displayName` · `content.betting` (mức cược) ·
+  `content.sessionId` (in "#…") · `content.totalBet` · tiền thắng đọc `content.jackpotWin` → `content.jackpot` → `content.jackpotCredit`
+  → "-". Dòng mang `jackpot`, ô mà mọi bảng khác cũng mang; không mang `symbols` (Plinko không có cuộn hình).
+- Chốt: `GenBBoardsTests.The_jackpot_history_of_plinko_…` — API thật, PostgreSQL thật, ghim đúng bộ khoá
+  `displayName, betting, jackpot, gameId, sessionId, totalBet`, ván không nổ không có mặt, hỏi bằng 608 thì rỗng.
+  Đột biến: đổi tên ô `totalBet` → `totalbet` ⇒ bài ĐỎ ("Expected: totalBet / Actual: totalbet").
+
+Tin nổ hũ ở sảnh thì **không** đụng tới: `LobbyAutoNewsStore` chỉ đọc `game.jackpot_pop`, và tin tự động (`source <> 0`) client đời B
+không đọc ở đâu cả (chủ dự án qua lead, 2026-12-27) — mọi hũ-là-tiền, kể cả các mini slot, đều không lên tin.
 
 ---
 
-## 13. Câu hỏi mở
+## 14. Câu hỏi mở
 
 1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
 2. Bảng xếp hạng `vgs_270`: gói 3.
