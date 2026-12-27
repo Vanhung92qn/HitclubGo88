@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 21: trang chỉnh cầu Hắc Hồng, Cò Quay Nga và Number Game, bảng xếp hạng Plinko (lead)
+
+- `54dd4b70b` (HEAD `753d3d746`), Hitclub 11:07, Go88 11:10, game-probe PASS 56 game ngay lần dò đầu ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V847 (bảng xếp hạng ngày 608), V852 (tiền theo từng số 302), V901 và V902
+  (khách ảo, trang admin 609), V922 (trang admin 610), V932 (trang admin 611). Bản cài đặt khách ảo 20 và 21.
+- **Lượt đối soát đầu chờ 6 phút** chạy đúng (Hitclub worker lên 11:05, lượt đầu 11:10:59, sạch); máy dò không còn báo DB quá hạn như lượt 20.
+- **Khách ảo của Number Game 609 chỉ hiện khi có trang 609 đang mở**: bảng "Vé cược" không lưu ở đâu, nên `game.virtual_table_shown` không có dòng 609. Muốn xem thì vào bàn, đừng tìm trong DB.
+
 ## 2026-12-27 — Plinko 608: bảng xếp hạng ngày, có 20 người ảo (lead, V847)
 
 - **Việc**: nút cúp của Plinko mở bảng xếp hạng có bộ chọn ngày (`gid=vgs_270&date=`), server trả danh sách rỗng. Nay có tiền ròng trong ngày của từng người và 20 người ảo, như Aviator và Đào Vàng.
@@ -72,8 +79,8 @@ Mục mới nhất ở trên cùng.
     nửa số lần chạy trên máy này, và một ảnh hỏng thì **không ảnh nào của manifest nào được ghi**. Chạy lại là qua; 25 ảnh còn
     lại trùng bản trong repo từng byte, nên không phải máy sai. Lane của Tài Xỉu MD5 nên xem lại ảnh cao đó.
   - 🔴 **Bản build client dưới `C:\Hitclubgo88\Client\<cổng>\build\web-mobile` chậm hai lần phát hành**: nó là bản 14/12
-    (`b29a73f31`), còn cổng đang phục vụ bản gói X 26/12 (`H:\clients\_build\go88-1712` commit `cea147504`, `…/hitclub-1712`
-    commit `7800956ec`). Chạy e2e trên bản cũ **báo nhầm lỗi đã vá**: lượt đầu thấy nhãn hũ sảnh đứng ở `0` và popup "?" ném
+    (`b29a73f31`). Hai cổng đang phục vụ bản 26/12: `Client\_build\hitclub-2612` (commit `5ae4efb7b`) và `Client\_build\go88-2612`
+    (commit `7be4e0f3e`); `H:\clients\_build\*-1712` cũng đã cũ. Chạy e2e trên bản cũ **báo nhầm lỗi đã vá**: lượt đầu thấy nhãn hũ sảnh đứng ở `0` và popup "?" ném
     `i.getContent is not a function` — cả hai đã vá và đã phát hành (`7aa7b1547`, `064cb30a2`). Trên bản đang phát hành thì
     nhãn hũ chạy và popup "?" lấy đủ hai trang. Đã ghi đường dẫn đúng vào đầu `e2e/genb-local.mjs`.
   - Bản client đang phát hành **không vẽ lại nhãn tiền trên bàn sau khi trả thưởng** (mục 12 của hợp đồng, đo lại trên gói X ở
