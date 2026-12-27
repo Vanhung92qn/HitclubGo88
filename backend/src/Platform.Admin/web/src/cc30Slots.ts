@@ -378,6 +378,38 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       tall: [10],
     },
   },
+  634: {
+    name: 'Sư Tử Hộ Vệ (Hitclub/Go88)',
+    // The red guardian lion: the game's dearest symbol and its own face, the one that still reads at badge size (the suits do not).
+    badge: '/cc30/634/symbol-3.png',
+    rtp: 95.16,
+    rtpSource: 'GuardianLionsRtpTests: 95,16 % trên 2.000.000 lượt trả tiền ở mức cược 4 (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí rồi góp đủ 20 Scatter)',
+      '2': 'Vòng quay miễn phí (ít nhất 5 Scatter; số lượt bằng số Scatter sư tử gom được)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/634',
+      // The title reads "GUARDIAN LIONS GigaReel": the game's own art. "Sư Tử Hộ Vệ" is the lobby's name for it, on no picture.
+      title: '/cc30/634/title.png',
+      // The gold of the game's own title art (rgb 243, 210, 122).
+      accent: '243, 210, 122',
+      symbols: {
+        1: 'Wild — sư tử bên phải biến cả khối thành Wild (không đổi Scatter); sáu ô một đường: 200 xu',
+        2: 'Scatter — sư tử bên trái gom; 5 cái trong khung nhìn: mở vòng miễn phí',
+        3: 'Sư tử đỏ — đắt nhất (3-4-5-6 ô: 25-50-100-150 xu)',
+        4: 'Sư tử tím (20-30-50-100 xu)',
+        5: 'Sư tử ngọc (10-15-25-50 xu)',
+        6: 'Sư tử trắng ngà (5-8-10-15 xu)',
+        7: 'Cơ (2-3-5-8 xu)',
+        8: 'Rô (2-3-5-8 xu)',
+        9: 'Nhép (1-2-3-5 xu)',
+        10: 'Bích (1-2-3-5 xu)',
+      },
+      mark: { file: 'mark.png', name: 'Huy hiệu hệ số — chỉ có ở vòng miễn phí, nhân đường trả đi qua ô này (×2 … ×10 theo số Scatter đã gom)' },
+    },
+  },
 }
 
 /** The gids of the family the panel knows a name for, ascending. */
