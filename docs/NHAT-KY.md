@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Phát hành client gộp (gói Z) ở Hitclub, mở Number Game 609 (lead)
+
+- Bản phát hành `2f2efab19781e0c3` (`Client/_build/hitclub-2712z`, 12.325 tệp, chỉ 67 tệp mới) thay `9e1b976fa12a99d5` lúc 18:06:56. Chủ dự án đã cho phép từ trưa ("Phát hành khi kiểm xong"). Trang thật tải không có tệp hỏng và không có dòng lỗi nào ở console.
+- Chơi thử trước trên đúng bản đó, mười pha đều đạt: `numbergame` · `russianroulette` · `longtu` · `daovang` · `baucuabonus` · `lode` · `phone` · `totp` · `hachong` · `batmon`.
+- **609 mở ở Hitclub 18:12**: bản cũ để bốn trên sáu bàn đứng im (N11), nên trước đó game này chỉ mở ở Go88. Công tắc bot Telegram ở Hitclub bật được từ giờ; Go88 chờ bản của nó.
+- **Cạm bẫy của bài chơi thử**: nhãn hũ của một ô nằm ngoài khung nhìn của sảnh đứng yên ở "0", vì sảnh dừng bộ chạy số của ô bị ẩn. Muốn đọc nhãn thì cuộn sảnh tới ô đó rồi hỏi lại hũ.
+- Trang đang tải dở đúng lúc đổi bản thì hỏi tệp của bản cũ và nhận 404; tải lại trang là hết.
+
 ## 2026-12-27 — Lượt 28: hai game bàn Ktek, Sicbo Dragon 2407 và Bầu Cua Mini 4012 (lead)
 
 - `44d331012`, Hitclub 17:54, Go88 17:58, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container.
