@@ -38,8 +38,8 @@ cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 // goes home through its table's menu, and its own flow (genb-sicbodragon-flow.mjs) leaves by it and comes back in.
 const GAMES = [
   { game: 620, tile: 'kts_9985' }, { game: 621, tile: 'kts_9831' }, { game: 624, tile: 'kts_9998' }, { game: 625, tile: 'kts_9999' },
-  { game: 627, tile: 'kts_9987' }, { game: 628, tile: 'kts_9991' }, { game: 631, tile: 'kts_9710' },
-  { game: 632, tile: 'kts_9697' }, { game: 2422, tile: 'ktc_7994' },
+  { game: 627, tile: 'kts_9987' }, { game: 628, tile: 'kts_9991' }, { game: 629, tile: 'kts_9968' },
+  { game: 631, tile: 'kts_9710' }, { game: 632, tile: 'kts_9697' }, { game: 2422, tile: 'ktc_7994' },
 ];
 const asked = (env.E2E_REENTER ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
 const games = asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;

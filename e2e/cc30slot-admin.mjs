@@ -87,6 +87,18 @@ const VERSIONS = {
     // V1030: one GRAND at every bet level - its key names the level's coin (STTT_JACKPOT_<coin>), so the six bets never share one.
     poolsSay: 'six, the GRAND of each of six bet levels',
   },
+  629: {
+    name: 'Cung Hỷ Phát Tài (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (đi qua vòng quay miễn phí)', 'Nổ hũ MAJOR (đi qua vòng quay miễn phí)',
+      'Nổ hũ MINOR (đi qua vòng quay miễn phí)', 'Nổ hũ MINI (đi qua vòng quay miễn phí)',
+      'Vòng quay miễn phí (10 lượt)', 'Thu xu lớn nhất trên thanh thưởng', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (đi qua vòng quay miễn phí)' },
+    // V1050: four tiers at every one of the six bet levels, the key naming the level (FTGONG_JP_5_GRAND) - the dearest ladder of
+    // the family so far (docs/cong/go88/HOP-DONG-CUNG-HY-PHAT-TAI.md §7).
+    poolsSay: 'twenty-four, four tiers at each of six bet levels',
+  },
   631: {
     name: 'Nhịp Điệu Sân Cỏ (Hitclub/Go88)',
     orders: [
