@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 35: Cung Hỷ Phát Tài, Khủng Long vào nền; trang admin 2420 và 632 (lead)
+
+- **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ) và Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ). Trang chỉnh cầu Baccarat Classic 2420 (chat 43) và trang admin Thỏ Ngố 632 (chat 48). Số công tắc: 72.
+- **Bản client 2712b của Go88 cũng đã chơi thử đạt hết** trên server thật ở máy (13 luồng, gồm vào ra tám game Ktek). Cả hai cổng chờ chủ cho phát hành.
+- **Đột biến của `PortalStartUpTests`**: trả lại dòng cũ của `BaccaratHistoryStore` ⇒ đỏ ở cả hai cổng với đúng câu lỗi đã làm dừng deploy (`No house-banked version of Baccarat has this game id`, 324); khôi phục ⇒ xanh.
+- 🔴 **Bản slot không có hũ biến mất khỏi mục Slot của trang admin**: các hàm SQL của mục đó liệt kê bản cc30 bằng bảng quỹ `game.cc30_slot_pool`. 633 mở ra mà không có công tắc hay số liệu trên trang. Chat 49 thêm bảng `game.cc30_slot_version` (V1071); từ đó mỗi bản mới
+  chèn một dòng vào bảng này, cạnh dòng `game.session_game`. 633 chỉ mở sau khi có V1071.
+- **Hai bài đỏ vì máy quá tải, không phải vì mã**: `BaccaratGatewayTests.A_player_joins_bets_on_player_and_banker…` và `…The_bonus_tables_guests_sit_bet…` đặt cược theo đồng hồ của ván; máy chậm thì cược rơi ngoài giờ và bài đọc khung của ván sau. Chạy riêng thì xanh.
+
 ## 2026-12-28 — Lượt 34: bảy game Ktek vào nền, công tắc còn đóng (lead)
 
 - **Vào main với công tắc đóng**: Baccarat Classic 2420 (chat 43), Kho Báu Tứ Linh 628 (chat 44), nửa sổ của Sicbo Super 3407 (chat 37), Thỏ Ngố 632 (chat 48), Linh Châu Ất Tỵ 623 (chat 39), Bí Mật Cleopatra 630 (chat 46), và gói 4a của Rồng Hổ
