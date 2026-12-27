@@ -11,7 +11,8 @@ public readonly record struct WayWin(short Symbol, int Reels, int Ways, int Pay)
 
 /// <summary>
 /// A paying symbol of a <see cref="WaysTable"/>: its coins for a run of 2, 3, 4 and 5 reels (0 for a length that pays nothing), and
-/// the wilds that stand for it. A version whose wilds stand for some symbols and not others names them per symbol.
+/// the wilds that stand for it. A version whose wilds stand for some symbols and not others names them per symbol. A version of six
+/// reels names its table with the tuples instead (<see cref="WaysTable(IEnumerable{ValueTuple{short, int, int, int, int}})"/>).
 /// </summary>
 /// <param name="Symbol">The symbol.</param>
 /// <param name="Two">Coins for a run of two reels; 0 for most symbols of most versions.</param>
@@ -35,8 +36,11 @@ public readonly record struct WildCount(short Symbol, int Counts);
 /// run's length once per way. Each symbol pays only its longest run. A run of wilds alone pays
 /// nothing: the run must show the symbol itself at least once (the family's rule, <see cref="LinePays"/>; the base reels of Na
 /// Tra have no Wild on the first reel, so it only reads in a free game). The rows are the caller's, read by read: a version may
-/// show more rows on one spin than another. Cells are laid out by reel, as the client's
-/// <c>mx</c>: reel <c>i</c> holds <c>cells[i·rows … i·rows + rows − 1]</c>.
+/// show more rows on one spin than another. So are the REELS: they are the cells' own, <c>cells.Length / rows</c>, so a version of
+/// six of them (Sắc Xuân Chợ Tết 9906, whose table has a sixth step) reads by this same code. Cells are laid out by reel, as the
+/// client's <c>mx</c>: reel <c>i</c> holds <c>cells[i·rows … i·rows + rows − 1]</c>. A grid whose reels are not all the same height
+/// comes as a rectangle of the tallest reel's rows with <see cref="Cc30SlotGrid.NoCell"/> where a reel has no cell; that cell is
+/// no symbol and no wild of any version, so it neither takes a way nor breaks a run.
 /// </summary>
 public sealed class WaysTable
 {
@@ -47,6 +51,16 @@ public sealed class WaysTable
     /// and every symbol takes the one wild a read names (<see cref="Read(ReadOnlySpan{short}, int, short)"/>).
     /// </param>
     public WaysTable(IEnumerable<(short Symbol, int Three, int Four, int Five)> pays)
+        : this(Entries(pays))
+    {
+    }
+
+    /// <param name="pays">
+    /// Each paying symbol of a version of SIX reels, in the order its wins are told, with its coins for a run of 3, 4, 5 and 6 of
+    /// them (Sắc Xuân Chợ Tết 9906's Info_4.png, where every symbol has a sixth step). A run of two pays nothing, and every symbol
+    /// takes the one wild a read names.
+    /// </param>
+    public WaysTable(IEnumerable<(short Symbol, int Three, int Four, int Five, int Six)> pays)
         : this(Entries(pays))
     {
     }
@@ -73,6 +87,12 @@ public sealed class WaysTable
         return [.. pays.Select(entry => (entry.Symbol, new[] { 0, entry.Three, entry.Four, entry.Five }, (WildCount[]?)null))];
     }
 
+    private static (short Symbol, int[] Pays, WildCount[]? Wilds)[] Entries(IEnumerable<(short Symbol, int Three, int Four, int Five, int Six)> pays)
+    {
+        ArgumentNullException.ThrowIfNull(pays);
+        return [.. pays.Select(entry => (entry.Symbol, new[] { 0, entry.Three, entry.Four, entry.Five, entry.Six }, (WildCount[]?)null))];
+    }
+
     private static (short Symbol, int[] Pays, WildCount[]? Wilds)[] Entries(IEnumerable<WaysPay> pays)
     {
         ArgumentNullException.ThrowIfNull(pays);
@@ -82,14 +102,17 @@ public sealed class WaysTable
     /// <summary>The paying symbols, in the order their wins are told.</summary>
     public IEnumerable<short> Symbols => _symbols.Select(entry => entry.Symbol);
 
-    /// <summary>The coins of a run of this symbol over this many reels; 0 for a run that pays nothing.</summary>
+    /// <summary>
+    /// The coins of a run of this symbol over this many reels; 0 for a run that pays nothing, and for one longer than the table has a
+    /// step for (a table of five steps says nothing of a run of six).
+    /// </summary>
     public int PayOf(short symbol, int reels)
     {
         foreach (var (paying, pays, _) in _symbols)
         {
             if (paying == symbol)
             {
-                return reels is >= 2 and <= 5 ? pays[reels - 2] : 0;
+                return reels >= 2 && reels - 2 < pays.Length ? pays[reels - 2] : 0;
             }
         }
 
@@ -97,7 +120,7 @@ public sealed class WaysTable
     }
 
     /// <summary>What these cells win, symbol by symbol in the table's order, one wild standing for every symbol. Pure: the same cells always read the same.</summary>
-    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
+    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, as many reels as that makes.</param>
     /// <param name="wild">The symbol that stands for every paying symbol.</param>
     /// <exception cref="InvalidOperationException">The table names its wilds per symbol: a wild of the read would be ignored.</exception>
     public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows, short wild) =>
@@ -109,7 +132,7 @@ public sealed class WaysTable
     /// What these cells win when a wild cell stands for more than one of the symbol (<see cref="WildCount"/>): a reel's count is
     /// the symbol's own cells plus each wild cell's <see cref="WildCount.Counts"/>. Pure.
     /// </summary>
-    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
+    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, as many reels as that makes.</param>
     /// <param name="wilds">The wilds that stand for every paying symbol, each with what one of its cells counts for.</param>
     /// <exception cref="InvalidOperationException">The table names its wilds per symbol: the read's would be ignored.</exception>
     public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<WildCount> wilds) =>
@@ -118,7 +141,7 @@ public sealed class WaysTable
             : (IReadOnlyList<WayWin>?)Wins(cells, rows, wilds) ?? [];
 
     /// <summary>What these cells win, symbol by symbol in the table's order, each symbol taking its own wilds (<see cref="WaysPay.Wilds"/>).</summary>
-    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
+    /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, as many reels as that makes.</param>
     /// <exception cref="InvalidOperationException">The table takes the read's wild: read without one, it would read no wild at all.</exception>
     public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows) =>
         PerSymbol
@@ -198,11 +221,12 @@ public sealed class WaysTable
     // Every symbol takes its own wilds when it has them, the read's otherwise; null for no win.
     private List<WayWin>? Wins(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<WildCount> wildOfTheRead)
     {
-        if (rows < 1 || cells.Length != rows * 5)
+        if (rows < 1 || cells.Length < rows || cells.Length % rows != 0)
         {
-            throw new ArgumentException("Five reels of the given rows.", nameof(cells));
+            throw new ArgumentException("Whole reels of the given rows.", nameof(cells));
         }
 
+        var over = cells.Length / rows;
         List<WayWin>? wins = null;
         foreach (var (symbol, pays, own) in _symbols)
         {
@@ -210,7 +234,7 @@ public sealed class WaysTable
             var ways = 1;
             var reels = 0;
             var shown = false;
-            for (var reel = 0; reel < 5; reel++)
+            for (var reel = 0; reel < over; reel++)
             {
                 var count = 0;
                 for (var row = 0; row < rows; row++)
@@ -243,7 +267,7 @@ public sealed class WaysTable
                 reels++;
             }
 
-            if (reels >= 2 && shown && pays[reels - 2] > 0)
+            if (reels >= 2 && shown && reels - 2 < pays.Length && pays[reels - 2] > 0)
             {
                 (wins ??= []).Add(new WayWin(symbol, reels, ways, pays[reels - 2]));
             }
