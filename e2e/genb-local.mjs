@@ -37,6 +37,10 @@
 //                       a spin that pays nothing and two the server draws, the free game of eight the client plays by itself, a jackpot
 //                       popped, both history popups and their detail, out to the lobby), 620's switch opened on this run's own database
 //                       by the script;
+//                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
+//                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
+//                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
+//                       and 2303's opened on this run's own database by the worker;
 //                       cardswire is genb-cards-wire.mjs (no browser: two players at a table of Sâm 2002, card-table step B2), cards is
 //                       genb-flow.mjs's round of Sâm through the page's buttons against a second seat on node's socket — with either the
 //                       game host holds the card tables of slot 1, made to serve by the worker's tables-switch, and 2002's switch is opened
@@ -76,10 +80,17 @@
 //                       longtu-wire is genb-longtu-wire.mjs (no browser: a round of Long Tu 612, the client's vgmn_203 —
 //                       docs/cong/go88/HOP-DONG-LONG-TU.md, step L5): the script opens 612's switch on this run's own database by the
 //                       worker's game-switch and closes it again; no jackpot and no admin (the game shows the cards it drew);
+//                       longtu-flow is genb-longtu-flow.mjs (a browser: the same game through the client's own scene, T595/LongTuController
+//                       — the ticket's step 4 and the lead's word of 2026-12-27): the script opens 612's switch, walks in from the lobby
+//                       tile vgmn_203, bets on the cell the turn opened, watches the last cards turned over and the result, reads the
+//                       ledger at every step, then leaves for the lobby and walks in again;
 //                       hachong-wire is genb-hachong-wire.mjs (no browser: a round of Hắc Hồng 610, the client's vgmn_88 —
 //                       docs/cong/go88/HOP-DONG-HAC-HONG.md, step HH8): as tamhoa-wire for 610 (Jackpot:Games:610:Enabled, its switch
 //                       opened and closed again by the script) but WITHOUT the admin — the game's admin page is its own package, so the
 //                       round shows the cards it drew and the script checks the commitment the open published;
+//                       hachong-flow is genb-hachong-flow.mjs (a browser: Hắc Hồng 610 through the client's own scene — the lobby tile's
+//                       jackpot label, the virtual table's guests counted and betting on the felt, their chat, the money they did NOT move,
+//                       a pop on the hearts entry asked by the worker, then the six popups), with its virtual table and chat on;
 //                       daovang-flow is genb-daovang-flow.mjs (a browser: Đào Vàng 607 through the client's own scene, the body of which
 //                       is T091/MineSweeperController — docs/cong/go88/HOP-DONG-DAO-VANG.md, the ticket's step 4): the script opens 607's
 //                       switch on this run's own database and plays a session to a win, one to a bomb, drops the socket mid-session and
@@ -88,17 +99,29 @@
 //                       vgmn_98 - docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md, step RR9): as hachong-wire for 611 (Jackpot:Games:611:Enabled,
 //                       its switch opened and closed again by the script, no admin - the game's admin page is its own package, so the
 //                       round shows the result it drew and the script checks the commitment the open published);
+//                       russianroulette-flow is genb-russianroulette-flow.mjs (a browser: Co Quay Nga 611 through the client's own
+//                       scene - the lobby tile vgmn_98, a colour gate and a chamber gate tapped by the table's own hit test, the
+//                       shooting show watched whole, the balance against the ledger, out to the lobby and in again, the bet history in
+//                       the game), the same switch and jackpot as russianroulette-wire;
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
 //                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
 //                       before the hosts start, the game's row of game.card_bot_settings is the one the migrator left (V764, V765:
 //                       on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
+//                       baucuabonus-flow is genb-baucuabonus-flow.mjs (a browser: Bầu Cua Bonus 3012 through the client's own scene —
+//                       the lobby tile vgmn_97, the guests at the table, a round bet gate by gate, the two cells lit at the close, the
+//                       bowl, a win through a cell and a loss, the chat, the menu's popups, and the table whole on coming back):
+//                       its switch opened by the script and closed again, its master on, and E2E_CROWD_NAMES names (default 800) made by
+//                       the worker's create-crowd before the hosts start, the table 3012's own (V955: 14 seats, 120 guests at the peak);
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
 //                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first;
 //                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
 //                       tab of it, a ticket in the client's two steps, both histories, a ticket refused, the results and statistics tabs):
 //                       302's switch opened on this run's own database by the script and closed again, the game host's driver reading the
-//                       two result sources as production does
+//                       two result sources as production does;
+//                       totp-flow is genb-totp-flow.mjs (a browser: the player's own authenticator through the security tab of the account
+//                       popup — its QR drawn from a data: PNG under the door's CSP, activated, "ask at every login" saved, then asked for
+//                       at the next login as code 271), the api given a sealing key this run makes and throws away
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless it aims a tap by itself (§3.3)
@@ -167,13 +190,17 @@ const SCRIPTS = {
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs',
   'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs',
+  'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
-  'hachong-wire': 'genb-hachong-wire.mjs', 'russianroulette-wire': 'genb-russianroulette-wire.mjs',
+  'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
+  'russianroulette-wire': 'genb-russianroulette-wire.mjs', 'russianroulette-flow': 'genb-russianroulette-flow.mjs',
   'plinko-flow': 'genb-plinko-flow.mjs',
   'daovang-flow': 'genb-daovang-flow.mjs',
-  'longtu-wire': 'genb-longtu-wire.mjs',
+  'longtu-wire': 'genb-longtu-wire.mjs', 'longtu-flow': 'genb-longtu-flow.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
+  'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
+  'totp-flow': 'genb-totp-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -221,13 +248,25 @@ if (XOCDIA && phases.some((p) => CARD_PHASES.includes(p))) {
 const BATMON = phases.includes('batmon-wire');
 // The same table with its guests on (HOP-DONG-BAT-MON.md §8.5), seen in a browser.
 const BATMON_FLOW = phases.includes('batmon-flow');
+const DAOVANG_FLOW = phases.includes('daovang-flow');
 // Tam Hoa 602 likewise (V790 brings its switch in closed): its jackpot on, so its pool and its 11006's JNV are on the wire.
 const TAMHOA = phases.includes('tamhoa-wire');
 // Hắc Hồng 610 likewise (V920 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 5006.
 const HACHONG = phases.includes('hachong-wire');
 // Co Quay Nga 611 likewise (V930 brings its switch in closed): its jackpot on, so its pool is on the lobby's row and in its 8006.
-const RUSSIANROULETTE = phases.includes('russianroulette-wire');
+const RUSSIANROULETTE = phases.includes('russianroulette-wire') || phases.includes('russianroulette-flow');
+const HACHONG_FLOW = phases.includes('hachong-flow');
 // Long Tu 612 likewise (V940 brings its switch in closed), and nothing is turned on for it: it has no jackpot and no bots of its own yet.
+// Bầu Cua Bonus 3012 through the page with its table's guests on (HOP-DONG-BAU-CUA-BONUS.md §4.1): its switch opened by the script and
+// closed again, its master on here, and the guests themselves the bot settings' own row (V955) on the run's database — as production has
+// them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
+const BAUCUABONUS_FLOW = phases.includes('baucuabonus-flow');
+// The run's crowd: its reserve and the names made for it, one number (a place then shows about its Size). E2E_CROWD_NAMES to change it.
+const BAUCUABONUS_NAMES = Number(process.env.E2E_CROWD_NAMES ?? '800');
+if (BAUCUABONUS_FLOW && (!Number.isInteger(BAUCUABONUS_NAMES) || BAUCUABONUS_NAMES < 1 || BAUCUABONUS_NAMES > 50_000)) {
+  console.error(`E2E_CROWD_NAMES is 1 to 50000 (got ${process.env.E2E_CROWD_NAMES})`);
+  process.exit(2);
+}
 // The game whose switch the run opens: Xóc Đĩa's, or the card game's.
 const runGame = XOCDIA ? XOCDIA_GAME : cardGame;
 if (phases.some((p) => CARD_PHASES.includes(p) || XOCDIA_PHASES.includes(p)) && !['served', 'candidate'].includes(clientRole)) {
@@ -431,11 +470,33 @@ const common = {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
   } : {}),
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
-  ...(HACHONG ? { Jackpot__Games__610__Enabled: 'true' } : {}),
+  ...(HACHONG || HACHONG_FLOW ? { Jackpot__Games__610__Enabled: 'true' } : {}),
   ...(RUSSIANROULETTE ? { Jackpot__Games__611__Enabled: 'true' } : {}),
+  ...(BAUCUABONUS_FLOW ? {
+    BauCua__Bonus__Bots__Enabled: 'true', BauCua__Bonus__Bots__ChatEnabled: 'true',
+    // 300 an hour in the settings (V955): a run watches for minutes, not hours, so its guests talk as much in a minute.
+    BauCua__Bonus__Bots__ChatPerHour: '1200',
+    // 3012's table as the owner set it (V955), read from the configuration: in a database just migrated every bot settings version
+    // begins now, and a name is judged by the version in force when ITS stint began (CrowdNames, up to 20 minutes back) — so a run of
+    // minutes would see almost nobody. A configured timeline is the same at every instant, so the table is full from the first round.
+    Crowd__Reserve: String(BAUCUABONUS_NAMES), Crowd__Uses__3012__Seats__Size: '14', Crowd__Uses__3012__Seats__StayMinutes: '14',
+    Crowd__Uses__3012__Guests__Size: '120', Crowd__Uses__3012__Guests__StayMinutes: '10',
+  } : {}),
+  // 🔴 No Crowd:Uses or Crowd:Reserve beside BotSettings:Source=Database: a host refuses to start with both (CrowdUses.From). How many
+  // guests 610 takes is the bot settings' row of it (V921), and the names are the ones created below.
+  ...(HACHONG_FLOW ? { HacHong__Bots__Enabled: 'true', HacHong__Bots__ChatEnabled: 'true' } : {}),
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
-  // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd).
-  BotSettings__Source: 'Database',
+  // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
+  // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW ? {} : { BotSettings__Source: 'Database' }),
+  // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
+  // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
+  // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
+  // game is full of people from the first frame. 40 names of 800 at the peak, 6 minutes each.
+  ...(DAOVANG_FLOW ? {
+    DaoVang__Bots__Enabled: 'true', Crowd__Reserve: '800',
+    Crowd__Uses__607__Guests__Size: '40', Crowd__Uses__607__Guests__StayMinutes: '6',
+  } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
   NO_COLOR: '1',
@@ -551,10 +612,21 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW) {
-  // Every name of Crowd__Reserve above: the game's guests are drawn from them, read by the game host as it starts.
-  const names = worker('create-crowd', '800');
-  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd 800 ${(names.stdout ?? '').trim().slice(0, 200)}`);
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW) {
+  // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
+  // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
+  // (V921), about 3 % — enough names here that its felt fills.
+  const CROWD = HACHONG_FLOW ? '4000' : '800';
+  const names = worker('create-crowd', CROWD);
+  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);
+  if (names.status !== 0) process.exit(1);
+}
+
+if (BAUCUABONUS_FLOW) {
+  // As many names as the reserve above: with the two equal a place shows about its Size — 3012's 14 seats and, by the hour its day
+  // gives, up to 120 standing guests. Read by the game host as it starts.
+  const names = worker('create-crowd', String(BAUCUABONUS_NAMES));
+  console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${BAUCUABONUS_NAMES} ${(names.stdout ?? '').trim().slice(0, 200)}`);
   if (names.status !== 0) process.exit(1);
 }
 
@@ -713,7 +785,12 @@ if (FISH) {
 
 // ---- The hosts. The game host sweeps its logins every 2 s (production: 30 s), so a login ended in the database reaches its sockets
 // (code 105) within the flow's wait; nothing else differs from a portal's stack.
-const apiEnv = (open) => ({ ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false' });
+// The players' authenticators are sealed with a key of this run alone (Identity:TotpKey, optional in production: docs/cong/go88/
+// HOP-DONG-DANG-NHAP.md §2.10) — never written anywhere but these processes, as the admin host's own key is.
+const TOTP_KEY = crypto.randomBytes(32).toString('hex');
+const apiEnv = (open) => ({
+  ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false', Identity__TotpKey: TOTP_KEY,
+});
 start('Platform.GameHost', {
   ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2', ...(TABLES ? { Tables__Slot: TABLE_SLOT } : {}),
 });
@@ -797,18 +874,24 @@ for (const phase of code === 0 ? phases : []) {
       'xocdia-measure': `---- ${portal}: Xóc Đĩa 2009 measured in a browser (tile → list → room), Bầu Cua 2012 beside it`,
       'batmon-wire': `---- ${portal}: a round of Bát Môn 601 (the client's vgmn_99) without a browser, its result set by the run's admin`,
       'batmon-flow': `---- ${portal}: Bát Môn 601 through the page, its guests on`,
+      'baucuabonus-flow': `---- ${portal}: Bầu Cua Bonus 3012 through the page, its table's guests on`,
       'lode-flow': `---- ${portal}: Lô Đề 302 (the client's vgld_1005) through the page: every region's tabs, a ticket, both histories`,
       'tamhoa-wire': `---- ${portal}: a round of Tam Hoa 602 (the client's vgmn_89) without a browser, its result set by the run's admin`,
       'hachong-wire': `---- ${portal}: a round of Hắc Hồng 610 (the client's vgmn_88) without a browser, on the cards it drew`,
+      'hachong-flow': `---- ${portal}: Hắc Hồng 610 through the page, its virtual table and chat on`,
       'plinko-flow': `---- ${portal}: Plinko 608 (the client's vgs_270) through the page: a won "Thu Van May", its mini game, and two spins the operator ordered`,
       'daovang-flow': `---- ${portal}: Đào Vàng 607 (the client's vgmn_230) through the page: a win, a bomb, the socket dropped, out and in again`,
       'russianroulette-wire': `---- ${portal}: a round of Cò Quay Nga 611 (the client's vgmn_98) without a browser, on the result it drew`,
       'longtu-wire': `---- ${portal}: a round of Long Tu 612 (the client's vgmn_203) without a browser, on the cards it drew`,
+      'longtu-flow': `---- ${portal}: Long Tu 612 (the client's vgmn_203) through the page: in from the tile, a bet, the result, out and in again`,
+      'russianroulette-flow': `---- ${portal}: Cò Quay Nga 611 through the page: the tile, two gates tapped, the show, the balance, the bet history`,
       cardsbots: `---- ${portal}: bots beside a player at a table of ${cardGame.book} without a browser (${CARD_BOTS} bots made)`,
       'tayduky-flow': `---- ${portal}: Tây Du Ký 606 (the client's vgs_218) through the page: its rooms, a win, a loss, the gift round, out and in again`,
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
       'witcher-flow': `---- ${portal}: The Witcher 620 (the client's kts_9985) through the page: the join, spins, the free game, a jackpot, both histories`,
+      'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
+      'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -865,6 +948,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
+      ...(phase === 'totp-flow' ? { E2E_TOTP_KEY: TOTP_KEY } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }

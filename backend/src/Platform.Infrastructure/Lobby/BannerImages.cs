@@ -119,7 +119,7 @@ public static class BannerImages
 
     /// <summary>Whether a picture of <paramref name="width"/> × <paramref name="height"/> strays from the frame's proportions past <see cref="FramePercent"/> %.</summary>
     public static bool IsOffFrame(int width, int height) =>
-        // |w/h − 258/423| > 3 % of 258/423, in integers: |w·423 − h·258| · 100 > 3 · h·258.
+        // |w/h − W/H| > P % of W/H (W × H the frame, P its percent), in integers: |w·H − h·W| · 100 > P · h·W.
         Math.Abs(((long)width * FrameHeight) - ((long)height * FrameWidth)) * 100 > (long)FramePercent * height * FrameWidth;
 
     // The IHDR chunk comes first, right after the signature: length 13, type, width, height (big-endian).

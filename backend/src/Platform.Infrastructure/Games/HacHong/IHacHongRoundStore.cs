@@ -1,4 +1,5 @@
 using Games.HacHong;
+using Platform.Infrastructure.Games.Jackpot;
 
 namespace Platform.Infrastructure.Games.HacHong;
 
@@ -50,7 +51,9 @@ public interface IHacHongRoundStore
 
     Task<HacHongRoundRecord?> OpenAsync(HacHongLease lease, CancellationToken cancellationToken);
 
-    Task<HacHongClose> CloseAsync(HacHongLease lease, long roundId, CancellationToken cancellationToken);
+    /// <param name="shown">What the virtual table showed by the close: into the pool, and the names a pop is shared to beside the wallets. Null
+    /// when the host cannot say: the round passes the jackpot by, its ask cancelled at the next close.</param>
+    Task<HacHongClose> CloseAsync(HacHongLease lease, long roundId, JackpotClose? shown, CancellationToken cancellationToken);
 
     Task<bool> FreezeForVoidAsync(HacHongLease lease, long roundId, CancellationToken cancellationToken);
 
