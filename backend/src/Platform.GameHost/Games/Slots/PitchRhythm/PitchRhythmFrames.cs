@@ -142,6 +142,17 @@ internal sealed class PitchRhythmFrames : ICc30SlotFrames
         frame["nm"] = FreeMode;
         frame["fm"] = "1:2";
         Grid(frame, spin);
+        // The two boards a resume names besides the one it shows. C/T494/NormalGameDirectorModule9710.js:254-256 reads nMx UNGUARDED
+        // (`normalGameMatrix.indexOf("K1")`) the moment the normal mode hands the round over, so a resume without it throws inside the
+        // director's own catch (L:4947-4951 swallows it) and the free round never starts again: the player is left on a dead board.
+        // The free mode then prefers fMx over nMx to stand the Mascots back up (C/T494/FreeGameDirectorModule9710.ts:144-170
+        // syncResumeTable), so fMx goes out only once a free spin has played — before that the board shown IS the paid one.
+        frame["nMx"] = Names(session.Paid.Matrix);
+        if (session.LastFree is not null)
+        {
+            frame["fMx"] = Names(session.LastFree.Matrix);
+        }
+
         frame["wFi"] = WildInfo(session.Levels);
         frame["fta"] = session.FreeTotal;
         if (session.FreeLeft > 0)

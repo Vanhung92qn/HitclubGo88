@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Nhịp Điệu Sân Cỏ 9710 (631): bản slot v3 đầu của dòng, và ô `nMx` của khung vào lại (chat 47)
+
+- **Việc**: dựng trọn game 631 (gói client `ktek_slotv3_9710`, cảnh `g9710-VI`, ô sảnh `kts_9710`) trên họ cc30 có sẵn — luật
+  thuần + RTP, dây **biến thể C**, miếng di trú, trang quản trị, e2e. Biến thể C là slot v3: khoá ngắn như biến thể B nhưng
+  **bước đi PHẲNG** (không lồng dưới `[sId].data`) và sự kiện hũ tên `jud`. Không thêm AK/RK: vẫn AK 67 / RK 25 của họ.
+- **Tệp chính**: `Games.Slots/Cc30/Lines.cs` (lớp đường cố định dùng chung, gói A), `Games.Slots/PitchRhythm/**` (luật thuần),
+  `Platform.GameHost/Games/Slots/PitchRhythm/PitchRhythmFrames.cs` (dây), `Platform.Migrator` V1060 + mốc EF `20261229070000`,
+  `Cc30LobbyTiles.cs`, `HistoryRounds.cs`, `SimmsJsonRest.AllGamesHistory.cs`, `Cc30SlotHosting.cs`, `WireDialect.cs`,
+  `Platform.Admin/web/src/cc30Slots.ts` + `web/public/cc30/631/`, `e2e/genb-pitchrhythm-flow.mjs`, `e2e/cc30slot-admin.mjs`.
+  Hợp đồng: `docs/cong/go88/HOP-DONG-NHIP-DIEU-SAN-CO.md`; thiết kế: `docs/cong/go88/THIET-KE-SLOT-NHIP-DIEU-SAN-CO.md`.
+- **Nghiệp vụ**: 5 cuộn × 4 hàng, **20 đường cố định**, 20 xu một lượt, **10 mức cược** (1.000 … 1.000.000 xu). Ba **Linh Vật**
+  phủ kín cuộn của mình: Maple (cuộn 1) nhân thắng đường ×2 ×3 ×5 ×7, Zayu (cuộn 3) thưởng nóng 1 3 5 7 lần tổng cược, Clutch
+  (cuộn 5) rải 1 2 3 5 Wild phụ. Cấp lên bằng **số Scatter của chính lượt đó**, và chỉ tích trong vòng miễn phí. Thanh 5 điểm
+  là **của người chơi theo từng mức cược**, đọc/ghi cùng giao dịch với lượt quay (`Cc30SlotCarries`). Hai Scatter ⇒ 7 lượt miễn
+  phí, hai Scatter trong vòng ⇒ +2. **Hũ GRAND nổ khi cả ba Linh Vật cùng rơi lúc cả ba ở cấp 3** — cấp 3 chỉ tới được trong
+  vòng miễn phí, nên hũ không bao giờ nổ ở vòng tính tiền. **Mười quỹ**, một cho mỗi mức cược (`9710_<mức>_GRAND`), mầm 10.000
+  xu của chính mức, nuôi 1 % mỗi lượt trả tiền. RTP đo 2.000.000 lượt, hai hạt giống: **0,9513 và 0,9471**, kể cả hũ.
+- **Cạm bẫy**:
+  - 🔴 **Khung vào lại phải có `nMx`.** `nMx` là lưới của vòng tính tiền đã mở vòng miễn phí. Lúc chế độ thường bàn giao vòng
+    cho chế độ miễn phí, `C/T494/NormalGameDirectorModule9710.js:254-256` đọc `normalGameMatrix.indexOf("K1")` **không kiểm
+    null**; thiếu ô đó thì `TypeError` **rơi vào catch của chính người chỉ huy** (`slotlib.js:4947-4951` bắt rồi chỉ ghi log)
+    ⇒ vòng miễn phí không bao giờ chạy lại: người chơi vào lại giữa vòng chỉ thấy bàn đứng im, **không toast, không lỗi trang,
+    không khung lỗi, không dòng đỏ nào**. Bản ghi của nhà cung cấp là một phiên chơi liền mạch nên không có khung vào lại nào
+    để chép — chỉ e2e đi ra sảnh giữa vòng rồi vào lại qua ô sảnh mới bắt được. `fMx` (lưới vòng miễn phí cuối, chỉ gửi khi đã
+    quay ít nhất một vòng) thì cả hai chỗ đọc đều có kiểm null.
+  - **Nhật ký của chính client là thứ duy nhất kể được chuyện đó**, và bản build tắt nó hai lớp: `eno.logger` chỉ in tag nào
+    có trong bộ lọc (game chỉ thêm `[GameLibError]`), và mọi cấp còn hỏi `isDebug` (`sharelib.js:2224`, `:2248`). e2e bật lại
+    cả hai (`canPrintLog` → true, `isDebug` → true) và chép console vào hiện vật.
+  - **`TrialModePrefab` luôn `active`** và rỗng trong cảnh: lấy nó làm dấu "đang chơi thử" thì nút quay không bao giờ bấm
+    được. Chơi thử đọc ở `GameDataStore.isTrialMode`; nút quay đọc `SpinButtonNormal.state`, NORMAL (0) và HOVER (1) đều bấm
+    được (`C/T298/SlotButtonNormal.ts:107`).
+  - **Cảnh vẽ nút trước khi xin vào bàn** (nút quay đứng ở DISABLE): e2e phải chờ `client-join-game-result` trên dây rồi mới
+    đọc màn hình, chờ nút thì đọc sớm.
+  - **`WALLET_TYPE.NORMAL` là 1**, không phải 0 (`slotlib.js:307`): ví người chơi là `WalletData.wallets['1']`.
+  - **Trang quản trị đọc lưới trước khi ảnh kịp tải**: bước lưới của `cc30slot-admin` gọi cả 20 ảnh là hỏng ở lần đọc đầu
+    (bắt gặp ở Go88, 27/12; ảnh chụp một giây sau thì đủ). Nay chờ ảnh tải xong mới đọc; ảnh không bao giờ tải vẫn làm bước đỏ.
+- **Kiểm**: `*Cc30LineTableTests*`, `*PitchRhythmRulesTests*`, `*PitchRhythmRtpTests*`, `*PitchRhythmFramesTests*` (9 bài, ghim
+  theo bản ghi của nhà cung cấp, có cả hai trường hợp `nMx`/`fMx`), `*PitchRhythmSchemaTests*` (PG thật) đều xanh.
+
 ## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
 
 - **Trang chỉnh cầu Sicbo phục vụ từng bản theo gid** (chat 37): Sicbo Dragon 2407 có trang riêng, dùng xúc xắc và chữ Tài/Xỉu của chính game đó. V1008 thay `game.sicbo_admin_period` bằng bản nhận `p_game_id`: hàm cũ ghi cứng 407 ở hai chỗ, thẻ thống kê

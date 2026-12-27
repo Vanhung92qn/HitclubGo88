@@ -80,6 +80,8 @@ Biến thể C ⇒ tên ô **ngắn**: `cId`, `cd`, `exD`, `jp`, `gCN`; `state-p
 | `fm` | cây resume: `"1"` ở vòng tính tiền và khi phiên xong, `"1:2"` khi vòng miễn phí còn chạy (L:3826-3846) | luôn |
 | `mx0` | lưới sau khi Linh Vật phủ kín cuộn của mình | luôn |
 | `mx` | `mx0` cộng các Wild phụ của Clutch — **đường được đọc từ đây** | luôn |
+| `nMx` | lưới của vòng tính tiền đã mở vòng miễn phí (`normalGameMatrix`) | chỉ khung resume, §4.3 |
+| `fMx` | lưới của vòng miễn phí cuối (`freeGameMatrix`) | chỉ khung resume, khi đã quay ít nhất một vòng |
 | `mul` | hệ số nhân của vòng này: của Maple khi Maple xuống, không thì 1 | luôn |
 | `pl` | các đường trúng, §4.4 | khi có đường trúng |
 | `iCa` | thưởng nóng của Zayu, tính bằng tiền | khi Zayu xuống |
@@ -103,6 +105,15 @@ Phiên của bản này **chỉ mở được khi đang trong vòng miễn phí*
 Client đọc khung resume bằng **chính mã đọc một bước** (`L:9470-9479` gọi `parseDataPS` rồi `parseResumeTree`), nên khung
 resume mang: đầu khung không `cId`, `s`/`ss`/`nm` = 2, `fm` = `"1:2"`, lưới của **vòng miễn phí cuối** (chưa có vòng nào thì
 của vòng tính tiền), `wFi`, `fta`, `fRe`, `fa`, `wat`, `pCL`.
+
+🔴 **`nMx` là bắt buộc, và chỉ có ở khung resume.** `nMx` (`normalGameMatrix`) là lưới **vòng tính tiền đã mở vòng miễn phí**;
+`fMx` (`freeGameMatrix`) là lưới **vòng miễn phí cuối**, chỉ gửi khi đã quay ít nhất một vòng. Lúc chế độ thường bàn giao vòng
+cho chế độ miễn phí, `C/T494/NormalGameDirectorModule9710.js:254-256` đọc `normalGameMatrix.indexOf("K1")` **không kiểm null**;
+thiếu `nMx` ⇒ `TypeError` **bị `L:4947-4951` nuốt vào catch của chính người chỉ huy** ⇒ vòng miễn phí không bao giờ chạy lại,
+người chơi ngồi trước bàn chết, không một dòng lỗi nào nổi lên. Chế độ miễn phí thì ưu tiên `fMx` rồi mới tới `nMx` để dựng
+lại các Linh Vật đang đứng (`C/T494/FreeGameDirectorModule9710.ts:144-170` `syncResumeTable`) — cả hai chỗ đó đều có kiểm null.
+Bản ghi REC không có khung resume nào (nó là một phiên chơi liền mạch), nên hai ô này đọc ra từ mã client, và kiểm bằng e2e:
+đi ra sảnh giữa vòng miễn phí rồi vào lại qua ô sảnh.
 
 ### 4.4 `pl` — một đường trúng
 
