@@ -111,7 +111,9 @@ Mục mới nhất ở trên cùng.
   đều xanh trong khi 11/16 ô trên màn hình đang trống. Vì `blurAssets` dính đuôi băm ở 5 phần tử **khác** nên `blurAssets["A"]` CÓ, lúc guồng quay ô vẫn nhận
   `node.symbol = "A"` một cách ngẫu nhiên từ nhánh mờ ⇒ lần treo lần không (3/5 lần chạy), đủ để tưởng là đua.
 - **Công tắc game vẫn ĐÓNG trong migration**; `ankhe-flow` chỉ xanh được sau khi AK1 vào bản build, nên 624 giữ đóng tới lúc đó: cần bản client
-  **sau `dfe04d110`** (Go88) và **sau `e8e90d79e`** (Hitclub).
+  **chứa `8bd0776d0`** (Hitclub) / **`096ac1d61`** (Go88) — là chính hai commit vá `AK1`, không phải "mới hơn bản đang phát hành": một bản build
+  mới hơn nhưng rẽ nhánh trước phép vá vẫn hỏng nguyên. Chat 04 vá ở **tầng tên tệp** nên mã game không đổi; họ đã gọi đổi ký hiệu cho cả 16 mã
+  trên Preview hai cổng, ô nào cũng có hình đúng cả tĩnh lẫn nhoè.
 
 ## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
 
