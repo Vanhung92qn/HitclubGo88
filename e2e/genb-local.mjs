@@ -10,7 +10,12 @@
 //
 // Environment:
 //   E2E_PORTAL          go88 | hitclub — the portal the hosts serve (Platform:Portal) and the client's profile path (/8go88, /ahit)
-//   E2E_CLIENT_ROOT     the portal client's web build (required; read only): C:/Hitclubgo88/Client/go88-m1/build/web-mobile, C:/Hitclubgo88/Client/hitclub/build/web-mobile
+//   E2E_CLIENT_ROOT     the portal client's web build (required; read only). 🔴 The build the portals SERVE is package X, released 26/12:
+//                       H:/clients/_build/go88-1712/web-mobile (commit cea147504) and H:/clients/_build/hitclub-1712/web-mobile (7800956ec),
+//                       as docs/cong/go88/VA-CLIENT.md "Đã phát hành 26/12 trong gói X" names them. The copies under
+//                       C:/Hitclubgo88/Client/<portal>/build/web-mobile are the build of 14/12 (go88 b29a73f31) — two releases behind, so a
+//                       run on them measures client defects that are already patched (the lane of Hắc Hồng, 27/12). Every artifact of a run
+//                       carries the build's commit: read it before taking a client defect for a live one.
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; the admin host runs on it in the phases txmd5-admin and fish4)
@@ -641,9 +646,12 @@ if (BOTS_PHASE) {
 
 if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
-  // settings' reserve (CrowdNames.Shows), so a game takes about its share of whatever names there are: 610 asks for 800 of 24,750
-  // (V921), about 3 % — enough names here that its felt fills.
-  const CROWD = HACHONG_FLOW ? '4000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
+  // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
+  // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt
+  // holds some two hundred of a busy hour, with 4,000 names some thirty. The flow of Hắc Hồng therefore makes the whole crowd.
+  // 🔴 And a name is judged by the settings in force when ITS 20-minute stint began (CrowdNames, "the places a name is judged by"),
+  // so a game whose row a migration has just added fills over the twenty minutes after that version takes effect, not at once.
+  const CROWD = HACHONG_FLOW ? '25000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);
   if (names.status !== 0) process.exit(1);

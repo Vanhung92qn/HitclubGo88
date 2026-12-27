@@ -2124,6 +2124,117 @@ export async function clearLongTuResult(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// Hắc Hồng 610's board (the gen-B portals' three cards on nine entries, 0 Đỏ · 1 Đen · 2 Sảnh · 3 Đôi · 4 Thùng · 5 Bích · 6 Nhép · 7 Rô ·
+// 8 Cơ; game.hachong_admin_table, V922, with what HacHongResultAdmin adds by the game's rules): the newest round (or the one asked by number)
+// — its cards (0..51: rank × 4 + suit, suits 0 bích · 1 nhép · 2 rô · 3 cơ) only once its bets are closed (status 2 closed, 3 settled; 1 open,
+// 4 refunded, 5 refunding), never the hand drawn at its open (the commitment is the host's until the close); the entries they pay and what
+// they leave the house; lever = where the cards came from: 1 the draw · 2 chỉnh cầu · 3 auto thua · 4 a pop —, its real money per entry with
+// what each would pay, the guests of the virtual table, its real bettors, the newest 100 settled rounds, the set result waiting, the jackpot
+// and its newest asks (status 1 asked · 2 popped · 3 cancelled).
+export interface HacHongTable {
+  now: string
+  round: {
+    counter: number
+    status: number
+    opensAt: string
+    closesAt: string
+    settlesAt: string
+    endsAt: string
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    cards: number[] | null
+    lever: number | null
+    players: number
+    winningEntries?: number[]
+    straightFlush?: boolean
+    houseNet?: number
+  } | null
+  entries: Array<{ entry: number; stake: number; players: number; pays?: number }>
+  // The guests of the virtual table and their stakes by entry, as a game host told them within 2 s (V975): shown, never money. Null: none told.
+  virtual: { people: number; entries: Array<{ gate: number; stake: number; people: number }> } | null
+  bettors: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    effLabel: number
+    stake: number
+    returned: number | null
+    entries: Array<{ entry: number; stake: number }>
+    balance: number
+    pnl: number
+    ip: string | null
+  }>
+  history: Array<{
+    counter: number
+    cards: number[]
+    lever: number | null
+    settledAt: string
+    players: number
+    stake: number
+    returned: number
+    winningEntries: number[]
+    straightFlush: boolean
+  }>
+  pending: { cards: number[]; createdBy: string; createdAt: string; note: string | null; winningEntries: number[]; straightFlush: boolean; houseNet: number } | null
+  jackpot: BatMonTable['jackpot']
+}
+
+// What three cards would do to Hắc Hồng 610's newest round (HacHongResultAdmin, by RoundRules.Settle): three cards settle a round outright,
+// so there is one figure, not Bát Môn's range.
+export interface HacHongPreview {
+  cards: number[]
+  winningEntries: number[]
+  straightFlush: boolean
+  staked: number
+  returned: number
+  houseNet: number
+}
+
+export interface HacHongSetResult {
+  cards: number[]
+  createdBy: string
+  createdAt: string
+  note: string | null
+}
+
+export async function getHacHongTable(id: number, counter: number | null = null): Promise<Result<HacHongTable>> {
+  const query = counter === null ? '' : `?counter=${counter}`
+  const res = await fetch(`/api/admin/games/${id}/hachong-table${query}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as HacHongTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function previewHacHong(id: number, cards: number[]): Promise<Result<HacHongPreview>> {
+  const res = await fetch(`/api/admin/games/${id}/hachong-preview?cards=${cards.join(',')}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as HacHongPreview } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setHacHongResult(id: number, cards: number[], note: string | null): Promise<Result<HacHongSetResult>> {
+  const res = await fetch(`/api/admin/games/${id}/hachong-result`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ cards, note }),
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { result: HacHongSetResult }).result }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function clearHacHongResult(id: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/${id}/hachong-result`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Hắc Hồng's jackpot ask (V922): of the round taking bets, on a SUIT entry 5..8 — its close deals a straight flush of that suit. status,
+// reason, gn as askBatMonJackpot's; 'gate' is any entry but 5..8.
+export const askHacHongJackpot = askBatMonJackpot
+
 // Baccarat's board (game.baccarat_admin_table, V152): the newest round — its cards (0..51: suit × 13 + rank − 1) only once
 // its bets are closed (status 2 closed, 3 settled; 1 open, 4 refunded, 5 refunding) —, its real money per gate (1 Con · 2 Cái
 // · 3 Hoà · 4 Con đôi · 5 Cái đôi) and real bettors, the newest 200 settled rounds (the client's road window), the pending set.

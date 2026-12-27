@@ -33,6 +33,7 @@ import BaccaratPage from './Baccarat'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
 import NumberGamePage from './NumberGame'
 import BatMonPage from './BatMon'
+import HacHongPage from './HacHong'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
 import DaoVangPage from './DaoVang'
@@ -225,6 +226,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'batmon',
         control: { label: 'Bát Môn (Hitclub/Go88)', icon: 'target', portalGame: 601 },
         render: (page) => <BatMonPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'HacHong',
+    pages: [
+      // The gen-B portals' three cards on nine entries (docs/cong/go88/HOP-DONG-HAC-HONG.md): only where their hosts serve it.
+      {
+        view: 'hachong',
+        control: { label: 'Hắc Hồng (Hitclub/Go88)', icon: 'panel', portalGame: 610 },
+        render: (page) => <HacHongPage onExpired={page.onExpired} />,
       },
     ],
   },
