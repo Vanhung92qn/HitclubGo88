@@ -69,6 +69,9 @@ function query(statement) {
 }
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
 const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
+// A round that paid out: BauCuaRoundStatus.Settled (Platform.Infrastructure/Games/BauCua/BauCuaRecords.cs:8-15 — Open 1, Closed 2,
+// Settled 3, Voided 4, Voiding 5; 4 is a round voided and refunded, which this run never makes).
+const SETTLED = 3;
 // What the books hold of this player on one round of this game: its stake, what it was paid back, and the round's status.
 // The round's number as the client holds it is the frame's text, "#" and all (BGL:21-24): the books want the digits, taken the way
 // the client itself takes them (T360/StaticPopupController5998.js:107, Number(matchId.replace("#", ""))).
@@ -95,7 +98,7 @@ const books = () => {
   const [stake, returned] = query(
     `SELECT coalesce(sum(p.stake), 0)::bigint, coalesce(sum(p.returned), 0)::bigint
        FROM game.baucua_round_player AS p JOIN game.baucua_round AS r ON r.id = p.round_id
-      WHERE r.game_id = ${GAME} AND p.player_id = ${playerId} AND r.status = 4`).split('|').map(Number);
+      WHERE r.game_id = ${GAME} AND p.player_id = ${playerId} AND r.status = ${SETTLED}`).split('|').map(Number);
   return { stake, returned };
 };
 // An operator's set result for the game's next round (game.baucua_result_override, as the admin's page writes it, V047): one pending
@@ -104,6 +107,10 @@ const setResult = (gate) => query(
   `INSERT INTO game.baucua_result_override (game_id, die1, die2, die3, created_by, note)
    VALUES (${GAME}, ${gate}, ${gate}, ${gate}, 'admin:e2e', 'genb-baucuamini-flow') RETURNING id`);
 const pendingResults = () => Number(query(`SELECT count(*) FROM game.baucua_result_override WHERE game_id = ${GAME} AND status = 1`));
+// Whether the round <gn> is the one an operator's set result was applied to (V047: status 2 carries applied_round_id).
+const appliedTo = (gn) => Number(query(
+  `SELECT count(*) FROM game.baucua_result_override AS o JOIN game.baucua_round AS r ON r.id = o.applied_round_id
+    WHERE o.game_id = ${GAME} AND o.status = 2 AND r.gn = ${gn}`)) > 0;
 const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
 function worker(args) {
   const run = spawnSync('dotnet', [cfg.workerDll, ...args], {
@@ -370,31 +377,39 @@ async function logIn(page) {
 }
 
 // One round played whole: an operator's set result, a bet on Bầu while it takes bets, and the settlement.
-// `expected` is what one coin on Bầu comes back as (§5: three alike pay 4, none pays 0).
+// `expectedMultiple` is what one coin on Bầu comes back as (§5: three alike pay 4, none pays 0).
+//
+// The set result is read at the CLOSE of the round that is open when it is written (BauCuaRoundStore.cs:402-420, "finalised HERE
+// at the close"), so the bet has to go into that very round — genb-baucuabonus-flow writes it the same way. A round that closes
+// in the moment between the write and the bet takes the result with it and leaves the bet in the next, natural round; that is a
+// race of the clock, not a fault, so the whole round is played again, up to three times.
 async function playRound(page, setGate, expectedMultiple, label) {
-  const inserted = setResult(setGate);
-  // A round that is already taking bets may close before the set result is read: bet in the NEXT one that opens.
-  const before = await until(async () => { const t = await table(page); return t?.phase === PHASE.betting ? t : null; }, 90_000);
-  if (!before) return { label, inserted, betting: null };
-  const opened = await until(async () => { const t = await table(page); return t?.phase === PHASE.betting && t.gn !== before.gn ? t : null; }, 90_000);
-  const round = opened ?? before;
-  const from = rec.cc30.length;
-  const ledgerBefore = gold();
-  const sent = await ev(page, ([i, a]) => window.__bcm.bet(i, a), [GOURD.index, STAKE]);
-  const request = await until(() => cc30('out', BET_REQUEST, from)[0], 20_000);
-  const mine = await until(async () => { const t = await table(page); return t && t.mine >= STAKE ? t : null; }, 20_000);
-  const gn = digitsOfGn(round.gn);
-  const inTheBooks = await until(() => (staked(gn) === STAKE ? true : null), 20_000);
-  const finished = await until(() => (roundOf(gn)?.status === 4 ? roundOf(gn) : null), 120_000, 500);
-  // The reveal of THIS round, watched on the client: `revealed` turns true only once showNanResult ran, so a frame the client
-  // threw on (a numeric `gn`) leaves it false and the clock running. The thrown errors are read with it, below.
-  const revealed = await until(async () => { const t = await table(page); return t?.revealed ? t : null; }, 30_000, 250);
-  return {
-    label, inserted, gn: round.gn, digits: gn, matchId: round.matchId, sent, request: request?.data ?? null,
-    mine: mine?.mine ?? null, revealed: Boolean(revealed), thrown: rec.thrown.length,
-    inTheBooks: Boolean(inTheBooks), round: finished, ledgerBefore, ledgerAfter: gold(),
-    due: STAKE * expectedMultiple,
-  };
+  let last = { label, inserted: null, betting: null };
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const round = await until(async () => { const t = await table(page); return t?.phase === PHASE.betting ? t : null; }, 90_000);
+    if (!round) return { ...last, attempt };
+    const inserted = setResult(setGate);
+    const from = rec.cc30.length;
+    const ledgerBefore = gold();
+    const sent = await ev(page, ([i, a]) => window.__bcm.bet(i, a), [GOURD.index, STAKE]);
+    const request = await until(() => cc30('out', BET_REQUEST, from)[0], 20_000);
+    const mine = await until(async () => { const t = await table(page); return t && t.mine >= STAKE ? t : null; }, 20_000);
+    const gn = digitsOfGn(round.gn);
+    const inTheBooks = await until(() => (staked(gn) === STAKE ? true : null), 20_000);
+    const finished = await until(() => (roundOf(gn)?.status === SETTLED ? roundOf(gn) : null), 120_000, 500);
+    // The reveal of THIS round, watched on the client: `revealed` turns true only once showNanResult ran, so a frame the client
+    // threw on (a numeric `gn`) leaves it false and the clock running. The thrown errors are read with it, below.
+    const revealed = await until(async () => { const t = await table(page); return t?.revealed ? t : null; }, 30_000, 250);
+    last = {
+      label, attempt, inserted, gn: round.gn, digits: gn, matchId: round.matchId, sent, request: request?.data ?? null,
+      mine: mine?.mine ?? null, revealed: Boolean(revealed), thrown: rec.thrown.length, tookTheResult: appliedTo(gn),
+      inTheBooks: Boolean(inTheBooks), round: finished, ledgerBefore, ledgerAfter: gold(),
+      due: STAKE * expectedMultiple,
+    };
+    if (last.tookTheResult) return last;
+    console.log(`NOTE ${label}: round ${round.gn} closed before the bet, so an earlier round took the set result; playing it again`);
+  }
+  return last;
 }
 
 async function main() {
@@ -418,9 +433,12 @@ async function main() {
     // 2. The tile.
     const from = rec.cc30.length;
     const opened = await ev(page, (id) => window.__bcm.openGame(id), TILE);
-    const joined = await until(() => cc30('in', JOIN_RESULT, from)[0], 90_000);
+    // The client's own flag first, then the frame behind it: `isJoinGameSucccess` turns true only once client-join-game-result
+    // arrived, so reading the recorded frame after it needs no race. The budget is for the bundle, not the server - a cold
+    // ktek_rng_5998 took 95 s to load on go88 while hitclub's run shared the machine, where the answer itself came in 136 ms.
+    const shown = await until(async () => { const t = await table(page); return t?.joined ? t : null; }, 240_000, 500);
+    const joined = await until(() => cc30('in', JOIN_RESULT, from)[0], 20_000);
     const body = joined ? (joined.data?.[SERVICE] ?? joined.data) : null;
-    const shown = await until(async () => { const t = await table(page); return t?.joined ? t : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `baucuamini-${cfg.portal}-table.png`) });
     rec.step(`the tile ${TILE}: the mini game over the lobby, ${JOIN_REQUEST} answered with the server's chip ladder and the player's wallet`,
       Boolean(joined) && Boolean(shown) && typeof body?.rob === 'string' && body.rob.split(',').length > 0,
@@ -429,7 +447,7 @@ async function main() {
     // 3. A round the operator set to three Bầu: 10,000 on Bầu comes back fourfold.
     const won = await playRound(page, GOURD.gate, 4, 'three Bầu');
     rec.step(`a round set to three ${GOURD.name}: ${STAKE} on ${GOURD.name} through the client's own bet, the books holding it, and the settlement paying it back fourfold`,
-      won.sent === 'sent' && Boolean(won.request) && won.mine >= STAKE && won.inTheBooks
+      won.sent === 'sent' && Boolean(won.request) && won.mine >= STAKE && won.inTheBooks && won.tookTheResult
       && won.round?.stake === STAKE && won.round?.returned === won.due
       && won.round?.dice.every((d) => d === GOURD.gate) && won.ledgerAfter === won.ledgerBefore - STAKE + won.due,
       won);
@@ -437,7 +455,7 @@ async function main() {
     // 4. A round the operator set to three Nai: the same bet loses it all.
     const lost = await playRound(page, DEER.gate, 0, 'three Nai');
     rec.step(`a round set to three ${DEER.name}: the same ${STAKE} on ${GOURD.name} comes back with nothing, and the ledger agrees`,
-      lost.sent === 'sent' && lost.round?.stake === STAKE && lost.round?.returned === 0
+      lost.sent === 'sent' && lost.tookTheResult && lost.round?.stake === STAKE && lost.round?.returned === 0
       && lost.round?.dice.every((d) => d === DEER.gate) && lost.ledgerAfter === lost.ledgerBefore - STAKE,
       lost);
 
@@ -475,6 +493,12 @@ async function main() {
       betAgain === 'sent' && Boolean(held) && Boolean(rejoined) && Boolean(mineAgain)
       && mineAgain.gn === betting.gn,
       { betAgain, left, again, gn: betting?.gn ?? null, back: mineAgain });
+
+    // That third round's own stake left the wallet the moment it was laid, but comes back only at its settlement: the books below
+    // read settled rounds alone, so wait for it before counting them.
+    const third = betting ? digitsOfGn(betting.gn) : null;
+    const settled = third ? await until(() => (roundOf(third)?.status === SETTLED ? roundOf(third) : null), 150_000, 500) : null;
+    rec.step('the round the player came back into settles too', Boolean(settled), { gn: betting?.gn ?? null, round: settled });
 
     // 6. The money.
     const { stake, returned } = books();
