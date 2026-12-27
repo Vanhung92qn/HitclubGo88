@@ -483,12 +483,12 @@ cổng 27/12/2026); công tắc game 610 do lead mở (27/12/2026).
 | HLH:51-53 đọc `t.jpl` | Thiếu `jpl` ⇒ TypeError | **Luôn** gửi `jpl` (mảng rỗng được) |
 | HHC:529-532 `if (t) {…}` cho `tTU` | `tTU` = 0 không cập nhật nhãn | Không quan trọng: `tTU` ≥ 1 khi có người nghe |
 
-**Hai lỗi của client phải vá (đo 27/12 trên bản ĐANG PHÁT HÀNH — gói X, build `go88-1712` commit `cea147504`, Hitclub `7800956ec`;
+**Hai lỗi của client phải vá (đo 27/12 trên build `go88-1712` commit `cea147504`, Hitclub `7800956ec` — một bản TRƯỚC bản cổng đang phục vụ;
 pha `hachong-flow`)** — server không tránh được, đã ghi cho gói client:
 
 🔴 Bản build nằm trong `C:\Hitclubgo88\Client\<cổng>\build\web-mobile` là bản **14/12** (`b29a73f31`), chậm hai lần phát hành so với
-cái cổng đang phục vụ (`H:\clients\_build\go88-1712`, `…/hitclub-1712`, phát hành 26/12 — `VA-CLIENT.md` mục "Đã phát hành 26/12 trong
-gói X"). Đo trên bản cũ ra **lỗi đã vá rồi**: lượt chạy 27/12 trên bản 14/12 thấy nhãn hũ sảnh đứng ở `0` (lỗi
+cái cổng đang phục vụ (`C:\Hitclubgo88\Client\_build\go88-2612`, `…\hitclub-2612`, phát hành 26/12 — mục "ĐÃ PHÁT HÀNH" của
+`VA-CLIENT.md` từng cổng). Đo trên bản cũ ra **lỗi đã vá rồi**: lượt chạy 27/12 trên bản 14/12 thấy nhãn hũ sảnh đứng ở `0` (lỗi
 `JackpotsNode.onUpdateJackPotMini`, đã vá ở `7aa7b1547`) và popup "?" ném `TypeError: i.getContent is not a function` (đã vá ở
 `064cb30a2`, vá FAQ-1); trên bản đang phát hành cả hai **chạy đúng** — nhãn hũ hiện `50.000.150`, popup "?" lấy đủ hai trang. Chạy e2e
 thì trỏ `E2E_CLIENT_ROOT` vào bản đang phát hành.
@@ -543,7 +543,7 @@ Gói 3 (trang admin + ảnh luật) — **đã làm**:
 - ảnh luật nút "?": `tools/faq-images/hachong.json` → hai ảnh + khoá, khoá `hacHong` trong `SimmsJsonRest.Faq.cs` (mục 10);
 - 7 bài `HacHongAdminTests` trên PostgreSQL thật (bảng không lộ cam kết, tiền từng cửa, set/xoá có nhật ký, lệnh nổ chỉ cửa
   chất, quyền của ba vai) + một phép đột biến (cấp `drawn` cho `admin_board_reader` ⇒ đỏ), 3 bài `HacHongRulesImageTests`;
-- một lượt `hachong-flow` **trên bản client đang phát hành** (gói X: `go88-1712`, `hitclub-1712`), xanh ở **cả hai cổng** 27/12:
+- một lượt `hachong-flow` trên build `go88-1712`, `hitclub-1712` (một bản trước bản đang phát hành), xanh ở **cả hai cổng** 27/12:
   nút "?" lấy hai ảnh của cổng (200/200), popup vẽ cả hai trang; ván của mình đặt ba cửa Đỏ/Đen/bích nên lượt nào cũng có trả
   thưởng để đo (ba lá luôn có hai lá cùng màu ⇒ một trong Đỏ/Đen trả 2,00).
 

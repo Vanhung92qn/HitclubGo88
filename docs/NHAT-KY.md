@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Plinko 608: bảng xếp hạng ngày, có 20 người ảo (lead, V847)
+
+- **Việc**: nút cúp của Plinko mở bảng xếp hạng có bộ chọn ngày (`gid=vgs_270&date=`), server trả danh sách rỗng. Nay có tiền ròng trong ngày của từng người và 20 người ảo, như Aviator và Đào Vàng.
+- **Tệp chính**: `PlinkoHistoryStore.ReadDayWinnersAsync`, `SimmsJsonRest.PlinkoHistory.cs`, `V847_plinko_ranking_racers.sql` (mốc EF `20261228190000`). Ba popup có bộ chọn ngày đi chung `DatedWinnersAsync`; game mới của nhóm này
+  thêm một dòng ở `DatedTopGameOf`. Hợp đồng: `docs/cong/go88/HOP-DONG-PLINKO.md` §13.1.
+- **Kèm theo**: api tính sẵn người ảo của Đào Vàng và Plinko cùng các bảng khác (`RankedBoards`); trang Bot của admin ghi đúng tên 607–612 và chỉnh chat của 609–612 theo câu mỗi phút.
+
+## 2026-12-27 — Lượt deploy 20: mở The Witcher, trang quản trị Đào Vàng, Long Tu và Plinko, chat Lô Đề 302, đối soát 30 phút (lead)
+
+- `43dc1306d`, Hitclub 10:32, Go88 10:36, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container đang chạy. Migration: V882 (cần gạt 607), V892 (thứ tự ô khi đặt kết quả 608), V941 và V942 (trang admin và khách ảo 612), V961
+  (một quỹ hũ cho 620).
+- **Mở The Witcher 620 ở hai cổng lúc 10:37.** Long Tu quyết toán 14 ván trong 15 phút đầu, không ván nào huỷ. Bản cài đặt khách ảo 19.
+- **Máy dò báo DB quá hạn ở 8 game Hitclub, lần nhìn hai thì đạt**: worker chạy lượt đối soát đầu 2 phút sau khi lên, đúng lúc máy dò đọc DB. Lượt 21 cho lượt đầu chờ 6 phút (`ReconciliationOptions.FirstRunDelay`); ngưỡng "đối soát im"
+  vì thế là 54 phút.
+
 ## 2026-12-27 — Client, gói Z: hộp chat Long Tu 612, chưa build (chat 04)
 
 - **LT1**, cả hai cổng: mỗi dòng chat tới ném `rawData is not defined` (tham số mất lúc dịch ngược), nên hộp không tự cuộn và lịch sử trong máy không được cất. Vá ở nguồn, thử bằng Preview, đối chứng bằng bản

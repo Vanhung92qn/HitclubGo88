@@ -10,12 +10,12 @@
 //
 // Environment:
 //   E2E_PORTAL          go88 | hitclub — the portal the hosts serve (Platform:Portal) and the client's profile path (/8go88, /ahit)
-//   E2E_CLIENT_ROOT     the portal client's web build (required; read only). 🔴 The build the portals SERVE is package X, released 26/12:
-//                       H:/clients/_build/go88-1712/web-mobile (commit cea147504) and H:/clients/_build/hitclub-1712/web-mobile (7800956ec),
-//                       as docs/cong/go88/VA-CLIENT.md "Đã phát hành 26/12 trong gói X" names them. The copies under
-//                       C:/Hitclubgo88/Client/<portal>/build/web-mobile are the build of 14/12 (go88 b29a73f31) — two releases behind, so a
-//                       run on them measures client defects that are already patched (the lane of Hắc Hồng, 27/12). Every artifact of a run
-//                       carries the build's commit: read it before taking a client defect for a live one.
+//   E2E_CLIENT_ROOT     the portal client's web build (required; read only). 🔴 The builds the portals SERVE, released 26/12, are
+//                       C:/Hitclubgo88/Client/_build/hitclub-2612/web-mobile (commit 5ae4efb7b) and .../go88-2612/web-mobile (7be4e0f3e):
+//                       the "ĐÃ PHÁT HÀNH" entries of each portal's VA-CLIENT.md name them. The *-1712 builds, H:/clients/_build and
+//                       Client/<portal>/build are older, so a run on them measures client defects that are already patched (the lane of
+//                       Hắc Hồng, 27/12). Every artifact of a run carries the build's commit: read it before taking a client defect for a
+//                       live one.
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
 //   E2E_APP_PASSWORD    the runtime role's password on that cluster (the migrator sets it)
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin role's (the migrator sets it; the admin host runs on it in the phases txmd5-admin and fish4)
