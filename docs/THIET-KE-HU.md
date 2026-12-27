@@ -427,6 +427,7 @@ Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009); chủ bỏ phần tự n�
 - **Mốc bật** ở `game.live_source_pay.since`, mỗi game một dòng, mặc định `infinity` là không chia gì. Chỉ chủ DB sửa được; chỉ ván mở từ mốc trở đi
   mới được chia. Đặt `now()`, đừng lùi về quá khứ: ván trước mốc không có số cược của khách ảo để chia.
   `UPDATE game.live_source_pay SET since = now() WHERE game_id = 2306;` — tắt thì đặt lại `'infinity'`.
+  Đang đặt: **2306 bật từ 27/12/2026 16:16** ở cả Hitclub và Go88 (chủ duyệt, lead đặt bằng câu trên); **2305 còn `infinity`**, chờ đo một lần nổ thật.
 - **Khách ảo lúc khoá ván** được giữ ở `game.live_guest_close` cho ván có người thật cược, 24 giờ, để lần nổ báo muộn chia đúng mẫu số.
 - **Không chia thì ghi lý do** (cột `reason`): 1 ván đã hoàn, 2 cửa lạ, 3 không có người thật ở cửa nổ, 4 không biết khách trên cửa đã cược bao nhiêu, 5 ván đã
   nổ hũ của cổng. Lý do 4 log Warning: có người thật ở cửa nổ mà không tính được phần của họ, người vận hành quyết.
@@ -495,3 +496,4 @@ Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git
   (để đóng tới khi đo xong). Nút nổ của admin ẩn trong lúc bàn hiện hũ HITCLUB (§13.10).
 - **2026-12-27** — Lead chốt cách trả sau khi đo một lần nổ thật: 2306 nổ cùng kết quả, chia hũ của ván liền trước; 2305 và ca thiếu số thì trả khi lịch
   sử hũ tới, kèm dòng chat. Lịch sử khác số đã chia thì chỉ ghi lại. Lead đặt mốc bật; 2305 chờ một lần nổ thật (V813, §13.10).
+- **2026-12-27** — Chủ: "cho bật chia hũ thật ở Xóc Đĩa Live trên cả Hitclub và Go88". 2306 trả từ 16:16 cùng ngày (§13.10).
