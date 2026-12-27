@@ -1,0 +1,296 @@
+# Hợp đồng dây: Khủng Long (`kts_9809`, mã chuẩn 633)
+
+Ngày: 2026-12-28 · Trạng thái: ĐANG DỰNG (gói 1 chat 49 đợt 4) — luật thuần và phép đo tỉ lệ trả đã xong; migration,
+khung dây, sảnh/lịch sử, trang quản trị ở các gói sau, công tắc `game.game_switch` 633 **ĐÓNG** khi tạo.
+
+Mục lục: 1 Phạm vi và nguồn · 2 Vào bàn · 3 Lệnh lên · 4 Khung xuống · 5 `scr` — kịch bản một bước · 6 Hai thanh và
+phần thưởng · 7 Núi lửa và cỡ bàn · 8 Phiên resume · 9 Không có hũ · 10 Mua tính năng: KHÔNG có trên bản này ·
+11 Những ô bản ghi có mà client không đọc · 12 Câu đã chốt
+
+Thiết kế (luật, tỉ lệ trả, bảng DB, quản trị): [`THIET-KE-SLOT-KHUNG-LONG.md`](THIET-KE-SLOT-KHUNG-LONG.md).
+Nền chung của nhóm Ktek: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) · [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
+Nền chung của họ cc30: [`../../HOP-DONG-SLOT-CC30.md`](../../HOP-DONG-SLOT-CC30.md) · [`../../THIET-KE-SLOT-CC30.md`](../../THIET-KE-SLOT-CC30.md).
+
+## 1. Phạm vi và nguồn
+
+Một ô sảnh `kts_9809` "Khủng Long", bundle `ktek_slotv3_9809`, **biến thể C** của dây slot Ktek (KHAO-SAT-KTEK.md §3.4:
+slot v3 ghi cứng `useShortParam` ⇒ tên ô **ngắn**, thân **phẳng**, boolean là chữ `"T"` / `"F"`). Cảnh `g9809-VI`.
+
+Nguồn (chỉ đọc, tính từ `assets/` của client Hitclub):
+
+| Viết tắt | Tệp |
+|---|---|
+| C | `subgames/ktek_slotv3_9809/scripts` — mã của bundle |
+| REC | `subgames/ktek_slotv3_9809/_frompack/9809_Tutorial_VND.json` — **bản ghi khung của server Ktek**, 20 bước của MỘT phiên chơi thử |
+| L | `scripts/T215/slotlib.js` — thư viện slot v3 (vận chuyển, bảng đổi tên khoá, lịch sử cược) |
+| ẢNH | `subgames/ktek_slotv3_9809/Sprites/9809_Content_*.png` và `Sprites/_2/…` — 11 ảnh luật, hai ngôn ngữ |
+| LOBBY | `backend/src/Platform.Api/Dialects/SimmsJson/Lobby/{go88,hitclub}.capturedLobby.json` |
+
+🔴 REC là **một phiên chơi thử** (`isTrialMode: true`, `isFinishedTutorial: true`), không phải nhật ký của một phiên tiền
+thật. Nó chứng minh **hình dạng** của khung và quan hệ số học giữa các ô; nó **không** chứng minh tỉ lệ (ván trong đó được
+dựng cho đẹp). Mỗi khẳng định dưới đây ghi rõ nó đến từ REC (hình dạng) hay từ C/L (mã client đọc).
+
+Lưới: ô (trục, hàng) nằm ở `mx[trục * cạnh + hàng]`, **hàng 0 ở trên** — đúng như `C/T468/ProgressSymbolModule9809.ts:196-203`
+`_getPositionByIndex` đọc ô của một phần thưởng, và đúng với `Cc30SlotGrid`. Bàn luôn **vuông**: client suy cạnh bằng
+`Math.sqrt(mx.length)` (`C/T461/GameDataStore9809.ts:86-95` `_getMatrixFormat`), nên 25 ô là 5×5, 36 ô là 6×6, 49 ô là 7×7.
+
+## 2. Vào bàn
+
+Cửa **cc30** (`Platform.GameHost/Games/Cc30/**`): socket.io v2 ở `/socket.io/`, phong bì XOR, uplink `q52`.
+`ICc30Game.ServiceId` của game này là `"9809"`.
+
+Khung vào bàn (`Cc30SlotGame.JoinAsync`, tên ô ngắn): `cId`, `exD`, `jp`, `gCN`.
+
+- `exD` mang **hai ô**:
+  - `mb` = `"1;1000,2;2000,3;5000,4;10000,5;20000,6;50000,7;100000,8;200000,9;500000,a;1000000"` — mười bậc cược, một vòng
+    quay là 20 xu đường (`GameConfig9809.ts:14` `TOTAL_BET_CREDIT = 20`; `Cc30SlotFrame.Ladder`; client lấy **ký tự đầu**
+    mỗi khoá nên bậc thứ mười là `a`).
+  - `ed` = `"bw:10;25;40"` — ba ngưỡng biểu ngữ thắng lớn, tính theo **tổng cược**. REC ràng buộc ba điểm: 1,5 tổng cược
+    không có biểu ngữ (bước 4), 13,25 và 13,75 là `BIG` (bước 14 và 19), 43,95 là `SUPER` (bước 9). Ngưỡng `MEGA` nằm đâu
+    đó giữa 13,75 và 43,95; 25 là con số tròn trong khoảng đó.
+  - **Không có `eb`**: bản này chỉ có một bậc phụ, khoá `0` (§10), client không mời chọn.
+- `jp` = `{}` **rỗng** và `gCN` vẫn là kênh hũ của dịch vụ: game không có hũ nào (§9). Client 9809 không có lớp hũ nào đọc
+  `jp`, nên ô rỗng không vẽ gì.
+- Phiên đang mở gửi kèm dưới khoá `<userId>` (§8).
+
+## 3. Lệnh lên
+
+| `cmd` | Nghĩa | Thân |
+|---|---|---|
+| `ng` | vòng tính tiền | `bId` (khoá mức cược + khoá bậc phụ, vd. `"70"`), `cId` |
+| `rg` | một bước thác — client tự gửi, người chơi không bấm | `cId` |
+| `fg` | một vòng miễn phí | `cId` |
+| `glt` | xin khung mới nhất (bắt kịp sau mất mạng) | `cId` |
+| `…-trial-request` | các lệnh chơi thử | như trên, không chạm tiền |
+
+`DEFAULT_TRIAL_BET_ID = "70"` (`GameConfig9809.ts:20`) ⇒ chơi thử mở ở bậc cược 7, bậc phụ 0: đúng mức REC ghi.
+
+## 4. Khung xuống
+
+### 4.1 Đầu khung (mọi bước)
+
+`Cc30SlotFrame.ShortHead`: `id` (phiên chơi), `sId` `"9809"`, `cId` (không có ở khung resume), `v` (số bước, đếm từ 1),
+`bId`, `isF` (`"T"`/`"F"`), `isT` (luôn `"F"`; chơi thử ghi thêm `isTrialMode: true` **sau** nó).
+
+🔴 REC **không có** `uId` và `stateType` ở bất kỳ bước nào ⇒ không gửi.
+
+### 4.2 Trạng thái một bước — `s` và `ss`
+
+`s` là chế độ, `ss` là trạng thái con; cả hai lấy từ enum của slotlib (`L` `NORMAL_GAME 1`, `FREE_GAME 2`, `RESPIN_GAME 8`,
+`RESPIN_NORMAL_GAME 81`, `RESPIN_FREE_GAME 82`). REC dùng đúng bốn cặp:
+
+| Bước là gì | `s` | `ss` |
+|---|---:|---:|
+| vòng tính tiền | 1 | 1 |
+| một bước thác của vòng tính tiền | 8 | 81 |
+| một vòng miễn phí | 2 | 2 |
+| một bước thác của vòng miễn phí | 8 | 82 |
+
+`FAKE_NEXT_MODE = true` (`GameConfig9809.ts:16`) ⇒ **không gửi `nm`/`fm`**: client tự suy chế độ kế tiếp
+(`L:3885` `_checkNextMode`) — `rRe > 0` ⇒ còn một bước thác; không còn mà `fRe > 0` ⇒ một vòng miễn phí; không còn gì ⇒ xong.
+
+### 4.3 Thân một bước
+
+| Ô | Kiểu | Nghĩa |
+|---|---|---|
+| `mx` | mảng chuỗi | bàn **vừa đổ đầy**, trước khi con nào chạm vào |
+| `mx1` | mảng chuỗi | bàn **bước này để lại** (ô đã ăn là `"E"`) |
+| `scr` | mảng chuỗi | kịch bản: ai đi đâu, cái gì nổ, bàn ra sao sau mỗi lượt (§5) |
+| `pl` | mảng chuỗi | mỗi loại thức ăn thu được trong bước và nó trả bao nhiêu (§4.4) |
+| `wa` | số | bước này trả bao nhiêu tiền |
+| `wat` | số | cả phiên đã trả bao nhiêu (`winAmountPS`; biểu ngữ thắng lớn đếm theo nó) |
+| `bcnt` | số | thanh hoa sau bước này (§6) |
+| `scnt` | số | số Scatter đã thu và chưa tiêu, sau bước này (§6) |
+| `sRwd` | mảng chuỗi | các biểu tượng đặc biệt thanh hoa đầy vừa rải lên `mx` (§6) |
+| `rRe` | số | **còn** một bước thác nữa: luôn là 1, vắng mặt khi thác đã hết |
+| `rta` | số | số bước thác cả phiên đã **hứa**, cộng dồn (xem ghi chú ngay dưới bảng) |
+| `fRe` | số | số vòng miễn phí còn lại SAU vòng này |
+| `fta` | số | tổng số vòng miễn phí của lượt đang chơi |
+| `fg` | số | vòng miễn phí vừa được thưởng; chỉ có ở bước kết thúc thác đã thu đủ 3 Scatter |
+| `fa` | số | cả lượt miễn phí đã trả bao nhiêu |
+| `wt` | chuỗi | `"BIG"` / `"MEGA"` / `"SUPER"` — biểu ngữ thắng lớn, chỉ ở bước kết thúc thác |
+| `bwa` | số | số tiền biểu ngữ đó công bố |
+
+Ô **vắng mặt** nghĩa là 0 / không có: REC bỏ hẳn `rRe` ở bước cuối thác, bỏ `scnt` khi bằng 0, bỏ `pl` và `scr` ở bước
+không ăn gì.
+
+Tên biểu tượng trong `mx` / `mx1` (`C/T468/TableModuleConfig9809.ts:38-44`, `C/T465/MovingSymbolConfig9809.ts:6-110`):
+bốn con khủng long là `"2"`…`"5"`; thức ăn của một màu là chữ số đó cộng `O`, `P` hoặc `Q` cho ba cấp; `"K"` là Wild,
+`"A"` là Scatter, `"F1"`…`"F4"` là bốn biểu tượng đặc biệt, `"E"` là ô đã dọn, `"M-<n>"` là hệ số nhân, `"F33-<n>"` là núi
+lửa đang nổ (§7).
+
+🔴 **Chữ số của một màu KHÔNG phải thứ tự giá trị**: `"2"` là T-Rex, thịt của nó ĐẮT nhất; `"3"` là Prota, lá của nó rẻ nhất.
+
+🔴 `rta` **đếm lời hứa, không đếm việc đã làm**: nó tăng ở bước **hứa** một bước thác nữa, không ở bước thực hiện nó. REC
+đi đúng như vậy — bước 0 (`rRe: 1`) `rta: 1`, bước 1 (không `rRe`) vẫn `rta: 1`, bước 3 (`rRe: 1`) `rta: 2`, bước 4 `rta: 2`,
+bước 5 `rta: 3`, bước 6 `rta: 4`… ⇒ khung tính `rta` = số bước thác đã chạy **+ 1 nếu bước này còn hứa một bước nữa**.
+
+### 4.4 `pl` — một loại thức ăn thu được
+
+`<ký hiệu>;<tiền>;<số ô>;<số tổ hợp>;<xu một ô>` — `C/T461/GameDataStore9809.ts:227-245` `_convertPaylines` tách bằng `;`
+và đặt tên `symbol, amount, symbolCount, combinationCount, payAble` (ô thứ sáu `multiple` không dùng ở bản này).
+
+- `<tiền>` ghi dạng thập phân một chữ số: REC viết `"40000.0"`, `"525000.0"`. Client đọc bằng `parseFloat`, nên số chữ số
+  là hình dạng của bản ghi chứ không phải số học.
+- `<số tổ hợp>` luôn `1`.
+- `<xu một ô>` là **bảng trả thưởng** tại cấp đó, tính bằng xu đường: thịt 5·10·20, trái cây 3·8·15, cá 2·5·10,
+  lá 1·3·5 (ẢNH `9809_Content_FreeSpins2.png`). REC chứng minh bốn trong mười hai: `4O;40000.0;4;1;2`,
+  `5Q;525000.0;7;1;15`, `2Q;100000.0;1;1;20`, `3Q;25000.0;1;1;5`.
+- Tiền = số ô × xu một ô × giá một xu. ẢNH `Sprites/_2/9809_Content_Payout.png`: "Tổng xu thắng = Số biểu tượng thu thập
+  được x Bảng trả thưởng", "Tổng tiền thắng = Tổng xu thắng x Mức Cược".
+
+🔴 **Hệ số nhân KHÔNG nằm trong `pl`.** `"M-<n>"` trả `n ×` **tổng cược**, và client tự đọc `n` ra khỏi tên ô
+(`C/T461/GameDataStore9809.ts:245-250` `_calcWin`: ký hiệu bắt đầu bằng `M` thì nhân tổng cược với phần sau dấu gạch).
+REC bước 5 chứng minh: `pl` cộng lại 305.000, `wa` là 2.305.000, phần chênh đúng 20 × 100.000 của một `M-20`.
+
+## 5. `scr` — kịch bản một bước
+
+Mỗi phần tử là `<khoá>:<đích>:<nội dung>[:<đã thu>]`, tách bằng `:`
+(`C/T461/GameDataStore9809.ts:286-365` `formatDataMoving`). Ba khoá:
+
+| Khoá | Đích | Nội dung | Đã thu |
+|---|---|---|---|
+| `D` | chữ số con khủng long | đường đi, các chỉ số tách bằng `;` | bản đếm cộng dồn, `<ký hiệu>|<số>` tách bằng `;` |
+| `F` | số của biểu tượng đặc biệt vừa nổ (1…4) | **cả bàn** sau khi nó nổ | — |
+| `X` | chữ số con khủng long | **cả bàn** sau khi lượt của nó xong | — |
+
+Đường đi của `D`: phần tử đầu là **ô con vật đang đứng** và không tính là ăn; mỗi phần tử sau kề phần tử trước. Đây là một
+lượt **đi sâu có quay lui**, các bước quay lui được ghi ra: REC bước 3 có
+`D:4:21;22;17;12;11;10;15;10;11;12;17;18;19;14;19;24` — đi tới 15 rồi quay về 10, đi tới 14 rồi quay về 19. Đường dừng ở ô
+mới cuối cùng, nên con vật **đứng lại trên miếng cuối nó ăn**.
+
+Một lượt của một con có thể bị cắt làm nhiều `D`: khi nó giẫm phải một biểu tượng đặc biệt, cái đó nổ **ngay**, một dòng
+`F` chép lại cả bàn, rồi một dòng `D` mới đi tiếp từ chỗ nó đứng. `X` chỉ có **một** cho cả lượt, ở cuối. REC bước 5:
+`D:5:13;12:` (không thu gì — ô 12 là `F2`), `F:2:…` (mọi thức ăn lên cấp `P`), `D:5:12;17:5P|1`, `X:5:…`.
+
+Con vật **tới được** một ô khi có một dây ô kề nhau nối từ chỗ nó tới ô đó, mỗi ô trên dây là thức ăn **đúng màu nó** hoặc
+một biểu tượng không của riêng ai — Wild, Scatter, hệ số nhân, một trong bốn đặc biệt — thứ nó ăn dọc đường và **đi
+xuyên qua**, nên một cái như thế nối được hai mảng cùng màu (`C/T461/GameDataStore9809.ts:133-203` `getTargetIndices`, chính
+client đọc cùng luật ấy để tự vẽ gợi ý).
+
+Hai điều một `X` cho thấy mà dễ bỏ sót:
+
+- **Wild không mất khi bị ăn.** REC bước 17: `"K"` ở ô 21 được con `4` ăn (đếm là `4Q`), nhưng mọi dòng `X` sau đó vẫn vẽ
+  `"K"` ở đó; chỉ `mx1` mới là `"E"`. Lý do ở client: `generateMovingSteps` cho một con KHÁC ăn lại cùng ô Wild
+  (`C/T461/GameDataStore9809.ts:375-395`), nên Wild phải còn trên bàn tới hết bước.
+- **Ô con vật rời đi thành `"E"`**, kể cả ô nó khởi hành và chưa ăn gì ở đó (REC bước 17, ô 27).
+
+Bản đếm `<đã thu>` chỉ dùng để tô màu cho Wild: `rawSymbolWild` (`C/T461/GameDataStore9809.ts:404-412`) tìm `<chữ số>Q`,
+rồi `P`, rồi `O` trong bản đếm để biết Wild hoá thành thức ăn cấp nào. Server vì thế **cộng Wild vào đúng ô thức ăn của màu
+ăn nó**, để khoá ấy luôn có mặt.
+
+## 6. Hai thanh và phần thưởng
+
+- `scnt` — **Scatter**. Mỗi `"A"` thu được cộng 1. Đủ **3** thì lượt miễn phí mở ra (ẢNH `9809_Content_FreeSpins1.png`:
+  "3 Scatter = 5 lượt quay miễn phí"); phần dư tính tiếp cho lượt sau. REC bước 0 thu `A|3` và ghi `scnt: 3`, bước 1 — bước
+  kết thúc thác — ghi `fg: 5`, `fRe: 5`, `fta: 5` và bỏ hẳn `scnt`. Vậy **thưởng rơi vào bước kết thúc thác**, không phải
+  bước thu đủ. Một ngoại lệ duy nhất, không ai ngoài trang quản trị thấy: vòng do admin ra lệnh mở lượt miễn phí thì `fg`
+  rơi ở cuối thác **dù `scnt` chưa tới 3** — chừng một lệnh trong một trăm, khi con khác màu ăn mất một Scatter
+  ([`THIET-KE-SLOT-KHUNG-LONG.md`](THIET-KE-SLOT-KHUNG-LONG.md) §8). An toàn vì client **không** mở lượt theo `scnt`:
+  lượt miễn phí chạy theo `fRe`/`fta` (`scripts/T215/slotlib.js:2630-2634` — `freeGameRemain`, `freeGameTotal`), còn `scnt`
+  chỉ nuôi hoạt ảnh sắp-trúng và dòng lịch sử (`T468/SlotTableNearWinModule9809.ts:27`, `T466/BetHistoryGameMode9809.ts:50`).
+- `bcnt` — **thanh hoa**. Mỗi biểu tượng thu được **trừ Scatter** cộng một điểm (ẢNH
+  `9809_Content_SymbolCollectionProgress.png`). Đầy ở **30** điểm; đầy thì rải `sRwd` và trừ đi 30. REC: 5 → 18 → 34 → 37,
+  rồi bước 8 mang `sRwd` ba phần tử và `bcnt: 8` (= 37 − 30 + 1 cái `F2` bước ấy ăn). Biểu tượng đặc biệt bị ăn **có** tính
+  điểm dù không nằm trong bản đếm của `D` (bước 5: 15 thức ăn + 1 `F2` = 16 điểm).
+- `sRwd` — `"<ký hiệu>-<chỉ số ô>"`, ba cái (`C/T468/ProgressSymbolData9809.ts:8-20`). REC bước 8:
+  `["F1-0", "F3-10", "F2-22"]`, và `mx` của chính bước đó đã có `F1` ở ô 0, `F3` ở ô 10, `F2` ở ô 22.
+- Cả hai thanh **đặt lại ở mỗi vòng tính tiền** (`C/T463/NormalGameDirectorModule9809.js:140-151` `_beforeSpinStart` phát
+  `RESET_PROGRESS_SCATTER` và `RESET_PROGRESS_SYMBOL`), và **không** đặt lại trong lượt miễn phí
+  (`C/T463/FreeGameDirectorModule9809.ts`, ẢNH `9809_Content_FreeSpins1.png`).
+- Khi thanh hoa đầy mà thác đã hết chuyện để làm, server vẫn gửi **thêm một bước thác** để rải phần thưởng: REC bước 7
+  không ăn gì nhưng vẫn `rRe: 1`, và bước 8 mang `sRwd`.
+
+## 7. Núi lửa và cỡ bàn
+
+Núi lửa `"F3"` bị ăn thì **không mất**: ô ấy thành `"F33-<n>"` và ở lại cho người chơi thấy. `<n>` chỉ là **thứ tự vẽ**:
+`_getExplodeInfo` (`C/T461/GameDataStore9809.ts:96-121`) gom mọi ô tên `F33-<số>` rồi **sắp theo số đó**. REC đánh `1` rồi
+`0` cho cùng một núi lửa ở hai bước liền — con số không mang nghĩa nào khác.
+
+🔴 **Vùng nổ KHÔNG phải của ta chọn.** Client tự tính lấy từ `mx1` nó nhận được
+(`C/T468/SlotTableData9809.ts:30-46` `getMatrixExplode`): mọi ô trong vòng **hai trục và hai hàng** quanh nó, **trừ bốn góc
+xa** (`|Δtrục| = 2` và `|Δhàng| = 2`), và **trừ** ô nào tên bắt đầu bằng `"F"` — bốn đặc biệt và núi lửa khác sống sót; ô của
+chính nó luôn bị dọn. Server phải dọn **đúng** các ô ấy, nếu không hoạt cảnh dọn một đằng và bàn sau một nẻo.
+
+Nổ xong bàn **to thêm một trục và một hàng**, nhiều nhất 7×7 (ẢNH `9809_Content_SpecialSymbols3.png`).
+
+Thời điểm nổ: client chỉ chạy hoạt cảnh khi `mx1` **không còn ô `"E"` nào** và `bcnt < 30`
+(`C/T461/GameDataStore9809.ts:62-67`). REC khớp: bước 10 tạo ra `F33-1` nhưng `mx1` còn `"E"` ⇒ không nổ; bước 11 đổ đầy, ô
+`F33` rơi xuống đáy, `mx1` đầy ⇒ nổ; bước 12 là bàn 6×6 đã dọn và đổ đầy. Vậy **dấu `F33` trên một bàn đầy buộc server gửi
+thêm một bước thác**, và bàn của bước sau đó là bàn đã nổ, đã to thêm, đã rơi và đã đổ đầy.
+
+🔴 Hệ quả cho server: đừng rải phần thưởng của thanh hoa (§6) vào bước có `F33` chờ nổ — `bcnt ≥ 30` làm client bỏ qua
+hoạt cảnh nổ.
+
+## 8. Phiên resume
+
+Khung vào bàn mang phiên đang mở dưới khoá `<userId>`. `_getResumeInfo` (`C/T461/GameDataStore9809.ts:246-285`) đọc theo
+`ss` và lấy ra bốn thứ: bàn để tiếp, `pl` để tiếp, bàn cho hoạt cảnh đi lại, và bàn của vòng tính tiền.
+
+| `ss` của phiên | bàn để tiếp | `pl` | bàn đi lại |
+|---|---|---|---|
+| 1 — vòng tính tiền | `nMx1` | `nLn` | `nMx` |
+| 2 — vòng miễn phí | `fMx` | `fLn` | `fMx` |
+| 81 — thác của vòng tính tiền | `nMx1` | `rLn` | `rMx` |
+| 82 — thác của vòng miễn phí | `rMx` | `rLn` | `rMx` |
+
+Khoá ngắn (`L` bảng đổi tên): `nMx` `normalGameMatrix`, `nLn` `normalGamePayLines`, `fMx` `freeGameMatrix`,
+`fLn` `freeGamePayLines`, `rMx` `respinGameMatrix`, `rLn` `respinGamePayLines`; `nMx1` và `fMx1` là khoá **riêng của 9809**
+(`C/T468/SlotTableData9809.ts:10`, `:98`) — bàn **cuối** của vòng tính tiền và của vòng miễn phí.
+
+🔴 `isResume` là cờ client tự đặt, **server không gửi** (`L:7909` `_onStateResume` gọi `parseDataPS(t, true)`).
+
+## 9. Không có hũ
+
+Game này **không có hũ nào**. Ba chứng cứ độc lập:
+
+1. Bundle không có lớp hũ nào và `GameConfig9809.ts` không có `JP_NAMES`; `JP_PREFIX_EVENT = "9809_"` chỉ là tiền tố sự kiện.
+2. LOBBY: ô `kts_9809` có `jackPotType: ""` và không có dòng `mucCuocJackpots` nào, ở **cả hai** cổng.
+3. REC mang `"trialJpl": []` ở mọi bước.
+
+Hệ quả trong backend: **không** có dòng `game.cc30_slot_pool` nào, **không** có dòng `Cc30LobbyTiles`, **không** có tên
+trong `JackpotCodes.Names`, và `ICc30Slot.Jackpots` là `JackpotLadder.None` (thêm ở tầng họ, commit `f32faba9d`).
+
+## 10. Mua tính năng: KHÔNG có trên bản này
+
+`GameConfig9809.ts:19` có `HAS_BUY_FEATURE = true`, nhưng **bản build này không cắm nó vào đâu cả**:
+
+- Cảnh `g9809-VI.fire` **không** chứa uuid của `scripts/T467/BuyFeatureModule9809.ts`
+  (`a33df9bd-7bdb-4dbd-8cd9-0ea0c3c2f294`) hay của `scripts/T259/BuyFeatureButton.ts`
+  (`e74be6d1-371c-4ff1-87de-9899dfd43779`) — đếm được 0 lần mỗi cái.
+- Hai nút duy nhất mang tên ấy là `cc.Node` `9809_Btn_Buy_Normal.png` và `9809_Panel_BuyFeature`, cả hai `_active: false`,
+  không gắn thành phần nào.
+
+Cờ bật vẫn đổi một thứ: lúc resume, `makeScriptResumeMode` (`L:5316-5341`) chọn `_resumeLastBetBuyFeature` thay cho
+`_resumeLastBet`. Cái đó dựng lại `bId` thành `betId[0] + _getDefaultExtraBetKey()` (`L:5766-5778`) — với một bậc phụ duy
+nhất, khoá `0`, nó ra đúng `bId` cũ. Vô hại.
+
+⇒ Hợp đồng này **không** có lệnh mua tính năng, và `BetLadder` chỉ có một bậc phụ (`[20]`, khoá đầu `0`). Nếu một bản
+client sau này cắm nút ấy vào, nó sẽ gửi `bId` có bậc phụ `"1"` (`BuyFeatureConfig.PREFIX_EXTRA_BET = "1"`,
+`getTotalExtraBet = extraBets[khoá phụ] × mainBets[khoá chính]`, `L:2496-2498`) — lúc đó thêm một bậc phụ và một luật
+"vòng quay này mở lượt miễn phí", không phải một lệnh mới.
+
+## 11. Những ô bản ghi có mà client không đọc
+
+Gửi hay không cũng vậy; bản này **không gửi**, để khung nói đúng những gì client dùng:
+
+| Ô | Vì sao bỏ |
+|---|---|
+| `preId` | không có nơi nào trong `scripts/` hay bundle đọc nó |
+| `cwa` | không có nơi nào đọc nó; biểu ngữ đếm theo `wat`, tổng của một vòng nằm ở `bwa` |
+| `trialJpl` | danh sách hũ chơi thử; game không có hũ (§9) |
+| `isFinishedTutorial` | của riêng tệp hướng dẫn |
+| `wallet`, `bt`, `rt` | ví và mốc thời gian do tầng cc30 chung lo |
+| `F33` trong bản đếm của `D` | REC có `F33|1` bên cạnh `F3|1` cho cùng một núi lửa; `rawSymbolWild` chỉ tìm khoá thức ăn, và `bcnt` chỉ cộng một điểm cho cái `F3` — gửi thêm khoá ấy không đổi gì |
+
+## 12. Câu đã chốt
+
+1. **Một phiên = một vòng tính tiền** và tất cả những gì nó kéo theo: thác của nó, lượt miễn phí nó mở, thác của từng vòng
+   miễn phí. Cỡ bàn, cấp thức ăn, `bcnt`, `scnt` đều là của phiên ấy và bắt đầu lại ở vòng tính tiền sau (§6) ⇒
+   `TrialCarries = Cc30SlotCarries.None`, không ghi `carry` nào.
+2. **Một bước thác = một lệnh `rg`.** Client tự gửi; `rRe: 1` là lời mời gửi nó.
+3. **Thác hết khi một bước không ăn gì** — và chỉ khi ấy, trừ hai việc còn dở buộc thêm một bước: một `F33` chờ nổ (§7) và
+   một thanh hoa đầy chờ rải (§6).
+4. **Vùng nổ và cách rơi là của client tính được**, nên server phải khớp từng ô (§7, `KhungLongBoard.Blast`).
+5. `fa` ở REC chỉ cộng tiền của các bước `ss = 2`, bỏ tiền các bước thác của chúng. Bản này gửi **cả lượt miễn phí** —
+   client 9809 không đọc ô ấy ở đâu cả (§11), nên đúng vẫn hơn chép lỗi.

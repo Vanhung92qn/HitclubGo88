@@ -1360,6 +1360,7 @@ internal static class HistoryWords
         630 => "Bí Mật Cleopatra",       // gameNameConvert "AiCap:Bi Mat Cleopatra" (T606/GamePlayManager.ts:134, both portals)
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         632 => "Thỏ Ngố",               // the lobby's gameName of kts_9697 (go88 :136, hitclub :2646); gameNameConvert has no key for it
+        633 => "Khủng Long",            // the lobby's gameName of kts_9809 (go88 :2412, hitclub :1035); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
@@ -1411,6 +1412,7 @@ internal static class HistoryWords
         630 => "CL",
         631 => "ND",
         632 => "TN",
+        633 => "KL",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1439,6 +1441,7 @@ internal static class HistoryWords
         630 => CleopatraResult(gamble, freeSpins, picked, tiers),
         631 => PitchRhythmResult(freeSpins, tiers),
         632 => ThoNgoResult(freeSpins, tiers),
+        633 => KhungLongResult(freeSpins),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1664,6 +1667,10 @@ internal static class HistoryWords
 
         return said.Count == 0 ? null : string.Join(", ", said);
     }
+    // Khủng Long has NO jackpot at all (docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md §6), so the only thing a session opens beyond its
+    // own cascade is the free round - five spins for every three Scatters (9809_Content_FreeSpins1.png). The board's size, the levels
+    // its food reached and both bars are the steps' own: the line does not tell them.
+    private static string? KhungLongResult(bool freeSpins) => freeSpins ? "Vòng miễn phí" : null;
 
     /// <summary>
     /// What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won - "×2" after them
