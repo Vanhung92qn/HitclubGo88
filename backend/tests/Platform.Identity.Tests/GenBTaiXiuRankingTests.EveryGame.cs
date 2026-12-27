@@ -24,7 +24,8 @@ public sealed partial class GenBTaiXiuRankingTests
         [("vgmn_199", 199), ("vgmn_202", 2202), ("vgmn_206", 206), ("vgcg_1", 2001), ("vgcg_2", 2002), ("vgcg_4", 2004), ("vgcg_5", 2005),
          ("vgcg_6", 6), ("vgcg_7", 2007), ("vgcg_8", 2008), ("vgcg_11", 3001), ("vgcg_15", 604), ("vgcg_18", 603)];
 
-    private const short Aviator = 2506;
+    /// <summary>The popups with the date picker: Aviator's, Đào Vàng's and Plinko's.</summary>
+    private static readonly (string Gid, short GameId)[] DatedTops = [("vgmn_221", 2506), ("vgmn_230", 607), ("vgs_270", 608)];
 
     [Fact]
     public async Task Every_games_board_is_twenty_rows_of_its_own_racers_with_the_real_players_at_their_real_nets()
@@ -37,7 +38,7 @@ public sealed partial class GenBTaiXiuRankingTests
         await using var api = await ApiAsync(clock);
         var client = api.CreateClient();
         await LayCrowdAsync(api.Db);
-        short[] ranked = [.. WinsTabs.Select(tab => tab.GameId), .. DayTops.Select(top => top.GameId), Aviator];
+        short[] ranked = [.. WinsTabs.Select(tab => tab.GameId), .. DayTops.Select(top => top.GameId), .. DatedTops.Select(top => top.GameId)];
         await LayRowsForAsync(api.Db, ranked);
         await LayVersionAsync(api.Db, topOn: true, guests: 100, string.Join(", ", ranked));
 
@@ -92,13 +93,14 @@ public sealed partial class GenBTaiXiuRankingTests
         Assert.All(seen, board => Assert.DoesNotContain(b.PlayerId, board.Value));
         Assert.Equal(seen.Count, seen.Values.Select(ids => string.Join(',', ids.Order())).Distinct().Count());
 
-        // Aviator: the day its picker names — yesterday's board stands as it ended.
+        // Aviator, Đào Vàng and Plinko: the day their picker names — yesterday's board stands as it ended.
         var yesterday = today.AddDays(-1);
-        using (var aviator = await DayTopAsync(client, a.Session, "vgmn_221", $"&date={yesterday.ToString("dd'/'MM'/'yyyy", CultureInfo.InvariantCulture)}"))
+        foreach (var (gid, gameId) in DatedTops)
         {
-            var racers = await RacersAsync(api.Db, now, yesterday, Aviator, yesterday);
+            using var dated = await DayTopAsync(client, a.Session, gid, $"&date={yesterday.ToString("dd'/'MM'/'yyyy", CultureInfo.InvariantCulture)}");
+            var racers = await RacersAsync(api.Db, now, yesterday, gameId, yesterday);
             Assert.Equal(20, racers.Count);
-            Assert.Equal(racers.Select(racer => (racer.PlayerId, racer.Won)), NetsOf(aviator));
+            Assert.Equal(racers.Select(racer => (racer.PlayerId, racer.Won)), NetsOf(dated));
         }
 
         // Later in the day every row stands where it stood or higher.

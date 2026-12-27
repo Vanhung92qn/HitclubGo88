@@ -304,6 +304,20 @@ tức `/api/history/jackpots`, đúng tuyến mọi game đời B dùng chung (`
 Tin nổ hũ ở sảnh thì **không** đụng tới: `LobbyAutoNewsStore` chỉ đọc `game.jackpot_pop`, và tin tự động (`source <> 0`) client đời B
 không đọc ở đâu cả (chủ dự án qua lead, 2026-12-27) — mọi hũ-là-tiền, kể cả các mini slot, đều không lên tin.
 
+### 13.1 Bảng xếp hạng ngày
+
+Nút cúp của menu gọi `showPopupXepHangGame(GAME.PLINKO)` (`T650/PopupBackPlinko.ts:79`, Go88 `T649`). Plinko cùng nhóm với Aviator và Đào
+Vàng: popup **có bộ chọn ngày** (`isEnableChooseDate`, `T611/PopupXepHangGame.ts:360-362`), nên hỏi
+`POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgs_270&date=dd/MM/yyyy` và đọc `date` / `next` / `prev` như Aviator
+([`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) §10.1).
+
+- Số của người thật: **tiền ròng trong ngày nghiệp vụ** của mọi ván 608, tức mọi khoản ván trả (ô, vòng quay, mini game, hũ) trừ tiền cược.
+  Ván mini game của "Thử Vận May" cược 0 nên tính trọn. Chỉ hiện người trên 0 (`PlinkoHistoryStore.ReadDayWinnersAsync`).
+- Xếp chung với 20 người ảo mỗi ngày (V847; người dẫn đầu cuối ngày 20–80 triệu, bằng Mini Poker và Kim Cương), theo khuôn chung ở
+  [`THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16.4. Số ảo chỉ có trong câu trả lời.
+- Ba popup có bộ chọn ngày đi chung một hàm: `SimmsJsonRest.DatedWinnersAsync`; game mới của nhóm này thêm một dòng ở `DatedTopGameOf`.
+- Chốt: `GenBBoardsTests.The_ranking_of_plinko_…`, `GenBTaiXiuRankingTests` (bảng ngày của cả ba game), `PlinkoRankingRacersMigrationTests`.
+
 ---
 
 ## 14. Lệnh của nhà vận hành: đặt bước rơi và ép nổ hũ
@@ -396,4 +410,4 @@ hướng ⇒ prefab ngang `PopupFAQ/PopupFAQRemote` (game chỉ chơi ngang), **
 
 ## 17. Câu hỏi mở
 
-1. Bảng xếp hạng `vgs_270`: chưa có mục 608 trong `SimmsJsonRest.RankingGames.cs`.
+Không còn. (Câu 1, bảng xếp hạng `vgs_270`: đã làm 27/12, §13.1.)

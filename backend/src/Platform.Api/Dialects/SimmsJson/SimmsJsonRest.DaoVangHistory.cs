@@ -58,21 +58,8 @@ internal static partial class SimmsJsonRest
         return yourBet.ToJsonString();
     }
 
+    /// <summary>Each player's net of 607's sessions that ended in the day (contract §10), served by <see cref="DatedWinnersAsync"/>.</summary>
     private static readonly RankedGame DaoVangBoard = new(DaoVangGame.GameId, async (services, from, until, ct) =>
         [.. (await services.GetRequiredService<DaoVangHistoryStore>().ReadDayWinnersAsync(from, until, TopMostRows, ct))
             .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]);
-
-    /// <summary>
-    /// The ranking of the business day the picker asked for (contract §10): each player's net of 607's sessions that ended that day, above
-    /// 0, ranked together with that day's racers, with the day ranked and the days on either side. The picker is Aviator's
-    /// (<see cref="AviatorClassicRankingDayOf"/>): the same popup, the same seven days.
-    /// </summary>
-    private static async Task<DatedTopReply> DaoVangWinnersAsync(IServiceProvider services, DateOnly today, string asked, int take, CancellationToken ct)
-    {
-        var day = AviatorClassicRankingDayOf(asked, today);
-        var rows = await WinsBoardAsync(services, DaoVangBoard, day.Day, day.Day, ct);
-        return new DatedTopReply(
-            Ok, OkCode, "", [.. rows.Take(take).Select(row => TopRowOf(row.PlayerId, row.DisplayName, row.Amount))],
-            RankingDayText(day.Day), day.Next is { } next ? RankingDayText(next) : null, day.Prev is { } prev ? RankingDayText(prev) : null);
-    }
 }
