@@ -457,6 +457,16 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
   trang admin, đối soát sạch) · `LongTuVirtualTableTests` **8/8** (thuần) · `LongTuRulesImageTests` 1/1 · `FaqImagesTests` 19/19 · `Platform.Api.Tests`
   **195/195** · `Platform.Architecture.Tests` **127/127** · `*AdminHostListing*` 2/2 (đóng băng lại) · `GameHostComposition` 4/4 (ghi lại hai golden
   `gamehost.hitclub*`).
+- **Khách ảo trên client thật** (thêm vào pha `longtu-flow`, 27/12): `genb-local.mjs` bật `LongTu__Bots__Enabled` + `ChatEnabled` và đặt chỗ khách 612 bằng cấu hình
+  (`Crowd__Reserve` 800, `Guests__Size` 40, 6 phút — như Đào Vàng: bản V942 trong CSDL có bài riêng trên PostgreSQL thật, còn một lượt chạy chỉ thấy khách sau ~20 phút).
+  Một bước mới đọc **đúng thứ người chơi thấy** trước khi tự cược: số người ở bàn, tiền trên các ô (`totalBet` + nhãn `1K`/`3.54M`), chat mang tên khách.
+  Hitclub PASS 8/8, đối soát sạch (26 tài khoản, 4 giao dịch, 9 bút toán): 19 người, 3–4 ô có tiền ảo, 6 dòng chat.
+- 🔴 **Lỗi client tìm ra nhờ lượt đó** (chờ gói của làn client): `longtu/scripts/T596/TempChatController.ts:233` kết thúc `loadChat` bằng `if (rawData)` — cái tên
+  **không nằm trong sáu tham số** của hàm (mất lúc dịch ngược), **giống hệt ở hai cổng**. Mọi dòng chat đến (15008, kể cả dòng của chính người chơi) ném
+  `ReferenceError: rawData is not defined` — dòng đã vào danh sách trước đó nên vẫn hiện, nhưng `scrollToBottom` sau đó không chạy (hộp chat không tự cuộn)
+  và `rawChatData` không được ghi. Ba khung 15008 ⇒ đúng ba lỗi. Làn này không sửa client (00-CHUNG): ghi vào `KNOWN` của `genb-longtu-flow.mjs` kèm lý do.
+- **Bẫy trong chính kịch bản e2e**: bước cược đọc ký quỹ **sau** khi chờ ví trên màn hình khớp sổ ⇒ cược rơi vào vòng cuối thì ván quyết toán xong, ký quỹ đã rỗng
+  và bước đỏ oan (lượt 2). Sửa: đọc ký quỹ **ngay lúc dòng cược xuất hiện**, trong cùng vòng lặp đã thấy nó.
 - **Đột biến**: bỏ lát cắt `[1:l.up]` trong V941 ⇒ `LongTuAdminTests` ĐỎ đúng chỗ nó canh (bảng trả về cả bốn lá của một ván đang mở: `[25]` thành
   `[25, 16, 12, 7]`); khôi phục bằng cách **ghi tệp mới** rồi chạy lại trên build `--no-incremental` ⇒ xanh.
 - **Cạm bẫy**:
