@@ -9,6 +9,8 @@ Mục mới nhất ở trên cùng.
 - **621** (chat 36), bốn lỗi mà bài đơn lẻ không thấy: người chơi vào lại lúc bàn còn nợ một respin thì client hỏi `fg`, server giờ chơi đúng respin đó (trước đây từ chối mãi, client hỏi hai lần mỗi giây); dòng lịch sử có `betDenom`; chi tiết một bước hết trả 503;
   lưới trang admin bỏ dấu phủ thừa. Sửa ở tầng slot cc30 dùng chung (`Cc30SlotSessionStore.AdvanceAsync`).
 - **631** (chat 47): khung vào lại có `nMx` và `fMx`, vòng miễn phí chạy tiếp được.
+- **Popup thống kê của các game bàn Ktek mở được** (chat 37 tìm ra ở Sicbo Dragon 2407, Bầu Cua Mini 4012 đang mở cũng dính): client hỏi `history/getLastResult` không kèm đăng nhập, cửa cc30 lại đòi phiên nên luôn trả 401. Kết quả của bàn là công khai, nên giờ
+  trả lời không cần phiên; ai gửi token chết vẫn nhận 401. Cùng lượt: bảng cạnh bàn của 2407 hết in "UNDEFINED" cho người vào giữa ván.
 - **Keno 2415**: cược của ván bị huỷ ghi là "hoàn tiền" (trạng thái `"4"`) thay cho "thua". Phần này chờ client gói Z lên cả hai cổng mới gộp.
 - 🔴 **Gốc của 624 treo vòng miễn phí và 621 trống ô là lỗi client** (chat 40 tìm ra): bộ bóc tách gặp hai hình trùng tên thì thêm `_<8 hex>` vào một hình, còn mã game tra hình theo tên tệp. Đã dò cả nhóm Ktek: 9998, 9831, 9710, 3998 dính, và bốn gói chưa làm 9848, 9906,
   9991, 9697; các game đang mở (620, 625, 627) sạch. Sửa ở gói client sau bằng cách trả hình về tên gốc (`AK1`), không vá từng tệp mã. **621 và 624 đóng tới khi có bản đó.**
