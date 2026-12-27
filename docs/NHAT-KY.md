@@ -20,6 +20,27 @@ Mục mới nhất ở trên cùng.
 - **Năm chỗ bài chơi thử tự đỏ trên client đúng**, đã sửa và ghi vào `H:\giao-viec\dot-4\KTEK-CHUNG.md`: thoát giữa phiên phải đóng băng trang trước (`cc.director.pause()`); ô opacity 0 mà hình vẫn của đúng ký hiệu thì không phải thiếu hình; bàn chưa quay
   có ít ô mang tên hơn; đọc số trên trang chi tiết sau khi nó điền xong; câu chat chỉ tính khi thấy khung gửi ra.
 
+## 2026-12-28 — Tụ Phú Quý xuống kho ván: Sicbo Super 3407 có bảng, có công tắc, có đường tiền (chat 37)
+
+- **Bản Super vào `SicboVariants`**: `SicboVariants.Super` (3407) mang luật, bảng trả và trần của Dragon, không Thiềm Thừ, và `RichGates = GateBonusOdds.Super`. `SicboVariant` có thêm `RichGates`, `HasRichGates` và
+  `HighestBonusMultiple` (88 · 3 · 1) — **một chỗ duy nhất** mà một game id chọn giá trị của bản mình.
+- 🔴 **`V1009_sicbo_super.sql` thêm BẢNG CON `game.sicbo_round_rich_gate`, không thêm cột cho NULL như tổ trưởng hỏi.** Lý do viết ngay đầu tệp: (1) không phải backfill một dòng nào — đúng mục đích của
+  "cột cho NULL" (bài học V554, 2026-12-08); (2) một ván nâng được tới 42 cửa, một cặp cột không chứa nổi; (3) mọi bất biến C# giữ thì DB giữ lại bằng `CHECK` và khoá: một cửa một lần mỗi ván,
+  `payout > normal_payout`, huy hiệu 2 đúng gấp đôi và 3 đúng gấp ba, không bao giờ cửa 33–38. Hai trigger: chèn chỉ trong giao dịch đóng cược (`AFTER INSERT` theo câu lệnh, đọc ván `FOR SHARE`, đòi
+  trạng thái 2, `GAM03`) và không bao giờ `UPDATE`/`DELETE` (`GAM03`). Vai trò runtime chỉ có `SELECT` + `INSERT`. Công tắc 3407 đặt **ĐÓNG**.
+- **Rút đúng một lần, lúc đóng cược, trong giao dịch của chính nó.** `SicboRoundStore.CloseAsync` giờ mở giao dịch cả ở **đường đóng thường** (trước là một câu `UPDATE` trần) để ván không bao giờ đóng xong mà
+  thiếu bộ cửa nó sẽ được báo là có. Ở đường có cần: rút **ngoài savepoint của cần**, sau khi dòng đã đóng hẳn — cần cuộn lại không được kéo bộ cửa theo. `GateBonusDraw.Draw` không nhận
+  `Dice`, nên kết quả admin đặt hay auto thua **không lái được** cửa nào lên.
+- **Quyết toán đọc số đã lưu**, trong chính giao dịch sổ cái (`SettlementPostingsAsync` → `RoundRules.Settle(…, raised)`): máy chủ chết giữa chừng rồi chạy lại trả đúng bộ cửa cũ. `ISicboRoundStore` thêm
+  `ReadRichGatesAsync`; `SicboClose` chở `RichGates` về cho máy chủ gửi SAU COMMIT.
+- 🔴 **Cạm bẫy của record khi thêm một danh sách**: `SicboClose` là record, nên `new SicboClose(true, null)` (`RichGates` = null) **khác** cái kho ván trả về với một danh sách RỖNG — năm phép so trong
+  `SicboSteeringTests` đỏ ngay. Sửa bằng cách khai lại chính thuộc tính đó trong thân record và **chuẩn hoá rỗng thành null**, chứ không sửa bài kiểm: hai danh sách không có cửa nào phải bằng nhau.
+- Chốt kiểm: `SicboRichGateTests` 5 bài mới trên PostgreSQL thật (đóng cược ghi đúng bộ nó rút · quyết toán trả 1:21 đã lưu và ván cân tới từng xu · máy tiếp quản cầm nguồn ngẫu nhiên ném lỗi nếu bị
+  hỏi vẫn trả đúng · đặt kết quả 6-6-6 và auto thua 100 % không đổi bộ cửa · DB từ chối sáu kiểu ghi sai). Trọn `*Sicbo*` của `Platform.Ledger.Tests` 62/62 · `Platform.GameHost.Tests` `*Sicbo*`
+  207/207 (có DB) · `Games.Sicbo.Tests` 154/154 · `Platform.Architecture.Tests` 129/129 · solution 0 cảnh báo. **Hai phép đột biến**: (3) quyết toán bỏ tham số `raised` ⇒ hai bài tiền ĐỎ đúng phần
+  chênh lệch 1:21 − 1:7; (4) đóng cược rút mà không ghi ⇒ bốn bài ĐỎ. Khôi phục bằng cách ghi tệp mới rồi dựng `--no-incremental`.
+- **Còn lại của bản Super**: khung dây `gb`/`gbw` (gửi sau COMMIT), đối soát và bốn chỗ đếm, MD5 của 3932, trang chỉnh cầu.
+
 ## 2026-12-27 — Lượt 32: Sicbo Dragon hết màn đỏ, nền chung cho các slot mới, trang chi tiết lịch sử của 621 (lead)
 
 - 🔴 **2407 Sicbo Dragon mở 21:59 rồi đóng 22:42 vì người chơi chỉ thấy nền đỏ.** Client 3998 không có sảnh bàn (`gameState3998.js:1026-1029` `isLobbyMode()` là false, `RoomLayer` của prefab nằm ở opacity 0), còn server trả danh sách bàn cho lệnh vào game.

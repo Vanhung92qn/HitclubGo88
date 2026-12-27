@@ -19,6 +19,18 @@ public sealed record SicboVariant(short GameId, RoundSchedule Schedule, long Min
     public bool HasBonus => Bonus.ChanceBasisPoints > 0;
 
     /// <summary>
+    /// How often each gate's rate rises at the close ("Tụ Phú Quý", <see cref="GateBonusDraw"/>);
+    /// <see cref="GateBonusOdds.Never"/> for a version without it. A version has this or <see cref="Bonus"/>, never both.
+    /// </summary>
+    public GateBonusOdds RichGates { get; init; } = GateBonusOdds.Never;
+
+    /// <summary>Whether a round of this version can carry a raised gate at all.</summary>
+    public bool HasRichGates => RichGates.CanRise;
+
+    /// <summary>The most this version multiplies a win by, for <see cref="RoundRules.MostReturned"/>: 88, 3 or 1.</summary>
+    public int HighestBonusMultiple => HasBonus ? BonusMultipliers.Highest : HasRichGates ? GateBonusSteps.HighestMultiple : 1;
+
+    /// <summary>
     /// The version commits to its dice written in brackets, <c>"[d1-d2-d3]"</c>, because that is what its client shows and
     /// copies (<see cref="Commitment.BracketedKeyRLength"/>). It changes the SPELLING of the commitment's visible half and
     /// nothing else: the hash is still <c>MD5(keyR + "|" + key)</c> and the dice are still in it, so the commitment binds
@@ -67,8 +79,23 @@ public static class SicboVariants
     public static SicboVariant Dragon { get; } =
         new(DragonGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Dragon, BonusOdds.Never) { BracketedKeyR = true };
 
+    /// <summary>
+    /// Sicbo Super (3407): the family's rules and paytable, Dragon's gate ceilings and minimum (its own bundle prints no
+    /// number of either — the help popup's rate and max-bet columns are blank art the client fills at runtime, and all 52
+    /// max-bet labels in PopupHelp3932.prefab are the placeholder "200M"; the smallest chip its config offers is 1,000,
+    /// Config3932.js:26-35 CHIPS.rob). What it brings of its own is <b>Tụ Phú Quý</b>
+    /// (<see cref="GateBonusOdds.Super"/>, docs/cong/go88/THIET-KE-SICBO-SUPER.md §4) and no toad. Its commitment is not
+    /// bracketed: 3932 lays the MD5 out as <c>MD5(key[0:keyI] + keyR + key[keyI:])</c> (T445/MD53932.js:131-146), which
+    /// is its own package.
+    /// </summary>
+    public static SicboVariant Super { get; } =
+        new(SuperGameId, RoundSchedule.Measured, MinimumStake: 1_000, GateLimits.Dragon, BonusOdds.Never)
+        {
+            RichGates = GateBonusOdds.Super,
+        };
+
     /// <summary>Every version, each id once.</summary>
-    public static ImmutableArray<SicboVariant> All { get; } = [TaiPhu, Dragon];
+    public static ImmutableArray<SicboVariant> All { get; } = [TaiPhu, Dragon, Super];
 
     /// <summary>The version of a canonical game id; null for an id no version of Sicbo has.</summary>
     public static SicboVariant? Find(int gameId)

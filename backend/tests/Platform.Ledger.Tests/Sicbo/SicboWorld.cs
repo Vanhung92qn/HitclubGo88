@@ -20,11 +20,11 @@ internal sealed class SicboWorld
 {
     public const long MinimumStake = 1_000;
 
-    private SicboWorld(TestDatabase db, short gameId, IConfiguration? configuration)
+    private SicboWorld(TestDatabase db, short gameId, IConfiguration? configuration, IRandomSource? richGateDraws)
     {
         Db = db;
         Variant = SicboVariants.Of(gameId);
-        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, gameId, configuration);
+        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, gameId, configuration, richGateDraws);
         Players = new TaiXiuWorld(db);
     }
 
@@ -44,11 +44,16 @@ internal sealed class SicboWorld
     public TaiXiuWorld Players { get; }
 
     /// <param name="gameId">The version whose rounds these are; Tài Phú's when none.</param>
+    /// <param name="richGateDraws">A scripted source for Tụ Phú Quý, to settle an exact raised rate; the real one when none.</param>
     public static async Task<SicboWorld> CreateAsync(
-        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, short gameId = SicboVariants.TaiPhuGameId)
+        TestDatabase db,
+        CancellationToken cancellationToken,
+        IConfiguration? configuration = null,
+        short gameId = SicboVariants.TaiPhuGameId,
+        IRandomSource? richGateDraws = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(gameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new SicboWorld(db, gameId, configuration);
+        return new SicboWorld(db, gameId, configuration, richGateDraws);
     }
 
     public static RoundDraw Draw(Dice dice, RoundBonus? bonus = null) =>

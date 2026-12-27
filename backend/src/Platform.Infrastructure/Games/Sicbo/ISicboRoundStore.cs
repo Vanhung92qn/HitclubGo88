@@ -44,6 +44,12 @@ public interface ISicboRoundStore
 
     Task<IReadOnlyDictionary<int, long>> ReadGateTotalsAsync(long roundId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The gates "Tụ Phú Quý" raised in the round, ascending; empty for a version that raises none. Read from what the close
+    /// wrote and never redrawn, so a host that restarts mid-round settles and tells the gates the round already has.
+    /// </summary>
+    Task<IReadOnlyList<RaisedGate>> ReadRichGatesAsync(long roundId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<SicboRoundRecord>> ReadShownRoundsAsync(int limit, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PlacedBet>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken);
