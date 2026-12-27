@@ -58,6 +58,11 @@
 //                       lobby's keyed jackpots of the tile kts_9999, the join, a spin that pays nothing and two the server draws, the free
 //                       game of five, the mini game of fifteen chests LEFT mid-way and resumed, a jackpot popped, both history popups, out
 //                       to the lobby), 625's switch opened on this run's own database by the script;
+//                       pitchrhythm-flow is genb-pitchrhythm-flow.mjs (Nhịp Điệu Sân Cỏ 631 — the family's first variant C, the short
+//                       parameter names and the flat step — through the client's own scene g9710: the lobby's five keyed jackpots of the
+//                       tile kts_9710, the join on the cc30 socket, a spin that pays nothing and two the server draws, a free round left
+//                       in the middle of and resumed from the tile again, a jackpot popped inside its round, both history popups, out to
+//                       the lobby), 631's switch opened on this run's own database by the script;
 //                       cc30slot-admin is cc30slot-admin.mjs (the cc30 slot family's admin page, driven in a browser as plinko-admin is,
 //                       for the version E2E_CC30_GAME names — 620 by default: every pool of it at its seed, the orders the version
 //                       takes, one laid for the runner's player and cancelled again, no auto-lose control on the page, auto thua saved
@@ -227,6 +232,7 @@ const SCRIPTS = {
   'plinko-admin': 'plinko-admin.mjs', 'cc30slot-admin': 'cc30slot-admin.mjs', 'cc30slot-admin-ankhe': 'cc30slot-admin.mjs',
   'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ankhe-flow': 'genb-ankhe-flow.mjs',
   'ngulong-flow': 'genb-ngulong-flow.mjs', 'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
+  'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
@@ -968,6 +974,7 @@ for (const phase of code === 0 ? phases : []) {
       'ngulong-flow': `---- ${portal}: Ngũ Long 627 (the client's kts_9987) through the page: three keyed jackpots, spins, a dragon picked for the free game, a jackpot, both histories`,
       'baucuamini-flow': `---- ${portal}: Bầu Cua Mini 4012 (the client's ktmn_5998) through the page: the join, a round won, a round lost, out and back in`,
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
+      'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
       'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
