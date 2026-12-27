@@ -493,6 +493,17 @@ Mã: `Games/RussianRoulette/RussianRouletteGuests.cs` (công tắc, đám đông
 Kiểm: `RussianRouletteVirtualTableTests` 12/12, `RussianRouletteBotSettingsMigrationTests` trên PostgreSQL thật,
 `DeployConsistencyTests` 40/40, bộ 611 của host 48/48 + 6/6 gateway, sổ cái 611 74/74.
 
+**Gói 3 — đã làm** [2026-12-27]: bước 7, trang chỉnh cầu (mục 8.3, 8.4). **V932** mở hai cửa sổ `SECURITY DEFINER` như Tam Hoa V792:
+`game.russianroulette_admin_table` (chủ `admin_board_reader`, được cấp mọi cột của ván **trừ** `drawn_starter`, `drawn_chamber`,
+`result_key`, `md5`) và `game.admin_ask_russianroulette_jackpot` (chủ `jackpot_asker`, nổ trên **một viên 1..6**); `backoffice_app` vẫn
+không đọc bảng ván, vị thế hay cược. Mã: `Backoffice/RussianRouletteResultAdmin.cs` (đặt / thay / huỷ một **cặp** tay súng + viên, người
+sống suy từ luật; mọi lần đều ghi `audit.event` cùng giao dịch; số "nhà cái nếu ra kết quả này" tính bằng `RoundRules.Settle`),
+`Platform.Admin/AdminRussianRouletteEndpoints.cs`, `web/src/RussianRoulette.tsx` + `russianroulette.css`. Trang có: pha của ván theo đồng hồ
+cơ sở dữ liệu, 8 cửa với tiền thật, lưới **12 kết quả** kèm nhà cái ăn/thua, cầu + bảng ván gần nhất, người cược thật, xem lại một ván,
+đặt kết quả, hũ và lệnh nổ từng viên. 611 vào `AutoLose.tsx` và chuyển từ `WaitingForTheirPage` sang `Popped` ở
+`JackpotPopAdminSwitchTests`. Kiểm: `RussianRouletteAdminTests` 12/12, `JackpotPopAdminSwitchTests` 25/25 trên PostgreSQL thật,
+`AdminHostListingTests` 2/2 (đóng băng lại hai danh sách), `npm run build` sạch, chụp trang bằng trình duyệt ẩn 390×844 và 1440×900 hai nền.
+
 ## 16. Lead đã chốt (2026-12-27)
 
 | # | Hỏi | Lead chốt | Ở mục |
