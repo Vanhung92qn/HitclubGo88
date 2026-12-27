@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Lượt deploy 24: hình dealer và hũ HITCLUB ở hai bàn Live, tầng cc30 cho mọi bản (lead)
+
+- `b1c61585a`, Hitclub 15:33, Go88 15:36, game-probe PASS 56 game ở cả hai cổng, 0 lỗi ở mọi container. Migration: V812 (hũ của nguồn live). `TELEGRAM_BOT_KEY` và `IDENTITY_TOTP_KEY` (thêm vào `.env` hai cổng lúc 13:42) nay
+  đã vào api, admin, worker.
+- **Kiểm trên trang thật**: `/live/tv/tv.html?game=2305` phát sau 6,4 giây (Hitclub) và 6,0 giây (Go88), `?game=2306` sau 13 giây; yêu cầu ra ngoài chỉ có trình phát ở `demo.nanocosmos.de` và socket hình, không cái nào mang tên miền của
+  cổng. Ở ván 1037413, hũ trong kho (418.666.504) khớp số trên máy slot trong hình.
+- **Kiểm trong client thật ở máy** (hai bàn, sổ thử): bấm ô ở sảnh thì khung hình mở sau 0,3 giây, hình chạy sau 5,9 và 11 giây, có tiếng, không cần chạm.
+- **Cạm bẫy**: chế độ giả lập điện thoại của Chrome (F12, hay `deviceScaleFactor` của Playwright) vẽ hình dealer nhỏ ở góc trên bên trái, vì khung không origin chạy ở tiến trình riêng và không nhận tỉ lệ điểm ảnh giả lập. Chạy Chrome với tỉ lệ
+  thật (`--force-device-scale-factor=2.625`) thì hình phủ kín. Muốn xem bản điện thoại thì mở bằng điện thoại thật.
+- Mã ô ở sảnh của hai bàn là `qs_txgo-101` và `qs_xocdia-102`; `vgmn_110`, `vgmn_109` là khoá client tra hình trong `livestreamGames`. Bài thử mở nhầm mã thứ hai thì client chỉ báo "Game tạm thời không khả dụng!".
+- `Cc30SlotHosting.Version`: từ nay một bản slot cc30 đăng ký bằng một dòng (chat 47).
+
 ## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: có hình người chia, đúng bàn HITCLUB (lead)
 
 - **Việc**: chủ muốn mở game là hình phát luôn, giữ trọn HITCLUB. Vé của HITCLUB khoá tên miền, nhưng một máy chủ phát lại bên ngoài gửi nguyên
