@@ -5,7 +5,11 @@ using Platform.Infrastructure.Games.TaiXiu;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Protocol.Slots;
 using Platform.Infrastructure.Games.TaiXiu.Classic;
+using Games.Slots;
+using Games.Slots.AnKheTraVang;
 using Games.Slots.Witcher;
+using Games.Slots.Cc30;
+using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Games.TaiXiu.Classic;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
@@ -151,6 +155,19 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     /// <inheritdoc cref="WitcherTileId"/>
     public const string WitcherJackpotKey = "TWITCHER_JP_GRAND";
 
+    /// <summary>Ăn Khế Trả Vàng's tile and jackpot-table lines (docs/cong/go88/HOP-DONG-AN-KHE-TRA-VANG.md §7).</summary>
+    public const string AnKheTraVangTileId = "kts_9998";
+
+    /// <summary>
+    /// The bet levels Ăn Khế Trả Vàng's lobby reads: the jackpot table has a line of kts_9998 under 1K, 5K and 100K alone — levels 2, 3
+    /// and 5 — each naming the pool key of that level (<c>AKTV_JP_4_GRAND</c>, <c>AKTV_JP_20_GRAND</c>, <c>AKTV_JP_400_GRAND</c>;
+    /// go88.capturedLobby.json and hitclub.capturedLobby.json, <c>configJackpotsNode/mucCuocJackpots</c> tabs 0, 1 and 3). The tile itself
+    /// has one label and shows the LAST of the keys its jackpotConfig entry names (LobbyViewController.ts:1170-1193 takes
+    /// <c>a[a.length - 1]</c>), which is the dearest of them: the lead, 27/12. The game's other two levels (250 and 25,000) keep pools the
+    /// lobby never shows.
+    /// </summary>
+    private static readonly int[] AnKheTraVangTileLevels = [2, 3, 5];
+
     /// <summary>C5 Baccarat BigWin, 324: the one C5 table whose tile reads a jackpot (its <c>baccarat2</c> entry of the profile).</summary>
     public static C5GenerationBTable BaccaratBigWin { get; } = C5GenerationBTables.All.Single(table => table.ConfigKey == "baccarat2");
 
@@ -237,16 +254,22 @@ internal sealed class SimmsJsonLobbyJackpotRows(
             .ToList();
         if (cc30Slots is not null)
         {
-            // The number four tabs read is the one pool itself (WitcherGame.PoolLevel): the Witcher keeps a single GRAND for every bet
-            // level, and the tile's key is the in-game key. A closed game has no row (Cc30SlotPoolReader.ReadIconPoolsAsync reads the
-            // open games alone), and so no made-up 0.
-            var pools = (await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false))
-                .Where(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel)
-                .ToList();
-            if (pools.Count > 0)
+            // A closed game has no pool here (Cc30SlotPoolReader.ReadIconPoolsAsync reads the open games alone), and so no made-up 0.
+            var pools = await cc30Slots.ReadIconPoolsAsync(cancellationToken).ConfigureAwait(false);
+
+            // The number the Witcher's four tabs read is the one pool itself (WitcherGame.PoolLevel): it keeps a single GRAND for every
+            // bet level, and the tile's key is the in-game key.
+            if (pools.FirstOrDefault(pool => pool.GameId == WitcherGame.Gid && pool.BetLevel == WitcherGame.PoolLevel) is { } witcher)
             {
-                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, pools[0].Amount));
+                keyed.Add(new LobbyKeyedJackpot(WitcherTileId, WitcherJackpotKey, witcher.Amount));
             }
+
+            keyed.AddRange(pools
+                .Where(pool => pool.GameId == AnKheTraVangGame.Gid && AnKheTraVangTileLevels.Contains(pool.BetLevel))
+                .Select(pool => new LobbyKeyedJackpot(
+                    AnKheTraVangTileId,
+                    AnKheTraVangFrames.PoolKeyAt(pool.BetLevel, JackpotTier.Grand),
+                    pool.Amount)));
         }
 
         return keyed;

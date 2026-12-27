@@ -179,7 +179,11 @@ internal static class SimmsJsonLobby
     /// games more, Bát Môn (<c>vgmn_99</c>, the frame's game 99), Hắc Hồng (<c>vgmn_88</c>, 88), Tam Hoa (<c>vgmn_89</c>, 89, in neither of the
     /// clients' defaults) and Cò Quay Nga (<c>vgmn_98</c>, 98: its <c>gameIdMapping</c> is the client's own, its <c>jackpots</c> row is not,
     /// docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §11): without the entry the tile's label stays the prefab's number — all four are
-    /// <c>SingleMini</c>, read at <c>indexKey</c> "0" (LobbyViewController.ts:1097-1150). Both objects are sent
+    /// <c>SingleMini</c>, read at <c>indexKey</c> "0" (LobbyViewController.ts:1097-1150). One entry is NOT the client's: Ăn Khế Trả Vàng's
+    /// (<c>kts_9998</c>), whose default names four keys — 20, 100, 400 and 1000 — of which 1000 is no bet of the game and keeps no pool.
+    /// Its tile has ONE label and shows the LAST key that carries a number (:1170-1193 takes <c>a[a.length - 1]</c>), so the entry names the
+    /// dearest key alone, <c>AKTV_JP_400_GRAND</c> — the 100,000 tab's, the dearest the lobby's jackpot table reads (the lead, 27/12).
+    /// Both objects are sent
     /// whole because the client lays this key over its defaults one level deep (<c>__assign({}, defaults, config)</c>, :171-175): a game left
     /// out here would lose its label. <c>sorts</c> is not sent: the client keeps its own.
     /// </summary>
