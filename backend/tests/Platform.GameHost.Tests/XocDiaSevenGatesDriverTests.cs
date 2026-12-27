@@ -43,7 +43,8 @@ public sealed class XocDiaSevenGatesDriverTests(PostgresFixture fixture)
         await using var driver = await StartedAsync(world, Short, "host-a");
 
         // The 5K table: Chẵn and Lẻ, 10,000 each — exactly one of them wins, whatever the coins: 10,000 back as 19,800.
-        var round = await RoundAsync(world, 2, r => r.Status == XocDiaRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.BettingStarts);
+        var round = await RoundAsync(world, 2, r => r.Status == XocDiaRoundStatus.Open);
+        await RoundDriverHarness.ReachedAsync(db, round.Times.BettingStarts);
         var request = XocDiaWorld.Request(player, (Even, 10_000), (Odd, 10_000));
         var outcome = await world.BetAsync(round.Id, Ct, request);
         Assert.Equal(XocDiaBetFate.Taken, outcome.Answers[request.RequestId].Fate);

@@ -48,6 +48,21 @@ internal static class RoundDriverHarness
         await world.CloseInAsync(round.Id, TimeSpan.FromSeconds(1), Ct);
     }
 
+    /// <summary>
+    /// Waits until the DATABASE's clock is at <paramref name="moment"/>: a store takes or refuses a bet by <c>clock_timestamp()</c>. The
+    /// clock of a container on a development machine saws from 0.8 s ahead of the machine's to 0.5 s behind it every half minute
+    /// (measured 2026-12-27), so a bet sent on the machine's clock was now and then refused as early.
+    /// </summary>
+    public static async Task ReachedAsync(TestDatabase db, DateTimeOffset moment)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        while (!await db.ScalarAsync<bool>($"SELECT clock_timestamp() >= to_timestamp({moment.ToUnixTimeMilliseconds()} / 1000.0)"))
+        {
+            await Task.Delay(20, timeout.Token);
+        }
+    }
+
     public static async Task<RoundDriver> StartedAsync(TaiXiuWorld world, string host, RoundParameters parameters, TaiXiuMetrics? metrics = null)
     {
         var driver = new RoundDriver(world.Store, parameters, new SameFaces(Thirteen), TimeProvider.System, metrics ?? TaiXiuMetrics.Unread, new DriverLog(host), host, Fast);

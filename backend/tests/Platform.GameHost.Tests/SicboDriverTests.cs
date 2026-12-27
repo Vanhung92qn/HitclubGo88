@@ -40,7 +40,8 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
 
-        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open);
+        await RoundDriverHarness.ReachedAsync(db, round.Times.Betting);
         // Every even gate is on one side of 4–10 or 11–17 — bet both Tài and Xỉu: one wins unless the dice are a triple.
         var request = SicboWorld.Request(player, 1, (3, 10_000), (4, 10_000));
         var outcome = await world.BetAsync(round.Id, Ct, request);
@@ -83,7 +84,8 @@ public sealed class SicboDriverTests(PostgresFixture fixture)
         var world = await SicboWorld.CreateAsync(db, Ct);
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
-        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open && DateTimeOffset.UtcNow >= r.Times.Betting);
+        var round = await RoundAsync(world, r => r.Status == SicboRoundStatus.Open);
+        await RoundDriverHarness.ReachedAsync(db, round.Times.Betting);
         await world.BetAsync(round.Id, Ct, SicboWorld.Request(player, 1, (3, 10_000)));
 
         using var drainTime = CancellationTokenSource.CreateLinkedTokenSource(Ct);

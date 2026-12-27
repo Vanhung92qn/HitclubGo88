@@ -180,9 +180,11 @@ public sealed class AnKheTraVangFramesTests
         Assert.Equal(recorded[0]["matrix"]!.ToJsonString(), waiting["matrix"]!.ToJsonString());
         Assert.Equal("[1,2,3]", waiting["freeSpinOption"]!.ToJsonString());
         Assert.Null(waiting["sfo"]);
-        Assert.Null(waiting["lastEvent"]);
         Assert.Null(waiting["commandId"]);
         Assert.False(waiting["isFinished"]!.GetValue<bool>());
+        var paid = ResumedOn(waiting, "normalSpinResult");
+        Assert.Equal(recorded[0]["matrix"]!.ToJsonString(), paid["matrix"]!.ToJsonString());
+        Assert.Equal("[1,2,3]", paid["freeSpinOption"]!.ToJsonString());
 
         // In the free game, one spin played: the bird, the spins left and given, and the last free grid.
         step = AnKheTraVangGame.Chosen(AnKheTraVangGame.Read(step.State), 3, new Fixed(2))!;
@@ -193,6 +195,9 @@ public sealed class AnKheTraVangFramesTests
         Assert.Equal(recorded[2]["matrixFreeSpin"]!.ToJsonString(), spinning["matrixFreeSpin"]!.ToJsonString());
         Assert.Equal(recorded[2]["winAmount"]!.GetValue<long>(), spinning["winAmount"]!.GetValue<long>());
         Assert.Null(spinning["freeSpinOption"]);
+        var free = ResumedOn(spinning, "freeSpinResult");
+        Assert.Equal(recorded[2]["matrixFreeSpin"]!.ToJsonString(), free["matrix"]!.ToJsonString());
+        Assert.Null(free["freeSpin"]);
 
         // In the mini game, two coins turned over: the board as far as it has been opened.
         var mini = Recorded[1];
@@ -203,6 +208,18 @@ public sealed class AnKheTraVangFramesTests
         Assert.Equal((1, 1), (picking["miniGameCount"]!.GetValue<int>(), picking["miniGameRemain"]!.GetValue<int>()));
         Assert.Equal(mini[2]["miniGameMatrix"]!.ToJsonString(), picking["miniGameMatrix"]!.ToJsonString());
         Assert.Null(picking["winAmount"]);
+        Assert.Equal((int)JackpotTier.Grand, ResumedOn(picking, "miniGameResult")["symbolMini"]!.GetValue<int>());
+    }
+
+    /// <summary>
+    /// The result a resume stands on. 🔴 Its <c>lastEvent</c> names exactly one of the three: the client writes <c>type</c> on whichever
+    /// it finds and throws on none (T523/DataStore9998b.js:19-46), and a player who reloads in the mini pick cannot get back to the board.
+    /// </summary>
+    private static JsonObject ResumedOn(JsonObject frame, string result)
+    {
+        var last = frame["lastEvent"]!.AsObject();
+        Assert.Equal([result], last.Select(entry => entry.Key));
+        return last[result]!.AsObject();
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------
