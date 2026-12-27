@@ -175,6 +175,11 @@ Một tệp SQL trong dải V của chat (xem §10), nội dung tối thiểu nh
 `contribution_bp`) và `game.game_switch` **đóng**. Kèm một migration EF cùng mốc trong dải của chat, bọc `EmbeddedSql.Read(...)`,
 `Down` ném `NotSupportedException`.
 
+🔴 **Ba dòng bắt buộc, kể cả bản không có hũ** (V1071, 28/12): `game.game_switch` (đóng) · `game.session_game` (phiên của
+chính người chơi dẫn ván, không có lệnh chạy nền) · **`game.cc30_slot_version`** — danh sách bản của họ cc30 mà trang admin đọc
+để liệt kê game. Trước V1071 trang admin tìm game của họ bằng bảng quỹ hũ, nên bản KHÔNG có hũ (Khủng Long 633) không có ô
+tổng quan, không có dòng công tắc và thống kê ngày về 0 sau khi nén. Quên dòng này thì `Cc30SlotVersionTests` đỏ.
+
 Đối soát: họ đã đăng ký sẵn (`Cc30SlotReconciliation` trong `ReconciliationCatalog.cs:28,61`) và đọc theo `game_id`, nên bản mới
 **không phải thêm câu nào**. Chạm vào `LedgerReconciler.Cc30Slot.cs` thì phải chạy trọn `*Reconcil*` và ghi lại
 `ReconciliationSnapshot`.
