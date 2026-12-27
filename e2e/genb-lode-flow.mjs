@@ -11,8 +11,10 @@
 //   5. the game's own history (the scene's Lịch sử cược) tells the ticket, "Đang chờ"; back at the lobby the shared bet history answers for
 //      vgld_1005 and holds no line for it — one line there is a round that HAS ENDED (GameHistory.cs), and this draw ends on the state
 //      lottery's sheet, which no run can bring about
-//   6. a ticket beyond the balance (the page's cached gold raised, as a page whose balance is stale): the server's own words, the scene alive
-//   7. the results tab of a day with no sheet kept: "Hiện chưa có kết quả!"; the statistics tab's three lists: no throw, the scene alive
+//   6. Nuôi số (§4) over two stations of one region at once: the popup's own count of sessions and tickets, one POST /lotte/auto-order
+//      a region, "Nuôi số thành công!", and ONE ledger row for each (station, day) — the page counts tickets, the books count rows
+//   7. a ticket beyond the balance (the page's cached gold raised, as a page whose balance is stale): the server's own words, the scene alive
+//   8. the results tab of a day with no sheet kept: "Hiện chưa có kết quả!"; the statistics tab's three lists: no throw, the scene alive
 // Every step demands no uncaught error (the client's own throws, through cc._throw, among them), no request to another origin, no HTTP 5xx.
 // The game host's driver reads the two result sources (xskt, minhngoc) while a draw of today waits for its sheet: a run makes a few such
 // requests from the HOST (never from the page), as production does.
@@ -174,6 +176,42 @@ function installHelpers() {
       return { day: p.ngayDanh.string, station: p.daiDanh.string, kind: p.kieuDanh.string, numbers: p.soDanh.string, total: p.tongTienCuocValue.string };
     },
     confirmTicket() { const p = this.live('PopupXacNhan'); if (!p) return false; p.OnClickXacNhan(); return true; },
+    // Nuôi số (NS, NSX): the scene's popup, driven as the player drives it — a range of days, the stations of one region ticked, one
+    // stake — and then its own confirm popup, which is what sends the POSTs.
+    nuoiSoOpen() { this.lode().onClickNuoiSo(); return true; },
+    nuoiSo() { return this.live('LDPopupNuoiSo'); },
+    // Ready once both of its reads have answered: the week's schedule (/lotte/draw-schedule) and today's stations (/lotte/cities).
+    nuoiSoReady() { const p = this.nuoiSo(); return p && p.schedule && p.todayCitiesData && p.daiComboBox ? true : null; },
+    nuoiSoStations(region) {
+      const p = this.nuoiSo();
+      return (p.availableCities || []).filter((c) => c.region === region).map((c) => ({ id: c.id, name: c.name, region: c.region }));
+    },
+    // The order as the popup holds it before a coin moves: its own count of sessions, of "vé", and of money (NS:710-770).
+    nuoiSoAsk(ids, numbers, unitK, from, to) {
+      const p = this.nuoiSo();
+      this.lode().arraySodachon = numbers.slice();
+      p.tuNgayCalendar.rangeStartDate = from;
+      p.tuNgayCalendar.rangeEndDate = to;
+      p.updateAvailableCities();
+      p.selectedCityIds = ids.slice();
+      p.daiComboBox.refreshSelectedState(p.selectedCityIds);
+      p.updateDaiLabel();
+      p.tienCuocEb.string = unitK;
+      p.updateTongKy();
+      return { sessions: p.tongKyLb.string, tickets: p.tongVeLb.string, total: p.tongTienLb.string, cities: [...p.selectedCityIds] };
+    },
+    nuoiSoPlace() { this.nuoiSo().onClickDatCuoc(); return true; },
+    // The confirm popup's own labels (NSX:38-62): what the player reads before pressing.
+    nuoiSoConfirmPopup() {
+      const p = this.live('LDPopupXacNhanNuoiSo');
+      if (!p || !p.requests) return null;
+      return {
+        days: p.thoiGianLb.string, stations: p.daiLb ? p.daiLb.string : null, numbers: p.soDaGhiLb ? p.soDaGhiLb.string : null,
+        sessions: p.tongKyLb ? p.tongKyLb.string : null, tickets: p.tongVeLb ? p.tongVeLb.string : null,
+        each: p.tienCuocMotConLb.string, total: p.tongTienCuocLb.string, requests: JSON.parse(JSON.stringify(p.requests)),
+      };
+    },
+    nuoiSoConfirm() { const p = this.live('LDPopupXacNhanNuoiSo'); if (!p) return false; p.onClickDatCuoc(); return true; },
     // The tabs of the right-hand column, and the scene's own bet history.
     resultsTab() { const c = this.lode(); c.onClickKetQuaTab(); return c.ketQuaTab.active; },
     // The results tab keeps a station list of its own (listAllCitiesKetQua, the results calendar's day).
@@ -259,7 +297,8 @@ function step(name, ok, detail) {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === undefined ? '' : ` — ${JSON.stringify(detail)}`}`);
   if (!ok) throw new StepFailed(name);
 }
-const shot = (name) => rec.page.screenshot({ path: path.join(cfg.artifacts, `lode-${cfg.portal}-${name}.png`) });
+// Before the page exists there is nothing to photograph: a throw here would hide the error that brought us to it.
+const shot = (name) => (rec.page ? rec.page.screenshot({ path: path.join(cfg.artifacts, `lode-${cfg.portal}-${name}.png`) }) : Promise.resolve());
 const ev = (fn, arg) => rec.page.evaluate(fn, arg);
 const playerId = () => Number(query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`));
 
@@ -278,6 +317,15 @@ async function main(browser) {
     if (url.pathname.startsWith('/lode/') || url.pathname.startsWith('/api/history/bets')) {
       rec.rest.push({ path: url.pathname, query: url.search.replace(/token=[^&]*/, 'token=…'), http: response.status() });
     }
+  });
+  const auto = [];
+  context.on('response', async (response) => {
+    if (new URL(response.url()).pathname !== '/lode/lotte/auto-order') return;
+    auto.push({
+      sent: JSON.parse(response.request().postData() ?? 'null'),
+      http: response.status(),
+      got: await response.json().catch(() => null),
+    });
   });
   const login = { sent: null, got: null };
   context.on('response', async (response) => {
@@ -397,8 +445,57 @@ async function main(browser) {
       && digits(mine.bet) === 18_000 && mine.state === 'Đang chờ' && history?.http === 200,
     { rows: rows ?? [], rest: history ?? null });
 
-  // 6. A page whose balance is stale lets a ticket beyond it through; the server refuses it in its own words, and the scene lives on.
+  // 6. Nuôi số over two stations of one region at once (§4): the page counts "vé", the books count rows, and the two must agree here
+  // because Lô 2 Số with one number is one of each a session.
+  await ev(() => window.__lode.nuoiSoOpen());
+  await until(() => ev(() => window.__lode.nuoiSoReady()), 30_000);
+  const twoOf = await until(async () => {
+    for (const region of ['nam', 'trung', 'bac']) {
+      const of = await ev((r) => window.__lode.nuoiSoStations(r), region);
+      if (of && of.length >= 2) return { region, stations: of.slice(0, 2) };
+    }
+    return null;
+  }, 30_000);
+  const asked = await ev(
+    ([ids, numbers, unit, from, to]) => window.__lode.nuoiSoAsk(ids, numbers, unit, from, to),
+    [twoOf.stations.map((x) => x.id), ['55'], UNIT_K, tomorrow, tomorrow]);
+  await shot('nuoiso');
+  step(`Nuôi số over ${twoOf.stations.map((x) => x.name).join(' and ')} on ${tomorrow}: the popup counts 2 sessions, 2 vé, 36 K`,
+    asked.sessions === '2' && asked.tickets === '2' && digits(asked.total) === 36 && asked.cities.length === 2, { region: twoOf.region, asked });
+
+  const beforeAuto = { tickets: Number(query('SELECT count(*) FROM game.lode_ticket')), gold: await ev(() => window.__lode.gold()) };
+  await ev(() => window.__lode.nuoiSoPlace());
+  const confirmed = await until(() => ev(() => window.__lode.nuoiSoConfirmPopup()), 30_000);
+  step('its confirm popup tells the order, and nothing is bought until it is pressed',
+    confirmed && confirmed.requests.length === 1 && confirmed.requests[0].city_ids.length === 2 && confirmed.requests[0].amount === '18'
+      && confirmed.requests[0].numbers.join(',') === '55' && digits(confirmed.total) === 36_000
+      && Number(query('SELECT count(*) FROM game.lode_ticket')) === beforeAuto.tickets,
+    confirmed);
+
+  await ev(() => window.__lode.nuoiSoConfirm());
+  const placed = await until(() => Promise.resolve(rec.said.includes('Nuôi số thành công!') ? true : null), 30_000);
+  // One ledger row for each (station, day), whatever the page counted: the two units of "vé" of the contract's §4.
+  const dayIso = tomorrow.split('-').reverse().join('-');
+  const bought = await until(() => {
+    const found = query('SELECT coalesce(string_agg(x.row, \'|\' ORDER BY x.row), \'\') FROM ('
+      + ' SELECT d.stream || \' \' || d.business_day || \' \' || t.cost AS row'
+      + ' FROM game.lode_ticket AS t JOIN game.lode_draw AS d ON d.id = t.draw_id'
+      + ` WHERE t.player_id = ${playerId()} ORDER BY t.id DESC LIMIT 2) AS x`);
+    return found ? found : null;
+  }, 15_000);
+  await shot('nuoiso-done');
+  const ledgerRows = Number(query('SELECT count(*) FROM game.lode_ticket'));
+  const paidAuto = await until(async () => { const g = await ev(() => window.__lode.gold()); return g === beforeAuto.gold - 36_000 ? g : null; }, 30_000);
+  step('Nuôi số bought one row for each (station, day): "Nuôi số thành công!", 2 rows of 18,000, the balance down by 36,000',
+    placed && ledgerRows === beforeAuto.tickets + 2 && auto.length === 1 && auto[0].http === 200
+      && auto[0].got.total_tickets === 2 && auto[0].got.succeeded_tickets === 2 && auto[0].got.failed === 0 && paidAuto !== null
+      && bought.split('|').length === 2 && bought.split('|').every((r) => r.endsWith(` ${dayIso} 18000`))
+      && new Set(bought.split('|').map((r) => r.split(' ')[0])).size === 2,
+    { said: rec.said.slice(-2), ledgerRows, auto, bought, gold: { before: beforeAuto.gold, after: paidAuto ?? await ev(() => window.__lode.gold()) } });
+
+  // 7. A page whose balance is stale lets a ticket beyond it through; the server refuses it in its own words, and the scene lives on.
   await ev(() => window.__lode.historyRows());
+  const boughtSoFar = Number(query(`SELECT count(*) FROM game.lode_ticket WHERE player_id = ${playerId()}`));
   const raised = await ev((coins) => window.__lode.setGold(coins), 9_000_000_000);
   const big = await ev(([numbers, unit]) => window.__lode.writeTicket(numbers, unit), [['77'], '20000']);
   await ev(() => window.__lode.confirmStep());
@@ -409,11 +506,11 @@ async function main(browser) {
   const alive = await ev(() => window.__lode.scene());
   await shot('refused');
   step('a ticket beyond the balance: the server\'s own words, the scene alive',
-    refused && alive && alive.submode && Number(query(`SELECT count(*) FROM game.lode_ticket WHERE player_id = ${playerId()}`)) === 1,
-    { raised, big, popup: bigPopup, said: refused ?? rec.said.slice(-3), scene: alive });
+    refused && alive && alive.submode && Number(query(`SELECT count(*) FROM game.lode_ticket WHERE player_id = ${playerId()}`)) === boughtSoFar,
+    { raised, big, popup: bigPopup, said: refused ?? rec.said.slice(-3), scene: alive, bought: boughtSoFar });
   await ev(([numbers, unit]) => window.__lode.writeTicket(numbers, unit), [[], UNIT_K]);
 
-  // 7.
+  // 8.
   const results = await ev(() => window.__lode.resultsTab());
   // The tab's button only shows the tab (onClickKetQuaTab); the answer the player waits on comes of picking a station in it
   // (callBackChonMienKetQua), and the words are shown only while the tab is up (LC:971-975).
