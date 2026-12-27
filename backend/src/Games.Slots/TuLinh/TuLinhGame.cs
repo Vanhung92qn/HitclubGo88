@@ -80,11 +80,15 @@ public sealed record TuLinhSession(
 }
 
 /// <summary>What one step of a session shows. The frame is built from this alone, so it never holds a pot the player has not opened.</summary>
-/// <param name="Spin">The board this step drew; null for a choice and for a pot of the bowl.</param>
+/// <param name="Spin">The board this step drew; null for a choice, for a TOP UP spin and for a pot of the bowl.</param>
+/// <param name="TopUp">
+/// The TOP UP board this step left; null for any other step. It stands here as well as in <paramref name="After"/> because the page
+/// of a session still open reads a step without its <c>After</c> (game.slot_admin_seen, V470): a grid read from there would be a null.
+/// </param>
 /// <param name="Granted">The free spins a choice granted (<c>freeGameOptionResult.freeSpin</c>); 0 for any other step.</param>
 /// <param name="Pot">The pot a <c>mg</c> opened (<c>bonusGameResult.symbolMini</c>); 0 for any other step.</param>
 /// <param name="After">The session after this step, with the unopened pots cut out.</param>
-public sealed record TuLinhShown(PlayCommand Command, TuLinhSpin? Spin, int Granted, short Pot, TuLinhSession After);
+public sealed record TuLinhShown(PlayCommand Command, TuLinhSpin? Spin, TuLinhTopUp? TopUp, int Granted, short Pot, TuLinhSession After);
 
 /// <summary>The kinds of an operator's order for a paid spin (docs/TINH-NANG-CHO-PHEP.md).</summary>
 public static class TuLinhOrders
@@ -185,14 +189,8 @@ public sealed class TuLinhGame : ICc30Slot
     public Cc30SlotGrid? ReadGrid(string shown)
     {
         var step = ReadShown(shown);
-        var session = step.After;
-        if (step.Command == PlayCommand.FreeSpin && session.FreeType == TuLinhFreeTypes.TopUp)
+        if (step.TopUp is { } board)
         {
-            if (session.TopUp is not { } board)
-            {
-                return null;
-            }
-
             // An empty cell of the TOP UP board is drawn as no cell at all: the admin's grid has no picture for a hole, and a
             // hole is what it is (the client draws nothing there either).
             var cells = board.Matrix.Select(cell => cell == Blank ? Cc30SlotGrid.NoCell : cell).ToArray();
@@ -491,7 +489,8 @@ public sealed class TuLinhGame : ICc30Slot
         OutcomeSource source)
     {
         var won = command == PlayCommand.NormalSpin ? spin!.LineCoins : wonCoins;
-        var shown = new TuLinhShown(command, spin, granted, pot, after with { Bowl = [] });
+        var topUp = command == PlayCommand.FreeSpin && after.FreeType == TuLinhFreeTypes.TopUp ? after.TopUp : null;
+        var shown = new TuLinhShown(command, spin, topUp, granted, pot, after with { Bowl = [] });
         return new Cc30SlotStep(
             Pay(bet, won),
             pops is { } tier ? new JackpotPop(tier, 0) : null,
