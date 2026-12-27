@@ -23,6 +23,7 @@ Mọi dòng dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết
 | `KM` | `scripts/T419/BTKeyMapping3932.js` — tên khoá của khung nền |
 | `TBL` | `scripts/T418/BTGameStateTable3932.js` — bàn: tên khoá ghi đè, lệnh cược |
 | `BGS` | `scripts/T181/BTGameState.js` — khung nền của mọi game Ktek, nơi `pi` bị đọc lần thứ hai |
+| `GS` | 🔴 `scripts/T452/gameState3932.js` — lớp **CUỐI**, lớp mà `globalNetworkV3.js:54` `require("gameState" + gameId)` dựng. Mọi thứ nó phủ quyết thắng `TBL` và `BGS`. Hitclub và go88 giống nhau từng dòng. |
 
 ---
 
@@ -66,6 +67,20 @@ Mọi dòng dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết
 
 ⇒ **`Cc30Wire` dùng được nguyên vẹn**, không cần hằng tên khoá riêng cho 3932.
 
+### 2.1 🔴 Tên ô SỐ NHIỀU là tên TRONG MÁY, không phải tên duy nhất trên dây
+
+`GS:145-167` `_convertTableData` / `_convertPlayerData` gọi `_convertProp(t, <tên trong máy>, <tên trên dây>)`
+(`BGS:2198-2204`: `if (void 0 != t[i]) { t[e] = t[i]; delete t[i]; }`). Nghĩa là **nếu** khung mang tên NGẮN thì nó được
+ĐỔI sang tên số nhiều; nếu khung đã mang tên số nhiều thì không ai đụng vào, và phần còn lại của client đọc đúng nó.
+
+| Khung | Đổi (tên trên dây → tên trong máy) |
+|---|---|
+| bàn (`GS:145-155`) | `v`→`version`, `tId`→`tableId`, `tbd`→`tbds`, `lbd`→`lbds`, `cp`→`cps`, `gwr`→`gwrs` |
+| người (`GS:156-167`) | `v`→`version`, `tId`→`tbId`, `pbd`→`pbds`, `gwr`→`gwrs`, `ttb`→`ttbam`, `tbr`→`tbrs`, `pwr`→`pwrs` |
+
+⇒ **Cả hai cách viết đều tới nơi.** Ta gửi tên SỐ NHIỀU (`tbds`, `pbds`, `cps`, `gwrs`, `pwrs`, `ttbam`, `tbrs`, `lbds`,
+`version`, `tableId`) — đúng tên mà mọi chỗ còn lại của client đọc, và không đi qua phép đổi tên nào.
+
 ---
 
 ## 3. REST
@@ -83,6 +98,16 @@ Mọi dòng dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết
 
 🔴 Khác Dragon: 3932 có `getStatisticHistory` và **không** gọi `history/update-settings`.
 
+`history/getStatisticHistory` **chưa có đường nào phục vụ** trước phiếu này: `Cc30Rest` chỉ mở `getLastResult`,
+`getUserHistory` và `update-settings`. Nó trả **đúng dạng** của `getLastResult` — `PopupController3932.js:49-62` gửi
+`{gameId, tableId, size}` (120), `BTDirector3932.js:852-868` đòi `data.results` khác rỗng rồi `reverse()`, và
+`PopupAnalytic3932.js:338-343`, `:547-550` đọc mỗi dòng bằng `gameNum` / `score` / `resultType` / `facesList`; cùng hàm
+`updateUI` mà `:177` gắn vào sự kiện `ON_GET_LAST_RESULT_SUCCESS`. Vì vậy `Cc30Rest.StatisticHistoryPath` gửi vào đúng
+bộ xử lý của `LastResultPath` (`size` bị kẹp xuống `PageLimit` = 100, như Dragon). Hai bundle khác cùng dòng cũng gọi
+đường này — Rồng Hổ 3919 (`BTBaseConfig3919.js:186`, bản cuối đổi thành `getStatisticHistoryFull`,
+`Config3919.js:69`) và Baccarat 3997 (`TableHistory3997.js:20-27`) — nên đường này mở ở **tầng cc30**, không phải ở
+riêng Sicbo Super.
+
 ---
 
 ## 4. Trạng thái ván
@@ -92,8 +117,28 @@ Mọi dòng dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết
 🔴 **Máy chủ chỉ gửi 0…4.** Trạng thái 5 không bao giờ đi trên dây: client tự đổi sang nó khi NGƯỜI CHƠI bật pha bóp
 (`DIR:143-144`, công tắc cục bộ `DS:8,15-19`). Chi tiết: `THIET-KE-SICBO-SUPER.md` §6.
 
-Mọi khung mang trạng thái đi kèm bốn mốc thời gian, luôn đi cùng nhau (`W:346-371` `_makeScriptChangeState`):
-`cs` (trạng thái), `st` (mốc bắt đầu), `nt` (mốc kết thúc), `svt` (giờ máy chủ), `clt` (giờ client gửi lên).
+Mọi khung mang trạng thái đi kèm bốn mốc thời gian, **năm ô RỜI** (`W:346-371` `_makeScriptChangeState` đọc `t.gn`,
+`t.cs`, `t.st`, `t.nt`, `t.svt`, `t.clt`): `cs` (trạng thái), `st` (mốc bắt đầu), `nt` (mốc kết thúc), `svt` (giờ máy
+chủ), `clt` (giờ client gửi lên). Không có chuỗi gộp nào.
+
+### 4.1 Đường đi hợp lệ, và cái phanh 1 giây
+
+`GS:88-116` `defineStateTransition` — client chỉ nhận bước sau đúng bảng này:
+
+| `cs` | tên | bước sau hợp lệ |
+|---|---|---|
+| 0 | `Start_Table` | 1 |
+| 1 | `Betting` | 2 |
+| 2 | `End_Betting` | 3 |
+| 3 | `Show_Result` | 4 |
+| 4 | `Finish` | 0 |
+
+🔴 **Chậm là hoảng.** Vào mỗi pha, `TBL:949-968` `_waitForSwitchTableState` đặt đồng hồ `nt − svt + 1000` ms và chờ một
+`tsu` mang bước sau hợp lệ. Hết giờ mà chưa thấy ⇒ `_gotoPanicMode("time out switch next state")`: client rơi vào chế độ
+hoảng, xin `glt` và dựng lại bàn. ⇒ **khung đổi pha phải đi trong vòng 1 giây sau `nt`.**
+
+🔴 `GS:140-143` `getTimeStopBetting` = **3000 ms**: client tự khoá tay cược 3 giây TRƯỚC `nt` của pha cược. Máy chủ vẫn
+phải tự chặn cược sau `nt` — đây chỉ là phanh hiển thị.
 
 ---
 
@@ -115,8 +160,22 @@ Khác hẳn 407 (nơi máy chủ chia sẵn cho 100): 3932 **để máy chủ kh
 | **`mxa`** (trần mỗi cửa) | **KHÔNG nhân** | `W:1604-1616` `_parseMXA` |
 | **`pdb`** (nổ to của mình) | **KHÔNG nhân** | `W:1528-1540` |
 
-⇒ **Đặt cả hai hệ số = 1 và gửi xu nguyên.** Không có chỗ nào trong client đòi hệ số khác 1; làm thế thì mọi số trên dây
-là xu thật, không có phép chia nào để sai số. Phải kiểm bằng e2e trước khi chốt (mục 13).
+⇒ **Cả hai hệ số là 1, và máy chủ không quyết được điều đó.** `GS:168-177` `_setForeignCurrency` ĐÈ cả hai về `1` rồi
+ghi đè luôn hai ô của khung vào bàn:
+
+```js
+this._playerAmountMultiplier = 1;
+this._tableAmountMultiplier  = 1;
+e.tableAmountMultiplier  = this._tableAmountMultiplier;   // e là tableData của khung nlr
+e.playerAmountMultiplier = this._playerAmountMultiplier;
+```
+
+Nó chạy trước khi `W:659-663` đọc hai ô ấy (`BTGameState3932.js:518` trên `nlr`, `:1247` trên `mst`), nên `GameWriter`
+luôn thấy 1 dù máy chủ khai gì. ⇒ **mọi số tiền trên dây là xu nguyên**; ta vẫn gửi `tableAmountMultiplier: 1` và
+`playerAmountMultiplier: 1` cho đúng hình dạng khung. Mục 13 ý 3: **đã chốt, không cần e2e**.
+
+(Mặc định của lớp cha là 100 — `BTGameState3932.js:129`, `:476`. Chỉ lớp cuối `GS` mới hạ xuống 1; đó là lý do phải đọc
+lớp cuối chứ không phải lớp `BT`.)
 
 ---
 
@@ -202,8 +261,29 @@ có `uenv`. Cùng bẫy với Rồng Hổ 3919 ([`HOP-DONG-RONG-HO-3919.md`](HOP
 
 Ô: `gn`, `cps`, `cs`, `st`, `nt`, `svt`, `clt`, `tbds`, `ps`, `dr`, `md5`, `mxa`, `gr`, `er`, `lhr`.
 
-🔴 **Không có `gb` ở đây.** Tụ Phú Quý chỉ đi trên khung NGƯỜI CHƠI và lúc vào bàn (mục 6, 9) — khớp với yêu cầu "gửi sau
+🔴 **Không có `gb` ở đây.** Tụ Phú Quý chỉ đi trên khung NGƯỜI CHƠI và lúc vào bàn (mục 6, 10) — khớp với yêu cầu "gửi sau
 COMMIT": khung bàn phát liên tục, khung người chơi phát sau khi đóng cược đã ghi xong.
+
+### 7.1 `version` phải tăng ngặt, nếu không khung bị BỎ QUA
+
+Chỉ **một** bộ nghe `tsu` chạy ở luồng bàn: bộ mà `TBL:971-988` `_waitForSwitchTableState` đăng ký mỗi lần vào pha. Nó
+lấy khung khi `!(tableState && tableState.version >= khung.version)` **và** `khung.cs !== pha hiện tại`; ngược lại khung
+rơi xuống đất, **không hoảng**. ⇒ một bộ đếm tăng dần cho cả bàn là đủ: `clock.NextVersion()`, như 407.
+
+🔴 Nhưng khung đổi pha mà rơi thì đồng hồ 1 giây của mục 4.1 sẽ nổ ⇒ hoảng. Tăng ngặt là bắt buộc.
+
+🔴 `TBL:350-367` `_listenTableUpdate` (hoảng khi `version` không mới) là **mã chết ở luồng bàn**: chỉ lớp sảnh
+`BTGameState3932.js:964`, `:984` gọi nó, mà `TBL:226-244` phủ quyết đúng hai hàm đó và bỏ lời gọi. Đừng đọc nhầm nó
+thành luật của ta.
+
+🔴 Một `tsu` **cùng pha** không bao giờ được client dùng ở luồng bàn (`khung.cs !== e` chặn lại). Tiền cược trong pha đi
+bằng `tbr` (mục 8), không bằng `tsu`.
+
+### 7.2 `mxa` nâng trần cửa
+
+`GS:339-342` `_isChangePayout` trả `tableState.mxa`, và `GS:307-320` `onEnterTableState` chỉ dựng lại bộ quản lý cửa khi
+ván đổi **và** `_isChangePayout()` đúng. ⇒ **khung mở ván (cs 0) phải mang `mxa`**, nếu không trần mỗi cửa của ván trước
+còn nguyên trong bộ nhớ client.
 
 ---
 
@@ -215,6 +295,19 @@ COMMIT": khung bàn phát liên tục, khung người chơi phát sau khi đóng
 
 🔴 `lbds` là **mảng các đối tượng**, mỗi đối tượng khoá theo id người chơi, giá trị `"gate:amount,gate:amount"`
 (`W:1212-1240`) — khác hẳn `lbd` của 407 (mảng `{a: …}`).
+
+### 8.1 🔴 Hai cái phanh của `tbr` (`TBL:368-394`)
+
+1. `khung.gn != tableState.gn` ⇒ **`_gotoPanicMode("outDate GameNum")`**.
+2. `tableBettingVersion && khung.version − tableBettingVersion > 1` ⇒ **`_gotoPanicMode("tbr outdate version")`**.
+
+Bộ nghe này được `TBL:257-266` `listenGeneralEvents` đăng ký lại ở MỖI lần đổi pha — `onEnterState` của `tableFSM` là
+`onEnterTableState` (`BTGameState3932.js:337`), và `TBL:245-256` xoá hết rồi đăng ký lại (lần đổi pha ĐẦU TIÊN sau khi
+vào bàn bị bỏ qua vì `_isFirstLoadTable`).
+
+`tableBettingVersion` về `null` mỗi lần vào pha cược (`TBL:198`, `:97`). ⇒ **bộ đếm RIÊNG của `tbr`, đặt lại 0 ở đầu mỗi
+pha cược, cộng ĐÚNG 1 mỗi khung** — không dùng chung bộ đếm với `tsu`, vì một `tsu` chen giữa hai `tbr` sẽ làm `tbr` nhảy
+2 và client hoảng. Đúng như 407 làm (`SicboNarrator.cs:215`, `:272`).
 
 ---
 
@@ -245,7 +338,20 @@ COMMIT": khung bàn phát liên tục, khung người chơi phát sau khi đóng
 
 - Nội dung `"<id>:::<text>"` (`W:1253-1280`, `W:1686-1699`) — như cả cc30.
 - Lịch sử: `chat-history` với `listMessageChat` (`W:1281-1298`).
-- `CHAT_SUGGEST` của client (`CFG:44-50`) là câu nhanh **của người chơi**; bot của ta không dùng (xem quy ước bot).
+- Kênh: **`presence-<tableId>`**, không có hậu tố ngôn ngữ — `BTGameState3932.js:379-382` `isSupportFilterChatByLanguage()`
+  trả `false` và `GS` KHÔNG phủ quyết nó, nên `TBL:160-163` không mở kênh thứ hai. (Rồng Hổ 3919 ngược lại: lớp cuối
+  `T366/gameState3919.js:145-148` trả `true` ⇒ `presence-<tableId>-vi`. Đừng chép kênh của nó.)
+- 🔴 **Số liệu chat đọc ở `CFG:181-187` `CHAT_CONFIG`, KHÔNG phải ở `BCFG:136-139`.** Hai nơi cùng khai, nhưng mọi chỗ
+  dùng đều qua `getConfig().CHAT_CONFIG` (`ChatPopup3932.js:350`, `:355`, `:377`; `GameDirector3932.js:66`, `:68`):
+
+  | | `CHAT_CONFIG` (dùng) | `BCFG` (không ai đọc) |
+  |---|---:|---:|
+  | Số biểu tượng `Emotion_1…n` | **14** | 20 |
+  | Giãn cách giữa hai câu | **3 s** | 5 s |
+  | Số câu giữ lại | **40** | 40 |
+  | Số dư tối thiểu để chat | **20.000** (`MIN_CHAT`) | 20.000 |
+
+- `CHAT_SUGGEST` của client (`BCFG:135`) là câu nhanh **của người chơi**; bot của ta không dùng (xem quy ước bot).
 
 ---
 
@@ -262,11 +368,25 @@ Ba ô `key`, `keyI`, `keyR` đi trên khung người chơi (`W:760-763`).
 
 Những chỗ dưới đây **chưa** đọc đủ để viết mã; đừng coi là đã chốt:
 
-1. `cbr` (kết quả một lệnh cược) và `makeScriptFailBetting` — mã lỗi nào làm client trả chip.
-2. `gv` (phiên bản game) — máy chủ gửi gì.
-3. Hai hệ số tiền: mục 5 đề nghị đặt 1; phải e2e xác nhận trước khi chốt.
-4. `tbrs` ở khung FINISH — dạng giống `tbds` nhưng chưa dẫn được dòng.
+1. ~~`cbr` và mã lỗi nào làm client trả chip~~ — **ĐÃ CHỐT**: `BGS:1008-1012 _isBetFailError` liệt kê đúng **mười**
+   mã — `0031`, `W2001`, `W2004`, `W2008`, `W2408`, `W2500`, `W29999`, `0101`, `0030`, `W2005`. Chỉ khi `ep` mang một
+   trong mười mã đó, `TBL:461-486` mới gỡ lệnh khỏi `_bettingDetailsByCmdId` / `_mapPendingMapNumber` và trả chip
+   (`bettingGateManager.checkBetFail`). 🔴 Mã **khác** mười mã này ⇒ lệnh nằm lại trong `_mapPendingMapNumber` tới hết
+   ván: `remains` của mọi lệnh sau đều mang nó, và ví vẫn bị khoá (`setPauseWallet`). Máy chủ dùng `0031`, như Dragon.
+   Hai mã riêng, đọc ở chỗ khác (`BGS:1299-1320`, nghe **một lần** lúc vào bàn): `0034` ⇒ client tự nối lại
+   (`isHaveAutoReconnect` bị `GS` đè thành `true`), `0100` ⇒ hiện lỗi rồi thoát game. 🔴 Ở nhánh một-lần đó, ba mã
+   `0101`, `0030`, `W2005` KHÔNG nằm trong danh sách loại trừ ⇒ nếu gửi chúng ngay lúc vào bàn thì client bắn
+   `ERROR_EVENT`. Chỉ dùng `0031` cho cược bị từ chối.
+2. ~~`gv` (phiên bản game)~~ — **ĐÃ CHỐT**: `"1.0.0"`, chuỗi client chỉ cất vào `gameDataStore.setBEVersion` và không
+   so sánh với gì (`SicboSuperWire.GameVersion`).
+3. ~~Hai hệ số tiền~~ — **ĐÃ CHỐT**: `GS:168-177` đè cả hai về 1, máy chủ không đổi được (mục 5).
+4. ~~`tbrs` ở khung FINISH~~ — **ĐÃ CHỐT**: `W:1453` đọc nó bằng `parseTableBetBoxesAmount`, cùng hàm với `tbds`
+   (`W:237-241`) ⇒ cùng dạng `gate:amount[:totalPlayers]`.
 5. `pmo` của khung nối lại (mục 6.1): dạng `externalId:balance`, nhưng chưa thấy máy chủ nào gửi nó — để trống.
+6. 🔴 `pdb` (`type:bonus:money`) và ô thứ ba của `brs` (`typeWin`): client KHÔNG có ngưỡng nào cho BIG_WIN / MEGA_WIN —
+   `GameDefine3932.js:322-325` chỉ khai `{BIG_WIN: 1, MEGA_WIN: 2}` và `:514-533` `getSkinMainWinTable` đổi da nhãn
+   thắng theo số đó. Ngưỡng là quyết định của MÁY CHỦ. Tạm: không gửi `pdb`, `typeWin` = 0 (da Lv1); hỏi chủ dự án
+   trước khi chọn ngưỡng.
 
 ---
 
@@ -286,6 +406,27 @@ Những chỗ dưới đây **chưa** đọc đủ để viết mã; đừng coi
 | Danh sách người | đầy đủ | — | **sai phân `lps`/`jps`** |
 | Ô thứ hai của cam kết | `keyS` | — | **`keyI`** |
 | Tỉ lệ cửa | `gate\|1:rate` | — | **`gate:rate`** |
-| Tiền trên dây | chia sẵn 100 | — | **hệ số do máy chủ khai** |
+| Tiền trên dây | chia sẵn 100 | — | **xu nguyên** — `GS:168-177` đè cả hai hệ số về 1 (§5) |
 | `gb` nghĩa là | Thiềm Thừ `gate:multiplier` | không có | **Tụ Phú Quý, danh sách bốn số** |
 | Ô `pi` | sáu ô, không `uenv` | sáu ô | 🔴 **bảy ô, `uenv` = 0 ở ô 5** (§6.2) |
+
+---
+
+## 15. Ghế ảo, khách ảo, chat ảo, bảng xếp hạng ảo
+
+Phiếu đòi bàn **đông**. Lớp khách ảo là lớp chung của nhà (`SicboCrowd`, `SicboVirtualTable`, `SicboVirtualPlan`,
+`SicboBotChatter`, `SicboVirtualTop`) — Super chỉ cắm vào, không viết lại:
+
+- **Hàng ghế**: `SicboSuperWire.SeatCount` = 7. `W:329-345 _setupPlayerList` xếp người đang xem vào ghế 1, còn lại
+  2, 3, … theo thứ tự đến; nhà gửi bảy người giàu nhất (người thật trước).
+- **Số người ở bàn** (`cps`) và **danh sách** (`action/3932/getTablePlayers`, 15 một trang): người thật + khách ảo
+  + khán giả.
+- **Bật/tắt**: `Sicbo__Super__Bots__Enabled` ở `deploy/compose.portal.yml` (chỉ gamehost đọc). Mọi con số nằm ở hàng
+  `game_id = 3407` của bảng cài đặt bot, do **V1010** tạo: 9 tên ghế giữ 6 phút, 60 khách đứng giữ 6 phút, 92 % đặt
+  cược một ván, đỉnh 100, chat 600 câu/giờ với 20 ‰ biểu tượng, giữ 40 câu, **không tip**, 20 người trên bảng xếp
+  hạng ngày, người dẫn đầu kết thúc 60–200 triệu.
+- Kho tên chung đang ở khoảng 0,43 trên trần 0,5 (lead, 2026-12-28) nên hàng này xin **ít nhất có thể**:
+  9 × 20 ÷ 6 + 60 × 20 ÷ 6 = **230** tên trên 24.750, tức 0,0093 — bằng 56 % phần của Dragon (407,3).
+- **Chat của bot** theo quy ước chung: gõ như người thật, không dùng `CHAT_SUGGEST` của client (§11).
+- **Tiền của khách ảo không bao giờ vào sổ**: chỉ hiện ở `tbds` / `lbds` / `psm` / `pwrs`, không có bút toán, không có
+  hàng cược. Đây là quy ước "Ảo toàn bộ" của chủ dự án (2026-10-13).
