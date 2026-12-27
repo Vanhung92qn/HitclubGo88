@@ -47,7 +47,8 @@ public sealed class GenerationBRestTests
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
     /// banners and remote tile icon (the real-like lobby); the profile popup's update-info and the security tab's authenticator (chat 03 of
-    /// the fourth round); and the bet history's own window, read and written at one URL (ticket 06 item 5).
+    /// the fourth round); the phone popup's two commands (package 3b); and the bet history's own window, read and written at one URL
+    /// (ticket 06 item 5).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
@@ -56,6 +57,7 @@ public sealed class GenerationBRestTests
         "POST /api/user/update-info",
         "GET /api/user/totp", "POST /api/user/totp/register", "POST /api/user/totp/unbind", "POST /api/user/otp/setting",
         "POST /api/pay/safe-load", "POST /api/pay/safe-transfer", "POST /api/pay/verify-device-withdraw",
+        "POST /api/pay/phone/send-otp", "POST /api/pay/phone/verify-otp",
         "GET /api/history/bets", "GET /api/history/settings", "POST /api/history/settings",
         "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
@@ -157,10 +159,18 @@ public sealed class GenerationBRestTests
         // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
         // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
         // numbergame's two, Number Game 609's REST root and socket, since its lane (ticket 21; docs/cong/go88/HOP-DONG-NUMBER-GAME.md).
+        // activePhoneNumberData and pay.urls' two postSendOtp / postVerifyOtp since package 3b: the phone popup's settings and its two
+        // commands (SimmsJsonRest.Phone.cs) — the popup opens on the "type a number" tab and the code goes to the player's inbox.
         // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
         // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
         Assert.Equal(
             [
+                "activePhoneNumberData.isActiveSms: (absent) -> false",
+                "activePhoneNumberData.isActiveWithOTP: (absent) -> true",
+                "activePhoneNumberData.needShowPopupActiveWithSwitchboard: (absent) -> false",
+                "activePhoneNumberData.textKichHoat: (absent) -> \"K\\u00EDch ho\\u1EA1t S\\u0110T\"",
+                "activePhoneNumberData.textKichHoatPopup: (absent) -> "
+                    + "\"M\\u00E3 x\\u00E1c th\\u1EF1c s\\u1EBD g\\u1EEDi v\\u00E0o H\\u1ED9p th\\u01B0 c\\u1EE7a b\\u1EA1n\"",
                 "app_info.brandCode: (absent) -> \"bc114102\"",
                 "bet_history_url: (absent) -> \"https://lab.example/api/history/bets\"",
                 "broadCastConfig.config.isSequence: (absent) -> false",
@@ -205,7 +215,9 @@ public sealed class GenerationBRestTests
                 "otp.setting: (absent) -> \"https://lab.example/api/user/otp/setting\"",
                 "otp.unbind: (absent) -> \"https://lab.example/api/user/totp/unbind\"",
                 "pay.urls.postSafeTransfer: (absent) -> \"https://lab.example/api/pay/safe-transfer\"",
+                "pay.urls.postSendOtp: (absent) -> \"https://lab.example/api/pay/phone/send-otp\"",
                 "pay.urls.postVerifyDeviceWithdraw: (absent) -> \"https://lab.example/api/pay/verify-device-withdraw\"",
+                "pay.urls.postVerifyOtp: (absent) -> \"https://lab.example/api/pay/phone/verify-otp\"",
                 "popupEventConfig.lsEvents: (absent) -> []",
                 "profileSource: \"portal-door-temporary\" -> (absent)",
                 "quest.count: (absent) -> \"https://lab.example/api/quest/count\"",

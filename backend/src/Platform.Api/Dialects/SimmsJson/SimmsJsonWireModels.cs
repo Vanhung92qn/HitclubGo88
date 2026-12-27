@@ -59,6 +59,11 @@ internal sealed record SessionReply(
 /// The frame of the avatar the player picked ("Avatar0".."Avatar59", <c>AvatarNames</c>); left out when it picked none, so the page keeps
 /// the one it remembers (T592/LoadingScene.ts:458, T619/PopupDangNhap.ts:659 both read it only when it is there).
 /// </param>
+/// <param name="Phone">
+/// The number the account activated (package 3b), in the local form <c>0987654321</c>: the account popup stars all but its first five
+/// characters ([H] T627/PopupUserInfo.ts:122-129). Left out for an account with none — every reader guards the key ([H] T592/
+/// LoadingScene.ts:461, T606/GamePlayManager.ts:487, T643/WSCardGameHandle.ts:161), and <c>GamePlayManager.phoneNumber</c> stays "".
+/// </param>
 /// <param name="Otps">
 /// The authenticators the player has registered, each <c>{type, enable}</c> — only <c>"TOTP"</c> is served. The security tab lives on this:
 /// the client clears every flag and then reads this array ([H] T592/LoadingScene.ts:429-444, T619/PopupDangNhap.ts:610-623; [G] T592/
@@ -76,11 +81,29 @@ internal sealed record SessionData(
     [property: JsonPropertyName("username")] string Username,
     [property: JsonPropertyName("fullname")] string Fullname,
     [property: JsonPropertyName("avatar"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Avatar = null,
+    [property: JsonPropertyName("phone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Phone = null,
     [property: JsonPropertyName("otps"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<OtpTypeState>? Otps = null,
     [property: JsonPropertyName("allow_login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowLogin = null,
     [property: JsonPropertyName("allow_login_other_device"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowLoginOtherDevice = null,
     [property: JsonPropertyName("allow_withdraw"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowWithdraw = null,
     [property: JsonPropertyName("allow_withdraw_safe"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowWithdrawSafe = null);
+
+/// <summary>
+/// The body of both phone commands ([H] T613/PopupActivePhone.ts:206-214 and :233-241): <c>{phone, app_id, fg_id}</c>, and
+/// <c>code</c> with them on the second. <c>app_id</c> and <c>fg_id</c> are the client's own and are not read here (§2.7).
+/// </summary>
+internal sealed record PhoneOtpForm(
+    [property: JsonPropertyName("phone")] string? Phone,
+    [property: JsonPropertyName("code")] string? Code = null);
+
+/// <summary>
+/// What the phone popup reads — <c>{success, msg}</c>, not this dialect's <c>{status, code, message}</c>: it branches on
+/// <c>success</c> and toasts <c>msg</c> on every refusal ([H] T613/PopupActivePhone.ts:218-231, :246-262). Both keys are always
+/// written, a failure of the host included.
+/// </summary>
+internal sealed record PhoneOtpReply(
+    [property: JsonPropertyName("success")] bool Success,
+    [property: JsonPropertyName("msg")] string Msg);
 
 /// <summary>
 /// One entry of <c>otps</c>: the kind of authenticator and whether it is on. <c>type</c> is the client's own spelling,

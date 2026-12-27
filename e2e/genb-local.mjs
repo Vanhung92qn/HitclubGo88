@@ -213,6 +213,7 @@ const SCRIPTS = {
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
+  'phone-flow': 'genb-phone-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:

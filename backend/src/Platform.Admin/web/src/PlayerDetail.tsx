@@ -7,7 +7,9 @@ import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer } from './api'
 import * as pd from './playerDetailApi'
-import type { AuditLine, GiftcodeLine, LoginLine, MailLine, PlayerDetail as Detail, Restriction, StatementLine, DetailNet } from './playerDetailApi'
+import type {
+  AuditLine, GiftcodeLine, LoginLine, MailLine, PlayerDetail as Detail, Restriction, StatementLine, DetailNet, DetailProfile,
+} from './playerDetailApi'
 import { AdjustDialog } from './MoneyAdjust'
 import { PhoneDrawer } from './PlayerPhone'
 import { AccountActions, restrictionChip } from './PlayerActions'
@@ -51,6 +53,19 @@ function initials(name: string): string {
 
 function Net({ value }: { value: number }): ReactNode {
   return <span className={`pd-net ${value > 0 ? 'up' : value < 0 ? 'down' : 'flat'}`}>{signed(value)}</span>
+}
+
+// The activation code open right now (V823). The generation-B sandbox sends no SMS: the code goes to the player's inbox and here,
+// so an admin can read it out when the player cannot. Null for anyone but a superadmin, as the number itself is.
+function phoneCode(phone: DetailProfile['phoneGenB']): ReactNode {
+  if (!phone?.code || !phone.codeUntil) return <span className="pd-dim">—</span>
+  const dead = new Date(phone.codeUntil).getTime() <= Date.now()
+  return (
+    <span className="pd-mono">
+      {phone.code}
+      <span className="pd-dim"> · {phone.codePhone} · {dead ? 'đã hết hạn' : `đến ${when(phone.codeUntil)}`}</span>
+    </span>
+  )
 }
 
 function netName(net: DetailNet): string {
@@ -246,6 +261,15 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
           {detail.full ? <div><dt>IP lúc tạo</dt><dd className="pd-mono pd-line" title={p.createdIp ?? undefined}>{p.createdIp ?? '—'}</dd></div> : null}
           <div><dt>SĐT</dt><dd>{p.phone ? <button type="button" className="pd-link" onClick={() => setPhoneOpen(true)}>{p.phone.phone}</button> : <span className="pd-dim">chưa có</span>}</dd></div>
           <div><dt>Telegram</dt><dd className="pd-mono">{p.phone ? p.phone.telegramUserId : '—'}</dd></div>
+          <div>
+            <dt>SĐT (đời B)</dt>
+            <dd>
+              {p.phoneGenB?.phone
+                ? <span className="pd-mono" title={when(p.phoneGenB.activatedAt)}>{p.phoneGenB.phone}</span>
+                : <span className="pd-dim">chưa kích hoạt</span>}
+            </dd>
+          </div>
+          <div><dt>Mã đang chờ</dt><dd>{phoneCode(p.phoneGenB)}</dd></div>
           <div><dt>Email</dt><dd className="pd-line" title={p.email?.email}>{p.email?.email ?? <span className="pd-dim">chưa có</span>}</dd></div>
           <div><dt>Dùng gần nhất</dt><dd>{when(p.login?.lastUsedAt)}</dd></div>
         </dl>

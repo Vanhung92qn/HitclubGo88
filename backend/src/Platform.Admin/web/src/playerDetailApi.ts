@@ -27,6 +27,11 @@ export interface DetailProfile {
   avatarId: number | null
   /** In full for a superadmin, masked ('*****45678') otherwise. */
   phone: { phone: string; telegramUserId: number; linkedAt: string } | null
+  /**
+   * The number activated in the generation-B account popup (V823), and the code open for it right now — this sandbox sends no SMS,
+   * the code goes to the player's inbox and here. Numbers in full for a superadmin, masked otherwise; the code: a superadmin's only.
+   */
+  phoneGenB: { phone: string | null; activatedAt: string | null; code: string | null; codePhone: string | null; codeUntil: string | null } | null
   email: { email: string; setAt: string } | null
   login: DetailLogin | null
 }

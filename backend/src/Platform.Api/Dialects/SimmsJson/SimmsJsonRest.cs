@@ -105,6 +105,8 @@ internal static partial class SimmsJsonRest
         builder.Services.AddSingleton<Paygate.PaygateEndpoints.MoveLimiter>();
         // The players' authenticators (V821). Its sealing key is optional: with none the security tab says so and the host starts all the same.
         builder.Services.AddSingleton<PlayerTotpStore>();
+        // The players' phone numbers (V823): the sandbox's code goes to the inbox, so nothing of a gateway is needed here.
+        builder.Services.AddSingleton<PlayerPhoneStore>();
         builder.Services.AddSingleton<LoginOtpChallenges>();
         AddBetHistory(builder.Services);
         AddRanking(builder.Services);
@@ -184,6 +186,13 @@ internal static partial class SimmsJsonRest
         app.MapPost(TotpUnbindPath, (HttpContext http) => ReplyAsync(http, logger, TotpUnbindAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapPost(OtpSettingPath, (HttpContext http) => ReplyAsync(http, logger, OtpSettingAsync(http, site, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        // The phone popup reads {success, msg} and nothing else, so a failure of the host answers in ITS shape, not this dialect's.
+        app.MapPost(PhoneSendOtpPath, (HttpContext http) =>
+                ReplyAsync(http, logger, PhoneSendOtpAsync(http, site, identity, http.RequestAborted), busyReply: PhoneBusy))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapPost(PhoneVerifyOtpPath, (HttpContext http) =>
+                ReplyAsync(http, logger, PhoneVerifyOtpAsync(http, site, identity, http.RequestAborted), busyReply: PhoneBusy))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(BetHistoryPath, (HttpContext http) => ReplyAsync(http, logger, BetHistoryAsync(http, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
@@ -298,7 +307,9 @@ internal static partial class SimmsJsonRest
         // The security tab lives on this: a page that loads reads the tab's state from the login reply, nowhere else. A read that fails
         // throws on, and the player is told the system is busy — never a login that quietly says "no authenticator".
         var otp = await store.ReadAsync(signedIn.Value!.PlayerId, ct);
-        return SignedInReply(signedIn.Value!, otp);
+        // The account popup reads its number from here too, and a read that fails throws on rather than saying "no number".
+        var phone = await PhoneOfAsync(http, signedIn.Value!.PlayerId, ct);
+        return SignedInReply(signedIn.Value!, otp, phone);
     }
 
     /// <summary>
@@ -416,9 +427,10 @@ internal static partial class SimmsJsonRest
 
         var session = verified.Value!;
         var (otps, switches) = OtpOf(await http.RequestServices.GetRequiredService<PlayerTotpStore>().ReadAsync(session.PlayerId, ct));
+        var phone = await PhoneOfAsync(http, session.PlayerId, ct);
         return new SessionReply(Ok, OkCode, "", [new SessionData(
             session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName, AvatarOf(session.AvatarId),
-            otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
+            phone, otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
     }
 
     /// <summary>[H] T589/MiniGameNode.onWSCardLogOut: POST, empty body, the session in <c>X-TOKEN</c>; the reply is not read.</summary>
@@ -481,13 +493,14 @@ internal static partial class SimmsJsonRest
     }
 
     /// <param name="otp">The player's authenticator, or null when it has none — a sign-up never has one.</param>
-    private static SessionReply SignedInReply(SignedIn signedIn, OtpState? otp = null)
+    /// <param name="phone">The number it activated, in its local form, or null for none — a sign-up never has one either.</param>
+    private static SessionReply SignedInReply(SignedIn signedIn, OtpState? otp = null, string? phone = null)
     {
         var tokens = signedIn.Tokens;
         var (otps, switches) = OtpOf(otp);
         return new SessionReply(Ok, OkCode, "", [new SessionData(
             tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName, AvatarOf(signedIn.AvatarId),
-            otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
+            phone, otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
     }
 
     /// <summary>
@@ -509,7 +522,12 @@ internal static partial class SimmsJsonRest
 
     /// <param name="pending">The command, already running: an async method reports even its first exception through it.</param>
     /// <param name="unknownStatus">The HTTP status of a failure the server cannot answer: 200 (a "busy" toast), or the session check's 503.</param>
-    private static async Task ReplyAsync(HttpContext http, ILogger logger, Task<object> pending, int unknownStatus = StatusCodes.Status200OK)
+    /// <param name="busyReply">
+    /// What to answer when the call itself failed, for a command whose reply is not this dialect's <c>{status, code, message}</c>
+    /// (the phone popup's <c>{success, msg}</c>): null means the usual one.
+    /// </param>
+    private static async Task ReplyAsync(
+        HttpContext http, ILogger logger, Task<object> pending, int unknownStatus = StatusCodes.Status200OK, object? busyReply = null)
     {
         object reply;
         var status = StatusCodes.Status200OK;
@@ -520,7 +538,7 @@ internal static partial class SimmsJsonRest
         catch (Exception ex) when (ex is not OperationCanceledException || !http.RequestAborted.IsCancellationRequested)
         {
             SimmsJsonRestLog.CommandFailed(logger, ex);
-            reply = Error(FailedCode, IdentityMessages.Busy);
+            reply = busyReply ?? Error(FailedCode, IdentityMessages.Busy);
             status = unknownStatus;
         }
 

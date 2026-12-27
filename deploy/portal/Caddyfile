@@ -76,7 +76,7 @@ http://:8080 {
 	# (/loyalty/ext/v1/profile, a path of the client's own code) and the C5 tables' video page (/live/c5/*, THIET-KE-C5-DOI-B.md §2.14) with
 	# the one path it asks its ticket at (/gw/live/c5/stream-token, that path alone). The api builds the profile from the portal's origin
 	# (Platform:PublicOrigin). No other path of the api is public here: its live relay and its readiness stay inside.
-	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/pay/safe-transfer /api/pay/verify-device-withdraw /api/history/* /api/inbox/* /api/quest/* /loyalty/ext/v1/profile /faq/* /banner/* /live/c5/* /gw/live/c5/stream-token
+	@genbRest path /8go88 /8go88demo /ahit /ahitdemo /api/user/* /api/pay/safe-load /api/pay/safe-transfer /api/pay/verify-device-withdraw /api/pay/phone/send-otp /api/pay/phone/verify-otp /api/history/* /api/inbox/* /api/quest/* /loyalty/ext/v1/profile /faq/* /banner/* /live/c5/* /gw/live/c5/stream-token
 	handle @genbRest {
 		import upstream api:8080
 	}
