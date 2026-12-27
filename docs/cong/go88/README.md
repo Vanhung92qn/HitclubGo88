@@ -50,6 +50,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (lead chốt 14/12; dây đời B có từ gói 1, 16/12; sảnh, REST, admin chưa) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
 | Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng hai ô mỗi ván, RTP 97 % | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | The Witcher (`kts_9985`, mã chuẩn 620) trên cửa cc30 — slot Ktek đầu tiên của dòng, biến thể A (tên ô dài, thân lồng); 243 cách thắng, 8 vòng miễn phí, một hũ nổ bằng 5 song kiếm (đã dựng 27/12, công tắc còn đóng) | [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md) · [`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md) |
+| Bầu Cua Mini (`ktmn_5998`, mã chuẩn 4012) trên cửa cc30 — bàn game Ktek không bàn không ghế, một ván chung; sáu cửa `cellId` 1..6, bảng trả cổ điển 2×/3×/4× (RTP 199/216), hũ Đại Lộc một quỹ chỉ admin nổ, số may mắn sáu chữ số bốc mỗi ván (bản đầu 27/12, công tắc còn đóng) | [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -113,7 +114,7 @@ Cột **Vào được**:
 | 19 | Tài Xỉu | TAIXIU=100 (:100) · vgmn_100 (:146) | prefab `MiniG/TxGame2` (`scripts/T095/TXMinigameNode.ts:87`) | Có (CL:313) | TaiXiu — hợp đồng: [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | 20 | Tài Xỉu MD5 | TAIXIU_MD5=101 (:101) · vgmn_101 (:147) | prefab `MiniG/TaiXiuMD5` (`scripts/T103/TXMd5MinigameNode.ts:78`) | Có (CL:344); gid thay được qua `gameReplaceConfig.taiXiuMd5` (`scripts/T607/GameReplaceVariant.ts:8,62`) | TaiXiu, bản `Md5` (mã chuẩn 2100) — hợp đồng: [`HOP-DONG-TAI-XIU-MD5.md`](HOP-DONG-TAI-XIU-MD5.md) |
 | 21 | Trên Dưới | UP_DOWN=206 (:102) · vgmn_206 (:154) | prefab `MiniG/CaoThapGame` (`scripts/T088/CaoThapMinigameNode.ts:42`) | Có (CL:103) | TrenDuoi (206) — hợp đồng: [`HOP-DONG-TREN-DUOI.md`](HOP-DONG-TREN-DUOI.md) |
-| 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua, bản mini — Mới |
+| 22 | Bầu Cua Mini | — · ktmn_5998 (:145) | prefab `MiniG/BauCua/Landscape/game5998` (`scripts/T088/BauCuaMinigameNode.ts:32`) | Có (CL:394) | BauCua `Mini` (4012) trên cửa cc30, dây Ktek: [`HOP-DONG-BAU-CUA-MINI.md`](HOP-DONG-BAU-CUA-MINI.md) |
 | 23 | Phúc Lộc Thọ | — · ktmn_5999 (:151) | prefab có nhưng không mã nào nạp | Không | — |
 
 **Slot và game một người**
