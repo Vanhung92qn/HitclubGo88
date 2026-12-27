@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Phát hành client gộp (gói Z) ở Go88 (lead)
+
+- Bản phát hành `a3e02afe8f3d5369` (`Client/_build/go88-2712z`, client `dfe04d110`, 12.308 tệp, chỉ 65 tệp mới) thay `c28354fd22e1faf9` lúc 20:06. Chủ dự án đã cho phép từ trưa ("Phát hành khi kiểm xong"). Trang thật tải 162 phản hồi, không tệp hỏng, không dòng
+  lỗi nào ở console. Hai cổng giờ cùng chạy gói Z; gói Y không phát hành riêng.
+- Chơi thử trước trên đúng bản đó, mười pha: `numbergame` · `russianroulette` · `longtu` · `daovang` · `baucuabonus` · `batmon` · `hachong` · `totp` · `phone` · `lode`.
+- **Go88 bật được công tắc bot Telegram từ giờ** (admin › Hệ thống › Bot Telegram): bản cũ không có nút mở Telegram trong hộp kích hoạt số điện thoại.
+- **Ba pha đỏ oan lúc đầu, cả ba do bài chơi thử**: Long Tu đọc bàn trước khi cô chia bài lật lá đầu; Lô Đề 302 đòi câu "Hiện chưa có kết quả!" trong khi sau 18:35 bảng của hôm nay đã có thật; Number Game bấm lúc máy quá tải. Bài Lô Đề giờ so bảng trên game với
+  bảng đã lưu, từng số một.
+- **Cạm bẫy**: `psql.exe` trên Windows đọc tham số theo bảng mã của máy, nên câu hỏi mang chữ có dấu (`'Miền Bắc'`) ra 0 dòng mà không báo lỗi. Hỏi theo mã số, hoặc đưa câu lệnh qua stdin.
+
 ## 2026-12-27 — Lượt 30: trang chỉnh cầu của Sicbo Dragon, Ăn Khế Trả Vàng vào lại giữa phiên được (lead)
 
 - `789b338ee`, Hitclub 19:17, Go88 19:21, game-probe PASS 63 game ở cả hai cổng, 0 lỗi ở mọi container. 2407 và 624 vẫn đóng, chờ bài chơi thử đạt.
