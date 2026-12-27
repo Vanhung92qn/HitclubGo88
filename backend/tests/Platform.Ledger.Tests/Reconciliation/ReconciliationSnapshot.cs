@@ -87,6 +87,12 @@ AviatorGameKeepsItsSchedule
 AviatorPopRoundIsItsPopAndLosesNoBet
 AviatorPopSharedEveryWallet
 AviatorAutoRateReachedIsNeverLost
+Cc30SlotStepMovedAsItSays
+Cc30SlotSessionHasOnlyItsSteps
+Cc30SlotStepsLeadToTheSession
+Cc30SlotPoolMovesOnlyWithItsSessions
+Cc30SlotPoolHoldsItsSeed
+Cc30SlotPoolMovedByItsTier
 SlotDayMatchesItsRawRows
 LoDeEndedDrawEscrowIsEmpty
 LoDeLiveDrawEscrowHoldsItsTickets
@@ -240,6 +246,7 @@ ReferenceKindHasItsChecks
 AccountKindHasItsChecks
 ClosedSwitchSql
 OrphanEscrowNoticeSql
+Cc30SlotWaitingNoticeSql
 SlotDayMissingNoticeSql
 BanCaIdleNoticeSql
 MoneyAdjustmentWaitingNoticeSql
@@ -334,6 +341,12 @@ caeeb25301fa SELECT r.id,
 0a493a805587 SELECT r.id,
 4572025fe035 SELECT p.id,
 5f53e6bc0a1c SELECT b.id,
+e7331d50ab53 SELECT t.session_id,
+121d31a4df05 SELECT x.reference_id,
+5a8d2281ec85 SELECT s.id,
+1591d4328385 SELECT a.owner_id,
+b5bd5712ed5d SELECT p.id,
+b3296c734549 SELECT t.session_id,
 c660d8da1d02 WITH horizon AS (
 96a7296c5960 SELECT d.id,
 da7f6a1717ae SELECT d.id,
@@ -486,6 +499,7 @@ c91665f53797 SELECT v.subject, v.detail, count(*) OVER ()
 7cae2eb7a957 SELECT k.code::bigint,
 8d106b62f6ed SELECT s.game_id::bigint,
 6beebf871e94 SELECT a.owner_id,
+8d9720ffbe76 SELECT s.id,
 4adc82e4231b WITH horizon AS (
 4c1197473b5f SELECT s.id,
 5dd10ddaaec3 SELECT a.id,
@@ -553,6 +567,12 @@ CardSittingPaysBackItsChips books
 CardStackIsExplained books
 CardStackMovesOnlyAtTheTables books
 CardTableStackHoldsItsLiveHolds books
+Cc30SlotPoolHoldsItsSeed books
+Cc30SlotPoolMovedByItsTier books
+Cc30SlotPoolMovesOnlyWithItsSessions books
+Cc30SlotSessionHasOnlyItsSteps books
+Cc30SlotStepMovedAsItSays books
+Cc30SlotStepsLeadToTheSession books
 CompactedTableStacksNetToZero books
 CompactionBatchBalances books
 CompactionHorizonHolds books

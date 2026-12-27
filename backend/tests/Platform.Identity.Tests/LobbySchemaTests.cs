@@ -7,19 +7,47 @@ namespace Platform.Identity.Tests;
 /// What the database guarantees about the lobby schema (V035, docs/HOP-DONG-TAI-KHOAN-SANH.md §2-§3), whatever the host code
 /// does: the runtime role reads it and writes exactly the columns its commands write — a mail's read and deleted marks, the
 /// news's retraction, a player's own settings — and never deletes a row, never rewrites who a mail is for or what it says,
-/// never sets the database's clock columns. The admin role has no access yet (its grants are a later migration of its own).
+/// never sets the database's clock columns. The admin role may name the schema since V841 and touches none of its tables but the
+/// promo budget's requests (V842): its pages go through SECURITY DEFINER functions.
 /// </summary>
 public sealed class LobbySchemaTests(PostgresFixture fixture)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData("platform_app", true)]
-    [InlineData("backoffice_app", false)]
-    public async Task Schema_usage_is_the_runtime_roles_alone(string role, bool expected)
+    [InlineData("platform_app", "USAGE", true)]
+    [InlineData("backoffice_app", "USAGE", true)]
+    [InlineData("platform_app", "CREATE", false)]
+    [InlineData("backoffice_app", "CREATE", false)]
+    public async Task Schema_privileges_of_the_two_application_roles_are_the_current_set(string role, string privilege, bool expected)
     {
         await using var db = await fixture.ReadOnlyDatabaseAsync();
-        Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_schema_privilege('{role}', 'lobby', 'USAGE')"));
+        Assert.Equal(expected, await db.ScalarAsync<bool>($"SELECT has_schema_privilege('{role}', 'lobby', '{privilege}')"));
+    }
+
+    /// <summary>
+    /// The admin role holds a privilege, on the table or on a column of it, on the promo budget's requests alone (V842): it reads no
+    /// player's mail nor settings, and changes a quest through its functions only.
+    /// </summary>
+    [Fact]
+    public async Task The_admin_role_reaches_no_table_of_the_schema_but_the_promo_budgets_requests()
+    {
+        await using var db = await fixture.ReadOnlyDatabaseAsync();
+        Assert.Equal(
+            "promo_budget_move",
+            await db.ScalarAsync<string>(
+                """
+                SELECT string_agg(c.relname, ' ' ORDER BY c.relname)
+                FROM pg_class AS c
+                WHERE c.relnamespace = 'lobby'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm')
+                  AND (has_table_privilege('backoffice_app', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+                       OR has_any_column_privilege('backoffice_app', c.oid, 'SELECT, INSERT, UPDATE'))
+                """));
+        Assert.False(await db.ScalarAsync<bool>("SELECT has_any_column_privilege('backoffice_app', 'lobby.promo_budget_move', 'UPDATE')"));
+        Assert.False(await db.ScalarAsync<bool>("SELECT has_table_privilege('backoffice_app', 'lobby.promo_budget_move', 'DELETE, TRUNCATE')"));
+
+        // The look at the catalogue saw the tables: the player's own among them.
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM pg_class WHERE relnamespace = 'lobby'::regnamespace AND relkind = 'r'") >= 9);
     }
 
     [Theory]

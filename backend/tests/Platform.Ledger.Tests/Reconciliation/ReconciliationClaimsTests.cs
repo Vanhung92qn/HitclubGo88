@@ -25,15 +25,14 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
     /// <see cref="LedgerReferenceKind"/> and <see cref="AccountKind"/> with this list. Each package of step 2 adds its own.
     /// </summary>
     private static readonly (string[] References, AccountKind[] Accounts) RetiredKinds = (
-        // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508). 2B: Blackjack (13), Chắn (408), Cờ Úp (402). 2C: the cc30 slots' sessions and pools
-        // (421, 418, 412, 411, 330, 433, 431, 432, 429, 333). 2D: Keno (415), Poker AOF (426). 2E: Roulette 3D (427).
+        // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508). 2B: Blackjack (13), Chắn (408), Cờ Úp (402). 2D: Keno (415), Poker AOF (426).
+        // 2E: Roulette 3D (427). 2C took the ten Sunwin cc30 slots out, but the family's session and pool kinds came back with the
+        // Witcher (620), the first Ktek slot of this line: they are claimed again.
         [
             // 2A: Sun Rồng (501), Xèng (404), Kỳ Lân (508).
             nameof(LedgerReferenceKind.SunRongRound), nameof(LedgerReferenceKind.XengRound), nameof(LedgerReferenceKind.QilinRound),
             // 2B: Blackjack (13), Chắn (408), Cờ Úp (402).
             nameof(LedgerReferenceKind.BlackjackRound), nameof(LedgerReferenceKind.ChanRound), nameof(LedgerReferenceKind.CoUpRound),
-            // 2C: the cc30 slots.
-            nameof(LedgerReferenceKind.Cc30SlotSession),
             // 2D: Keno (415), Poker AOF (426).
             nameof(LedgerReferenceKind.KenoRound), nameof(LedgerReferenceKind.PokerHand), nameof(LedgerReferenceKind.PokerSeat),
             // 2E: Roulette 3D (427).
@@ -42,7 +41,6 @@ public sealed class ReconciliationClaimsTests(PostgresFixture fixture)
         [
             AccountKind.SunRongRoundEscrow, AccountKind.XengRoundEscrow, AccountKind.QilinRoundEscrow,
             AccountKind.BlackjackRoundEscrow, AccountKind.ChanRoundEscrow, AccountKind.CoUpRoundEscrow,
-            AccountKind.Cc30SlotJackpot,
             AccountKind.KenoRoundEscrow, AccountKind.PokerSeatStack,
             AccountKind.RouletteRoundEscrow,
         ]);

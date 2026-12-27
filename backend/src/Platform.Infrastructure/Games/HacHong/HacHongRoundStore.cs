@@ -236,10 +236,13 @@ public sealed partial class HacHongRoundStore(
     /// <list type="number">
     /// <item>while public sign-up is closed (the lab, docs/TINH-NANG-CHO-PHEP.md), the game's pending set result (taken FOR UPDATE SKIP
     /// LOCKED, marked applied);</item>
-    /// <item>with the jackpot on (<see cref="JackpotSwitch"/>), the round goes into the pool and its ask is decided
+    /// <item>with the jackpot on (<see cref="JackpotSwitch"/>), the round goes into the pool — its bets and what the virtual table showed
+    /// (<paramref name="shown"/>) — and its ask is decided
     /// (<see cref="JackpotStore.CloseRoundWithinAsync(NpgsqlConnection, NpgsqlTransaction, short, long, long, long, IReadOnlyDictionary{int, IReadOnlyList{JackpotStake}}, bool, JackpotClose, Func{int, IReadOnlyList{int}}, CancellationToken)"/>,
-    /// version 2: shared to every wallet on the asked entry; cancelled by a set result or by nobody there); popped, the round shows a
-    /// straight flush of the asked suit — so the entry the pool pays and the entry the round pays are one;</item>
+    /// version 2: shared to every wallet and every shown name on the asked entry — the names never paid; cancelled by a set result or by
+    /// nobody there); popped, the round shows a straight flush of the asked suit — so the entry the pool pays and the entry the round pays
+    /// are one. <paramref name="shown"/> null — the host cannot say who else stands on the entry —: the step is passed by, nothing goes into
+    /// the pool and the next close cancels the ask;</item>
     /// <item>otherwise, while sign-up is closed and the round has bets, auto-lose (game.result_control): of the 22,100 hands one the house
     /// keeps most on;</item>
     /// <item>otherwise the cards drawn at the open — any of the 22,100, a straight flush among them: it pays its entries and pops
@@ -250,7 +253,7 @@ public sealed partial class HacHongRoundStore(
     /// yet due on the database's clock, or the lease is not held — or was taken only AFTER the close time: no driver was there, and the
     /// round is refunded (<see cref="FreezeMissedCloseAsync"/>).
     /// </summary>
-    public async Task<HacHongClose> CloseAsync(HacHongLease lease, long roundId, CancellationToken cancellationToken)
+    public async Task<HacHongClose> CloseAsync(HacHongLease lease, long roundId, JackpotClose? shown, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         var levers = configuration is not null && IdentityOptions.RegistrationClosed(configuration);
@@ -295,11 +298,11 @@ public sealed partial class HacHongRoundStore(
             source = cards is null ? null : ResultSource.AdminSet;
         }
 
-        // 2. The jackpot: the pool grows by the round, and the ask is decided — over every wallet on its entry. The straight flush of the
+        // 2. The jackpot: the pool grows by the round, and the ask is decided — over every wallet and shown name on its entry. The straight flush of the
         // asked suit is laid here, in the one place that knows the pop happened, and is what the pop's row records as the round's result.
         JackpotPop? decided = null;
         Outcome? popped = null;
-        if (jackpotOn)
+        if (jackpotOn && shown is not null)
         {
             var wallets = await ReadWalletsByEntryAsync(connection, transaction, roundId, cancellationToken).ConfigureAwait(false);
             decided = await JackpotStore.CloseRoundWithinAsync(
@@ -311,7 +314,7 @@ public sealed partial class HacHongRoundStore(
                     wallets.Values.SelectMany(stakes => stakes).Sum(stake => stake.Amount),
                     wallets,
                     forced: source is ResultSource.AdminSet,
-                    JackpotClose.Nothing,
+                    shown,
                     gate =>
                     {
                         popped = Outcome.StraightFlush(SuitOfGate(gate), Drawer);

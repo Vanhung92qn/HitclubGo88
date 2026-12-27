@@ -44,9 +44,9 @@ public sealed class GenerationBFaqTests
             Assert.Equal(bytes, await response.Content.ReadAsByteArrayAsync(Ct));
         }
 
-        // Seen: the twenty-five images were there to serve, MD5's four, Tài Xỉu 100's two, Lô Đề's two, Xóc Đĩa's three, Aviator's,
-        // Bát Môn's two, Long Tu's and the Live tables' ten (a folder read wrongly would pass on nothing).
-        Assert.Equal(25, images.Count);
+        // Seen: the twenty-six images were there to serve, MD5's four, Tài Xỉu 100's two, Lô Đề's two, Xóc Đĩa's three, Aviator's, Bầu Cua
+        // Bonus's, Bát Môn's two, Long Tu's and the Live tables' ten (a folder read wrongly would pass on nothing).
+        Assert.Equal(26, images.Count);
         Assert.Contains(images.Keys, name => name.StartsWith("txmd5-rules-landscape-", StringComparison.Ordinal));
         Assert.Contains(images.Keys, name => name.StartsWith("taixiu-rules-portrait-", StringComparison.Ordinal));
 
@@ -86,7 +86,7 @@ public sealed class GenerationBFaqTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"/faq/{name}: {response.StatusCode}");
         }
 
-        Assert.Equal(25, images.Count);
+        Assert.Equal(26, images.Count);
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class GenerationBFaqTests
 
         // The images' folder on the portal's origin (fetchImg loads url + URLs[i]), then each help button, in the client's keys.
         Assert.Equal(
-            ["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST", "xocDia", "aviator", "8Gates", "taixiuLive", "vgmn_203", .. C5Keys],
+            ["url", "taixiuBalance", "taiXiuMD5", "taiXiuMD5GuideCheck", "lodeST", "xocDia", "aviator", "bauCuaBonus", "8Gates", "taixiuLive", "vgmn_203", .. C5Keys],
             config.Select(p => p.Key));
         Assert.Equal(ApiHost.Origin + "/faq/", config["url"]!.GetValue<string>());
         foreach (var (key, landscapePrefab, portraitPrefab, pages, portraits) in new[]
@@ -130,6 +130,7 @@ public sealed class GenerationBFaqTests
             // Three pages to turn, their numbers shown; no portrait image (the client falls back to URLs on an empty list).
             ("xocDia", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 3, 0),
             ("aviator", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
+            ("bauCuaBonus", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 0),
             ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", 2, 0),
             ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", 1, 1),
             // Long Tu asks under the client's own GAMEID.LONG_TU and opens its own prefab, so neither path is read; landscape alone.

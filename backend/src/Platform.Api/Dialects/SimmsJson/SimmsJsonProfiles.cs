@@ -5,12 +5,12 @@ using Platform.Infrastructure.Lobby;
 namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
-/// The profiles the pages load (<see cref="SimmsJsonProfile"/>), dressed as the admin set the lobby (V830, V530, V831, V483): built for the
-/// look, banners and ticker lines last read, and again when any changes. A page reads its profile once, as it loads, so a change reaches a
-/// player at their next load. All three are an extra and the profile is what a page starts from, so nothing about them makes a profile fail
-/// or wait: a read is used <see cref="Fresh"/>, the three together waited for <see cref="Budget"/> at most, and one that fails leaves what
-/// was last read — the default look, the embedded banners and no ticker line before the first —, logged at most once every
-/// <see cref="WarnEvery"/> by the error's type and SQLSTATE alone.
+/// The profiles the pages load (<see cref="SimmsJsonProfile"/>), dressed as the admin set the lobby (V830, V530, V831, V483, V834): built for
+/// the look, banners, event news and ticker lines last read, and again when any changes. A page reads its profile once, as it loads, so a
+/// change reaches a player at their next load. All four are an extra and the profile is what a page starts from, so nothing about them makes a
+/// profile fail or wait: a read is used <see cref="Fresh"/>, the four together waited for <see cref="Budget"/> at most, and one that fails
+/// leaves what was last read — the default look, the embedded banners, no event and no ticker line before the first —, logged at most once
+/// every <see cref="WarnEvery"/> by the error's type and SQLSTATE alone.
 /// </summary>
 internal sealed partial class SimmsJsonProfiles(
     SimmsJsonSite site,
@@ -20,7 +20,7 @@ internal sealed partial class SimmsJsonProfiles(
     TimeProvider time,
     ILogger<SimmsJsonProfiles> logger)
 {
-    /// <summary>How long a read of the look, banners and ticker lines is used before the next page reads them again.</summary>
+    /// <summary>How long a read of the look, banners, events and ticker lines is used before the next page reads them again.</summary>
     public static readonly TimeSpan Fresh = TimeSpan.FromSeconds(5);
 
     /// <summary>How long a page waits for the database, every read together, when they are stale.</summary>
@@ -29,7 +29,7 @@ internal sealed partial class SimmsJsonProfiles(
     /// <summary>At most one warning line this often, however many pages fail to read them.</summary>
     public static readonly TimeSpan WarnEvery = TimeSpan.FromMinutes(1);
 
-    private volatile Built _built = Built.Of(site.Origin, LobbyLook.Default, [], [], DateTimeOffset.MinValue);
+    private volatile Built _built = Built.Of(site.Origin, LobbyLook.Default, [], [], [], DateTimeOffset.MinValue);
     private long _warnedAtTicks = long.MinValue;
 
     /// <summary>The profile at <paramref name="path"/>, one of <see cref="SimmsJsonProfile.Paths"/>. Throws only when <paramref name="aborted"/> fired: the page is gone.</summary>
@@ -40,25 +40,28 @@ internal sealed partial class SimmsJsonProfiles(
         if (now - built.At >= Fresh)
         {
             // Stamped whether the reads answered or not: a database out of reach delays one page in Fresh, not every one.
-            var (look, shown, lines) = await DressAsync(built, aborted).ConfigureAwait(false);
-            _built = built = look == built.Look && Same(shown, built.Banners) && lines.SequenceEqual(built.Ticker, StringComparer.Ordinal)
+            var (look, shown, events, lines) = await DressAsync(built, aborted).ConfigureAwait(false);
+            _built = built = look == built.Look && Same(shown, built.Banners) && Same(events, built.Events) && lines.SequenceEqual(built.Ticker, StringComparer.Ordinal)
                 ? built with { At = now }
-                : Built.Of(site.Origin, look, shown, lines, now);
+                : Built.Of(site.Origin, look, shown, events, lines, now);
         }
 
         return built.Profiles[path];
     }
 
-    // The look, the banners and the ticker lines now; what was last read for whichever the database does not answer. They share one
-    // budget: a page waits Budget in all, not once over for each.
-    private async Task<(LobbyLook Look, IReadOnlyList<ShownBanner> Banners, IReadOnlyList<string> Ticker)> DressAsync(Built last, CancellationToken aborted)
+    // The look, the banners, the event news and the ticker lines now; what was last read for whichever the database does not answer. They
+    // share one budget: a page waits Budget in all, not once over for each.
+    private async Task<(LobbyLook Look, IReadOnlyList<ShownBanner> Banners, IReadOnlyList<ShownEvent> Events, IReadOnlyList<string> Ticker)> DressAsync(
+        Built last,
+        CancellationToken aborted)
     {
         using var timeout = new CancellationTokenSource(Budget, time);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(aborted, timeout.Token);
         var look = await OrLastAsync(() => looks.ReadAsync(budget.Token), last.Look, aborted).ConfigureAwait(false);
         var shown = await OrLastAsync(() => banners.ReadShownAsync(budget.Token), last.Banners, aborted).ConfigureAwait(false);
+        var events = await OrLastAsync(() => banners.ReadEventsAsync(budget.Token), last.Events, aborted).ConfigureAwait(false);
         var lines = await OrLastAsync(() => TickerAsync(budget.Token), last.Ticker, aborted).ConfigureAwait(false);
-        return (look, shown, lines);
+        return (look, shown, events, lines);
     }
 
     // The ticker lines as the game hosts build them (LobbyTickerPump): the maintenance windows to come or running first, then the admin's
@@ -107,6 +110,29 @@ internal sealed partial class SimmsJsonProfiles(
         return true;
     }
 
+    // The same for an event: its order, its line, the name its picture is served under, and what its button opens.
+    private static bool Same(IReadOnlyList<ShownEvent> read, IReadOnlyList<ShownEvent> built)
+    {
+        if (read.Count != built.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < read.Count; i++)
+        {
+            var (a, b) = (read[i], built[i]);
+            if (a.Id != b.Id || a.Type != b.Type || a.Tap != b.Tap
+                || !string.Equals(a.Title, b.Title, StringComparison.Ordinal)
+                || !string.Equals(a.TapArgument, b.TapArgument, StringComparison.Ordinal)
+                || !a.Hash.AsSpan().SequenceEqual(b.Hash))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private void Warn(Exception error)
     {
         var now = time.GetUtcNow().UtcTicks;
@@ -124,26 +150,34 @@ internal sealed partial class SimmsJsonProfiles(
         }
     }
 
-    /// <summary>The profiles of one look, one set of banners and one set of ticker lines, by path; <see cref="At"/>: when they were last read, or tried.</summary>
+    /// <summary>The profiles of one look, one set of banners, one of events and one of ticker lines, by path; <see cref="At"/>: when they were last read, or tried.</summary>
     private sealed record Built(
         LobbyLook Look,
         IReadOnlyList<ShownBanner> Banners,
+        IReadOnlyList<ShownEvent> Events,
         IReadOnlyList<string> Ticker,
         IReadOnlyDictionary<string, byte[]> Profiles,
         DateTimeOffset At)
     {
-        public static Built Of(PublicOrigin origin, LobbyLook look, IReadOnlyList<ShownBanner> banners, IReadOnlyList<string> ticker, DateTimeOffset at) =>
+        public static Built Of(
+            PublicOrigin origin,
+            LobbyLook look,
+            IReadOnlyList<ShownBanner> banners,
+            IReadOnlyList<ShownEvent> events,
+            IReadOnlyList<string> ticker,
+            DateTimeOffset at) =>
             new(
                 look,
                 banners,
+                events,
                 ticker,
-                SimmsJsonProfile.Paths.ToDictionary(path => path, path => SimmsJsonProfile.Build(origin, path, look, banners, ticker), StringComparer.Ordinal),
+                SimmsJsonProfile.Paths.ToDictionary(path => path, path => SimmsJsonProfile.Build(origin, path, look, banners, events, ticker), StringComparer.Ordinal),
                 at);
     }
 
     private static partial class LookLog
     {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "The lobby's season, links, banners or ticker lines could not be read ({ErrorType}, SQLSTATE {SqlState}): the profile keeps the ones last read (at most one line a minute)")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "The lobby's season, links, banners, events or ticker lines could not be read ({ErrorType}, SQLSTATE {SqlState}): the profile keeps the ones last read (at most one line a minute)")]
         public static partial void Unread(ILogger logger, string errorType, string sqlState);
     }
 }

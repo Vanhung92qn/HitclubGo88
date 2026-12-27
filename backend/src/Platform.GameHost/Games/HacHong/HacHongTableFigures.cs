@@ -8,8 +8,9 @@ namespace Platform.GameHost.Games.HacHong;
 /// <summary>
 /// The ONE place Hắc Hồng's table crowd is read (docs/cong/go88/HOP-DONG-HAC-HONG.md §6.3): every number "of the table" — the entries'
 /// <c>bs[].v</c> of 5000 and 5007, the seats <c>tPs</c> and their chips <c>ps</c>, how many are at the table (<c>tTU</c>) — and the players
-/// 5016 lists. Today it reads the real players alone (<see cref="HacHongRealTableFigures"/>); a crowd shown beside them comes here, and
-/// nowhere else, without touching the money. A player's OWN stakes (the <c>b</c> of 5000 and 5002) never come through it: they are read
+/// 5016 lists. <see cref="HacHongRealTableFigures"/> reads the real players; with the virtual table on,
+/// <see cref="HacHongVirtualTableFigures"/> wraps it and adds the crowd shown beside them — here, and nowhere else, without touching the
+/// money. A player's OWN stakes (the <c>b</c> of 5000 and 5002) never come through it: they are read
 /// from the database for that player — what is shown of a crowd is never a real player's bet.
 /// </summary>
 internal interface IHacHongTableFigures

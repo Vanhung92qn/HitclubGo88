@@ -74,13 +74,14 @@ public sealed class SlotSectionAdminTests(PostgresFixture fixture)
         using var overview = JsonDocument.Parse(await h.Section.OverviewAsync(Ct));
         var tiles = overview.RootElement.GetProperty("games").EnumerateArray().ToDictionary(t => t.GetProperty("gameId").GetInt32());
         // Every game with a pool: Mini Poker, Kim Cương AnyTwo (2202, V571), Thần Tài WildPops (2204, V608), Mèo Tài Lộc (605, V860) and
-        // Tây Du Ký (606, V870), and the sixteen V732 took the switches of, whose pools stay until step 4 — closed. The harness opens 199
-        // and 2202.
-        Assert.Equal(21, tiles.Count);
+        // Tây Du Ký (606, V870), The Witcher (620, V960), and the sixteen V732 took the switches of, whose pools stay until step 4 — closed.
+        // The harness opens 199 and 2202.
+        Assert.Equal(22, tiles.Count);
         Assert.True(tiles[199].GetProperty("open").GetBoolean());
         Assert.True(tiles[2202].GetProperty("open").GetBoolean());
         Assert.False(tiles[2204].GetProperty("open").GetBoolean());
         Assert.False(tiles[606].GetProperty("open").GetBoolean());
+        Assert.False(tiles[620].GetProperty("open").GetBoolean());
         Assert.False(tiles[421].GetProperty("open").GetBoolean());
         Assert.False(tiles[202].GetProperty("open").GetBoolean());
 

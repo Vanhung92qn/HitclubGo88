@@ -304,6 +304,62 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
 - Vì sao API mà không phải tệp tĩnh trong bản build client: tên ảnh sinh cùng chỗ với hồ sơ (một commit đổi cả hai), kiểm được qua HTTP, không
   cần build client.
 
+### 3.4 Popup sự kiện — chỗ duy nhất hiện được "tin tức" (V834)
+
+Phiếu đợt 4 chat 01 việc 5 hỏi "tin tức". Đọc mã client thì **nút Tin tức ở đầu sảnh và trong bàn đã chết ở cả hai cổng**, không hồ sơ nào bật
+lại được:
+
+| Chỗ bấm | Hitclub | Go88 | Việc nó làm |
+|---|---|---|---|
+| Nút trên cùng sảnh | `T639/HeaderUi.ts:258-266` | `T638/HeaderUi.ts:310-318` | cả nhánh `if` lẫn `else` đều `showPopupMessageUtil("Tính năng sắp ra mắt !")` |
+| Nút trong bàn | `T639/RoomController.ts:217` | `T638/RoomController.ts:227` | cùng một câu |
+
+Hai chỗ client **thật sự** vẽ được tin của nhà vận hành:
+
+1. **Popup sự kiện** — tab "Sự kiện" của popup Nhiệm vụ (`OnClickNhiemVu(3)`, `T589/LobbyViewController.ts:1632-1647`; banner `"events"` cũng
+   mở đúng tab này, `T588/BannerActionHandler.ts:70-72`). Nó đọc `profile.popupEventConfig.lsEvents` (`T607/RMCPopupEventConfig.ts:14-16`,
+   `T587/TabEventController.ts:37-56`) ⇒ **ảnh + nút**. Đây là chỗ phiếu chốt cho tin có ảnh.
+2. **Hộp thư, tab `system`** — `GET /api/inbox/system` (xem §3.5): tin **chỉ có chữ**.
+
+Hình dạng một mục `lsEvents[i]` (tên ô **bất di bất dịch**, chép từ mã client):
+
+| Ô | Client đọc ở đâu | Ta gửi gì |
+|---|---|---|
+| `title` | `T587/ItemEventTitleData.ts` `init` → `lblTitle.string` | tên tin, 1–30 ký tự (cột trái của popup) |
+| `url` | `T587/ItemEventMainContentController.ts:20-24` → `cc.loader.load(getImageURLConfig() + url)` | tên tệp ảnh `<id>-<băm16>.<png\|jpg>` |
+| `images_url` (khoá gốc) | `getImageURLConfig()` = `getConfig("images_url")` | `https://<tên miền>/banner/` — **phải có**, thiếu thì client tải `"null<tên>"` rồi hiện "Chi tiết sẽ được cập nhật sớm." |
+| `isEnable` | `TabEventController.initEventButton` :57-74 | luôn `true` (tin tắt hoặc chưa tới giờ thì không gửi) |
+| `interactable` | `setupCurrentEvent` :129-139 → `btnContent.interactable` | `false` khi lệnh bấm là "không làm gì" (nút xám, bấm không được) |
+| `indexPrefab` | :62-71 (đổi prefab bố cục) | `-1` — bố cục mặc định; prefab tuỳ biến là của chính client |
+| `eventType` · `gameid` | `onClickedContentBtn` :75-128 | `""` / `"nap"` / `"game"` và id ô sảnh |
+
+- **Chỉ ba lệnh bấm**: không làm gì (0), mở Nạp (3), mở ô sảnh (2). `switch` của client còn `rut`, `codepay`, `thecao`, `vidientu`,
+  `giftcode`, `p2p`, `bannerfull` nhưng chúng đòi thêm cấu hình dây này không gửi (`indexNapTab`, `sbConfig`) ⇒ CHECK của bảng chặn.
+- **Ảnh vẽ RAW**: `assets/_frompack/PopupEventsDaily.prefab` node 58 `content_event` 706 × 441 với `cc.Sprite _sizeMode: 2` ⇒ ảnh **không bị kéo
+  giãn**; lớn hơn khung thì tràn ra ngoài popup. Nên trang admin **từ chối ảnh quá 706 × 441** (`past_event_frame`), còn nhỏ hơn thì nhận (vẽ
+  giữa khung, thừa viền). Khác hẳn banner sảnh (CUSTOM, luôn kéo giãn). Hai cổng prefab giống hệt nhau.
+- **Lưu ở đâu**: cùng bảng `game.lobby_banner`, thêm cột `spot` (0 băng banner, 1 popup sự kiện) và `title` (V834) — cùng một thứ "ảnh admin
+  tải lên, có thứ tự, bật/tắt, cửa sổ giờ, lệnh bấm", nên dùng lại tuyến ảnh `/banner/<tên>`, `BannerPictureReader`, và `admin_lobby_banners()`.
+  Mỗi danh sách đánh số và đếm trần (10) **riêng**; mọi hàm ghi của một danh sách đều có `AND spot = …` nên lệnh của danh sách này không bao giờ
+  chạm hàng của danh sách kia.
+
+### 3.5 Tin chữ vào hộp thư, tab `system` (V833)
+
+- Hộp thư của client **không có tab system nhìn thấy được**: `T621/PopupMail.ts:64-109` gọi `api_inbox_user` rồi `api_inbox_system` và nối hai
+  câu trả lời thành **một** danh sách (`n = n.concat(e.data)`), sắp theo `id` giảm dần (:110-128). `type` chỉ quyết định bộ đếm nào giảm khi đọc
+  (`T621/ItemMail.ts`). Nên tin của admin phục vụ như thư người gửi `SYSTEM`, và **id tin = `news.id + 1e15`** để không bao giờ đụng id thư
+  (đọc/xoá định tuyến theo ngưỡng đó; tổng vẫn dưới 2^53 − 1 của JavaScript, CLAUDE.md §3.2 điều 13). Id lớn hơn ⇒ tin luôn nằm **trên** thư
+  riêng, như tin ghim.
+- Chỉ tin **của admin** (`lobby.news.source = 0`) vào hộp thư; tin tự sinh (nổ hũ, bảng vàng) để nguyên cho danh sách tin của Sunwin, nếu không
+  thì hộp thư ngập.
+- `lobby.news` là MỘT hàng cho mọi người ⇒ trạng thái đọc/xoá theo từng người ở bảng `lobby.news_state` (khoá chính `(news_id, player_id)`);
+  "xoá" là **ẩn riêng người đó**, tin vẫn còn với người khác.
+- Chuông: mỗi lần đăng tin, `LobbyMember.OfferNewNews` tăng `NewsPublishes` và gọi `ILobbyListener.NewsPublished()`; dây nào tự đếm hộp thư
+  bằng lời gọi riêng (`ISocketDialect.CountsInboxByItself`, đúng dây đời B) thì được huých `cmd 7 t=3` ⇒ client hỏi lại `inbox/count`. Dấu
+  `NewNews` của cmd 104 chỉ bật được **một lần** nên không nói gì về tin thứ hai; dây Sunwin không đổi một byte.
+- Mốc "đã kể tới đâu" lấy **lúc đăng nhập**, không phải lúc đẩy lần đầu: tin đăng sau khi đăng nhập vẫn được huých, kể cả khi cú huých đó là
+  lần đẩy đầu tiên của socket (`SocketSession._newsAtJoin`).
+
 ## 4. Test và đột biến
 
 - `GenerationBLobbyTests` (25 bài; giá trị viết TAY từ client và bản bắt):

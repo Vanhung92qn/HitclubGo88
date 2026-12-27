@@ -5,9 +5,10 @@ import * as api from './api'
 import type { LobbyBanner, LobbyBannerBoard, LobbyBannerRules } from './api'
 import './banners.css'
 
-// "Banner sảnh" (V530, V831; the owner 2026-12-26, ticket 01 of batch 4): the banners the Hitclub and Go88 lobby shows, changed here with no
-// client build. A banner is uploaded OFF, given what a tap does, then turned on. The clients read the profile once, as the page loads, so a
-// change reaches a player at their next load. Every player-facing word below is the client's own — this page adds none.
+// "Banner sảnh" (V530, V831, V834; the owner 2026-12-26, ticket 01 of batch 4): the pictures the Hitclub and Go88 lobby shows, changed here
+// with no client build — the banner strip above the tiles, and the news of the event popup ("Nhiệm vụ" → "Sự kiện"). Either is uploaded OFF,
+// given what its touch does, then turned on. The clients read the profile once, as the page loads, so a change reaches a player at their next
+// load. Every player-facing word below is the client's own — this page adds none.
 //
 // The live-chat links of V531 are not here: for these two portals the lead's "Mùa & link sảnh" page holds them (the endpoint stays for
 // Sunwin's line, which no portal of this repo serves).
@@ -145,7 +146,11 @@ const ERRORS: Record<string, string> = {
   unreadable: 'Ảnh hỏng, không đọc được kích thước.',
   bad_size: 'Mỗi cạnh ảnh phải từ 100 đến 2048 điểm ảnh.',
   too_large: 'Ảnh lớn hơn 2 MB.',
-  full: 'Đã đủ 10 banner. Xoá bớt một cái trước.',
+  full: 'Đã đủ 10 — xoá bớt một cái trước.',
+  past_event_frame: 'Ảnh lớn hơn khung popup sự kiện. Popup vẽ ảnh đúng kích thước gốc nên phần thừa sẽ tràn ra ngoài.',
+  no_title: 'Phải đặt tên tin (hiện ở danh sách bên trái popup).',
+  title_too_long: 'Tên tin dài quá 30 ký tự.',
+  not_an_event_tap: 'Nút trong popup sự kiện không làm được lệnh này.',
   link_not_https: 'Link phải bắt đầu bằng https:// và không có dấu cách.',
   link_too_long: 'Link dài quá 500 ký tự.',
   not_a_lobby_tile: 'Game này không mở được từ banner (sảnh của client không có ô đó).',
@@ -188,6 +193,19 @@ function tapText(banner: LobbyBanner): string {
   if (tap.arg === 'tile') return `Mở ${tileName(banner.tapArg)}`
   if (tap.arg === 'setting') return `Mở cài đặt · ${SETTINGS[banner.tapArg ?? ''] ?? banner.tapArg}`
   return tap.label
+}
+
+// The event popup's own words for the three touches its button knows (TabEventController.onClickedContentBtn :75-128).
+const EVENT_WHERE: Record<number, string> = {
+  0: 'Nút dưới ảnh để xám, bấm không được. Dùng cho tin chỉ để đọc.',
+  3: 'Đóng popup sự kiện rồi mở popup Nạp.',
+  2: 'Đóng popup rồi vào thẳng game, như bấm ô game đó ở sảnh.',
+}
+
+// What a saved news item does, in one line.
+function eventTapText(event: LobbyBanner): string {
+  if (event.tap === 2) return `Mở ${tileName(event.tapArg)}`
+  return tapOf(event.tap)?.label ?? `Lệnh ${event.tap}`
 }
 
 type Say = (tone: 'ok' | 'fail', text: string) => void
@@ -245,7 +263,10 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
     )
   }
 
-  const showing = board.banners.filter((b) => b.showing)
+  // One table, two lists (V834): the lobby's banner strip, and the event popup's news.
+  const strip = board.banners.filter((b) => b.spot === 0)
+  const events = board.banners.filter((b) => b.spot === 1)
+  const showing = strip.filter((b) => b.showing)
   const drawn = showing.slice(0, board.rules.mostShown)
   const dropped = showing.length - drawn.length
 
@@ -263,7 +284,8 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
         <div className="bn-kpis">
           <div className="bn-kpi good"><strong>{drawn.length}</strong><span>sảnh đang vẽ</span></div>
           <div className={`bn-kpi${dropped > 0 ? ' warn' : ''}`}><strong>{showing.length}</strong><span>bật &amp; đúng giờ</span></div>
-          <div className="bn-kpi"><strong>{board.banners.length}/{board.rules.mostBanners}</strong><span>đã tải lên</span></div>
+          <div className="bn-kpi"><strong>{strip.length}/{board.rules.mostBanners}</strong><span>banner đã tải lên</span></div>
+          <div className="bn-kpi"><strong>{events.filter((e) => e.showing).length}/{events.length}</strong><span>tin sự kiện đang hiện</span></div>
         </div>
       </header>
 
@@ -275,15 +297,15 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
       )}
 
       <div className="bn-grid">
-        <Stage banners={drawn} rules={board.rules} empty={board.banners.length === 0} />
-        <AddCard rules={board.rules} full={board.banners.length >= board.rules.mostBanners} busy={busy} act={act} say={say} />
+        <Stage banners={drawn} rules={board.rules} empty={strip.length === 0} />
+        <AddCard rules={board.rules} full={strip.length >= board.rules.mostBanners} busy={busy} act={act} say={say} />
       </div>
 
       <section className="bn-card bn-wide">
         <div className="bn-ctitle">
           <div>
             <span className="bn-kicker">Theo thứ tự hiện ở sảnh</span>
-            <h2>Các banner ({board.banners.length}/{board.rules.mostBanners})</h2>
+            <h2>Các banner ({strip.length}/{board.rules.mostBanners})</h2>
           </div>
         </div>
         <ul className="bn-notes">
@@ -292,7 +314,7 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
           <li>Ảnh luôn bị <strong>kéo giãn</strong> cho vừa khung {board.rules.frameWidth} × {board.rules.frameHeight} của sảnh.</li>
         </ul>
 
-        {board.banners.length === 0 ? (
+        {strip.length === 0 ? (
           <div className="bn-void">
             <span className="bn-void-orb"><Icon name="image" /></span>
             <strong>Chưa có banner nào</strong>
@@ -300,13 +322,55 @@ export default function Banners({ onExpired }: { onExpired: () => void }): React
           </div>
         ) : (
           <ol className="bn-list">
-            {board.banners.map((banner, i) => (
+            {strip.map((banner, i) => (
               <BannerRow
                 key={`${banner.id}-${banner.imageHash}-${banner.updatedAt ?? ''}`}
                 banner={banner}
                 index={i}
-                count={board.banners.length}
+                count={strip.length}
                 drawn={drawn.some((b) => b.id === banner.id)}
+                rules={board.rules}
+                busy={busy}
+                act={act}
+                say={say}
+              />
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section className="bn-card bn-wide">
+        <div className="bn-ctitle">
+          <div>
+            <span className="bn-kicker">Popup sự kiện của sảnh</span>
+            <h2>Tin tức ({events.length}/{board.rules.mostEvents})</h2>
+          </div>
+        </div>
+        <ul className="bn-notes">
+          <li>Người chơi mở ở <strong>nút Nhiệm vụ → tab Sự kiện</strong>. Mỗi tin là <strong>một tên ở cột trái</strong> và <strong>một ảnh
+            bên phải</strong>; bấm vào ảnh thì chạy lệnh đã đặt.</li>
+          <li>Popup vẽ ảnh <strong>đúng kích thước gốc</strong>, không kéo giãn: ảnh nhỏ hơn khung {board.rules.eventWidth} × {board.rules.eventHeight} thì
+            thừa viền, lớn hơn thì tràn ra — nên trang này không nhận ảnh quá khung.</li>
+          <li>Không tin nào đang hiện thì tab Sự kiện chỉ còn dòng "chưa có sự kiện" của client.</li>
+          <li>Tin <strong>chỉ có chữ</strong> thì đăng ở trang <strong>Tin tức &amp; Thư</strong> (tab Tin tức) — nó vào hộp thư, không vào đây.</li>
+        </ul>
+
+        <EventAddCard rules={board.rules} full={events.length >= board.rules.mostEvents} busy={busy} act={act} say={say} />
+
+        {events.length === 0 ? (
+          <div className="bn-void">
+            <span className="bn-void-orb"><Icon name="image" /></span>
+            <strong>Chưa có tin sự kiện nào</strong>
+            <span>Tab Sự kiện của popup đang trống. Thêm tin đầu tiên ở trên.</span>
+          </div>
+        ) : (
+          <ol className="bn-list">
+            {events.map((event, i) => (
+              <EventRow
+                key={`${event.id}-${event.imageHash}-${event.updatedAt ?? ''}`}
+                event={event}
+                index={i}
+                count={events.length}
                 rules={board.rules}
                 busy={busy}
                 act={act}
@@ -406,7 +470,7 @@ function Stage({ banners, rules, empty }: { banners: LobbyBanner[]; rules: Lobby
 
 // The picture chosen on this machine, read here before it is sent: its size and sides, drawn into the lobby's frame on a canvas (the
 // admin site's CSP takes no blob: or data: picture; a canvas fed by createImageBitmap needs none).
-function useLocalPicture(): [File | null, { width: number; height: number } | null, string | null, (file: File | null) => void, RefObject<HTMLCanvasElement | null>] {
+function useLocalPicture(fit: 'stretch' | 'raw' = 'stretch'): [File | null, { width: number; height: number } | null, string | null, (file: File | null) => void, RefObject<HTMLCanvasElement | null>] {
   const [file, setFile] = useState<File | null>(null)
   const [sides, setSides] = useState<{ width: number; height: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -428,12 +492,18 @@ function useLocalPicture(): [File | null, { width: number; height: number } | nu
         const g = c?.getContext('2d')
         if (c && g) {
           g.clearRect(0, 0, c.width, c.height)
-          g.drawImage(bitmap, 0, 0, c.width, c.height)
+          if (fit === 'stretch') {
+            g.drawImage(bitmap, 0, 0, c.width, c.height)
+          } else {
+            // The event popup draws a picture at its own pixels, centred (sprite sizeMode RAW): shown the same way here, so an admin
+            // sees the empty margin a small picture leaves, and the overflow a big one would.
+            g.drawImage(bitmap, Math.round((c.width - bitmap.width) / 2), Math.round((c.height - bitmap.height) / 2))
+          }
         }
         bitmap.close()
       })
       .catch(() => setProblem('unreadable'))
-  }, [])
+  }, [fit])
 
   return [file, sides, problem, choose, canvas]
 }
@@ -447,6 +517,20 @@ async function localProblem(rules: LobbyBannerRules, file: File): Promise<string
     const { width, height } = bitmap
     bitmap.close()
     return width < rules.leastSide || height < rules.leastSide || width > rules.mostSide || height > rules.mostSide ? 'bad_size' : null
+  } catch {
+    return 'unreadable'
+  }
+}
+
+// Why a picture chosen here cannot be a news item, or null: a banner's reasons, and the popup's frame, which it may not pass.
+async function localEventProblem(rules: LobbyBannerRules, file: File): Promise<string | null> {
+  const problem = await localProblem(rules, file)
+  if (problem) return problem
+  try {
+    const bitmap = await createImageBitmap(file)
+    const { width, height } = bitmap
+    bitmap.close()
+    return width > rules.eventWidth || height > rules.eventHeight ? 'past_event_frame' : null
   } catch {
     return 'unreadable'
   }
@@ -687,6 +771,234 @@ function BannerRow(props: {
             <span className="bn-confirm">
               Xoá banner này?
               <button className="bn-ghost danger" disabled={busy} onClick={() => void act(() => api.deleteLobbyBanner(banner.id), 'Đã xoá banner.').then(() => setConfirming(false))}>Xoá</button>
+              <button className="bn-ghost" onClick={() => setConfirming(false)}>Không</button>
+            </span>
+          ) : (
+            <button className="bn-ghost danger" disabled={busy} onClick={() => setConfirming(true)}>Xoá</button>
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+// "Thêm tin": the picture and its line go up together — the server takes the line in the query, the picture as the body.
+function EventAddCard({ rules, full, busy, act, say }: { rules: LobbyBannerRules; full: boolean; busy: boolean; act: Act; say: Say }): ReactNode {
+  const [file, sides, problem, choose, canvas] = useLocalPicture('raw')
+  const [title, setTitle] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const past = sides !== null && (sides.width > rules.eventWidth || sides.height > rules.eventHeight)
+  const blocked = !file || !sides || problem !== null || past || file.size > rules.mostBytes || title.trim() === ''
+
+  async function add(): Promise<void> {
+    if (!file) return
+    if (await act(() => api.addLobbyEvent(file, title.trim()), 'Đã thêm tin (đang tắt). Chọn lệnh bấm rồi bật nó lên.')) {
+      choose(null)
+      setTitle('')
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  return (
+    <div className="bn-add">
+      <div className={`bn-frame wide${file && sides ? ' filled' : ''}`}>
+        <canvas ref={canvas} width={rules.eventWidth} height={rules.eventHeight} />
+        {!(file && sides) && <span>Khung {rules.eventWidth} × {rules.eventHeight}</span>}
+      </div>
+      <div className="bn-add-side">
+        <label className="bn-field">
+          <span>Tên tin (cột trái của popup, tối đa {rules.mostTitleLength} ký tự)</span>
+          <input value={title} maxLength={rules.mostTitleLength} onChange={(e) => setTitle(e.target.value)} placeholder="Khuyến mãi cuối tuần" />
+        </label>
+        <p className="bn-hint">
+          Ảnh <strong>PNG hoặc JPEG</strong>, <strong>không lớn hơn {rules.eventWidth} × {rules.eventHeight} px</strong> (popup vẽ đúng kích
+          thước gốc). Tối đa 2 MB; nên dưới 500 KB để điện thoại tải nhanh.
+        </p>
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg"
+          className="bn-file"
+          onChange={(e) => choose(e.target.files?.[0] ?? null)}
+        />
+        {file && sides && (
+          <div className="bn-checks">
+            <span className="bn-tag">{sides.width} × {sides.height} · {kb(file.size)}</span>
+            {file.size > rules.mostBytes && <span className="bn-tag bad">Quá 2 MB — không lưu được</span>}
+            {file.size <= rules.mostBytes && file.size > rules.heavyBytes && <span className="bn-tag warn">Trên 500 KB — điện thoại tải chậm</span>}
+            {past && <span className="bn-tag bad">Lớn hơn khung popup</span>}
+          </div>
+        )}
+        {problem && <p className="bn-warn">{errorText(problem)}</p>}
+        <button
+          className="bn-primary"
+          disabled={busy || full || blocked}
+          onClick={() => (full ? say('fail', errorText('full')) : void add())}
+        >
+          {busy ? <span className="bn-spin" aria-hidden="true" /> : <Icon name="image" />} {full ? `Đã đủ ${rules.mostEvents} tin` : 'Tải tin lên'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function EventRow(props: {
+  event: LobbyBanner
+  index: number
+  count: number
+  rules: LobbyBannerRules
+  busy: boolean
+  act: Act
+  say: Say
+}): ReactNode {
+  const { event, index, count, rules, busy, act, say } = props
+  const [title, setTitle] = useState(event.title ?? '')
+  const [tap, setTap] = useState(event.tap)
+  const [tile, setTile] = useState(event.tap === 2 ? event.tapArg ?? '' : '')
+  const [startsAt, setStartsAt] = useState(toVnInput(event.startsAt))
+  const [endsAt, setEndsAt] = useState(toVnInput(event.endsAt))
+  const [confirming, setConfirming] = useState(false)
+  const replace = useRef<HTMLInputElement>(null)
+
+  const argument = tap === 2 ? tile : ''
+  const settings = (enabled: boolean): api.LobbyEventSettings => ({
+    title: title.trim(),
+    tap,
+    argument: argument === '' ? null : argument,
+    enabled,
+    startsAt: fromVnInput(startsAt),
+    endsAt: fromVnInput(endsAt),
+  })
+  // The switch turns the news item AS SAVED on or off: an edit not saved yet never goes live through it, nor blocks it.
+  const saved = (enabled: boolean): api.LobbyEventSettings => ({
+    title: event.title ?? '',
+    tap: event.tap,
+    argument: event.tapArg,
+    enabled,
+    startsAt: event.startsAt,
+    endsAt: event.endsAt,
+  })
+  const dirty =
+    title.trim() !== (event.title ?? '') ||
+    tap !== event.tap ||
+    (argument === '' ? null : argument) !== event.tapArg ||
+    startsAt !== toVnInput(event.startsAt) ||
+    endsAt !== toVnInput(event.endsAt)
+  const incomplete = title.trim() === '' || (tap === 2 && tile === '')
+  const now = Date.now()
+  const state = !event.enabled
+    ? { tone: 'off', text: 'Đang tắt' }
+    : event.showing
+      ? { tone: 'on', text: 'Đang hiện' }
+      : event.startsAt && Date.parse(event.startsAt) > now
+        ? { tone: 'wait', text: `Hiện từ ${vnText(event.startsAt)}` }
+        : { tone: 'off', text: 'Đã hết giờ' }
+  const named = new Set(TILES.flatMap((g) => Object.keys(g.items)))
+  const past = event.width > rules.eventWidth || event.height > rules.eventHeight
+
+  async function changeImage(file: File | null): Promise<void> {
+    if (!file) return
+    const problem = await localEventProblem(rules, file)
+    if (problem) {
+      say('fail', errorText(problem))
+    } else {
+      await act(() => api.setLobbyEventImage(event.id, file), 'Đã thay ảnh.')
+    }
+    if (replace.current) replace.current.value = ''
+  }
+
+  return (
+    <li className={`bn-row ${state.tone}`}>
+      <div className="bn-row-pic wide">
+        <span className="bn-row-no">{index + 1}</span>
+        <div className="bn-frame small wide filled">
+          <img src={api.lobbyBannerImageUrl(event)} alt={event.title ?? `Tin ${index + 1}`} />
+        </div>
+        <div className="bn-checks">
+          <span className="bn-tag">{event.width} × {event.height} · {kb(event.bytes)}</span>
+          {past && <span className="bn-tag bad">Lớn hơn khung popup — ảnh tràn ra ngoài</span>}
+        </div>
+      </div>
+
+      <div className="bn-row-body">
+        <div className="bn-row-head">
+          <span className={`bn-state ${state.tone}`}>{state.text}</span>
+          <span className="bn-tag">{eventTapText(event)}</span>
+          <span className="bn-meta">#{event.id} · {vnText(event.updatedAt ?? event.createdAt)} · {(event.updatedBy ?? event.createdBy).replace(/^admin:/, '')}</span>
+        </div>
+
+        <div className="bn-form">
+          <label className="bn-field">
+            <span>Tên tin (tối đa {rules.mostTitleLength} ký tự)</span>
+            <input value={title} maxLength={rules.mostTitleLength} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="bn-field">
+            <span>Khi bấm vào ảnh</span>
+            <select value={tap} onChange={(e) => setTap(Number(e.target.value))}>
+              {TAPS.filter((t) => rules.eventTaps.includes(t.value)).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </label>
+          {tap === 2 && (
+            <label className="bn-field">
+              <span>Game</span>
+              <select value={tile} onChange={(e) => setTile(e.target.value)}>
+                <option value="">— Chọn game —</option>
+                {TILES.map((g) => (
+                  <optgroup key={g.group} label={g.group}>
+                    {Object.keys(g.items)
+                      .filter((id) => rules.lobbyTiles.includes(id))
+                      .map((id) => <option key={id} value={id}>{g.items[id]}</option>)}
+                  </optgroup>
+                ))}
+                {rules.lobbyTiles.some((id) => !named.has(id)) && (
+                  <optgroup label="Ô khác của sảnh">
+                    {rules.lobbyTiles.filter((id) => !named.has(id)).map((id) => <option key={id} value={id}>{id}</option>)}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+          )}
+          <p className="bn-where">{EVENT_WHERE[tap] ?? tapOf(tap)?.where}</p>
+          <div className="bn-window">
+            <label className="bn-field">
+              <span>Hiện từ (giờ VN, để trống = ngay)</span>
+              <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+            </label>
+            <label className="bn-field">
+              <span>Đến (để trống = mãi)</span>
+              <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />
+            </label>
+          </div>
+        </div>
+
+        <div className="bn-row-actions">
+          <button
+            className="bn-primary small"
+            disabled={busy || !dirty || incomplete}
+            onClick={() => void act(() => api.setLobbyEvent(event.id, settings(event.enabled)), 'Đã lưu tin.')}
+          >
+            <Icon name="check" /> Lưu
+          </button>
+          <button
+            className={`bn-switch${event.enabled ? ' on' : ''}`}
+            role="switch"
+            aria-checked={event.enabled}
+            title={event.enabled ? 'Đang bật — bấm để tắt' : 'Đang tắt — bấm để bật'}
+            disabled={busy}
+            onClick={() => void act(() => api.setLobbyEvent(event.id, saved(!event.enabled)), event.enabled ? 'Đã tắt tin.' : 'Đã bật tin.')}
+          >
+            <i />
+          </button>
+          <button className="bn-icon-btn" title="Lên" disabled={busy || index === 0} onClick={() => void act(() => api.moveLobbyBanner(event.id, true), 'Đã đổi thứ tự.')}>↑</button>
+          <button className="bn-icon-btn" title="Xuống" disabled={busy || index === count - 1} onClick={() => void act(() => api.moveLobbyBanner(event.id, false), 'Đã đổi thứ tự.')}>↓</button>
+          <label className="bn-ghost">
+            Thay ảnh
+            <input ref={replace} type="file" accept="image/png,image/jpeg" hidden onChange={(e) => void changeImage(e.target.files?.[0] ?? null)} />
+          </label>
+          {confirming ? (
+            <span className="bn-confirm">
+              Xoá tin này?
+              <button className="bn-ghost danger" disabled={busy} onClick={() => void act(() => api.deleteLobbyBanner(event.id), 'Đã xoá tin.').then(() => setConfirming(false))}>Xoá</button>
               <button className="bn-ghost" onClick={() => setConfirming(false)}>Không</button>
             </span>
           ) : (

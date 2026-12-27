@@ -36,6 +36,12 @@ public sealed record LobbyBannerSettings(BannerAction Action, string? Link, int?
 public sealed record LobbyBannerTapSettings(BannerTap Tap, string? Argument, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
 
 /// <summary>
+/// An event of the lobby's event popup (V834): its line in the popup's list, what its button opens
+/// (<see cref="BannerTapTargets.EventTaps"/>), its window and whether it is on.
+/// </summary>
+public sealed record LobbyEventSettings(string Title, BannerTap Tap, string? Argument, bool Enabled, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt);
+
+/// <summary>
 /// The lobby's banners and customer-care links at the admin panel (V530, V531; the owner 2026-11-27), connected as backoffice_app: each
 /// change through a SECURITY DEFINER function (news_mail_writer) with its audit row, in one transaction; the lists and the preview's picture
 /// through admin_board_reader's reads. A picture is checked with the one rule (<see cref="BannerImages.Read"/>), a tap with
@@ -57,6 +63,12 @@ public sealed class LobbyBannerAdmin(NpgsqlDataSource dataSource)
     /// banner past it without a word (BannerController.ts:81-93 initData, both clients). The page warns past the fifth shown.
     /// </summary>
     public const int MostShown = 5;
+
+    /// <summary>Events at the most (game.admin_add_lobby_event's cap).</summary>
+    public const int MostEvents = 10;
+
+    /// <summary>An event's line in the popup's list, in characters, as ck_lobby_banner_spot.</summary>
+    public const int MostTitleLength = 30;
 
     /// <summary>Every banner (on or off), in order, as JSON, without its picture.</summary>
     public async Task<string> ListAsync(CancellationToken cancellationToken)
@@ -108,6 +120,120 @@ public sealed class LobbyBannerAdmin(NpgsqlDataSource dataSource)
             },
             "lobby.banner.add",
             answer => (answer as long?, PictureDetail(image, picture)),
+            actorUserId,
+            ip,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Adds an event with <paramref name="image"/> at the end of the popup's list, off, with a dead button (V834). Its picture is drawn at
+    /// its own pixels, so one past the popup's frame is refused (<c>past_event_frame</c>).
+    /// </summary>
+    public Task<LobbyBannerResult> AddEventAsync(
+        byte[] image, string? title, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var line = (title ?? "").Trim();
+        if (TitleRefusalOf(line) is { } why)
+        {
+            return Task.FromResult(new LobbyBannerResult(LobbyBannerOutcome.Refused, Reason: why));
+        }
+
+        var (picture, refusal) = EventPictureOf(image);
+        if (picture is null)
+        {
+            return Task.FromResult(new LobbyBannerResult(LobbyBannerOutcome.Refused, Reason: refusal));
+        }
+
+        return WriteAsync(
+            "SELECT game.admin_add_lobby_event($1, $2, $3, $4, $5, $6)",
+            command =>
+            {
+                command.Parameters.Add(Bytes(image));
+                command.Parameters.Add(Smallint((short)picture.Type));
+                command.Parameters.Add(Int(picture.Width));
+                command.Parameters.Add(Int(picture.Height));
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = line });
+                command.Parameters.Add(By(actorUsername));
+            },
+            "lobby.event.add",
+            answer => (answer as long?, PictureDetail(image, picture)),
+            actorUserId,
+            ip,
+            cancellationToken);
+    }
+
+    /// <summary>Gives event <paramref name="id"/> a new picture (its URL changes with it); <see cref="LobbyBannerOutcome.NotFound"/> for a banner's id.</summary>
+    public Task<LobbyBannerResult> SetEventImageAsync(
+        long id, byte[] image, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var (picture, refusal) = EventPictureOf(image);
+        if (picture is null)
+        {
+            return Task.FromResult(new LobbyBannerResult(LobbyBannerOutcome.Refused, Reason: refusal));
+        }
+
+        return WriteAsync(
+            "SELECT game.admin_set_lobby_event_image($1, $2, $3, $4, $5, $6)",
+            command =>
+            {
+                command.Parameters.Add(Bigint(id));
+                command.Parameters.Add(Bytes(image));
+                command.Parameters.Add(Smallint((short)picture.Type));
+                command.Parameters.Add(Int(picture.Width));
+                command.Parameters.Add(Int(picture.Height));
+                command.Parameters.Add(By(actorUsername));
+            },
+            "lobby.event.image",
+            answer => answer is true ? (id, PictureDetail(image, picture)) : (null, null),
+            actorUserId,
+            ip,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Sets event <paramref name="id"/>'s line, what its button opens, whether it is on and its window (V834);
+    /// <see cref="LobbyBannerOutcome.NotFound"/> for a banner's id.
+    /// </summary>
+    public Task<LobbyBannerResult> SetEventAsync(
+        long id, LobbyEventSettings settings, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (EventRefusalOf(settings) is { } reason)
+        {
+            return Task.FromResult(new LobbyBannerResult(LobbyBannerOutcome.Refused, Reason: reason));
+        }
+
+        var line = settings.Title.Trim();
+        // Npgsql writes a timestamptz only from offset 0: the page sends Vietnam time (+07:00).
+        var startsAt = settings.StartsAt?.ToUniversalTime();
+        var endsAt = settings.EndsAt?.ToUniversalTime();
+        return WriteAsync(
+            "SELECT game.admin_set_lobby_event($1, $2, $3, $4, $5, $6, $7, $8)",
+            command =>
+            {
+                command.Parameters.Add(Bigint(id));
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = line });
+                command.Parameters.Add(Smallint((short)settings.Tap));
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)settings.Argument ?? DBNull.Value });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = settings.Enabled });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)startsAt ?? DBNull.Value });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)endsAt ?? DBNull.Value });
+                command.Parameters.Add(By(actorUsername));
+            },
+            "lobby.event.update",
+            answer => answer is true
+                ? (id, JsonSerializer.Serialize(new
+                {
+                    title = line,
+                    tap = (short)settings.Tap,
+                    tapArg = settings.Argument,
+                    enabled = settings.Enabled,
+                    startsAt,
+                    endsAt,
+                }))
+                : (null, null),
             actorUserId,
             ip,
             cancellationToken);
@@ -315,6 +441,40 @@ public sealed class LobbyBannerAdmin(NpgsqlDataSource dataSource)
         }
 
         return settings.StartsAt is { } starts && settings.EndsAt is { } ends && ends <= starts ? "bad_window" : null;
+    }
+
+    /// <summary>
+    /// Why <paramref name="settings"/> cannot be an event's, or null: <c>no_title</c> / <c>title_too_long</c>, a refusal of
+    /// <see cref="BannerTapTargets.EventRefusal"/> (<c>not_an_event_tap</c>, <c>not_a_lobby_tile</c>, <c>takes_no_argument</c>), or
+    /// <c>bad_window</c> (an end at or before the start).
+    /// </summary>
+    public static string? EventRefusalOf(LobbyEventSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (TitleRefusalOf(settings.Title.Trim()) is { } title)
+        {
+            return title;
+        }
+
+        if (BannerTapTargets.EventRefusal(settings.Tap, settings.Argument) is { } refusal)
+        {
+            return refusal;
+        }
+
+        return settings.StartsAt is { } starts && settings.EndsAt is { } ends && ends <= starts ? "bad_window" : null;
+    }
+
+    private static string? TitleRefusalOf(string title) =>
+        title.Length == 0 ? "no_title" : title.Length > MostTitleLength ? "title_too_long" : null;
+
+    // A picture for the event popup: the one rule every picture passes, and then the popup's frame — its sprite draws RAW, so a larger
+    // picture spills out of the popup instead of being stretched to it (BannerImages.EventWidth).
+    private static (BannerPicture? Picture, string? Refusal) EventPictureOf(byte[] image)
+    {
+        var read = BannerImages.Read(image);
+        return read.Picture is { } picture && BannerImages.IsPastEventFrame(picture.Width, picture.Height)
+            ? (null, "past_event_frame")
+            : read;
     }
 
     // Runs one write function, turning its answer into the banner it touched and the audit's detail ((null, _) = nothing done), and writes
