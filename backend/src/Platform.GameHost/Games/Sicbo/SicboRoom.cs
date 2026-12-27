@@ -1,3 +1,4 @@
+using Games.Sicbo;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
@@ -50,22 +51,26 @@ internal sealed class SicboRoom
     private long[] _seated = [];
 
     /// <summary>A table whose chat is kept in memory alone, its history every line kept: the tests'.</summary>
-    public SicboRoom(Cc30Clock clock)
-        : this(clock, null, null)
+    public SicboRoom(Cc30Clock clock, short gameId)
+        : this(clock, gameId, null, null)
     {
     }
 
+    /// <param name="gameId">The version the table plays (<see cref="SicboVariants"/>): what its bot settings and its chat's tail go by.</param>
     /// <param name="tails">The rooms' tails: the chat kept across a deploy (null: in memory alone).</param>
     /// <param name="knobs">The bot settings: how many lines a joining client gets (null: every line kept).</param>
-    public SicboRoom(Cc30Clock clock, BotChatTails? tails, IBotKnobs? knobs)
+    public SicboRoom(Cc30Clock clock, short gameId, BotChatTails? tails, IBotKnobs? knobs)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        GameId = SicboVariants.Find(gameId) is not null
+            ? gameId
+            : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
         _clock = clock;
         _chat = new Cc30ChatKept(GameId, string.Empty, ChatKept, clock, tails, knobs);
     }
 
     /// <summary>The platform's id of the game the table plays: what its bot settings and its chat's tail go by.</summary>
-    public short GameId { get; } = SicboRoundStore.GameId;
+    public short GameId { get; }
 
     /// <summary>Distinct players at the table with a socket of this host.</summary>
     public int PlayerCount

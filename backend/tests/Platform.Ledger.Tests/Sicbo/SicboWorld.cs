@@ -23,7 +23,7 @@ internal sealed class SicboWorld
     private SicboWorld(TestDatabase db, IConfiguration? configuration)
     {
         Db = db;
-        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, configuration);
+        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, SicboVariants.TaiPhuGameId, configuration);
         Players = new TaiXiuWorld(db);
     }
 
@@ -41,7 +41,7 @@ internal sealed class SicboWorld
 
     public static async Task<SicboWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboRoundStore.GameId, open: true, "the tests", "open for the tests", cancellationToken));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(SicboVariants.TaiPhuGameId, open: true, "the tests", "open for the tests", cancellationToken));
         return new SicboWorld(db, configuration);
     }
 
@@ -128,7 +128,7 @@ internal sealed class SicboWorld
         Db.ScalarAsync<long>(
             $"""
             INSERT INTO game.sicbo_result_override (game_id, round_id, die1, die2, die3, bonus_gate, bonus_multiplier, created_by)
-            VALUES ({SicboRoundStore.GameId}, {roundId}, {dice.First}, {dice.Second}, {dice.Third},
+            VALUES ({SicboVariants.TaiPhuGameId}, {roundId}, {dice.First}, {dice.Second}, {dice.Third},
                     {(bonus is { } gate ? gate.GateId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")},
                     {(bonus is { } multiplier ? multiplier.Multiplier.ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")},
                     'admin:tester')
@@ -139,7 +139,7 @@ internal sealed class SicboWorld
     public async Task ArmAutoLoseAsync(int percent, CancellationToken cancellationToken = default)
     {
         await using var insert = Db.Admin.CreateCommand(
-            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({SicboRoundStore.GameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
+            $"INSERT INTO game.result_control (game_id, auto_lose, auto_lose_percent, updated_by, updated_at) VALUES ({SicboVariants.TaiPhuGameId}, {(percent > 0 ? "true" : "false")}, {percent}, 'admin:tester', now())");
         await insert.ExecuteNonQueryAsync(cancellationToken);
     }
 

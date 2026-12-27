@@ -5,6 +5,9 @@ namespace Platform.Infrastructure.Games.Sicbo;
 /// <summary>What Sicbo's driver and bet writer ask of the database; <see cref="SicboRoundStore"/> is the one implementation.</summary>
 public interface ISicboRoundStore
 {
+    /// <summary>The canonical game id of the version whose rounds this store keeps (<see cref="SicboVariants"/>).</summary>
+    short GameId { get; }
+
     Task<SicboLease?> TryAcquireLeaseAsync(string host, Guid holderId, TimeSpan lifetime, CancellationToken cancellationToken);
 
     Task<bool> RenewLeaseAsync(SicboLease lease, TimeSpan lifetime, CancellationToken cancellationToken);

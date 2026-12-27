@@ -99,7 +99,7 @@ internal static class SicboNarration
     /// The table's facts with the rounds whose result has been shown, newest first: the 12 last types, the last result, the
     /// last bonus and how many rounds before <paramref name="currentGn"/> it fell.
     /// </summary>
-    public static SicboTableFacts Facts(SicboOptions options, IReadOnlyList<SicboRoundRecord> shownNewestFirst, long currentGn)
+    public static SicboTableFacts Facts(SicboVariant options, IReadOnlyList<SicboRoundRecord> shownNewestFirst, long currentGn)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(shownNewestFirst);

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Games.Sicbo;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -268,7 +269,7 @@ public sealed class Cc30BotKnobsTests
 
         public static short GameIdOf(string game) => game switch
         {
-            "Sicbo" => SicboRoundStore.GameId,
+            "Sicbo" => SicboVariants.TaiPhuGameId,
             "Baccarat" => BaccaratOptions.KimTai.GameId,
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
@@ -284,9 +285,9 @@ public sealed class Cc30BotKnobsTests
                 case "Sicbo":
                 {
                     var options = SicboBotOptions.FromConfiguration(chat ? On(SicboBotOptions.EnabledKey, SicboBotOptions.ChatEnabledKey) : On(SicboBotOptions.EnabledKey));
-                    var room = new SicboRoom(cc30, tails, knobs);
+                    var room = new SicboRoom(cc30, SicboVariants.TaiPhuGameId, tails, knobs);
                     var chatter = new SicboBotChatter(room, options, clock, NullLogger.Instance, new Random(7), knobs);
-                    var crowd = new SicboCrowd(options, Calendar, CrowdUses.None, knobs);
+                    var crowd = new SicboCrowd(SicboVariants.TaiPhuGameId, options, Calendar, CrowdUses.None, knobs);
                     return new Table
                     {
                         Clock = clock,
@@ -354,7 +355,7 @@ public sealed class Cc30BotKnobsTests
         /// <summary>The top's racers' amounts at <paramref name="now"/> with <paramref name="knobs"/>: a top without a store, so only before any read.</summary>
         public static async Task<IReadOnlyList<long>> TopAsync(string game, IBotKnobs knobs, DateTimeOffset now) => game switch
         {
-            "Sicbo" => [.. (await new SicboVirtualTop(null!, null!, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
+            "Sicbo" => [.. (await new SicboVirtualTop(null!, SicboVariants.TaiPhuGameId, null!, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             "Baccarat" => [.. (await new BaccaratVirtualTop(null!, null!, BaccaratOptions.KimTai, Calendar, CrowdUses.None, knobs).StandingsAsync(now, Ct)).Select(winner => winner.Net)],
             _ => throw new ArgumentOutOfRangeException(nameof(game)),
         };
@@ -366,7 +367,7 @@ public sealed class Cc30BotKnobsTests
             IConfiguration Bots(string prefix) => On([.. keys.Select(key => $"{prefix}:Bots:{key}")]);
             return game switch
             {
-                "Sicbo" => new SicboVirtualTop(null!, null!, Calendar, CrowdUses.None, knobs, SicboBotOptions.FromConfiguration(Bots("Sicbo"))).Shows(),
+                "Sicbo" => new SicboVirtualTop(null!, SicboVariants.TaiPhuGameId, null!, Calendar, CrowdUses.None, knobs, SicboBotOptions.FromConfiguration(Bots("Sicbo"))).Shows(),
                 "Baccarat" => new BaccaratVirtualTop(null!, null!, BaccaratOptions.KimTai, Calendar, CrowdUses.None, knobs, BaccaratBotOptions.FromConfiguration(Bots("Baccarat"))).Shows(),
                 _ => throw new ArgumentOutOfRangeException(nameof(game)),
             };
