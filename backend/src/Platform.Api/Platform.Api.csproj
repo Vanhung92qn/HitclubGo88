@@ -25,6 +25,8 @@
     <EmbeddedResource Include="Dialects/SimmsJson/Faq/*.png" LogicalName="SimmsJsonFaq.%(Filename)%(Extension)" />
     <!-- The C5 tables' video page (docs/cong/THIET-KE-C5-DOI-B.md §2.14): SimmsJsonC5Player. -->
     <EmbeddedResource Include="Dialects/SimmsJson/C5Player/player.*" LogicalName="SimmsJsonC5Player.%(Filename)%(Extension)" />
+    <!-- The TV of Live Tài Xỉu 2305 and Live Xóc Đĩa 2306 (docs/cong/go88/HOP-DONG-LIVE.md §6): SimmsJsonLiveTv. SOURCES.md stays out. -->
+    <EmbeddedResource Include="Dialects/SimmsJson/LiveTv/*.html;Dialects/SimmsJson/LiveTv/*.js;Dialects/SimmsJson/LiveTv/*.css;Dialects/SimmsJson/LiveTv/*.png" LogicalName="SimmsJsonLiveTv.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

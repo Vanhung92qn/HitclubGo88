@@ -28,7 +28,7 @@ Mục lục: 0 Bảy câu đã chốt · 1 Kết nối · 2 Tài Xỉu Live · 3
 | 2 | Xóc Đĩa Live V2 (`vgmn_111`, lệnh 16000–16020, plugin `xocdia_live_v2_gateway_plugin`) | **Ngoài phạm vi**: sảnh không có lối vào (`T589/LobbyGameLaunchHandler.ts`); 2306 là V1 (`vgmn_109`, 14xxx) |
 | 3 | 15007 / 14007 gửi chung cho cả bàn hay riêng từng người | **Chung**, không có `b`: TX bỏ qua `b` của 15007, XĐ V1 chỉ đọc `b` khi có (`T774/XDLiveController.ts:1876`). Cược của chính mình đi bằng trả lời 15002 / 14002 và `bs[].b` của 15000 / 14000 |
 | 4 | Tip người chia (15017 / 14017) | L4 không tip: không gửi `tDC` ⇒ tab tip tắt (§2.2). Tip ảo (AK 74 / RK 33) là **một bước riêng sau L4** (sau L5 cũng được), có trong plan, không phải "nếu chủ muốn". **Làm 15/12** (6 điểm lead cổng duyệt): §2.4 |
-| 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước |
+| 5 | TV | Công tắc 2305 / 2306 KHÔNG mở trước vá client ẩn TV (thiết kế §6.1): không có `livestreamGames[gid]` thì TV vẫn tải `homeUrl?token=<access token>…` mỗi lần mở game (§6). Vá ghi ở `VA-CLIENT.md` của CẢ HAI cổng, đánh dấu CHỜ GÓI, là mục bảo mật đi trước. **Từ 27/12 hai bàn CÓ hình** (§6) |
 | 6 | Game đóng công tắc | `errC: 10005` trong 15000 / 14000 / 15005 / 15006 / 15007 ⇒ client hiện "đang bảo trì" và sảnh đánh dấu bảo trì; 15002 / 14002 / 14010 khi đóng ⇒ cmd 1, không ghi gì (§7). Bài e2e có ca "đóng" |
 | 7 | Lịch sử cược XĐ | ~~Vá client, ô `result.d1`~~ — **đổi (lead cổng, 14/12 tối)**: popup lịch sử XĐ không có cột "Kết quả", `lbResult2` đè lên "Chi Tiết Chơi" ⇒ bỏ vá L2. Server ghi kết quả vào chữ `game_your_bet` (hai dòng, luật tóm ở §5); không gửi `result`, không bao giờ giả `dice1..3` |
 
@@ -342,7 +342,21 @@ CHỈ dòng 1 (xúc xắc và Tài / Xỉu là của ô, `:22-43`); huỷ-hoàn 
 `setTVUrl()` chạy mỗi lần mở game (G `TXLiveController.ts:117`; `T774/XDLiveController.ts:369`) và dựng
 `homeUrl + urlHtml + "?token=" + <access token> + "&enableSound=…" + … + "&zoneName=…"` (G `TXLiveController.ts:1233-1272`;
 `XDLiveController.ts:1538-1577`). Không có `livestreamGames[gid]` ⇒ `urlHtml` rỗng ⇒ iframe mở trang chủ của cổng với token trong query;
-có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Hai game không có video (thiết kế §6 câu 2) ⇒ vá client ẩn TV trước khi mở công tắc.
+có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Vá client L1 (14/12): không có mục thì ẩn TV, không tải gì.
+
+**Hai bàn có hình từ 27/12** (chủ: "giữ trọn HITCLUB", vào game là phát luôn). Hồ sơ gửi `livestreamGames` cho `vgmn_110` và `vgmn_109`
+(`SimmsJsonLiveTv.Games`), `urlHtml` là trang của api `/live/tv/tv.html?game=2305|2306`; client nối `&token=…&jwt=…` vào sau.
+
+- `tv.html` (cùng origin với cổng) xoá hai mã đăng nhập khỏi địa chỉ của nó, không đọc, không gửi đi đâu; vẽ lớp chờ, tên người chia và quà
+  tip theo lời client (`sendDataWebview`: `showDealerName`, `addEffectTipBuble` với `iId` 1–13); các lời khác bỏ qua.
+- Hình nằm trong khung con `picture.html` **không có origin** (`sandbox="allow-scripts"`), chạy trình phát của nanocosmos và mở socket tới máy
+  chủ phát lại của bên thứ ba (`txhit`, `xdhit`): nguồn, cách tìm ra và rủi ro ở `backend/src/Platform.Api/Dialects/SimmsJson/LiveTv/SOURCES.md`.
+  Cửa cổng cho riêng trang này một CSP (`@genbTvPicture`); CSP của các trang còn lại không đổi.
+- 🔴 Đừng nối thẳng từ `tv.html`: khung không origin là thứ giữ cho mã bên ngoài không đọc được phiên đăng nhập và máy chủ kia không biết tên
+  miền của cổng.
+- Máy chủ kia tắt ⇒ TV báo đang kết nối lại và thử thưa dần (2 giây tới 60 giây). Ván, cược, hũ không đọc gì ở đây.
+- Đo 27/12 trên Chrome: từ lúc mở tới khung hình đầu 6,7 giây (2305) và 9,9 giây (2306), phần lớn là chờ khung khoá của luồng; người chơi đã
+  chạm trang thì có tiếng ngay, chưa chạm thì phát câm và có nút loa.
 
 ## 7. Lỗi và bảo trì
 

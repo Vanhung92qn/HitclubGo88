@@ -277,7 +277,7 @@ Plan cũ dưới đây giữ để tham khảo, không làm nữa.
 - Lệnh (DOI-CHIEU §6 việc 5): ảnh chụp 15000 / 14000 (`htr`, `bs`, `gS`, `rmT`, `tFB`, `tFP`, `wm` ở pha trả thưởng — Go88 đọc, Hitclub bỏ qua),
   mở ván 15005 / 14005, kết quả 15006 / 14006 (`wm` riêng từng người), tổng cửa 15007 / 14007, trả cược 15002 / 14002, cược lại 15010 / 14010,
   chat 15008 / 14008, lịch sử hũ 15011 / 14011 và các ô hũ (L5), vào / ra 15012 / 15013, `ps` 14016, tip 15017, 15019; lỗi `errC` 10005, `c` 3006 / 3007.
-- Hồ sơ `configLivestream` (`urlCustomLiveGames`, không `livestreamGames[gid]` vì không video, `timeForBetting…` / `timeNgungCuoc…`, `pheXDLive`
+- Hồ sơ `configLivestream` (`urlCustomLiveGames`, không `livestreamGames[gid]` vì không video (từ 27/12 có: §6 câu 2), `timeForBetting…` / `timeNgungCuoc…`, `pheXDLive`
   theo §6 câu 1, `siteKey` riêng); socket mini 10003 / 10004 cho ô sảnh; REST `getSlotsTransactionURL?game_id=vgmn_110|vgmn_109`.
 - Chốt riêng: `wm` chỉ gửi cho chính người đó, không lộ cược / số dư người khác (đột biến gửi `wm` cho cả bàn ⇒ đỏ); cược sau hạn theo đồng hồ
   server bị từ chối, không ghi gì; ván không kết quả hoàn đúng một lần qua chuyển trạng thái có điều kiện (`docs/THIET-KE-LIVE.md` §5.6).
@@ -436,6 +436,8 @@ câu trả lời đó; câu 2, 5 lead cổng chốt 14/12; câu 4 (mã chuẩn) 
      2306 vẫn đóng tới khi bản sửa parser lên production (và các điều kiện khác của L4 / L5).
 2. **Video — chốt (a) tắt** (lead cổng 14/12; không phải luật trong ảnh nên giữ): không `livestreamGames[gid]` trong hồ sơ; ẩn TV bằng vá client qua làn Client. Không hỏi chủ.
    (Đã loại: V-B của 305 / 306 với trang tự host — hình bàn Sunwin không khớp ván HITCLUB; vé HITCLUB khoá tên miền + IP.)
+   **Chủ chốt lại 27/12: có hình, đúng bàn HITCLUB**, qua máy chủ phát lại của bên thứ ba như trang v.hitclubs.irish làm; hợp đồng
+   [`go88/HOP-DONG-LIVE.md`](go88/HOP-DONG-LIVE.md) §6.
 3. **Hũ — (b) bắt buộc** (lead cổng đính chính 14/12 theo lời chủ ở câu 1: ảnh luật CÓ ghi luật hũ ⇒ theo ảnh; bỏ chốt (c) "không hũ + vá
    giấu khung" trước đó). **Chủ chốt lại 26/12 cho mọi hũ**: cổng tự góp, chỉ nổ khi admin đặt; không theo lần nổ của HITCLUB. Xong ở L5 (§4, V811).
 4. **Mã chuẩn — bỏ khỏi câu hỏi chủ**: 2305 / 2306 (§5.1).

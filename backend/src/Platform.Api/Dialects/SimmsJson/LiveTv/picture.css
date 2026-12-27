@@ -1,0 +1,9 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d14; }
+#player { position: absolute; inset: 0; width: 100%; height: 100%; }
+#player video { object-fit: cover; }
+
+#sound { position: absolute; right: 2.4vw; bottom: 3.2vh; z-index: 5; width: 8vw; height: 8vw; padding: 1.7vw; box-sizing: border-box; border: .2vw solid rgba(243, 201, 105, .85); border-radius: 50%; background: rgba(10, 6, 4, .62); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#sound svg { display: block; width: 100%; height: 100%; fill: #f7dc97; stroke: #f7dc97; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sound .on, #sound .off { fill: none; }
+#sound .off { stroke: #ff7a6b; }
+#sound:not(.muted) .off, #sound.muted .on { display: none; }

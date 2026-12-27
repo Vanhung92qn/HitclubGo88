@@ -46,7 +46,7 @@ public sealed class GenerationBRestTests
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
-    /// banners and remote tile icon (the real-like lobby); the profile popup's update-info and the security tab's authenticator (chat 03 of
+    /// banners and remote tile icon (the real-like lobby); the C5 tables' video page and the two Live tables' TV; the profile popup's update-info and the security tab's authenticator (chat 03 of
     /// the fourth round); the phone popup's two commands (package 3b); and the bet history's own window, read and written at one URL
     /// (ticket 06 item 5).
     /// </summary>
@@ -61,7 +61,7 @@ public sealed class GenerationBRestTests
         "GET /api/history/bets", "GET /api/history/settings", "POST /api/history/settings",
         "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
-        "GET /banner/{name}", "GET /live/c5/{name}",
+        "GET /banner/{name}", "GET /live/c5/{name}", "GET /live/tv/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
         "POST /api/quest/list", "POST /api/quest/count", "POST /api/quest/reward", "GET /loyalty/ext/v1/profile",
     ];
@@ -182,6 +182,12 @@ public sealed class GenerationBRestTests
                 "cfWeb.isEnabledForVerifyToken: (absent) -> false",
                 "comingsoon: (absent) -> \"logdevice\"",
                 "configLivestream.isSubProtocol: (absent) -> true",
+                "configLivestream.livestreamGames.vgmn_109.siteKey: (absent) -> \"\"",
+                "configLivestream.livestreamGames.vgmn_109.urlApiAuthLive: (absent) -> \"\"",
+                "configLivestream.livestreamGames.vgmn_109.urlHtml: (absent) -> \"/live/tv/tv.html?game=2306\"",
+                "configLivestream.livestreamGames.vgmn_110.siteKey: (absent) -> \"\"",
+                "configLivestream.livestreamGames.vgmn_110.urlApiAuthLive: (absent) -> \"\"",
+                "configLivestream.livestreamGames.vgmn_110.urlHtml: (absent) -> \"/live/tv/tv.html?game=2305\"",
                 "configLivestream.urlCustomLiveGames: (absent) -> []",
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",

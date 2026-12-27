@@ -267,12 +267,14 @@ internal static class SimmsJsonProfile
             // (WSLiveGamesHandle.ts:80-92). Every key named: isSubProtocol true, as both other sockets' (the host refuses a socket with no
             // handle); urlCustomLiveGames empty, so both games share the one socket. The zone is LiveGenerationBWire.Zone of
             // Platform.Protocol, which this project does not reference: DeployConsistencyTests holds the two the same.
+            // livestreamGames: each table's TV, a page of ours (SimmsJsonLiveTv); a gid with no entry has none (the clients' patch L1).
             ["configLivestream"] = new JsonObject
             {
                 ["urlSocketLiveGames"] = origin.Wss("/ws/live"),
                 ["zoneNameLiveGames"] = "MiniGame2",
                 ["isSubProtocol"] = true,
                 ["urlCustomLiveGames"] = new JsonArray(),
+                ["livestreamGames"] = SimmsJsonLiveTv.Games(),
             },
             // The eight C5 tables (C7a; docs/cong/THIET-KE-C5-DOI-B.md §2.10): the client installs this object in place of its own fallback,
             // never merged with it (GCM:1302-1307 in Go88, :1322-1327 in Hitclub; C5GameAdapter.tableSet), so every table is named.

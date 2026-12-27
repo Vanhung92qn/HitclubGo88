@@ -126,7 +126,7 @@ public sealed partial class DeployConsistencyTests
         }
 
         // The reading saw the handles the file writes before it.
-        Assert.Equal(["handle @publicHealth {", "handle @c5Ranking {", "handle @genbRest {", "handle @genbSockets {", "handle @genbFish {"], before);
+        Assert.Equal(["handle @publicHealth {", "handle @c5Ranking {", "handle @genbTvPicture {", "handle @genbRest {", "handle @genbSockets {", "handle @genbFish {"], before);
     }
 
     /// <summary>

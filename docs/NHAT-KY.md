@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: có hình người chia, đúng bàn HITCLUB (lead)
+
+- **Việc**: chủ muốn mở game là hình phát luôn, giữ trọn HITCLUB. Vé của HITCLUB khoá tên miền, nhưng một máy chủ phát lại bên ngoài gửi nguyên
+  hai bàn đó cho ai mở socket (cách trang v.hitclubs.irish dùng). Hồ sơ nay có `livestreamGames`, api phục vụ trang TV ở `/live/tv/`.
+- **Tệp chính**: `Platform.Api/Dialects/SimmsJson/LiveTv/` (trang, và `SOURCES.md` nói nguồn), `SimmsJsonRest.LiveTv.cs`, `SimmsJsonPages.cs` (gom phần
+  phục vụ tệp nhúng với trang video C5), `deploy/portal/Caddyfile` (`@genbTvPicture`). Hợp đồng: `docs/cong/go88/HOP-DONG-LIVE.md` §6.
+- **An toàn**: hình chạy trong khung không origin với CSP riêng, nên mã bên ngoài không đọc được cookie, bộ nhớ trang hay phiên đăng nhập, và máy chủ kia
+  chỉ thấy `Origin: null`. Mã đăng nhập client ghi vào địa chỉ TV bị xoá ngay khi trang mở.
+- **Rủi ro**: máy chủ kia không phải của mình, tắt lúc nào thì mất hình lúc đó; ván, cược, hũ không phụ thuộc nó.
+- **Cạm bẫy**: trang không origin ném lỗi khi đọc `document.cookie` và `localStorage`, mà trình phát đọc cả hai lúc nạp: `picture.js` đặt bản giả trước. Trong CSP
+  của trang không origin, `'self'` không khớp gì, phải viết hẳn tên miền.
+- **Kiểm**: chạy trang thật trong Chrome với header của cửa cổng: hình lên sau 6,7 giây và 9,9 giây, có tiếng, nút loa đúng, không yêu cầu nào ra ngoài mang tên miền
+  hay mã đăng nhập; cửa cổng chạy bằng Caddy thật ở máy: riêng `picture.html` có CSP của nó. Chưa thử iPhone thật.
+
 ## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: hiện hũ thật của HITCLUB (chat 05, bước 1)
 
 - **Việc**: chủ muốn hũ hai bàn là hũ của HITCLUB, không phải hũ cổng tự góp. Bàn, ô sảnh, lịch sử hũ và trang admin giờ lấy số và các lần nổ của

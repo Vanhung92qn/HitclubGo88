@@ -231,6 +231,7 @@ internal static partial class SimmsJsonRest
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
         app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImageAsync(http, pictures, name, logger));
         app.MapGet(C5PlayerPath + "{name}", (HttpContext http, string name) => C5PlayerFile(http, name));
+        app.MapGet(LiveTvPath + "{name}", (HttpContext http, string name) => LiveTvFile(http, name));
         LiveEndpoints.MapLiveVideo(app, logger);
         return app;
     }
