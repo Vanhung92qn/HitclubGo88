@@ -168,6 +168,12 @@ internal static class LiveGenerationBNarration
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(line);
+        if (line.Kind == LivestreamChatKind.Notice)
+        {
+            // Red, without a name, as a refusal's: the pages know no other line of the room's own.
+            return new LiveGenerationBChatLine(null, line.Text ?? "", stamp, LiveGenerationBWire.SystemLine);
+        }
+
         if (line.Kind != LivestreamChatKind.Tip)
         {
             return new LiveGenerationBChatLine(line.SenderName, game.ShownChat(line.Text ?? ""), stamp, LiveGenerationBWire.PlayerLine);

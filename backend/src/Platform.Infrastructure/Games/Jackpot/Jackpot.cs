@@ -19,7 +19,7 @@ public enum JackpotPopStatus : short
     Cancelled = 3,
 }
 
-/// <summary>Who popped a jackpot: the numbers of game.jackpot_pop.origin (V772).</summary>
+/// <summary>Who popped a jackpot: the numbers of game.jackpot_pop.origin (V772, V813).</summary>
 public enum JackpotPopOrigin : short
 {
     /// <summary>An operator asked it (<see cref="JackpotPopStatus"/> 1), and the round's close decided the ask.</summary>
@@ -27,6 +27,12 @@ public enum JackpotPopOrigin : short
 
     /// <summary>The round's own result popped it by the game's rule: born popped, never asked or cancelled (Tài Xỉu 100, docs/THIET-KE-HU.md §13.8).</summary>
     Rule = 2,
+
+    /// <summary>
+    /// The jackpot of the source a live table is played on popped (2305, 2306; docs/THIET-KE-HU.md §13.10): born popped, its amount the source's,
+    /// never the game's pool.
+    /// </summary>
+    Source = 3,
 }
 
 /// <summary>

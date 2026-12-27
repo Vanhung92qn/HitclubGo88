@@ -408,9 +408,31 @@ Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009); chủ bỏ phần tự n�
 - **Hũ của cổng đứng yên** trong lúc đó: không góp, lệnh nổ mới bị từ chối (`source`), lệnh đang chờ bị huỷ ở ván quyết kế tiếp.
 - **Lần nổ của HITCLUB** ghi ở `game.live_source_pop`, mỗi ván một dòng, điền dần: kết quả ván cho biết "đã nổ" và cửa, vài phút sau lịch sử hũ
   của họ mới có số tiền. Mỗi ô ghi một lần (trigger chặn); lần báo sau khác thì giữ lần đầu, ghi số khác ở `other_*`, log Warning, hiện ở trang admin.
-- **Không suy** cửa nổ từ kết quả ván hay số tiền từ hũ của ván trước. Ô nguồn, độ trễ, bảng `eid` → cửa: `cong/go88/HOP-DONG-LIVE.md` §3.4.
-- **Lịch sử hũ** ở bàn là các lần nổ của HITCLUB đã đủ cửa và số tiền, không kèm tên người trúng.
-- 🔴 **Mới hiện số, chưa trả tiền**: bàn không báo nổ, người chơi chưa nhận gì từ các lần nổ này. Phần trả là bước 2, chờ đo.
+- **Không suy** cửa nổ từ kết quả ván. Ô nguồn, độ trễ, bảng `eid` → cửa: `cong/go88/HOP-DONG-LIVE.md` §3.4.
+- **Lịch sử hũ** ở bàn là các lần nổ của HITCLUB đã đủ cửa và số tiền, kèm tên người được chia ở bàn ta nếu lần đó đã chia.
+
+**Trả hũ HITCLUB ở bàn ta (V813; lead chốt 27/12).** Phần mỗi người = cược của mình ở cửa nổ ÷ tổng cược cửa đó trên bàn ta (người thật và khách
+ảo đã hiện) × số đã nổ. Không trần. Người thật được trả từ vốn nhà cái, một giao dịch sổ cái cho mỗi lần nổ, khoá `jackpot:pop:<id>`.
+
+| | Kết quả ván báo đủ (bàn 2306) | Kết quả ván không báo đủ (bàn 2305; 2306 khi thiếu số) |
+|---|---|---|
+| Cần gì | "đã nổ", cửa, và hũ ở kết quả ván liền trước | dòng lịch sử hũ của HITCLUB, tới sau vài phút |
+| Quyết lúc nào | ngay trước quyết toán (`ShareSourcePopAsync`) | sau khi ván của ta xong, quét 5 giây một lần (`ShareLateSourcePopAsync`) |
+| Số đem chia | hũ của ván liền trước; lịch sử tới trước thì lấy số của lịch sử | số của lịch sử |
+| Người chơi thấy | bảng nổ hũ cùng kết quả, `jpV` là phần của mình | tiền vào ví, kèm dòng chat hệ thống "Nổ hũ phiên #… cửa …: … nhận …" |
+
+- **Mỗi ván chia một lần**, dù hai cách tới theo thứ tự nào, bao nhiêu lần, hay host đổi giữa chừng: `game.live_source_pop_outcome` có khoá
+  (game, ván), `ux_jackpot_pop_round` giữ một lần nổ một ván. Lần nổ mang `origin` 3; trigger chỉ cho chèn khi đúng ván, cửa và số mà nguồn đã báo.
+- **Lịch sử tới sau khi đã chia** chỉ để đối chiếu. Khác số thì log Warning và trang admin hiện cả hai; không bù, không thu lại.
+- **Mốc bật** ở `game.live_source_pay.since`, mỗi game một dòng, mặc định `infinity` là không chia gì. Chỉ chủ DB sửa được; chỉ ván mở từ mốc trở đi
+  mới được chia. Đặt `now()`, đừng lùi về quá khứ: ván trước mốc không có số cược của khách ảo để chia.
+  `UPDATE game.live_source_pay SET since = now() WHERE game_id = 2306;` — tắt thì đặt lại `'infinity'`.
+- **Khách ảo lúc khoá ván** được giữ ở `game.live_guest_close` cho ván có người thật cược, 24 giờ, để lần nổ báo muộn chia đúng mẫu số.
+- **Không chia thì ghi lý do** (cột `reason`): 1 ván đã hoàn, 2 cửa lạ, 3 không có người thật ở cửa nổ, 4 không biết khách trên cửa đã cược bao nhiêu, 5 ván đã
+  nổ hũ của cổng. Lý do 4 log Warning: có người thật ở cửa nổ mà không tính được phần của họ, người vận hành quyết.
+- 🔴 **Hũ không chặn tiền ván**: trả hũ lỗi thì ván vẫn quyết toán; lỗi ghi ở `pay_error`, một phút sau thử lại cùng khoá, trang admin hiện "Chưa trả".
+- **Đối soát**: phép `LiveSourcePopCameToSomething` báo lần nổ có người thật ở cửa mà quá 10 phút chưa quyết, và kết cục trái với ván. Đã quyết mà sổ chưa có
+  khoản trả thì phép đối soát hũ sẵn có báo.
 
 **Hũ của cổng** (lúc nguồn im). Chủ chốt 26/12 cho mọi hũ: cổng tự góp, chỉ nổ khi admin đặt. Hai bàn dùng lõi hũ chung (`game.jackpot_*`), không dùng hũ livestream
 (`LiveJackpotStore`), vì hũ đó chia lần nổ của nguồn. Dây: `cong/go88/HOP-DONG-LIVE.md` §2.2, §3.2, §4.
@@ -432,8 +454,8 @@ Lead duyệt plan 18/12 (gói 3 làn Xóc Đĩa 2009); chủ bỏ phần tự n�
   chính người đó. Lịch sử hũ bỏ ván mà bàn chưa kể kết quả. Đọc quá 1 giây ⇒ kể không có hũ, tiền vẫn đã trả.
 - **Không lộ**: danh sách hũ REST không có hai gid (`PublicJackpots.ToldAtTheTableAlone`).
 - **Admin**: trang "Hũ Tài Xỉu Live", "Hũ Xóc Đĩa Live": số hũ, tiền thật từng cửa, người cược, nút nổ, 10 lệnh gần nhất. Kết quả của nhà cái
-  chỉ hiện khi ván của ta đã quyết toán. SQL: `game.admin_ask_live_jackpot`, `game.live_jackpot_admin_table` (V811, V812). Lúc bàn hiện hũ
-  HITCLUB, trang chỉ để xem: không có nút nổ, có 10 lần nổ mới nhất của HITCLUB.
+  chỉ hiện khi ván của ta đã quyết toán. SQL: `game.admin_ask_live_jackpot`, `game.live_jackpot_admin_table` (V811–V813). Lúc bàn hiện hũ
+  HITCLUB, trang chỉ để xem: không có nút nổ, có 10 lần nổ mới nhất của HITCLUB và kết cục từng lần ở bàn ta.
 
 ## 14. Lịch sử quyết định
 
@@ -471,3 +493,5 @@ Nguyên văn bản 1 (cả Mô hình B, các mục B1–B5) còn trong git: `git
   cũ chia lần nổ của nguồn (bước L5 của `cong/THIET-KE-LIVE-DOI-B.md`). Số quỹ lấy theo Tài Xỉu 100 và Xóc Đĩa 2009 (§13.10).
 - **2026-12-27** — Chủ: Tài Xỉu Live và Xóc Đĩa Live lấy hũ thật của HITCLUB thay hũ tự góp. Lead duyệt hai bước: hiện số (V812), rồi trả tiền
   (để đóng tới khi đo xong). Nút nổ của admin ẩn trong lúc bàn hiện hũ HITCLUB (§13.10).
+- **2026-12-27** — Lead chốt cách trả sau khi đo một lần nổ thật: 2306 nổ cùng kết quả, chia hũ của ván liền trước; 2305 và ca thiếu số thì trả khi lịch
+  sử hũ tới, kèm dòng chat. Lịch sử khác số đã chia thì chỉ ghi lại. Lead đặt mốc bật; 2305 chờ một lần nổ thật (V813, §13.10).

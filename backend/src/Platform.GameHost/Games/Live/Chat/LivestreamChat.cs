@@ -95,6 +95,12 @@ internal interface ILivestreamChat
     /// </summary>
     void TellTip(short gameId, string name, long amount, string? dealer = null) { }
 
+    /// <summary>
+    /// The room's own word (<see cref="LivestreamChatKind.Notice"/>), nobody's: told to this host's listeners and kept in its memory only, as a
+    /// bot's line. The real chat tells it; a test double inherits this no-op.
+    /// </summary>
+    void TellNotice(short gameId, string text) { }
+
     /// <summary>The room's newest lines, oldest first: what a page that comes is told (its history).</summary>
     Task<IReadOnlyList<LivestreamChatLine>> RecentAsync(short gameId, CancellationToken cancellationToken);
 
@@ -296,6 +302,17 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Tip, name, null, amount, string.IsNullOrWhiteSpace(dealer) ? null : dealer, _time.GetUtcNow()));
     }
 
+    public void TellNotice(short gameId, string text)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        if (RoomOf(gameId) is null)
+        {
+            return;
+        }
+
+        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Notice, "", text, null, null, _time.GetUtcNow()));
+    }
+
     /// <summary>Keeps a host-told line in this game's memory (bounded to the history) and tells it to this host's listeners now.</summary>
     private void Keep(LivestreamChatLine line)
     {
@@ -450,12 +467,13 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
             var dealer = line.Body["d"]?.GetValue<string>();
             var whole = kind switch
             {
-                LivestreamChatKind.Told => !string.IsNullOrWhiteSpace(text),
-                LivestreamChatKind.Tip => amount > 0,
+                LivestreamChatKind.Told => !string.IsNullOrWhiteSpace(text) && !string.IsNullOrWhiteSpace(name),
+                LivestreamChatKind.Tip => amount > 0 && !string.IsNullOrWhiteSpace(name),
+                LivestreamChatKind.Notice => !string.IsNullOrWhiteSpace(text) && name is not null,
                 _ => false,
             };
-            return whole && !string.IsNullOrWhiteSpace(name)
-                ? new LivestreamChatLine(null, gameId, kind, name, text, amount, dealer, line.At) { Origin = line.Origin }
+            return whole
+                ? new LivestreamChatLine(null, gameId, kind, name!, text, amount, dealer, line.At) { Origin = line.Origin }
                 : null;
         }
         catch (Exception ex) when (ex is InvalidOperationException or FormatException)

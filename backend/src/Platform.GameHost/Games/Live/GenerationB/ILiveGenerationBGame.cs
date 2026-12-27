@@ -1,5 +1,6 @@
 using System.Globalization;
 using Platform.Core.Live;
+using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.Live;
 
@@ -77,6 +78,12 @@ internal static class LiveGenerationBWords
     /// <summary>A round of ours refunded: the family's (i), told in a popup to each of its bettors.</summary>
     public static string Voided(long sessionId) =>
         string.Create(CultureInfo.InvariantCulture, $"Phiên #{sessionId} đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.");
+
+    /// <summary>
+    /// A player's share of the table's jackpot paid after its round's result was told, the pop not known then: the room's own chat line.
+    /// </summary>
+    public static string PaidLate(long sessionId, string gate, string player, long won) =>
+        string.Create(CultureInfo.InvariantCulture, $"Nổ hũ phiên #{sessionId} cửa {gate}: {player} nhận {TaiXiuBigWins.Amount(won)}");
 
     /// <summary>
     /// The code and words of a refusal of the core's admission: <paramref name="fundsCode"/> for a balance or a limit not covered — no ceiling

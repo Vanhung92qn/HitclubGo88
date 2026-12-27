@@ -294,6 +294,12 @@ public sealed partial class LiveBoardClient(
             {
                 Log.PopOnNoGate(logger, pop.GameId, pop.SessionId, eid);
             }
+
+            // Shared at our table with the round's result, of the jackpot it showed (V813): the source's word is compared, no money follows it.
+            if (pop.Amount is { } amount && await jackpots.ReadSharedAsync(pop.GameId, pop.SessionId, cancellationToken).ConfigureAwait(false) is { } shared && shared != amount)
+            {
+                Log.PopSharedOfAnotherAmount(logger, pop.GameId, pop.SessionId, shared, amount);
+            }
         }
 
         if (stands.Contradicts(pop))
@@ -399,6 +405,9 @@ public sealed partial class LiveBoardClient(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live board: game {GameId}'s source told the pop of round {SessionId} as gate {StoredEid}, {StoredAmount}, and now as gate {ToldEid}, {ToldAmount}: the first is kept")]
         public static partial void PopTwice(ILogger logger, short gameId, long sessionId, int? storedEid, long? storedAmount, int? toldEid, long? toldAmount);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live board: our table shared {Shared} of the pop of game {GameId}'s round {SessionId}, and its source now tells {Told}: nothing is paid or taken back")]
+        public static partial void PopSharedOfAnotherAmount(ILogger logger, short gameId, long sessionId, long shared, long told);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live board: game {GameId}'s source popped round {SessionId} on gate {Eid}, none of the game's: kept, shown at no table")]
         public static partial void PopOnNoGate(ILogger logger, short gameId, long sessionId, int eid);

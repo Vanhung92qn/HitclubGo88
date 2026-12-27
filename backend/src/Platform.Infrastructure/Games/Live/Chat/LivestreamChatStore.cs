@@ -15,6 +15,9 @@ public enum LivestreamChatKind : short
 
     /// <summary>A line of the host's own (a lane's bot): told from its memory to its sockets, never kept.</summary>
     Told = 3,
+
+    /// <summary>The room's own word, nobody's: told from the host's memory as <see cref="Told"/>, without a name.</summary>
+    Notice = 4,
 }
 
 /// <summary>

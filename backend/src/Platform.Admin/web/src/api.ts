@@ -1697,11 +1697,35 @@ export async function askBatMonJackpot(id: number, gate: number, note: string | 
     ? { ok: true, value: (await res.json()) as { status: string; reason: string | null; gn: number | null } }
     : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// A pop of HITCLUB's (V812) and what came of it at our table (V813): round our round's status, null for none; due whether it opened from paidSince on;
+// shared the jackpot our table shared, with its players, their shares' sum, when they were paid or what stopped it; reason why not (1 refunded · 2 a gate not ours · 3 no player on it · 4 the guests there not known · 5 our own pot popped).
+export interface LiveSourcePop {
+  gn: number
+  gate: number | null
+  eid: number | null
+  amount: number | null
+  at: string | null
+  recordedAt: string
+  otherEid: number | null
+  otherAmount: number | null
+  round: number | null
+  due: boolean
+  reason: number | null
+  late: boolean | null
+  shared: number | null
+  players: number
+  won: number
+  paidAt: string | null
+  payError: string | null
+}
+
 // The board of a gen-B live table's jackpot, 2305 or 2306 (game.live_jackpot_admin_table, V811): the newest round (status 1 open · 2 closed ·
 // 3 settled · 4 refunded · 5 refunding) under the dealer's number, its result as the feed spells it once ours is settled, its real money per gate
 // (the rules' numbers), its real bettors, the pot and its newest asks (status 1 asked · 2 popped · 3 cancelled). source (V812): HITCLUB's own
 // jackpot while the table shows it, null otherwise, with its newest pops — eid null while HITCLUB has not told the gate, gate null for one
-// that is none of ours too, amount null until HITCLUB's history has it (minutes later), at HITCLUB's own text, other… what a later telling said instead.
+// that is none of ours too, amount null until HITCLUB's history has it (minutes later), at HITCLUB's own text, other… what a later telling said instead;
+// paidSince (V813), from when on our rounds share those pops, null while none does.
 export interface LiveJackpotTable {
   now: string
   round: {
@@ -1719,7 +1743,8 @@ export interface LiveJackpotTable {
   jackpot: BatMonTable['jackpot']
   source: {
     amount: number
-    pops: Array<{ gn: number; gate: number | null; eid: number | null; amount: number | null; at: string | null; recordedAt: string; otherEid: number | null; otherAmount: number | null }>
+    paidSince: string | null
+    pops: LiveSourcePop[]
   } | null
 }
 

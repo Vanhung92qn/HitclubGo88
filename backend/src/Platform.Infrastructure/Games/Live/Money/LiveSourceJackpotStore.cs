@@ -94,13 +94,36 @@ public sealed class LiveSourceJackpotStore(NpgsqlDataSource dataSource)
         return stands;
     }
 
-    /// <summary>The source's newest pops told whole — on a gate of the game's, with their amount —, newest first.</summary>
+    /// <summary>
+    /// The jackpot our table shared of the source's pop of <paramref name="sessionId"/> (V813); null when it shared none, or none yet.
+    /// </summary>
+    public async Task<long?> ReadSharedAsync(short gameId, long sessionId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.amount
+              FROM game.live_source_pop_outcome AS o
+              JOIN game.jackpot_pop AS p ON p.id = o.pop_id
+             WHERE o.game_id = $1 AND o.session_id = $2
+            """);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(Bigint(sessionId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
+    }
+
+    /// <summary>
+    /// The source's newest pops known whole — on a gate of the game's, with their amount: the source's word, or before it what our table shared —,
+    /// newest first.
+    /// </summary>
     public async Task<IReadOnlyList<LiveSourcePop>> ReadPopsAsync(short gameId, int count, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
-            $"""
-            SELECT {PopColumns} FROM game.live_source_pop AS s
-             WHERE s.game_id = $1 AND s.gate IS NOT NULL AND s.amount IS NOT NULL
+            """
+            SELECT s.game_id, s.session_id, s.eid, s.gate, coalesce(s.amount, p.amount), s.told_at, s.recorded_at
+              FROM game.live_source_pop AS s
+              LEFT JOIN game.live_source_pop_outcome AS o ON o.game_id = s.game_id AND o.session_id = s.session_id
+              LEFT JOIN game.jackpot_pop AS p ON p.id = o.pop_id
+             WHERE s.game_id = $1 AND s.gate IS NOT NULL AND coalesce(s.amount, p.amount) IS NOT NULL
              ORDER BY s.session_id DESC
              LIMIT $2
             """);
