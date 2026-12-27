@@ -124,6 +124,11 @@
 //                       bowl, a win through a cell and a loss, the chat, the menu's popups, and the table whole on coming back):
 //                       its switch opened by the script and closed again, its master on, and E2E_CROWD_NAMES names (default 800) made by
 //                       the worker's create-crowd before the hosts start, the table 3012's own (V955: 14 seats, 120 guests at the peak);
+//                       baucuamini-flow is genb-baucuamini-flow.mjs (a browser: Bầu Cua Mini 4012 — the first Ktek TABLE game — through
+//                       the client's own components, the lobby tile ktmn_5998 opening it as a MINI game over the lobby, not a scene: the
+//                       cc30 join and the server's chip ladder, a round an operator set to three Bầu won and one set to three Nai lost,
+//                       each round's lucky number, out of the mini game and back in mid-round, and the books against the ledger); 4012's
+//                       switch is opened on this run's database by the script itself, and its jar switched on as the portals write it
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
 //                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first;
 //                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
@@ -214,7 +219,7 @@ const SCRIPTS = {
   'longtu-wire': 'genb-longtu-wire.mjs', 'longtu-flow': 'genb-longtu-flow.mjs',
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
-  'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
+  'baucuabonus-flow': 'genb-baucuabonus-flow.mjs', 'baucuamini-flow': 'genb-baucuamini-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
   'phone-flow': 'genb-phone-flow.mjs',
@@ -284,6 +289,7 @@ const NUMBERGAME_FLOW = phases.includes('numbergame-flow');
 // closed again, its master on here, and the guests themselves the bot settings' own row (V955) on the run's database — as production has
 // them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
 const BAUCUABONUS_FLOW = phases.includes('baucuabonus-flow');
+const BAUCUAMINI_FLOW = phases.includes('baucuamini-flow');
 // The run's crowd: its reserve and the names made for it, one number (a place then shows about its Size). E2E_CROWD_NAMES to change it.
 const BAUCUABONUS_NAMES = Number(process.env.E2E_CROWD_NAMES ?? '800');
 if (BAUCUABONUS_FLOW && (!Number.isInteger(BAUCUABONUS_NAMES) || BAUCUABONUS_NAMES < 1 || BAUCUABONUS_NAMES > 50_000)) {
@@ -503,6 +509,9 @@ const common = {
   ...(TAMHOA ? { Jackpot__Games__602__Enabled: 'true' } : {}),
   ...(HACHONG || HACHONG_FLOW ? { Jackpot__Games__610__Enabled: 'true' } : {}),
   ...(RUSSIANROULETTE ? { Jackpot__Games__611__Enabled: 'true' } : {}),
+  // Bầu Cua Mini's jar (V910), as the portals write it: the meter at the table and the lobby's row of ktmn_5998 come from it. Its bot
+  // settings are V912's row, read as every other game's from the database (BotSettings:Source below).
+  ...(BAUCUAMINI_FLOW ? { Jackpot__Games__4012__Enabled: 'true', BauCua__Mini__Bots__Enabled: 'true', BauCua__Mini__Bots__ChatEnabled: 'true' } : {}),
   ...(BAUCUABONUS_FLOW ? {
     BauCua__Bonus__Bots__Enabled: 'true', BauCua__Bonus__Bots__ChatEnabled: 'true',
     // 300 an hour in the settings (V955): a run watches for minutes, not hours, so its guests talk as much in a minute.
@@ -936,6 +945,7 @@ for (const phase of code === 0 ? phases : []) {
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
       'witcher-flow': `---- ${portal}: The Witcher 620 (the client's kts_9985) through the page: the join, spins, the free game, a jackpot, both histories`,
+      'baucuamini-flow': `---- ${portal}: Bầu Cua Mini 4012 (the client's ktmn_5998) through the page: the join, a round won, a round lost, out and back in`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
       'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
