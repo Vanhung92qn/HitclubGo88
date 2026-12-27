@@ -12,13 +12,16 @@ const HITCLUB_2712Z = ['e8e90d79ebc2db06a4d14e8309bfe79921e28f19', 'b8977a4caefb
 const SEEN = {
   LY1: "TypeError: Cannot read properties of null (reading 'length') |     at e.clearMilestoneItems (https://genb.test:18710/assets/main/index.5bec0.js:1:5568884) |     at e.bindMilestones (https://genb.test:18710/assets/main/index.5bec0.js:1:5569120)",
   HT1safe: "TypeError: Cannot set properties of null (setting 'string') |     at https://genb.test:18710/assets/main/index.5bec0.js:1:7598064 |     at t.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4358809)",
+  // The lead's run on hitclub-2712z, 27/12: the QR picture finished loading after the popup was gone.
+  HT1qrLate: "TypeError: Cannot set properties of null (setting 'spriteFrame') |     at n.onload (https://genb.test:18710/assets/main/index.0e397.js:1:5585111)",
   HT1qr: "TypeError: Cannot read properties of null (reading 'node') |     at e.showQRCode (https://genb.test:18710/assets/main/index.5bec0.js:1:5584212) |     at e.<anonymous> (https://genb.test:18710/assets/main/index.5bec0.js:1:5583894) |     at i.onreadystatechange (https://genb.test:18710/assets/main/index.5bec0.js:1:4357761)",
 };
 
-test('the three errors the runs saw are excused on a build the lead named, by their own key', () => {
+test('every error the runs saw is excused on a build the lead named, by its own key', () => {
   assert.equal(excuseOf(...HITCLUB_2612, SEEN.LY1), 'LY1');
   assert.equal(excuseOf(...HITCLUB_2612, SEEN.HT1safe), 'HT1');
   assert.equal(excuseOf(...HITCLUB_2612, SEEN.HT1qr), 'HT1');
+  assert.equal(excuseOf(...HITCLUB_2612, SEEN.HT1qrLate), 'HT1');
   for (const text of Object.values(SEEN)) {
     assert.notEqual(excuseOf(...GO88_2712, text), null);
   }
@@ -28,6 +31,7 @@ test('a build that carries a patch loses that excuse: package Z has LY1 patched,
   assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.LY1), null);
   assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.HT1safe), 'HT1');
   assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.HT1qr), 'HT1');
+  assert.equal(excuseOf(...HITCLUB_2712Z, SEEN.HT1qrLate), 'HT1');
 });
 
 test('nothing is excused on a build nobody has looked at: another commit, or the same commit built again', () => {
@@ -43,6 +47,9 @@ test('an error of another shape fails the phase, however much it looks like one 
   const others = [
     // The phone popup's own code, which no entry covers.
     "TypeError: Cannot set properties of null (setting 'string') |     at e.onClickXacNhan (https://genb.test:18710/assets/main/index.5bec0.js:1:7600000)",
+    // The late QR write without its callback frame, and a sprite write from somewhere else entirely.
+    "TypeError: Cannot set properties of null (setting 'spriteFrame') |     at e.bindAvatar (https://genb.test:18710/assets/main/index.0e397.js:1:5585111)",
+    "TypeError: Cannot set properties of null (setting 'opacity') |     at n.onload (https://genb.test:18710/assets/main/index.0e397.js:1:5585111)",
     // The loyalty signature without its function, and the function without its error.
     "TypeError: Cannot read properties of null (reading 'length') |     at e.bindMilestones (https://genb.test:18710/assets/main/index.5bec0.js:1:5569120)",
     "TypeError: Cannot read properties of undefined (reading 'length') |     at e.clearMilestoneItems (https://genb.test:18710/assets/main/index.5bec0.js:1:5568884)",
@@ -63,7 +70,9 @@ test('every build named carries its commit and its table, and every key has a si
     assert.match(table, /^[0-9a-f]{64}$/);
     assert.ok(keys.length > 0);
     for (const key of keys) {
-      assert.equal(excuseOf(commit, table, SEEN[key] ?? SEEN[`${key}safe`]), key);
+      for (const text of Object.entries(SEEN).filter(([name]) => name.startsWith(key)).map(([, text]) => text)) {
+        assert.equal(excuseOf(commit, table, text), key);
+      }
     }
   }
 });
