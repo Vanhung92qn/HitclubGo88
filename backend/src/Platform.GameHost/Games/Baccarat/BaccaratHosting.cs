@@ -30,10 +30,13 @@ internal static class BaccaratHosting
         services.AddCrowdTimeline();
         services.TryAddSingleton(provider => new BaccaratHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<BaccaratOptions>().GameId));
+
+        // The family's meter is ONE for every version in the host (a second would publish the same instrument twice):
+        // Baccarat Classic registers it the same way, and whichever composes first wins.
+        services.TryAddSingleton<BaccaratMetrics>();
         return services
             .AddSingleton(BaccaratOptions.KimTai)
             .AddSingleton(BaccaratBotOptions.FromConfiguration(configuration))
-            .AddSingleton<BaccaratMetrics>()
             .AddSingleton<IBaccaratRoundStore>(provider => new BaccaratRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),

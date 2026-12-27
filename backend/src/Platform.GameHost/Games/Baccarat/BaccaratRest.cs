@@ -10,6 +10,21 @@ using Platform.Protocol.Baccarat;
 namespace Platform.GameHost.Games.Baccarat;
 
 /// <summary>
+/// One version's statistics on the family's shared path <c>history/getStatisticBaccarat</c>, found by the <c>gameId</c> its
+/// popup sends ("ktrng_" + its service id). The path is one string for every version of Baccarat, so it is mapped ONCE —
+/// by <see cref="BaccaratRest.MapBaccaratRest"/>, which every host maps — and the versions take their own turns here: two
+/// routes of one path are an ambiguous match at the first request, not an error at startup.
+/// </summary>
+internal interface IBaccaratStatistics
+{
+    /// <summary>The <c>gameId</c> this version's statistics popup sends.</summary>
+    string GameId { get; }
+
+    /// <summary>Its answer: the rounds its own table has shown.</summary>
+    Task<object> StatisticAsync(HttpRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Baccarat Kim Tài's REST calls under the cc30 prefix (<see cref="Cc30Rest"/>, docs/HOP-DONG-BACCARAT.md §8,
 /// docs/THIET-KE-BACCARAT.md §4.7): its statistics — 🔴 asked WITHOUT a token (PopupAnalytic3971.ts:159-191 does not
 /// include one), so answered to anybody, with the results of rounds only —, its player history on the path every cc30 bundle
@@ -44,7 +59,13 @@ internal static class BaccaratRest
     /// calendar; the history store and the crowd names' split come with the game (<see cref="BaccaratHosting.AddBaccarat"/>).
     /// </summary>
     public static IServiceCollection AddBaccaratRest(this IServiceCollection services) =>
-        services.AddSingleton<BaccaratVirtualTop>().AddSingleton<ICc30History, BaccaratHistory>();
+        services
+            .AddSingleton<BaccaratVirtualTop>()
+            .AddSingleton<ICc30History, BaccaratHistory>()
+            .AddSingleton<IBaccaratStatistics>(provider => new BaccaratStatistics(
+                BaccaratWire.HistoryGameId,
+                provider.GetRequiredService<BaccaratHistoryStore>(),
+                provider.GetRequiredService<Cc30RestServices>().Database));
 
     public static WebApplication MapBaccaratRest(this WebApplication app)
     {
@@ -62,9 +83,13 @@ internal static class BaccaratRest
                 ? app.Services.GetRequiredService<BaccaratVirtualTop>()
                 : null);
 
+        // Every version of Baccarat shares this path: mapped once here, dispatched by the gameId the popup sends
+        // (IBaccaratStatistics). A second MapGet of it would match ambiguously at the first request.
+        var statistics = app.Services.GetServices<IBaccaratStatistics>().ToDictionary(one => one.GameId, StringComparer.Ordinal);
+
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
-        app.MapGet(StatisticPath, (HttpContext http) => StatisticAsync(http, rest));
+        app.MapGet(StatisticPath, (HttpContext http) => StatisticAsync(http, rest, statistics));
         app.MapGet(TopWinnersPath, (HttpContext http) => TopWinnersAsync(http, rest));
         app.MapPost(TablePlayersPath, (HttpContext http) => TablePlayersAsync(http, rest));
         return app;
@@ -75,11 +100,11 @@ internal static class BaccaratRest
     /// coup has been shown, from any caller — nothing in it is a player's. A round before its result phase is never among them
     /// (<see cref="BaccaratHistoryStore.ReadResultsAsync"/>).
     /// </summary>
-    private static Task StatisticAsync(HttpContext http, Rest rest) => Cc30Rest.RespondAsync(http, rest.Common, async cancellationToken =>
-    {
-        var results = await rest.Database.BoundedAsync(ct => rest.Store.ReadResultsAsync(StatisticRounds, ct), cancellationToken);
-        return BaccaratRestBodies.Statistic([.. results.Select(result => BaccaratNarration.Road(result.Coup))]);
-    });
+    private static Task StatisticAsync(HttpContext http, Rest rest, Dictionary<string, IBaccaratStatistics> byGame) =>
+        Cc30Rest.RespondAsync(http, rest.Common, async cancellationToken =>
+            byGame.TryGetValue(http.Request.Query["gameId"].ToString(), out var version)
+                ? await version.StatisticAsync(http.Request, cancellationToken)
+                : BaccaratRestBodies.Statistic([]));
 
     /// <summary>
     /// The day's top winners (BTPopupTopWinner.ts:87-99, 136-157; params size 100, c): the net winnings of today's business
@@ -150,6 +175,22 @@ internal static class BaccaratRest
         Cc30RestServices Common, BaccaratHistoryStore Store, BusinessCalendar Calendar, TimeProvider Time, BaccaratRoom Room, BaccaratVirtualTop? Top)
     {
         public DatabaseWork Database => Common.Database;
+    }
+}
+
+/// <summary>
+/// One version's statistics, read from its own history store: the newest <see cref="BaccaratRest.StatisticRounds"/> rounds
+/// whose coup has been shown, from any caller — nothing in it is a player's, and the popups send no token. A round before
+/// its result phase is never among them (<see cref="BaccaratHistoryStore.ReadResultsAsync"/>).
+/// </summary>
+internal sealed class BaccaratStatistics(string gameId, BaccaratHistoryStore store, DatabaseWork database) : IBaccaratStatistics
+{
+    public string GameId { get; } = gameId;
+
+    public async Task<object> StatisticAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
+        var results = await database.BoundedAsync(ct => store.ReadResultsAsync(BaccaratRest.StatisticRounds, ct), cancellationToken);
+        return BaccaratRestBodies.Statistic([.. results.Select(result => BaccaratNarration.Road(result.Coup))]);
     }
 }
 

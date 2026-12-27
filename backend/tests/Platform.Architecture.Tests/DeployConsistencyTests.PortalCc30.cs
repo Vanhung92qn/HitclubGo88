@@ -22,7 +22,11 @@ public sealed partial class DeployConsistencyTests
     /// Sicbo Dragon's five are its own bundle's, Client/hitclub/assets/subgames/ktek_rng_3998/scripts: the user history at
     /// T413/RoomView3998.js:178 and T413/HistoryPopup3998.js:296, the last result at T411/GameLayer3998.js:499 and T411/StatisticPanel3998.js:310,
     /// the top winners at T413/RoomView3998.js:207 and T413/TopWinners3998.js:146, the table's player list at
-    /// T414/ListUserPopupController3998.js:61 and :95, and the history switch at T408/HistorySetting3998.js:120. A path the door drops answers
+    /// T414/ListUserPopupController3998.js:61 and :95, and the history switch at T408/HistorySetting3998.js:120. Baccarat Classic 3997 asks
+    /// three: the statistic at scripts/T186/BTAnalytics_v2.js:75 (its own path, subgames/ktek_rng_3997/scripts/T128/ConfigBacarat.js:41), the
+    /// top winners at scripts/T200/BTPopupTopWiner.js:62 and :76, and the user history at
+    /// subgames/ktek_rng_3997/scripts/T131/PopupHistoryBacarat.js:173 — never the last result: its bundle registers the handler
+    /// (T347/Director3997.js:39) but fires it nowhere, its road reading the statistic instead. A path the door drops answers
     /// nothing and leaves no line in the browser's network log (CLAUDE.md §4), so each one is named here.
     /// </summary>
     private static readonly string[] KtekRestAsked =
@@ -31,6 +35,7 @@ public sealed partial class DeployConsistencyTests
         "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
         "/history/getLastResult", "/action/5998/getTopWinnersInfo", "/jackpothistory/rng",
         "/action/3998/getTopWinnersInfo", "/action/3998/getTablePlayers", "/history/update-settings",
+        "/history/getStatisticBaccarat", "/action/3997/getTopWinnersInfo",
     ];
 
     [Fact]
@@ -61,7 +66,8 @@ public sealed partial class DeployConsistencyTests
         Assert.Equal(
             ["/auth/token/login", "/history/getUserHistory", "/action/7994/*",
              "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
-             "/history/getLastResult", "/action/5998/*", "/jackpothistory/rng", "/action/3998/*", "/history/update-settings"],
+             "/history/getLastResult", "/action/5998/*", "/jackpothistory/rng", "/action/3998/*", "/history/getStatisticBaccarat",
+             "/action/3997/*", "/history/update-settings"],
             restRoutes);
         Assert.All(KtekRestAsked, path => Assert.True(restRoutes.Any(route => Takes(route, path)), $"The door's @genbKtekRest does not take {path}."));
 

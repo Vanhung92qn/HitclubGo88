@@ -113,9 +113,9 @@ internal static class HistoryRounds
     /// <summary>
     /// The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet. With
     /// <paramref name="withVoided"/>, the rounds voided and refunded too (<see cref="HistoryEnd.Voided"/>, no result) — the generation-B all-games
-    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Sicbo, Aviator, the live games, Xì Dách,
+    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Sicbo, Baccarat, Aviator, the live games, Xì Dách,
     /// the hold-model card tables, Bát Môn, Tam Hoa, Keno 2415 and Lô Đề. A void that is not over yet (frozen, quarantined) is none; the
-    /// Sunwin-era families (Rồng Hổ 507, Baccarat 420, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
+    /// Sunwin-era families (Rồng Hổ 507, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
     /// moves no money and has no line to show. Every other reader — the quests, the popup, the server's own reckoning — reads settled rounds alone.
     /// </summary>
     public static async Task<List<PlayedRound>> ReadAsync(
@@ -152,7 +152,7 @@ internal static class HistoryRounds
                     played.AddRange(await AviatorAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BaccaratRound:
-                    played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.SlotSpin:
                     played.AddRange(await SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -445,20 +445,22 @@ internal static class HistoryRounds
         return played;
     }
 
-    // Baccarat (game.baccarat_round: Kim Tài 420): the gates bet, and the gates the coup won. Faces holds the Player's cards,
-    // then the Banker's, after how many the Player has.
+    // Baccarat (game.baccarat_round, every version - Kim Tài 420, Classic 2420; V150: 3 settled, 4 voided): the gates bet, and the gates the coup
+    // won. Faces holds the Player's cards, then the Banker's, after how many the Player has. A voided round HAS a coup in its row -
+    // the cards are dealt at the open and the column is NOT NULL - but it never revealed one, so it shows no result.
     private static async Task<List<PlayedRound>> BaccaratAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint, false
+            $"""
+            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint,
+                   r.status = 4
               FROM game.baccarat_round AS r
               JOIN game.baccarat_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.player_cards, r.banker_cards, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.player_cards, r.banker_cards, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -467,15 +469,19 @@ internal static class HistoryRounds
         return [.. rows.Select(round =>
         {
             var cards = round.Faces.Select(code => new BaccaratCard(code)).ToList();
-            var coup = new BaccaratCoup(cards[..round.Room], cards[round.Room..]);
             return new PlayedRound(
                 new RoundRef(LedgerReferenceKind.BaccaratRound, round.Id),
                 round.Game,
                 "BA" + Number(round.Number),
                 Number(round.Number),
                 Played(round, HistoryWords.BaccaratGate),
-                string.Join(", ", BaccaratGates.Winning(BaccaratOutcome.Of(coup)).Select(gate => HistoryWords.BaccaratGate((short)gate))),
-                0);
+                round.Voided
+                    ? null
+                    : string.Join(
+                        ", ",
+                        BaccaratGates.Winning(BaccaratOutcome.Of(new BaccaratCoup(cards[..round.Room], cards[round.Room..])))
+                            .Select(gate => HistoryWords.BaccaratGate((short)gate))),
+                0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled };
         })];
     }
 
@@ -1349,6 +1355,7 @@ internal static class HistoryWords
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
+        2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
         _ => "Game bài",
     };
@@ -1680,6 +1687,12 @@ internal static class HistoryWords
     /// Config3971.ts BET_IDS 1..5: Player, Banker, Tie, Player pair, Banker pair — in the words the client's own chat uses for
     /// them (Config3971.ts:77 CHAT_SUGGEST: "Con", "Cái", "Hoà", "Đôi"); the client names no gate in its history popup (it
     /// draws them, PopupHistory3971.ts:407).
+    /// <para>
+    /// 🔴 EVERY version of the family, with no branch on game_id: game.baccarat_round holds the FAMILY's numbering. Baccarat
+    /// Classic 2420 numbers its own five gates differently on the wire (1 con đôi, 2 con, 3 hoà, 4 cái, 5 cái đôi,
+    /// BaccaratClassicGates), and its session turns a wire gate into the family's before the bet is ever written — so a row read back
+    /// here means the same gate whichever version laid it, and the words are the ones that version's client uses too.
+    /// </para>
     /// </summary>
     public static string BaccaratGate(short gate) => gate switch
     {
