@@ -183,8 +183,15 @@ public sealed class TuLinhGame : ICc30Slot
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
     /// <summary>
-    /// The grid a step showed: a paid board, a FREE GAME board or a TOP UP board, with the cells its ways paid on lit and its
-    /// Scatters marked. A choice and a pot of the bowl draw no board, so they show no grid.
+    /// The grid a step showed: a paid board, a FREE GAME board or a TOP UP board, with the cells its ways paid on lit. A choice
+    /// and a pot of the bowl draw no board, so they show no grid.
+    /// <para>
+    /// 🔴 Nothing is MARKED: a mark is a SUB-symbol a cell carries OVER its own picture (the Witcher's twin swords), and Kho Báu
+    /// Tứ Linh has none. Its blue Scatter and the TOP UP board's two gems are symbols in their own right and already the cell's
+    /// own picture (<see cref="TuLinhTopUp.Matrix"/> writes them into the board), so marking them asked the admin's page to draw
+    /// each one twice - and 628 has no mark picture at all, so the page drew none and every grid of a spin that carried a
+    /// Scatter was called wrong (the e2e's grids, 28/12).
+    /// </para>
     /// </summary>
     public Cc30SlotGrid? ReadGrid(string shown)
     {
@@ -194,8 +201,7 @@ public sealed class TuLinhGame : ICc30Slot
             // An empty cell of the TOP UP board is drawn as no cell at all: the admin's grid has no picture for a hole, and a
             // hole is what it is (the client draws nothing there either).
             var cells = board.Matrix.Select(cell => cell == Blank ? Cc30SlotGrid.NoCell : cell).ToArray();
-            var marks = new SortedSet<int>(board.Blue.Concat(board.Green).Concat(board.Gold).Select(cell => cell.Cell));
-            return new Cc30SlotGrid(Reels, Rows, cells, [], [.. marks], true);
+            return new Cc30SlotGrid(Reels, Rows, cells, [], [], true);
         }
 
         if (step.Spin is not { } spin)
@@ -213,8 +219,7 @@ public sealed class TuLinhGame : ICc30Slot
             }
         }
 
-        var scatters = new SortedSet<int>(spin.Scatters.Select(cell => cell.Cell));
-        return new Cc30SlotGrid(Reels, Rows, grid, [.. lit], [.. scatters], spin.Free);
+        return new Cc30SlotGrid(Reels, Rows, grid, [.. lit], [], spin.Free);
     }
 
     /// <summary>The paid spin that opens a session: Kho Báu Tứ Linh reads no carry, and leaves none.</summary>
