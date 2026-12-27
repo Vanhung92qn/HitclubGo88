@@ -126,6 +126,9 @@ PORTAL_SHELL_FILES = (
     ("assets/main/config.<md5>.json", re.compile(r"assets/main/config\.[0-9a-f]{5}\.json")),
     ("assets/internal/config.<md5>.json", re.compile(r"assets/internal/config\.[0-9a-f]{5}\.json")),
 )
+# A part of an asset ("<uuid>@6c48a") as Cocos 2.4's md5Cache misnames it: the engine asks for another file, gets 404, and the scene that
+# needs it does not open. tools/client_subasset_names.py gives it the right name before the sha256 table is made.
+MISNAMED_PART_RE = re.compile(r"(?P<uuid>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.[0-9a-f]{5}(?P<part>@[0-9a-z]+)\.json")
 # `sha256sum -b` run from the build directory over `find . -type f`: "<sha256> *./<path>".
 SHA256_TABLE_LINE_RE = re.compile(r"([0-9a-f]{64}) [ *]\./(.+)")
 # The code a tampered Cocos editor added to every build on the build machine from 2026-12-12 (`/* RB_INIT_1 */` and an obfuscated
@@ -554,6 +557,10 @@ def check_portal_layout(paths):
             problems.append("%s %d time(s)" % (name, count))
     if problems:
         raise ReleaseError("not a Cocos 2.x web-mobile build with md5Cache (each file must be there once): " + ", ".join(problems))
+    misnamed = [path for path in paths if MISNAMED_PART_RE.fullmatch(path.rsplit("/", 1)[-1])]
+    if misnamed:
+        raise ReleaseError("%d file(s) under a name the engine never asks for (run tools/client_subasset_names.py on the build, then make "
+                           "its table): %s" % (len(misnamed), ", ".join(misnamed[:5])))
 
 
 def check_portal_build_info(info, portal, table_sha256):
