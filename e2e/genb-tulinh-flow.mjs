@@ -11,17 +11,18 @@
 //   3. the tile kts_9991: the bundle ktek_slot_9991 and its scene g9991; the cc30 socket on the site (socket.io 2, /socket.io/), the
 //      join answered with mBet = the ladder, eBet = the five steps of the extra bet (this game's own key, which no earlier version
 //      sends) and metaDataUser.currentWalletAmount = the ledger; the jackpot channel's jud with all thirty-two keys; the wallet label
-//      = the ledger, the bet label = 25, the extra label = 8, the jackpot label = THIS bet level's GRAND
-//   4. a paid spin that pays nothing, as an operator orders it: client-normal-spin-request {betId:"11"} answered by state-updated
-//      whose step carries the two-character betId, the session in the books, the ledger = before − 200, the wallet label = the ledger
+//      = the ledger, the bet store's own two steps (neither label is money: the bet's is a multiplier "X1" and the extra's is the
+//      whole stake shortened), the jackpot label = THIS bet level's GRAND
+//   4. a paid spin that pays nothing, as an operator orders it: client-normal-spin-request {betId} answered by state-updated
+//      whose step carries the two-character betId, the session in the books, the ledger = before − the stake, the wallet label = the ledger
 //   5. two spins the server draws by itself: two more sessions, the ledger = the books
 //   6. TOP UP, ordered: the spin opens the choice (six Scatters), the player takes TOP UP, the client plays its six spins by itself,
-//      the session is finished in the books and the ledger = before − 200 + what the board held
+//      the session is finished in the books and the ledger = before − the stake + what the board held
 //   7. FREE GAME, ordered: the spin opens the choice again, the player takes FREE GAME, and
 //      🔴 the run LEAVES mid-round and comes back: the tile opened again answers with the session still open, carrying exactly ONE
 //      result key (the Ktek group's own ticket: a resume with two makes the client draw the wrong board), the same session id and the free
-//      spins it still owes; the spins that are left finish it and the ledger = before − 200 + what it won
-//   8. the extra bet raised to the third step (38 coins, which is what unlocks the bowl's MAJOR and GRAND) and the GRAND ordered: the
+//      spins it still owes; the spins that are left finish it and the ledger = before − the stake + what it won
+//   8. the extra bet driven to the third step (38 coins, which is what unlocks the bowl's MAJOR and GRAND) and the GRAND ordered: the
 //      spin opens the golden bowl, the player opens pots until three of a kind, the pop's own cutscene with the amount, THIS level's
 //      GRAND back at its seed while the other thirty-one stand where they were, and the ledger up by the pop
 //   9. the bet history popup (history/getHistoryUserSpins): its rows are the books' sessions, the TOP UP row, the FREE GAME row and
@@ -85,15 +86,20 @@ const TIER_NAMES = { 1: 'MINI', 2: 'MINOR', 3: 'MAJOR', 4: 'GRAND' };
 const GRAND = 4;
 const POOLS = BET_LEVELS * TIERS.length; // thirty-two
 const BET_LEVEL = 1; // the bet the scene opens at
-const EXTRA_LEVEL = 1; // and its extra step
 const COIN = COINS[BET_LEVEL - 1];
-const BET = COIN * EXTRA[EXTRA_LEVEL - 1]; // 200
+// 🔴 Which extra step the scene OPENS at is the client's to choose, not this run's: 9991 opens on the dearest (step 5, every beast
+// bought), and the recording does too (extraBetOption "5"). So the opening step is READ from the scene at step 3 and every total
+// bet below is figured from it - a run that wrote 200 here would be red on a client that opens anywhere else.
+let extraLevel = 0;
+let bet = 0;
+let betId = '';
 // The third step of the extra bet, which is what unlocks the bowl's MAJOR and GRAND
 // (docs/cong/go88/THIET-KE-SLOT-KHO-BAU-TU-LINH.md: mua 1-2 ⇒ MINI, MINOR; mua 3-5 ⇒ cả bốn bậc).
 const POP_EXTRA_LEVEL = 3;
 const POP_BET = COIN * EXTRA[POP_EXTRA_LEVEL - 1]; // 950
-const betIdOf = (betLevel, extraLevel) => `${betLevel}${extraLevel}`; // the wire's own key: two characters, bet then extra
-const BET_ID = betIdOf(BET_LEVEL, EXTRA_LEVEL);
+const betIdOf = (level, extra) => `${level}${extra}`; // the wire's own key: two characters, bet then extra
+// The store keeps both ladders the way the join sent them: an OBJECT keyed from one ({"1":25,…}), not an array.
+const ladderOf = (steps) => Object.fromEntries(steps.map((v, i) => [String(i + 1), v]));
 const POP_BET_ID = betIdOf(BET_LEVEL, POP_EXTRA_LEVEL);
 const LADDER = COINS.map((coin, i) => `${i + 1};${coin}`).join(',');
 const EXTRA_LADDER = EXTRA.map((coins, i) => `${i + 1};${coins}`).join(',');
@@ -227,13 +233,20 @@ function installHelpers() {
     totalWin: 'Canvas/g9991/Cutscene/TotalWinPanel',
     winEffect: 'Canvas/g9991/Cutscene/WinEffect',
     jackpotEffect: 'Canvas/g9991/Cutscene/JackpotWin',
-    jackpotEffectAmount: 'Canvas/g9991/Cutscene/JackpotWin/Board/WinAmount/Text',
+    // 🔴 That \u0008 is not a typo: the node of the pop's amount is named "\bWinAmount" in g9991L.fire - a BACKSPACE character
+    // before the word, left in by whoever drew the scene. A path spelt "WinAmount" finds nothing, so the reader read an empty
+    // amount through 1348 straight looks at a cutscene that was up all along (28/12). Read the name from the scene, never retype it.
+    jackpotEffectAmount: 'Canvas/g9991/Cutscene/JackpotWin/Board/\u0008WinAmount/Text',
     jackpotEffectName: 'Canvas/g9991/Cutscene/JackpotWin/Board/Layout/TextJackpot',
     settings: 'Canvas/g9991/GUI/Other/RightGroup/SettingPrefab/Button',
     settingsPanel: 'Canvas/g9991/Cutscene/SettingPanel',
     betHistoryBtn: 'Canvas/g9991/Cutscene/SettingPanel/Layout/Bet_History_Btn',
     jackpotHistoryBtn: 'Canvas/g9991/Cutscene/SettingPanel/Layout/JP_History_Btn',
     betHistory: 'Canvas/g9991/Cutscene/BetHistory9991',
+    // 🔴 The LIST and the DETAIL are two panels of one popup, and two components: BetHistory holds the rows and BetDetailHistory
+    // the opened session (T328/BetHistory.js:128-131 swaps History off and Detail on). The list has a nextBtn of its own, so a
+    // reader that asked the list for the detail read a null session and pressed the WRONG next button (28/12).
+    betDetail: 'Canvas/g9991/Cutscene/BetHistory9991/Panel/Detail',
     jackpotHistory: 'Canvas/g9991/Cutscene/JackpotHistory',
     jackpotHistoryClose: 'Canvas/g9991/Cutscene/JackpotHistory/Panel/ControlPanel/Close',
     settingsBack: 'Canvas/g9991/Cutscene/SettingPanel/BackBtn',
@@ -282,7 +295,12 @@ function installHelpers() {
         const target = c && c[pair[1]];
         if (!target) continue;
         if (target instanceof cc.Label) return target.string;
-        if (target.getComponent) { const l = target.getComponent(cc.Label); if (l) return l.string; }
+        // The wiring may point at the HOLDER of the label rather than the label (9991's JackpotWin points at a node whose only
+        // child carries it), so a child is looked at too: that way no node name has to be spelt out.
+        if (target.getComponent) {
+          const l = target.getComponent(cc.Label) ?? (target.getComponentInChildren ? target.getComponentInChildren(cc.Label) : null);
+          if (l) return l.string;
+        }
       }
       return null;
     },
@@ -375,7 +393,11 @@ function installHelpers() {
         ready: Boolean(d.readyToPlay), trialMode: Boolean(d.trialMode), mode: store.currentGameMode || null,
         wallet: this.labelAt(AT.wallet), win: this.labelAt(AT.win),
         betLabel: this.labelAt(AT.bet), extraLabel: this.labelAt(AT.extraBet), jackpotLabel: this.labelAt(AT.jackpot),
-        currentBetData: bet.currentBetData ?? null, steps: bet.steps ?? null, extraSteps: bet.extraSteps ?? null,
+        // 🔴 Neither label is money: BetPrefab's is a MULTIPLIER ("X1" - Bet9991.js:51, "X" + bet / TOTAL_BET_CREDIT) and
+        // ExtraBetPrefab's is the whole stake, shortened ("2.2K" - ExtraBet9991.js:93, currentBetData × currentExtraBetData). The
+        // numbers to judge by are the store's own.
+        currentBetData: bet.currentBetData ?? null, currentExtraBetData: bet.currentExtraBetData ?? null,
+        steps: bet.steps ?? null, extraSteps: bet.extraSteps ?? null,
         // The client keeps its jackpots by the name left once the TL_JP_ prefix is stripped: "<bet step><tier>"
         // (T557/Jackpot9991.js:64-91 — jackpotData[findKeyByValue(STEPS, currentBetData) + "_GRAND"]).
         jackpotKeys: jp && jp.jackpotData ? Object.keys(jp.jackpotData).sort() : null,
@@ -414,6 +436,9 @@ function installHelpers() {
     },
     spin() { return this.pressAt(AT.spin); },
     raiseExtraBet() { return this.pressAt(AT.extraUp); },
+    // 🔴 A way DOWN as well as up: ExtraBetPrefab's own component carries isCircularExtraBet = false (g9991L.fire, component
+    // 6b9c85euj5KCL7hv6C6lBbc), so the raise button goes dead at the top step - and the top step is where this scene opens.
+    lowerExtraBet() { return this.pressAt(AT.extraDown); },
     // ---- the choice of free games: the panel's own two nodes. FreeGameOption9991.selectOption(event, option) takes 1 or 2, and
     // the nodes carry no clickEvent, so the option is taken through the component itself when the node's click does not reach it.
     chooseFreeGame(option) {
@@ -476,7 +501,10 @@ function installHelpers() {
         time: c.time ? c.time.getComponent(cc.Label).string : null,
         totalBet: c.totalbet ? c.totalbet.getComponent(cc.Label).string : null,
         won: c.winAmount ? c.winAmount.getComponent(cc.Label).string : null,
-        dots: { free: Boolean(c.dotFree && c.dotFree.active), jackpot: Boolean(c.dotJackpot && c.dotJackpot.active), bonus: Boolean(c.dotBonus && c.dotBonus.active) },
+        // 🔴 The row's three dots by the names the ROW ITSELF gives them (T556/BetCellHistory9991.js:34-36): dotFree for a FREE
+        // GAME (selectedOption 1), dotTopUp for a TOP UP (2) - they are NOT the same dot - and dotBonusJp for a bowl or jackpot
+        // win. A reader that invented "dotJackpot" read undefined and called every dot off while the page drew them (28/12).
+        dots: { free: Boolean(c.dotFree && c.dotFree.active), topUp: Boolean(c.dotTopUp && c.dotTopUp.active), jackpot: Boolean(c.dotBonusJp && c.dotBonusJp.active) },
         detailButton: Boolean(c.detailBtn && c.detailBtn.activeInHierarchy),
       }));
     },
@@ -486,18 +514,25 @@ function installHelpers() {
       const b = cell.detailBtn && cell.detailBtn.getComponent(cc.Button);
       return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no detail button';
     },
+    // The opened session's own panel: its component by name, and failing that the one of its node that carries the detail's
+    // own wiring — never the list's.
+    detailPanel() {
+      const node = this.nodeAt(AT.betDetail);
+      return this.live('BetDetailHistory')
+        ?? (node ? node.getComponents(cc.Component).find((c) => c && c.labelTotalWin !== undefined && c.scrollView !== undefined) ?? null : null);
+    },
     betDetail() {
-      const v = this.live('BetHistory9991');
+      const v = this.detailPanel();
       if (!v) return null;
       const said = (label) => (label && label.node && label.node.activeInHierarchy ? label.string : null);
       return {
-        shown: this.shownAt(AT.betHistory), session: v.sessionId ?? null, title: v.title ? v.title.string : null,
+        shown: this.shownAt(AT.betDetail), session: v.sessionId ?? null, title: v.title ? v.title.string : null,
         totalWin: said(v.labelTotalWin), page: v.currentPage ?? null,
         rows: v.table && v.table.node && v.table.node.active ? v.table.node.children.filter((n) => n.active).length : 0,
       };
     },
     detailNext() {
-      const v = this.live('BetHistory9991');
+      const v = this.detailPanel();
       const b = v && v.nextBtn ? v.nextBtn.getComponent(cc.Button) : null;
       return b ? (this.press(b) ? 'pressed' : 'not pressable') : 'no next button';
     },
@@ -508,7 +543,9 @@ function installHelpers() {
       const cells = this.all('JackpotCellHistory').filter((c) => c.isValid && this.seen(c.node));
       return {
         shown: true, empty: Boolean(v.noJackpotText && v.noJackpotText.active),
-        rows: cells.map((c) => Object.fromEntries(['userName', 'jackpotName', 'amount', 'time', 'betLevel']
+        // The cell's own four labels, by the names T244/BaseCellHistory.js:19-22 gives them (JackpotCellHistory adds only the
+        // tier's picture): who won, what they staked, what the pop paid and when.
+        rows: cells.map((c) => Object.fromEntries(['account', 'bet', 'winAmount', 'time']
           .map((k) => [k, c[k] && c[k].getComponent ? (c[k].getComponent(cc.Label) || {}).string ?? null : null]))),
         labels: cells.map((c) => c.node.getComponentsInChildren(cc.Label).map((l) => l.string)),
       };
@@ -516,6 +553,19 @@ function installHelpers() {
     back() { return this.pressAt(AT.back); },
   };
   window.__slot = h;
+  // 🔴 The pop's cutscene is watched FROM INSIDE the page, not by asking across the wire: JackpotWin goes up with an empty amount
+  // label and its own tween fills it in (Board/WinAmount/Text, a cc.Label a money tween writes), then BaseCutscene.exit takes the
+  // node away again (scripts/T289/BaseCutscene.ts:52-59). A reader that asked a few times a second caught the node but always
+  // before the number had arrived, and called the cutscene missing (28/12). Fifty times a second, in the page, it does not.
+  h.seenJackpot = { shown: 0, amounts: [] };
+  setInterval(() => {
+    try {
+      if (!h.shownAt(AT.jackpotEffect)) return;
+      h.seenJackpot.shown += 1;
+      const win = h.wired('jackpotEffectWin') ?? h.labelAt(AT.jackpotEffectAmount);
+      if (win && !h.seenJackpot.amounts.includes(win)) h.seenJackpot.amounts.push(win);
+    } catch (e) { /* the scene is between frames */ }
+  }, 20);
   const hook = () => {
     const util = h.cls('PopupMessageUtil');
     if (!util || typeof util.prototype.showMessage !== 'function') {
@@ -616,6 +666,10 @@ async function attach(context, page) {
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
+// 🔴 The commands the page sent, each counted ONCE: an answer slower than about two seconds makes the client send the same command
+// again under the same id, and the server answers it from the step it already wrote - so counting frames counts a slow machine, not
+// the game (the lead, 28/12). Variant A names that id commandId, not cId: read the wrong key and every command counts as one.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.commandId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = (page) => ev(page, () => window.__slot.game());
 // The step of a state-updated frame: variant A nests it under the service and then a data of its own
@@ -747,23 +801,37 @@ async function main() {
       { tile, socket: socket ?? null, sent: joinSent?.data ?? null, join, screen: shown });
     const expectedKeys = COINS.flatMap((_, i) => TIERS.map((tier) => `${i + 1}_${TIER_NAMES[tier]}`)).sort();
     const grandHere = pool(BET_LEVEL, GRAND);
-    const label = await until(async () => { const s = await slot(page); return digits(s.jackpotLabel) === grandHere ? s : null; }, 30_000);
+    const label = await until(async () => { const s = await slot(page);
+      return digits(s.jackpotLabel) === grandHere && EXTRA.includes(s.currentExtraBetData) ? s : null; }, 30_000);
     const screen = label ?? await slot(page);
-    rec.step(`the jackpot channel's jud: all ${POOLS} keys, and the game's GRAND label = the ledger's pool of THIS bet level; the bet label ${COIN} and the extra label ${EXTRA[EXTRA_LEVEL - 1]}`,
+    // 🔴 The step this run bets at is READ here, never written above: the bet store is the only thing that says where the client
+    // opens, and 9991 opens on the DEAREST extra step (5, every beast bought) - the recording says so too (extraBetOption "5").
+    extraLevel = EXTRA.indexOf(screen.currentExtraBetData) + 1;
+    bet = COIN * (screen.currentExtraBetData ?? 0);
+    betId = betIdOf(BET_LEVEL, extraLevel);
+    rec.step(`the jackpot channel's jud: all ${POOLS} keys, and the game's GRAND label = the ledger's pool of THIS bet level; the bet store opened at the coin ${COIN} and extra step ${extraLevel} of ${EXTRA.length}, ${bet} a spin, over both whole ladders`,
       jackpotTold?.namespace === JACKPOT_NAMESPACE && Boolean(label)
       && JSON.stringify(screen.jackpotKeys) === JSON.stringify(expectedKeys)
-      && walletIs(screen, gold()) && digits(screen.betLabel) === COIN && digits(screen.extraLabel) === EXTRA[EXTRA_LEVEL - 1],
-      { jud: jackpotTold ? { namespace: jackpotTold.namespace, ch: jackpotTold.ch } : null, grand: grandHere, screen, expectedKeys });
+      && walletIs(screen, gold())
+      // 🔴 Neither label is money, so neither is judged as money: BetPrefab's is a MULTIPLIER ("X1" - Bet9991.js:51, "X" + bet /
+      // TOTAL_BET_CREDIT) and ExtraBetPrefab's is the whole stake, shortened ("2.2K" - ExtraBet9991.js:93, currentBetData ×
+      // currentExtraBetData). What is judged is the store's own numbers, and the labels only for the shape they are written in.
+      && screen.currentBetData === COIN && extraLevel >= 1
+      && JSON.stringify(screen.steps) === JSON.stringify(ladderOf(COINS))
+      && JSON.stringify(screen.extraSteps) === JSON.stringify(ladderOf(EXTRA))
+      && /^X[0-9.,]+$/.test(String(screen.betLabel ?? '')) && (digits(screen.extraLabel) === bet || /K|M|B/i.test(String(screen.extraLabel ?? ''))),
+      { jud: jackpotTold ? { namespace: jackpotTold.namespace, ch: jackpotTold.ch } : null, grand: grandHere, screen, expectedKeys,
+        opened: { coin: COIN, extraLevel, bet, betId } });
 
     // 4. A paid spin that pays nothing, ordered.
     order(ORDER.nothing);
     const blank = await spinThrough(page, 'nothing');
     const blankWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 30_000);
-    rec.step(`a paid spin an operator ordered to pay nothing: ${SPIN_REQUEST} {betId:"${BET_ID}"} answered by ${STATE_UPDATED}, the session in the books, the ledger = before − ${BET} (the coin ${COIN} × the ${EXTRA[EXTRA_LEVEL - 1]} coins the extra bet costs), the wallet label = the ledger`,
-      blank.ready && blank.pressed === 'pressed' && blank.sent?.betId === BET_ID
-      && blank.step?.betId === BET_ID && blank.step?.isTrialMode === false && blank.step?.isFinished === true
-      && blank.session?.totalBet === BET && blank.session.won === 0 && blank.session.status === 2
-      && gold() === blank.before - BET && Boolean(blankWallet),
+    rec.step(`a paid spin an operator ordered to pay nothing: ${SPIN_REQUEST} {betId:"${betId}"} answered by ${STATE_UPDATED}, the session in the books, the ledger = before − ${bet} (the coin ${COIN} × the ${EXTRA[extraLevel - 1]} coins the extra bet costs), the wallet label = the ledger`,
+      blank.ready && blank.pressed === 'pressed' && blank.sent?.betId === betId
+      && blank.step?.betId === betId && blank.step?.isTrialMode === false && blank.step?.isFinished === true
+      && blank.session?.totalBet === bet && blank.session.won === 0 && blank.session.status === 2
+      && gold() === blank.before - bet && Boolean(blankWallet),
       { sent: blank.sent, step: blank.step ? { id: blank.step.id, version: blank.step.version, betId: blank.step.betId ?? null,
         isTrialMode: blank.step.isTrialMode ?? null, isFinished: blank.step.isFinished, winAmount: blank.step.winAmount ?? null } : null,
         books: blank.session, ledger: gold(), wallet: (blankWallet ?? await slot(page)).wallet });
@@ -775,8 +843,8 @@ async function main() {
     const paid = drawn.reduce((sum, s) => sum + (s.session?.won ?? 0), 0);
     const drawnWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 30_000);
     rec.step('two spins the server drew by itself: two sessions in the books, the ledger = before − two bets + what they paid',
-      drawn.every((s) => s.pressed === 'pressed' && s.session?.totalBet === BET && s.session.status === 2)
-      && gold() === drawnBefore - 2 * BET + paid && Boolean(drawnWallet),
+      drawn.every((s) => s.pressed === 'pressed' && s.session?.totalBet === bet && s.session.status === 2)
+      && gold() === drawnBefore - 2 * bet + paid && Boolean(drawnWallet),
       { sessions: drawn.map((s) => s.session), paid, ledger: gold(), wallet: (drawnWallet ?? await slot(page)).wallet });
 
     // 6. TOP UP, ordered: six Scatters open the choice, the player takes the second of the two.
@@ -805,15 +873,19 @@ async function main() {
     }, 300_000, 300);
     // 🔴 TOP UP can give itself more spins: a "+1 SPIN" on the board adds one (TuLinhReels.TopUpPlusWeight), so the number of
     // requests is only ever compared DOWNWARDS against the six it opened with.
-    const topUpRequests = cc30('out', FREE_REQUEST, topUpFrom).length;
+    // 🔴 The count is WAITED FOR, not taken once the books have settled: the books are read straight off PostgreSQL while the
+    // frames come through Playwright's own event pipe, so on a busy machine the row says the round is over before Node has been
+    // handed the last request it was made of. Snapshotting there counted 7 of 8 and called the client short (28/12).
+    const topUpRequests = await until(() => { const n = commandsSent(FREE_REQUEST, topUpFrom); return n >= TOP_UP_SPINS ? n : null; }, 30_000, 250)
+      ?? commandsSent(FREE_REQUEST, topUpFrom);
     const topUpWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `tulinh-${cfg.portal}-topup.png`) });
-    rec.step(`TOP UP: the ordered spin opened the choice of two, the player took TOP UP, the client asked ${FREE_REQUEST} at least its ${TOP_UP_SPINS} times by itself, and the ledger = before − ${BET} + what the board held`,
+    rec.step(`TOP UP: the ordered spin opened the choice of two, the player took TOP UP, the client asked ${FREE_REQUEST} at least its ${TOP_UP_SPINS} times by itself, and the ledger = before − ${bet} + what the board held`,
       openedTopUp.pressed === 'pressed' && Boolean(choseTopUp.shown) && Boolean(choseTopUp.taken)
       && choseTopUp.step?.lastEvent?.freeGameOptionResult?.freeGameType === OPTION_TOP_UP
       && choseTopUp.step?.freeGameTotal === TOP_UP_SPINS && topUpRequests >= TOP_UP_SPINS
-      && topUpBooks?.status === 2 && topUpBooks.totalBet === BET
-      && gold() === openedTopUp.before - BET + topUpBooks.won && Boolean(topUpWallet),
+      && topUpBooks?.status === 2 && topUpBooks.totalBet === bet
+      && gold() === openedTopUp.before - bet + topUpBooks.won && Boolean(topUpWallet),
       { opened: openedTopUp.step ? { id: topUpSession, lastEvent: Object.keys(openedTopUp.step.lastEvent ?? {}) } : null,
         chose: { taken: choseTopUp.taken, sent: choseTopUp.sent,
           option: choseTopUp.step?.lastEvent?.freeGameOptionResult?.freeGameType ?? null, total: choseTopUp.step?.freeGameTotal ?? null },
@@ -843,7 +915,7 @@ async function main() {
       // ONE key, and which of the two it is depends on how far the client had got: the free spins it plays by itself land one
       // after another, so a leave caught before the first of them resumes on the paid spin's own board instead.
       && resultKeys.length === 1 && ['freeGameResult', 'normalGameResult'].includes(resultKeys[0])
-      && resumed?.betId === BET_ID && resumed.isFinished === false
+      && resumed?.betId === betId && resumed.isFinished === false
       && resumed.freeGameTotal === FREE_GAME_SPINS && resumed.freeGameRemain >= 0
       && resumed.freeGameRemain === again.freeRemain,
       { rejoin: resumed ? { id: resumed.id, betId: resumed.betId, isFinished: resumed.isFinished,
@@ -862,26 +934,43 @@ async function main() {
       const row = freeSession ? sessionOf(freeSession) : null;
       return row?.status === 2 ? row : null;
     }, 300_000, 300);
-    const freeRequests = cc30('out', FREE_REQUEST, freeFrom).length;
+    const freeRequests = await until(() => { const n = commandsSent(FREE_REQUEST, freeFrom); return n >= FREE_GAME_SPINS ? n : null; }, 30_000, 250)
+      ?? commandsSent(FREE_REQUEST, freeFrom);
     const freeWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `tulinh-${cfg.portal}-freegame.png`) });
-    rec.step(`FREE GAME: the player took the first of the two, the ${FREE_GAME_SPINS} spins were asked for and played through the leave, the session is finished in the books, and the ledger = before − ${BET} + what it won`,
+    rec.step(`FREE GAME: the player took the first of the two, the ${FREE_GAME_SPINS} spins were asked for and played through the leave, the session is finished in the books, and the ledger = before − ${bet} + what it won`,
       Boolean(choseFree.taken) && choseFree.step?.lastEvent?.freeGameOptionResult?.freeGameType === OPTION_FREE_GAME
       && choseFree.step?.freeGameTotal === FREE_GAME_SPINS && freeRequests >= FREE_GAME_SPINS
-      && freeBooks?.status === 2 && freeBooks.totalBet === BET
-      && gold() === openedFree.before - BET + freeBooks.won && Boolean(freeWallet),
+      && freeBooks?.status === 2 && freeBooks.totalBet === bet
+      && gold() === openedFree.before - bet + freeBooks.won && Boolean(freeWallet),
       { chose: { taken: choseFree.taken, option: choseFree.step?.lastEvent?.freeGameOptionResult?.freeGameType ?? null,
         total: choseFree.step?.freeGameTotal ?? null },
         requests: freeRequests, books: freeBooks, popup: freeResult, popupsSeen: freePopups,
         ledger: gold(), wallet: (freeWallet ?? await slot(page)).wallet });
 
-    // 8. The extra bet raised to its third step, and the GRAND ordered: the golden bowl.
-    const raised = [];
-    for (let i = EXTRA_LEVEL; i < POP_EXTRA_LEVEL; i += 1) raised.push(await ev(page, () => window.__slot.raiseExtraBet()));
-    const atThird = await until(async () => { const s = await slot(page); return digits(s.extraLabel) === EXTRA[POP_EXTRA_LEVEL - 1] ? s : null; }, 30_000);
-    rec.step(`the extra bet raised to its third step (${EXTRA[POP_EXTRA_LEVEL - 1]} coins), which is what unlocks the bowl's MAJOR and GRAND`,
-      raised.every((r) => r === 'pressed') && Boolean(atThird),
-      { presses: raised, extraLabel: atThird?.extraLabel ?? (await slot(page)).extraLabel, betLabel: atThird?.betLabel ?? null });
+    // 8. The extra bet driven to its third step, and the GRAND ordered: the golden bowl.
+    // 🔴 DRIVEN, not raised: where the scene opens is the client's to choose (here the top step), so the run presses whichever of
+    // the two buttons takes it towards the step it wants and stops when the STORE says it is there. A fixed run of raises would be
+    // red on this client, whose raise button is dead at the top (isCircularExtraBet = false).
+    const want = EXTRA[POP_EXTRA_LEVEL - 1];
+    const presses = [];
+    for (let i = 0; i < 4 * EXTRA.length; i += 1) {
+      const now = (await slot(page)).currentExtraBetData;
+      if (now === want) break;
+      // 🔴 A press that does not land is not a failure: the two buttons are dead while the round before is still playing itself
+      // out (Director.disableBet / ENABLE_BET, and the FREE GAME's own ending runs on after the books have settled), so the run
+      // waits a moment and presses again. What it judges is where the store ENDS UP, not that every press landed (28/12).
+      const press = await ev(page, (down) => (down ? window.__slot.lowerExtraBet() : window.__slot.raiseExtraBet()), now > want);
+      presses.push(press);
+      if (press !== 'pressed') { await page.waitForTimeout(1_000); continue; }
+      await until(async () => (await slot(page)).currentExtraBetData !== now, 10_000, 100);
+    }
+    const atThird = await until(async () => { const s = await slot(page); return s.currentExtraBetData === want ? s : null; }, 30_000);
+    rec.step(`the extra bet driven from the step the scene opened at (${extraLevel}) to its third (${want} coins), which is what unlocks the bowl's MAJOR and GRAND`,
+      (extraLevel === POP_EXTRA_LEVEL || presses.includes('pressed')) && Boolean(atThird)
+      && atThird.currentExtraBetData === want,
+      { from: extraLevel, presses, currentExtraBetData: atThird?.currentExtraBetData ?? null,
+        extraLabel: atThird?.extraLabel ?? (await slot(page)).extraLabel, betLabel: atThird?.betLabel ?? null });
 
     const poolBefore = pool(BET_LEVEL, GRAND);
     const othersBefore = everyPool();
@@ -904,42 +993,75 @@ async function main() {
         bonusPlayRemain: popped.step.bonusPlayRemain ?? null, lastEvent: Object.keys(popped.step.lastEvent ?? {}) } : null,
         pots: bowl?.board ?? null, books: popped.session });
 
+    // 🔴 The pop's own cutscene is WATCHED, not waited for: the client plays JackpotWin from inside the bowl's script queue,
+    // between the last pot opening and the game leaving the bowl, and BaseCutscene.exit puts the node back to inactive when it is
+    // over (scripts/T289/BaseCutscene.ts:52-59). A run that only looked once the books had settled arrived to an empty screen and
+    // called the cutscene missing (28/12). So every read of the page from the first pick on keeps what it saw.
+    const popSaw = { cutscenes: [], jackpotEffect: null, totalWin: null, winEffect: null };
+    const watchPop = (s) => {
+      if (!s) return s;
+      for (const name of s.cutscene ?? []) if (!popSaw.cutscenes.includes(name)) popSaw.cutscenes.push(name);
+      if (s.jackpotEffect?.win && (digits(s.jackpotEffect.win) ?? 0) >= (digits(popSaw.jackpotEffect?.win) ?? 0)) popSaw.jackpotEffect = s.jackpotEffect;
+      if (s.totalWin?.win && (digits(s.totalWin.win) ?? 0) >= (digits(popSaw.totalWin?.win) ?? 0)) popSaw.totalWin = s.totalWin;
+      if (s.winEffect?.win && (digits(s.winEffect.win) ?? 0) >= (digits(popSaw.winEffect?.win) ?? 0)) popSaw.winEffect = s.winEffect;
+      return s;
+    };
+
     // 🔴 The bowl does not wait for the player: MiniGameDirector9991 arms a countdown the moment it opens and picks a pot AT
     // RANDOM when it fires (its own countdown label says so out loud), and a pick re-arms it. So nothing below may count on a
     // fixed number of picks: what it checks is that the server and the board agree and that the three of a kind pays the GRAND.
     const picks = [];
     while (picks.length < POTS) {
-      const sent = cc30('out', MINI_REQUEST, bowlFrom).length;
+      const sent = commandsSent(MINI_REQUEST, bowlFrom);
       const row = popSession ? sessionOf(popSession) : null;
       if (row?.status === 2) break;
       const board = await ev(page, () => window.__slot.pots()).catch(() => null);
       if (!board || board.clicked.length >= POTS) break;
       picks.push(await ev(page, () => window.__slot.pressPot()));
-      await until(() => { const n = cc30('out', MINI_REQUEST, bowlFrom).length; return n > sent ? n : null; }, 60_000, 250);
+      await until(() => { const n = commandsSent(MINI_REQUEST, bowlFrom); return n > sent ? n : null; }, 60_000, 250);
       await until(async () => {
-        const s = await slot(page).catch(() => null);
+        const s = watchPop(await slot(page).catch(() => null));
         return s && (s.potsLeft ?? POTS) <= POTS - (picks.length) ? s : null;
       }, 30_000, 250);
     }
-    const popBooks = popSession ? await until(() => { const row = sessionOf(popSession); return row?.status === 2 ? row : null; }, 180_000, 500) : null;
+    const popBooks = popSession
+      ? await until(async () => { watchPop(await slot(page).catch(() => null)); const row = sessionOf(popSession); return row?.status === 2 ? row : null; }, 180_000, 250)
+      : null;
+    // The same wait as the two free rounds above: the frames trail the books on a busy machine.
+    await until(() => (commandsSent(MINI_REQUEST, bowlFrom) >= picks.filter((p) => p.pressed === true).length ? true : null), 30_000, 250);
     const won = popBooks?.won ?? 0;
-    let effect = null;
-    await until(async () => { const s = await slot(page); if (s?.jackpotEffect?.win) effect = s.jackpotEffect; return digits(effect?.win) === popAmount ? effect : null; }, 120_000, 100);
+    const jackpotSeen = await until(async () => {
+      watchPop(await slot(page).catch(() => null));
+      const seen = await ev(page, () => window.__slot.seenJackpot).catch(() => null);
+      return seen?.amounts.some((win) => digits(win) === popAmount) ? seen : null;
+    }, 120_000, 250) ?? await ev(page, () => window.__slot.seenJackpot).catch(() => null);
+    const effect = jackpotSeen?.amounts.find((win) => digits(win) === popAmount) ?? null;
     const popWallet = await until(async () => { const s = await slot(page); return walletIs(s, gold()) ? s : null; }, 120_000, 500);
     const othersAfter = everyPool();
-    const othersStood = Object.entries(othersBefore)
-      .filter(([key]) => key !== `${POOL_PREFIX}${BET_LEVEL}_GRAND`)
+    // 🔴 The other three tiers of THIS bet level do NOT stand still, and a run that demanded they did was wrong (28/12): the
+    // pop's own spin pays its share into all four pools of its level before one of them is won (JackpotLadder.Contribution), so
+    // what stands still is every pool of the OTHER seven levels, and the three here must have grown by exactly that share.
+    const otherLevelsStood = Object.entries(othersBefore)
+      .filter(([key]) => !key.startsWith(`${POOL_PREFIX}${BET_LEVEL}_`))
       .every(([key, amount]) => othersAfter[key] === amount);
+    const hereGrew = TIERS.filter((tier) => tier !== GRAND).map((tier) => {
+      const key = `${POOL_PREFIX}${BET_LEVEL}_${TIER_NAMES[tier]}`;
+      return { key, before: othersBefore[key], after: othersAfter[key], share: Math.floor((POP_BET * contributionBp(BET_LEVEL, tier)) / 10_000) };
+    });
+    const hereGrewRight = hereGrew.every((p) => p.after === p.before + p.share);
     await page.screenshot({ path: path.join(cfg.artifacts, `tulinh-${cfg.portal}-jackpot.png`) });
-    rec.step(`the golden bowl's three of a kind: ${MINI_REQUEST} once a pot, the pop's own cutscene with the amount, THIS level's GRAND back at its seed while the other ${POOLS - 1} stand still, and the ledger up by the whole win`,
-      picks.some((p) => p.pressed === true) && cc30('out', MINI_REQUEST, bowlFrom).length >= 3
+    rec.step(`the golden bowl's three of a kind: ${MINI_REQUEST} once a pot, the pop's own cutscene with the amount, THIS level's GRAND back at its seed, its other three tiers up by this spin's share and the ${POOLS - 8} pools of the other levels untouched, and the ledger up by the whole win`,
+      picks.some((p) => p.pressed === true) && commandsSent(MINI_REQUEST, bowlFrom) >= 3
       && popBooks?.status === 2 && popBooks.totalBet === POP_BET
-      && Boolean(effect) && digits(effect.win) === popAmount && popAmount >= poolBefore
-      && won >= popAmount && pool(BET_LEVEL, GRAND) === seedOf(BET_LEVEL, GRAND) && othersStood
+      && popSaw.cutscenes.includes('JackpotWin') && (jackpotSeen?.shown ?? 0) > 0
+      && Boolean(effect) && popAmount >= poolBefore
+      && won >= popAmount && pool(BET_LEVEL, GRAND) === seedOf(BET_LEVEL, GRAND)
+      && otherLevelsStood && hereGrewRight
       && gold() === popped.before - POP_BET + won && Boolean(popWallet),
-      { picks, requests: cc30('out', MINI_REQUEST, bowlFrom).length, pop: popAmount, poolBefore,
-        books: popBooks, cutscene: effect, pool: pool(BET_LEVEL, GRAND), seed: seedOf(BET_LEVEL, GRAND),
-        othersStood, ledger: gold(), wallet: (popWallet ?? await slot(page)).wallet });
+      { picks, requests: commandsSent(MINI_REQUEST, bowlFrom), pop: popAmount, poolBefore,
+        books: popBooks, cutscene: effect, jackpotSeen, cutscenesSeen: popSaw.cutscenes, totalWinSeen: popSaw.totalWin, winEffectSeen: popSaw.winEffect,
+        pool: pool(BET_LEVEL, GRAND), seed: seedOf(BET_LEVEL, GRAND), otherLevelsStood, hereGrew,
+        ledger: gold(), wallet: (popWallet ?? await slot(page)).wallet });
 
     // 9. The bet history.
     const total = sessionsPlayed();
@@ -954,10 +1076,12 @@ async function main() {
     const freeRow = rows?.find((r) => String(r.id) === String(freeSession));
     const popRow = rows?.find((r) => String(r.id) === String(popSession));
     await page.screenshot({ path: path.join(cfg.artifacts, `tulinh-${cfg.portal}-history.png`) });
-    rec.step('the bet history popup: its rows are the books\' sessions, the TOP UP row and the FREE GAME row carrying their free dot and the pop\'s row its jackpot dot',
+    rec.step('the bet history popup: its rows are the books\' sessions, the TOP UP row its own dot, the FREE GAME row the free dot and the pop\'s row its jackpot dot',
       settings === 'pressed' && openedHistory === 'pressed' && Boolean(rows) && spinsRest?.http === 200
       && digits(newest?.totalBet) === POP_BET
-      && topUpRow?.dots.free === true && freeRow?.dots.free === true && popRow?.dots.jackpot === true,
+      && topUpRow?.dots.topUp === true && topUpRow.dots.free === false
+      && freeRow?.dots.free === true && freeRow.dots.topUp === false
+      && popRow?.dots.jackpot === true,
       { settings, opened: openedHistory, rows, total, rest: spinsRest ?? null });
     const pressedDetail = await ev(page, (id) => window.__slot.pressDetail(id), popSession);
     const detail = await until(async () => {
@@ -1015,7 +1139,7 @@ async function main() {
     // 12. The money. Six sessions were played at the opening bet and one at the third step of the extra bet.
     const { bet: staked, won: paidAll } = books();
     rec.step('the money: every transaction of the family sums to zero, and the ledger = what the player came in with − every total bet + every win',
-      unbalanced() === 0 && sessionsPlayed() === total && staked === (total - 1) * BET + POP_BET
+      unbalanced() === 0 && sessionsPlayed() === total && staked === (total - 1) * bet + POP_BET
       && gold() === startedWith - staked + paidAll,
       { unbalanced: unbalanced(), sessions: total, startedWith, staked, paid: paidAll, ledger: gold() });
   } finally {

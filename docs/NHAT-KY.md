@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Kho Báu Tứ Linh 628: lượt chơi thử trên client thật, hai cổng (chat 44)
+
+- **Chạy `e2e/genb-tulinh-flow.mjs` 12 bước trên cả hai cổng với bản client `2712b`.** Game đi trọn: vào từ ô sảnh, một ván quay trả 0 do lệnh, hai ván server tự quay, TOP UP 6 lượt, FREE GAME 8 lượt **thoát giữa chừng rồi vào lại**, bát vàng
+  nổ GRAND, hai cửa lịch sử, ra sảnh. Sổ cái cân, đối soát sạch, trang admin của họ cc30 xanh 21/21.
+- 🔴 **Lưới của trang admin: 628 không có ký hiệu phụ nào, nên không đánh dấu ô nào.** `ReadGrid` trả Scatter (và ba loại ngọc của bàn TOP UP) làm `Marks`, nhưng đó là **ký hiệu của chính ô** — trang vẽ chúng một lần rồi, và 628 không khai
+  `mark` trong `cc30Slots.ts` nên trang không vẽ dấu nào ⇒ mọi ván có Scatter bị bài e2e gọi là vẽ sai. `Marks` giờ rỗng ở cả hai nhánh. Bài chung `*Cc30SlotGrid*` 15/15.
+- 🔴 **Bẫy của chính cảnh 9991 — tên nút có ký tự điều khiển.** Ô tiền của hũ nổ là `Board/\bWinAmount/Text`: **một ký tự BACKSPACE (U+0008)** đứng trước chữ, người dựng cảnh để lại. Đường dẫn gõ "WinAmount" tìm không ra, nên bài đọc được
+  1.348 lần thấy cutscene `JackpotWin` mà lần nào số tiền cũng rỗng. Lấy tên từ cảnh, đừng gõ lại; và bộ đọc nay đi theo **dây nối của component** (`winAmount` → nút cha → `getComponentInChildren(cc.Label)`) để khỏi phụ thuộc tên nút.
+- **Những chỗ bài e2e đoán sai tên, đã sửa** (đều là lỗi của bài, không phải của server): bậc mua mà cảnh **mở sẵn là bậc 5**, không phải 1, nên mức cược mỗi ván là 2.200 chứ không phải 200 — bài nay **đọc** bậc mở sẵn từ kho cược rồi tính
+  theo nó; hai nhãn cạnh nút quay **không phải tiền** (`Bet9991.js:51` ghi bội số `"X1"`, `ExtraBet9991.js:93` ghi cả mức cược rút gọn `"2.2K"`); nút tăng bậc mua **chết ở bậc đỉnh** (`isCircularExtraBet = false`) nên phải bấm nút giảm, và
+  một cú bấm trượt lúc ván trước chưa diễn xong là bình thường — bấm lại; ba chấm của dòng lịch sử tên là `dotFree`, `dotTopUp`, `dotBonusJp` (TOP UP **không** dùng chấm của FREE GAME); ô lịch sử nổ hũ tên là `account`/`bet`/`winAmount`;
+  **danh sách và chi tiết là hai component** (`BetHistory` và `BetDetailHistory`) — hỏi danh sách về phiên đang mở thì đọc ra `null` và bấm nhầm nút sang trang của danh sách.
+- 🔴 **Quỹ của chính bậc cược vừa nổ KHÔNG đứng yên.** Ván nổ vẫn đóng góp cho cả bốn bậc của bậc cược đó trước khi một bậc được trả, nên bài phải đòi: 28 quỹ của **bảy bậc cược kia** đứng im, ba bậc còn lại của bậc này **tăng đúng phần
+  chia của 950 xu**, GRAND về mầm.
+- 🔴 **Đếm khung phải CHỜ, đừng chụp một phát.** Sổ đọc thẳng từ PostgreSQL còn khung đi qua đường sự kiện của Playwright: máy bận thì hàng trong sổ đã `status = 2` trước khi Node nhận nốt khung yêu cầu cuối. Chụp một phát đếm 7 trên 8 lượt
+  quay miễn phí và báo client thiếu lượt. Cộng với luật đếm theo `commandId` của lead (lượt 34), năm chỗ đếm của bài nay đều qua `commandsSent` và đều chờ tới đủ.
+- **Hiện vật**: `…\scratchpad\e2e-hitclub\tulinh-hitclub-*.png` và `…\e2e-go88\tulinh-go88-*.png` (mở bàn, TOP UP, vào lại, FREE GAME, hũ nổ, hai lịch sử, sảnh).
+
 ## 2026-12-28 — Lượt 34: bảy game Ktek vào nền, công tắc còn đóng (lead)
 
 - **Vào main với công tắc đóng**: Baccarat Classic 2420 (chat 43), Kho Báu Tứ Linh 628 (chat 44), nửa sổ của Sicbo Super 3407 (chat 37), Thỏ Ngố 632 (chat 48), Linh Châu Ất Tỵ 623 (chat 39), Bí Mật Cleopatra 630 (chat 46), và gói 4a của Rồng Hổ
