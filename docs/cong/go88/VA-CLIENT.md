@@ -2524,7 +2524,7 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 - **Dựng sảnh mất khoảng 4 giây**: vá SP1, để gói sau (mục cuối tệp này).
 - N3 (câu chạy ≤ 1 dòng), N5, N8: giữ như gốc, theo hợp đồng.
 
-### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm (27/12, phiếu 04), sau bản build `dfe04d110`
+### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini (27/12, phiếu 04), sau bản build `dfe04d110`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Nhánh riêng `portal/go88-next` (chưa push), ngay trên
 `dfe04d110`. Hitclub: cùng vá.
@@ -2533,6 +2533,7 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
 |---|---|---|
 | `6c7195a42` | SP1: ô game ở sảnh | màn đăng nhập đứng hình ngắn hơn nhiều trước khi sảnh hiện; hình và hoạt cảnh của các ô không đổi |
 | `b4352a54e` | HT1: hộp tài khoản và popup SĐT đóng trước khi server trả lời | hết vòng tải nằm lại tới 20 giây; số dư két vẫn được cập nhật |
+| `d420b044b` | BM1: popup kết quả gần đây của Bầu Cua Mini 4012 | hết dòng "undefined" và hết ván lặp hai lần |
 
 - **SP1** `T589/LobbyViewController.ts:360-364`, `T589/LobbyGameInfo.ts:23`, `:56-61`.
   - Lỗi: khoảng 90% thời gian dựng sảnh là Spine của các ô game. Nhiều ô dùng chung một tệp Spine (Go88 7 ô trên một tệp; Hitclub 7, 6, 6, 2 ô trên bốn tệp). Ở chế độ cache chung, mỗi khi ô sau đổi
@@ -2565,3 +2566,12 @@ Trước: bản build gói Y chưa có các vá này (`_build/go88-2712`, `_buil
   - Đo trước vá, bản build gói Y của Hitclub, trả lời thay server, bài `ht` của `dot-z/make-z2.mjs`: sáu tình huống đóng sớm đều ném lỗi; đóng hộp tài khoản hoặc popup SĐT lúc đang chờ két thì vòng tải còn đó 0,9 giây sau
     khi server đã trả lời; hộp tài khoản đóng sớm thì `extraMoney` giữ số cũ. Để mở thì không lỗi.
   - **Chưa kiểm HT1 sau vá**: chờ Preview, sau hai bản build gói Z. Bản build gói Z chưa có vá này.
+- **BM1** `T360/StaticPopupController5998.js:55-58` (chat 22 báo 27/12 qua lead: dòng lịch sử in "undefined" ở ô số may mắn).
+  - Lỗi: mỗi lần mở bát, client tự thêm một dòng không có số may mắn (`addResultItem`). Dòng đó bị ẩn; chỉ lượt vẽ sau khi REST trả lời mới bật mọi dòng. Nên người chơi chỉ thấy "undefined" khi ván mở bát
+    **đúng lúc popup đang chờ REST**, và khi đó ván ấy hiện hai lần.
+  - Không điền số vào dòng thêm tại chỗ được: khung `sr` không mang số may mắn (chỉ `jpwin` ở ván nổ hũ có).
+  - Vá: REST trả lời thì xoá danh sách cũ rồi mới vẽ.
+  - Đo trên bản build gói Z của Hitclub, trước và sau khi chép vá vào tệp mã chính, hai prefab `baucua`, REST trả lời thay server (bài `dot-z/z-bm.js`): `106 | undefined` cộng `#106 | 654321` còn một dòng `#106 | 654321`; tám bước khác
+    không đổi. Chưa kiểm: Preview, REST thật.
+  - 🔴 Cùng lượt đo thấy một lỗi của **server**, không vá ở client: `gn` của 4012 gửi dạng số thì `t.matchId.replace` ném lỗi giữa lúc mở bát, đồng hồ không dừng và bát không mở theo giờ (bài `dot-z/z-bg.js`). Phải gửi
+    `"#<số ván>"` như ba bàn Ktek kia. Lead giao chat 22 sửa ở server; 4012 chưa mở tới khi xong.
