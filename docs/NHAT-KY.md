@@ -150,6 +150,19 @@ Mục mới nhất ở trên cùng.
 - Còn lại: migration (gói 2), khung + sảnh + lịch sử (gói 3), trang quản trị (gói 4), chơi thử trên client thật ở hai cổng (gói 5). Dòng danh mục trong
   `docs/README.md` đi cùng gói 2, vì `tools/doc_refs.py` đòi game trong danh mục phải có công tắc trong migration.
 
+## 2026-12-28 — Client, gói sau Z: sáu vá, đã build cả hai cổng, chưa phát hành (chat 04)
+
+- **Trong gói**: sảnh vào nhanh (SP1), hộp tài khoản đóng sớm (HT1), kết quả Bầu Cua Mini (BM1), Sicbo Dragon (SD1), tên hình của tám gói Ktek (AK1), rời Hắc Thoại Ngộ Không 9831 (NK1).
+- **Bản build**: Hitclub `_build/hitclub-2712b` (`735b2e534`, mã bản `89847edc2ce4db31`), Go88 `_build/go88-2712b` (`7bbb6903e`, mã bản `ffb7f789f7de4889`). Phát hành thì hỏi chủ. Bảng số đo và cách kiểm: mục
+  "Chờ gói sau" của [`cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md).
+- **NK1 là lỗi khoá game**: rời 9831 thì `onDestroy` ném giữa lúc đổi cảnh, cảnh mới không bao giờ chạy. Lần nào cũng gặp; các lượt tưởng là sạch đều dừng trước bước rời game. Engine nay bọc `onDestroy` cho mọi game, còn `onDisable`
+  thì chưa.
+- **Cạm bẫy**:
+  - vá xong lỗi ném thì lần vào thứ hai lại mất hình: script của game ép huỷ cả ảnh dùng chung. Bài kiểm rời game phải có bước vào lại;
+  - công cụ rã bản web gắn 8 ký tự băm vào tên hình trùng nhau, mà game Ktek tra hình theo tên: thấy ô trống trên guồng thì kiểm tên hình trước;
+  - engine sửa thì phải dựng lại `engine/` của từng client, vì thư mục đó nằm ngoài git.
+- **AU1, đã vá ở nguồn cho gói kế tiếp, chưa build**: âm thanh bị tắt hai lần trước khi sẵn sàng phát thì engine ném `reading 'pause'` và âm thanh khác đang chờ cùng tệp không phát; dễ gặp khi mạng chậm.
+
 ## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
 
 - **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ
