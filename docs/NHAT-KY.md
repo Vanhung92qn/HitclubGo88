@@ -23,7 +23,6 @@ Mục mới nhất ở trên cùng.
   Golden Composition của host đỏ đúng một dòng (`ICc30Game game 628 service 9991`) và phần đánh số trôi theo — lead ghi lại lúc gộp.
 - Công tắc vẫn **đóng**. `e2e/genb-tulinh-flow.mjs` (12 bước, cả hai cổng) chưa chạy: cần cả stack gen B tại chỗ.
 
-## 2026-12-27 — Lượt 32: mở Sicbo Dragon, trang chi tiết lịch sử của 621 (lead)
 ## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
 
 - **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ
