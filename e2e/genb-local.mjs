@@ -109,7 +109,10 @@
 //                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
 //                       tab of it, a ticket in the client's two steps, both histories, a ticket refused, the results and statistics tabs):
 //                       302's switch opened on this run's own database by the script and closed again, the game host's driver reading the
-//                       two result sources as production does
+//                       two result sources as production does;
+//                       totp-flow is genb-totp-flow.mjs (a browser: the player's own authenticator through the security tab of the account
+//                       popup — its QR drawn from a data: PNG under the door's CSP, activated, "ask at every login" saved, then asked for
+//                       at the next login as code 271), the api given a sealing key this run makes and throws away
 //   E2E_FISH_RELEASED   1: the phase fish judges the build as released, the condition to open 2400 on a portal (HOP-DONG-BAN-CA.md §0):
 //                       its /app-config.json served as it is, never given IPMaster1, and D-IPM red unless it names IPMaster1 "/ws/banca";
 //                       genb-flow.mjs gives the desk's touch listener no camera, and D-CAM is red unless it aims a tap by itself (§3.3)
@@ -188,6 +191,7 @@ const SCRIPTS = {
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs',
+  'totp-flow': 'genb-totp-flow.mjs',
 };
 // The card games a run can open, by the client's gid: the game in the books, and the coins each player is made with — at quick play's
 // stake (the highest whose hold the balance covers) a balance some twice the hold, so a seat can lose a few rounds and keep its seat:
@@ -763,7 +767,12 @@ if (FISH) {
 
 // ---- The hosts. The game host sweeps its logins every 2 s (production: 30 s), so a login ended in the database reaches its sockets
 // (code 105) within the flow's wait; nothing else differs from a portal's stack.
-const apiEnv = (open) => ({ ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false' });
+// The players' authenticators are sealed with a key of this run alone (Identity:TotpKey, optional in production: docs/cong/go88/
+// HOP-DONG-DANG-NHAP.md §2.10) — never written anywhere but these processes, as the admin host's own key is.
+const TOTP_KEY = crypto.randomBytes(32).toString('hex');
+const apiEnv = (open) => ({
+  ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false', Identity__TotpKey: TOTP_KEY,
+});
 start('Platform.GameHost', {
   ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2', ...(TABLES ? { Tables__Slot: TABLE_SLOT } : {}),
 });
@@ -862,6 +871,7 @@ for (const phase of code === 0 ? phases : []) {
       'meotailoc-flow': `---- ${portal}: Mèo Tài Lộc 605 through the page — a winning round, a losing one, out to the lobby and in again`,
       'minislot-admin': `---- ${portal}: Tây Du Ký 606 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
+      'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -918,6 +928,7 @@ for (const phase of code === 0 ? phases : []) {
       E2E_ARTIFACTS_DIR: artifacts,
       E2E_WORKER_DLL: dll('Platform.Worker'),
       E2E_APP_CONNECTION: appConnection,
+      ...(phase === 'totp-flow' ? { E2E_TOTP_KEY: TOTP_KEY } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }
