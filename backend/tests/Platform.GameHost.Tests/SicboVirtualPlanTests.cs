@@ -1,6 +1,7 @@
 using Games.Sicbo;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Tests;
 
@@ -27,9 +28,9 @@ public sealed class SicboVirtualPlanTests
     [Fact]
     public void A_round_is_drawn_from_its_id_the_same_on_every_host()
     {
-        var once = SicboVirtualPlan.ForRound(4_242, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(4_242, Roster, 0.9), 0.9, SicboRoom.SeatCount, 0, SicboVirtualTable.InitialMoney);
-        var again = SicboVirtualPlan.ForRound(4_242, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(4_242, Roster, 0.9), 0.9, SicboRoom.SeatCount, 0, SicboVirtualTable.InitialMoney);
-        var next = SicboVirtualPlan.ForRound(4_243, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(4_243, Roster, 0.9), 0.9, SicboRoom.SeatCount, 0, SicboVirtualTable.InitialMoney);
+        var once = SicboVirtualPlan.ForRound(4_242, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(4_242, Roster, 0.9), 0.9, SicboWire.SeatCount, 0, SicboVirtualTable.InitialMoney);
+        var again = SicboVirtualPlan.ForRound(4_242, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(4_242, Roster, 0.9), 0.9, SicboWire.SeatCount, 0, SicboVirtualTable.InitialMoney);
+        var next = SicboVirtualPlan.ForRound(4_243, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(4_243, Roster, 0.9), 0.9, SicboWire.SeatCount, 0, SicboVirtualTable.InitialMoney);
 
         Assert.Equal(Text(once), Text(again));
         Assert.NotEqual(Text(once), Text(next));
@@ -174,7 +175,7 @@ public sealed class SicboVirtualPlanTests
                 Assert.Equal(next.Guests.OrderByDescending(guest => SicboVirtualTable.InitialMoney(guest.PlayerId)).ThenBy(guest => guest.PlayerId), next.Guests);
                 kept += next.Guests.Count(guest => now.Guests.Contains(guest));
                 guests += next.Guests.Count;
-                changed += next.Guests.Take(SicboRoom.SeatCount).Count(guest => !now.Guests.Take(SicboRoom.SeatCount).Contains(guest));
+                changed += next.Guests.Take(SicboWire.SeatCount).Count(guest => !now.Guests.Take(SicboWire.SeatCount).Contains(guest));
                 now = next;
             }
 
@@ -186,7 +187,7 @@ public sealed class SicboVirtualPlanTests
         }
 
         SicboVirtualRound Plan(long round, double fullness) =>
-            SicboVirtualPlan.ForRound(round, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(round, Roster, fullness), fullness, SicboRoom.SeatCount, 0, SicboVirtualTable.InitialMoney);
+            SicboVirtualPlan.ForRound(round, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(round, Roster, fullness), fullness, SicboWire.SeatCount, 0, SicboVirtualTable.InitialMoney);
     }
 
     [Fact]
@@ -198,7 +199,7 @@ public sealed class SicboVirtualPlanTests
         var families = new Dictionary<GateFamily, int>();
         foreach (var round in Peak.Value)
         {
-            var seated = round.Guests.Take(SicboRoom.SeatCount).Select(guest => guest.PlayerId).ToHashSet();
+            var seated = round.Guests.Take(SicboWire.SeatCount).Select(guest => guest.PlayerId).ToHashSet();
             var bets = round.Frames.SelectMany((frame, k) => frame.Guests.Select(bet => (Frame: k, Bet: bet))).ToList();
             Assert.All(bets, bet => Assert.Contains(bet.Bet.PlayerId, seated));
             foreach (var guest in bets.GroupBy(bet => bet.Bet.PlayerId))
@@ -239,7 +240,7 @@ public sealed class SicboVirtualPlanTests
         // The seats the players leave to the guests: the richest that many bet, each never past the money of the richest guest
         // left standing, who bets nothing — through the betting no one in the players list outshines a seat.
         var bettors = new Dictionary<int, int>();
-        foreach (var seats in new[] { SicboRoom.SeatCount, 5, 1, 0 })
+        foreach (var seats in new[] { SicboWire.SeatCount, 5, 1, 0 })
         {
             for (long round = 1; round <= 50; round++)
             {
@@ -258,7 +259,7 @@ public sealed class SicboVirtualPlanTests
         }
 
         // Most seated guests bet, held back now and then: the poorest seat is often near the richest guest standing.
-        Assert.InRange(bettors[SicboRoom.SeatCount] / 50.0, 5, 7);
+        Assert.InRange(bettors[SicboWire.SeatCount] / 50.0, 5, 7);
         Assert.InRange(bettors[5] / 50.0, 3.5, 5);
         Assert.False(bettors.ContainsKey(0));
 
@@ -267,13 +268,13 @@ public sealed class SicboVirtualPlanTests
         IReadOnlyList<SicboBot> five = [.. Roster.Take(5)];
         for (long round = 1; round <= 100; round++)
         {
-            var plan = SicboVirtualPlan.ForRound(round, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(round, five, 1.0), 1.0, SicboRoom.SeatCount, 0, _ => SicboVirtualTable.LeastMoney + 100_000);
+            var plan = SicboVirtualPlan.ForRound(round, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(round, five, 1.0), 1.0, SicboWire.SeatCount, 0, _ => SicboVirtualTable.LeastMoney + 100_000);
             Assert.All(
                 plan.Frames.SelectMany(frame => frame.Guests).GroupBy(bet => bet.PlayerId),
                 guest => Assert.True(guest.Sum(bet => bet.Amount) <= 100_000, $"guest {guest.Key} bet {guest.Sum(bet => bet.Amount)}"));
         }
 
-        Assert.Empty(SicboVirtualPlan.ForRound(5, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(5, five, 1.0), 1.0, SicboRoom.SeatCount, 0, _ => SicboVirtualTable.LeastMoney).Frames.SelectMany(frame => frame.Guests));
+        Assert.Empty(SicboVirtualPlan.ForRound(5, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(5, five, 1.0), 1.0, SicboWire.SeatCount, 0, _ => SicboVirtualTable.LeastMoney).Frames.SelectMany(frame => frame.Guests));
     }
 
     [Fact]
@@ -334,7 +335,7 @@ public sealed class SicboVirtualPlanTests
     private static long Money(long guestId) => (guestId - 10_000) * 1_000_000_000L;
 
     private static List<SicboVirtualRound> Draw(double fullness) =>
-        [.. Enumerable.Range(0, Rounds).Select(i => SicboVirtualPlan.ForRound(9_000 + i, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(9_000 + i, Roster, fullness), fullness, SicboRoom.SeatCount, 0, Money))];
+        [.. Enumerable.Range(0, Rounds).Select(i => SicboVirtualPlan.ForRound(9_000 + i, Window, SicboNarrator.BettingFrame, SicboVirtualPlan.Guests(9_000 + i, Roster, fullness), fullness, SicboWire.SeatCount, 0, Money))];
 
     private static string Text(SicboVirtualRound round) =>
         string.Join('|', round.Frames.Select(frame =>

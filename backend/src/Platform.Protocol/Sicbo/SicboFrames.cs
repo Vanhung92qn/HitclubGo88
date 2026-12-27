@@ -51,6 +51,9 @@ public static class SicboWire
     /// <summary>The one table of this version, as the live game named it (BTGameStateTable.ts:104-107).</summary>
     public const string TableId = ServiceId + "000001";
 
+    /// <summary>The seats the client draws (PlayerWriter3979.ts:22-31; docs/THIET-KE-SICBO.md §4.12): the seven richest sit.</summary>
+    public const int SeatCount = 7;
+
     /// <summary>Its channel as the client opens it: /p-&lt;table id&gt;.</summary>
     public static readonly string TableNamespace = Cc30Wire.NamespaceOf("presence-" + TableId);
 
@@ -61,10 +64,6 @@ public static class SicboWire
     public const string KickedPanic = Cc30Wire.KickedPanic;
     public const string LoginGone = Cc30Wire.LoginGone;
 }
-
-/// <summary>One of the seven seats (and the player's own row): <c>externalId:displayName:avatar:money:…</c> (PlayerWriter3979.ts:22-31).</summary>
-/// <param name="Money">Whole coins: written in hundredths, as the client multiplies by 100.</param>
-public readonly record struct SicboSeat(long PlayerId, string DisplayName, string Avatar, long Money);
 
 /// <summary>The last round's result as <c>lhr</c> carries it: <c>"d1,d2,d3:total:type"</c> (GameWriter3979.ts:134-149).</summary>
 public readonly record struct SicboLastResult(int Die1, int Die2, int Die3, int ResultType);
@@ -96,7 +95,7 @@ public sealed record SicboTableState(
     long Version,
     long GameNumber,
     int PlayerCount,
-    IReadOnlyList<SicboSeat> Seats,
+    IReadOnlyList<Cc30TableSeat> Seats,
     int Phase,
     long PhaseStartsMilliseconds,
     long PhaseEndMilliseconds,
@@ -116,7 +115,7 @@ public sealed record SicboPlayerState(
     long Version,
     long GameNumber,
     string TableId,
-    SicboSeat Me,
+    Cc30TableSeat Me,
     IReadOnlyDictionary<int, long> Stakes,
     long Index,
     long LastIndex);
@@ -196,14 +195,14 @@ public static class SicboFrames
     }
 
     /// <summary>The seven seats: "id:name:avatar:hundredths:" each (live ps; the empty fifth field is the rank).</summary>
-    public static string Seats(IEnumerable<SicboSeat> seats)
+    public static string Seats(IEnumerable<Cc30TableSeat> seats)
     {
         ArgumentNullException.ThrowIfNull(seats);
         return string.Join(',', seats.Select(seat => SeatText(seat) + ":"));
     }
 
     /// <summary>The player's own row: "id:name:avatar:hundredths:0:" (live pi; the 0 is uenv, BTGameState.ts:1839-1846).</summary>
-    public static string PlayerInfo(SicboSeat me) => SeatText(me) + ":0:";
+    public static string PlayerInfo(Cc30TableSeat me) => SeatText(me) + ":0:";
 
     /// <summary>The table, as a join or a catch-up gives it (nlr, mst): its state, its rules, its chips and its recent past.</summary>
     public static JsonObject Table(SicboTableState state, SicboTableFacts facts)
@@ -267,7 +266,7 @@ public static class SicboFrames
         long gameNumber,
         IReadOnlyDictionary<int, long> gateTotals,
         SicboNewBets newBets,
-        IReadOnlyList<SicboSeat> seats)
+        IReadOnlyList<Cc30TableSeat> seats)
     {
         ArgumentNullException.ThrowIfNull(newBets);
         ArgumentNullException.ThrowIfNull(seats);
@@ -294,7 +293,7 @@ public static class SicboFrames
     }
 
     /// <summary><c>psu</c>: the seats or the count changed (live {v, ps, cp}).</summary>
-    public static JsonObject PlayerList(long version, IReadOnlyList<SicboSeat> seats, int playerCount) => new()
+    public static JsonObject PlayerList(long version, IReadOnlyList<Cc30TableSeat> seats, int playerCount) => new()
     {
         ["v"] = version,
         ["ps"] = Seats(seats),
@@ -552,7 +551,7 @@ public static class SicboFrames
         }
     }
 
-    private static string SeatText(SicboSeat seat)
+    private static string SeatText(Cc30TableSeat seat)
     {
         // ':' and ',' separate the fields and the seats: a name holding one would shift every field after it.
         var name = new StringBuilder(seat.DisplayName).Replace(':', ' ').Replace(',', ' ').ToString();

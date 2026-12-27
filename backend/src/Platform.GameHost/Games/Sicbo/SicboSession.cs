@@ -47,7 +47,7 @@ internal sealed class SicboGame(SicboServices services, ILoggerFactory loggers) 
 /// (<see cref="Cc30Session"/>), which answers what is no game's (the wallet, the token) and checked the request's token.
 /// BGS = cc-common/_restored_scripts/r023/BTGameState.ts, BGT = …/BTGameStateTable.ts.
 /// </summary>
-internal sealed partial class SicboSession : ICc30Seat, ISicboMember
+internal sealed partial class SicboSession : ICc30Seat, ICc30Member
 {
     /// <summary>The <c>v</c> of every server message (live "v4"); the client reads it and drops it (GN:928).</summary>
     public const string MessageVersion = Cc30Session.MessageVersion;
@@ -450,7 +450,7 @@ internal sealed partial class SicboSession : ICc30Seat, ISicboMember
             version,
             view.Round.Gn,
             _services.Room.TableId,
-            new SicboSeat(PlayerId, DisplayName, SicboRoom.AvatarOf(PlayerId), gold),
+            new Cc30TableSeat(PlayerId, DisplayName, SicboRoom.AvatarOf(PlayerId), gold),
             stakes,
             index,
             lastIndex);

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Games.Sicbo;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
 
 namespace Platform.GameHost.Tests;
@@ -227,7 +228,7 @@ public sealed class SicboNarrationTests
     [Fact]
     public void A_catch_up_answers_with_both_command_id_fields_and_rows_carry_stakes_only_once_there_are_some()
     {
-        var empty = new SicboPlayerState(5, 120, SicboWire.TableId, new SicboSeat(42, "an", "avatar_03", 10_000), new Dictionary<int, long>(), 0, 0);
+        var empty = new SicboPlayerState(5, 120, SicboWire.TableId, new Cc30TableSeat(42, "an", "avatar_03", 10_000), new Dictionary<int, long>(), 0, 0);
         var row = SicboFrames.Player(empty);
         Assert.Equal(["v", "gn", "tId", "pi", "st", "mn"], row.Select(p => p.Key));
         Assert.Equal("42:an:avatar_03:100:0:", row["pi"]!.GetValue<string>());
@@ -267,7 +268,7 @@ public sealed class SicboNarrationTests
             121,
             new Dictionary<int, long> { [1] = 6_000, [3] = 31_000, [44] = 50_000 },
             SicboNarration.NewBets(bets, seated),
-            [new SicboSeat(504, "an", "avatar_03", 9_980_000), new SicboSeat(77, "binh", "avatar_07", 58_100_980)]);
+            [new Cc30TableSeat(504, "an", "avatar_03", 9_980_000), new Cc30TableSeat(77, "binh", "avatar_07", 58_100_980)]);
 
         Assert.Equal("""[{"504":"3:200"},{"77":"1:60"},{"a":"3:110,44:500"}]""", tbr["lbd"]!.ToJsonString());
         Assert.Equal("504:99800,77:581009.8", tbr["psm"]!.GetValue<string>());

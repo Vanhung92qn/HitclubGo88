@@ -18,6 +18,7 @@ using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Protocol.Baccarat;
 
 namespace Platform.GameHost.Tests;
 
@@ -50,16 +51,16 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         await using var client = await host.ConnectAsync(player.Tokens.AccessToken);
 
         var nlr = await JoinAsync(client, player.Tokens.AccessToken);
-        Assert.Equal(BaccaratRoom.TableId, nlr["userInfo"]!["tableId"]!.GetValue<string>());
+        Assert.Equal(BaccaratWire.TableId, nlr["userInfo"]!["tableId"]!.GetValue<string>());
         Assert.Equal("presence-3971", nlr["gc"]!.GetValue<string>());
         var row = nlr[player.PlayerId.ToString(CultureInfo.InvariantCulture)]!;
         Assert.Equal(Grant, row["mn"]!.GetValue<long>());
-        var table = nlr[BaccaratRoom.TableId]!;
+        var table = nlr[BaccaratWire.TableId]!;
         Assert.Equal(1, table["feav"]!.GetValue<int>());
         Assert.Equal("1000,5000,10000,50000,100000,500000,1000000,2000000,5000000,10000000,50000000", table["rob"]!.GetValue<string>());
         Assert.Equal("1:1000000000,2:1000000000,3:120000000,4:120000000,5:120000000", table["mxa"]!.GetValue<string>());
 
-        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+        await client.OpenChannelAsync(BaccaratWire.TableNamespace);
         var betting = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
         var gn = betting.Data["gn"]!.GetValue<string>();
         var md5 = betting.Data["md5"]!.GetValue<string>();
@@ -117,7 +118,7 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         var player = await host.SignUpAsync("bacc002", "baccshow2");
         await using var client = await host.ConnectAsync(player.Tokens.AccessToken);
         await JoinAsync(client, player.Tokens.AccessToken);
-        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+        await client.OpenChannelAsync(BaccaratWire.TableNamespace);
 
         var betting = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
         var gn = betting.Data["gn"]!.GetValue<string>();
@@ -149,7 +150,7 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         var player = await host.SignUpAsync("bacc003", "baccshow3");
         await using var client = await host.ConnectAsync(player.Tokens.AccessToken);
         await JoinAsync(client, player.Tokens.AccessToken);
-        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+        await client.OpenChannelAsync(BaccaratWire.TableNamespace);
         var betting = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 1, Ct);
         var stakes = new JsonArray { new JsonObject { ["type"] = "2", ["betAmount"] = 5_000 } };
         await client.RequestAsync("client-betting-request", Bet(player.Tokens.AccessToken, betting.Data["gn"]!.GetValue<string>(), 1, stakes, "b-1"));
@@ -203,17 +204,17 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await JoinAsync(client, token);
-        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+        await client.OpenChannelAsync(BaccaratWire.TableNamespace);
         var id = player.PlayerId.ToString(CultureInfo.InvariantCulture);
 
         // A round from its start: seven seats, names or the player, the richest first; a count above the people at the table.
         var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
         var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
-        Assert.Equal(BaccaratRoom.SeatCount, seats.Count);
+        Assert.Equal(BaccaratWire.SeatCount, seats.Count);
         var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
         Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));
-        Assert.True(start.Data["cp"]!.GetValue<int>() > BaccaratRoom.SeatCount, "the count holds the guests and the audience");
+        Assert.True(start.Data["cp"]!.GetValue<int>() > BaccaratWire.SeatCount, "the count holds the guests and the audience");
 
         // The players list: names and the player only, nobody standing richer than a seat.
         using var http = host.CreateClient();
@@ -227,7 +228,7 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         var listed = JsonNode.Parse(await listAnswer.Content.ReadAsStringAsync(Ct))!["data"]!["players"]!.GetValue<string>().Split(',')
             .Select(row => row.Split(':'))
             .ToDictionary(row => long.Parse(row[0], CultureInfo.InvariantCulture), row => decimal.Parse(row[3], CultureInfo.InvariantCulture));
-        Assert.True(listed.Count > BaccaratRoom.SeatCount, "standing guests beside the seats");
+        Assert.True(listed.Count > BaccaratWire.SeatCount, "standing guests beside the seats");
         Assert.All(listed.Keys, listedId => Assert.True(listedId == player.PlayerId || names.Contains(listedId), $"{listedId} is no name"));
         var seated = seats.Select(seat => long.Parse(seat[0], CultureInfo.InvariantCulture)).ToHashSet();
         var poorestSeat = seated.Min(seat => listed[seat]);
@@ -324,14 +325,14 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         await using var client = await host.ConnectAsync(token);
         await JoinAsync(client, token);
-        await client.OpenChannelAsync(BaccaratRoom.TableNamespace);
+        await client.OpenChannelAsync(BaccaratWire.TableNamespace);
 
         // The player says nothing: a line is a guest's.
         var line = await client.NextAsync(m => m.Event == "chat-message", Ct);
         var content = line.Data["content"]!.GetValue<string>();
         var writer = long.Parse(content[..content.IndexOf(":::", StringComparison.Ordinal)], CultureInfo.InvariantCulture);
         Assert.True(names.ContainsKey(writer), $"{writer} is no guest");
-        Assert.Equal((names[writer], BaccaratRoom.AvatarOf(writer), BaccaratRoom.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
+        Assert.Equal((names[writer], BaccaratRoom.AvatarOf(writer), BaccaratWire.TableId), (line.Data["senderName"]!.GetValue<string>(), line.Data["av"]!.GetValue<string>(), line.Data["groupId"]!.GetValue<string>()));
         var id = writer.ToString(CultureInfo.InvariantCulture);
         var text = content[(id.Length + 3)..];
         Assert.DoesNotContain(":::", text, StringComparison.Ordinal);
@@ -340,7 +341,7 @@ public sealed class BaccaratGatewayTests(PostgresFixture fixture)
 
         await client.RequestAsync("get-chat-history", new JsonObject
         {
-            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3971", ["groupId"] = BaccaratRoom.TableId, ["numberRecord"] = 40,
+            ["serviceId"] = "chat-service", ["token"] = token, ["chatServiceId"] = "3971", ["groupId"] = BaccaratWire.TableId, ["numberRecord"] = 40,
         });
         var history = await client.NextAsync(m => m.Event == "chat-history", Ct);
         Assert.Contains(content, history.Data["listMessageChat"]!.AsArray().Select(row => row!["content"]!.GetValue<string>()));

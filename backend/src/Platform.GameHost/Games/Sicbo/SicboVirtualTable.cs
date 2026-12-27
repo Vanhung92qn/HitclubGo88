@@ -1,5 +1,6 @@
 using Games.Sicbo;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Infrastructure.Games.Crowd;
 
@@ -163,7 +164,7 @@ internal sealed class SicboVirtualTable(SicboCrowd crowd, SicboRoom room)
             }
 
             // The seven richest at the table sit, a player or a guest alike (SicboRoom.Seat).
-            var (seats, standingPlayersMoney) = room.SeatsFor([.. _money.Select(guest => new SicboGuest(guest.Key, string.Empty, guest.Value))]);
+            var (seats, standingPlayersMoney) = room.SeatsFor([.. _money.Select(guest => new Cc30Guest(guest.Key, string.Empty, guest.Value))]);
             _round = SicboVirtualPlan.ForRound(
                 round.Id,
                 round.Times.Closes - round.Times.Betting,
@@ -176,7 +177,7 @@ internal sealed class SicboVirtualTable(SicboCrowd crowd, SicboRoom room)
                 crowd.BetPercent);
         }
 
-        room.Seat([.. _round.Guests.Select(guest => new SicboGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
+        room.Seat([.. _round.Guests.Select(guest => new Cc30Guest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);
         Count(DueBy(round, now));
     }
 

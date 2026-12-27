@@ -404,7 +404,7 @@ public sealed class SicboBotChatterTests
         public long[] Seat(IEnumerable<long>? bots = null)
         {
             var guests = (bots ?? Roster.Select(bot => bot.PlayerId).OrderDescending())
-                .Select(id => new SicboGuest(id, $"bot{id}name", 50_000_000 + id))
+                .Select(id => new Cc30Guest(id, $"bot{id}name", 50_000_000 + id))
                 .ToList();
             Room.Seat(guests);
             return [.. Room.Seats().Select(seat => seat.PlayerId)];

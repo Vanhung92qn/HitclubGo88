@@ -463,7 +463,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         // 2026-10-14: "người với bot như nhau, ai nhiều tiền thì được ngồi ghế"), with their money (in hundredths).
         var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
         var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
-        Assert.Equal(SicboRoom.SeatCount, seats.Count);
+        Assert.Equal(SicboWire.SeatCount, seats.Count);
         var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
         Assert.All(seats.Where(seat => seat[0] != id), seat =>
@@ -609,7 +609,7 @@ public sealed class SicboGatewayTests(PostgresFixture fixture)
         // A round from its start: seven seats, names or the player, the richest first.
         var start = await client.NextAsync(m => m.Event == "tsu" && Phase(m.Data) == 0, Ct);
         var seats = start.Data["ps"]!.GetValue<string>().Split(',').Select(seat => seat.Split(':')).ToList();
-        Assert.Equal(SicboRoom.SeatCount, seats.Count);
+        Assert.Equal(SicboWire.SeatCount, seats.Count);
         var seatMoney = seats.Select(seat => decimal.Parse(seat[3], CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(seatMoney.OrderByDescending(amount => amount), seatMoney);
         Assert.All(seats.Where(seat => seat[0] != id), seat => Assert.Contains(long.Parse(seat[0], CultureInfo.InvariantCulture), names));

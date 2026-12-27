@@ -1,3 +1,4 @@
+using Platform.Protocol.Cc30;
 using System.Globalization;
 using System.Text.Json.Nodes;
 
@@ -147,7 +148,7 @@ public static class BaccaratRestBodies
     /// PopupListUser3971.ts:106-108). <c>players</c> as the seats are written, money in hundredths (PW:22-30), the client
     /// dropping itself and the seated.
     /// </summary>
-    public static JsonObject TablePlayers(long totalHits, IEnumerable<BaccaratSeat> players) =>
+    public static JsonObject TablePlayers(long totalHits, IEnumerable<Cc30TableSeat> players) =>
         Reply(new JsonObject
         {
             ["totalHits"] = totalHits,

@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
 using Platform.Infrastructure.Games.Crowd;
 
@@ -34,7 +35,7 @@ public sealed class SicboRoomTests
         // By money, whatever order they come in; equal money, the lower id first.
         var seats = room.Seats();
         Assert.Equal([2L, 6, 8, 4, 5, 1, 7], seats.Select(seat => seat.PlayerId));
-        Assert.Equal(new SicboSeat(2, "bot2name", SicboRoom.AvatarOf(2), 900), seats[0]);
+        Assert.Equal(new Cc30TableSeat(2, "bot2name", SicboRoom.AvatarOf(2), 900), seats[0]);
         Assert.Equal((0, 9), (room.PlayerCount, room.GuestCount));
     }
 
@@ -106,7 +107,7 @@ public sealed class SicboRoomTests
         var room = new SicboRoom(new Cc30Clock(TimeProvider.System), SicboVariants.TaiPhuGameId);
         room.Join(100, "player100", Money(100, 50_000_000));
         room.Join(101, "player101", Money(101, 1_000));
-        SicboGuest[] guests =
+        Cc30Guest[] guests =
             [Guest(1, 80_000_000), Guest(2, 60_000_000), Guest(3, 40_000_000), Guest(4, 30_000_000), Guest(5, 20_000_000), Guest(6, 10_000_000), Guest(7, 5_000_000), Guest(8, 1_000_000)];
 
         // 80, 60, the player's 50, 40, 30, 20 and 10 million sit: six guests; player 101 stands with 1,000.
@@ -174,14 +175,14 @@ public sealed class SicboRoomTests
         room.Seat([Guest(1, 50), Guest(2, 900), Guest(3, 700)]);
 
         Assert.Equal(
-            [new SicboSeat(2, "bot2name", SicboRoom.AvatarOf(2), 900), new SicboSeat(3, "bot3name", SicboRoom.AvatarOf(3), 700),
-             new SicboSeat(100, "player100", SicboRoom.AvatarOf(100), 700), new SicboSeat(1, "bot1name", SicboRoom.AvatarOf(1), 50)],
+            [new Cc30TableSeat(2, "bot2name", SicboRoom.AvatarOf(2), 900), new Cc30TableSeat(3, "bot3name", SicboRoom.AvatarOf(3), 700),
+             new Cc30TableSeat(100, "player100", SicboRoom.AvatarOf(100), 700), new Cc30TableSeat(1, "bot1name", SicboRoom.AvatarOf(1), 50)],
             room.Everybody());
     }
 
     private static PlayerBalances Money(long id, long gold) => new(id, gold, 1, 0, 1);
 
-    private static SicboGuest Guest(long id, long money) => new(id, $"bot{id}name", money);
+    private static Cc30Guest Guest(long id, long money) => new(id, $"bot{id}name", money);
 
     private static SicboCrowd Crowd(bool enabled)
     {

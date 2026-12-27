@@ -10,6 +10,33 @@ Mục mới nhất ở trên cùng.
   các game đó đọc một object nên giữ nguyên. Game vẫn đóng, chờ bản client có hình biểu tượng (AK1).
 - **Bài chơi thử từng xanh mà không chứng minh gì** (chat 36, 40, 47): `until()` hỏi ngay lần đầu; "không ô nào trống" không kèm số ô đã nhìn; soi hình trên đúng một bàn. Bốn chốt này đã vào `H:\giao-viec\dot-4\00-CHUNG.md` cho các chat sau.
 
+## 2026-12-27 — Bàn đông người lên tầng cc30: một lớp cho mọi game bàn Ktek (chat 37)
+
+- `Cc30Table` (`backend/src/Platform.GameHost/Games/Cc30/Cc30Table.cs`, 427 dòng) giữ toàn bộ sổ sách của một bàn đông người cc30: ai đã vào bàn và số dư của họ, khách của ván (bàn ảo), ghế ngồi (ai nhiều tiền nhất thì ngồi, người với khách
+  như nhau), danh sách người ở bàn, chat của bàn và đuôi chat giữ qua một lần deploy. Thành viên là `ICc30Member`, khách là `Cc30Guest`, ghế trên dây là `Cc30TableSeat` (`Platform.Protocol/Cc30`). Tầng này **không biết** cửa cược, ván hay
+  khung dây của game nào. Chat 43 (Baccarat Ktek) và chat 50 (Rồng Hổ) cắm thẳng vào đây.
+- `SicboRoom` 434 → 41 dòng, `BaccaratRoom` 396 → 27 dòng: mỗi cái giờ chỉ còn hàm dựng khai tên dịch vụ, mã bàn và số ghế của game mình (Sicbo thêm phép kiểm `SicboVariants.Find`). 🔴 **`BaccaratRoom` vốn đã là bản chép gần nguyên văn của
+  `SicboRoom`** — so từng dòng chỉ khác tên kiểu, chú thích, và `TableId`/`SeatCount`/`TableNamespace` là hằng tĩnh thay vì thuộc tính. Gộp luôn cả hai, không để lại bản thứ hai cho chat 43 chép tiếp thành bản thứ ba.
+- Năm tên vào danh sách khai tử (`RetiredNamesTests`): `ISicboMember`, `SicboGuest`, `SicboSeat`, `BaccaratGuest`, `BaccaratSeat`. Số ghế về đúng chỗ của nó trên dây: `SicboWire.SeatCount` (mới) và `BaccaratWire.SeatCount` (đã có);
+  `BaccaratWire.TableNamespace` mới, thay `BaccaratRoom.TableNamespace`. Thêm một dòng `docs/THUAT-NGU.md`.
+- **Không đổi hành vi**: không một tệp golden nào đổi (`git status` chỉ có `.cs` và `.md`), mọi chuỗi dây mà test ghim giữ nguyên từng ký tự. Chốt kiểm: `*Sicbo*` 207/207 · `*Baccarat*` 133/133 · `*Cc30*` 96/96 · `*BauCuaMini*` 28/28 ·
+  `*XiDach*` 42/42 · `*Composition*` 4/4 · trọn `Platform.Architecture.Tests` 129/129 — tất cả 0 bỏ qua, và cả `dotnet build` toàn solution 0 cảnh báo.
+- **Cạm bẫy**: `--filter-class "*A*|*B*"` của Microsoft.Testing.Platform **không hiểu dấu `|`** — nó chạy 0 bài rồi thoát 5 ("Zero tests ran", handshake failure), trông y như lỗi hạ tầng; phải gọi từng mẫu một. Và sửa `RetiredNamesTests.cs`
+  xong chạy ngay `--no-build` thì vẫn là DLL cũ: ba bài xanh mà chưa hề đọc năm tên mới — phải build lại đúng dự án đó trước.
+- Còn lại (chưa làm, cố ý): `SeatText`/`Seats`/`PlayerInfo` của `SicboFrames` và `BaccaratFrames` giờ giống nhau từng chữ trên cùng một kiểu. Không gộp lần này vì hai game Ktek sắp tới nói dây tên DÀI, khung của chúng khác hẳn — gộp phần
+  ghi khung là rủi ro không mua được gì.
+
+## 2026-12-27 — Sicbo Dragon 2407 chơi thử bằng chính client, hai cổng (chat 37)
+
+- `e2e/genb-sicbodragon-flow.mjs`: lái thẳng component của bundle 3998 trong trình duyệt — ô sảnh mở cảnh R3998, bấm dòng bàn công khai, vào bàn bằng dây tên DÀI, bàn đầy khách ảo, một ván lái 6-5-4 trả gấp đôi và một ván 1-2-3 mất trắng,
+  mở cam kết, chat, bốn popup, ra sảnh bàn rồi vào lại giữa ván, cuối cùng đối chiếu sổ với ví. PASS cả hai cổng.
+- **Hai lỗi thật bài này bắt được, đều ở server** (đã vào lượt 31): `history/getLastResult` client gọi KHÔNG kèm token (`serviceRest.get` không đặt `Authorization`) nên cửa cc30 bọc `AuthenticatedAsync` trả 401 ⇒ popup thống kê của mọi
+  bundle Ktek không bao giờ mở; và `rh` của Dragon bỏ trống nửa sau trước khi ván có kết quả ⇒ bảng cạnh bàn in "UNDEFINED / UNDEFINED" cho người vào giữa ván.
+- **Cạm bẫy của bài e2e** (mỗi cái là một lượt chạy đỏ): đường REST phải là đường TRÌNH DUYỆT gọi (`/history/getLastResult`), không phải `/cc30/...` mà cửa rewrite sang — nhìn nhầm thì bài "không thấy" cả năm lệnh mà vẫn xanh ở chốt
+  "mọi REST 200"; popup chỉ mở khi server trả CÓ DÒNG, nên mỗi popup phải đếm số dòng trong thân câu trả lời, không chỉ nhìn mã 200; `Crowd__Uses__<gid>__Racers__Size` phải đặt bằng số racers trong hàng bot settings của game (V1006: 20),
+  thiếu thì bảng xếp hạng rỗng; cửa cược đi trên dây là CHUỖI; khung kết thúc của ván thua không mang `brs` lẫn `wam`; ván bị lái giữ `keyR` của xúc xắc đã bốc; hộp chat phải đóng trước khi mở popup; và tên hàm ở tầng tệp trùng tên biến
+  trong `main()` thì bị che (`opened` ⇒ "is not a function").
+
 ## 2026-12-27 — Lượt 31: 621 và 631 vào lại giữa vòng được, mở Sơn Tinh Thuỷ Tinh, tìm ra gốc của các ô trống trên guồng (lead)
 
 - **LIVE** `e8677fd29`: Hitclub 21:05, Go88 21:09, game-probe đạt 63 game ở cả hai cổng, 0 lỗi ở mọi container. `history/getLastResult` không kèm đăng nhập đã trả kết quả thật ở cả hai cổng.

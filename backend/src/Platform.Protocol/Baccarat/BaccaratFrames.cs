@@ -29,6 +29,9 @@ public static class BaccaratWire
     /// <summary>The channel of the table.</summary>
     public const string TableChannel = "presence-" + TableId;
 
+    /// <summary>That channel as the client opens it: /p-&lt;table id&gt;.</summary>
+    public static readonly string TableNamespace = Cc30Wire.NamespaceOf(TableChannel);
+
     /// <summary>
     /// <c>feav</c>, the "backend version" the client picks its states by (GW:109-111; GameDirector3971.ts:473, 598): 1 is the
     /// mode with the MD5, the mini road (<c>rh2</c>) and the cards dealt face down in phase 0 (docs/THIET-KE-BACCARAT.md §10.Q5).
@@ -59,10 +62,6 @@ public static class BaccaratWire
     /// <summary>The table's players list, posted under API_URL (CFG:247).</summary>
     public const string TablePlayersPath = "action/" + ServiceId + "/getTablePlayers";
 }
-
-/// <summary>One of the seven seats (and the player's own row): <c>externalId:displayName:avatar:money:…</c> (PlayerWriter3971.ts:22-30).</summary>
-/// <param name="Money">Whole coins: written in hundredths, as the client multiplies by 100.</param>
-public readonly record struct BaccaratSeat(long PlayerId, string DisplayName, string Avatar, long Money);
 
 /// <summary>
 /// One finished round as the roads draw it — the mini road's <c>rh2</c> and the statistics popup's <c>results[]</c>. A PAST
@@ -101,7 +100,7 @@ public sealed record BaccaratTableState(
     long Version,
     long GameNumber,
     int PlayerCount,
-    IReadOnlyList<BaccaratSeat> Seats,
+    IReadOnlyList<Cc30TableSeat> Seats,
     int Phase,
     long PhaseStartsMilliseconds,
     long PhaseEndMilliseconds,
@@ -117,7 +116,7 @@ public sealed record BaccaratPlayerState(
     long Version,
     long GameNumber,
     string TableId,
-    BaccaratSeat Me,
+    Cc30TableSeat Me,
     IReadOnlyDictionary<int, long> Stakes,
     long Index,
     long LastIndex);
@@ -206,14 +205,14 @@ public static class BaccaratFrames
     }
 
     /// <summary>The seats: "id:name:avatar:hundredths:" each (PlayerWriter3971.ts:22-30; the empty fifth field is the rank).</summary>
-    public static string Seats(IEnumerable<BaccaratSeat> seats)
+    public static string Seats(IEnumerable<Cc30TableSeat> seats)
     {
         ArgumentNullException.ThrowIfNull(seats);
         return string.Join(',', seats.Select(seat => SeatText(seat) + ":"));
     }
 
     /// <summary>The player's own row: "id:name:avatar:hundredths:0:" (the 0 is uenv, BGS:1839-1846).</summary>
-    public static string PlayerInfo(BaccaratSeat me) => SeatText(me) + ":0:";
+    public static string PlayerInfo(Cc30TableSeat me) => SeatText(me) + ":0:";
 
     /// <summary>
     /// A return as the client prints it after "1 ăn " (DynamicPayout3971.ts:57-63) and in its box (BTBetItem.ts:95-97): the
@@ -509,7 +508,7 @@ public static class BaccaratFrames
         long gameNumber,
         IReadOnlyDictionary<int, long> gateTotals,
         BaccaratNewBets newBets,
-        IReadOnlyList<BaccaratSeat> seats)
+        IReadOnlyList<Cc30TableSeat> seats)
     {
         ArgumentNullException.ThrowIfNull(newBets);
         ArgumentNullException.ThrowIfNull(seats);
@@ -536,7 +535,7 @@ public static class BaccaratFrames
     }
 
     /// <summary><c>psu</c>: the seats or the count changed ({v, ps, cp}).</summary>
-    public static JsonObject PlayerList(long version, IReadOnlyList<BaccaratSeat> seats, int playerCount) => new()
+    public static JsonObject PlayerList(long version, IReadOnlyList<Cc30TableSeat> seats, int playerCount) => new()
     {
         ["v"] = version,
         ["ps"] = Seats(seats),
@@ -955,7 +954,7 @@ public static class BaccaratFrames
         string.Join(';', hand.Cards.Select(card => card.ToString(CultureInfo.InvariantCulture)))
         + string.Create(CultureInfo.InvariantCulture, $":{hand.TwoCardPoints}:{hand.Points}");
 
-    private static string SeatText(BaccaratSeat seat)
+    private static string SeatText(Cc30TableSeat seat)
     {
         // ':' and ',' separate the fields and the seats: a name holding one would shift every field after it.
         var name = new StringBuilder(seat.DisplayName).Replace(':', ' ').Replace(',', ' ').ToString();

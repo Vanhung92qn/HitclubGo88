@@ -209,7 +209,7 @@ internal sealed partial class BaccaratNarrator(
                 if (!SameTotals(totals, previous.GateTotals) || !newBets.IsEmpty)
                 {
                     view = view with { GateTotals = totals };
-                    Broadcast(Cc30Wire.TableBetting, BaccaratFrames.TableBetting(BaccaratRoom.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
+                    Broadcast(Cc30Wire.TableBetting, BaccaratFrames.TableBetting(BaccaratWire.TableId, ++_tableBettingVersion, round.Gn, totals, newBets, seats));
                 }
 
                 chatter.Betting(round.Id, newBets);
@@ -328,7 +328,7 @@ internal sealed partial class BaccaratNarrator(
         Volatile.Write(ref _closed, 1);
         foreach (var session in room.Sessions())
         {
-            session.SendPrivate(Cc30Wire.Error, BaccaratFrames.Error(Cc30Wire.ServerMaintain, null));
+            session.SendPrivate(Cc30Wire.Error, BaccaratFrames.Error(Cc30Wire.ServerMaintain, null), BaccaratWire.ServiceId);
         }
     }
 
@@ -337,7 +337,7 @@ internal sealed partial class BaccaratNarrator(
     {
         ArgumentNullException.ThrowIfNull(view);
         return new BaccaratTableState(
-            BaccaratRoom.TableId,
+            BaccaratWire.TableId,
             version,
             view.Round.Gn,
             PlayerCount(),
@@ -369,7 +369,7 @@ internal sealed partial class BaccaratNarrator(
         return BaccaratFrames.Finish(
             version,
             view.Round.Gn,
-            BaccaratRoom.TableId,
+            BaccaratWire.TableId,
             view.StartsMilliseconds,
             view.EndMilliseconds,
             BaccaratNarration.Reveal(view.Round),
@@ -457,14 +457,14 @@ internal sealed partial class BaccaratNarrator(
             Cc30Session.NewId(),
             data,
             Cc30Session.MessageVersion));
-        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(BaccaratRoom.TableNamespace, json)];
+        Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(BaccaratWire.TableNamespace, json)];
         foreach (var session in room.Sessions())
         {
             session.SendTable(group);
         }
     }
 
-    private static string SeatsText(IReadOnlyList<BaccaratSeat> seats, int count) =>
+    private static string SeatsText(IReadOnlyList<Cc30TableSeat> seats, int count) =>
         BaccaratFrames.Seats(seats) + "|" + count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool SameTotals(IReadOnlyDictionary<int, long> a, IReadOnlyDictionary<int, long> b) =>

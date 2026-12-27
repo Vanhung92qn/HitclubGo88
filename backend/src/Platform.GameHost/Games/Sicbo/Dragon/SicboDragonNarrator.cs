@@ -223,7 +223,7 @@ internal sealed partial class SicboDragonNarrator(
             : new SicboDragonCommitment(md5, null, null);
     }
 
-    private static SicboDragonSeat SeatOf(SicboSeat seat) => new(seat.PlayerId, seat.DisplayName, seat.Avatar, seat.Money);
+    private static SicboDragonSeat SeatOf(Cc30TableSeat seat) => new(seat.PlayerId, seat.DisplayName, seat.Avatar, seat.Money);
 
     private async Task NarrateAsync(CancellationToken stop)
     {
