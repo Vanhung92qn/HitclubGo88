@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
+import { CC30_SLOTS, CC30_SLOT_IDS, cc30SlotName } from './cc30Slots'
 
 // Games that support auto-lose today. A new game plugs in by adding its gid here once its close-time logic lands
 // (docs/THIET-KE-ADMIN-CAN-THIEP.md §9). gid -> name, as Games.tsx keeps it (game_switch carries no name).
@@ -39,6 +40,10 @@ const SLOT_IDS: readonly number[] = [199, 2202, 2204, 606]
 // The big slots: a drawn-again spin takes its free spins with it, so the note says so.
 const BIG_SLOTS: readonly number[] = [2204, 606]
 
+// The cc30 slot family (Ktek) keeps its auto-lose apart again (game.cc30_slot_lever, parts of ten thousand; V282): its names and
+// its gids come from cc30Slots.ts, so a new version of the family needs no line here. Only the portals whose hosts serve one get
+// its row (/api/admin/portal-games), as PORTAL_SUPPORTED's games do; read and written through the family's own endpoints.
+
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
 function vietnamToday(): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
@@ -53,9 +58,10 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<number | null>(null)
   const [reload, setReload] = useState(0)
-  // The portal's own games among PORTAL_SUPPORTED, as /api/admin/portal-games tells them.
+  // The portal's own games among PORTAL_SUPPORTED and the cc30 slots, as /api/admin/portal-games tells them.
   const [served, setServed] = useState<readonly number[]>([])
-  const rows: readonly number[] = [...SUPPORTED, ...served, ...SLOT_IDS]
+  const [servedCc30, setServedCc30] = useState<readonly number[]>([])
+  const rows: readonly number[] = [...SUPPORTED, ...served, ...SLOT_IDS, ...servedCc30]
 
   useEffect(() => {
     let alive = true
@@ -69,8 +75,9 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
         own,
         Promise.all([...SUPPORTED, ...own].map((id) => api.getAutoLose(id).then((r) => [id, r] as const))),
         api.getSlotWatch(undefined, today, today),
+        portal.ok && CC30_SLOT_IDS.some((id) => portal.value.includes(id)) ? api.getCc30Slots() : null,
       ] as const)
-    }).then(([portal, own, results, slots]) => {
+    }).then(([portal, own, results, slots, cc30]) => {
       if (!alive) {
         return
       }
@@ -103,6 +110,23 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
       } else {
         setError('Không tải được % auto thua của Mini Slot.')
       }
+      const ownCc30: number[] = []
+      if (cc30 === null) {
+        // No version of the family runs on this portal.
+      } else if (cc30.ok) {
+        for (const game of cc30.value) {
+          if (portal.ok && portal.value.includes(game.gameId)) {
+            ownCc30.push(game.gameId)
+            next[game.gameId] = game.autoLoseBp / 100
+          }
+        }
+      } else if (cc30.status === 401) {
+        onExpired()
+        return
+      } else {
+        setError('Không tải được % auto thua của slot cc30.')
+      }
+      setServedCc30(ownCc30)
       setPercent(next)
       setDraft(Object.fromEntries(Object.entries(next).map(([k, v]) => [k, String(v)])))
       setLoading(false)
@@ -120,7 +144,11 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     }
     setBusy(id)
     setError('')
-    const result = SLOTS[id] ? await api.setSlotAutoLose(id, n * 100) : await api.setAutoLose(id, n)
+    const result = SLOTS[id]
+      ? await api.setSlotAutoLose(id, n * 100)
+      : servedCc30.includes(id)
+        ? await api.setCc30SlotAutoLose(id, n * 100)
+        : await api.setAutoLose(id, n)
     setBusy(null)
     if (result.ok) {
       setReload((x) => x + 1)
@@ -129,7 +157,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     } else if (result.error === 'forbidden') {
       setError('Cần quyền Super Admin để đổi auto thua.')
     } else if (result.error === 'disabled') {
-      setError('Auto thua của Mini Slot chỉ chạy khi đăng ký công khai đang đóng (chế độ lab).')
+      setError('Auto thua của slot chỉ chạy khi đăng ký công khai đang đóng (chế độ lab).')
     } else if (result.error === 'csrf') {
       setError('Phiên bảo vệ đã cũ, tải lại trang rồi thử lại.')
     } else {
@@ -146,6 +174,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
             % số ván server cho kết quả về cửa/bên ÍT tiền nhất (người cược to thua). 0 = tắt · 100 = ép mọi ván · ở giữa =
             nhà cái “cắn dần” nhẹ (vd 20 ≈ 1/5 số ván). Chỉ áp khi đăng ký đóng; chỉnh cầu (một ván) được ưu tiên hơn.
             Mini Slot: % lượt quay bị rút lại tới khi không trúng, áp cả bot; lệnh ép một lượt được ưu tiên hơn.
+            Slot cc30 (Ktek): như vậy, nhưng chỉ cho lượt <b>có tính tiền</b> — lượt miễn phí không bị rút lại.
           </p>
         </div>
       </div>
@@ -172,8 +201,8 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                     <div className="acct">
                       <span className="av"><Icon name="dice" /></span>
                       <div>
-                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? `Game ${id}`}</div>
-                        <div className="id">#{id}{SLOTS[id] ? (BIG_SLOTS.includes(id) ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}</div>
+                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? (CC30_SLOTS[id] ? cc30SlotName(id) : `Game ${id}`)}</div>
+                        <div className="id">#{id}{SLOTS[id] ? (BIG_SLOTS.includes(id) ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : CC30_SLOTS[id] ? ' · Slot cc30 (cả lượt miễn phí)' : ''}</div>
                       </div>
                     </div>
                   </td>

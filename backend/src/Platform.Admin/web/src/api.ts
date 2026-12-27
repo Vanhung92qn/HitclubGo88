@@ -3252,6 +3252,134 @@ export function setSlotVirtual(id: number, enabled: boolean): Promise<Result<nul
   return slotWrite(`/api/admin/slots/${id}/virtual`, 'POST', { enabled })
 }
 
+// ---- The cc30 slot family (docs/cong/go88/THEM-SLOT-KTEK.md): the versions it runs, one version's board, its levers. ----
+
+// An order kind the version takes, as its rules declare it (ICc30Slot.Orders): tier is the jackpot a kind names, null for one
+// that names none. The page names them; the server decides which exist.
+export interface Cc30SlotOrderKind {
+  kind: number
+  tier: number | null
+}
+
+export interface Cc30SlotGame {
+  gameId: number
+  serviceId: string
+  open: boolean
+  autoLoseBp: number
+  waitingOrders: number
+  // What every pool of the game holds together.
+  pool: number
+  orders: Cc30SlotOrderKind[]
+}
+
+export interface Cc30SlotPool {
+  betLevel: number
+  tier: number
+  seed: number
+  contributionBp: number
+  amount: number
+}
+
+// The sessions by where their paid spin's outcome came from: 1 drawn, 2 an operator's order, 3 the auto-lose.
+export interface Cc30SlotBySource {
+  source: number
+  sessions: number
+  bet: number
+  won: number
+  pops: number
+  jackpotWon: number
+}
+
+export interface Cc30SlotDay {
+  day: string
+  sessions: number
+  players: number
+  bet: number
+  won: number
+}
+
+export interface Cc30SlotPlayer {
+  username: string
+  sessions: number
+  bet: number
+  won: number
+  lastAt: string | null
+}
+
+export interface Cc30SlotLivePlayer {
+  username: string
+  lastAt: string
+  waiting: boolean
+}
+
+// status: 1 waiting, 2 laid on a spin, 3 cancelled.
+export interface Cc30SlotOrderLine {
+  id: number
+  username: string
+  kind: number
+  tier: number | null
+  status: number
+  createdBy: string
+  createdAt: string
+  appliedAt: string | null
+  appliedSessionId: number | null
+}
+
+export interface Cc30SlotSessionLine {
+  id: number
+  username: string
+  betLevel: number
+  extraLevel: number
+  bet: number
+  won: number
+  source: number
+  finished: boolean
+  pops: number
+  at: string
+}
+
+export interface Cc30SlotBoard {
+  now: string
+  today: string
+  board: {
+    open: boolean
+    autoLoseBp: number
+    pools: Cc30SlotPool[]
+    bySource: Cc30SlotBySource[]
+    days: Cc30SlotDay[]
+    players: Cc30SlotPlayer[]
+    live: Cc30SlotLivePlayer[]
+    orders: Cc30SlotOrderLine[]
+    recent: Cc30SlotSessionLine[]
+  }
+}
+
+export async function getCc30Slots(): Promise<Result<Cc30SlotGame[]>> {
+  const res = await fetch('/api/admin/cc30-slots', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Cc30SlotGame[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// from, to: yyyy-MM-dd business days.
+export async function getCc30SlotBoard(id: number, from: string, to: string): Promise<Result<Cc30SlotBoard>> {
+  const res = await fetch(`/api/admin/cc30-slots/${id}/board?from=${from}&to=${to}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Cc30SlotBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// bp: parts of ten thousand of the game's paid spins drawn again until they pay nothing. 409 'disabled' while public sign-up is open.
+export function setCc30SlotAutoLose(id: number, bp: number): Promise<Result<null>> {
+  return slotWrite(`/api/admin/cc30-slots/${id}/auto-lose`, 'POST', { bp })
+}
+
+// The player's next paid spin of the game: one of the version's own kinds, with the jackpot a kind names. Replaces the order
+// waiting. 404 'no_such_player', 400 'bad_request' for a kind no bet of the version takes.
+export function orderCc30SlotSpin(id: number, username: string, kind: number, tier: number | null): Promise<Result<null>> {
+  return slotWrite(`/api/admin/cc30-slots/${id}/order`, 'POST', { username, kind, tier })
+}
+
+export function cancelCc30SlotOrder(id: number, username: string): Promise<Result<null>> {
+  return slotWrite(`/api/admin/cc30-slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
+}
+
 // ---- The "Game bài" section (docs/THIET-KE-ADMIN-GAME-BAI.md): every card game at a glance, every open table (V210). ----
 
 export interface CardGameGlance {

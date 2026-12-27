@@ -29,11 +29,30 @@ public static class AdminCc30SlotEndpoints
         return app;
     }
 
-    /// <summary>The family's versions, by gid and the service id their client names them by.</summary>
-    private static async Task<IResult> GetGamesAsync(HttpContext http, BackofficeAuth auth, CancellationToken ct) =>
-        await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null
-            ? AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated")
-            : Results.Ok(Cc30Slots.All.Select(slot => new GameLine(slot.GameId, slot.ServiceId)).ToList());
+    /// <summary>
+    /// The family's versions: gid, the service id their client names them by, the orders each takes, and - read in one go from the
+    /// database (V962) - their switch, auto-lose, waiting orders and what their pools hold. The page opens with this, and so does
+    /// the Auto thua page, which writes the lever through <see cref="AutoLosePath"/>.
+    /// </summary>
+    private static async Task<IResult> GetGamesAsync(HttpContext http, BackofficeAuth auth, Cc30SlotAdmin slots, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var levers = JsonSerializer.Deserialize<List<LeverLine>>(
+            await slots.LeversAsync([.. Cc30Slots.All.Select(slot => slot.GameId)], ct).ConfigureAwait(false), AdminHttp.Json) ?? [];
+        var byGame = levers.ToDictionary(lever => lever.GameId);
+        return Results.Ok(Cc30Slots.All.Select(slot => new GameLine(
+            slot.GameId,
+            slot.ServiceId,
+            byGame.TryGetValue(slot.GameId, out var lever) && lever.Open,
+            byGame.TryGetValue(slot.GameId, out var bp) ? bp.AutoLoseBp : 0,
+            byGame.TryGetValue(slot.GameId, out var waiting) ? waiting.WaitingOrders : 0,
+            byGame.TryGetValue(slot.GameId, out var pool) ? pool.Pool : 0,
+            [.. slot.Orders.Select(order => new OrderLine(order.Kind, (short?)order.Tier))])).ToList());
+    }
 
     private static async Task<IResult> GetBoardAsync(
         int id, HttpContext http, BackofficeAuth auth, Cc30SlotAdmin slots, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
@@ -153,7 +172,13 @@ public static class AdminCc30SlotEndpoints
         }
     }
 
-    private sealed record GameLine(short GameId, string ServiceId);
+    private sealed record GameLine(short GameId, string ServiceId, bool Open, int AutoLoseBp, int WaitingOrders, long Pool, IReadOnlyList<OrderLine> Orders);
+
+    /// <summary>An order kind the version takes, with the jackpot it names (none: null).</summary>
+    private sealed record OrderLine(short Kind, short? Tier);
+
+    /// <summary>A line of <c>game.admin_cc30_slot_levers</c> (V962).</summary>
+    private sealed record LeverLine(short GameId, bool Open, int AutoLoseBp, int WaitingOrders, long Pool);
 
     private sealed record AutoLoseRequest(int Bp);
 

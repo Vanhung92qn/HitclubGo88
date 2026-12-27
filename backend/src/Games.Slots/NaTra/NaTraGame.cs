@@ -97,6 +97,21 @@ public sealed class NaTraGame : ICc30Slot
 
     public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
 
+    /// <summary>
+    /// What an operator may order of a paid spin (<see cref="NaTraOrders"/>): the jackpot pick won with a tier - one order a tier,
+    /// since an extra level only unlocks the tiers up to its own - the free option, fifteen Scatters, or a spin that pays nothing.
+    /// </summary>
+    public IReadOnlyList<Cc30SlotOrder> Orders { get; } =
+    [
+        new(NaTraOrders.JackpotPick, JackpotTier.Mini),
+        new(NaTraOrders.JackpotPick, JackpotTier.Minor),
+        new(NaTraOrders.JackpotPick, JackpotTier.Major),
+        new(NaTraOrders.JackpotPick, JackpotTier.Grand),
+        new(NaTraOrders.FreeOption, null),
+        new(NaTraOrders.FifteenScatters, null),
+        new(NaTraOrders.Nothing, null),
+    ];
+
     // Na Tra carries nothing from one session to the next: what a player carries is never read.
     Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
 
