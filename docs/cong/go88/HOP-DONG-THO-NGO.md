@@ -46,7 +46,8 @@ Tên ô: `"2"`…`"9"` tám ký hiệu trả, `"A"` Scatter, `"K"` Cột WILD, `
 | `grp` | Cuộn của Hộp Quà May Mắn, **là chuỗi** `"3"`; gửi từ lượt mở vòng cho tới hết vòng |
 | `gWM` | Hệ số của Cột May Mắn sau khi nổ hũ: `10` |
 | `nRP` | Cuộn vừa mọc hộp mới. Bản ghi không có; client chỉ gán thẳng (`newBoxIndexes`), không bắt buộc |
-| `mW` | **Boolean thật**, không phải `"T"`/`"F"`: vòng chạm trần ×10.000 |
+| `mW` | **Boolean thật**, không phải `"T"`/`"F"`: vòng chạm trần ×10.000. Gửi ở **mọi** khung |
+| `jpAmt` | Tiền hũ của phiên. Gửi từ khung nổ hũ **cho tới hết vòng** (khung 8 vẫn có, để bảng TOTAL WIN giữ da "Jackpot", `TotalWinModule9697.ts:60`). Server tính bằng `wat − fa − (tiền lượt tính tiền)` — lượt tính tiền không bao giờ bị trần cắt |
 | `lmW` | Số tiền lượt chạm trần thật sự được trả |
 | `scWAmt` | 4 Scatter: 3 × tổng cược; 5 Scatter: 10 × — **nằm trong `wa` và `wat`**, client tự trừ ra |
 
@@ -73,8 +74,13 @@ Thứ tự vào hộp: **Khoai Môn hết hạn trước, rồi bánh mới**, m
 `!e.length`), hoặc `cRPF` liệt kê **cả năm cuộn**. Bản ghi luôn gửi cả năm trong Free Game, và không gửi `cRPF` nào ở
 lượt tính tiền mở vòng. Không bao giờ gửi `cRPF` thiếu cuộn `grp`.
 
-Cả hai bẫy đều có một bài kiểm khung riêng ở phía server (lead yêu cầu 27/12), và bài chơi thử có bước **thoát rồi vào
-lại SAU khi nổ hũ**.
+Cả hai bẫy đều có một bài kiểm khung riêng ở phía server (`ThoNgoFramesTests`, lead yêu cầu 27/12), và bài chơi thử có bước
+**thoát rồi vào lại SAU khi nổ hũ**.
+
+**Khung vào lại gửi gì.** Cả HAI bên bàn: `nMx` + `cRPN` + `sPN` (bên tính tiền) và `fMx` + `cRPF` + `sPF` (vòng đang chạy),
+cộng `wrInfo` của **bên đang hiện** (ô này không chia bên, nên bên vòng ghi sau cùng). **Bỏ** `lcRPN`/`lcRPF` và
+`iCLN`/`iCLF`: hai ô này là khoảnh khắc của một lượt (bánh trượt vào hộp, tiền nóng nảy lên) — vào lại mà gửi thì client
+diễn lại hoạt cảnh đã diễn.
 
 ## 5. `exD` của lệnh vào bàn
 
@@ -86,7 +92,12 @@ tích: slotlib tách theo `#` rồi `:` để lấy `bw`, và 9697 chạy `/#([a
 - `gp` — bàn của ván tính tiền mà người chơi mang theo, **mỗi mức cược một phần**, nối bằng `@`; một phần là
   `betId|reelProgress|stickySymbols|matrix`, trong đó `reelProgress` nối bằng `$` dạng `cuộn_bánh;bánh`, `stickySymbols`
   nối bằng `;` dạng `ô-còn lại`, `matrix` nối bằng `;`
-  (`scripts/T473/NormalGameDirectorModule9697.ts` `saveToStorage`).
+  (`scripts/T473/NormalGameDirectorModule9697.ts` `saveToStorage` → `processBetPart`).
+  Mức cược nào không mang gì thì **không có phần**; không mang gì ở đâu cả thì **không có `gp`**.
+  🔴 `matrix` là **lưới của lượt tính tiền cuối**, phải gửi: `BaseDirectorModule9697.ts:162` đổi mức cược thì lấy nó làm
+  `rawMatrix` rồi `getWildInfos(matrix, stickySymbols)` mới vẽ được cột WILD và Khoai Môn đang giữ. Thiếu nó thì
+  `getWildInfos` trả mảng rỗng (không nổ) nhưng người chơi quay lại thấy lưới trơn dưới cái hộp họ vừa thấy đầy. Vì vậy
+  `ThoNgoCarry` giữ thêm 20 ô và hệ số cột của lượt ấy.
 
 ## 6. Lịch sử cược
 

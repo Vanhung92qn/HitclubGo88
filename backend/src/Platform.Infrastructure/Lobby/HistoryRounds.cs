@@ -1348,6 +1348,7 @@ internal static class HistoryWords
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
+        632 => "Thỏ Ngố",               // the lobby's gameName of kts_9697 (go88 :136, hitclub :2646); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
         _ => "Game bài",
@@ -1392,6 +1393,7 @@ internal static class HistoryWords
         625 => "ST",
         627 => "NL",
         631 => "ND",
+        632 => "TN",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1414,6 +1416,7 @@ internal static class HistoryWords
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
         631 => PitchRhythmResult(freeSpins, tiers),
+        632 => ThoNgoResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1530,6 +1533,25 @@ internal static class HistoryWords
         if (freeSpins)
         {
             said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Thỏ Ngố's free round (9697_Info_3.png: six free spins on three Scatters, "Lượt quay miễn phí") and the jackpot its Lucky Box
+    // pops when it fills (9697_Info_4.png). The gift boxes, the WILD columns and the mooncakes are the spins' own: the line does not
+    // tell them.
+    private static string? ThoNgoResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Lượt quay miễn phí");
         }
 
         if (tiers.Length > 0)

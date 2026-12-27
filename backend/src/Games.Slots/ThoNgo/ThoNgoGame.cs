@@ -17,7 +17,19 @@ public enum ThoNgoPhase : short
 /// What a player carries of a bet level from one session to the next: the paid game's gift boxes, WILD columns and sticky
 /// mooncakes (the client's <c>gp</c> field of the join, which it keeps per <c>betId</c>).
 /// </summary>
-public sealed record ThoNgoCarry(ThoNgoBoard Board);
+/// <param name="Board">The paid game's board as the session left it.</param>
+/// <param name="Cells">
+/// The grid the paid spin stopped on, which the client draws the carried columns and mooncakes from: it reads its stored
+/// <c>matrix</c> for the cells that show a wild and pairs each with the spins it has left
+/// (BaseDirectorModule9697.ts:162 → GameDataStore9697.getWildInfos). Without it a player coming back to the level sees a bare
+/// grid under a box they watched fill.
+/// </param>
+/// <param name="Multipliers">
+/// What each reel's WILD column multiplied by on that grid, 0 for a reel with none: the number the client reads after the "K"
+/// of a cell. Kept beside the cells because it belongs to the spin, not to <paramref name="Board"/> — a column that expired
+/// with that spin is still on the grid the player last saw.
+/// </param>
+public sealed record ThoNgoCarry(ThoNgoBoard Board, IReadOnlyList<short> Cells, IReadOnlyList<int> Multipliers);
 
 /// <summary>A session of Thỏ Ngố between its steps: the paid spin it opened with, and the free round in play.</summary>
 /// <param name="Paid">The paid spin: what a resumed session shows again, and whose <see cref="ThoNgoSpin.After"/> is the paid game's board.</param>
@@ -117,15 +129,18 @@ public sealed class ThoNgoGame : ICc30Slot
     ];
 
     /// <summary>The paid game's board the player carries at a bet level; an empty one for a level they have not played.</summary>
-    public static ThoNgoBoard BoardOf(Cc30SlotCarries carries, int betLevel)
+    public static ThoNgoBoard BoardOf(Cc30SlotCarries carries, int betLevel) => CarryOf(carries, betLevel)?.Board ?? ThoNgoBoard.Empty;
+
+    /// <summary>What the player carries at a bet level, grid and all; null for a level they have not played.</summary>
+    public static ThoNgoCarry? CarryOf(Cc30SlotCarries carries, int betLevel)
     {
         ArgumentNullException.ThrowIfNull(carries);
         if (carries.Of(betLevel) is not { } carry)
         {
-            return ThoNgoBoard.Empty;
+            return null;
         }
 
-        return (JsonSerializer.Deserialize<ThoNgoCarry>(carry, Json) ?? throw new InvalidOperationException("A carry of Thỏ Ngố that is empty.")).Board;
+        return JsonSerializer.Deserialize<ThoNgoCarry>(carry, Json) ?? throw new InvalidOperationException("A carry of Thỏ Ngố that is empty.");
     }
 
     /// <summary>Every order fits every bet: each level plays for its own pool, and each may be ordered to pop it.</summary>
@@ -232,7 +247,9 @@ public sealed class ThoNgoGame : ICc30Slot
             forced && free > 0,
             ThoNgoBoard.FreeRound,
             null);
-        var carry = before.IsEmpty && spin.After.IsEmpty ? null : JsonSerializer.Serialize(new ThoNgoCarry(spin.After), Json);
+        var carry = before.IsEmpty && spin.After.IsEmpty
+            ? null
+            : JsonSerializer.Serialize(new ThoNgoCarry(spin.After, spin.Matrix, spin.Slide.Multipliers), Json);
         return Step(spin.WonMoney, null, new ThoNgoShown(PlayCommand.NormalSpin, spin, spin.WonMoney, session), source, carry, forced && free == 0);
     }
 
