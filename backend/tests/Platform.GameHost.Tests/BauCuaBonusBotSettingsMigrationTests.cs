@@ -14,7 +14,9 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class BauCuaBonusBotSettingsMigrationTests(PostgresFixture fixture)
 {
-    private const string JustBefore = "20261227234000_LoDeMd5BotSettings";
+    // The migration right before V955: any bot settings migration left between the two (V901, Number Game 609) would make a version
+    // of its own, and the version this test counts would be two on from the standing one, not one.
+    private const string JustBefore = "20261228160000_Witcher";
     private const string V955 = "20261228170000_BauCuaBonusBotSettings";
     private const string Script = "V955_baucua_bonus_bot_settings.sql";
 

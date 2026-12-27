@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Infrastructure.Hosting;
 
@@ -23,7 +24,8 @@ namespace Platform.GameHost.Games.RussianRoulette;
 ///   end — the admin's set result, a jackpot popped, auto-lose, or the draw of the open
 ///   (<see cref="IRussianRouletteRoundStore.CloseAsync"/>), each marked with where it came from —, said in a line here when a lever chose
 ///   it. The show's length is the live chamber's and seven seconds more when the round popped (RoundSchedule.ShowsFor), so the round's end
-///   is known only once the outcome is: the close writes it, no earlier.</item>
+///   is known only once the outcome is: the close writes it, no earlier. What the virtual table showed goes with it, for the jackpot alone
+///   (<see cref="RussianRouletteVirtualTable.ShownToTheClose"/>).</item>
 /// <item><b>Settle</b>: at the round's settlement time, held to the database's clock by the statement — a popped round's shares first; the
 ///   narrator tells the result once it reads the round settled — after the COMMIT.</item>
 /// <item><b>Next</b>: once the round has ended, on the database's clock.</item>
@@ -48,6 +50,7 @@ internal sealed partial class RussianRouletteDriver : BackgroundService, IDrainP
 
     private readonly IRussianRouletteRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly RussianRouletteVirtualTable? _table;
     private readonly TimeProvider _time;
     private readonly RussianRouletteMetrics _metrics;
     private readonly ILogger _logger;
@@ -71,7 +74,12 @@ internal sealed partial class RussianRouletteDriver : BackgroundService, IDrainP
     private int _disposed;
 
     public RussianRouletteDriver(
-        IRussianRouletteRoundStore store, IGameSwitches switches, TimeProvider time, RussianRouletteMetrics metrics, ILogger<RussianRouletteDriver> logger)
+        IRussianRouletteRoundStore store,
+        IGameSwitches switches,
+        TimeProvider time,
+        RussianRouletteMetrics metrics,
+        ILogger<RussianRouletteDriver> logger,
+        RussianRouletteVirtualTable table)
         : this(
             store,
             time,
@@ -79,11 +87,13 @@ internal sealed partial class RussianRouletteDriver : BackgroundService, IDrainP
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            table ?? throw new ArgumentNullException(nameof(table)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="table">The virtual table, whose shown stakes a close puts into the jackpot; null in tests.</param>
     internal RussianRouletteDriver(
         IRussianRouletteRoundStore store,
         TimeProvider time,
@@ -91,10 +101,12 @@ internal sealed partial class RussianRouletteDriver : BackgroundService, IDrainP
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        RussianRouletteVirtualTable? table = null)
     {
         _store = store;
         _switches = switches;
+        _table = table;
         _time = time;
         _metrics = metrics;
         _logger = logger;
@@ -527,7 +539,7 @@ internal sealed partial class RussianRouletteDriver : BackgroundService, IDrainP
             return true;
         }
 
-        var close = await _store.CloseAsync(lease, round.Id, cancellationToken);
+        var close = await _store.CloseAsync(lease, round.Id, _table is { } table ? table.ShownToTheClose(round) : JackpotClose.Nothing, cancellationToken);
         if (close.Closed)
         {
             Log.Closed(_logger, round.Counter);

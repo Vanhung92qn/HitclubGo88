@@ -1,0 +1,136 @@
+/* Chỉnh cầu — Cò Quay Nga 611 (RussianRoulette.tsx), a copy of Tam Hoa's sheet (tamhoa.css), itself Bát Môn's. The client's eight
+   gates: the two gunmen by their own colour (10 green, 11 red; contract §3) and the six chambers in the cylinder's brass, one custom
+   property each through the g10, g11 and c1..c6 classes; on the system's own surfaces (light, dark, One Dark). A real stylesheet (bundled,
+   served from 'self'): the admin CSP has no 'unsafe-inline', so nothing is styled inline. Classes all rr-prefixed: the SPA's CSS is global.
+   The one motion (the step running) stops when the machine asks for less. From 390 px wide the two columns stack and the board wraps. */
+.rr-page { --rr-gold: #d9a520; --rr-felt: #241b22; --rr-brass: #b98b2f; }
+:root[data-theme="dark"] .rr-page, :root[data-theme="onedark"] .rr-page { --rr-gold: #ffc53d; --rr-brass: #d8a93f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .rr-page { --rr-gold: #ffc53d; --rr-brass: #d8a93f; }
+}
+
+.rr-page .g10 { --gate: #2fae4e; }
+.rr-page .g11 { --gate: #e0363b; }
+.rr-page .c1, .rr-page .c2, .rr-page .c3, .rr-page .c4, .rr-page .c5, .rr-page .c6 { --gate: var(--rr-brass); }
+
+.rr-top { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.rr-left, .rr-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (max-width: 1100px) { .rr-top { grid-template-columns: minmax(0, 1fr); } }
+
+.rr-dim { color: var(--text-muted); font-size: 12px; }
+.rr-up { color: var(--success); font-weight: 700; }
+.rr-down { color: var(--danger); font-weight: 700; }
+.rr-hint { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin: 8px 0; }
+.rr-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; font-size: inherit; }
+.rr-link:hover { text-decoration: underline; }
+
+.rr-gn { display: inline-flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 18px; }
+.rr-gn small { font-weight: 500; font-size: 11px; opacity: .65; }
+
+.rr-rail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.rr-step { padding: 4px 12px; border-radius: 999px; background: rgba(127, 127, 127, .14); font-size: 13px; opacity: .65; }
+.rr-step.done { opacity: .9; }
+.rr-step.now { position: relative; background: var(--rr-gold); color: #2a2110; opacity: 1; font-weight: 600; }
+.rr-step.now::before { content: ''; position: absolute; inset: -4px; border-radius: 999px; background: rgba(217, 165, 32, .3); opacity: 0; animation: rr-pulse 1.6s ease-in-out infinite; pointer-events: none; }
+@keyframes rr-pulse { 0%, 100% { opacity: 0; transform: scale(.94); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rr-step.now::before { animation: none; } }
+
+/* A gate: its colour dot, its name beside it. A chamber's dot carries its number. */
+.rr-gate { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; font-size: 12px; }
+.rr-gate i { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: var(--gate); color: #1b1407; font-size: 9px; font-weight: 700; font-style: normal; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+
+/* The jackpot's three reels: a picture each, 1..12 (green 1..6 then red 7..12). */
+.rr-reels { display: inline-flex; gap: 3px; }
+.rr-reels b { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 5px; background: var(--surface-2); font-size: 11px; }
+
+.rr-result { display: flex; flex-direction: column; gap: 8px; min-height: 40px; margin-bottom: 12px; font-size: 13px; }
+.rr-result-gate { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 15px; }
+.rr-result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rr-void { font-weight: 600; }
+.rr-lever, .rr-jp { padding: 1px 6px; margin-left: 4px; border-radius: 6px; background: var(--rr-gold); color: #2a2110; font-weight: 600; font-size: 11px; }
+.rr-jp { background: var(--danger); color: #fff; }
+.rr-shot { font-weight: 700; }
+
+/* The eight gates as on the client's table: the two gunmen over the six chambers, with the real money on each; the gates the outcome paid
+   are outlined, the ones being set are marked. */
+.rr-board { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.rr-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 6px; border-radius: 10px; color: #fff; background: var(--rr-felt); font-weight: 600; font-size: 13px; }
+.rr-box.man { grid-column: span 3; }
+.rr-box i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gate); color: #1b1407; font-style: normal; font-size: 12px; font-weight: 700; }
+.rr-box small { font-weight: 500; font-size: 11px; opacity: .85; }
+.rr-box.has { box-shadow: inset 0 0 0 2px var(--gate); }
+.rr-box.has small { opacity: 1; font-weight: 700; color: var(--rr-gold); }
+.rr-box.won { outline: 2px solid #2eb872; outline-offset: -2px; }
+.rr-box.picked::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--rr-gold); }
+.rr-box-name { font-size: 12px; }
+@media (max-width: 560px) {
+  .rr-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rr-box.man { grid-column: span 3; }
+}
+
+.rr-foot { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 13px; opacity: .85; }
+
+/* What each of the twelve outcomes would leave the house: a row per gunman firing first, a cell per chamber. */
+.rr-ifs { display: grid; grid-template-columns: auto repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; margin-top: 12px; font-size: 12px; }
+.rr-ifs-head { color: var(--text-muted); text-align: center; }
+.rr-if { padding: 4px 2px; border-radius: 7px; background: var(--surface-2); text-align: center; font-variant-numeric: tabular-nums; }
+.rr-if.worst { box-shadow: inset 0 0 0 1px var(--danger); }
+.rr-if b { font-weight: 600; }
+.rr-if-short { display: none; }
+@media (max-width: 560px) {
+  .rr-ifs { gap: 3px; font-size: 10px; }
+  .rr-ifs .rr-gate b { display: none; }
+  .rr-ifs .rr-gate { margin-right: 0; }
+  .rr-if-full { display: none; }
+  .rr-if-short { display: inline; }
+}
+
+/* The road: a round per dot, in the colour of the gunman left standing, its live chamber written in it. */
+.rr-road { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.rr-dot { display: inline-flex; padding: 3px; border-radius: 8px; background: var(--surface-2); }
+.rr-dot i { display: flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: var(--gate); color: #1b1407; font-size: 9px; font-style: normal; font-weight: 700; }
+.rr-dot.steered { box-shadow: inset 0 0 0 2px var(--rr-gold); }
+.rr-dot.jp { box-shadow: inset 0 0 0 2px var(--danger); }
+.rr-history { margin-top: 4px; }
+.rr-history td.num, .rr-history th.num { white-space: nowrap; }
+/* A phone keeps the round, who lived, which chamber and what it left the house: the rest would scroll sideways. */
+@media (max-width: 560px) {
+  .rr-history .rr-wide { display: none; }
+  /* Four narrow columns: the system's 420 px floor would make the wrapper scroll for nothing. */
+  .rr-history .tbl.compact { min-width: 0; }
+}
+
+.rr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; font-size: 12px; }
+.rr-chip-line { display: inline-flex; align-items: center; }
+.rr-label { padding: 0 5px; border-radius: 5px; font-size: 10px; font-weight: 700; background: var(--surface-2); color: var(--text-muted); }
+.rr-label.user { background: rgba(46, 184, 114, .16); color: var(--success); }
+.rr-label.vip { background: rgba(217, 165, 32, .2); color: var(--rr-gold); }
+.rr-label.admin, .rr-label.test { background: rgba(127, 127, 127, .18); }
+
+.rr-lookup { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.rr-lookup .input { max-width: 160px; }
+.rr-looked { display: grid; gap: 8px; }
+
+/* The set result: who fires first, then which chamber is live. The gunman left standing follows from the pair. */
+.rr-pending { display: grid; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 10px; background: rgba(217, 165, 32, .12); }
+.rr-pending-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.rr-pick-label { margin: 2px 0 6px; color: var(--text-muted); font-size: 12px; }
+.rr-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.rr-picker.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.rr-pick { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); cursor: pointer; font-size: 13px; color: inherit; touch-action: manipulation; }
+.rr-pick i { width: 16px; height: 16px; border-radius: 50%; background: var(--gate); opacity: .55; font-style: normal; }
+.rr-pick:hover:not(:disabled) i { opacity: 1; }
+.rr-pick.on { border-color: var(--gate); box-shadow: inset 0 0 0 2px var(--gate); }
+.rr-pick.on i { opacity: 1; }
+.rr-pick:disabled { cursor: not-allowed; opacity: .45; }
+.rr-preview { display: flex; flex-direction: column; gap: 4px; min-height: 44px; margin: 10px 0; font-size: 13px; }
+.rr-go { width: 100%; margin-top: 10px; }
+
+/* The jackpot: its pot, a pop on each chamber, its newest asks. */
+.rr-pot { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.rr-pot b { font-size: 22px; color: var(--rr-gold); font-variant-numeric: tabular-nums; }
+.rr-pop { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.rr-asks { display: grid; gap: 6px; }
+.rr-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.rr-ask.s2 { box-shadow: inset 0 0 0 1px var(--rr-gold); }
+.rr-ask.s3 { opacity: .7; }

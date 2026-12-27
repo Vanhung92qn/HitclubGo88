@@ -304,6 +304,20 @@ tức `/api/history/jackpots`, đúng tuyến mọi game đời B dùng chung (`
 Tin nổ hũ ở sảnh thì **không** đụng tới: `LobbyAutoNewsStore` chỉ đọc `game.jackpot_pop`, và tin tự động (`source <> 0`) client đời B
 không đọc ở đâu cả (chủ dự án qua lead, 2026-12-27) — mọi hũ-là-tiền, kể cả các mini slot, đều không lên tin.
 
+### 13.1 Bảng xếp hạng ngày
+
+Nút cúp của menu gọi `showPopupXepHangGame(GAME.PLINKO)` (`T650/PopupBackPlinko.ts:79`, Go88 `T649`). Plinko cùng nhóm với Aviator và Đào
+Vàng: popup **có bộ chọn ngày** (`isEnableChooseDate`, `T611/PopupXepHangGame.ts:360-362`), nên hỏi
+`POST {dua_top_tx}?type=turnover&from=0&size=20&gid=vgs_270&date=dd/MM/yyyy` và đọc `date` / `next` / `prev` như Aviator
+([`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) §10.1).
+
+- Số của người thật: **tiền ròng trong ngày nghiệp vụ** của mọi ván 608, tức mọi khoản ván trả (ô, vòng quay, mini game, hũ) trừ tiền cược.
+  Ván mini game của "Thử Vận May" cược 0 nên tính trọn. Chỉ hiện người trên 0 (`PlinkoHistoryStore.ReadDayWinnersAsync`).
+- Xếp chung với 20 người ảo mỗi ngày (V847; người dẫn đầu cuối ngày 20–80 triệu, bằng Mini Poker và Kim Cương), theo khuôn chung ở
+  [`THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16.4. Số ảo chỉ có trong câu trả lời.
+- Ba popup có bộ chọn ngày đi chung một hàm: `SimmsJsonRest.DatedWinnersAsync`; game mới của nhóm này thêm một dòng ở `DatedTopGameOf`.
+- Chốt: `GenBBoardsTests.The_ranking_of_plinko_…`, `GenBTaiXiuRankingTests` (bảng ngày của cả ba game), `PlinkoRankingRacersMigrationTests`.
+
 ---
 
 ## 14. Lệnh của nhà vận hành: đặt bước rơi và ép nổ hũ
@@ -313,7 +327,8 @@ hai cột và ba ràng buộc để lệnh nói đủ cho một lần **nổ hũ
 
 | Cột | Nghĩa |
 |---|---|
-| `steps smallint[]` | Bước rơi của từng bi, −1 trái / 0 giữa / 1 phải. Số phần tử = số bi của lần thả. |
+| `steps smallint[]` | Ô rơi của từng bi: **khoảng cách từ ô giữa**, `0` = ô giữa … `7` = ô ngoài cùng (§4, bảng hệ số).
+  Số phần tử = số bi của lần thả. Khoảng hợp lệ do `ck_plinko_force_bins` (V892) giữ. |
 | `pop boolean` | Lệnh này là lệnh **ép nổ hũ**. |
 | `stake bigint` | Mức cược lệnh áp cho; `NULL` = hợp mọi mức. Lệnh nổ hũ **bắt buộc** nêu mức. |
 
@@ -340,8 +355,59 @@ hai cột và ba ràng buộc để lệnh nói đủ cho một lần **nổ hũ
 
 ---
 
-## 15. Câu hỏi mở
+## 15. Trang quản trị — "Chỉnh cầu → Plinko"
 
-1. Ảnh luật trong client (nút "?") chưa đối chiếu từng chữ với bảng hệ số §4 — chờ gói client mở ảnh ra đọc.
-2. Bảng xếp hạng `vgs_270`: chưa có mục 608 trong `SimmsJsonRest.RankingGames.cs`.
-3. Trang quản trị P8 (thống kê, đặt kết quả, nổ hũ, công tắc) và auto thua ở `AutoLose.tsx`: gói sau.
+Một trang cho cả hai cổng (`Plinko.tsx` + `plinko.css`, mục `control` của `gamePages.tsx` mang `portalGame: 608` nên chỉ hiện ở
+cổng có 608). Thanh thống kê, bộ chọn kỳ và màu tiền dùng chung với mục Slot (`SlotParts`); `Hero` của Slot thì **không** (nó
+viết "Slot ·" trước tiêu đề), trang giữ `page-head` của khung.
+
+| Endpoint (`AdminPlinkoEndpoints`) | Quyền | Việc |
+|---|---|---|
+| `GET /api/admin/games/608/plinko-board?from=&to=` | Read | công tắc, núm auto thua, năm hũ, thống kê kỳ + từng ngày, lượt thả gần nhất, lệnh đang chờ, người chơi trong kỳ |
+| `POST …/plinko-order` `{username, steps[], stake?}` | SuperadminWrite | đặt ô rơi cho **lần thả kế tiếp** của một người chơi |
+| `DELETE …/plinko-order?username=` | SuperadminWrite | huỷ lệnh đang chờ |
+| `POST …/plinko-pop` `{username, stake, balls}` | SuperadminWrite | hẹn nổ hũ một mức cược: mọi bi vào ô giữa |
+| `POST …/plinko-auto-lose` `{bp}` | SuperadminWrite | núm auto thua (phần vạn) — trang **Auto thua** gọi, không phải trang này |
+
+- Game id khác 608 ⇒ **404**: trang này là của riêng Plinko. Khoảng ngày qua `AdminDays.Answers`; mọi ghi đều audit trong cùng
+  giao dịch (`PlinkoAdmin`), và ghi đổi kết quả bị từ chối **409 `disabled`** khi đăng ký công khai đang mở (chế độ lab).
+- 🔴 **Ô rơi là khoảng cách từ ô giữa, 0–7** — trang đếm bi theo từng ô, endpoint kiểm `IsBin`, DB kiểm `ck_plinko_force_bins`
+  (V892). Hai đầu cùng nói một điều, như `ck_plinko_force_pop` ở §14.
+- 🔴 Nút **"Hẹn nổ hũ" không nổ ngay**: trang nói thẳng rằng lần thả bi kế tiếp *của đúng người chơi đó, ở đúng mức cược đó,
+  với đúng số bi đó* mới nổ; thả khác thì lệnh vẫn nằm chờ. Mỗi mức cược một hũ riêng nên ô chọn hũ là ô chọn **mức cược**.
+- "Nhà cái giữ" = `total_bet − contribution − bins_won − wheel_won − mini_won − top_up` — đúng phần ròng mà
+  `PlinkoSpinStore` ghi cho tài khoản nhà cái, không phải hiệu cược trừ trả.
+- Công tắc game dùng endpoint chung `/api/admin/games/608/switch` (bước xác thực lại — step-up — cho lần ghi nguy hiểm đầu,
+  rồi 5 phút sau mới hỏi lại). Mở được vì 608 có dòng `game.session_game` (V846): thiếu dòng đó, endpoint chung từ chối
+  **409 `not_openable` / `no_driver`**.
+- Auto thua **không** nằm trên trang này: nó ở trang `Auto thua` cùng các game khác, nhóm slot (phần vạn), ghi
+  `game.plinko_lever.auto_lose_bp` — hạ về 0 thì luôn được, còn bật > 0 thì chỉ trong chế độ lab (phanh mở thì từ chối).
+- Chốt: `PlinkoLeverEndpointTests` (2 bài, PostgreSQL thật), `AdminHostListingTests` (hai bảng đông cứng có đủ 5 endpoint +
+  dịch vụ `PlinkoAdmin`), và màn e2e `plinko-admin` (`e2e/genb-local.mjs`): năm hũ đúng hạt giống, một lệnh 10 bi, huỷ, một
+  lệnh nổ hũ mức 500, công tắc đóng–mở qua step-up, auto thua 5% → 0%, trang ở 390 px, không lỗi trang, không 5xx.
+
+---
+
+## 16. Ảnh luật — "Luật chơi" của menu phụ
+
+Nút **Luật chơi** trong menu phụ của cảnh gọi `showPopupFAQRemote("plinko")` — Hitclub
+`subgames/plinko/scripts/T650/PopupBackPlinko.ts:62-68`, Go88 `subgames/plinko/scripts/T649/PopupBackPlinko.ts:62-68`. Không truyền
+hướng ⇒ prefab ngang `PopupFAQ/PopupFAQRemote` (game chỉ chơi ngang), **một trang**, không số trang.
+
+- Nhà vận hành cũ giữ ảnh ở máy chủ của họ, ta **tự vẽ**: `tools/faq-images/plinko.json` → `render.mjs` →
+  `Platform.Api/Dialects/SimmsJson/Faq/plinko-rules-landscape.png` + `plinko.lock.json`. Profile gửi
+  `popupFAQRemoteConfig.plinko` (`SimmsJsonRest.Faq.cs`), ảnh phục vụ ở `/faq/plinko-rules-landscape-<sha8>.png`.
+- Trang gồm năm khối: **Cách chơi · Bảng hệ số · Thử Vận May** (cột trái) và **Thanh Lượt Quay và vòng quay · Mini game và hũ**
+  (cột phải).
+- 🔴 Trang chỉ nói thứ người chơi **đọc được trên bàn**: hệ số ô, hệ số vòng quay, ngưỡng thanh, hạt giống hũ, phần góp 1 %,
+  mốc 35.000 điểm. **Trọng số và mọi xác suất rút ra từ chúng là của nhà cái, không ghi lên trang** (giống Bầu Cua Bonus).
+- Chốt: `PlinkoRulesImageTests` — mọi số trên ảnh đúng bằng mã (và **chỉ** những số ấy: thêm một số mà không ghim là đỏ), dãy hệ
+  số trang liệt kê đúng là bàn (`Board.PayBpOf(1..7)`) và vòng quay (`LuckyWheel.MainGame` trừ BONUS). `FaqImagesTests` — nguồn
+  từng dòng có thật, khoá sha256 khớp ảnh đã vẽ. `GenerationBFaqTests` — 26 ảnh phục vụ được, khoá `plinko` trong profile đúng
+  thứ tự và đủ mười hai ô của lớp client.
+
+---
+
+## 17. Câu hỏi mở
+
+Không còn. (Câu 1, bảng xếp hạng `vgs_270`: đã làm 27/12, §13.1.)

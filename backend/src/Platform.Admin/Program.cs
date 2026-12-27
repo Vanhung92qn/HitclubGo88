@@ -18,9 +18,13 @@ IAdminModule[] games =
     new XocDiaAdminModule(),
     new BaccaratAdminModule(),
     new KenoTwentyOfEightyAdminModule(),
+    new NumberGameAdminModule(),
     new BatMonAdminModule(),
     new LiveJackpotAdminModule(),
     new TamHoaAdminModule(),
+    new DaoVangAdminModule(),
+    new LongTuAdminModule(),
+    new RussianRouletteAdminModule(),
     new AviatorAdminModule(),
     new LoDeAdminModule(),
     new LoDeMd5AdminModule(),
@@ -30,6 +34,8 @@ IAdminModule[] games =
     new BanCaAdminModule(),
     new SicboAdminModule(),
     new XiDachAdminModule(),
+    new PlinkoAdminModule(),
+    new HacHongAdminModule(),
 ];
 
 var builder = WebApplication.CreateBuilder(args);

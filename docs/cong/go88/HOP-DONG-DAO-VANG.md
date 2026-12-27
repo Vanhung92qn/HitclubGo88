@@ -5,7 +5,8 @@ Ngày: 2026-12-27 · Trạng thái: **bản nháp của làn** (đợt 4, chat 3
 
 Mục lục: 0 Phép đo hai cổng · 1 Luật · 2 Bảng trả · 3 Socket và định tuyến · 4 Vòng đời phiên · 5 Lệnh lên · 6 Khung xuống ·
 7 Không lộ ô chưa mở · 8 Tiền · 9 Người chơi khác và số người online · 10 REST, lịch sử cược, xếp hạng · 11 Ô sảnh ·
-12 Lỗi sẵn của client · 13 Không có bản Sunwin · 14 Câu hỏi cho lead
+12 Lỗi sẵn của client · 13 Không có bản Sunwin · 14 Câu hỏi cho lead · 15 Cần gạt kết quả và trang chỉnh cầu ·
+16 Ảnh luật
 
 **Nguồn** (đọc ngày 2026-12-27):
 - Hitclub: `Client/hitclub`, nhánh `portal/hitclub-m1`, HEAD `fa790affa`;
@@ -249,6 +250,7 @@ Một phiên = một `game.daovang_session`; ký quỹ riêng của phiên (`Acc
 - Bất biến: phiên đang mở ⇒ ký quỹ giữ **đúng tiền cược**; phiên đã xong ⇒ ký quỹ **rỗng**. Đối soát kiểm cả hai.
 - Khoá chống trùng: `dv:bet:<sid>` khi mở, `dv:end:<sid>:<số nước>:<p|m>` khi kết (`p` người chơi, `m` máy/hết hạn).
 - Mỗi nước là `UPDATE … WHERE id = $1 AND picks = $2 AND status = 1` kiểm đúng 1 dòng (rule 18).
+- Phiên bị đặt lệnh hay trúng auto-thua đi **đúng những bút toán trên**, chỉ khác chỗ bàn được viết lại (mục 15).
 
 ## 9. Người chơi khác và số người online
 
@@ -296,8 +298,8 @@ vào `tP`. Hiển thị thuần: không ví, không dòng `game.daovang_session`
   `game_stake` = cược, `game_winlost` = lãi/lỗ ròng, `amount_after` = số dư sau.
 - **Xếp hạng**: `showPopupXepHangGame(GAME.DAO_VANG)` (PBD:76); `T611/PopupXepHangGame.ts:221-222, :361` xếp Đào Vàng cùng
   nhóm Aviator/Plinko ⇒ bảng **có bộ chọn ngày** (`gid=vgmn_230&date=dd/MM/yyyy`), như Aviator §10.1.
-- **Luật chơi**: `showPopupFAQRemote("daovang")` (PBD:62) đọc `popupFAQRemoteConfig["daovang"]` của profile. Profile của ta
-  chưa gửi khoá này ⇒ popup báo lỗi (vá client đã có, `T642/CommonPrefabsManager.ts:2132-2134`). Việc riêng, mục 14.
+- **Luật chơi**: `showPopupFAQRemote("daovang")` (PBD:62) đọc `popupFAQRemoteConfig["daovang"]` của profile. Profile **đã gửi**
+  khoá này từ gói 4 — một trang ngang, mục 16.
 
 ## 11. Ô sảnh
 
@@ -329,4 +331,88 @@ Client Sunwin không có game này (không có `T091`, không có bundle `daovan
 3. **Hạn tự nhận** 30 phút (mục 4). Ngắn hơn (vd. 5 phút) thì ký quỹ không treo lâu, nhưng người chơi rời máy sẽ bị nhận sớm.
 4. **Danh sách người chơi khác** (mục 9): đề xuất chỉ liệt kê phiên **có thắng** (`mX > 0`) — ô hệ số của client in
    `v.toFixed(2)`, phiên thua sẽ là "0.00x". Hay liệt kê cả phiên thua?
-5. **Trang luật** `popupFAQRemoteConfig["daovang"]` (mục 10): chưa cổng nào gửi khoá này cho game nào. Làm riêng một đợt?
+5. ~~**Trang luật** `popupFAQRemoteConfig["daovang"]` (mục 10)~~ — **xong ở gói 4**, mục 16.
+
+## 15. Cần gạt kết quả và trang chỉnh cầu (gói 3)
+
+Bàn Đào Vàng là **bàn của riêng một người**: không có ván chung để "ra kết quả", nên cần gạt không đặt kết quả mà đặt **số cục
+vàng người chơi lấy được trước khi gặp bom** (`rig_gold`, 0 = nổ ngay hòn đầu). Lead chốt 27/12 **phương án B**: cần gạt nằm trên
+phiên và quyết ở **từng nhát đập**, vì quyết một lần lúc rút bàn thì với `mines = 1` câu "hòn đầu là bom" chỉ đúng 1/20 lần.
+
+### 15.1 Lệnh đợi — `game.daovang_force` (V882)
+
+Một dòng = một lệnh **chờ phiên sau** của đúng một người chơi; `uq_daovang_force_pending ON (player_id) WHERE status = 1` nên
+không bao giờ có hai lệnh chờ cùng một người.
+
+| Cột | Nghĩa |
+|---|---|
+| `mines`, `stake` | `NULL` = phiên nào cũng hợp; có số = chỉ phiên đúng số bom / đúng mức cược mới nhận, lệnh còn lại **nằm đợi** |
+| `gold` | số cục vàng cho lấy. `0` = nổ hòn đầu; `NULL` = dọn sạch bàn (= `20 − mines`, tính lúc phiên mở) |
+| `status` | 1 chờ · 2 đã dùng · 3 admin huỷ. `(status = 2) = (applied_session_id IS NOT NULL AND applied_at IS NOT NULL)` |
+| `created_by` | `admin:<tên>` hoặc `worker:<tên>`, ép bằng `CHECK` |
+
+Phiên nhận lệnh trong **cùng giao dịch với tiền cược**: `UPDATE … WHERE id = $1 AND status = 1` rồi kiểm đúng 1 dòng
+(`CLAUDE.md` §3.2 rule 18) ⇒ một lệnh không bao giờ ăn hai phiên. Lời gọi mở phiên gửi lại cùng `idempotency_key` thì cả phần
+nhận lệnh nằm trong phần bị bỏ qua, nên bàn và lệnh vẫn y nguyên.
+
+### 15.2 Ba nguồn kết quả — cột `source` trên `game.daovang_session`
+
+| `source` | Nghĩa | `rig_gold` | `rig_id` |
+|---|---|---|---|
+| 1 `Natural` | bàn rút ngẫu nhiên, không ai đụng | `NULL` | `NULL` |
+| 2 `Order` | lệnh ở §15.1 | số cục vàng của lệnh | id lệnh |
+| 3 `AutoLose` | núm **Auto thua** dùng chung (`game.result_control.auto_lose_percent`, 0–100) trúng | `0` | `NULL` |
+
+`CHECK` ép cả ba hình: `(rig_gold IS NULL) = (source = 1)`, `(rig_id IS NOT NULL) = (source = 2)`,
+`rig_gold BETWEEN 0 AND 20 - mines`, `source <> 3 OR rig_gold = 0`.
+
+### 15.3 Viết lại bàn ở từng nhát đập
+
+`Games.DaoVang/Rigging.cs` (thuần, không I/O): mỗi nhát đập, nếu phiên có `rig_gold` thì **dời đúng một quả bom** sao cho ô người
+chơi vừa chọn ra đúng thứ cần ra — còn thiếu vàng thì dời bom khỏi ô đó, đủ vàng rồi thì dời một quả bom **vào** ô đó. Ô chọn để
+dời lấy bằng `RandomNumberGenerator` (rule 15). Những hòn **đã đập** không bao giờ đổi, và số bom luôn giữ nguyên `mines`.
+
+Trigger `game.daovang_session_guard()` canh đúng hai điều đó ở mức DB:
+
+- `layout` của phiên **không có cần gạt** (`rig_gold IS NULL`) thì cấm đổi, một byte cũng không;
+- phiên có cần gạt thì đổi được, nhưng hòn nào đã nằm trong `opened` mà đổi giữa vàng và bom là `check_violation`.
+
+🔴 Cổng canh là `rig_gold IS NULL` chứ không phải `rig_id IS NULL`: phiên auto-thua cũng viết lại bàn mà **không có dòng lệnh** nào.
+
+Rule 17 vẫn nguyên: bàn chỉ đổi ở **ô người chơi vừa chọn**, và không khung nào mang ô chưa mở xuống client (§7).
+
+### 15.4 Hai cửa sổ `SECURITY DEFINER`
+
+`game.daovang_admin_board(p_day date)` và `game.daovang_admin_session(p_id bigint)` — `STABLE`, chủ là vai `admin_board_reader`
+(V140, `NOLOGIN`), `REVOKE ALL FROM PUBLIC`, chỉ `backoffice_app` được `EXECUTE`. Bảng trả về đếm riêng phiên bị đặt lệnh
+(`ordered`), phiên auto-thua (`autoLost`) và lãi ròng nhà cái từ các phiên đó (`riggedNet`), nên phiên có cần gạt **vẫn vào** thống
+kê tiền chung chứ không bị giấu đi.
+
+### 15.5 Trang `Chỉnh cầu → Đào Vàng`
+
+`Platform.Admin/web/src/DaoVang.tsx` (+ `daovang.css`, ảnh ở `public/daovang/`): phiên đang chạy với bàn thật những hòn đã đập,
+bảng phiên đã xong của một ngày nghiệp vụ, ô đặt lệnh (nổ hòn đầu · cho lấy N cục · dọn sạch bàn), danh sách lệnh chờ và lệnh cũ,
+và thẻ **chi tiết ván**: cả bàn 4×5 kể cả bom chưa lộ, nguồn kết quả, và thang hệ số từng cục. Núm **Auto thua** vẫn chỉ ở trang
+`Auto thua` (quy ước chung), 607 đã có trong danh sách của trang đó.
+
+## 16. Ảnh luật (gói 4)
+
+Nút "?" trong menu thoát gọi `showPopupFAQRemote("daovang")` (PBD:59-65) **không kèm hướng**, nên client mở
+`PopupFAQ/PopupFAQRemote` ở **ngang** (mặc định của `showPopupFAQRemote`, Hitclub `T642/CommonPrefabsManager.ts:2131`, Go88
+`T641/CommonPrefabsManager.ts:1983`). Một trang, không có bản dọc.
+
+Client **không có ảnh luật sẵn**: bundle `daovang` không chứa trang luật nào, và bảng trả cũng là của ta (mục 2). Nên ảnh này do
+ta vẽ, như Aviator và Bầu Cua Bonus:
+
+- **Nguồn chữ và số**: `tools/faq-images/daovang.json` — mỗi dòng ghi `source` trỏ `file:dòng` của chính mã luật, mỗi con số là một
+  mục trong `numbers`. `node tools/faq-images/render.mjs` vẽ ra
+  `backend/src/Platform.Api/Dialects/SimmsJson/Faq/daovang-rules-landscape.png` (1200×520, nền trong suốt, chỉ hai phông đi kèm) và
+  khoá lại bằng `daovang.lock.json` (sha256 của mọi nguồn và của ảnh).
+- **Đường phục vụ**: khoá `daovang` trong `SimmsJsonFaq.Entries` ⇒ profile gửi `popupFAQRemoteConfig["daovang"]` đủ mười hai ô của
+  lớp client, `URLs` một tên băm, `URLsPortrait` rỗng (client tự lùi về `URLs`). Ảnh đi qua
+  `GET /faq/daovang-rules-landscape-<sha8>.png` sẵn có — **không thêm tuyến nào**.
+- **Nội dung**: cách chơi · đặt cược (1 000 – 100 000 000, 1–15 bom) · chế độ tự động · hệ số và trả thưởng (97 %, ví dụ 3 bom /
+  3 hòn vàng, hệ số cao nhất x179 213,32) · nhận tiền (NHẬN, dọn sạch bàn, tự nhận sau 30 phút, vào lại đúng ván cũ).
+- **Chốt kiểm**: `DaoVangRulesImageTests` ghim **mọi** con số của ảnh vào mã (`Board`, `BetAdmission`, `Paytable`, `DaoVangOptions`) và
+  chứng minh hệ số cao nhất đúng là lớn nhất trong mọi bàn; `FaqImagesTests` kiểm mọi `source` có thật và khoá khớp từng byte;
+  `GenerationBFaqTests` kiểm api phục vụ đủ 26 ảnh và profile trỏ đúng từng nút.

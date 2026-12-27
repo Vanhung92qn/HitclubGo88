@@ -8,10 +8,10 @@ namespace Platform.GameHost.Games.RussianRoulette;
 
 /// <summary>
 /// The ONE place the table's crowd is read (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §6.3): every number "of the table" — <c>bs[].v</c> and
-/// <c>bs[].bc</c> of 8000 and 8007, <c>tTU</c> — and the players 8016 lists. Today it reads the real players alone
-/// (<see cref="RussianRouletteRealTableFigures"/>); a crowd shown beside them comes here, and nowhere else, without touching the money. A
-/// player's OWN stakes (8002 <c>b</c>, <c>p.b</c>) never come through it: they are read from the database for that player — what is shown of
-/// a crowd is never a real player's bet.
+/// <c>bs[].bc</c> of 8000 and 8007, <c>tTU</c> — and the players 8016 lists. <see cref="RussianRouletteRealTableFigures"/> reads the real
+/// players; with the virtual table on, <see cref="RussianRouletteVirtualTableFigures"/> wraps it and adds the crowd shown beside them — here,
+/// and nowhere else, without touching the money. A player's OWN stakes (8002 <c>b</c>, <c>p.b</c>) never come through it: they are read from
+/// the database for that player — what is shown of a crowd is never a real player's bet.
 /// </summary>
 internal interface IRussianRouletteTableFigures
 {
@@ -26,6 +26,9 @@ internal interface IRussianRouletteTableFigures
 
     /// <summary>One zone's own player, as a table's <c>p</c> carries it (<c>uid</c>, <c>dn</c>, <c>a</c>, <c>m</c>; contract §6.1).</summary>
     Task<RussianRoulettePlayer> ReadPlayerAsync(long playerId, string displayName, CancellationToken cancellationToken);
+
+    /// <summary>How many the table says are at it (<c>tTU</c>), with <paramref name="here"/> zones watching on this host.</summary>
+    int Watching(int here);
 }
 
 /// <summary>The table as the database and this host's zones have it: real players only (contract §6.3: no crowd shown now).</summary>
@@ -48,6 +51,8 @@ internal sealed class RussianRouletteRealTableFigures(IRussianRouletteRoundStore
             .Select((playerId, i) => new RussianRoulettePlayer(playerId, watching[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)))
             .OrderByDescending(player => player.Gold).ThenBy(player => player.PlayerId)];
     }
+
+    public int Watching(int here) => here;
 }
 
 /// <summary>

@@ -343,6 +343,25 @@ Lúc đóng (một giao dịch, theo thứ tự):
 
 Hệ số **không đổi** khi cần gạt đổi lá cuối: hệ số chỉ phụ thuộc lá đã lộ (mục 2).
 
+### 8.4 Bàn ảo: khách ảo và chat ảo (V942, chỉ để hiện)
+
+Tên của lớp khách ảo dùng chung (`CrowdNames`, phần `Guests` của game 612) được **hiện là đang cược** — không cược thật, không dòng
+nào trong `game.longtu_bet`, không bút toán nào. Công tắc `LongTu__Bots__Enabled` trong `deploy/compose.portal.yml` (tắt nếu không đặt);
+mọi thứ còn lại — bao nhiêu khách, cược bao nhiêu phần trăm, chat mấy dòng một giờ — nằm ở dòng 612 của bảng cài bot (**V942**: 160 khách
+giờ cao điểm, 12 một bàn, hiện 20, ≈ 0,0108 kho tên).
+
+- **Vẽ một lần cho mỗi ván, giống nhau trên mọi host**: `LongTuVirtualPlan.ForRound` chỉ nhận số ván, thời gian cược, **sáu hệ số đã công
+  bố** và danh sách tên — không nhận lá bài, không nhận kết quả, không nhận cược của ai.
+- 🔴 **Hai luật riêng của Long Tu**: ô chỉ nhận cược **trong vòng của nó** (khách đặt trong vòng nó vào, không bao giờ sau khi vòng đó
+  đóng — `LastShare` 0,82 của vòng, trong 13 s/15 s mà game nhận), và ô bị **đóng** (hệ số 0, `eid -1`) thì **không bao giờ** có tiền ảo —
+  tiền trên ô đóng là tiền bàn không nhận được.
+- Tiền ảo đi cùng tiền thật ở mọi chỗ đếm tổng ô (`15000`, `15007`), khách được đếm (`tTU`) và liệt kê cạnh người xem (`15016`, **20**
+  tên — cảnh chỉ có 4 ghế), và trang admin được báo đúng những số đó qua `game.virtual_table_shown` (V975).
+- **Cần gạt không cân tiền ảo**: đặt kết quả và auto thua chỉ đọc cược thật (mục 8.3); game không có hũ để chia.
+- **Chat**: `LongTuGuestChatter` nói như người gõ (không dùng câu nhanh sẵn của client) và chỉ nói điều **đúng**: ô nó vừa đặt, bàn đang
+  nghiêng bên nào, hệ số nó lấy, cầu đang chạy, và kết quả **theo đúng những gì bảng trả trả cho cược của chính nó**. 🔴 Không một câu
+  nào nhắc lá thứ tư hay kết quả trước khi ván đã quyết toán và lá đã lật xong.
+
 ## 9. Số dư
 
 Như Tam Hoa: client tự hỏi lại số dư (`isCanGetREFRESH_MONEY`, LTC:803-809) qua socket game bài; `15006` chỉ mang `p.wm` để chạy hoạt ảnh.
@@ -410,6 +429,9 @@ hệt** (mục 0). Không có công tắc nào rẽ theo cổng.
 | L4 | REST lịch sử cược + `game_your_bet`, mục FAQ `vgmn_203` | Popup lịch sử và chi tiết hiện đúng |
 | L5 | Người chơi ảo + chat ảo (ghế, `tTU`, phỉnh của người khác) | Bàn có người, chat như người gõ |
 | L6 | Trang admin "Chỉnh cầu → Long Tu" | Đổi được kết quả, xem được thống kê |
+
+Xong cả sáu (27/12, phiếu 25): L1–L3 trong các gói đầu, L4 (REST + ảnh luật `longtu-rules-landscape`) ở gói ảnh luật, L5 ở gói khách ảo
+(V942, mục 8.4), L6 ở gói trang chỉnh cầu (V941, mục 8.3).
 
 ## 16. Câu hỏi cho lead
 

@@ -33,6 +33,7 @@ public sealed class RussianRouletteDriverTests(PostgresFixture fixture)
             typeof(RussianRouletteMetrics), typeof(IRussianRouletteRoundStore), typeof(RussianRouletteDriver),
             typeof(RussianRouletteRoundView), typeof(IRussianRouletteTableFigures), typeof(RussianRouletteNarrator),
             typeof(RussianRouletteBets), typeof(RussianRouletteCommands),
+            typeof(RussianRouletteBotOptions), typeof(RussianRouletteCrowd), typeof(RussianRouletteVirtualTable),
         ];
         foreach (var part in parts)
         {

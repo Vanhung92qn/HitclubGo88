@@ -31,12 +31,18 @@ import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
 import BaccaratPage from './Baccarat'
 import KenoTwentyOfEightyPage from './KenoTwentyOfEighty'
+import NumberGamePage from './NumberGame'
 import BatMonPage from './BatMon'
+import HacHongPage from './HacHong'
 import LiveJackpotPage from './LiveJackpot'
 import TamHoaPage from './TamHoa'
+import DaoVangPage from './DaoVang'
+import LongTuPage from './LongTu'
+import RussianRoulettePage from './RussianRoulette'
 import AviatorClassicPage from './AviatorClassic'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeMd5Page from './LoDeMd5'
+import PlinkoPage from './Plinko'
 import Cc30SlotPage from './Cc30SlotPage'
 import { CC30_SLOT_IDS, cc30SlotName } from './cc30Slots'
 
@@ -204,6 +210,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     ],
   },
   {
+    name: 'NumberGame',
+    pages: [
+      // The gen-B portals' three balls of 75 over six tables (docs/cong/go88/HOP-DONG-NUMBER-GAME.md): only where their hosts serve it.
+      {
+        view: 'numbergame609',
+        control: { label: 'Number Game 609', icon: 'target', portalGame: 609 },
+        render: (page) => <NumberGamePage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
     name: 'BatMon',
     pages: [
       // The gen-B portals' eight gates on four wheels (docs/cong/go88/HOP-DONG-BAT-MON.md): only where their hosts serve it.
@@ -211,6 +228,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'batmon',
         control: { label: 'Bát Môn (Hitclub/Go88)', icon: 'target', portalGame: 601 },
         render: (page) => <BatMonPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'HacHong',
+    pages: [
+      // The gen-B portals' three cards on nine entries (docs/cong/go88/HOP-DONG-HAC-HONG.md): only where their hosts serve it.
+      {
+        view: 'hachong',
+        control: { label: 'Hắc Hồng (Hitclub/Go88)', icon: 'panel', portalGame: 610 },
+        render: (page) => <HacHongPage onExpired={page.onExpired} />,
       },
     ],
   },
@@ -242,6 +270,40 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     ],
   },
   {
+    name: 'DaoVang',
+    pages: [
+      // The gen-B portals' board of twenty rocks (docs/cong/go88/HOP-DONG-DAO-VANG.md): only where their hosts serve it.
+      {
+        view: 'daovang',
+        control: { label: 'Đào Vàng (Hitclub/Go88)', icon: 'coins', portalGame: 607 },
+        render: (page) => <DaoVangPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'LongTu',
+    pages: [
+      // The gen-B portals' two sides of four cards (docs/cong/go88/HOP-DONG-LONG-TU.md): only where their hosts serve it. Its lever can
+      // miss — only the last card of each side may be swapped — so the page is the one that says so.
+      {
+        view: 'longtu',
+        control: { label: 'Long Tu (Hitclub/Go88)', icon: 'cube', portalGame: 612 },
+        render: (page) => <LongTuPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'RussianRoulette',
+    pages: [
+      // The gen-B portals' six-chamber cylinder (docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md): only where their hosts serve it.
+      {
+        view: 'russianroulette',
+        control: { label: 'Cò Quay Nga (Hitclub/Go88)', icon: 'target', portalGame: 611 },
+        render: (page) => <RussianRoulettePage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
     name: 'Aviator',
     pages: [
       // Classic (2506), the Hitclub and Go88 clients' own: its engine runs on every host, as 2012's and 2009's.
@@ -249,6 +311,17 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'aviatorclassic',
         control: { label: 'Aviator (Hitclub/Go88)', icon: 'bolt' },
         render: (page) => <AviatorClassicPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
+    name: 'Plinko',
+    pages: [
+      // The gen-B portals' bins, wheel and mini game (docs/cong/go88/HOP-DONG-PLINKO.md): only where their hosts serve it.
+      {
+        view: 'plinko',
+        control: { label: 'Plinko (Hitclub/Go88)', icon: 'target', portalGame: 608 },
+        render: (page) => <PlinkoPage onExpired={page.onExpired} />,
       },
     ],
   },

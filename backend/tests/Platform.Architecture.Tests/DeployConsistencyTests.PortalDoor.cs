@@ -293,7 +293,9 @@ public sealed partial class DeployConsistencyTests
             Assert.DoesNotContain(lines, l => Regex.IsMatch(l, @"^\s+environment:\s*!(override|reset)\b"));
         }
 
-        Assert.Contains("    environment: *portal-app-env", ServiceBlock(File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.portal.yml")), "api"));
+        // The portal's api takes that same environment — by the alias alone, or merged under keys of its own (Identity__CaptchaColourShare).
+        var portalApi = ServiceBlock(File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.portal.yml")), "api");
+        Assert.Contains(portalApi, line => line is "    environment: *portal-app-env" or "      <<: *portal-app-env");
     }
 
     /// <summary>Whether a Caddy path matcher <paramref name="route"/> takes <paramref name="path"/>: the same path, or a prefix ending in <c>/*</c>.</summary>

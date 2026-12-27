@@ -166,7 +166,7 @@ public sealed class MaintenanceVerdictTests
     /// <summary>
     /// A deploy during the longest run is not a quiet reconciliation: the last run kept, the pause after it, a run of 449 s (the longest
     /// seen, 2026-12-14) the old worker's stop cuts short at its very end, a minute of downtime, the new worker's first-run delay, then a
-    /// whole run of 449 s — and only then a run kept. The job's own defaults. At 15 minutes this was an urgent alert (~23 minutes).
+    /// whole run of 449 s — and only then a run kept. The job's own defaults: ~52 minutes since its pause is half an hour.
     /// </summary>
     [Fact]
     public void A_deploy_during_the_longest_run_is_not_a_quiet_reconciliation()
@@ -176,7 +176,7 @@ public sealed class MaintenanceVerdictTests
         var gap = job.Interval + longest + TimeSpan.FromMinutes(1) + job.FirstRunDelay + longest;
 
         Assert.Empty(MaintenanceVerdict.OfPage(Calm() with { Reconcile = new MaintenanceReconcile(Now - gap, true, 0, null) }));
-        Assert.Equal(TimeSpan.FromMinutes(25), MaintenanceVerdict.ReconcileStale);
+        Assert.Equal(TimeSpan.FromMinutes(54), MaintenanceVerdict.ReconcileStale);
     }
 
     [Fact]

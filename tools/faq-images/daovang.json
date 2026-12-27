@@ -1,0 +1,201 @@
+{
+  "about": "Dao Vang of generation B (607, client gid 230, vgmn_230, both portals): the text of its remote FAQ popup (daovang, PopupBackDaoVang.onClickFaq) and every number in it, the server's own rules - the clients carry no rules image of this game and the bundle holds none (docs/cong/go88/HOP-DONG-DAO-VANG.md §10, §16). render.mjs draws the image from it; Platform.GameHost.Tests DaoVangRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Hitclub's lines; the two clients hold this game's scripts in the same folders at the same lines). The popup opens in landscape alone (showPopupFAQRemote's default orientation, asked for with none of its own): one image. The paytable is ours, not the client's - the client draws whatever the subscribe frame sends - so what is written here is the one table the player reads and is paid from.",
+  "numbers": {
+    "cells": {
+      "value": 20,
+      "source": "repo:backend/src/Games.DaoVang/Board.cs:35"
+    },
+    "leastMines": {
+      "value": 1,
+      "source": "repo:backend/src/Games.DaoVang/Board.cs:38"
+    },
+    "mostMines": {
+      "value": 15,
+      "source": "repo:backend/src/Games.DaoVang/Board.cs:41"
+    },
+    "leastStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.DaoVang/BetAdmission.cs:25"
+    },
+    "mostStake": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.DaoVang/BetAdmission.cs:28"
+    },
+    "rtpBasisPoints": {
+      "value": 9700,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:26"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:60-72"
+    },
+    "exampleMines": {
+      "value": 3,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:89-109"
+    },
+    "exampleGold": {
+      "value": 3,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:89-109"
+    },
+    "exampleFactor": {
+      "value": 162,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:98-103"
+    },
+    "exampleWon": {
+      "value": 16200,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:60-72"
+    },
+    "mostFactorMines": {
+      "value": 10,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:19-20"
+    },
+    "mostFactorGold": {
+      "value": 10,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:19-20"
+    },
+    "mostFactor": {
+      "value": 17921332,
+      "source": "repo:backend/src/Games.DaoVang/Paytable.cs:19-20"
+    },
+    "holdMinutes": {
+      "value": 30,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/DaoVang/DaoVangRecords.cs:15"
+    }
+  },
+  "sections": {
+    "intro": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Bàn có **${cells} hòn đá**. Bạn chọn trước số bom giấu trong đó.",
+          "source": "repo:backend/src/Games.DaoVang/Board.cs:24-26; client:T091/BoardGridMines.ts:39"
+        },
+        {
+          "text": "Đập trúng hòn vàng thì hệ số tăng. Trúng bom là **mất tiền cược**.",
+          "source": "repo:backend/src/Games.DaoVang/SessionRules.cs:19,101"
+        },
+        {
+          "text": "Mỗi hòn xong, chọn: đập tiếp cho hệ số cao hơn, hay bấm **NHẬN**.",
+          "source": "repo:backend/src/Games.DaoVang/SessionRules.cs:6-9,23-26"
+        },
+        {
+          "text": "Vị trí bom **chỉ lộ ra khi ván kết thúc**, không bao giờ sớm hơn.",
+          "source": "repo:backend/src/Games.DaoVang/Board.cs:29-30"
+        }
+      ]
+    },
+    "bet": {
+      "label": "ĐẶT CƯỢC",
+      "lines": [
+        {
+          "text": "Mỗi ván cược từ **${leastStake}** tới **${mostStake}**.",
+          "source": "repo:backend/src/Games.DaoVang/BetAdmission.cs:25; repo:backend/src/Games.DaoVang/BetAdmission.cs:28"
+        },
+        {
+          "text": "Số bom chọn bằng hai nút **−** và **+**, từ **${leastMines}** tới **${mostMines}**.",
+          "source": "repo:backend/src/Games.DaoVang/Board.cs:38; repo:backend/src/Games.DaoVang/Board.cs:41"
+        },
+        {
+          "text": "Càng nhiều bom, hệ số mỗi hòn vàng càng cao.",
+          "source": "repo:backend/src/Games.DaoVang/Paytable.cs:13-16"
+        },
+        {
+          "text": "Mức cược và số bom chốt ở hòn đầu tiên, trong ván không đổi.",
+          "source": "repo:backend/src/Games.DaoVang/BetAdmission.cs:30-33"
+        }
+      ]
+    },
+    "auto": {
+      "label": "CHẾ ĐỘ TỰ ĐỘNG",
+      "lines": [
+        {
+          "text": "Chọn sẵn một nhóm hòn rồi bấm bắt đầu: máy đập lần lượt trong **một lượt**.",
+          "source": "repo:backend/src/Games.DaoVang/BetAdmission.cs:30-33; client:T091/MineSweeperController.ts:555-557"
+        },
+        {
+          "text": "Lượt tự động luôn kết thúc ván: hết nhóm thì trả thưởng, gặp bom thì dừng tại đó.",
+          "source": "repo:backend/src/Games.DaoVang/SessionRules.cs:29-35"
+        }
+      ]
+    },
+    "pay": {
+      "label": "HỆ SỐ VÀ TRẢ THƯỞNG",
+      "lines": [
+        {
+          "text": "Hệ số = **${rtpBasisPoints|percent}%** ÷ xác suất mở được chừng ấy hòn vàng, cắt xuống hai số lẻ.",
+          "source": "repo:backend/src/Games.DaoVang/Paytable.cs:13-16; repo:backend/src/Games.DaoVang/Paytable.cs:26"
+        },
+        {
+          "text": "Bảng hệ số của số bom bạn chọn hiện ngay trong game; tiền trả đúng bằng bảng đó.",
+          "source": "repo:backend/src/Games.DaoVang/Paytable.cs:5-9"
+        },
+        {
+          "text": "Ví dụ: ${exampleMines} bom, cược ${exampleStake}, mở được ${exampleGold} hòn vàng ⇒ **x${exampleFactor|percent}**, nhận **${exampleWon}** (đã gồm tiền cược).",
+          "source": "repo:backend/src/Games.DaoVang/Paytable.cs:56-72"
+        },
+        {
+          "text": "Hệ số cao nhất của game: **x${mostFactor|percent}** (${mostFactorMines} bom, mở hết ${mostFactorGold} hòn vàng).",
+          "source": "repo:backend/src/Games.DaoVang/Paytable.cs:19-20"
+        }
+      ]
+    },
+    "take": {
+      "label": "NHẬN TIỀN",
+      "lines": [
+        {
+          "text": "Bấm **NHẬN** là kết thúc ván; tiền về ví ngay.",
+          "source": "repo:backend/src/Games.DaoVang/SessionRules.cs:9-12,97-101"
+        },
+        {
+          "text": "Mở hết số hòn vàng của bàn thì ván tự kết thúc và trả thưởng.",
+          "source": "repo:backend/src/Games.DaoVang/SessionRules.cs:20-21"
+        },
+        {
+          "text": "Ván để mở quá **${holdMinutes} phút** thì hệ thống **tự nhận** theo hệ số đang có.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/DaoVang/DaoVangRecords.cs:11-15"
+        },
+        {
+          "text": "Mất mạng: vào lại game vẫn đúng ván cũ, đập tiếp hay nhận đều được.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/DaoVang/DaoVangRecords.cs:20-24"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "daovang-rules-landscape",
+      "key": "daovang",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 20,
+      "lineHeight": 1.26,
+      "lineGap": 6,
+      "labelGap": 6,
+      "sectionGap": 14,
+      "zones": [
+        {
+          "x": 24,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": [
+            "intro",
+            "bet",
+            "auto"
+          ]
+        },
+        {
+          "x": 620,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": [
+            "pay",
+            "take"
+          ]
+        }
+      ],
+      "about": "PopupFAQRemote (PopupBackDaoVang.onClickFaq opens daovang in landscape; the size of Tai Xiu 100's rules image, measured whole in that popup: taixiu.json)"
+    }
+  ]
+}

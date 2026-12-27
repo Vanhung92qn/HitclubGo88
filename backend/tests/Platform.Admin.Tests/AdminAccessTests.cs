@@ -33,6 +33,7 @@ public sealed class AdminAccessTests(PostgresFixture fixture)
         "POST /api/admin/background-tasks/{task}/{action}", // run, pause: BackgroundTaskEndpointTests, StepUpEndpointTests
         "POST /api/admin/money-adjustments/{id:long}/decide", // approving a large amount: StepUpEndpointTests
         "POST /api/admin/players/{id:long}/adjust", // a large amount, either way: StepUpEndpointTests
+        "POST /api/admin/promo-budget/move", // a large amount, either way: StepUpEndpointTests
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

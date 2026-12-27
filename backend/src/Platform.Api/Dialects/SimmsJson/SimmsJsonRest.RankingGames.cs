@@ -1,6 +1,8 @@
 using Games.Aviator.Classic;
 using Games.BatMon;
 using Games.BauCua.Bonus;
+using Games.DaoVang;
+using Games.Plinko;
 using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.HacHong;
@@ -114,7 +116,8 @@ internal static partial class SimmsJsonRest
     /// <summary>Every board, by its game's canonical id: what <see cref="RankingWarmup"/> works the racers out for.</summary>
     internal static IReadOnlyList<(short GameId, CrowdTopBoard Board)> RankedBoards { get; } =
     [
-        (100, CrowdTopBoard.Wins), (2100, CrowdTopBoard.Wins), (ClassicRules.GameId, CrowdTopBoard.Wins),
+        (100, CrowdTopBoard.Wins), (2100, CrowdTopBoard.Wins),
+        (ClassicRules.GameId, CrowdTopBoard.Wins), (DaoVangGame.GameId, CrowdTopBoard.Wins), (PlinkoGame.GameId, CrowdTopBoard.Wins),
         .. WinsTabGames.Values.Concat(DayTopGames.Values).Select(game => (game.GameId, CrowdTopBoard.Wins)),
         .. JackpotTabGames.Values.Select(gameId => (gameId, CrowdTopBoard.Jackpots)),
     ];

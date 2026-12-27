@@ -1,0 +1,49 @@
+/* Chỉnh cầu — Plinko 608 (Plinko.tsx). What the Slot section already draws — the hero, the stat bar, the money colours — comes from
+   slot.css; this sheet is only what Plinko has of its own: the five pools, the bin counter of an order, the two forms. A real
+   stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline', so nothing is styled inline. Classes all
+   pk-prefixed: the SPA's CSS is global. */
+.pk-page { --pk-gold: #d9a520; }
+:root[data-theme="dark"] .pk-page, :root[data-theme="onedark"] .pk-page { --pk-gold: #ffc53d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .pk-page { --pk-gold: #ffc53d; }
+}
+
+.pk-dim { color: var(--text-muted); font-size: 12px; }
+.pk-ok { color: var(--success); font-weight: 700; }
+.pk-warn { color: var(--danger); font-weight: 700; }
+.pk-pool { color: var(--pk-gold); font-weight: 800; }
+.pk-jp { color: var(--pk-gold); font-weight: 700; font-size: 12px; }
+.pk-lever { color: var(--warning); }
+.pk-tag { margin-left: .35rem; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: var(--text-muted); }
+.pk-hint { color: var(--text-muted); font-size: 12.5px; line-height: 1.6; margin: 0 0 .9rem; }
+.pk-hint b { color: var(--text); }
+
+.pk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin: 0 0 1rem; }
+.pk-switch { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+.pk-page .sl-kpis { margin-bottom: 1rem; }
+
+.pk-top { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 16px; align-items: start; }
+.pk-left, .pk-right { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+@media (max-width: 1180px) { .pk-top { grid-template-columns: minmax(0, 1fr); } }
+
+.pk-form { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: .9rem; }
+.pk-field { display: flex; flex-direction: column; gap: .3rem; min-width: 11rem; flex: 1 1 11rem; }
+.pk-field > span { font-size: .72rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--text-muted); }
+
+/* One counter per distance from the middle: how many of the drop's balls land there. The middle bin pays nothing and charges the bar. */
+.pk-bins { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.4rem, 1fr)); gap: .5rem; margin-bottom: .8rem; }
+.pk-bin { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .5rem .35rem; border-radius: var(--radius);
+  border: 1px solid var(--border-soft); background: var(--surface); }
+.pk-bin.has { border-color: var(--accent); }
+.pk-bin.mid { border-style: dashed; }
+.pk-bin-name { font-size: .78rem; font-weight: 800; }
+.pk-bin small { font-size: 10.5px; color: var(--text-faint); }
+.pk-bin .input { width: 100%; text-align: center; padding-inline: .35rem; }
+
+.pk-sum { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: 12.5px; color: var(--text-muted); margin-bottom: .8rem; }
+.pk-sum b { color: var(--text); }
+
+.pk-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+
+.pk-scroll { max-height: 26rem; overflow: auto; }

@@ -40,6 +40,7 @@ export const SLOT_GAMES: readonly SlotGame[] = [
   spin(2202, 'mini', 93.498, 'KimCuongAnyTwoRtpTests', '/minislot/kimcuong/symbol-2.png'),
   spin(2204, 'mini', 93.582, 'ThanTaiWildPopsRtpTests', '/minislot/thantai/symbol-1.png'),
   spin(606, 'mini', 94.567, 'TayDuKyRtpTests', '/minislot/tayduky/symbol-0.png'),
+  spin(605, 'mini', 94.904, 'MeoTaiLocRtpTests', '/minislot/meotailoc/symbol-0.png'),
   // The cc30 family from its one table (cc30Slots.ts): the Slot pages have read cc30 sessions since V470, so a version joins them
   // with the entry that gives it its page, and no line here.
   ...Object.entries(CC30_SLOTS).map(([id, slot]): SlotGame => ({

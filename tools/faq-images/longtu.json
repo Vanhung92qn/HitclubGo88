@@ -1,0 +1,175 @@
+{
+  "about": "Long Tu 612 of generation B (client vgmn_203, both portals): the text of its remote FAQ popup and every number in it, the server's own rules - the clients carry no rules image of this game, only the popup that loads one (PopupFAQLongTu.prefab, a scroll view with an empty sprite; LongTuFunction.onRulesClick opens it with setGameID(GAMEID.LONG_TU, 0), so the key is vgmn_203 and the orientation landscape). render.mjs draws the image from it; Platform.GameHost.Tests LongTuRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, the same in both). The published hash is not spoken of here: it names the cards DEALT, and an operator's round shows other ones (docs/cong/go88/HOP-DONG-LONG-TU.md §7, §8.3), so a page telling players to check it would say something the game does not always keep. What the page does say - how a side wins, when the cells take bets, how each is priced, what a win pays - is so in every round.",
+  "numbers": {
+    "cardsPerSide": {
+      "value": 4,
+      "source": "repo:backend/src/Games.LongTu/Deck.cs:35"
+    },
+    "turns": {
+      "value": 3,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:117"
+    },
+    "turnSeconds": {
+      "value": 15,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:314-315"
+    },
+    "deniedSeconds": {
+      "value": 2,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:314-315"
+    },
+    "cells": {
+      "value": 6,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:19-20"
+    },
+    "leastStake": {
+      "value": 500,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:210"
+    },
+    "step": {
+      "value": 500,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:213"
+    },
+    "mostPerCell": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:216"
+    },
+    "leastOdds": {
+      "value": 100,
+      "source": "repo:backend/src/Games.LongTu/Odds.cs:71"
+    },
+    "maxOdds": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.LongTu/Odds.cs:62"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:84-85"
+    },
+    "exampleOdds": {
+      "value": 195,
+      "source": "repo:backend/src/Games.LongTu/Odds.cs:89-101"
+    },
+    "exampleWon": {
+      "value": 19500,
+      "source": "repo:backend/src/Games.LongTu/RoundRules.cs:84-85"
+    }
+  },
+  "sections": {
+    "intro": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Hai bên **Xanh** và **Đỏ**, mỗi bên **${cardsPerSide} lá**. Bên nào tổng điểm cao hơn thì bên đó thắng.",
+          "source": "repo:backend/src/Games.LongTu/Deck.cs:35; repo:backend/src/Games.LongTu/Deck.cs:148-164"
+        },
+        {
+          "text": "Điểm của một lá là số của nó: **A = 1**, **J = 11**, **Q = 12**, **K = 13**. Chất không tính.",
+          "source": "repo:backend/src/Games.LongTu/Deck.cs:49-51"
+        },
+        {
+          "text": "Hai bên bằng điểm là **Hoà**: mọi cửa được hoàn đủ tiền cược.",
+          "source": "repo:backend/src/Games.LongTu/Deck.cs:159-164; repo:backend/src/Games.LongTu/RoundRules.cs:79-82"
+        },
+        {
+          "text": "Một ván có **${turns} vòng**. Mỗi vòng lật thêm một lá cho mỗi bên, rồi mở cược **${turnSeconds} giây** và khoá **${deniedSeconds} giây** cuối.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:117; repo:backend/src/Games.LongTu/RoundRules.cs:314-315; repo:backend/src/Games.LongTu/RoundRules.cs:353-358"
+        },
+        {
+          "text": "Lá thứ tư của mỗi bên chỉ lật ở kết quả, không có cửa nào đặt vào nó.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:113-116; repo:backend/src/Platform.Infrastructure/Games/LongTu/LongTuRecords.cs:34-36"
+        }
+      ]
+    },
+    "bet": {
+      "label": "ĐẶT CƯỢC",
+      "lines": [
+        {
+          "text": "Mỗi vòng có hai cửa **Xanh** và **Đỏ**, cả ván **${cells} cửa**: đặt bao nhiêu cửa cũng được.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:19-20; repo:backend/src/Games.LongTu/RoundRules.cs:222-240"
+        },
+        {
+          "text": "Mỗi cửa nhận từ **${leastStake}** tới **${mostPerCell}** một ván, theo bội số của **${step}**.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:210; repo:backend/src/Games.LongTu/RoundRules.cs:213; repo:backend/src/Games.LongTu/RoundRules.cs:216"
+        },
+        {
+          "text": "Cửa của một vòng chỉ nhận cược trong vòng đó; vòng đã qua là đã chốt.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:353-358; repo:backend/src/Platform.Infrastructure/Games/LongTu/LongTuRoundStore.cs:1114-1121"
+        }
+      ]
+    },
+    "odds": {
+      "label": "TỈ LỆ",
+      "lines": [
+        {
+          "text": "Mỗi cửa có tỉ lệ riêng, tính từ những lá chưa lật: cửa càng khó thắng thì tỉ lệ càng cao.",
+          "source": "repo:backend/src/Games.LongTu/Odds.cs:89-101; repo:backend/src/Games.LongTu/Odds.cs:114-125"
+        },
+        {
+          "text": "Tỉ lệ được chốt **lúc bạn đặt** và đi theo lệnh cược đó tới khi trả thưởng.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:89-98; repo:backend/src/Games.LongTu/RoundRules.cs:119-135"
+        },
+        {
+          "text": "Cửa không còn khả năng thắng, cửa có tỉ lệ không quá **x${leastOdds|percent}** và cửa trên **x${maxOdds|percent}** đều **đóng**: không nhận cược.",
+          "source": "repo:backend/src/Games.LongTu/Odds.cs:62; repo:backend/src/Games.LongTu/Odds.cs:71; repo:backend/src/Games.LongTu/Odds.cs:101"
+        }
+      ]
+    },
+    "pay": {
+      "label": "TRẢ THƯỞNG",
+      "lines": [
+        {
+          "text": "Thắng nhận **tiền cược × tỉ lệ**, đã gồm tiền cược.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:84-85"
+        },
+        {
+          "text": "Ví dụ: cược **${exampleStake}** ở cửa **x${exampleOdds|percent}**, cửa đó thắng thì nhận **${exampleWon}**.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:84-85"
+        },
+        {
+          "text": "Thua: mất tiền cược ở cửa đó. Hoà: mọi cửa được hoàn, không ai thua ai thắng.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:79-85"
+        },
+        {
+          "text": "Mọi cửa của ván được tính một lần khi ván kết thúc, tiền về ví ngay sau đó.",
+          "source": "repo:backend/src/Games.LongTu/RoundRules.cs:138-160; repo:backend/src/Platform.Infrastructure/Games/LongTu/LongTuRoundStore.cs:519"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "longtu-rules-landscape",
+      "key": "vgmn_203",
+      "width": 1240,
+      "height": 530,
+      "fontSize": 20,
+      "lineHeight": 1.24,
+      "lineGap": 7,
+      "labelGap": 7,
+      "sectionGap": 18,
+      "zones": [
+        {
+          "x": 24,
+          "y": 8,
+          "width": 580,
+          "height": 514,
+          "sections": [
+            "intro",
+            "bet"
+          ]
+        },
+        {
+          "x": 636,
+          "y": 8,
+          "width": 580,
+          "height": 514,
+          "sections": [
+            "odds",
+            "pay"
+          ]
+        }
+      ],
+      "about": "PopupFAQLongTu.prefab's scroll view shows 1255x535 with the scroll off and the sprite in RAW size (_sizeMode 2), the same prefab on both portals: an image of this size is shown whole, unscaled"
+    }
+  ]
+}

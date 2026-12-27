@@ -71,7 +71,7 @@ người thật, chủ dự án chốt Q7); dòng Lô Đề trong popup "Lịch 
  ┌─────┴────────────── gamehost giữ quyền lái ─┴──────────────────────┐   ┌── gamehost khác ──┐
  │ LoDeDriver (mỗi bản một lease): mở kỳ · đóng+rút · quyết toán      │   │ REST + WS chat    │
  │ REST /lodesieutoc/* · /lode/*  (minimal API, như SicboRest)        │   │ (đọc DB)          │
- │ WS chat /lodesieutoc/ws · /lode/ws ; WS live /lode/live (302)      │   └───────────────────┘
+ │ Chat 302: socket mini đời B (lodeChatPlugin), phòng chat live lõi  │   └───────────────────┘
  └────────────────────────────────────────────────────────────────────┘
    sau COMMIT: outbox ⇒ worker ⇒ PlayerBalancesChanged ⇒ 310 sảnh (client Lô Đề nghe 310 — hợp đồng §1.5)
 ```
@@ -284,10 +284,10 @@ lái đọc mỗi nhịp, đối soát đọc) và `ix_lode_draw_day` (kỳ củ
   đọc DB qua `DatabaseWork.BoundedAsync`; mọi ô `[JsonPropertyName]`, khung vàng mỗi trả lời.
 - Cấu hình từ xa: `GET /lodesieutoc/config` và `GET /lode/config` = base64 của `{sport_domain, ws_sport_domain, api_domain}`.
 - get-bid: thêm `lodeConfigs {lodeEndpoint, lodesieutocEndpoint, lodeWsEndpoint}` vào `BootWireModels` (`Platform.Api`) + test vàng.
-- WS chat: `/lodesieutoc/ws`, `/lode/ws` — `login` xác thực một lần (khung đầu, trong 10 s), sau đó phiên theo bus (`login.ended`,
-  `player.locked` ⇒ đóng socket — chat không đụng tiền); phát lại tin cho mọi socket trong phòng, cả người viết; bỏ qua `{c:"p"}`.
-  Phòng và 30 dòng gần nhất nằm **trong bộ nhớ host** (`LoDeChatRoom`, như `SicboRoom`): dòng chỉ tới socket của host nói ra nó,
-  khởi động lại là phòng trống. WS live 302: `/lode/live`.
+- Chat 302 (27/12, chat 27 gói 3): **socket mini đời B**, plugin `lodeChatPlugin` (1105 / 1106 / 1111 / 1112), phòng của chat live lõi
+  (`game.live_chat`, gid 302) — xem [`cong/go88/HOP-DONG-LO-DE.md`](cong/go88/HOP-DONG-LO-DE.md) §9. Dây chat và live cũ của Sunwin
+  (`/lode/ws`, `/lode/live`, `LoDeChatSocket`, `LoDeChatRoom`) đã **xoá hẳn**: không client nào ở repo này mở chúng. `/lodesieutoc/*` của
+  303 cũng không còn ở gamehost này; 2303 đời B có chat riêng (`LoDeMd5Chat`).
 - Công tắc đóng ⇒ người lái không mở kỳ mới (kỳ đang mở vẫn bán tới giờ đóng, được rút và quyết toán như thường); `POST /order` cho một
   kỳ không nhận vé trả "Trò chơi đang bảo trì" khi công tắc đóng; đọc vẫn chạy (`/time-left` báo kỳ theo lịch).
 - **Đặt vé (bước 3):** mã yêu cầu sinh MỘT lần khi POST tới; kết quả không rõ (COMMIT không trả lời, DB mất, hết ngân sách một lần đọc)
@@ -574,7 +574,13 @@ Migration `V134_lode_admin_pages.sql` (`20261030090000_LoDeAdminPages`).
   - cạnh đó: lưới tiền 00–99; rồi kết quả vừa quay (bấm xem cả bảng + lô tô) và thống kê khoảng ngày.
 - **Lô Đề (302)** — "bảng kết quả xổ số kiến thiết", chỉ xem:
   - lịch xổ một ngày theo thứ tự xổ Nam → Trung → Bắc; mỗi đài: đang bán · chờ kết quả · đã trả (ĐB trên bóng đỏ, nguồn kết quả);
-  - bảng giải kỳ chọn với nhãn giải bằng ảnh của client + lô tô; các kỳ đang mở bán của các ngày sau; thống kê theo miền, đài, loại cược.
+  - bảng giải kỳ chọn với nhãn giải bằng ảnh của client + lô tô; các kỳ đang mở bán của các ngày sau; thống kê theo miền, đài, loại cược;
+  - **đếm ngược giờ chốt** ở đầu mỗi miền và trên thẻ đài đang bán (bổ sung 2026-12-27): chạy trên **giờ máy chủ** — `now` của bảng trừ
+    đồng hồ trình duyệt, `useLoDeBoard` đã trả sẵn `skew` —, không bao giờ tin đồng hồ máy xem;
+  - **tiền theo từng con số của kỳ chưa xổ** (bổ sung 2026-12-27, V852): chọn một kỳ còn vé, xem mỗi số đề/đầu/đuôi đặt bao nhiêu, trả bao
+    nhiêu nếu ĐB tận cùng là nó, nhà cái giữ lại bao nhiêu, lô 2 số đặt bao nhiêu và trả mỗi nháy; dưới cùng là 3 càng. Kỳ quá nhiều vé
+    thì trang nói **"đang cắt"** (`partial`), không hiện một phần như thể là tất cả. 302 **không bao giờ** có `overrides`
+    (`ck_lro_game CHECK (game_id = 303)`), nên trang không có mục đó — nguồn kết quả đã hiện bằng pill ở mỗi kỳ.
 
 **Dữ liệu (chỉ đọc, không chạm đường tiền; đặt kết quả giữ nguyên §20.2):**
 - `game.lode_admin_board` thay bằng `CREATE OR REPLACE` (chủ vẫn `admin_board_reader`, như V104 làm với `rongho_admin_table`):
@@ -583,6 +589,11 @@ Migration `V134_lode_admin_pages.sql` (`20261030090000_LoDeAdminPages`).
   - `live` của 302: các kỳ **chưa trả** — đang bán (1) hoặc đã chốt chờ kết quả (2) — kèm đài, miền, ngày (trước đây rỗng); 303 như cũ.
 - Hàm mới `game.lode_admin_exposure()` (`SECURITY DEFINER` của `admin_board_reader`, `EXECUTE` cho `backoffice_app`): vé của các kỳ 303
   **đang bán**, mỗi dòng một vé (kỳ chưa có vé: một dòng vé null). `backoffice_app` vẫn không đọc thẳng `game.lode_ticket` (test: 42501).
+- Hàm mới `game.lode_admin_exposure_classic(p_rows int)` (V852, 2026-12-27; cùng khuôn: `STABLE`, `SECURITY DEFINER` của
+  `admin_board_reader`, `EXECUTE` cho `backoffice_app`): vé của các kỳ **302 chưa xổ** (status 1, 2), mỗi dòng một **NHÓM** vé giống nhau
+  (cùng danh mục, kiểu, bộ số, giá) — kỳ đông vé không kéo về cả vạn dòng. Mỗi dòng kèm `draw_groups` / `draw_tickets` (cả kỳ có bao
+  nhiêu) nên `LoDeResultAdmin.BoardAsync` biết mình bị cắt và đánh dấu `exposure.partial`; nó gắn `exposure` vào từng kỳ của `live[]`
+  bằng chính `Games.LoDe.Exposure.Of` trên bảng giải của miền (`SheetLayout.Of`).
 - `GET /api/admin/games/303/lode-exposure` (phiên admin, như bảng thống kê) ⇒ `LoDeResultAdmin.ExposureAsync` ⇒ **`Games.LoDe.Exposure.Of`**
   (luật thuần) cho từng dòng kỳ:
   - mỗi số 00–99: `staked` (đề đặc biệt đặt trên số), **`paysIfSpecial`** — đầu, đuôi, đề đặc biệt trả bao nhiêu nếu 2 số cuối ĐB là số

@@ -121,7 +121,9 @@ internal static partial class LoDeClassicRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeClassicOptions>(),
-            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)));
+            app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)),
+            // Null in a test host that serves the REST alone: a sale is then told to nobody, and nothing else changes.
+            app.Services.GetService<LoDeClassicChat>());
 
         // The answers are built outside the route handlers (the ASP0016 analyzer reads a nested lambda's Task as the handler's).
         app.MapGet(Prefix + "/user", (HttpContext http) => UserAsync(http, rest));
@@ -295,10 +297,17 @@ internal static partial class LoDeClassicRest
             Guid.NewGuid(), LoDeClassicOptions.GameId, draw.Id, session.PlayerId, session.LoginId, ticket.CategoryId, ticket.Numbers,
             ticket.UnitStake, ticket.Total);
         var sale = await SellAsync(rest, order);
+
+        LoDeAnswer Sold()
+        {
+            TellSold(rest, session, at, catalog.First(category => category.Id == ticket.CategoryId).Name, ticket.Total, ticket.Numbers);
+            return LoDeAnswer.Ok(new Empty());
+        }
+
         return sale switch
         {
             null => LoDeAnswer.Refused(StatusCodes.Status503ServiceUnavailable, UnknownWords),
-            { IsSold: true } => LoDeAnswer.Ok(new Empty()),
+            { IsSold: true } => Sold(),
             { Refusal: LoDeSaleRefusal.InsufficientFunds } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, FundsWords),
             { Refusal: LoDeSaleRefusal.SessionEnded } => LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused),
             { Refusal: LoDeSaleRefusal.Ticket } => LoDeAnswer.Refused(StatusCodes.Status400BadRequest, LoDeSales.TicketWords(sale.Ticket, sale.Count)),
@@ -480,6 +489,15 @@ internal static partial class LoDeClassicRest
             ? Math.Clamp(value, least, most)
             : fallback;
 
+    /// <summary>
+    /// A ticket sold: its chat line (1112, §9) to every page listening, then the page's own answer. Told after the COMMIT and never
+    /// before (CLAUDE.md rule 19); a chat that cannot take it loses a line, never the sale (<see cref="LoDeClassicChat.Tell"/>).
+    /// </summary>
+    internal static void TellSold(Rest rest, Session session, LoDeStation at, string category, long cost, IReadOnlyList<string> numbers)
+    {
+        rest.Chat?.Tell(new LoDeChatTicket(session.DisplayName, at.Name, category, cost, numbers, rest.Time.GetUtcNow()));
+    }
+
     /// <summary>A draw that took no ticket: the game paused by its switch, or a draw past its cutoff (or none of that day).</summary>
     private static async Task<string> ClosedWordsAsync(Rest rest, CancellationToken cancellationToken) =>
         await PausedAsync(rest, cancellationToken) ? PausedWords : ClosedWords;
@@ -573,7 +591,8 @@ internal static partial class LoDeClassicRest
         BusinessCalendar Calendar,
         TimeProvider Time,
         LoDeClassicOptions Options,
-        ILogger Logger);
+        ILogger Logger,
+        LoDeClassicChat? Chat);
 
     // ---------------------------------------------------------------------------------------------------------------------
     // The wire (every name as the client reads it — CLAUDE.md §2)

@@ -194,7 +194,7 @@ export default function CardOperations({ onExpired }: { onExpired: () => void })
       <div className="t-h reveal" style={{ margin: '.5rem 0' }}>Đối soát sổ cái gần nhất</div>
       <div className="reveal d1" style={{ marginBottom: '1.25rem' }}>
         {(page?.runs ?? []).map((run) => <Run key={run.id} run={run} />)}
-        {page && page.runs.length === 0 ? <div className="muted-sm">Chưa có lượt đối soát nào được lưu (worker lưu từ bản có V212; mỗi lượt 5 phút).</div> : null}
+        {page && page.runs.length === 0 ? <div className="muted-sm">Chưa có lượt đối soát nào được lưu (worker lưu từ bản có V212; 30 phút một lượt).</div> : null}
       </div>
 
       <div className="t-h reveal" style={{ margin: '.5rem 0' }}>

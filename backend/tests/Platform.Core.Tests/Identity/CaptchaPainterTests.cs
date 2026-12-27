@@ -68,4 +68,61 @@ public sealed class CaptchaPainterTests
     [InlineData("k7m")]
     public void Only_a_folded_answer_is_drawn(string answer) =>
         Assert.Throws<ArgumentException>(() => CaptchaPainter.PaintRgba(answer, new FixedCaptchaRandom(1)));
+
+    /// <summary>SHA-256 of the RGBA pixels of the colour puzzle below from <c>FixedCaptchaRandom(11)</c>.</summary>
+    private const string GoldenColourPixels = "d19bb4473bb9a96fd135bfd5e33f8f3e0bf74a3ece5c859e4afe8161e0e48c36";
+
+    [Fact]
+    public void The_colour_kind_paints_six_symbols_in_the_two_colours_it_names_and_nothing_else_in_them()
+    {
+        var puzzle = Coloured();
+        var rgba = CaptchaPainter.PaintRgba(puzzle, new FixedCaptchaRandom(11));
+
+        // The two colours of the image are there in quantity; the two it does not hold are nowhere. The image is fixed, so this
+        // cannot flake: a blend of these two and the grey of the waves and dots reaches neither of the others.
+        Assert.True(Pixels(rgba, 0.10, 0.65, 0.18) > 150, "the asked colour is painted");
+        Assert.True(Pixels(rgba, 0.85, 0.12, 0.12) > 150, "the other colour is painted");
+        Assert.Equal(0, Pixels(rgba, 0.15, 0.40, 0.95));
+        Assert.Equal(0, Pixels(rgba, 0.65, 0.20, 0.80));
+
+        // Six symbols, one in each sixth of the frame.
+        for (var band = 0; band < CaptchaPuzzle.ColouredLength; band++)
+        {
+            var from = band * (CaptchaPainter.Width / CaptchaPuzzle.ColouredLength);
+            var to = from + (CaptchaPainter.Width / CaptchaPuzzle.ColouredLength);
+            var ink = Enumerable.Range(0, CaptchaPainter.Height)
+                .SelectMany(y => Enumerable.Range(from, to - from).Select(x => (y * CaptchaPainter.Width) + x))
+                .Count(i => rgba[(i * 4) + 3] == 255);
+            Assert.True(ink > 20, $"a symbol stands in the band {from}-{to} ({ink} opaque pixels)");
+        }
+    }
+
+    [Fact]
+    public void A_fixed_source_paints_the_golden_pixels_of_the_colour_kind()
+    {
+        var rgba = CaptchaPainter.PaintRgba(Coloured(), new FixedCaptchaRandom(11));
+        var png = CaptchaPainter.Png(Coloured(), new FixedCaptchaRandom(11));
+
+        Assert.Equal(GoldenColourPixels, Convert.ToHexStringLower(SHA256.HashData(rgba)));
+        var (width, height, pixels) = PngReader.Read(png);
+        Assert.Equal((200, 50), (width, height));
+        Assert.Equal(rgba, pixels);
+    }
+
+    /// <summary>"k7mwd3" with the first, fourth and sixth symbols green — the colour asked — and the rest red.</summary>
+    private static CaptchaPuzzle Coloured() =>
+        CaptchaPuzzle.Coloured(
+            "k7mwd3",
+            [CaptchaColour.Green, CaptchaColour.Red, CaptchaColour.Red, CaptchaColour.Green, CaptchaColour.Red, CaptchaColour.Green],
+            CaptchaColour.Green);
+
+    /// <summary>How many pixels carry exactly this colour, however the painter rounded it.</summary>
+    private static int Pixels(byte[] rgba, double r, double g, double b)
+    {
+        var (red, green, blue) = (Byte(r), Byte(g), Byte(b));
+        return Enumerable.Range(0, rgba.Length / 4)
+            .Count(i => rgba[i * 4] == red && rgba[(i * 4) + 1] == green && rgba[(i * 4) + 2] == blue && rgba[(i * 4) + 3] > 0);
+
+        static byte Byte(double value) => (byte)Math.Round(value * 255);
+    }
 }

@@ -119,16 +119,10 @@ internal static partial class SimmsJsonRest
         var services = http.RequestServices;
         var today = services.GetRequiredService<BusinessCalendar>().BusinessDayOf(services.GetRequiredService<TimeProvider>().GetUtcNow());
         var gid = query["gid"].ToString();
-        if (gid == AviatorClassicHistory)
+        if (DatedTopGameOf(gid) is { } dated)
         {
-            // Aviator Classic's popup has the date picker: the day it asks, in range, not today's alone (SimmsJsonRest.AviatorClassicHistory.cs).
-            return await AviatorClassicWinnersAsync(services, today, query["date"].ToString(), take, ct);
-        }
-
-        if (gid == DaoVangHistory)
-        {
-            // Đào Vàng's popup is of the same group, with the same picker (SimmsJsonRest.DaoVangHistory.cs).
-            return await DaoVangWinnersAsync(services, today, query["date"].ToString(), take, ct);
+            // A popup with the date picker: the day it asks, in range, not today's alone (SimmsJsonRest.AviatorClassicHistory.cs).
+            return await DatedWinnersAsync(services, dated, today, query["date"].ToString(), take, ct);
         }
 
         return Ranked(DayTopGames.TryGetValue(gid, out var game) ? (await WinsBoardAsync(services, game, today, today, ct)).Take(take) : []);

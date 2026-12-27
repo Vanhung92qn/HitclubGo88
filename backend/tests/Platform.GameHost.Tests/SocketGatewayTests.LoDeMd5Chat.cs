@@ -34,13 +34,19 @@ public sealed partial class SocketGatewayTests
         await LeaveOnlyAsync(host, poor.PlayerId, LoDeMd5Chat.Rules.LeastBalance - 1);
         host.Services.GetRequiredService<ILivestreamChat>().Tell(LoDeMd5Chat.Game, "khach1", "xin số ae");
 
-        // The minigame zone before the page: told nothing, and a line of it is nothing said (Number Game's plugin is this one too).
+        // A minigame zone whose login opens no page: it listens to nothing (Listening below) and a line of it is nothing said (Number Game's
+        // plugin is this one too) — said by a login of its own, so whenever the host comes to read it the room is none the wiser, which the
+        // history and the table at the end tell. A line of a login whose page opens a breath later is a race, not a rule.
+        var khach = await host.SignUpAsync("lodechat23d", "lodekhach23");
+        using var mute = await GenerationBMiniAsync(host, khach);
+        await SendTextAsync(mute, LodeChatText("chưa mở bàn"));
+
+        // The minigame zone before the page: told nothing until the page opens, and then the room.
         using var one = await GenerationBMiniAsync(host, anh);
-        await SendTextAsync(one, LodeChatText("chưa mở bàn"));
         using var page = await LodePageAsync(host, anh);
         Assert.Equal([("khach1", "xin số ae")], LodeHistory(await ReceiveTextAsync(one)));
 
-        // The page before the minigame zone: told as the zone logs in.
+        // The page before the minigame zone: told as the zone logs in. Two zones listen — the pageless one is not of them.
         using var othersPage = await LodePageAsync(host, binh);
         using var two = await GenerationBMiniAsync(host, binh);
         Assert.Single(LodeHistory(await ReceiveTextAsync(two)));
