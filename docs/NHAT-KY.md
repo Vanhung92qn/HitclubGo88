@@ -699,15 +699,18 @@ hai bảng đông cứng · `e2e/plinko-admin.mjs` · `docs/cong/go88/HOP-DONG-P
     `PostgresFixture.MigrateThroughAsync` — bản cài đặt mới chép đúng mọi game đang đứng, 609 thêm 80 chỗ = 0,0032 kho tên (trần 0,5), chạy
     lại V901 thì không tạo gì.
   - Đột biến: đổi master compose thành `"false"` ⇒ `DeployConsistencyTests` ĐỎ, khôi phục thì xanh.
-- **Phép kiểm đầu–cuối**: pha `numbergame-flow` xanh trọn **hai cổng** (28 PASS, 0 FAIL, đối soát sạch mỗi lượt) với bước 12b mới —
-  bảng "Vé cược" của trang in 7 tên khách khác nhau ở go88 (142 vé kể, 18 dòng chat) và 5 tên ở hitclub (148 vé, 18 dòng), còn
-  `game.live_chat` của 609 **không có dòng nào** của người khác. Hai cạm bẫy của chính phép kiểm:
-  - **Kho tên của một lượt chạy phải được giữ từ TRƯỚC đó**: `e2e/genb-local.mjs` ghi một bản cài đặt bot riêng cho lượt chạy (609 lên
-    400 khách × 10 phút, `bet_percent` 25) **hiệu lực từ 30 phút trước**. Mỗi tên được xét theo các chỗ của bản cài đặt đang hiệu lực
-    **lúc phiên 20 phút của NÓ bắt đầu** (`CrowdNames`), nên bản hiệu lực từ lúc chạy chỉ với tới vài tên — lượt đầu đo được đúng 1 dòng
-    chat và 0 vé.
+- **Phép kiểm đầu–cuối**: pha `numbergame-flow` xanh trọn **hai cổng** (28 PASS, 0 FAIL, đối soát sạch mỗi lượt — 26 tài khoản,
+  6 giao dịch, 13 bút toán, outbox 0) với bước 12b mới — bảng "Vé cược" của trang in 3 tên khách khác nhau ở go88 (64 vé kể, 5 dòng chat)
+  và 4 tên ở hitclub (64 vé, 5 dòng), còn `game.live_chat` của 609 **không có dòng nào** của người khác. Ba cạm bẫy của chính phép kiểm:
+  - **Kho tên của một lượt chạy phải được giữ từ TRƯỚC đó**: mỗi tên được xét theo các chỗ của bản cài đặt đang hiệu lực **lúc phiên
+    20 phút của NÓ bắt đầu** (`CrowdNames`), nên một bản cài đặt ghi lúc chạy chỉ với tới vài tên — lượt đầu đo được đúng 1 dòng chat và
+    0 vé. Bản vá đầu là ghi bản cài đặt **hiệu lực từ 30 phút trước**; lúc gộp main 27/12 làn bỏ nó và theo khuôn chung đã có
+    (`genb-local.mjs`): 609 vào khối `create-crowd` 800 tên, **không** dùng `BotSettings__Source=Database`, phòng đọc từ cấu hình
+    (`Crowd__Uses__609__Guests__Size` 120, `StayMinutes` 10) — cấu hình thì mọi thời điểm như nhau, phòng đầy ngay cửa sổ đầu.
   - **Bảng "Vé cược" giữ 8 hàng** và xoá hàng cũ nhất (`NumberGameController.ts:696`): bước 6 trước đây đợi "bảng dài thêm một hàng" ⇒
     đỏ ngay khi có khách ảo. Giờ tìm vé của người chơi **theo tên**.
+  - **Bảng bị xoá khi đổi bàn**: bước 12b đọc bảng ngay sau khi chọn Mini Game 1 ⇒ chỉ bắt được 1 tên ở hitclub (đỏ) và 2 ở go88 (xanh
+    sát nút) dù host kể 46–67 vé. Giờ bước **đợi** bảng có ≥ 2 tên khách (`until`, 60 s) rồi mới chốt.
 - **Một lần đỏ không lặp lại**: lượt hitclub đầu ném một lỗi engine `_updateColorTransition` (cc.Button đổi màu khi node đã bị huỷ,
   lúc rời cảnh về sảnh — không khung mã game nào trong vết, không dính đường tiền); chạy lại thì không còn. Cùng hình dạng với lỗi làn
   Đào Vàng đã đo ở cả hai cổng (`e2e/genb-daovang-flow.mjs:146-149`). Không thêm ô ngoại lệ cho nó: một lần không lặp lại thì chưa đủ
