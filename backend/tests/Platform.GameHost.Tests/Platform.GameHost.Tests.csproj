@@ -116,6 +116,9 @@
     <!-- Sac Xuan Cho Tet's tutorial as the client holds it (ktek_slot_9906/_frompack/TutorialData9906.json), byte for byte: the one
          session the vendor's server played, a paid spin and sixteen steps of a free game that pops the GRAND (Slots/SacXuanChoTetFramesTests). -->
     <None Update="Slots/TutorialData9906.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Su Tu Ho Ve's tutorial as the client holds it (ktek_slotv3_9775/_frompack/TutorialData9775_VND.json), byte for byte: the one
+         session the vendor's server played, a paid spin of five Scatters and the twenty-five free spins it opened (Slots/GuardianLionsFramesTests). -->
+    <None Update="Slots/TutorialData9775_VND.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

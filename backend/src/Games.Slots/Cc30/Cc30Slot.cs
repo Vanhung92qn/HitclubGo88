@@ -240,6 +240,7 @@ public static class Cc30Slots
         new Games.Slots.Cleopatra.CleopatraGame(),
         new Games.Slots.KhungLong.KhungLongGame(),
         new Games.Slots.SacXuanChoTet.SacXuanChoTetGame(),
+        new Games.Slots.GuardianLions.GuardianLionsGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

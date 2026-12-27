@@ -1362,6 +1362,7 @@ internal static class HistoryWords
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         632 => "Thỏ Ngố",               // the lobby's gameName of kts_9697 (go88 :136, hitclub :2646); gameNameConvert has no key for it
         633 => "Khủng Long",            // the lobby's gameName of kts_9809 (go88 :2412, hitclub :1035); gameNameConvert has no key for it
+        634 => "Sư Tử Hộ Vệ",           // the lobby's name of the tile kts_9775, "Su Tu Ho Ve" (go88 :2451, hitclub :2483); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
@@ -1415,6 +1416,7 @@ internal static class HistoryWords
         631 => "ND",
         632 => "TN",
         633 => "KL",
+        634 => "SH",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1445,6 +1447,7 @@ internal static class HistoryWords
         631 => PitchRhythmResult(freeSpins, tiers),
         632 => ThoNgoResult(freeSpins, tiers),
         633 => KhungLongResult(freeSpins),
+        634 => GuardianLionsResult(freeSpins, tiers, respins),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1657,6 +1660,30 @@ internal static class HistoryWords
     private static string? SacXuanChoTetResult(bool freeSpins, short[] tiers)
     {
         var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Sư Tử Hộ Vệ's respins on the board that grows a row on every win (Info_8.png), its free round (Info_4.png: five Scatters or
+    // more) and the GRAND the twentieth Scatter pours out (Info_6.png). How tall the board grew, the panel's multiplier and where the
+    // badges lay are the spins' own: the line does not tell them.
+    private static string? GuardianLionsResult(bool freeSpins, short[] tiers, int respins)
+    {
+        var said = new List<string>();
+        if (respins > 0)
+        {
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"{respins} lượt quay lại"));
+        }
+
         if (freeSpins)
         {
             said.Add("Vòng miễn phí");
