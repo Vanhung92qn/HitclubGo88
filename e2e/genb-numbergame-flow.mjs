@@ -10,7 +10,8 @@
 //      LobbyGameLaunchHandler.ts:93-104): the bundle numbergame and its scene; POST /numbergame/user/authenticate answered with the six
 //      tables, whose names the page's own chooser prints (NumberGameComboBoxItem.lbText): Turbo Game, Live Game, Supper Game 1, Supper
 //      Game 2, Mini Game 1, Mini Game 2 — one wrong character and the client's getTableEnumIdByName (NGC:883-899) comes out undefined
-//   3. the Turbo table on screen: its round's id label = the books' counter, its countdown inside the window, its three ball labels "?",
+//   3. the Turbo table on screen: its round's id label = the books' round, its countdown inside the window, its ball labels the balls
+//      the books have published for it,
 //      and segment 1's gate pair printed "Warrior" / "2nd" · "3nd" (Go88) or "3rd" (Hitclub — the two builds differ by that character
 //      alone, contract §10)
 //   4. an operator orders the round's three balls (game.number_game_result_override, as the admin's page will write it); the page is
@@ -29,11 +30,13 @@
 //      "THẮNG" and +what it paid — and the losing row "THUA"; the round history (POST /numbergame/result) with "Turbo Game No. <id>"
 //      and the three balls
 //  11. a chat line said through the page's own box; the host kept it, and the page is shown it in the room's history when it listens
-//      again (1305) — a line told while a page watches is dropped by this client, defect N7 of the contract
-//  12. the player leaves for the lobby, opens Lô Đề Siêu Tốc 2303 (the tile mn_1005) and says a line there: the same plugin, the same
-//      1311, and that page DOES print what it is told — proof the host's split by the page a login has open (ISharedChatPluginRoom) left
-//      Lô Đề's chat as it was
+//      again (1305) — a line told while a page watches is dropped by this client, defect N7 of the contract. The chat box itself
+//      has no tab header the player can press in this build (defect N10), so the step calls the page's own onClickChatTab and says so
+//  12. Mini Game 1, a table of another board: on Go88 its own round on screen; on Hitclub what the page was told of it — that
+//      client throws on every odds of the Mini and Supper tabs and leaves their boards blank (defect N11, excused by build)
 //  13. back in the lobby, the balance label = the ledger's
+//  14. the player opens Lô Đề Siêu Tốc 2303 (the tile mn_1005) and says a line there: the same plugin, the same 1311, and that page
+//      DOES print what it is told — proof the host's split by the page a login has open (ISharedChatPluginRoom) left Lô Đề's chat as it was
 // Every step demands no CSP violation, no uncaught error (the client's own throws, through cc._throw, among them), no request to another
 // origin, no HTTP 5xx, every socket on the site.
 import { spawnSync } from 'node:child_process';
@@ -73,6 +76,13 @@ const LOBBY_JACKPOT_DEFECT = new Map([
   ['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23'],
   ['hitclub d92db989d23bd4e17460c962812fc1b98b264a9a', '241d60eefef3c916596352bd9ee6c8015ea740249a3d21aff90e5138962227e1'],
 ]);
+// N11, this game's own, and HITCLUB'S ALONE (contract §8): that client's TableNumberGameUI declares l3rd / l3rdBtn, but the two
+// subclasses in its bundle still write this.l3nd / this.l3ndBtn (TableMiniNumberGameUI:115-123, TableSupperNumberGameUI:83-85) — so
+// loadData throws on every odds of the four Mini and Supper tabs and their boards never fill. Go88's build has l3nd throughout and
+// never throws. Excused on the build and table reviewed alone, and only paired with the odds that caused it; with the patch built, it goes.
+const MINI_SUPPER_LABEL_DEFECT = new Map([
+  ['hitclub d92db989d23bd4e17460c962812fc1b98b264a9a', '241d60eefef3c916596352bd9ee6c8015ea740249a3d21aff90e5138962227e1'],
+]);
 const GAME = 609;
 const LODE = 2303; // Lô Đề Siêu Tốc MD5: the game that declares 1311 of this chat plugin (step 12)
 const TILE = 'vgnb_1002';
@@ -93,10 +103,12 @@ const NAME = /^[a-z0-9]{6,20}$/;
 if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
 
 // ------------------------------------------------------------------------------------------------ the books
+// psql on Windows ends every line with CR: left in, a row's last field would read "t\r" and never equal "t" (CLAUDE.md §4, the checks
+// that have lied before).
 function query(statement) {
   const run = spawnSync(cfg.psql, [cfg.pg, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
   if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
-  return run.stdout.trim();
+  return run.stdout.replace(/\r/g, '').trim();
 }
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
 const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
@@ -131,9 +143,11 @@ function betOf(roundId, betKind, betIndex) {
   };
 }
 // An operator's order of a round's balls (game.number_game_result_override): pending until the table's next round takes it.
+// psql prints the row RETURNING gave and then the command tag ("INSERT 0 1"), so the id is the first line and nothing else.
 const order = (balls, tableId = TABLE) => Number(query(
   `INSERT INTO game.number_game_result_override (game_id, table_id, balls, created_by, note)
-   VALUES (${GAME}, ${tableId}, ARRAY[${balls.join(',')}]::smallint[], 'admin:e2e_numbergame', 'genb-numbergame-flow') RETURNING id`));
+   VALUES (${GAME}, ${tableId}, ARRAY[${balls.join(',')}]::smallint[], 'admin:e2e_numbergame', 'genb-numbergame-flow') RETURNING id`)
+  .split('\n')[0]);
 // The round that order was bound to, once a round took it (status 2).
 function boundRound(orderId) {
   const row = query(`SELECT status, coalesce(applied_round_id::text, '') FROM game.number_game_result_override WHERE id = ${orderId}`);
@@ -278,6 +292,9 @@ function installHelpers() {
         tables: main ? main.listComboBoxItem.filter((i) => i.node.active).map((i) => this.text(i.lbText)) : null,
         chooserLabel: main ? this.text(main.labelText) : null,
         chooserOpen: Boolean(main && main.comboListNode && this.seen(main.comboListNode)),
+        // 🔴 onItemClick and onClickComboBox both do NOTHING while the list is still running its open or close action
+        // (NumberGameComboBoxMain.onClickComboBox:49, onItemClick:71): a pick sent too early is swallowed without a word.
+        chooserBusy: Boolean(main && main.comboListNode && main.comboListNode.getNumberOfRunningActions() > 0),
         boards: (t.numberGameTables || []).map((ui) => this.board(ui)),
       };
     },
@@ -306,7 +323,14 @@ function installHelpers() {
     betConfirm() { return this.pressHandler('onClickDatCuoc'); },
     betPopupShown() { return Boolean(this.all('PopupDanhNumberGame').find((x) => x.isValid && this.seen(x.node))); },
     // ---- the chat and the ticket board (T644 ChatNumberGameController; the tickets are prefabs of TextVeCuocOnChat).
-    chat() { return this.live('ChatNumberGameController'); },
+    // The one controller holds both boards (the chat's lines and the ticket board), and each sits under a tab of its own: with the
+    // ticket tab open its own node may be off, so the class's instance stands in — the labels it points at are the shown ones.
+    chat() {
+      const live = this.live('ChatNumberGameController');
+      if (live) return live;
+      const c = this.cls('ChatNumberGameController');
+      return c && c.instance && c.instance.isValid ? c.instance : null;
+    },
     chatLines() {
       const c = this.chat();
       if (!c || !c.parentContent) return null;
@@ -329,8 +353,32 @@ function installHelpers() {
         table: label(node, 'line2', 'Dai'), gate: label(node, 'line2', 'Type'),
       }));
     },
-    chatTab() { return this.pressHandler('onClickChatTab'); },
-    ticketTab() { return this.pressHandler('onClickVeCuocTab'); },
+    // The scene opens on the bets board with the chat panel off, and BOTH tab headers of that board are switched off in it
+    // (CuocTab/TongOn and CuocTab/ChatOff carry "_active": false, subgames/numbergame/NumberGame/NumberGame.fire, the same in both
+    // clients): no button on the page can open the chat box — defect N10. A tab header that IS shown is pressed; where the scene
+    // shows none, the page's own handler is called, and the step says which of the two it was.
+    showPanel(handler) {
+      const b = this.buttonWith(handler);
+      if (b) return this.press(b) ? 'pressed' : 'the tab cannot be pressed';
+      const c = this.ng();
+      if (!c || typeof c[handler] !== 'function') return null;
+      c[handler]();
+      return 'no tab header on the page (defect N10): its own handler called';
+    },
+    chatTab() { return this.showPanel('onClickChatTab'); },
+    ticketTab() { return this.showPanel('onClickVeCuocTab'); },
+    // Which of the two panels the player is looking at, and every tab header the scene holds with the one it is shown.
+    panels() {
+      const c = this.ng();
+      const s = this.scene();
+      if (!c || !s) return null;
+      return {
+        bets: Boolean(c.VeCuocTab && c.VeCuocTab.activeInHierarchy), chat: Boolean(c.ChatTab && c.ChatTab.activeInHierarchy),
+        tabs: s.getComponentsInChildren(cc.Button)
+          .filter((b) => b.clickEvents.some((e) => e.handler === 'onClickChatTab' || e.handler === 'onClickVeCuocTab'))
+          .map((b) => ({ node: this.pathOf(b.node), shown: this.seen(b.node) && b.enabledInHierarchy })),
+      };
+    },
     say(text) {
       const c = this.chat();
       if (!c || !c.txtChat) return 'no chat box';
@@ -370,14 +418,40 @@ function installHelpers() {
     back() { return this.pressHandler('onclickBack'); },
     // ---- Lô Đề Siêu Tốc 2303 (T591/T592): the other page of this very chat plugin.
     lode() { return this.live('LodeSTController'); },
+    lodeChat() {
+      const live = this.live('ChatLodeSTController');
+      if (live) return live;
+      const c = this.cls('ChatLodeSTController');
+      return c && c.instance && c.instance.isValid ? c.instance : null;
+    },
+    // Lô Đề Siêu Tốc's own chat tab, and its own send button: pressed where the page shows them, else its own handler is called and the
+    // step says so — this step is here for the HOST's split of the shared plugin, not for that page's tab bar.
+    lodeTab() {
+      const b = this.buttonWith('onClickChatTab');
+      if (b) return this.press(b) ? 'pressed' : 'the tab cannot be pressed';
+      const c = this.lode();
+      if (!c || typeof c.onClickChatTab !== 'function') return null;
+      c.onClickChatTab();
+      return 'no tab header shown: the page\'s own handler called';
+    },
+    lodePanels() {
+      const s = this.scene();
+      if (!s) return null;
+      return s.getComponentsInChildren(cc.Button)
+        .filter((b) => b.clickEvents.some((e) => e.handler === 'onClickChatTab' || e.handler === 'onClickVeCuocTab'))
+        .map((b) => ({ node: this.pathOf(b.node), shown: this.seen(b.node) && b.enabledInHierarchy }));
+    },
     lodeSay(text) {
-      const c = this.live('ChatLodeSTController');
+      const c = this.lodeChat();
       if (!c || !c.txtChat) return 'no chat box';
       c.txtChat.string = text;
-      return this.pressHandler('onClickSendChat', undefined, c.node) || this.pressHandler('sendChat', undefined, c.node) ? 'pressed' : 'the send button cannot be pressed';
+      if (this.pressHandler('onClickSendChat', undefined, c.node) || this.pressHandler('sendChat', undefined, c.node)) return 'pressed';
+      if (typeof c.sendChat !== 'function') return 'the send button cannot be pressed';
+      c.sendChat();
+      return 'the send button is not shown: the page\'s own sendChat called';
     },
     lodeLines() {
-      const c = this.live('ChatLodeSTController');
+      const c = this.lodeChat();
       if (!c || !c.parentContent) return null;
       const item = this.cls('ItemChatLodeST');
       return c.parentContent.children.map((node) => {
@@ -521,11 +595,34 @@ async function openNumberGame(page) {
   return { tile, shown, from, rest: rec.rest.find((r) => r.path === '/numbergame/user/authenticate') ?? null };
 }
 
-// The page's own table chooser opened, and the six names read off it.
+// The page's own table chooser, opened and left open: the six names are read off its items.
 async function readTables(page) {
-  const opened = await ev(page, () => window.__ng.chooser());
-  const seen = await until(async () => { const s = await ng(page); return s.chooserOpen ? s : null; }, 8_000, 250);
-  return { opened, tables: seen?.tables ?? (await ng(page)).tables };
+  const opened = await openChooser(page);
+  return { opened: Boolean(opened), tables: opened?.tables ?? (await ng(page)).tables };
+}
+// Open the list and wait for it to settle: a press while it animates is dropped.
+async function openChooser(page) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const state = await ng(page);
+    if (!state.chooserOpen && !state.chooserBusy) await ev(page, () => window.__ng.chooser());
+    const settled = await until(async () => { const s = await ng(page); return s.chooserOpen && !s.chooserBusy ? s : null; }, 6_000, 200);
+    if (settled) return settled;
+  }
+  return null;
+}
+// A table picked from the list: the label takes its name and the list closes (the controller's update() then switches the tab).
+async function pickTable(page, name) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (!await openChooser(page)) continue;
+    const pressed = await ev(page, (n) => window.__ng.chooseTable(n), name);
+    if (pressed !== 'pressed') return { pressed, state: null };
+    const done = await until(async () => {
+      const s = await ng(page);
+      return !s.chooserOpen && !s.chooserBusy && s.chooserLabel === name ? s : null;
+    }, 6_000, 200);
+    if (done) return { pressed, state: done };
+  }
+  return { pressed: 'dropped', state: null };
 }
 
 // A window the page may bet in: its own, open, with more than the three seconds the client shuts bets in (NumberGameController.time_stop_bet).
@@ -547,7 +644,7 @@ async function placeBet(page, gate, label) {
   const before = gold();
   const pressed = await ev(page, (g) => window.__ng.betGate(g), gate);
   const popup = await until(() => ev(page, () => window.__ng.betPopup()), 8_000, 200);
-  const plus = await ev(page, () => window.__ng.betPlus(STAKE_K));
+  const plus = await ev(page, (k) => window.__ng.betPlus(k), STAKE_K);
   const filled = await until(async () => {
     const p = await ev(page, () => window.__ng.betPopup());
     return p && p.canBet && p.amount === STAKE_K ? p : null;
@@ -591,27 +688,45 @@ async function main() {
       { tile: open.tile, rest: open.rest, chooser: tables.opened, tables: tables.tables, member: open.shown?.member });
 
     // The chooser's own pick of Turbo closes it again and writes the name on its label (NumberGameComboBoxMain.onItemClick).
-    const picked = await ev(page, (name) => window.__ng.chooseTable(name), TABLE_NAMES[0]);
-    const onTurbo = await until(async () => { const s = await ng(page); return !s.chooserOpen && s.chooserLabel === TABLE_NAMES[0] ? s : null; }, 8_000, 250);
-    const books = roundOf();
-    rec.step(`the Turbo table on screen: its chooser says "${TABLE_NAMES[0]}", its round's id label = the books' round, its countdown inside the window, its three ball labels "?"`,
-      picked === 'pressed' && Boolean(onTurbo) && onTurbo.tab === 1 && Boolean(books)
-      && onTurbo.boards[0].roundLabel === String(books.id) && Number(onTurbo.boards[0].countdown) > 0
-      && Number(onTurbo.boards[0].countdown) <= 20 && onTurbo.boards[0].balls.length === 3,
-      { picked, chooser: onTurbo?.chooserLabel, tab: onTurbo?.tab, books, board: onTurbo?.boards[0] ?? null });
+    const turbo = await pickTable(page, TABLE_NAMES[0]);
+    const picked = turbo.pressed;
+    // The page may come to the table at any moment of a round, and a reading taken between two windows shows a countdown of 0: the
+    // step waits for a reading inside a window and holds the three ball labels against the balls the BOOKS have published for that
+    // round ("?" for a window not settled yet, contract §3.4) — not against a fixed three "?", which only holds before the first ball.
+    const turboSeen = await until(async () => {
+      const b = roundOf();
+      if (!b) return null;
+      const s = await ng(page).catch(() => null);
+      const board = s?.boards[0];
+      if (!s || s.tab !== 1 || !board?.shown) return null;
+      const balls = segmentsOf(b.id).sort((left, right) => left.segment - right.segment)
+        .map((segment) => (segment.status === 3 ? String(segment.ball) : '?'));
+      return board.roundLabel === String(b.id) && Number(board.countdown) > 0 && Number(board.countdown) <= 20
+        && JSON.stringify(board.balls) === JSON.stringify(balls) ? { page: s, books: b, balls } : null;
+    }, 60_000, 250);
+    const onTurbo = turboSeen?.page ?? turbo.state;
+    rec.step(`the Turbo table on screen: its chooser says "${TABLE_NAMES[0]}", its round's id label = the books' round, its countdown inside the window, its ball labels the balls the books have published`,
+      picked === 'pressed' && Boolean(turboSeen),
+      {
+        picked, chooser: onTurbo?.chooserLabel, tab: onTurbo?.tab, books: turboSeen?.books ?? roundOf(),
+        published: turboSeen?.balls ?? null, board: onTurbo?.boards[0] ?? null,
+      });
 
-    // 3. An operator orders the three balls of the table's next round; the page is shown that round, fresh.
+    // 3. An operator orders the three balls of the table's NEXT round. A pending order is taken by the first window that closes
+    // (NumberGameRoundStore.PullLeversAsync), so it is laid while the table rests between rounds: then the round that takes it is the one
+    // whose segment 1 closes first, and its three windows take the three balls in order.
+    const resting = await until(() => { const r = roundOf(); return r && r.status === 3 ? r : null; }, 180_000, 500);
     const ordered = order(BALLS);
-    const bound = await until(() => boundRound(ordered), 180_000, 1_000);
-    const round = bound ? { id: bound, ...roundOf() } : null;
+    const bound = await until(() => { const r = roundOf(); return r && r.id > resting.id ? r.id : null; }, 90_000, 500);
+    const round = bound ? roundOf() : null;
     const fresh = bound ? await waitForWindow(page, bound, 1, 60_000) : null;
     await shot(page, 'round');
     const first = fresh?.boards[0];
-    rec.step('the three balls ordered and bound to the next round; the page shows it: its id, three "?" and segment 1\'s gate pair',
-      Boolean(bound) && Boolean(fresh) && round?.id === bound && first.roundLabel === String(bound)
+    rec.step('the three balls ordered while the table rests, and the round after it opened; the page shows it: its id, three "?" and segment 1\'s gate pair',
+      Boolean(resting) && Boolean(bound) && Boolean(fresh) && round?.id === bound && first.roundLabel === String(bound)
       && JSON.stringify(first.balls) === JSON.stringify(['?', '?', '?'])
       && JSON.stringify(first.gatePair) === JSON.stringify(['Warrior', '2nd', THIRD_WORD]),
-      { order: ordered, balls: BALLS, bound, books: round, board: first ?? null });
+      { order: ordered, balls: BALLS, resting, bound, books: round, board: first ?? null });
 
     // 4, 5. The ball of segment 1 bet on, taken, and told to the ticket board.
     const segments = segmentsOf(bound);
@@ -639,6 +754,7 @@ async function main() {
 
     // The host's own 1312 after the COMMIT: every page that listens is told the ticket, and this one prints it on its "Vé cược" board.
     const onTicketTab = await ev(page, () => window.__ng.ticketTab());
+    const betPanel = await ev(page, () => window.__ng.panels());
     const tickets = await until(async () => {
       const t = await ev(page, () => window.__ng.tickets());
       return t && t.length > ticketsBefore ? t : null;
@@ -646,9 +762,12 @@ async function main() {
     await shot(page, 'ticket');
     const mine = tickets?.[tickets.length - 1];
     rec.step('the bet\'s ticket on the page\'s own board: the player\'s name, "10K", the table in brackets and the gate',
-      Boolean(onTicketTab) && Boolean(mine) && mine.user === shortName && mine.money === `${STAKE_K}K`
+      Boolean(onTicketTab) && betPanel?.bets === true && Boolean(mine) && mine.user === shortName && mine.money === `${STAKE_K}K`
       && mine.table === `(${TABLE_NAMES[0]})` && mine.gate === String(BALLS[0]),
-      { tickets, mine, name: displayName, told: chatFrames('received', 1312, bet.from).map((f) => f.body).slice(-2) });
+      {
+        tickets, mine, name: displayName, tab: onTicketTab, panels: betPanel,
+        told: chatFrames('received', 1312, bet.from).map((f) => f.body).slice(-2),
+      });
 
     // 6. Segment 1 settled: the ball ordered comes out, the books pay stake × rate ÷ 100, and the page's first ball label says it.
     const paid = Math.floor((kept.amount * kept.rate) / 100);
@@ -664,10 +783,10 @@ async function main() {
     const wonLabel = await balanceShown(page, afterWin);
     await shot(page, 'ball1');
     rec.step(`segment 1 settled on the ball ${BALLS[0]} ordered: the page's first ball label says it, the books paid ${STAKE_K} K × the rate, the balance label = the ledger`,
-      Boolean(settled1) && settled1.ball === BALLS[0] && settled1.steered && Boolean(shownBall)
+      Boolean(settled1) && settled1.ball === BALLS[0] && settled1.steered && boundRound(ordered) === bound && Boolean(shownBall)
       && betOf(bound, 1, BALLS[0]).returned === paid && gold() === afterWin && Boolean(wonLabel),
       {
-        segment: settled1, paid, ledger: gold(), expected: afterWin, balanceLabel: wonLabel?.balance ?? null,
+        segment: settled1, paid, ledger: gold(), expected: afterWin, balanceLabel: wonLabel?.balance ?? null, order: { id: ordered, round: boundRound(ordered) },
         board: shownBall?.boards[0] ?? (await ng(page)).boards[0],
       });
 
@@ -742,6 +861,7 @@ async function main() {
     // is the room's history when the page listens again — which is what the step reads off the screen.
     const said = `ng ${Date.now().toString().slice(-6)}`;
     const onChatTab = await ev(page, () => window.__ng.chatTab());
+    const chatPanel = await ev(page, () => window.__ng.panels());
     const sent = await ev(page, (text) => window.__ng.say(text), said);
     const told = await until(() => chatFrames('received', 1311, 0).find((f) => f.body?.mgs === said), 20_000, 250);
     const inBooks = await until(() => (chatKept(GAME, said) === 1 ? true : null), 10_000, 250);
@@ -752,26 +872,47 @@ async function main() {
     }, 20_000, 250);
     await shot(page, 'chat');
     rec.step('a chat line said through the page\'s box: the host kept it, told it on 1311, and the page prints it in the room\'s history when it listens again',
-      Boolean(onChatTab) && sent === 'pressed' && Boolean(told) && Boolean(inBooks) && askedAgain === 'asked' && Boolean(onScreen),
+      Boolean(onChatTab) && chatPanel?.chat === true && sent === 'pressed' && Boolean(told) && Boolean(inBooks)
+      && askedAgain === 'asked' && Boolean(onScreen),
       {
-        said, sent, told: told?.body ?? null, kept: chatKept(GAME, said), askedAgain,
+        said, sent, told: told?.body ?? null, kept: chatKept(GAME, said), askedAgain, tab: onChatTab, panels: chatPanel,
         lines: (onScreen ?? await ev(page, () => window.__ng.chatLines()))?.slice(-3) ?? null,
       });
 
     // 12. The other table of the six, to show the one lease really drives them all: Mini Game 1, its own board and its own round.
-    await ev(page, () => window.__ng.chooser());
-    await page.waitForTimeout(600);
-    const toMini = await ev(page, (name) => window.__ng.chooseTable(name), TABLE_NAMES[MINI_TABLE - 1]);
+    const picking = await pickTable(page, TABLE_NAMES[MINI_TABLE - 1]);
+    const toMini = picking.pressed;
+    // A table rests between rounds (status 3, the board's countdown 0), so the step waits for one of its rounds to be open and holds
+    // the page against THAT round: a pick that landed in the rest is not the table failing.
+    // 🔴 On Hitclub this board never fills: its client throws on every odds of the Mini and Supper tabs (defect N11, see the excuse
+    // table above), so there the step reads what the page was TOLD for the table — the round and the window the host sent it — and
+    // records the blank board the defect leaves. On Go88 it reads the board itself.
+    const broken = MINI_SUPPER_LABEL_DEFECT.has(`${cfg.portal} ${cfg.clientCommit}`);
     const mini = await until(async () => {
+      const books = roundOf(MINI_TABLE);
+      if (books?.status !== 1) return null;
       const s = await ng(page).catch(() => null);
-      return s && s.tab === MINI_TABLE && s.boards[MINI_TABLE - 1]?.told && s.boards[MINI_TABLE - 1].shown ? s : null;
-    }, 30_000, 250);
-    const miniBooks = roundOf(MINI_TABLE);
+      if (!s || s.tab !== MINI_TABLE) return null;
+      const board = s.boards[MINI_TABLE - 1];
+      if (broken) {
+        // 🔴 N11 again: loadData throws BEFORE the line that sets the next ask (NGC:831-834), and the old timer is already cleared
+        // (NGC:760) — so the table stops asking after its first odds and freezes there. What can be read is that the host sent this
+        // table its own round, once; the round it froze on and the books' are both recorded.
+        const odds = gameFrames('received', 'odds').filter((f) => f.body?.data?.id === MINI_TABLE && f.body?.data?.round);
+        return odds.length > 0 ? { page: s, books, told: odds[odds.length - 1].body.data.round } : null;
+      }
+
+      return board?.told && board.shown && board.roundLabel === String(books.id) && Number(board.countdown) > 0
+        ? { page: s, books, told: null } : null;
+    }, 90_000, 250);
     await shot(page, 'mini');
-    rec.step(`the chooser's pick of "${TABLE_NAMES[MINI_TABLE - 1]}": that table's own round on screen, its id = the books'`,
-      toMini === 'pressed' && Boolean(mini) && Boolean(miniBooks)
-      && mini.boards[MINI_TABLE - 1].roundLabel === String(miniBooks.id) && Number(mini.boards[MINI_TABLE - 1].countdown) > 0,
-      { picked: toMini, chooser: mini?.chooserLabel, tab: mini?.tab, books: miniBooks, board: mini?.boards[MINI_TABLE - 1] ?? null });
+    rec.step(`the chooser's pick of "${TABLE_NAMES[MINI_TABLE - 1]}": that table's own round${broken ? ' told to the page (its board is N11\'s)' : ' on screen'}, its id = the books'`,
+      toMini === 'pressed' && Boolean(mini),
+      {
+        picked: toMini, chooser: mini?.page.chooserLabel, tab: mini?.page.tab, defect: broken ? 'N11' : null,
+        told: mini?.told ? { id: mini.told.id, name: mini.told.name, seg: mini.told.ball?.seg, time: mini.told.ball?.time } : null,
+        books: mini?.books ?? roundOf(MINI_TABLE), board: (mini?.page ?? await ng(page).catch(() => null))?.boards[MINI_TABLE - 1] ?? null,
+      });
 
     // 13. Out to the lobby, and the balance label there = the ledger's.
     const left = await ev(page, () => window.__ng.back());
@@ -788,8 +929,11 @@ async function main() {
     const lodeShown = await until(() => ev(page, () => (window.__ng.lode() ? 'open' : null)).catch(() => null), 180_000, 500);
     await page.waitForTimeout(2_000);
     const lodeSaid = `lode ${Date.now().toString().slice(-6)}`;
-    const lodeTab = await ev(page, () => window.__ng.pressHandler('onClickChatTab'));
-    const lodeSent = await until(() => ev(page, (text) => { const r = window.__ng.lodeSay(text); return r === 'pressed' ? r : null; }, lodeSaid).catch(() => null), 20_000, 1_000);
+    const lodeTab = await ev(page, () => window.__ng.lodeTab());
+    const lodePanels = await ev(page, () => window.__ng.lodePanels());
+    const lodeSent = await until(
+      () => ev(page, (text) => { const r = window.__ng.lodeSay(text); return r === 'no chat box' ? null : r; }, lodeSaid).catch(() => null),
+      20_000, 1_000);
     const lodeLine = await until(async () => {
       const lines = await ev(page, () => window.__ng.lodeLines());
       return lines?.find((l) => l.text === `${displayName}: ${lodeSaid}`) ? lines : null;
@@ -798,7 +942,8 @@ async function main() {
     rec.step('Lô Đề Siêu Tốc 2303, the other page of this chat plugin: its line is taken by the host and printed on its own board',
       Boolean(lodeOpened) && Boolean(lodeShown) && Boolean(lodeSent) && chatKept(LODE, lodeSaid) === 1 && Boolean(lodeLine),
       {
-        opened: lodeOpened, tab: lodeTab, said: lodeSaid, kept: chatKept(LODE, lodeSaid),
+        opened: lodeOpened, shown: lodeShown, tab: lodeTab, tabs: lodePanels, said: lodeSaid, sent: lodeSent,
+        kept: chatKept(LODE, lodeSaid),
         lines: (lodeLine ?? await ev(page, () => window.__ng.lodeLines()))?.slice(-3) ?? null,
         told: chatFrames('received', 1311, 0).map((f) => f.body?.mgs).slice(-3),
       });
@@ -853,11 +998,31 @@ function lobbyDefectSeen(pageErrors) {
   rec.excusedJ1 = { table, errors, lobbyJackpots: lobbyJackpots.length, withThanTai, whole };
   return { pageErrors: whole ? pageErrors.filter((v) => !isJ1(v)) : pageErrors, lobbyJackpotTable: reviewed };
 }
+// N11 taken out of what JP1 left, on the build and table reviewed alone: every error of that shape, and no more of them than the odds
+// frames of the four tables that throw.
+function labelDefectSeen(pageErrors) {
+  const table = MINI_SUPPER_LABEL_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
+  if (table === undefined) return { pageErrors, labelTable: null };
+  const reviewed = { expected: table, served: cfg.clientTable || null, same: cfg.clientTable === table };
+  if (!reviewed.same) {
+    console.log(`NOTE N11 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
+    return { pageErrors, labelTable: reviewed };
+  }
+  const isN11 = (v) => v.text.startsWith("TypeError: Cannot set properties of undefined (setting 'string')")
+    && /^\s*at \S*loadData \(/.test(v.where ?? '') && (v.where ?? '').includes('numberGameTablesGetOdds');
+  const odds = gameFrames('received', 'odds').filter((f) => [3, 4, 5, 6].includes(f.body?.data?.id)).length;
+  const errors = pageErrors.filter(isN11).length;
+  const whole = errors > 0 && odds > 0 && errors <= odds;
+  console.log(`NOTE N11 of build ${cfg.clientCommit.slice(0, 9)} (Mini and Supper write l3nd on a class that declares l3rd): ${errors} errors, ${odds} odds of those four tables — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  rec.excusedN11 = { table, errors, odds, whole };
+  return { pageErrors: whole ? pageErrors.filter((v) => !isN11(v)) : pageErrors, labelTable: reviewed };
+}
 const seen = pageErrorsSeen();
 const lobbySeen = lobbyDefectSeen(seen.pageErrors);
+const labelSeen = labelDefectSeen(lobbySeen.pageErrors);
 const checks = [
   ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
-  ['no uncaught error', lobbySeen.pageErrors.length === 0 && rec.thrown.length === 0, [...lobbySeen.pageErrors, ...rec.thrown].slice(0, 5)],
+  ['no uncaught error', labelSeen.pageErrors.length === 0 && rec.thrown.length === 0, [...labelSeen.pageErrors, ...rec.thrown].slice(0, 5)],
   ['no request to another origin', rec.foreign.length === 0, rec.foreign.slice(0, 5)],
   ['no HTTP 5xx', rec.httpErrors.length === 0, rec.httpErrors.slice(0, 5)],
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
@@ -865,6 +1030,7 @@ const checks = [
 ];
 if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
 if (lobbySeen.lobbyJackpotTable) checks.push(['the build of the JP1 excuse serves the table reviewed', lobbySeen.lobbyJackpotTable.same, lobbySeen.lobbyJackpotTable]);
+if (labelSeen.labelTable) checks.push(['the build of the N11 excuse serves the table reviewed', labelSeen.labelTable.same, labelSeen.labelTable]);
 for (const [name, passed, detail] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
   rec.steps.push({ name, ok: passed, detail: passed ? null : detail });

@@ -181,6 +181,32 @@ Mục mới nhất ở trên cùng.
 - **Kiểm**: test socket đầu–cuối mới (`SocketGatewayTests.GenerationBBauCuaBonus.Virtual.cs`) soi đúng số tiền `wm` của khách theo ô ván đó; **đột biến** đổi `shown.Paid(round,
   drawn)` thành `shown.Paid(round, [])` ⇒ đỏ (mong 200.000, nhận 40.000), khôi phục ⇒ xanh. Thêm `BauCuaBonusBotSettingsMigrationTests` (chạy trên PostgreSQL thật) và trọn bộ
   `Platform.Architecture.Tests`.
+## 2026-12-27 — Number Game 609 chạy thật trên client hai cổng; hai lỗi client mới (chat 21 đợt 4, gói 2)
+
+- **Việc**: pha e2e `numbergame-flow` (`e2e/genb-numbergame-flow.mjs`, đăng ký ở `e2e/genb-local.mjs`) đi trọn một lượt chơi trên **client
+  thật đang phát hành**: từ ô sảnh `vgnb_1002` vào scene, sáu tên bàn trong hộp chọn, ra lệnh ba bóng cho ván sau, cược 10K cửa 7 ở phân
+  đoạn 1 **ăn**, cược 33 ở phân đoạn 2 **thua**, ba bóng lên nhãn, hai popup lịch sử, chat 609, bàn Mini, ra sảnh, rồi một câu chat ở bàn
+  Lô Đề Siêu Tốc 2303. Mỗi bước đọc **chữ trên màn** rồi so với sổ cái (số dư nhãn = `ledger.account`, vé = `game.number_game_bet`, ký quỹ
+  AK 81 của ván).
+- **Kết quả**: Go88 xanh trọn; Hitclub xanh mọi bước tiền, chỉ bàn Mini đọc theo khung đã gửi vì lỗi N11 của chính client đó. Đối soát sạch
+  cả hai lượt.
+- **Lỗi client mới** (vào [`HOP-DONG-NUMBER-GAME.md`](cong/go88/HOP-DONG-NUMBER-GAME.md) §8, đã gửi chat 04 cho gói Z):
+  - **N10** (hai cổng): **không mở được hộp chat**. Cảnh mở ở bảng "Vé cược" (`Chat/ChatTab._active = false`) mà hai nhãn tab của bảng đang
+    hiện (`CuocTab/TongOn`, `CuocTab/ChatOff`) cũng `_active: false` trong `NumberGame.fire` ⇒ không nút nào gọi `onClickChatTab` được. Vá
+    đi cùng N7 (1311 bị bỏ qua) — vá riêng N7 vô ích.
+  - **N11** (CHỈ Hitclub, nặng): `T645/TableNumberGameUI` khai `l3rd`/`l3rdBtn` nhưng `TableMiniNumberGameUI` và `TableSupperNumberGameUI`
+    trong bundle vẫn ghi `this.l3nd` ⇒ `loadData` ném ngay lần `odds` đầu của 4 bàn Mini/Supper. Lệnh đặt hẹn hỏi tiếp nằm **sau**
+    `loadData` mà hẹn cũ đã `clearInterval` ở đầu hàm ⇒ bàn đó **ngừng hỏi odds vĩnh viễn**. Tới khi vá, Hitclub chỉ chơi được 2/6 bàn.
+- **Cạm bẫy của chính pha này** (bốn lượt đỏ trước khi xanh):
+  - `NumberGameComboBoxMain` **nuốt** cú bấm khi danh sách còn đang chạy hành động mở/đóng ⇒ phải chờ `chooserOpen && !chooserBusy` rồi
+    thử lại tối đa 3 lần.
+  - Một hằng ngoài closure dùng trong `page.evaluate` ⇒ `ReferenceError` trong trang, không phải lỗi game: truyền qua đối số.
+  - `psql -Atc` in **cả** dòng `RETURNING` **lẫn** thẻ lệnh (`INSERT 0 1`) ⇒ lấy dòng đầu; và psql trên Windows kết dòng bằng CR ⇒ `steered`
+    đọc ra `"t\r"`, không bao giờ bằng `"t"`: `query()` bỏ hết CR.
+  - Đọc bảng **một lần** rồi khẳng định: bàn nghỉ giữa hai ván (đồng hồ 0) hay ván đã ra bóng đầu làm đỏ giả. Mọi bước đọc bảng giờ **chờ**
+    tới lúc trang và sổ cùng nói một ván, và nhãn bóng so với bóng **sổ đã công bố**, không so với ba dấu "?" cố định.
+  - Lệnh ba bóng được **buộc vào ván ở lần đóng cửa sổ đầu tiên**, không phải lúc ghi: phải ra lệnh **khi bàn đang nghỉ**, rồi chờ ván mới.
+
 ## 2026-12-27 — Number Game 609: dây và host (chat 21 đợt 4, gói 1)
 
 - **Việc**: game mới 609 (ô sảnh `vgnb_1002`, client gọi gid 129874) lên dây đời B ở hai cổng — REST và socket riêng, người lái ván, chat
