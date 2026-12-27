@@ -52,6 +52,17 @@ const VERSIONS = {
     // V1025: its key names the spin's coin, not its bet level, so each of the five bets plays for four pools of its own.
     poolsSay: 'twenty, four tiers at each of five bet levels',
   },
+  627: {
+    name: 'Ngũ Long (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ KIM TÀI (GRAND)', 'Nổ hũ NGÂN LỘC (MAJOR)',
+      'Vòng quay miễn phí (người chơi chọn rồng)', 'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ KIM TÀI (GRAND)' },
+    // V1035: its key names the EXTRA bet level, not the bet level, so the five extra levels hold two pools each
+    // (docs/cong/go88/HOP-DONG-NGU-LONG.md §7).
+    poolsSay: 'ten, two tiers at each of five extra bet levels',
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);
