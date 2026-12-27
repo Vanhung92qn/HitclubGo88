@@ -4388,6 +4388,10 @@ export interface SicboTable {
   } | null
   combos: Array<{ dice: number[]; total: number; type: number; houseNet: number }>
   bestNet: number
+  // Whether THIS version has the Thiềm Thừ bonus (SicboVariant.HasBonus): Tài Phú does, Dragon 2407 does not — its bundle has no gate
+  // bonus at all, so the page draws no bonus picker, no "Có thưởng" filter and no Thiềm Thừ words for it, and the gate refuses 400 to
+  // an order carrying one. Read from the server, never from a gid written here.
+  hasBonus: boolean
   history: Array<{
     gn: number
     dice: number[]

@@ -53,9 +53,20 @@ public sealed record SicboPreview(int[] Dice, int Total, int Type, int[] Winning
 public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar, short gameId = SicboVariants.TaiPhuGameId)
 {
     /// <summary>The version this one serves (<see cref="SicboVariants"/>).</summary>
-    public short GameId { get; } = SicboVariants.Find(gameId) is not null
-        ? gameId
-        : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
+    public SicboVariant Variant { get; } = SicboVariants.Find(gameId)
+        ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "No version of Sicbo has this game id.");
+
+    /// <summary>The version this one serves, by its canonical id.</summary>
+    public short GameId => Variant.GameId;
+
+    /// <summary>
+    /// Whether this version has the Thiềm Thừ bonus at all (<see cref="SicboVariant.HasBonus"/>): Tài Phú does, Dragon does not — its
+    /// bundle has no gate bonus of any kind, so no frame of its client could tell one (HOP-DONG-SICBO-DRAGON.md §11). A version
+    /// without it takes no order carrying one: the page is told so here (the board's <c>hasBonus</c>) and the gate refuses one
+    /// (AdminSicboEndpoints.OrderOf) — a bonus written for 2407 would pay a multiple the client never names and stretch the round's
+    /// schedule (RoundSchedule.TimesFrom).
+    /// </summary>
+    public bool HasBonus => Variant.HasBonus;
 
     /// <summary>
     /// The board (docs/HOP-DONG-SICBO-ADMIN.md §4.1): V301's game.sicbo_admin_table, and, worked out here by the game's own rules
@@ -116,6 +127,8 @@ public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration
 
         board["combos"] = combos;
         board["bestNet"] = AutoLose.MostKept(stakes);
+        // The page draws the bonus picker, the "Có thưởng" filter and the Thiềm Thừ words by this, not by a game id of its own.
+        board["hasBonus"] = HasBonus;
         foreach (var settled in board["history"]?.AsArray() ?? [])
         {
             var dice = DiceOf(settled!["dice"]!.AsArray());

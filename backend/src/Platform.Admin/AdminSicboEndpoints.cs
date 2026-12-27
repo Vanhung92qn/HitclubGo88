@@ -111,7 +111,7 @@ public static class AdminSicboEndpoints
         var sicbo = Sicbo(id, services);
 
         var faces = dice?.Split(',').Select(face => int.TryParse(face, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : 0).ToArray();
-        var order = OrderOf(new SetSicboResultRequest(faces, gate is null && multiple is null ? null : new SicboBonusRequest(gate, multiple), null));
+        var order = OrderOf(new SetSicboResultRequest(faces, gate is null && multiple is null ? null : new SicboBonusRequest(gate, multiple), null), sicbo.HasBonus);
         return order is null
             ? AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request")
             : TypedResults.Ok(await sicbo.PreviewAsync(order, ct).ConfigureAwait(false));
@@ -190,7 +190,7 @@ public static class AdminSicboEndpoints
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
 
-        if (request is null || OrderOf(request) is not { } order || request.Note is { Length: > MaxNoteLength })
+        if (request is null || OrderOf(request, sicbo.HasBonus) is not { } order || request.Note is { Length: > MaxNoteLength })
         {
             return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
         }
@@ -239,10 +239,19 @@ public static class AdminSicboEndpoints
         return SicboOf(id, services) is not null ? null : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
 
-    /// <summary>The request as the game's rules take it: three faces 1..6, a bonus on a gate they win (×2, 5, 10, 88), or null.</summary>
-    private static ResultOrder? OrderOf(SetSicboResultRequest request)
+    /// <summary>
+    /// The request as the game's rules take it: three faces 1..6, a bonus on a gate they win (×2, 5, 10, 88), or null. A version
+    /// without the Thiềm Thừ bonus (<paramref name="hasBonus"/> false: Dragon, whose bundle has no gate bonus at all) takes NO order
+    /// carrying one — it is a bad request, not a bonus quietly dropped: written, it would pay a multiple the client never names.
+    /// </summary>
+    private static ResultOrder? OrderOf(SetSicboResultRequest request, bool hasBonus)
     {
         if (request.Dice is not [var first, var second, var third] || request.Bonus is { Gate: null } or { Multiple: null })
+        {
+            return null;
+        }
+
+        if (!hasBonus && request.Bonus is not null)
         {
             return null;
         }

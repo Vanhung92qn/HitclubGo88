@@ -1552,8 +1552,12 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
   const combos = table?.combos ?? []
   const staked = gates.reduce((s, g) => s + g.stake, 0)
 
+  // Whether THIS version has the Thiềm Thừ bonus, as the server says (SicboVariant.HasBonus, the board's hasBonus): Dragon's bundle has
+  // no gate bonus at all, so its page draws no picker, no "Có thưởng" filter and no Thiềm Thừ words — and the gate refuses an order
+  // carrying one. Before the first board arrives nothing of the bonus is drawn either.
+  const hasBonus = table?.hasBonus === true
   // A bonus may go on a winning double, two-dice combination or total of the chosen dice.
-  const bonusGates = useMemo(() => gates.filter((g) => BONUS_KINDS.has(g.kind) && lit(g.gate, pick)), [gates, pick])
+  const bonusGates = useMemo(() => (hasBonus ? gates.filter((g) => BONUS_KINDS.has(g.kind) && lit(g.gate, pick)) : []), [hasBonus, gates, pick])
   useEffect(() => {
     if (bonus && !bonusGates.some((g) => g.gate === bonus.gate)) setBonus(null)
   }, [bonus, bonusGates])
@@ -1579,7 +1583,7 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
   const boardBonus = shownBoard === 'round' ? (round?.bonus ?? null) : bonus
 
   const shownHistory = history.filter((h) =>
-    filter === 'all' ? true : filter === 'bets' ? h.players > 0 : filter === 'steered' ? h.steered || h.lever !== null : h.bonus !== null,
+    filter === 'all' ? true : filter === 'bets' ? h.players > 0 : filter === 'steered' ? h.steered || h.lever !== null : hasBonus && h.bonus !== null,
   )
   const freshGn = useRef<number | null>(null)
   const firstGn = history[0]?.gn ?? null
@@ -1876,9 +1880,10 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
               <div className="tp-pickline">
                 <span className="tot">{totalOf(pick)}</span>
                 <span className={`tp-type t${typeOf(pick)}`}>{TYPE_NAMES[typeOf(pick)]}</span>
-                {bonus ? <BonusTag bonus={bonus} nameOf={nameOf} /> : <span className="tp-dim">không thưởng</span>}
+                {!hasBonus ? null : bonus ? <BonusTag bonus={bonus} nameOf={nameOf} /> : <span className="tp-dim">không thưởng</span>}
                 <span className="tp-dim">· {previewFresh ? `${preview.winning.length} cửa thắng` : '…'}</span>
               </div>
+              {hasBonus ? (
               <div className="tp-bonuspick">
                 <span className="tp-kicker">Thưởng Thiềm Thừ (tuỳ chọn, chỉ ở cửa thắng Đôi · Cặp số · Tổng)</span>
                 <div className="tp-chiprow">
@@ -1915,6 +1920,7 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
                   </div>
                 ) : null}
               </div>
+              ) : null}
               <input className="input tp-note" placeholder="Ghi chú (không bắt buộc)" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
               <div className="tp-actions">
                 <button type="button" className="tp-cta" disabled={busy || !settable} onClick={() => void setResult()}>
@@ -2193,7 +2199,7 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
             aside={
               <>
                 <div className="tp-filters" role="group" aria-label="Lọc lịch sử">
-                  {HISTORY_FILTERS.map(([k, text]) => (
+                  {HISTORY_FILTERS.filter(([k]) => hasBonus || k !== 'bonus').map(([k, text]) => (
                     <button key={k} type="button" className={filter === k ? 'on' : undefined} onClick={() => setFilter(k)}>
                       {text}
                     </button>
