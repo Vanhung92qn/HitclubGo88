@@ -405,7 +405,7 @@ Như Bát Môn §9: `[5,{cmd:317, As:{…}}]` trên socket card mỗi khi số d
 |---|---|---|
 | Lịch sử cược | `showData(GAMEID.RUSSIAN_ROULETTE)` = `vgmn_98` (PMG:67; BHI kế thừa `SlotLSCView`) | Tuyến C7a thêm nhánh `vgmn_98`, bảng dưới |
 | Xếp hạng | `GET {urlRanking}top/vgmn_98/daily/win` (LBD:23-35) ⇒ `data[].{fullname, total}` | Tuyến C7c thêm nhánh `vgmn_98` |
-| Luật | `PopupFAQRemote` khoá `"RussianRoulette"` (PMG:60) | Một trang ảnh (luật + bảng trả + hũ), như 601 [câu 9] |
+| Luật | `PopupFAQRemote` khoá `"RussianRoulette"` (PMG:60) | Một trang ảnh 1120×510 (luật + bảng trả + hũ), như 601 [câu 9]: `tools/faq-images/russianroulette.json` ⇒ `russianroulette-rules-landscape`, phục vụ ở `/faq/<ảnh>-<sha8>.png` |
 | Thống kê | Dựng từ `htr` của `8000` (STA, PST) | Không REST |
 
 **Dòng lịch sử cược** [ĐỊNH NGHĨA, theo C7a]: một dòng mỗi **ván** của người đó, mới trước.
@@ -503,6 +503,8 @@ cơ sở dữ liệu, 8 cửa với tiền thật, lưới **12 kết quả** k�
 đặt kết quả, hũ và lệnh nổ từng viên. 611 vào `AutoLose.tsx` và chuyển từ `WaitingForTheirPage` sang `Popped` ở
 `JackpotPopAdminSwitchTests`. Kiểm: `RussianRouletteAdminTests` 12/12, `JackpotPopAdminSwitchTests` 25/25 trên PostgreSQL thật,
 `AdminHostListingTests` 2/2 (đóng băng lại hai danh sách), `npm run build` sạch, chụp trang bằng trình duyệt ẩn 390×844 và 1440×900 hai nền.
+
+**Gói 4 — đã làm** [2026-12-27]: bước 8 phần còn lại — **ảnh luật** và tài liệu. Client không mang ảnh luật nào cho game này (mục 1), nên server tự vẽ một trang: `tools/faq-images/russianroulette.json` (chữ của mình, mọi số ghim vào mã) ⇒ `russianroulette-rules-landscape` **1120×510**, nhúng trong `Platform.Api` và phục vụ ở `/faq/<ảnh>-<sha8>.png`; khoá `RussianRoulette` vào `SimmsJsonFaq.Entries` nên `popupFAQRemoteConfig` của profile trỏ nút "Luật chơi" vào đó. Kích thước lấy từ chính prefab của game (`_frompack/RRPopupFAQRemote.prefab`: khung nội dung 1130×510, sprite **RAW** ⇒ ảnh hiện nguyên cỡ, không mask) — game tự dựng prefab của nó như Long Tu, nên `path`/`pathPortrait` không được đọc. Kiểm: `RussianRouletteRulesImageTests` + `FaqImagesTests` 23/23, `Platform.Api.Tests` trọn bộ 195/195 (`GenerationBFaqTests` đếm 27 ảnh, kiểm 12 ô của mục khoá), và **bước 7 mới của pha `russianroulette-flow`**: mở nút Luật chơi trên màn hình thật, api trả 200 đúng tên mang sha8 của chính tệp trong repo, popup vẽ đủ 1120×510 không co — **10/10 PASS mỗi cổng**, đối soát sạch.
 
 ## 16. Lead đã chốt (2026-12-27)
 

@@ -10,6 +10,28 @@ Mục mới nhất ở trên cùng.
 - **Lượt đối soát đầu chờ 6 phút** chạy đúng (Hitclub worker lên 11:05, lượt đầu 11:10:59, sạch); máy dò không còn báo DB quá hạn như lượt 20.
 - **Khách ảo của Number Game 609 chỉ hiện khi có trang 609 đang mở**: bảng "Vé cược" không lưu ở đâu, nên `game.virtual_table_shown` không có dòng 609. Muốn xem thì vào bàn, đừng tìm trong DB.
 
+## 2026-12-27 — Cò Quay Nga 611: ảnh luật và tài liệu (chat 24, gói 4)
+
+- **Việc**: bước 8 còn lại của phiếu 24 — ảnh luật của 611 (hợp đồng `docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md` mục 10, câu 9 của lead) và
+  dòng 611 ở bảng mã chuẩn. Client **không có** ảnh luật cho game này: bàn chỉ in hệ số (1:2, 1:6), nút "Luật chơi" tải ảnh từ server.
+- **Tệp chính**: `tools/faq-images/russianroulette.json` (chữ của mình, mọi số ghim vào mã) ⇒
+  `Platform.Api/Dialects/SimmsJson/Faq/russianroulette-rules-landscape.png` + khoá `russianroulette.lock.json`;
+  khoá `RussianRoulette` vào `SimmsJsonFaq.Entries`; `RussianRouletteRulesImageTests`, `FaqImagesTests`, `GenerationBFaqTests`;
+  bước 7 mới của `e2e/genb-russianroulette-flow.mjs`; `docs/cong/README.md` §5, `docs/THUAT-NGU.md`.
+- **Nghiệp vụ**: một trang ngang 1120×510, hai cột — cách chơi, tiền nhận về | hũ, ai được chia. Trang **không hứa kiểm chứng SHA-256**:
+  ván bị lái thì `md5` không khớp (mục 7), nên không viết câu nào về chuyện đó. Ba cuộn cùng hình thì nổ hũ là đúng ở mọi ván có nổ —
+  chuyện "chỉ nổ khi admin ra lệnh" không nói với người chơi, như Bát Môn.
+- **Cạm bẫy**:
+  - Cỡ ảnh lấy từ **prefab của chính game** (`_frompack/RRPopupFAQRemote.prefab`): khung nội dung 1130×510, sprite `sizeMode` **RAW** và
+    **không có mask** ⇒ ảnh to hơn khung sẽ tràn ra ngoài popup. 611 tự dựng prefab của nó như Long Tu nên `path`/`pathPortrait` của
+    mục khoá không được đọc; prefab này cũng **không nối** `nodePages`, nên số trang luôn null (e2e phải kỳ vọng đúng thế).
+  - `render.mjs` vẽ **mọi** manifest mỗi lần chạy: cùng bản Chrome (159.0.8154.113) thì ảnh và khoá của các game khác ra đúng từng byte,
+    `git status` chỉ thấy ba tệp mới. Khác bản Chrome sẽ sinh một đợt thay đổi lạ — kiểm `browser` trong `*.lock.json` trước khi chạy.
+  - Lần chạy đầu `txmd5-rules-portrait` báo "two draws differ" ⇒ **nothing written**; chạy lại là xong (lead đã dặn).
+- **Kiểm**: `FaqImagesTests` + `RussianRouletteRulesImageTests` 23/23; `Platform.Api.Tests` trọn bộ 195/195; pha `russianroulette-flow`
+  trên client thật **10/10 PASS ở cả hai cổng** (bước 7: api trả 200 đúng tên mang sha8 của tệp trong repo, popup vẽ đủ 1120×510,
+  không mũi tên, không số trang), đối soát của worker sạch ở cả hai lượt.
+
 ## 2026-12-27 — Plinko 608: bảng xếp hạng ngày, có 20 người ảo (lead, V847)
 
 - **Việc**: nút cúp của Plinko mở bảng xếp hạng có bộ chọn ngày (`gid=vgs_270&date=`), server trả danh sách rỗng. Nay có tiền ròng trong ngày của từng người và 20 người ảo, như Aviator và Đào Vàng.

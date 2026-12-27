@@ -92,6 +92,9 @@ internal static class SimmsJsonFaq
     /// <c>GAMEID.LONG_TU</c> and in landscape alone. Its <c>path</c> and <c>pathPortrait</c> go unread: the game instantiates its own
     /// prefab (<c>longtu/_frompack/PopupFAQLongTu.prefab</c>, the same in both clients) and only sets the id on it. That prefab's scroll
     /// view shows 1255x535 with the sprite in RAW size, so the image is shown whole and unscaled.</item>
+    /// <item><c>RussianRoulette</c>: Cò Quay Nga 611's rules button (RRPopupManager.showHelpPopup, T668 of both clients), in landscape
+    /// alone. Like Long Tu, the game instantiates its own prefab (<c>russianroulette/_frompack/RRPopupFAQRemote.prefab</c>) and only sets
+    /// the id on it, so neither path is read; that prefab shows the image in RAW size, unscaled, in a content node 1130x510.</item>
     /// <item>The eight C5 tables' "LUẬT CHƠI" (T067/C5GameAdapter.ts showGuide :320-334, both clients), in landscape alone, each under the key
     /// the client falls back to while its <c>c5Config</c> entry sends an empty <c>faqKey</c>: its FAQ_KEY table (:59-65, note the capital C of
     /// <c>C5XocDiaLiveBigWin</c>), or "c5" and the table's name in C5Game (:20-31, :311-318).</item>
@@ -112,6 +115,7 @@ internal static class SimmsJsonFaq
         ("hacHong", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote", ["hachong-rules-landscape", "hachong-hu-landscape"], []),
         ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-landscape"], ["live-taixiu-portrait"]),
         ("vgmn_203", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["longtu-rules-landscape"], []),
+        ("RussianRoulette", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["russianroulette-rules-landscape"], []),
         ("c5BaccaratLongBao", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-long-bao-landscape"], []),
         ("c5BaccaratBigWin", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-baccarat-landscape"], []),
         ("c5RongHo", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-rongho-landscape"], []),

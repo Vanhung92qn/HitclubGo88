@@ -10,7 +10,8 @@ namespace Platform.GameHost.Tests;
 /// xocdia.json: Xóc Đĩa 2009, docs/cong/go88/HOP-DONG-XOC-DIA.md §20; aviator.json: Aviator, docs/cong/go88/HOP-DONG-AVIATOR.md §1;
 /// live.json: Live Tài Xỉu 2305 and the eight C5 tables, docs/cong/THIET-KE-C5-DOI-B.md §2.15;
 /// batmon.json: Bát Môn 601, docs/cong/go88/HOP-DONG-BAT-MON.md §2; longtu.json: Long Tu 612, docs/cong/go88/HOP-DONG-LONG-TU.md §10;
-/// daovang.json: Đào Vàng 607, docs/cong/go88/HOP-DONG-DAO-VANG.md §16; plinko.json: Plinko 608, docs/cong/go88/HOP-DONG-PLINKO.md §16):
+/// daovang.json: Đào Vàng 607, docs/cong/go88/HOP-DONG-DAO-VANG.md §16; plinko.json: Plinko 608, docs/cong/go88/HOP-DONG-PLINKO.md §16;
+/// russianroulette.json: Cò Quay Nga 611, docs/cong/go88/HOP-DONG-CO-QUAY-NGA.md §10):
 /// render.mjs draws each one's images and writes its lock beside them
 /// (backend/src/Platform.Api/Dialects/SimmsJson/Faq/&lt;manifest&gt;.lock.json). Here, for each: every line names a source that exists
 /// and fills only what render.mjs fills, and the images are the ones drawn from the sources as they are now — a line, the template, the
@@ -18,15 +19,16 @@ namespace Platform.GameHost.Tests;
 /// Tốc MD5's, Xóc Đĩa 2009's, Aviator's and Bát Môn's numbers to the code (<see cref="TaiXiuMd5RulesImageTests"/>,
 /// <see cref="LoDeMd5RulesImageTests"/>, <see cref="XocDiaRulesImageTests"/>, <see cref="AviatorRulesImageTests"/>,
 /// <see cref="BatMonRulesImageTests"/>, <see cref="HacHongRulesImageTests"/>, <see cref="LongTuRulesImageTests"/>, <see cref="DaoVangRulesImageTests"/>,
-/// <see cref="PlinkoRulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup (<see cref="TaiXiuRulesImageTests"/>).
+/// <see cref="PlinkoRulesImageTests"/>, <see cref="RussianRouletteRulesImageTests"/>), Tài Xỉu 100's text to the operator's own popup
+/// (<see cref="TaiXiuRulesImageTests"/>).
 /// </summary>
 public sealed partial class FaqImagesTests
 {
     /// <summary>Every manifest, by its file's name without <c>.json</c>: one more in the folder and not here fails.</summary>
-    private static readonly string[] Names = ["aviator", "batmon", "baucuabonus", "daovang", "hachong", "live", "lodest", "longtu", "plinko", "taixiu", "txmd5", "xocdia"];
+    private static readonly string[] Names = ["aviator", "batmon", "baucuabonus", "daovang", "hachong", "live", "lodest", "longtu", "plinko", "russianroulette", "taixiu", "txmd5", "xocdia"];
 
     /// <summary>What each manifest holds at least, seen by the test: its lines, and its sources in this repository.</summary>
-    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["baucuabonus"] = (15, 20), ["daovang"] = (16, 30), ["hachong"] = (15, 38), ["live"] = (60, 150), ["lodest"] = (15, 25), ["longtu"] = (15, 40), ["plinko"] = (15, 15), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
+    private static readonly Dictionary<string, (int Lines, int Sources)> Least = new(StringComparer.Ordinal) { ["aviator"] = (15, 25), ["batmon"] = (14, 36), ["baucuabonus"] = (15, 20), ["daovang"] = (16, 30), ["hachong"] = (15, 38), ["live"] = (60, 150), ["lodest"] = (15, 25), ["longtu"] = (15, 40), ["plinko"] = (15, 15), ["russianroulette"] = (14, 25), ["taixiu"] = (7, 7), ["txmd5"] = (15, 25), ["xocdia"] = (24, 40) };
 
     public static TheoryData<string> Manifests() => new(Names);
 
@@ -53,6 +55,7 @@ public sealed partial class FaqImagesTests
         Assert.Contains("hachong-hu-landscape", drawn);
         Assert.Contains("live-roulette-landscape", drawn);
         Assert.Contains("longtu-rules-landscape", drawn);
+        Assert.Contains("russianroulette-rules-landscape", drawn);
         Assert.Contains("taixiu-rules-landscape", drawn);
         Assert.Contains("txmd5-rules-landscape", drawn);
         Assert.Contains("xocdia-hu-landscape", drawn);
