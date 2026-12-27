@@ -1354,6 +1354,7 @@ internal static class HistoryWords
         623 => "Linh Châu Ất Tỵ",        // the lobby's gameName of kts_9848 (go88 :183, hitclub :173), icon linhchauatty
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
+        629 => "Cung Hỷ Phát Tài",       // gameNameConvert "FortuneGong:FortuneGong" (Go88 :141, Hitclub :142); the lobby's tile says "FortuneGong"
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
         628 => "Kho Báu Tứ Linh",        // the lobby's gameName of kts_9991, "Kho báu tứ linh" (go88 and hitclub), each word capitalised
         630 => "Bí Mật Cleopatra",       // gameNameConvert "AiCap:Bi Mat Cleopatra" (T606/GamePlayManager.ts:134, both portals)
@@ -1404,6 +1405,7 @@ internal static class HistoryWords
         623 => "AT",      // Ất Tỵ: "LC" of Linh Châu is already Xóc Đĩa Live's (LiveCodeOf 322), and no two codes repeat
         624 => "AK",
         625 => "ST",
+        629 => "CH",
         627 => "NL",
         628 => "TL",
         630 => "CL",
@@ -1431,6 +1433,7 @@ internal static class HistoryWords
         623 => LinhChauResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
+        629 => CungHyPhatTaiResult(freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
         628 => TuLinhResult(option, freeSpins, tiers, freeSteps),
         630 => CleopatraResult(gamble, freeSpins, picked, tiers),
@@ -1524,6 +1527,22 @@ internal static class HistoryWords
                 : "Chim Thần Nhả Ngọc");
         }
 
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Cung Hỷ Phát Tài's free round, which the bonus bar's Gong opens ("10 lượt quay miễn phí", TutorialText9968.json
+    // INTRO_GONG), and the four jackpots the wheel pops once that round is over - only the free round reaches them, because the
+    // bar locks cells 2 and 4 to the jackpot and unlocks them there (UN_LOCK_JACKPOT). The credits the Gong collects, the
+    // multiplier and the stacked Wilds are the spins' own: the line does not tell them.
+    private static string? CungHyPhatTaiResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng quay miễn phí");
+        }
+
+        said.AddRange(tiers.Select(tier => "Nổ hũ " + JackpotTiers.Name((JackpotTier)tier)));
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 

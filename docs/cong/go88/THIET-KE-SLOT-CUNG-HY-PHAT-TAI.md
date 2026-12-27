@@ -214,10 +214,13 @@ Dùng nguyên của họ: không thêm gì.
   khoá, **vòng thường không bao giờ trả hũ** (quét 250 000 lượt, có đếm số Chiêng đã nhìn thấy để chứng minh không quét
   nhầm chỗ), auto thua kết thúc phiên, lệnh nổ hũ ra đúng bậc, `betId` `"11"`…`"61"`, mọi mức cược góp và gieo mầm cùng
   tỉ lệ.
+- `Platform.GameHost.Tests/Slots/CungHyPhatTaiFramesTests`: phát lại **cả vòng miễn phí 12 bước** của bản ghi thật qua
+  luật rồi dựng khung, so **từng khoá** với bản ghi; cộng bài vào lại giữa vòng miễn phí, vào lại khi đang nợ vòng quay
+  hũ, và lịch sử (lưới theo guồng, thanh thưởng trong `extraData`, khoá quỹ của cú nổ).
 - `Games.Slots.Tests/CungHyPhatTaiRtpTests`: 94,99 % trên 2 000 000 lượt, kèm biên cho từng thành phần, và
   `The_game_itself_plays_what_this_measure_plays` — 20 000 phiên chạy qua chính `CungHyPhatTaiGame.Spin`/`Advance` phải ra
   **đúng cùng số xu và cùng số cú nổ** như vòng lặp đo, nên phép đo không thể trôi khỏi luật.
 
 ## 12. Còn lại
 
-Gói C (khung dây, sảnh, lịch sử) · gói D (migration V1050) · gói E (trang admin) · e2e trên client thật hai cổng.
+Gói E (trang admin) · e2e trên client thật hai cổng.

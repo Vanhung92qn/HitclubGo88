@@ -9,8 +9,10 @@ namespace Games.Slots.CungHyPhatTai;
 /// <para>
 /// 🔴 Cells 1 and 3 are ALWAYS the jackpot, and the normal round cannot reach them: the client locks them there
 /// (T534/MiniReel9968.js:
-/// <c>n = 1 === e || 3 === e</c> locks those two, and T531/FreeGameDirector9968.js alone sends <c>UNBLOCK_JACKPOT</c>), and all
-/// thirty-five recorded bars of _frompack/TutorialData9968.json hold "JP" in both. The normal round therefore never reaches a
+/// <c>n = 1 === e || 3 === e</c> locks those two, and T531/FreeGameDirector9968.js alone sends <c>UNBLOCK_JACKPOT</c>), and
+/// thirty-five of the thirty-eight recorded bars of _frompack/TutorialData9968.json hold "JP" in both. The other three are one
+/// step, the tutorial's first demo, where the client has not unlocked the two cells yet (TutorialText9968.json
+/// UN_LOCK_JACKPOT: "Bảng thưởng khi vào vòng quay miễn phí sẽ kích hoạt ở cột 2 và 4"). The normal round therefore never reaches a
 /// jackpot at all: the Gong lands only on reels 0, 2 and 4 of a paid spin (<see cref="CungHyPhatTaiReels"/>), and a paid spin's
 /// three open cells hold no jackpot. The jackpot is a free-round feature, exactly as Sprites/_2/Info_3.png says.
 /// </para>

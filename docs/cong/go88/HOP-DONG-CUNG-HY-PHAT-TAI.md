@@ -140,7 +140,10 @@ mầm GRAND 100 000 xu, và thứ tự "vòng quay hũ chạy sau cùng".
 
 Năm ô, ô `i` nằm trên guồng `i`. Giá trị trên dây: một chuỗi số (tiền thưởng, tính bằng **xu**), `"FR"`, hoặc `"JP"`.
 
-🔴 **Ô 1 và ô 3 (đếm từ 0) LUÔN là `"JP"`** — 35/35 thanh trong TDATA. Client khoá đúng hai ô ấy
+🔴 **Ô 1 và ô 3 (đếm từ 0) LUÔN là `"JP"`** — 35/38 thanh trong TDATA; ba thanh còn lại đều là **một bước duy nhất**,
+bước demo đầu của nhóm 0 (`["FR","0","100","0","100"]`), nơi hướng dẫn chưa mở khoá hai ô ("Bảng thưởng khi vào vòng quay
+miễn phí sẽ kích hoạt ở cột 2 và 4", `TutorialText9968.json` `UN_LOCK_JACKPOT`). Server của ta gửi `"JP"` ở cả hai ô, mọi
+lúc. Client khoá đúng hai ô ấy
 (`S/T534/MiniReel9968.js`: `n = 1 === e || 3 === e`), và **chỉ** `S/T531/FreeGameDirector9968.js` gửi `UNBLOCK_JACKPOT`
 ⇒ vòng thường không với tới hũ. `S/T529/MiniTableBetHistory9968.js` ở chế độ `"normal"` cũng **tự vẽ "JP"** vào hai ô ấy
 bất kể server gửi gì.
@@ -214,3 +217,19 @@ Bản này **không xin** loại tài khoản hay loại tham chiếu mới: nó
 67 (`Cc30SlotJackpot`), tham chiếu `LedgerReferenceKind` 25 (`Cc30SlotSession`), khoá chống trùng
 `cc30slot:<phiên>:<bước>`, bảng `game.cc30_slot_*`. V1050 **không có DDL**, chỉ ba bảng tham chiếu: 24 dòng
 `game.cc30_slot_pool` (gid 629), `game.game_switch` 629 đóng, `game.session_game` 629.
+
+Khung dây (gói C) nằm ở `Platform.GameHost/Games/Slots/CungHyPhatTai/CungHyPhatTaiFrames.cs`, cắm vào nền ở đúng sáu chỗ:
+
+| Tệp | Dòng thêm |
+|---|---|
+| `Platform.GameHost/Games/Slots/Cc30/Cc30SlotHosting.cs` | `CungHyPhatTaiGame.Gid => (new CungHyPhatTaiGame(), new CungHyPhatTaiFrames())` |
+| `Platform.GameHost/Games/Slots/Cc30/Cc30LobbyTiles.cs` | ô sảnh `kts_9968`, mức 3–6, khoá `FTGONG_JP_<mức>_GRAND` |
+| `Platform.Infrastructure/Hosting/WireDialect.cs` | 629 vào `PortalGames` của `SimmsJson` |
+| `Platform.Api/.../SimmsJsonRest.AllGamesHistory.cs` | `[629] = new("kts_9968", "FortuneGong:FortuneGong")` |
+| `Platform.Infrastructure/Lobby/HistoryRounds.cs` | tên "Cung Hỷ Phát Tài", mã ván `CH`, câu kết quả |
+| `Platform.Identity.Tests/GenBAllGamesGuardTests.cs` | `[629] = LedgerReferenceKind.Cc30SlotSession` |
+
+Ba ô của khung khác bản ghi cũ, mỗi ô một lý do, và đều có bài kiểm riêng
+(`Platform.GameHost.Tests/Slots/CungHyPhatTaiFramesTests`): `betId` `"51"` chứ không `"50"` (§3), `nudge` luôn
+`[6,6,6,6,6]` (§7), và `jpInfo` ghi số nguyên chứ không phải `1.0000025E9` của Java — client đọc bằng `Number()` nên là
+cùng một số.

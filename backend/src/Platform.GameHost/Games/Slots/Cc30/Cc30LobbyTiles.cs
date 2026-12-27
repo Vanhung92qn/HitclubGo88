@@ -1,6 +1,7 @@
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
 using Games.Slots.Cleopatra;
+using Games.Slots.CungHyPhatTai;
 using Games.Slots.LinhChau;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
@@ -11,6 +12,7 @@ using Games.Slots.TuLinh;
 using Games.Slots.Witcher;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
 using Platform.GameHost.Games.Slots.Cleopatra;
+using Platform.GameHost.Games.Slots.CungHyPhatTai;
 using Platform.GameHost.Games.Slots.LinhChau;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
@@ -73,6 +75,10 @@ internal static class Cc30LobbyTiles
         // (LobbyViewController.ts:1170-1193 takes a[a.length - 1]). The union is 1, 2, 3, 5 and 6; levels 4, 7 and 8 keep pools the
         // lobby never shows (docs/cong/go88/HOP-DONG-KHO-BAU-TU-LINH.md §7 — the ticket's "1, 2, 5, 6" left level 3 out).
         new(TuLinhGame.Gid, "kts_9991", level => level is 1 or 2 or 3 or 5 or 6, level => Cc30SlotFrame.PoolKey(TuLinhFrames.Prefix, level, JackpotTier.Grand)),
+        // Cung Hỷ Phát Tài keeps a pool at every bet level: its four bet tabs read FTGONG_JP_3_GRAND to _6_GRAND
+        // (go88.capturedLobby.json :166, :397, :658, :859; hitclub.capturedLobby.json :156, :393, :660, :877) and the jackpot table
+        // reads the last three of them (jackpotConfig.json, kts_9968). Levels 1 and 2 are played for, never shown.
+        new(CungHyPhatTaiGame.Gid, "kts_9968", level => level is >= 3 and <= 6, level => CungHyPhatTaiFrames.PoolKeyAt(level, JackpotTier.Grand)),
 
         // Nhịp Điệu Sân Cỏ (T589/LobbyConstants.ts:63 SOCCER_BEAST): its four bet tabs read levels 6 to 9 (go88.capturedLobby.json :268,
         // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) and the jackpot table reads the tenth, 9710_a_GRAND

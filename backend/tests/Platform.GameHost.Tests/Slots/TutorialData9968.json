@@ -1,0 +1,2339 @@
+[
+  [
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "7",
+                "5",
+                "4",
+                "9",
+                "5",
+                "Q",
+                "3",
+                "5",
+                "7",
+                "Q",
+                "4",
+                "2",
+                "2",
+                "7",
+                "5"
+              ],
+              "wAmt": 60000,
+              "pLines": [
+                "1;3;20000.00;5",
+                "40;3;20000.00;5",
+                "41;3;20000.00;5"
+              ],
+              "bRoll": [
+                "FR",
+                "0",
+                "100",
+                "0",
+                "100"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---3c380660-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "FR",
+              "0",
+              "100",
+              "0",
+              "100"
+            ],
+            "nbRoll": [
+              "FR",
+              "0",
+              "100",
+              "0",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "81024148-01d6-48d6-8708-9d627e1d4d25",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---3c380660-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 1,
+          "betId": "40",
+          "winAmount": 60000,
+          "normalGameMatrix": [
+            "7",
+            "5",
+            "4",
+            "9",
+            "5",
+            "Q",
+            "3",
+            "5",
+            "7",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "1;3;20000.00;5",
+            "40;3;20000.00;5",
+            "41;3;20000.00;5"
+          ],
+          "normalGameWinAmount": 60000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "bt": 1608806341108,
+          "rt": 1608806341111,
+          "stateType": "9968",
+          "wallet": [
+            {
+              "version": 1608806311037,
+              "amount": 100000000,
+              "availableAmount": 100000000,
+              "rt": 1608806341057,
+              "stateType": "wallet-type",
+              "snT": 1608806341057
+            },
+            {
+              "version": 1608806341086,
+              "amount": 99900000,
+              "availableAmount": 99900000,
+              "rt": 1608806341092,
+              "stateType": "wallet-type",
+              "snT": 1608806341092
+            },
+            {
+              "version": 1608806341103,
+              "amount": 99960000,
+              "availableAmount": 99960000,
+              "rt": 1608806341108,
+              "stateType": "wallet-type",
+              "snT": 1608806341108
+            },
+            {
+              "version": 1608806341103,
+              "amount": 99960000,
+              "availableAmount": 99960000,
+              "rt": 1608806342121,
+              "stateType": "wallet-type",
+              "snT": 1608806342121
+            }
+          ],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000000000",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200000000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806343648"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "7",
+                "8",
+                "4",
+                "9",
+                "6",
+                "Q",
+                "K",
+                "L",
+                "K",
+                "Q",
+                "4",
+                "2",
+                "2",
+                "7",
+                "5"
+              ],
+              "fg": 10,
+              "bRoll": [
+                "200",
+                "JP",
+                "FR",
+                "JP",
+                "100"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "0;C",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ],
+              "feature": 1
+            },
+            "commandId": "9968---3e0bdc00-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---3e0bdc00-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 1,
+          "betId": "50",
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 10,
+          "freeGameTotal": 10,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806344210,
+          "rt": 1608806344213,
+          "stateType": "9968",
+          "wallet": [
+            {
+              "version": 1608806344178,
+              "amount": 99460000,
+              "availableAmount": 99460000,
+              "rt": 1608806344203,
+              "stateType": "wallet-type",
+              "snT": 1608806344203
+            },
+            {
+              "version": 1608806344178,
+              "amount": 99460000,
+              "availableAmount": 99460000,
+              "rt": 1608806345211,
+              "stateType": "wallet-type",
+              "snT": 1608806345211
+            }
+          ],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "7",
+                "5",
+                "Q",
+                "2",
+                "3",
+                "2",
+                "9",
+                "4",
+                "7",
+                "4",
+                "8",
+                "3",
+                "3",
+                "5",
+                "9"
+              ],
+              "bRoll": [
+                "100",
+                "JP",
+                "FR",
+                "JP",
+                "100"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---3fe508d0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "100",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---3fe508d0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 2,
+          "betId": "50",
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 9,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "7",
+            "5",
+            "Q",
+            "2",
+            "3",
+            "2",
+            "9",
+            "4",
+            "7",
+            "4",
+            "8",
+            "3",
+            "3",
+            "5",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806347251,
+          "rt": 1608806347254,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "8",
+                "3",
+                "4",
+                "2",
+                "7",
+                "5",
+                "2",
+                "6",
+                "8",
+                "9",
+                "Q",
+                "7",
+                "4",
+                "2",
+                "9"
+              ],
+              "bRoll": [
+                "100",
+                "JP",
+                "100",
+                "JP",
+                "FR"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---408407f0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "100",
+              "JP",
+              "100",
+              "JP",
+              "FR"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---408407f0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 3,
+          "betId": "50",
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 8,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "8",
+            "3",
+            "4",
+            "2",
+            "7",
+            "5",
+            "2",
+            "6",
+            "8",
+            "9",
+            "Q",
+            "7",
+            "4",
+            "2",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806348285,
+          "rt": 1608806348287,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "K",
+                "K",
+                "L",
+                "2",
+                "Q",
+                "5",
+                "Q",
+                "6",
+                "8",
+                "4",
+                "Q",
+                "7",
+                "K",
+                "K",
+                "K"
+              ],
+              "wAmt": 10850000,
+              "crAmt": 1000,
+              "pLines": [
+                "5;5;250000.00;Q",
+                "12;5;250000.00;Q",
+                "16;5;250000.00;Q",
+                "37;3;50000.00;Q",
+                "44;3;50000.00;Q"
+              ],
+              "bRoll": [
+                "1000",
+                "JP",
+                "500",
+                "JP",
+                "250"
+              ],
+              "mul": 1,
+              "swf": [
+                "0;C",
+                "9;0",
+                "9;0",
+                "9;0",
+                "0;A1"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                2
+              ]
+            },
+            "commandId": "9968---4121f5a0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "1000",
+              "JP",
+              "500",
+              "JP",
+              "250"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "crAmt": 1000,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "0;C",
+              "9;0",
+              "9;0",
+              "9;0",
+              "0;A1"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---4121f5a0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 4,
+          "betId": "50",
+          "winAmount": 10850000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 7,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "K",
+            "K",
+            "L",
+            "2",
+            "Q",
+            "5",
+            "Q",
+            "6",
+            "8",
+            "4",
+            "Q",
+            "7",
+            "K",
+            "K",
+            "K"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "5;5;250000.00;Q",
+            "12;5;250000.00;Q",
+            "16;5;250000.00;Q",
+            "37;3;50000.00;Q",
+            "44;3;50000.00;Q"
+          ],
+          "freeGameWinAmount": 10850000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806349320,
+          "rt": 1608806349323,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "5",
+                "7",
+                "7",
+                "4",
+                "7",
+                "5",
+                "7",
+                "5",
+                "7",
+                "5",
+                "3",
+                "Q",
+                "K",
+                "K",
+                "L"
+              ],
+              "wAmt": 21400000,
+              "crAmt": 2000,
+              "pLines": [
+                "5;3;50000.00;7",
+                "13;3;50000.00;7",
+                "16;3;50000.00;7",
+                "17;3;50000.00;7",
+                "26;3;100000.00;5",
+                "32;5;1000000.00;5",
+                "37;3;50000.00;7",
+                "45;3;50000.00;7"
+              ],
+              "bRoll": [
+                "1250",
+                "JP",
+                "100",
+                "JP",
+                "500"
+              ],
+              "mul": 4,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "0;C"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                9
+              ]
+            },
+            "commandId": "9968---41c03170-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "1250",
+              "JP",
+              "100",
+              "JP",
+              "500"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 4,
+            "crAmt": 2000,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "0;C"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---41c03170-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 5,
+          "betId": "50",
+          "winAmount": 32250000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 6,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "5",
+            "7",
+            "7",
+            "4",
+            "7",
+            "5",
+            "7",
+            "5",
+            "7",
+            "5",
+            "3",
+            "Q",
+            "K",
+            "K",
+            "L"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "5;3;50000.00;7",
+            "13;3;50000.00;7",
+            "16;3;50000.00;7",
+            "17;3;50000.00;7",
+            "26;3;100000.00;5",
+            "32;5;1000000.00;5",
+            "37;3;50000.00;7",
+            "45;3;50000.00;7"
+          ],
+          "freeGameWinAmount": 32250000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806350354,
+          "rt": 1608806350357,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "7",
+                "8",
+                "9",
+                "4",
+                "7",
+                "Q",
+                "Q",
+                "3",
+                "5",
+                "Q",
+                "9",
+                "2",
+                "2",
+                "7",
+                "9"
+              ],
+              "bRoll": [
+                "100",
+                "JP",
+                "JP",
+                "JP",
+                "100"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---425da9f0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "100",
+              "JP",
+              "JP",
+              "JP",
+              "100"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---425da9f0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 6,
+          "betId": "50",
+          "winAmount": 32250000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 5,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "7",
+            "8",
+            "9",
+            "4",
+            "7",
+            "Q",
+            "Q",
+            "3",
+            "5",
+            "Q",
+            "9",
+            "2",
+            "2",
+            "7",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 32250000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806351390,
+          "rt": 1608806351393,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "5",
+                "2",
+                "4",
+                "4",
+                "Q",
+                "6",
+                "8",
+                "7",
+                "5",
+                "5",
+                "9",
+                "Q",
+                "2",
+                "7",
+                "9"
+              ],
+              "bRoll": [
+                "FR",
+                "JP",
+                "JP",
+                "JP",
+                "100"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---42fb97a0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "FR",
+              "JP",
+              "JP",
+              "JP",
+              "100"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---42fb97a0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 7,
+          "betId": "50",
+          "winAmount": 32250000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 4,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "5",
+            "2",
+            "4",
+            "4",
+            "Q",
+            "6",
+            "8",
+            "7",
+            "5",
+            "5",
+            "9",
+            "Q",
+            "2",
+            "7",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 32250000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806352420,
+          "rt": 1608806352423,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "K",
+                "L",
+                "K",
+                "2",
+                "6",
+                "4",
+                "4",
+                "5",
+                "6",
+                "3",
+                "4",
+                "2",
+                "3",
+                "5",
+                "2"
+              ],
+              "wAmt": 21600000,
+              "crAmt": 2000,
+              "pLines": [
+                "4;3;50000.00;6",
+                "13;3;50000.00;6",
+                "17;3;50000.00;6",
+                "18;3;100000.00;4",
+                "21;3;100000.00;4",
+                "23;3;100000.00;4",
+                "35;4;350000.00;4",
+                "36;3;50000.00;6",
+                "42;4;350000.00;4",
+                "45;3;50000.00;6",
+                "47;4;350000.00;4"
+              ],
+              "bRoll": [
+                "1000",
+                "JP",
+                "750",
+                "JP",
+                "400"
+              ],
+              "mul": 2,
+              "swf": [
+                "0;C",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---43993730-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "1000",
+              "JP",
+              "750",
+              "JP",
+              "400"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 2,
+            "crAmt": 2000,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "0;C",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---43993730-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 8,
+          "betId": "50",
+          "winAmount": 53850000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 3,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "K",
+            "L",
+            "K",
+            "2",
+            "6",
+            "4",
+            "4",
+            "5",
+            "6",
+            "3",
+            "4",
+            "2",
+            "3",
+            "5",
+            "2"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "4;3;50000.00;6",
+            "13;3;50000.00;6",
+            "17;3;50000.00;6",
+            "18;3;100000.00;4",
+            "21;3;100000.00;4",
+            "23;3;100000.00;4",
+            "35;4;350000.00;4",
+            "36;3;50000.00;6",
+            "42;4;350000.00;4",
+            "45;3;50000.00;6",
+            "47;4;350000.00;4"
+          ],
+          "freeGameWinAmount": 53850000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806353459,
+          "rt": 1608806353461,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "6",
+                "4",
+                "Q",
+                "2",
+                "Q",
+                "4",
+                "4",
+                "5",
+                "6",
+                "3",
+                "4",
+                "2",
+                "3",
+                "5",
+                "2"
+              ],
+              "wAmt": 450000,
+              "pLines": [
+                "21;3;100000.00;4",
+                "35;4;350000.00;4"
+              ],
+              "bRoll": [
+                "500",
+                "JP",
+                "1000",
+                "JP",
+                "300"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---44374bf0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "500",
+              "JP",
+              "1000",
+              "JP",
+              "300"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---44374bf0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 9,
+          "betId": "50",
+          "winAmount": 54300000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 2,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "6",
+            "4",
+            "Q",
+            "2",
+            "Q",
+            "4",
+            "4",
+            "5",
+            "6",
+            "3",
+            "4",
+            "2",
+            "3",
+            "5",
+            "2"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "21;3;100000.00;4",
+            "35;4;350000.00;4"
+          ],
+          "freeGameWinAmount": 54300000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806354489,
+          "rt": 1608806354492,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "8",
+                "Q",
+                "3",
+                "Q",
+                "9",
+                "6",
+                "7",
+                "5",
+                "5",
+                "2",
+                "4",
+                "6",
+                "3",
+                "2",
+                "9"
+              ],
+              "bRoll": [
+                "100",
+                "JP",
+                "FR",
+                "JP",
+                "900"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ]
+            },
+            "commandId": "9968---44d44f40-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "100",
+              "JP",
+              "FR",
+              "JP",
+              "900"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---44d44f40-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 10,
+          "betId": "50",
+          "winAmount": 54300000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameRemain": 1,
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "8",
+            "Q",
+            "3",
+            "Q",
+            "9",
+            "6",
+            "7",
+            "5",
+            "5",
+            "2",
+            "4",
+            "6",
+            "3",
+            "2",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 54300000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806355519,
+          "rt": 1608806355521,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "freeGameResult": {
+              "matrix": [
+                "5",
+                "2",
+                "4",
+                "4",
+                "Q",
+                "6",
+                "L",
+                "K",
+                "K",
+                "5",
+                "9",
+                "Q",
+                "2",
+                "7",
+                "9"
+              ],
+              "wAmt": 500000,
+              "pLines": [
+                "19;3;100000.00;4",
+                "25;3;100000.00;4",
+                "27;3;100000.00;4",
+                "33;3;100000.00;4",
+                "43;3;100000.00;4"
+              ],
+              "bg": 1,
+              "bRoll": [
+                "FR",
+                "JP",
+                "JP",
+                "JP",
+                "300"
+              ],
+              "mul": 1,
+              "swf": [
+                "9;0",
+                "9;0",
+                "0;C",
+                "9;0",
+                "9;0"
+              ],
+              "nudge": [
+                6,
+                6,
+                6,
+                6,
+                6
+              ],
+              "feature": 1
+            },
+            "commandId": "9968---4571a0b0-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "FR",
+              "JP",
+              "JP",
+              "JP",
+              "300"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---4571a0b0-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 11,
+          "betId": "50",
+          "winAmount": 54800000,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "5",
+            "2",
+            "4",
+            "4",
+            "Q",
+            "6",
+            "L",
+            "K",
+            "K",
+            "5",
+            "9",
+            "Q",
+            "2",
+            "7",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "19;3;100000.00;4",
+            "25;3;100000.00;4",
+            "27;3;100000.00;4",
+            "33;3;100000.00;4",
+            "43;3;100000.00;4"
+          ],
+          "freeGameWinAmount": 54800000,
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 1,
+          "isFinished": false,
+          "isTrialMode": true,
+          "bt": 1608806356574,
+          "rt": 1608806356576,
+          "stateType": "9968",
+          "wallet": [],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ]
+        }
+      }
+    },
+    {
+      "9968": {
+        "data": {
+          "lastEvent": {
+            "bonusGameResult": {
+              "jpInfo": "FTGONG_JP_5_GRAND;1.0000025E9"
+            },
+            "commandId": "9968---46127490-45d4-11eb-b8e2-cb11e51d2cd1"
+          },
+          "extend": {
+            "bRoll": [
+              "FR",
+              "JP",
+              "JP",
+              "JP",
+              "300"
+            ],
+            "nbRoll": [
+              "200",
+              "JP",
+              "FR",
+              "JP",
+              "100"
+            ],
+            "mul": 1,
+            "nswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ],
+            "fswf": [
+              "9;0",
+              "9;0",
+              "0;C",
+              "9;0",
+              "9;0"
+            ]
+          },
+          "id": "cabb0bd5-1a2e-482d-956f-70c5ec13c1fb",
+          "userId": "bot_user2000",
+          "serviceId": "9968",
+          "commandId": "9968---46127490-45d4-11eb-b8e2-cb11e51d2cd1",
+          "version": 12,
+          "betId": "50",
+          "winAmount": 1054802500,
+          "winJackpotAmount": 1000002500,
+          "normalGameMatrix": [
+            "7",
+            "8",
+            "4",
+            "9",
+            "6",
+            "Q",
+            "K",
+            "L",
+            "K",
+            "Q",
+            "4",
+            "2",
+            "2",
+            "7",
+            "5"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameTotal": 10,
+          "freeGameMatrix": [
+            "5",
+            "2",
+            "4",
+            "4",
+            "Q",
+            "6",
+            "L",
+            "K",
+            "K",
+            "5",
+            "9",
+            "Q",
+            "2",
+            "7",
+            "9"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "19;3;100000.00;4",
+            "25;3;100000.00;4",
+            "27;3;100000.00;4",
+            "33;3;100000.00;4",
+            "43;3;100000.00;4"
+          ],
+          "freeGameWinAmount": 54800000,
+          "bonusGameTotal": 1,
+          "isFinished": true,
+          "isTrialMode": true,
+          "bt": 1608806357613,
+          "rt": 1608806357615,
+          "stateType": "9968",
+          "trialJplWin": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000002500",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ],
+          "wallet": [
+            {
+              "version": 1608806357607,
+              "amount": 1154262500,
+              "availableAmount": 1154262500,
+              "rt": 1608806357612,
+              "stateType": "wallet-type",
+              "snT": 1608806357612
+            }
+          ],
+          "trialJpl": [
+            "FTGONG_JP_6_MINOR;80000000",
+            "FTGONG_JP_1_MAJOR;400000",
+            "FTGONG_JP_5_MINI;10000000",
+            "FTGONG_JP_2_MAJOR;2000000",
+            "FTGONG_JP_2_MINI;100000",
+            "FTGONG_JP_1_GRAND;2000000",
+            "FTGONG_JP_6_MAJOR;400000000",
+            "FTGONG_JP_3_MAJOR;10000000",
+            "FTGONG_JP_6_GRAND;2000000000",
+            "FTGONG_JP_2_GRAND;10000000",
+            "FTGONG_JP_3_MINOR;2000000",
+            "FTGONG_JP_3_MINI;500000",
+            "FTGONG_JP_6_MINI;20000000",
+            "FTGONG_JP_2_MINOR;400000",
+            "FTGONG_JP_5_GRAND;1000000000",
+            "FTGONG_JP_4_MAJOR;40001000",
+            "FTGONG_JP_4_MINOR;8000000",
+            "FTGONG_JP_3_GRAND;50000000",
+            "FTGONG_JP_4_MINI;2000000",
+            "FTGONG_JP_1_MINOR;80000",
+            "FTGONG_JP_1_MINI;20000",
+            "FTGONG_JP_4_GRAND;200000500",
+            "FTGONG_JP_5_MAJOR;200005000",
+            "FTGONG_JP_5_MINOR;40000000",
+            "snT;1608806346637"
+          ],
+          "isFinishedTutorial": true
+        }
+      }
+    }
+  ]
+]

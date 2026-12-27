@@ -92,6 +92,10 @@
          sessions the vendor's server played, a golden bowl of seven pots, a TOP UP of six spins and a FREE GAME of eight
          (Slots/TuLinhFramesTests). -->
     <None Update="Slots/TutorialData9991.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Cung Hy Phat Tai's tutorial as the client holds it (ktek_slot_9968/_frompack/TutorialData9968.json, the same file byte for
+         byte in both portals): the two sessions the vendor's server played, one paid spin and one free round of ten spins ending on a
+         GRAND (Slots/CungHyPhatTaiFramesTests). -->
+    <None Update="Slots/TutorialData9968.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Nhip Dieu San Co's tutorial as the client holds it (ktek_slotv3_9710/_frompack/9710-Tutorials-VND.json), byte for byte: the one
          session the vendor's server played, a paid spin and nine free spins (Slots/PitchRhythmFramesTests). -->
     <None Update="Slots/9710-Tutorials-VND.json" CopyToOutputDirectory="PreserveNewest" />
