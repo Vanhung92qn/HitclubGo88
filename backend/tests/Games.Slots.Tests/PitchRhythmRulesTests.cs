@@ -178,7 +178,10 @@ public sealed class PitchRhythmRulesTests
         Assert.Equal(Rows, grid.Rows);
         Assert.True(grid.Free);
         Assert.Equal(spin.Matrix, grid.Cells);
-        Assert.Equal([4, 5, 7, 13, 15], grid.Marks);
+        // The sub wilds are IN the cells, not a badge on them: Matrix carries SubWild where Clutch landed, so the grid marks
+        // nothing. An operator's page draws a mark only for a sub-symbol a cell wears while keeping its own.
+        Assert.Equal(PitchRhythmSymbols.SubWild, grid.Cells[4]);
+        Assert.Empty(grid.Marks);
         Assert.Equal(Lines.Lit(spin.Wins), grid.Lit);
         Assert.All(grid.Lit, at => Assert.InRange(at, 0, Cells - 1));
     }

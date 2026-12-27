@@ -147,7 +147,10 @@ public sealed class PitchRhythmGame : ICc30Slot
     {
         var step = ReadShown(shown);
         var spin = step.Spin;
-        return new Cc30SlotGrid(Reels, Rows, spin.Matrix, Lines.Lit(spin.Wins), spin.SubWilds, spin.Free);
+        // No marks: the family's mark is a sub-symbol a cell wears while KEEPING its own (the Witcher's medallion), and this
+        // version has nothing of the kind — Clutch's sub wilds REPLACE the cell they land on, so Matrix already shows them as
+        // SubWild and a badge would only draw the same picture twice. Where they landed is spin.SubWilds, kept in the step.
+        return new Cc30SlotGrid(Reels, Rows, spin.Matrix, Lines.Lit(spin.Wins), [], spin.Free);
     }
 
     /// <summary>
