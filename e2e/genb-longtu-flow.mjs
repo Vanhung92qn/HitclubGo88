@@ -279,9 +279,10 @@ async function main(browser) {
   // 2. The tile: the scene, and the round on screen against the round in the database.
   await shot('lobby');
   const opened = await ev((tile) => { const l = window.__lt.lobby(); l.onClickIConGame(null, tile); return true; }, TILE);
+  // The dealer lays the turn's two cards and their quotes a moment AFTER the turn opens: a reading taken in that moment is of an empty felt.
   const seen = await until(async () => {
     const t = await ev(() => window.__lt.table()).catch(() => null);
-    return t && t.sid > 0 && t.betting && t.turn >= 0 ? t : null;
+    return t && t.sid > 0 && t.betting && t.turn >= 0 && t.blue[t.turn].card !== null && t.red[t.turn].card !== null ? t : null;
   }, 180_000);
   await shot('table');
   const row = seen && round(seen.sid);
