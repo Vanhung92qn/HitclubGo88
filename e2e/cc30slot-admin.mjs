@@ -156,6 +156,18 @@ const VERSIONS = {
     // V1065: one tier, the GRAND, and a pool of its own at each of the ten bet levels - the key names the level (9697_7_GRAND).
     poolsSay: 'ten, the GRAND of each of the ten bet levels',
   },
+  634: {
+    name: 'Sư Tử Hộ Vệ (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi góp đủ 20 Scatter)',
+      'Vòng quay miễn phí (ít nhất 5 Scatter; số lượt bằng số Scatter sư tử gom được)',
+      'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi góp đủ 20 Scatter)' },
+    // V1081: one tier, the GRAND, and a pool of its own at each of the THIRTEEN bet levels, which run "1".."9", "a".."d" - the
+    // key names the level (9775_4_GRAND, as the recording holds it).
+    poolsSay: 'thirteen, the GRAND of each of the thirteen bet levels',
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);
