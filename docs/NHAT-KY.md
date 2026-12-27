@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-27 — Ngũ Long 9987 (627): slot Ktek thứ hai, hai hũ theo bậc cược thêm (chat 42)
+
+- **Việc**: dựng trọn game 627 (bundle `ktek_slot_9987`, cảnh `g9987`, ô sảnh `kts_9987`) trên họ cc30 có sẵn — luật + RTP, dây, miếng
+  di trú, trang quản trị, e2e. Bản thứ hai của biến thể A và là bản đầu của họ có **nhiều hơn một quỹ**.
+- **Tệp chính**: `Games.Slots/NguLong/**` (luật thuần), `Platform.GameHost/Games/Slots/NguLong/NguLongFrames.cs` (dây),
+  `Platform.Migrator` V1035 + mốc EF `20261229020000`, `LobbyJackpotRows.cs`, `HistoryRounds.cs`, `SimmsJsonRest.AllGamesHistory.cs`,
+  `Cc30SlotHosting.cs`, `WireDialect.cs`, `Platform.Admin/web/src/cc30Slots.ts` + `web/public/cc30/627/`, `e2e/genb-ngulong-flow.mjs`.
+  Hợp đồng: `docs/cong/go88/HOP-DONG-NGU-LONG.md`; thiết kế: `docs/cong/go88/THIET-KE-SLOT-NGU-LONG.md`.
+- **Nghiệp vụ**: 5×3 thắng mọi hướng (243 cách, 576 ở vòng miễn phí lưới 3-4-4-4-3), 50 xu một lượt, 5 bậc giá xu × 5 bậc cược thêm
+  (×1 ×2 ×4 ×6 ×10) = 25 `betId`. Vòng miễn phí **người chơi chọn một trong bảy con rồng** (số lượt và hệ số khác nhau; con thứ tư là
+  ẩn). Hai hũ KIM TÀI (GRAND) và NGÂN LỘC (MAJOR) **khoá theo bậc cược THÊM**, không theo bậc giá xu ⇒ **mười quỹ**
+  (`FDRAGON_JP_<1..5>_<GRAND|MAJOR>`), mầm 200.000 / 2.000 xu của `PoolBet`, nạp 1 % và 0,5 % mỗi lượt trả tiền. RTP 95 % kể cả hũ ở
+  mọi bậc. Không thêm AK/RK: vẫn AK 67 / RK 25 của họ.
+- **Cạm bẫy**:
+  - 🔴 **`extendData.eBet` là bắt buộc.** `Director9987.js:63-81` dựng `extraBetList` từ nó và `MainGameWriter9987.js:508-513` đọc danh
+    sách đó **mọi lần bấm quay** ⇒ thiếu là `TypeError` trước khi lệnh `ng` rời trang. The Witcher 620 không lộ ra vì không có
+    cược thêm. Chỉ bắt được bằng e2e chạy client thật; mọi test đơn vẫn xanh.
+  - **Huống nổ hũ không tự đóng**: `T313/JackpotWinv2` chỉ tự kết thúc khi đang quay tự động; người chơi phải chạm ("BẤM ĐỂ DỪNG").
+    Tiền thắng chỉ vào nhãn ví **sau** huống đó ⇒ e2e phải chạm, không phải chờ.
+  - Ô sảnh công bố **ba** khoá (`_3_`, `_4_`, `_5_` GRAND) theo mặc định của chính client trong `Lobby/jackpotConfig.json` — bảng hũ ở
+    sảnh chỉ vẽ hai dòng, đó là thứ khác. Không sửa `jackpotConfig.json`.
+  - Cảnh trong ô sảnh đã chụp ghi `g9994` nhưng server cho mượn `g9987`: giữ nguyên.
+- **Kiểm**: `*NguLongRtpTests*`, `*NguLongFramesTests*` (golden), `*NguLongSchemaTests*` (PG thật), `*GenBAllGamesGuard*`,
+  `*GameStatusCoverage*`, `*LobbyGameNames*`, `*Composition*` (GameHost + Api) đều xanh; `e2e/genb-ngulong-flow.mjs` trên client
+  `hitclub-2612` PASS cả 11 bước và đối soát của worker sạch; `cc30slot-admin` với `E2E_CC30_GAME=627` PASS 20/20.
+  Công tắc game đóng trong V1035, chờ chủ mở.
+
 ## 2026-12-27 — Tài Xỉu Live 2305, Xóc Đĩa Live 2306: có hình người chia, đúng bàn HITCLUB (lead)
 
 - **Việc**: chủ muốn mở game là hình phát luôn, giữ trọn HITCLUB. Vé của HITCLUB khoá tên miền, nhưng một máy chủ phát lại bên ngoài gửi nguyên
