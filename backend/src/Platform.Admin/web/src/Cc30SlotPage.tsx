@@ -1,19 +1,23 @@
-import { useCallback, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import * as api from './api'
-import { CC30_SLOTS, TIER_NAMES, cc30SlotName, orderKey, orderName } from './cc30Slots'
+import { CC30_SLOTS, TIER_NAMES, cc30SlotArt, cc30SlotName, cc30Symbol, orderKey, orderName } from './cc30Slots'
+import type { Cc30SlotArt } from './cc30Slots'
 import { Hero, HouseNet, Kpi, LiveDot, SOURCE_NAMES, SpanPicker, ago, clock, compact, money, percent, rtpOf, spanDays, usePolled, vietnamToday } from './SlotParts'
 import type { Span } from './SlotParts'
 
 // One version of the cc30 slot family, from its gid alone: its switch, its pools, what it has paid over a span of business days,
-// who is playing it, and the order waiting for a player's next paid spin (docs/cong/go88/THEM-SLOT-KTEK.md §6; the board is
-// game.admin_cc30_slot_board, V282, and the levers are V962). A new version of the family needs no change here: gamePages.tsx gets
-// one line, cc30Slots.ts one entry.
+// who is playing it, the order waiting for a player's next paid spin, and the last sessions drawn with the game's own symbols
+// (docs/cong/go88/THEM-SLOT-KTEK.md §6; the board is game.admin_cc30_slot_board, V282, the levers V962, the grids V963). A new
+// version of the family needs no change here: gamePages.tsx gets one line, cc30Slots.ts one entry — a name, and the art block that
+// gives its page the game's own look. A version with no art block still gets every figure, in the system's colours alone.
 //
 // Auto thua is NOT here, on the owner's rule: every game's auto-lose lives on the Auto thua page alone. This page shows what it
 // stands at, and says where to change it.
 
 const POLL_MS = 10_000
+// What a running number takes to reach its new value, and what a new row takes to slide in.
+const RUN_MS = 700
 const SPANS = [
   { span: 'today' as Span, name: 'Hôm nay' },
   { span: '7d' as Span, name: '7 ngày' },
@@ -26,6 +30,102 @@ const ORDER_STATUS: Record<number, { name: string; pill: string }> = {
   3: { name: 'Đã huỷ', pill: 'off' },
 }
 
+// CSS custom properties, set through the style object (the CSSOM: the admin CSP has no 'unsafe-inline', and this is no attribute).
+function vars(values: Record<string, string | number>): CSSProperties {
+  return values as CSSProperties
+}
+
+function lessMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+// A figure that runs up to its new value instead of jumping: the pool grows on every paid spin. It jumps when the machine asks for
+// less motion, and it never shows a number the read did not give — only the way there.
+function Running({ value }: { value: number }): ReactNode {
+  const [shown, setShown] = useState(value)
+  const from = useRef(value)
+  useEffect(() => {
+    const was = from.current
+    from.current = value
+    if (was === value || lessMotion()) {
+      setShown(value)
+      return undefined
+    }
+
+    const start = performance.now()
+    let frame = requestAnimationFrame(function step(at: number): void {
+      const t = Math.min(1, (at - start) / RUN_MS)
+      setShown(t >= 1 ? value : Math.round(was + ((value - was) * (1 - ((1 - t) ** 3)))))
+      if (t < 1) {
+        frame = requestAnimationFrame(step)
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return <>{money(shown)}</>
+}
+
+// A grid as the game shows it: reels across, rows down a reel, row 0 at the top (Cc30SlotGrid). A reel every row of which carries a
+// symbol that fills a reel (Geralt) is drawn once, tall, as the game draws it; a cell a win covered is lit; a cell carrying the
+// version's sub-symbol wears it in the corner.
+function Grid({ art, grid, big }: { art: Cc30SlotArt; grid: api.Cc30SlotGrid; big?: boolean }): ReactNode {
+  const lit = new Set(grid.lit)
+  const marks = new Set(grid.marks)
+  return (
+    <div className={`cc-grid${big ? ' big' : ''}`} style={vars({ '--cc-rows': grid.rows })}>
+      {Array.from({ length: grid.reels }, (_, reel) => {
+        const cells = Array.from({ length: grid.rows }, (_, row) => (reel * grid.rows) + row)
+        const first = grid.cells[cells[0]!]
+        const tall = first !== undefined && (art.tall ?? []).includes(first) && cells.every((at) => grid.cells[at] === first)
+        if (tall) {
+          const symbol = cc30Symbol(art, first, reel)
+          return (
+            <div className={`cc-reel tall${cells.some((at) => lit.has(at)) ? ' on' : ''}`} key={reel} data-code={first} data-rows={grid.rows}>
+              <img src={symbol.src} alt={symbol.name} title={symbol.name} />
+            </div>
+          )
+        }
+
+        return (
+          <div className="cc-reel" key={reel}>
+            {cells.map((at) => {
+              const code = grid.cells[at]
+              const symbol = code === undefined ? { src: '', name: '?' } : cc30Symbol(art, code, reel)
+              return (
+                <div className={`cc-cell${lit.has(at) ? ' on' : ''}`} key={at} title={symbol.name} data-code={code}>
+                  {symbol.src ? <img src={symbol.src} alt={symbol.name} /> : null}
+                  {marks.has(at) && art.mark ? <img className="cc-mark" src={`${art.dir}/${art.mark.file}`} alt={art.mark.name} title={art.mark.name} /> : null}
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// Every step of one session, under its row: the paid spin and then the free spins, each with what it paid.
+function Steps({ art, steps }: { art: Cc30SlotArt; steps: api.Cc30SlotStepLine[] }): ReactNode {
+  return (
+    <div className="cc-steps">
+      {steps.map((step) => (
+        <div className="cc-step" key={step.version}>
+          <span className="sl-kicker">
+            {step.grid?.free ? 'Lượt miễn phí' : 'Lượt tính tiền'} #{step.version}
+          </span>
+          {step.grid ? <Grid art={art} grid={step.grid} /> : <span className="sl-sub">Bước này không có lưới.</span>}
+          <span className={`cc-step-won${step.won > 0 ? ' won' : ''}`}>{step.won > 0 ? `+${money(step.won)}` : '—'}</span>
+          {step.jackpotTier === null ? null : (
+            <span className="sl-pill gold">nổ hũ {TIER_NAMES[step.jackpotTier] ?? step.jackpotTier} · {money(step.jackpotWon)}</span>
+          )}
+        </div>
+      ))}
+      {steps.length === 0 ? <span className="sl-sub">Đang tải…</span> : null}
+    </div>
+  )
+}
+
 export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpired: () => void }): ReactNode {
   const today = vietnamToday()
   const [span, setSpan] = useState<Span>('today')
@@ -35,7 +135,11 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState('')
   const [failed, setFailed] = useState('')
+  const [grids, setGrids] = useState<Record<number, api.Cc30SlotStepLine[]>>({})
+  const [opened, setOpened] = useState<number | null>(null)
+  const [openSteps, setOpenSteps] = useState<{ id: number; steps: api.Cc30SlotStepLine[] } | null>(null)
   const { from, to } = spanDays(span, today, custom)
+  const art = cc30SlotArt(gid)
 
   const loadBoard = useCallback(() => api.getCc30SlotBoard(gid, from, to), [gid, from, to])
   const { data, error, at, reload } = usePolled(loadBoard, POLL_MS, `${gid}:${from}:${to}`, onExpired)
@@ -54,6 +158,51 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
   const sessions = (board?.bySource ?? []).reduce((sum, s) => sum + s.sessions, 0)
   const drawn = (board?.bySource ?? []).find((s) => s.source === 1)
   const waiting = (board?.orders ?? []).filter((o) => o.status === 1)
+  const recent = useMemo(() => board?.recent ?? [], [board])
+  const idsKey = recent.map((r) => r.id).join(',')
+
+  // The paid spin of every session the table lists, in one read (V963). It follows the board's own poll: the key is the ids it gave.
+  useEffect(() => {
+    if (art === null || idsKey === '') {
+      setGrids({})
+      return undefined
+    }
+
+    let alive = true
+    void api.getCc30SlotGrids(gid, idsKey.split(',').map(Number), 1).then((result) => {
+      if (alive && result.ok) {
+        setGrids(Object.fromEntries(result.value.map((session) => [session.id, session.steps])))
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [gid, idsKey, art])
+
+  // The session the operator opened: all of its steps, the free spins with it.
+  useEffect(() => {
+    if (art === null || opened === null) {
+      setOpenSteps(null)
+      return undefined
+    }
+
+    let alive = true
+    void api.getCc30SlotGrids(gid, [opened], api.CC30_SLOT_MOST_STEPS).then((result) => {
+      if (alive && result.ok) {
+        setOpenSteps({ id: opened, steps: result.value[0]?.steps ?? [] })
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [gid, opened, art])
+
+  // Rows the page has already drawn: a session that was not among them slides in.
+  const seen = useRef<Set<number>>(new Set())
+  const fresh = new Set(recent.map((r) => r.id).filter((id) => !seen.current.has(id)))
+  useEffect(() => {
+    seen.current = new Set(recent.map((r) => r.id))
+  }, [recent])
 
   async function write(what: () => Promise<api.Result<null>>, done: string): Promise<void> {
     setBusy(true)
@@ -83,8 +232,9 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
   }
 
   return (
-    <div className="sl">
+    <div className={`sl${art ? ' cc' : ''}`} style={art ? vars({ '--cc-accent': art.accent }) : undefined}>
       <Hero kicker={`Slot cc30 (Ktek) · ${game?.serviceId ? `dịch vụ ${game.serviceId} · ` : ''}#${gid}`} title={cc30SlotName(gid)}>
+        {art?.title ? <img className="cc-title" src={art.title} alt="" /> : null}
         <LiveDot at={at} />
       </Hero>
       <SpanPicker span={span} custom={custom} onSpan={setSpan} onCustom={setCustom} spans={SPANS} />
@@ -99,7 +249,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
           sub={board?.open ? 'người chơi vào được' : 'bật ở mục Game'}
           tone={board?.open ? undefined : 'down'}
         />
-        <Kpi label="Hũ đang giữ" value={compact(held)} sub={`${pools.length} quỹ`} tone="gold" />
+        <Kpi label="Hũ đang giữ" value={<Running value={held} />} sub={`${pools.length} quỹ`} tone="gold" />
         <Kpi label="Nhà cái giữ lại" value={<HouseNet value={bet - won} big />} sub={`${money(sessions)} phiên · cược ${compact(bet)}`} />
         <Kpi label="Trả lại (RTP)" value={percent(rtpOf(bet, won))} sub={drawn ? `phần tự rút: ${percent(rtpOf(drawn.bet, drawn.won))}` : 'chưa có phiên nào'} />
         <Kpi
@@ -351,15 +501,22 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
 
       <section className="sl-card">
         <h2 className="sl-h2">30 phiên gần nhất</h2>
-        {(board?.recent ?? []).length === 0 ? (
+        {art ? (
+          <p className="sl-sub">
+            Lưới là <b>lượt quay tính tiền</b> mở phiên, vẽ bằng ký hiệu của chính game; ô sáng là ô ăn tiền
+            {art.mark ? <> và {art.mark.name.toLowerCase()}</> : null}. Bấm một dòng để xem cả các lượt miễn phí.
+          </p>
+        ) : null}
+        {recent.length === 0 ? (
           <p className="sl-empty">{data ? 'Không có phiên nào trong kỳ.' : 'Đang tải…'}</p>
         ) : (
           <div className="sl-table-wrap">
-            <table className="sl-table">
+            <table className="sl-table cc-sessions">
               <thead>
                 <tr>
                   <th>Lúc</th>
                   <th>Tài khoản</th>
+                  {art ? <th>Lượt quay</th> : null}
                   <th>Mức</th>
                   <th className="num">Cược</th>
                   <th className="num">Trả</th>
@@ -368,17 +525,36 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
                 </tr>
               </thead>
               <tbody>
-                {(board?.recent ?? []).map((s) => (
-                  <tr key={s.id}>
-                    <td className="sl-mono">{clock(s.at)}</td>
-                    <td><b>{s.username}</b></td>
-                    <td>mức {s.betLevel}</td>
-                    <td className="num">{money(s.bet)}</td>
-                    <td className="num">{money(s.won)}{s.pops > 0 ? <span className="sl-pill accent">nổ hũ</span> : null}</td>
-                    <td><span className={`sl-pill${s.source === 1 ? '' : ' warn'}`}>{SOURCE_NAMES[s.source] ?? s.source}</span></td>
-                    <td>{s.finished ? '—' : <span className="sl-pill warn">Đang dở</span>}</td>
-                  </tr>
-                ))}
+                {recent.map((s) => {
+                  const paid = grids[s.id]?.find((step) => step.grid !== null)
+                  const open = opened === s.id
+                  return [
+                    <tr
+                      key={s.id}
+                      data-session={s.id}
+                      className={`${fresh.has(s.id) ? 'cc-fresh' : ''}${art ? ' cc-row' : ''}${open ? ' open' : ''}`}
+                      onClick={art ? () => setOpened(open ? null : s.id) : undefined}
+                    >
+                      <td className="sl-mono">{clock(s.at)}</td>
+                      <td><b>{s.username}</b></td>
+                      {art ? (
+                        <td>{paid?.grid ? <Grid art={art} grid={paid.grid} /> : <span className="sl-sub">—</span>}</td>
+                      ) : null}
+                      <td>mức {s.betLevel}</td>
+                      <td className="num">{money(s.bet)}</td>
+                      <td className="num">{money(s.won)}{s.pops > 0 ? <span className="sl-pill accent">nổ hũ</span> : null}</td>
+                      <td><span className={`sl-pill${s.source === 1 ? '' : ' warn'}`}>{SOURCE_NAMES[s.source] ?? s.source}</span></td>
+                      <td>{s.finished ? '—' : <span className="sl-pill warn">Đang dở</span>}</td>
+                    </tr>,
+                    art && open ? (
+                      <tr key={`${s.id}:steps`} className="cc-open">
+                        <td colSpan={8}>
+                          <Steps art={art} steps={openSteps?.id === s.id ? openSteps.steps : []} />
+                        </td>
+                      </tr>
+                    ) : null,
+                  ]
+                })}
               </tbody>
             </table>
           </div>

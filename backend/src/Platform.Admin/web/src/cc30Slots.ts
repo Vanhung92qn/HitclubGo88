@@ -15,17 +15,62 @@ export interface Cc30SlotName {
   rtpSource: string
   /** What an order kind means, keyed as orderKey below: "<kind>" or "<kind>:<tier>". */
   orders: Record<string, string>
+  /** The version's own pictures, so its page looks like the game; a version without them gets the page in the system's colours alone. */
+  art?: Cc30SlotArt
+}
+
+/**
+ * What a version's page draws its spins with (docs/cong/go88/THEM-SLOT-KTEK.md §6). The pictures are the client's own, copied byte
+ * for byte into public/cc30/<gid>/ with a SOURCES.md beside them; a symbol is public/cc30/<gid>/symbol-<code>.png, where the code is
+ * the version's own (Games.Slots.<Version>Symbols), which is what the server sends in a grid's cells.
+ */
+export interface Cc30SlotArt {
+  /** Where the pictures live, under public/, without a trailing slash. */
+  dir: string
+  /** The game's own title art, drawn in the head of the page; leave it out for a version with none. */
+  title?: string
+  /** The version's one colour, "r, g, b": the page tints its own frames with it and never the system's surfaces. */
+  accent: string
+  /** The grid: reels across, rows down a reel. */
+  reels: number
+  rows: number
+  /** What each symbol code is, in Vietnamese: the cell's tooltip and its alt text. A code missing here draws as "Ký hiệu <code>". */
+  symbols: Record<number, string>
+  /** Codes that fill a whole reel: a reel showing one in every row is drawn once, tall, as the game draws it. */
+  tall?: number[]
+  /** A code the game draws with another picture on one reel (the Witcher: Triss on reel 1, Yennefer on reel 5). */
+  swapped?: { code: number; reel: number; file: string; name: string }[]
+  /** The sub-symbol a grid marks cells with (the Witcher's twin swords), as marks names them. */
+  mark?: { file: string; name: string }
 }
 
 export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
   620: {
     name: 'The Witcher (Hitclub/Go88)',
+    // The wolf medallion: the game's own mark, and the one symbol that reads at badge size (the portraits do not).
+    badge: '/cc30/620/symbol-9.png',
     rtp: 95.12,
     rtpSource: 'WitcherRtpTests: 95,12% ở mức cược rẻ nhất, 94,94% ở mức đắt nhất (hũ tính cả)',
     orders: {
       '1:4': 'Nổ hũ GRAND',
       '2': 'Vòng quay miễn phí (8 lượt)',
       '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/620',
+      title: '/cc30/620/title.png',
+      // The game's own red (BG_MainG, the frame of the reels); the page's figures stay on the system's surfaces.
+      accent: '190, 49, 49',
+      reels: 5,
+      rows: 3,
+      symbols: {
+        1: 'Ciri', 2: 'Renfri', 3: 'Sabrina', 4: 'Jaskier', 5: 'Đá quý', 6: 'Túi vàng', 7: 'Bản đồ', 8: 'Sách',
+        9: 'Huy hiệu sói', 10: 'Móng vuốt', 11: 'Đinh ba cạnh', 12: 'Scatter — bình thuốc (3 cái: 8 lượt miễn phí)',
+        13: 'Wild Geralt (phủ cả cuộn)', 14: 'Wild Triss (nhân theo thanh phép)',
+      },
+      tall: [13],
+      swapped: [{ code: 14, reel: 4, file: 'symbol-14b.png', name: 'Wild Yennefer (nhân theo thanh phép)' }],
+      mark: { file: 'mark.png', name: 'Song kiếm — đủ 5 cuộn thì nổ hũ' },
     },
   },
 }
@@ -42,6 +87,19 @@ export const TIER_NAMES: Readonly<Record<number, string>> = { 1: 'MINI', 2: 'MIN
 
 export function orderKey(kind: number, tier: number | null): string {
   return tier === null ? String(kind) : `${kind}:${tier}`
+}
+
+/** The version's pictures, or null for one that declares none. */
+export function cc30SlotArt(gameId: number): Cc30SlotArt | null {
+  return CC30_SLOTS[gameId]?.art ?? null
+}
+
+/** The picture of a cell and what it is, taking the reel into account for a code the game swaps there. */
+export function cc30Symbol(art: Cc30SlotArt, code: number, reel: number): { src: string; name: string } {
+  const swapped = art.swapped?.find((s) => s.code === code && s.reel === reel)
+  return swapped
+    ? { src: `${art.dir}/${swapped.file}`, name: swapped.name }
+    : { src: `${art.dir}/symbol-${code}.png`, name: art.symbols[code] ?? `Ký hiệu ${code}` }
 }
 
 export function orderName(gameId: number, kind: number, tier: number | null): string {

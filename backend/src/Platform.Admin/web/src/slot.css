@@ -205,16 +205,48 @@
 .sl-runs li.bad { border-left: 3px solid var(--danger); }
 .sl-runs li.ok { border-left: 3px solid var(--success); }
 
+/* ---------- the cc30 family's own look (docs/cong/go88/THEM-SLOT-KTEK.md §6): the game's own symbols and its one accent,
+   on the system's surfaces. --cc-accent is set by the page from cc30Slots.ts; a version with no art block gets none of this. ---------- */
+.sl.cc { --cc-cell: 20px; --cc-gap: 2px; }
+/* The title art is silver on transparent: a dark plate keeps it readable on the light theme too. */
+.cc-title { height: 1.4rem; width: auto; padding: .18rem .45rem; border-radius: 7px; background: rgba(0, 0, 0, .55); }
+.cc-grid { display: inline-flex; gap: var(--cc-gap); padding: 3px; border-radius: 8px; vertical-align: middle;
+  background: linear-gradient(180deg, rgba(var(--cc-accent), .3), rgba(0, 0, 0, .5)); border: 1px solid rgba(var(--cc-accent), .4); }
+.cc-grid.big { --cc-cell: 34px; }
+.cc-reel { display: flex; flex-direction: column; gap: var(--cc-gap); }
+.cc-cell { position: relative; width: var(--cc-cell); height: var(--cc-cell); border-radius: 4px; background: rgba(0, 0, 0, .45); }
+.cc-cell img, .cc-reel.tall img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.cc-cell.on, .cc-reel.tall.on { background: rgba(var(--sl-gold-rgb), .32); box-shadow: inset 0 0 0 1px var(--sl-gold); }
+.cc-mark { position: absolute; right: -2px; bottom: -2px; width: 52%; height: 52%; }
+.cc-reel.tall { width: var(--cc-cell); height: calc((var(--cc-rows) * var(--cc-cell)) + ((var(--cc-rows) - 1) * var(--cc-gap)));
+  border-radius: 4px; background: rgba(0, 0, 0, .45); }
+.cc-sessions td { vertical-align: middle; }
+.cc-row { cursor: pointer; }
+.cc-row:hover td { background: var(--surface-2); }
+.cc-row.open td { background: rgba(var(--cc-accent), .12); }
+.cc-open td { background: rgba(var(--cc-accent), .06); }
+.cc-fresh { animation: cc-in .45s var(--sl-ease) both; }
+.cc-steps { display: flex; flex-wrap: wrap; gap: .8rem; padding: .3rem 0 .5rem; }
+.cc-step { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.cc-step-won { font-size: .78rem; font-weight: 700; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.cc-step-won.won { color: var(--sl-gold); }
+@keyframes cc-in { from { opacity: 0; transform: translateY(-9px); } to { opacity: 1; transform: none; } }
+
 /* ---------- motion ---------- */
 @keyframes sl-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes sl-spin { from { background-position: 0 0; } to { background-position: 0 2.2rem; } }
 @keyframes sl-ping { 0% { box-shadow: 0 0 0 0 rgba(var(--success-rgb), .5); } 80%, 100% { box-shadow: 0 0 0 .5rem rgba(var(--success-rgb), 0); } }
 @keyframes sl-glow { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .sl-hero, .sl-kpi, .sl-tile, .sl-player, .sl-reels i, .sl-live i, .sl-tile.busy::after, .sl-drawer-panel, .sl-drawer-shade { animation: none; }
+  .sl-hero, .sl-kpi, .sl-tile, .sl-player, .sl-reels i, .sl-live i, .sl-tile.busy::after, .sl-drawer-panel, .sl-drawer-shade,
+  .cc-fresh { animation: none; }
   .sl-tile { transition: none; }
 }
 @media (max-width: 640px) {
   .sl-players { grid-template-columns: 1fr; }
   .sl-tile-figs { grid-template-columns: repeat(2, 1fr); }
+  /* A phone reads the table by scrolling it: the grid shrinks so a row is one line, not three. */
+  .sl.cc { --cc-cell: 15px; }
+  .cc-grid.big { --cc-cell: 26px; }
+  .cc-title { height: 1.1rem; }
 }

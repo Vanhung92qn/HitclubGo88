@@ -3859,6 +3859,47 @@ export function cancelCc30SlotOrder(id: number, username: string): Promise<Resul
   return slotWrite(`/api/admin/cc30-slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
 }
 
+// A grid one step of a session showed (V963): the cells by reel, rows a reel — cell (reel, row) is cells[reel * rows + row], row 0
+// at the top — in the version's own symbol codes, which of them a win covered, and which carry the version's sub-symbol. The codes
+// are numbers only: the pictures are declared in cc30Slots.ts.
+export interface Cc30SlotGrid {
+  reels: number
+  rows: number
+  cells: number[]
+  lit: number[]
+  marks: number[]
+  free: boolean
+}
+
+// command: Games.Slots.Cc30.PlayCommand — 1 the paid spin, 3 a free spin. jackpotWon counts what the house added on top of the pool.
+export interface Cc30SlotStepLine {
+  version: number
+  command: number
+  won: number
+  jackpotTier: number | null
+  jackpotWon: number
+  grid: Cc30SlotGrid | null
+}
+
+export interface Cc30SlotSessionSteps {
+  id: number
+  steps: Cc30SlotStepLine[]
+}
+
+// How many steps of a session one read may ask for (Cc30SlotAdmin.MostSteps): a Witcher session runs to ten.
+export const CC30_SLOT_MOST_STEPS = 16
+
+// The grids of the sessions named, at most thirty of them, at most `steps` steps of each from its first (the server allows sixteen).
+// An open session answers without what its player has not seen yet.
+export async function getCc30SlotGrids(id: number, ids: readonly number[], steps: number): Promise<Result<Cc30SlotSessionSteps[]>> {
+  if (ids.length === 0) {
+    return { ok: true, value: [] }
+  }
+
+  const res = await fetch(`/api/admin/cc30-slots/${id}/grids?ids=${ids.join(',')}&steps=${steps}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as Cc30SlotSessionSteps[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 // ---- The "Game bài" section (docs/THIET-KE-ADMIN-GAME-BAI.md): every card game at a glance, every open table (V210). ----
 
 export interface CardGameGlance {
