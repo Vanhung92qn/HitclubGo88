@@ -56,7 +56,7 @@ internal sealed class ThoNgoFrames : ICc30SlotFrames
     /// The twenty-five fixed lines, which the history's row shows in its own cell: the version pays lines, not ways
     /// (PaylineConfig9697.ts PAY_LINE_MATRIX, twenty-five rows).
     /// </summary>
-    int? ICc30SlotFrames.BettingLines => LineRows.Count;
+    JsonNode? ICc30SlotFrames.BettingLines => JsonValue.Create(LineRows.Count);
 
     /// <summary>
     /// The join's <c>exD</c>: the bet levels (<c>mb</c>, keyed by the first character of each entry, L/T215/slotlib.js:9397-9410) and
