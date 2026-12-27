@@ -1286,7 +1286,7 @@ Kiểm trên bản build, không đăng nhập, máy chủ tĩnh của làn:
 Lỗi trang còn thấy khi chạy các kịch bản (`configJackpotsNode`, `rows`, `length`): bản đang chạy cũng có, cùng kịch bản. Chưa kiểm: mọi thứ sau đăng nhập trên server thật, một vé
 hoàn thật, và bản build này với server đang chạy (`tools/client_live.mjs`).
 
-### Chờ gói Z — Number Game 609 và nút Back của các màn (27/12, phiếu 04), sau bản build `fa790affa`
+### Chờ gói Z — Number Game 609, chat Keno 2415, đăng nhập hỏi mã và nút Back (27/12, phiếu 04), sau bản build `fa790affa`
 
 **Đã vá ở nguồn và thử bằng Preview 27/12, chưa build, chưa phát hành.** Lỗi, vá, người chơi thấy gì khác, số đo và các việc không vá: mục cùng tên của
 [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). Thêm một vá chỉ Hitclub có: N11. Commit trên `portal/hitclub-m1` (chưa push), sau `fa790affa`:
@@ -1301,8 +1301,13 @@ hoàn thật, và bản build này với server đang chạy (`tools/client_live
 | `1bd522574` | N9: nhãn Next Combo của bàn Supper |
 | `f7f70e6e8` | N10: hai nhãn tab để mở chat 609. 🔴 **CHỜ CHỦ DUYỆT trước khi build** |
 | `5c4fc170c` | BCB5: nút Back của mọi màn dùng thanh đầu chung |
+| `6e7461e3b` | K10: hộp chat Keno 2415 giữ đủ các dòng |
+| `5c430e6a8` | K11: nhãn tab để mở chat Keno 2415. 🔴 **CHỜ CHỦ DUYỆT trước khi build** |
+| `a6ade9fa9` | LY1: thẻ khách hàng thân thiết, trả lời tới sau khi đóng hộp tài khoản |
+| `3d2c8266e` | DN1: câu báo thừa khi đăng nhập bằng mã Authenticator |
 
-- Cùng dòng với Go88. Khác: thư mục `T645/` (Go88 `T644/`); BCB5 ở `T639/HeaderUi.ts:335-336` (Go88 `T638/HeaderUi.ts:383-384`).
+- Cùng dòng với Go88. Khác: thư mục `T645/` (Go88 `T644/`); BCB5 ở `T639/HeaderUi.ts:335-336` (Go88 `T638/HeaderUi.ts:383-384`); LY1 ở
+  `T627/LayerLoyalty.ts` (Go88 `T626/`).
 - 🔴 **N11** `subgames/numbergame/scripts/T645/TableMiniNumberGameUI.ts:115-125`, `TableSupperNumberGameUI.ts:83-88`, và hai prefab `_frompack/TableMiniNumberGameContent.prefab`,
   `_frompack/TableSupperNumberGameContent.prefab`.
   - Lỗi: lớp cha của Hitclub đặt tên cửa thứ ba của Warrior là `l3rd` / `l3rdBtn`, hai lớp con vẫn ghi `l3nd` / `l3ndBtn` ⇒ khung tỉ lệ đầu tiên của bốn bàn Mini và Supper ném lỗi, và
