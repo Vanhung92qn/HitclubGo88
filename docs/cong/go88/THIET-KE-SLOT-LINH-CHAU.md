@@ -189,17 +189,27 @@ Dùng chung của họ, không thêm gì: `ReconciliationSnapshot.cs` và golden
 | `LinhChauRulesTests` — 9 khung của bản ghi, cây phát tài, Wild, 20 đường, châu leo/đặt lại/carry, cuộn nâng cấp, lệnh đặt, lưới admin | `tests/Games.Slots.Tests` | 1 |
 | `LinhChauRtpTests` — 2 triệu lượt, từng phần một | như trên | 1 |
 | `Cc30SlotOrdersTests`, `Cc30BetLadderTests` — tự quét mọi bản của họ | như trên | 1 |
-| `LinhChauSchemaTests` — pool, công tắc, `session_game` | `tests/Platform.Ledger.Tests/Cc30Slot` | 2 |
-| Khung vàng dựng lại 9 khung của bản ghi | `tests/Platform.GameHost.Tests` | 3 |
-| `Cc30LobbyTilesTests`, `GenBAllGamesGuardTests` | tương ứng | 3 |
+| `LinhChauSchemaTests` — pool, công tắc, `session_game`, đua hai lượt quay cùng mức, cần gạt không đụng châu | `tests/Platform.Ledger.Tests/Cc30Slot` | 2 |
+| `LinhChauFramesTests` — 8 khung miễn phí của bản ghi dựng lại từng khoá, khung mở vòng, mười quỹ chơi thử, `exD`, hai khung resume, lịch sử | `tests/Platform.GameHost.Tests` | 3 |
+| `Cc30LobbyTilesTests` (mức 7–10), `GenBAllGamesGuardTests`, `LobbyGameNamesTests` | tương ứng | 2–3 |
 | `e2e/genb-linhchau-flow.mjs`, `e2e/cc30slot-admin.mjs`, `e2e/genb-reenter-flow.mjs` | `e2e/` | 5 |
 
 **Đột biến đã thử** (gói 1): `MultiplierSum` đổi `Sum()` → `Max()` ⇒ 9 bài khung bản ghi ĐỎ; trọng số Wild 500 → 900 ⇒
 `LinhChauRtpTests` ĐỎ ("Value not in range"). Khôi phục bằng ghi tệp mới rồi `dotnet build --no-incremental` ⇒ 33 bài XANH.
+
+**Đột biến đã thử** (gói 2): mầm hũ `10000` → `9000` xu, và bỏ ghi bậc châu (`carry` luôn `null`) ⇒ **cả 3 bài
+`LinhChauSchemaTests` ĐỎ** (3/3), xanh lại sau khi khôi phục.
+
+**Đột biến đã thử** (gói 3): `Decimals4` → `Decimals` trong `pl`, và `tFl` của lượt miễn phí gửi `session.Pearl` thay cho bậc
+đỉnh ⇒ **3 trên 8 bài `LinhChauFramesTests` ĐỎ** (khung bản ghi dừng ngay ở `v2` vì `pl` sai số lẻ; khung resume và lịch sử cũng
+đỏ), xanh lại 8/8. Mỗi lần khôi phục đều **ghi tệp mới** rồi `dotnet build --no-incremental`.
 
 ## 12. Còn lại
 
 - `posK` / `posK_JP` / near-win hũ là **client tự tính** từ `mx` (`T565/DataStore9848.js:33-35`, `:109-116`) — khung không gửi.
 - 🔴 `T565/DataStore9848.js:53` `if (!u) { freeGameTrigger = u; }` — chỉ đặt lại bậc châu khi `tFl` **rỗng**. Khung phải gửi
   `tFl` 1–3 ở **mọi** bước; thiếu nó thì bậc châu của client thành `undefined`.
+- Khung resume **không** mang `lastEvent` — bản này đọc thẳng các ô của khung ([`HOP-DONG-LINH-CHAU.md`](HOP-DONG-LINH-CHAU.md) §1).
+- Golden Composition của host (`gamehost.hitclub.txt`, `gamehost.hitclub-slot1.txt`) nhận thêm một `ICc30Game` 623/9848 và đánh số
+  lại các dòng sau nó — **lead ghi lại lúc gộp**.
 - Công tắc game để **đóng** ở migration; lead mở sau khi chủ chơi thử.

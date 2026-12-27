@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): khung dây, sảnh, lịch sử (chat 39, gói 3)
+
+- **`LinhChauFrames`** (`backend/src/Platform.GameHost/Games/Slots/LinhChau/`): biến thể B, khoá ngắn, thân bước **phẳng**. Tám khung
+  miễn phí của bản ghi thật dựng lại **từng khoá, từng ô** — `LinhChauFramesTests` so cả tập khoá lẫn từng giá trị với
+  `TutorialDataVND_9848.json` (chép nguyên byte, sha256 ghim trong bài). 8/8 xanh.
+- **Đăng ký một commit cùng khung** (phiếu chung): `Cc30SlotHosting.Version`, `WireDialect.GamesOf`, `Cc30LobbyTiles.All` (+ dòng
+  `Cc30LobbyTilesTests`). Ô sảnh `kts_9848` khai mức **7–10**: sảnh bắt được của hai cổng đọc đúng bốn khoá
+  `9848_7_GRAND`…`9848_a_GRAND` (go88 :185, :416, :677, :878 · hitclub :175, :412, :679, :896), `jackpotConfig.json:65` đã có sẵn
+  ba khoá cuối nên **không sửa tệp đó**.
+- **Cạm bẫy đã tra tận nơi:**
+  - 🔴 **Bản này KHÔNG cần `lastEvent` ở khung resume**, khác 9999/9998: `formatData` của nó (`T565/DataStore9848.js:16-58`) đọc
+    thẳng `matrix`, `normalGameMatrix`, `freeGameMatrix`, `payLines`, `nextMultiplierList` và không hề chạm `lastEvent`;
+    `makeScriptResume` (`T565/NormalGameWriter9848.js:9-28`) đọc phiên từ kho mà lời gọi đó vừa nạp. Cái nó **bắt buộc** phải có là
+    `bId` (tra mức cược bằng ký tự đầu) và `tFl`.
+  - 🔴 **Bản ghi không gửi `ss`**, chỉ `s` (1 lượt tính tiền, 2 lượt miễn phí) — khác 9831. Gửi thừa một khoá là bài vàng đỏ.
+  - 🔴 **`tFl` trong vòng miễn phí: bản ghi gửi bậc ĐỈNH (3) ở cả tám bước**, không phải bậc châu thật (vòng vừa kéo châu về 1).
+    Client chỉ ghi đè `freeGameTrigger` khi `tFl` **rỗng**, nên giá trị chỉ cần khác 0; ta gửi đúng như bản ghi.
+  - `latestWinJackpotInfo` của chi tiết lịch sử là **MẢNG** (`BetDetailHistory9848.js:95-97` đọc `e[0].jackpotAmount`). Người đọc
+    kiểu object của lớp cha (`T328/BetDetailHistory.js:446-458`) chết hẳn ở bản này: cả ba cảnh `g9848.fire`, `g9848H.fire`,
+    `g9848L.fire` đều **không** serialize `titleJP` hay `listJP`, nên nhánh đó không bao giờ chạy (đã mở từng tệp để kiểm).
+  - Mục `scroll` chỉ cần `"<chỉ số>:<mode>"` — `BetDetailHistory9848.js:36-39` lấy đúng hai phần.
+  - `mTf` chỉ ở lượt tính tiền, `nWw`/`nWm` chỉ ở lượt miễn phí; `fg` chỉ ở bước mở vòng; `fRe` vắng ở bước cuối.
+- **Đột biến đã thử**: `Decimals4` → `Decimals` trong `pl`, và `tFl` lượt miễn phí gửi `session.Pearl` ⇒ **3 trên 8 bài ĐỎ**.
+  Khôi phục bằng ghi tệp mới rồi `dotnet build --no-incremental` ⇒ 8/8 xanh lại.
+- **Đã chạy**: `*LinhChauFramesTests*` 8/8 · `*Cc30LobbyTilesTests*` 8/8 · trọn `Platform.Api.Tests` 199/199, 0 bỏ qua.
+- 🔴 **Golden Composition đỏ đúng một việc, lead ghi lại lúc gộp**: `gamehost.hitclub.txt` và `gamehost.hitclub-slot1.txt` nhận thêm
+  một `ICc30Game` 623/9848 và đánh số lại các dòng sau nó (980 → 982 dòng, 1085 → 1087). Không dòng nào mất.
+- Còn lại: trang quản trị (gói 4), chơi thử trên client thật ở hai cổng (gói 5).
+
 ## 2026-12-28 — Linh Châu Ất Tỵ 9848 (623): migration V1020 + bậc châu qua kho (chat 39, gói 2)
 
 - **`V1020_linhchau.sql`** (mốc EF `20261228230000_LinhChau`): mười dòng `game.cc30_slot_pool` — một hũ GRAND **cho mỗi mức cược**,

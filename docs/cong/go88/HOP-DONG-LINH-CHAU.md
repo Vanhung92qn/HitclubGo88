@@ -1,7 +1,7 @@
 # Hợp đồng dây: Linh Châu Ất Tỵ (`kts_9848`, mã chuẩn 623)
 
-Ngày: 2026-12-28 · Trạng thái: **ĐỦ cho luật, CHỜ KHUNG** — mọi mục dưới đây chốt từ mã client và bản ghi thật; phần khung
-(gói 3) sẽ ghim lại từng ô bằng bài vàng dựng lại cả chín khung. Đọc cùng [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) (dây chung
+Ngày: 2026-12-28 · Trạng thái: **CHỐT** — mọi mục dưới đây lấy từ mã client và bản ghi thật, và tám khung miễn phí của bản ghi
+đã được dựng lại **từng khoá, từng ô** bằng `LinhChauFramesTests` (gói 3). Đọc cùng [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) (dây chung
 của họ Ktek) và [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md). Bản cùng biến thể dây đã làm trọn:
 [`HOP-DONG-NGO-KHONG.md`](HOP-DONG-NGO-KHONG.md). Luật và tỉ lệ trả: [`THIET-KE-SLOT-LINH-CHAU.md`](THIET-KE-SLOT-LINH-CHAU.md).
 
@@ -22,6 +22,10 @@ Mục lục: 1 Phạm vi và nguồn · 2 Vào bàn · 3 Lệnh lên · 4 Khung 
 | Tiền tố hũ | `9848_` (`Config9848.js:121` `JP_PREFIX_EVENT`), một bậc `GRAND` (`:122` `JP_NAMES`) |
 
 TDATA có lồng một tầng `{"9848": {"data": …}}` — vỏ của tệp hướng dẫn, không phải của dây (như 9831).
+
+🔴 **Khung resume của bản này KHÔNG mang `lastEvent`** (khác biến thể A — 9999, 9998). `formatData` của nó
+(`T565/DataStore9848.js:16-58`) đọc thẳng `matrix`, `normalGameMatrix`, `freeGameMatrix`, `payLines`, `nextMultiplierList`, không
+hề chạm `lastEvent`; và `makeScriptResume` (`T565/NormalGameWriter9848.js:9-28`) đọc phiên từ kho mà lời gọi đó vừa nạp.
 
 🔴 **Khung `v1` của TDATA là khung DỰNG SẴN của hướng dẫn, không phải khung của server**: `mx` là 15 ô `"2"` giống hệt nhau
 (sẽ trúng cả 20 đường) nhưng không có `wa`, không có `pl`, và ví chỉ trừ đúng tiền cược. Chỉ lấy ở nó các số

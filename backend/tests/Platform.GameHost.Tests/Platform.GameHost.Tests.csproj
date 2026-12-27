@@ -91,6 +91,10 @@
     <!-- Nhip Dieu San Co's tutorial as the client holds it (ktek_slotv3_9710/_frompack/9710-Tutorials-VND.json), byte for byte: the one
          session the vendor's server played, a paid spin and nine free spins (Slots/PitchRhythmFramesTests). -->
     <None Update="Slots/9710-Tutorials-VND.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Linh Chau At Ty's tutorial as the client holds it (ktek_slot_9848/_frompack/TutorialDataVND_9848.json), byte for byte: the one
+         session the vendor's server played, a paid spin that lit the round and its eight free spins, one of them popping the GRAND
+         (Slots/LinhChauFramesTests). -->
+    <None Update="Slots/TutorialDataVND_9848.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
