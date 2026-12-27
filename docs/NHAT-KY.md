@@ -23,8 +23,8 @@ Mục mới nhất ở trên cùng.
   `*XiDach*` 42/42 · `*Composition*` 4/4 · trọn `Platform.Architecture.Tests` 129/129 — tất cả 0 bỏ qua, và cả `dotnet build` toàn solution 0 cảnh báo.
 - **Cạm bẫy**: `--filter-class "*A*|*B*"` của Microsoft.Testing.Platform **không hiểu dấu `|`** — nó chạy 0 bài rồi thoát 5 ("Zero tests ran", handshake failure), trông y như lỗi hạ tầng; phải gọi từng mẫu một. Và sửa `RetiredNamesTests.cs`
   xong chạy ngay `--no-build` thì vẫn là DLL cũ: ba bài xanh mà chưa hề đọc năm tên mới — phải build lại đúng dự án đó trước.
-- Còn lại (chưa làm, cố ý): `SeatText`/`Seats`/`PlayerInfo` của `SicboFrames` và `BaccaratFrames` giờ giống nhau từng chữ trên cùng một kiểu. Không gộp lần này vì hai game Ktek sắp tới nói dây tên DÀI, khung của chúng khác hẳn — gộp phần
-  ghi khung là rủi ro không mua được gì.
+- Còn lại (chưa làm, cố ý): `SeatText`/`Seats`/`PlayerInfo` của `SicboFrames` và `BaccaratFrames` giờ giống nhau từng chữ trên cùng một kiểu. Chỉ Dragon 3998 nói tên dài; ba game bàn còn lại (3932, 3997, 3919)
+  nói tên ngắn như Sunwin (`docs/cong/go88/KHAO-SAT-KTEK.md` §4), nên phần ghi khung gộp lúc dựng game đầu tiên trong ba game đó, khi đã thấy khung thật của nó.
 
 ## 2026-12-27 — Sicbo Dragon 2407 chơi thử bằng chính client, hai cổng (chat 37)
 
