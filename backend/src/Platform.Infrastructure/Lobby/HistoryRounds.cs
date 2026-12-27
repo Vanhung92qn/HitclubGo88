@@ -1337,6 +1337,7 @@ internal static class HistoryWords
         2415 => "Keno",                  // T063/GameDefine.ts:86
         2303 => "Lô Đề Siêu Tốc",        // gameNameConvert "Lô đề 1 phút" (Go88 :153) without its minutes, as MaintenanceWords.NameOf
         3012 => "Bầu Cua Bonus",         // the client has no words for it: the lead's, after its GAME.BAUCUA_BONUS
+        4012 => "Bầu Cua Mini",          // the lobby's gameName of ktmn_5998, "Bầu cua mini" (go88 and hitclub), each word capitalised
         607 => "Đào Vàng",               // the client's own words for the game (T091/MineSweeperController.ts:642, both portals)
         608 => "Plinko",                 // the lobby's gameName of vgs_270 (go88 :241, hitclub :231); gameNameConvert has no key for it
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
