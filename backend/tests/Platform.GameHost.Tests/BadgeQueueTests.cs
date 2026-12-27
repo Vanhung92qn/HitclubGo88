@@ -68,6 +68,10 @@ public sealed class BadgeQueueTests
         public void TickerChanged()
         {
         }
+
+        public void NewsPublished()
+        {
+        }
     }
 
     private sealed class Lines : ILogger<BadgeQueue>

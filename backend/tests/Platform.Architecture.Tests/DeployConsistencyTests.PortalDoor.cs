@@ -15,6 +15,9 @@ public sealed partial class DeployConsistencyTests
     /// <summary>The mini games' bet history (Pha 3, C7a): SimmsJsonRest.History.cs's BetHistoryPath.</summary>
     private const string HistoryPath = "/api/history/bets";
 
+    /// <summary>The bet history's own window (ticket 06 item 5): SimmsJsonRest.HistorySetting.cs's HistorySettingPath.</summary>
+    private const string HistorySettingPath = "/api/history/settings";
+
     /// <summary>Their jackpot history (Pha 3, C7b): SimmsJsonRest.Boards.cs's JackpotHistoryPath.</summary>
     private const string JackpotHistoryPath = "/api/history/jackpots";
 
@@ -66,11 +69,12 @@ public sealed partial class DeployConsistencyTests
             .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"public const string \w+Path = ""(/[^""]+)"";").Select(m => m.Groups[1].Value))
             .ToList();
         var profilePaths = Regex.Matches(Regex.Match(profile, @"Paths = \[([^\]]*)\];").Groups[1].Value, @"""(/[^""]+)""").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(30, restPaths.Count);
+        Assert.Equal(31, restPaths.Count);
         Assert.Equal(4, profilePaths.Count);
         // Known paths, one of each file: a reading of the wrong place finds neither.
         Assert.Contains("/api/user/verify", restPaths);
         Assert.Contains(HistoryPath, restPaths);
+        Assert.Contains(HistorySettingPath, restPaths);
         Assert.Contains(JackpotHistoryPath, restPaths);
         Assert.Contains(RankingWinsPath, restPaths);
         Assert.Contains(RankingJackpotsPath, restPaths);

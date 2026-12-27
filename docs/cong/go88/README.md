@@ -31,6 +31,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Tài Xỉu (100) trên socket mini | [`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) |
 | Tài Xỉu MD5 (101, mã chuẩn 2100) trên socket mini | [`HOP-DONG-TAI-XIU-MD5.md`](HOP-DONG-TAI-XIU-MD5.md) |
 | Mini Poker (199), Kim Cương (202) trên socket mini | [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md) |
+| Plinko (270, mã chuẩn 608) trên socket mini — bàn đinh, vòng quay may mắn, mini game, "Thử Vận May", hũ mỗi mức cược | [`HOP-DONG-PLINKO.md`](HOP-DONG-PLINKO.md) |
 | Slot lớn trên socket mini: Thần Tài (204, mã chuẩn 2204) đọc đủ; Tây Du Ký (218), Bóng Đá (205, không có ô sảnh), Mèo Tài Lộc (224, lưới rơi tầng) khảo sát dây; slot Ktek (giao thức riêng) chỉ điểm vào | [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) |
 | Nhóm Ktek trên cửa cc30 — 14 slot và 4 game bàn chưa có server: dây chung, ba biến thể của dây slot, trùng Sunwin tới đâu, thứ tự dựng và mã chuẩn đề xuất | [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) |
 | Plan nối Thần Tài 2204 vào host đời B (lead cổng duyệt 15/12; bước 1 xong: 204 chơi trên máy 2204; bước 2–5 xong: 1310, 1309, REST, e2e Go88 + Hitclub; công tắc vẫn đóng) | [`THIET-KE-SLOT-LON.md`](THIET-KE-SLOT-LON.md) |
@@ -47,6 +48,7 @@ khác Go88: [`../hitclub/README.md`](../hitclub/README.md).
 | Number Game (`vgnb_1002`, gid client 129874, mã chuẩn 609): REST và socket riêng ở vai nhà cung cấp, 6 bàn / 3 bản (Normal, Supper, Mini), một ván 3 bóng chia 3 phân đoạn cược, chat chung plugin với Lô Đề MD5 (bản đầu 27/12, chờ lead trả lời §12) | [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) |
 | Aviator (`vgmn_221`, gid client 221, mã chuẩn 2506): socket mini `aviatorPlugin`, nhịp `100009`, hũ ở mốc ×1.000 (lead chốt 14/12; dây đời B có từ gói 1, 16/12; sảnh, REST, admin chưa) | [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
 | Bầu Cua Bonus (`vgmn_97`, gid client 97, mã chuẩn 3012): socket mini `bauCuaBonusPlugin`, ô thưởng công bố sau khi ngừng cược, bảng ô thưởng hai ô mỗi ván, RTP 97 % | [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
+| The Witcher (`kts_9985`, mã chuẩn 620) trên cửa cc30 — slot Ktek đầu tiên của dòng, biến thể A (tên ô dài, thân lồng); 243 cách thắng, 8 vòng miễn phí, một hũ nổ bằng 5 song kiếm (đã dựng 27/12, công tắc còn đóng) | [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md) · [`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md) |
 | Plan nối bốn game socket mini (Pha 3 đợt 1) | [`THIET-KE-SOCKET-MINI.md`](THIET-KE-SOCKET-MINI.md) |
 | Bắn Cá đời B (2400, bản `HaiThan`, bundle `ktek_fish_1999`) trên socket gf riêng | [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md) |
 | Tài Xỉu Live (2305, `vgmn_110`) và Xóc Đĩa Live (2306, `vgmn_109`) trên socket Live (NHÁP, plan L4) | [`HOP-DONG-LIVE.md`](HOP-DONG-LIVE.md) |
@@ -143,7 +145,7 @@ Cột **Vào được**:
 | 47 | Bầu Cua Bonus | BAUCUA_BONUS=97 (:120) · vgmn_97 (:193) | baucuabonus (GBC:8) · BauCuaBonus | Có\* | BauCua, bản Bonus — Mới |
 | 48 | Russian Roulette | RUSSIAN_ROULETTE=98 (:123) · vgmn_98 (:196) | russianroulette (GBC:61) · RussianRoulette | Có\* | `RussianRoulette` — Cò Quay Nga 611, [hợp đồng](HOP-DONG-CO-QUAY-NGA.md) |
 | 49 | Bát Môn | — · vgmn_99 (:174) | eightgates (GBC:26) · EightGate | Có\* | Mới |
-| 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | Mới |
+| 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | `LongTu` 612, [hợp đồng](HOP-DONG-LONG-TU.md) |
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
 | 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe, bản MD5 đời B (2303; rút và cam kết lúc mở kỳ, khác máy với `SieuToc` 303) |
 | 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno `TwentyOfEighty` (2415; Keno của Sunwin là 415, cc30) — đã làm 16/12 |

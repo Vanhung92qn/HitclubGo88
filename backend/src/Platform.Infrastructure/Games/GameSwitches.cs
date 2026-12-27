@@ -286,6 +286,9 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // not paid — and it closes next at the first window still to run. The next round is due at its ends_at.
     // Bát Môn's (V750) in game.batmon_round, the same codes, numbered by counter (the client's sid); the next is due at its ends_at (moved
     // 5 s later at the close when the round pops). Tam Hoa's (V790) in game.tamhoa_round, in Bát Môn's shape (its ends_at never moves).
+    // Hắc Hồng's (V920) in game.hachong_round, in Bát Môn's shape, and Long Tu's (V940) in game.longtu_round, in Tam Hoa's. Cò Quay Nga's
+    // (V930) in game.russianroulette_round: its ends_at is written at the close, so an open round is next due at its settlement. Hắc Hồng
+    // was opened before it was read here, and the deploy's probe failed on it (2026-12-27).
     // Xì Dách's (V260) are in game.xidach_round, its codes told as these: 1 betting is open; 2 drawing and 3 the dealer's turn are
     // "closed" (everything dealt); 4 settled and 5 ended with nobody staked are settled; 6 voided. Its tables play at once, one of
     // them always, so its newest moves; betting closes at closes_at, and the next is due at its ends_at, or at its next step until then.
@@ -389,6 +392,15 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                     UNION ALL
                     (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.tamhoa_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
+                       FROM game.hachong_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, coalesce(n.ends_at, n.settles_at), NULL::timestamptz
+                       FROM game.russianroulette_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.counter, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
+                       FROM game.longtu_round AS n WHERE n.game_id = s.game_id ORDER BY n.id DESC LIMIT 1)
                     UNION ALL
                     (SELECT n.gn, n.status, n.opens_at, n.closes_at, n.closed_at, n.settled_at, n.voided_at, n.ends_at, NULL::timestamptz
                        FROM game.qilin_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)

@@ -3,6 +3,10 @@
 Ngày: 2026-12-27 · Trạng thái: HỒ SƠ NỀN — nhóm game Ktek còn trống trên sảnh hai cổng nói dây gì, trùng Sunwin tới đâu, và
 dựng theo thứ tự nào. Bước 1 của phiếu chat 35 đợt 4; hợp đồng dây từng game viết sau, khi tới lượt game đó.
 
+**Đã dựng từ hồ sơ này:** The Witcher 9985 (mã chuẩn 620, biến thể A) — [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md),
+[`THIET-KE-SLOT-WITCHER.md`](THIET-KE-SLOT-WITCHER.md). Nó dựng lại ngăn xếp slot cc30 dùng chung, nên 13 slot còn lại chỉ
+còn phần riêng của bản (luật, khung, khoá quỹ).
+
 Mục lục: 1 Phạm vi, nguồn, ký hiệu · 2 Dây chung · 3 Ba biến thể của dây slot · 4 Dây game bàn · 5 Trùng Sunwin ·
 6 Mỗi game một dòng · 7 Phần chung làm một lần · 8 Đề xuất thứ tự và mã chuẩn · 9 Việc phải hỏi · 10 Câu chưa rõ
 

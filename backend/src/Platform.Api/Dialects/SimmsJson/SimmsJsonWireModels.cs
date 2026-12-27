@@ -7,21 +7,34 @@ namespace Platform.Api.Dialects.SimmsJson;
 
 /// <summary>
 /// A login or sign-up body ([H] T619/PopupDangNhap.ts, PopupDangKy.ts): only what the server reads. <c>token</c> here is the CAPTCHA's
-/// token (not the reply's), <c>captcha</c> what the player typed. Everything else the client sends — <c>fg</c>, <c>time</c>, <c>sign</c>,
-/// <c>fullname</c>, <c>avatar</c>, <c>os</c>… — is not read.
+/// token (not the reply's), <c>captcha</c> what the player typed. <c>otp_code</c> is the authenticator's six digits, sent only on the
+/// login the client repeats after code 271 (requestLogin2:414-416). Everything else the client sends — <c>fg</c>, <c>time</c>,
+/// <c>sign</c>, <c>otp_type</c>, <c>fullname</c>, <c>avatar</c>, <c>os</c>… — is not read.
 /// </summary>
 internal sealed record SimmsJsonForm(
     [property: JsonPropertyName("username")] string? Username,
     [property: JsonPropertyName("password")] string? Password,
     [property: JsonPropertyName("token")] string? Token,
     [property: JsonPropertyName("captcha")] string? Captcha,
-    [property: JsonPropertyName("aff_id")] string? AffId);
+    [property: JsonPropertyName("aff_id")] string? AffId,
+    [property: JsonPropertyName("otp_code")] string? OtpCode = null);
 
 /// <summary>A reply without data: every error of login and sign-up (PopupDangKy takes any <c>data</c> for a success), logout.</summary>
 internal sealed record StatusReply(
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("code")] int Code,
     [property: JsonPropertyName("message")] string Message);
+
+/// <summary>
+/// A login that owes an authenticator code ([H] T619/PopupDangNhap.ts:562-583): code 271, and <c>type</c> at the TOP level — the client
+/// switches on it to pick which popup asks ("TOTP" ⇒ the six-digit one). No <c>data</c>: an error of login never carries one (§2.7), and
+/// the client reads <c>o.data</c> only when it is there (:565-567).
+/// </summary>
+internal sealed record OtpChallengeReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("type")] string Type);
 
 /// <summary>[H] PopupDangNhap: code 400 with <c>auth: 1</c> shows the captcha box.</summary>
 internal sealed record CaptchaRequiredReply(
@@ -356,6 +369,7 @@ internal sealed record JackpotHistoryRow(
 /// missing there — the detail reads its length, and <c>paylines</c> is not sent in its place (docs/cong/go88/HOP-DONG-SLOT-LON.md §3.12).
 /// </param>
 /// <param name="FreeSpin">A big slot's pop alone: true on a free spin (TCLH:74); none where the spin is no longer kept.</param>
+/// <param name="TotalBet">Plinko alone: what the spin staked in all, 0 on the mini game a won "Thử Vận May" opened.</param>
 internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("displayName")] string DisplayName,
     [property: JsonPropertyName("betting")] long Betting,
@@ -364,7 +378,37 @@ internal sealed record JackpotHistoryContent(
     [property: JsonPropertyName("sessionId")] long SessionId,
     [property: JsonPropertyName("symbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<short>? Symbols,
     [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines = null,
-    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null);
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin = null,
+    // Mèo Tài Lộc alone: its cell steps through the tumble and reads neither symbols nor paylines (T074/TableCellLSH.ts:59-70).
+    [property: JsonPropertyName("respinSymbols"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<short>>? RespinSymbols = null,
+    [property: JsonPropertyName("rwls"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>>? Tiers = null,
+    // Plinko alone: its cell words a totalBet of 0 as "Thử vận may" and shows the figure otherwise (T648/LSHPlinkoItem.ts:29-33).
+    [property: JsonPropertyName("totalBet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? TotalBet = null);
+
+/// <summary>One symbol that paid on one tier of Mèo Tài Lộc's tumble: <c>{sbId, crd, sbC}</c> (T677/RollerCandy.ts:53-66).</summary>
+internal sealed record MeoTaiLocTierWin(
+    [property: JsonPropertyName("sbId")] short Symbol,
+    [property: JsonPropertyName("crd")] long Amount,
+    [property: JsonPropertyName("sbC")] int Count);
+
+/// <summary>Mèo Tài Lộc's free spin multiplier as its history cell reads it: <c>MG.rate</c> (T073/TableCellLSC_Slot.ts:102-107).</summary>
+internal sealed record MeoTaiLocRateShown([property: JsonPropertyName("rate")] int Rate);
+
+/// <summary>
+/// A spin of Mèo Tài Lộc as its bet-history cell reads it (T073/TableCellLSC_Slot.ts:53-107): the tumble's grids and tiers, and the
+/// figures every slot's cell reads before it takes this game's branch. 🔴 No key here may hold the text <c>symbols</c> in lower case:
+/// the cell takes the other games' branch on <c>game_your_bet.indexOf("symbols") &gt;= 0</c> (:53).
+/// </summary>
+internal sealed record MeoTaiLocYourBet(
+    [property: JsonPropertyName("respinSymbols")] IReadOnlyList<IReadOnlyList<short>> RespinSymbols,
+    [property: JsonPropertyName("rwls")] IReadOnlyList<IReadOnlyList<MeoTaiLocTierWin>> Tiers,
+    [property: JsonPropertyName("betlines")] IReadOnlyList<short> BetLines,
+    [property: JsonPropertyName("paylines")] IReadOnlyList<short> PayLines,
+    [property: JsonPropertyName("wls")] IReadOnlyList<long> LineWins,
+    [property: JsonPropertyName("MG"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MeoTaiLocRateShown? Multiplier,
+    [property: JsonPropertyName("jpWL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? JackpotLines,
+    [property: JsonPropertyName("hFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpinsWon,
+    [property: JsonPropertyName("iFS"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? FreeSpin);
 
 /// <summary>
 /// T611/PopupXepHangGame.requestRanking → showRank (:755-835): <c>data</c>, the ranked players. No <c>event</c>: with one the client draws

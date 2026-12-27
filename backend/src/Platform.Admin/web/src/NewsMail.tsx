@@ -590,8 +590,13 @@ function NewsTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; bu
     <div className="nm-grid">
       <section className="nm-card nm-compose">
         <div className="nm-ctitle">
-          <span className="nm-kicker">Popup tin tức ở sảnh</span>
+          <span className="nm-kicker">Tin tức trong hộp thư</span>
           <h2>Soạn tin</h2>
+          <p className="nm-hint">
+            Tin đăng ở đây tới hộp thư của mọi người chơi, kể cả người lập tài khoản sau khi đăng, và nằm trên các thư riêng. Chuông tăng
+            ngay khi đăng; mở ra là tin được đánh dấu đã đọc, xoá thì chỉ ẩn với người xoá. Nút "Tin tức" ở đầu sảnh của hai cổng này luôn
+            báo "Tính năng sắp ra mắt !" nên không dùng được; tin có ảnh thì đăng ở trang "Banner sảnh", mục Popup sự kiện.
+          </p>
         </div>
         <label className="nm-field">
           <span>Tiêu đề <Meter used={trimTitle.length} most={MAX_TITLE} /></span>
@@ -604,6 +609,7 @@ function NewsTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; bu
         <label className="nm-field">
           <span>Liên kết (tuỳ chọn)</span>
           <input value={url} maxLength={MAX_URL} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+          <small>Hiện thành một dòng xanh cuối tin; chạm vào là mở địa chỉ.</small>
         </label>
 
         <label className="nm-toggle">

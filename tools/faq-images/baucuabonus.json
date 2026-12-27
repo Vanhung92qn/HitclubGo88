@@ -1,0 +1,201 @@
+{
+  "about": "Bau Cua Bonus 3012 (generation B, both portals): the text of the one page of its remote FAQ popup (bauCuaBonus, the \"?\" of its back menu) and every number in it, the server's own rules. render.mjs draws the image from it; Platform.GameHost.Tests BauCuaBonusRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, Hitclub's lines). What a cell is drawn from is told as the multipliers the table holds; the weights behind them are the house's own and are not said. The game is played in landscape alone (its popup is asked for with no orientation: Hitclub T015/BauCuaBonusMainMenu.ts:18, Go88 T016/BauCuaBonusMainMenu.ts:18).",
+  "numbers": {
+    "dice": {
+      "value": 3,
+      "source": "repo:backend/src/Games.BauCua/Dice.cs:6-15"
+    },
+    "gates": {
+      "value": 6,
+      "source": "repo:backend/src/Games.BauCua/Gate.cs:36,40"
+    },
+    "oneDie": {
+      "value": 2,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:24-30"
+    },
+    "twoDice": {
+      "value": 3,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:24-30"
+    },
+    "threeDice": {
+      "value": 4,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:21,24-30"
+    },
+    "cells": {
+      "value": 2,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:19"
+    },
+    "leastStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs:20"
+    },
+    "mostPerGate": {
+      "value": 100000000,
+      "source": "repo:backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs:23"
+    },
+    "onePays": {
+      "value": 2,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:20"
+    },
+    "twoPaysLeast": {
+      "value": 3,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:21"
+    },
+    "twoPaysThen": {
+      "value": 4,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:21"
+    },
+    "twoPaysNext": {
+      "value": 5,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:21"
+    },
+    "twoPaysMost": {
+      "value": 8,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:21"
+    },
+    "threePaysLeast": {
+      "value": 10,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:22"
+    },
+    "threePaysThen": {
+      "value": 20,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:22"
+    },
+    "threePaysNext": {
+      "value": 50,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:22"
+    },
+    "threePaysMost": {
+      "value": 100,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:22"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:tools/faq-images/baucuabonus.json:1"
+    },
+    "exampleReturn": {
+      "value": 30000,
+      "source": "repo:backend/src/Games.BauCua/Paytable.cs:24-30"
+    },
+    "exampleCellPays": {
+      "value": 8,
+      "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:21"
+    },
+    "exampleCellReturn": {
+      "value": 90000,
+      "source": "repo:backend/src/Games.BauCua/BonusCell.cs:1-40; repo:backend/src/Games.BauCua/Paytable.cs:37-50"
+    }
+  },
+  "sections": {
+    "intro": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Mỗi ván nhà cái xóc **${dice} viên** xúc xắc, mỗi viên một con trong **${gates} con**: Nai, Bầu, Gà, Cá, Cua, Tôm.",
+          "source": "repo:backend/src/Games.BauCua/Dice.cs:6-15; repo:backend/src/Games.BauCua/Gate.cs:36,40"
+        },
+        {
+          "text": "Chọn mức phỉnh rồi bấm vào con muốn đặt; một ván đặt được nhiều con, đặt thêm nhiều lần.",
+          "source": "client:subgames/baucuabonus/scripts/T009/BauCuaBonusRequestHandler.ts:35-42"
+        },
+        {
+          "text": "Hết giờ cược là khoá bát. Mở bát: con của bạn có trên xúc xắc là thắng, không có là thua.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:24-30"
+        }
+      ]
+    },
+    "pays": {
+      "label": "TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "Con của bạn ra **1 viên**: nhận về **x${oneDie}** tiền cược.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:24-30"
+        },
+        {
+          "text": "Ra **2 viên**: **x${twoDice}**. Ra **3 viên**: **x${threeDice}**.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:21,24-30"
+        },
+        {
+          "text": "Tiền nhận về đã gồm tiền cược. Ví dụ: cược ${exampleStake} vào Bầu, ra 2 viên Bầu, nhận về **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.BauCua/RoundRules.cs:40-60; repo:backend/src/Games.BauCua/Paytable.cs:24-30"
+        },
+        {
+          "text": "Mỗi lần đặt từ **${leastStake}**, tối đa **${mostPerGate}** cho một con mỗi ván.",
+          "source": "repo:backend/src/Platform.GameHost/Games/BauCua/Bonus/BauCuaBonusOptions.cs:20,23"
+        }
+      ]
+    },
+    "cells": {
+      "label": "Ô THƯỞNG",
+      "lines": [
+        {
+          "text": "Mỗi ván có **${cells} ô thưởng**, trên hai con khác nhau; rút lúc khoá cược và hiện ngay trên bàn.",
+          "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:19; repo:backend/src/Games.BauCua/Bonus/BonusDraw.cs:12-32"
+        },
+        {
+          "text": "Mỗi ô ghi **số viên** và **hệ số**: con ấy ra **đúng** số viên ghi trên ô thì con đó nhận về **1 + hệ số** lần tiền cược.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:37-50"
+        },
+        {
+          "text": "Ra số viên khác với ô: trả như thường (x${oneDie}, x${twoDice}, x${threeDice}).",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:37-50"
+        },
+        {
+          "text": "Ví dụ: ô __Bầu 2 viên x${exampleCellPays}__, cược ${exampleStake} vào Bầu, mở bát đúng 2 viên Bầu, nhận về **${exampleCellReturn}**.",
+          "source": "repo:backend/src/Games.BauCua/Paytable.cs:37-50"
+        }
+      ]
+    },
+    "table": {
+      "label": "BẢNG HỆ SỐ",
+      "lines": [
+        {
+          "text": "Ô **1 viên**: x${onePays}.",
+          "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:20"
+        },
+        {
+          "text": "Ô **2 viên**: x${twoPaysLeast} · x${twoPaysThen} · x${twoPaysNext} · x${twoPaysMost}.",
+          "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:21"
+        },
+        {
+          "text": "Ô **3 viên**: x${threePaysLeast} · x${threePaysThen} · x${threePaysNext} · x${threePaysMost}.",
+          "source": "repo:backend/src/Games.BauCua/Bonus/BauCuaBonusGame.cs:22"
+        },
+        {
+          "text": "Số viên và hệ số của hai ô rút ngẫu nhiên từ bảng này, mỗi ván một lần.",
+          "source": "repo:backend/src/Games.BauCua/Bonus/BonusDraw.cs:12-32"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "baucuabonus-rules-landscape",
+      "key": "bauCuaBonus",
+      "width": 1200,
+      "height": 520,
+      "fontSize": 23,
+      "lineHeight": 1.25,
+      "lineGap": 7,
+      "labelGap": 7,
+      "sectionGap": 13,
+      "zones": [
+        {
+          "x": 24,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": ["intro", "pays"]
+        },
+        {
+          "x": 620,
+          "y": 8,
+          "width": 560,
+          "height": 504,
+          "sections": ["cells", "table"]
+        }
+      ],
+      "about": "PopupFAQRemote, page 0 (the back menu's \"?\": CommonPrefabsManager.showPopupFAQRemote(\"bauCuaBonus\") with no orientation, so the landscape prefab and URLs): view 1230x530, the image RAW and centred, not scrolled, no page numbers (one page) - the size Xoc Dia's pages are drawn at, measured whole in that popup (txmd5.json). No portrait image: the game is played in landscape alone, and fetchImg takes URLs when URLsPortrait is empty"
+    }
+  ]
+}

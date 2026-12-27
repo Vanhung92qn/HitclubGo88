@@ -3,6 +3,7 @@ using Games.Slots;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;
 using Platform.Core.Time;
+using Platform.Infrastructure.Games.Plinko;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TrenDuoi;
 
@@ -58,6 +59,11 @@ internal static partial class SimmsJsonRest
             ThanTaiPops => await BigSlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), SlotMachines.ThanTaiWildPopsGid, game, skip, take, ct),
             // Tây Du Ký is 218 to its client and runs as 606 (SimmsJsonRest.BigSlotHistory.cs).
             TayDuKyPops => await BigSlotPopsAsync(services.GetRequiredService<SlotHistoryStore>(), SlotMachines.TayDuKyGid, game, skip, take, ct),
+
+            // Mèo Tài Lộc is 224 to its client and runs as 605 (SimmsJsonRest.MeoTaiLocHistory.cs).
+            MeoTaiLocPops => await MeoTaiLocPopsAsync(services.GetRequiredService<SlotHistoryStore>(), game, skip, take, ct),
+            // Plinko is 270 to its client and runs as 608 (SimmsJsonRest.PlinkoHistory.cs).
+            PlinkoPops => await PlinkoPopsAsync(services.GetRequiredService<PlinkoHistoryStore>(), game, skip, take, ct),
             TrenDuoiPops => await TrenDuoiPopsAsync(services, skip, take, ct),
             _ => new JackpotHistoryReply(Ok, OkCode, "", [], 0),
         };
@@ -117,6 +123,12 @@ internal static partial class SimmsJsonRest
         {
             // Aviator Classic's popup has the date picker: the day it asks, in range, not today's alone (SimmsJsonRest.AviatorClassicHistory.cs).
             return await AviatorClassicWinnersAsync(services, today, query["date"].ToString(), take, ct);
+        }
+
+        if (gid == DaoVangHistory)
+        {
+            // Đào Vàng's popup is of the same group, with the same picker (SimmsJsonRest.DaoVangHistory.cs).
+            return await DaoVangWinnersAsync(services, today, query["date"].ToString(), take, ct);
         }
 
         return Ranked(DayTopGames.TryGetValue(gid, out var game) ? (await WinsBoardAsync(services, game, today, today, ct)).Take(take) : []);

@@ -46,8 +46,8 @@ public sealed class GenerationBRestTests
     /// <summary>
     /// The generation-B client's routes (method and path): step 2.1's — profile, captcha, login, sign-up, session check, logout, safe — and
     /// Pha 3's bet history (C7a), jackpot history and ranking (C7b), Tài Xỉu's ranking (C7c); the FAQ's images (TX MD5 M6) and the lobby's
-    /// banners and remote tile icon (the real-like lobby); and the profile popup's update-info and the security tab's authenticator (chat 03 of
-    /// the fourth round).
+    /// banners and remote tile icon (the real-like lobby); the profile popup's update-info and the security tab's authenticator (chat 03 of
+    /// the fourth round); and the bet history's own window, read and written at one URL (ticket 06 item 5).
     /// </summary>
     private static readonly string[] GenerationBRoutes =
     [
@@ -56,7 +56,8 @@ public sealed class GenerationBRestTests
         "POST /api/user/update-info",
         "GET /api/user/totp", "POST /api/user/totp/register", "POST /api/user/totp/unbind", "POST /api/user/otp/setting",
         "POST /api/pay/safe-load", "POST /api/pay/safe-transfer", "POST /api/pay/verify-device-withdraw",
-        "GET /api/history/bets", "GET /api/history/jackpots", "POST /api/history/top",
+        "GET /api/history/bets", "GET /api/history/settings", "POST /api/history/settings",
+        "GET /api/history/jackpots", "POST /api/history/top",
         "GET /api/history/ranking/top/{gid}/{period}/win", "GET /api/history/ranking/top-jp/{gid}/{period}", "GET /faq/{name}",
         "GET /banner/{name}", "GET /live/c5/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
@@ -149,11 +150,15 @@ public sealed class GenerationBRestTests
         // help buttons at the FAQ's images. What it sends: GenerationBFaqTests.
         // warningPhishing.active false since the owner hid the phishing warning (17/12): no popup at the lobby's start, no button.
         // inbox's five calls since ticket C (C1): each on the portal's origin, served by SimmsJsonRest.Inbox (GenBInboxTests). quest's three
-        // and popupEventConfig's empty lsEvents since C3a: no quest and no event, served by SimmsJsonRest.Quest (GenBQuestTests).
+        // and popupEventConfig's lsEvents since C3a: no quest and no event here (no database), served by SimmsJsonRest.Quest (GenBQuestTests);
+        // with the admin's news in it, and images_url, the folder its pictures are loaded from, since ticket 01 item 5 (V834) —
+        // GenerationBBannerTests.
         // app_info's brandCode, one of the clients' G0 group, since the owner's Bát Môn popups (26/12): without it each threw.
         // broadCastConfig since the lobby's ticker (ticket 01): the announcements bar's lines at page load, none here (no database), and
         // isSequence false with none — what it sends with lines: GenerationBLobbyTests.
         // numbergame's two, Number Game 609's REST root and socket, since its lane (ticket 21; docs/cong/go88/HOP-DONG-NUMBER-GAME.md).
+        // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
+        // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
         Assert.Equal(
             [
                 "app_info.brandCode: (absent) -> \"bc114102\"",
@@ -169,6 +174,7 @@ public sealed class GenerationBRestTests
                 "configLivestream.urlCustomLiveGames: (absent) -> []",
                 "configLivestream.urlSocketLiveGames: (absent) -> \"wss://lab.example/ws/live\"",
                 "configLivestream.zoneNameLiveGames: (absent) -> \"MiniGame2\"",
+                "deleteLSCConfig.url: (absent) -> \"https://lab.example/api/history/settings\"",
                 "dua_top_tx: (absent) -> \"https://lab.example/api/history/top\"",
                 "eAuthenticator.androidURL: (absent) -> \"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2\"",
                 "eAuthenticator.info: (absent) -> \"https://lab.example/api/user/totp\"",
@@ -181,6 +187,7 @@ public sealed class GenerationBRestTests
                 "gameStatusConfig.lsHot: (absent) -> {}",
                 "gameStatusConfig.lsNew: (absent) -> {}",
                 "gameremove: (absent) -> \"kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775\"",
+                "images_url: (absent) -> \"https://lab.example/banner/\"",
                 "inbox.count: (absent) -> \"https://lab.example/api/inbox/count\"",
                 "inbox.delete: (absent) -> \"https://lab.example/api/inbox/delete\"",
                 "inbox.list: (absent) -> \"https://lab.example/api/inbox/user\"",
