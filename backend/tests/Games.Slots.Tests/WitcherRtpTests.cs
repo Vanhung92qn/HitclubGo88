@@ -11,7 +11,9 @@ namespace Games.Slots.Tests;
 /// product times the chance the next reel shows none — a symbol is never carried by wilds alone, because reel 2 holds no wild in
 /// the paid game and none but the symbol itself in the free game. The free game is an exact chain over (multiplier, marks of the
 /// bar) across its eight spins, and the jackpot is the chance of the twin swords on all five reels at the pool's seed, plus the
-/// one per cent of every paid spin that feeds it. And by simulation of the real draws, each paid spin played with whatever it
+/// one per cent of every paid spin that feeds it. The version keeps ONE pool, of bet level 1 (WitcherGame.PoolLevel), so that seed
+/// is the same number of coins whatever a spin stakes: the jackpot's share of the bet is largest at the cheapest level and smallest
+/// at the dearest, and the band holds at both ends. And by simulation of the real draws, each paid spin played with whatever it
 /// opens. WITCHER_RTP_SPINS sets the paid spins for a longer run; SLOTS_RTP_REPORT names a file for the numbers.
 /// </summary>
 public sealed class WitcherRtpTests
@@ -20,12 +22,18 @@ public sealed class WitcherRtpTests
 
     private static int Spins => int.TryParse(Environment.GetEnvironmentVariable("WITCHER_RTP_SPINS"), out var spins) ? spins : DefaultSpins;
 
-    [Fact]
-    public void The_return_reckoned_exactly_is_the_approved_rate()
+    /// <param name="betId">The bet staked: the cheapest, "10", and the dearest, "50".</param>
+    /// <param name="jackpotPart">What the one pool returns at that bet, its 1 % feed counted in.</param>
+    /// <param name="total">The whole return at that bet.</param>
+    [Theory]
+    [InlineData("10", 0.0118, 0.9512)]
+    [InlineData("50", 0.0100, 0.9494)]
+    public void The_return_reckoned_exactly_is_the_approved_rate(string betId, double jackpotPart, double total)
     {
-        var exact = Reckoning.Of();
+        var bet = WitcherGame.Ladder.Of(betId)!.Value;
+        var exact = Reckoning.Of(bet);
         Report(
-            "Witcher exact",
+            "Witcher exact, bet " + betId,
             string.Format(
                 CultureInfo.InvariantCulture,
                 "total {0:P4}: lines {1:P4}, free game {2:P4} (1 in {3:N0} paid spins, worth {4:N2} × the bet), jackpot {5:P4} (1 in {6:N0}), fed to the pool {7:P2}",
@@ -41,10 +49,10 @@ public sealed class WitcherRtpTests
         // Pinned: a weight, a pay or a chance that moves shows up here before it shows up in the band.
         Assert.Equal(0.6403, exact.Lines, 4);
         Assert.Equal(0.2991, exact.FreePart, 4);
-        Assert.Equal(0.0118, exact.JackpotPart, 4);
-        Assert.Equal(0.9512, exact.Total, 4);
+        Assert.Equal(jackpotPart, exact.JackpotPart, 4);
+        Assert.Equal(total, exact.Total, 4);
 
-        // The band the lane was given: 94–96 %, the jackpot counted in.
+        // The band the lane was given: 94–96 %, the jackpot counted in — at both ends of the ladder.
         Assert.InRange(exact.Total, 0.94, 0.96);
         Assert.Equal(0.01, exact.Contribution, 10);
     }
@@ -88,7 +96,7 @@ public sealed class WitcherRtpTests
             whole.Add((plain + free) / total);
         }
 
-        var exact = Reckoning.Of();
+        var exact = Reckoning.Of(bet);
         Report(
             string.Create(CultureInfo.InvariantCulture, $"Witcher simulated, {spins:N0} paid spins"),
             string.Format(
@@ -142,7 +150,7 @@ public sealed class WitcherRtpTests
     /// <param name="FreePart">What the free game returns over all paid spins.</param>
     /// <param name="FreeRound">What one free game returns, in bets.</param>
     /// <param name="FreeRate">The chance a paid spin opens the free game.</param>
-    /// <param name="JackpotPart">The pool's seed at the rate it pops, plus what every paid spin feeds it.</param>
+    /// <param name="JackpotPart">The one pool's seed, in bets of the level staked, at the rate it pops, plus what every paid spin feeds it.</param>
     /// <param name="JackpotRate">The chance a paid spin pops the jackpot.</param>
     /// <param name="Contribution">What a paid spin feeds the pool, as a share of the bet.</param>
     private readonly record struct Exact(
@@ -161,18 +169,21 @@ public sealed class WitcherRtpTests
 
         private static readonly double Magic = (double)WitcherReels.MagicOf / WitcherReels.MagicIn;
 
-        public static Exact Of()
+        /// <param name="bet">What the spin stakes: the one pool's seed is a fixed number of coins of bet level 1, so what it is
+        /// worth in bets falls as the bet rises (WitcherGame.PoolOwner).</param>
+        public static Exact Of(CoinBet bet)
         {
             var jackpotRate = (1 - Geralt) / Math.Pow(WitcherReels.SwordsIn, WitcherSpin.SwordsForJackpot);
             var contribution = WitcherGame.Pools.ContributionBp(JackpotTier.Grand) / (double)PayRates.Scale;
             var freeRound = FreeGame();
             var freeRate = Math.Pow(Scatter, WitcherSpin.ScattersForFreeGame);
+            var seed = WitcherGame.Pools.Seed(JackpotTier.Grand, WitcherGame.PoolOwner) / (double)bet.TotalBet;
             return new Exact(
                 Lines: Paid() / Coins,
                 FreePart: freeRate * freeRound,
                 FreeRound: freeRound,
                 FreeRate: freeRate,
-                JackpotPart: (jackpotRate * WitcherGame.Pools.SeedCoins(JackpotTier.Grand) / Coins) + contribution,
+                JackpotPart: (jackpotRate * seed) + contribution,
                 JackpotRate: jackpotRate,
                 Contribution: contribution);
         }

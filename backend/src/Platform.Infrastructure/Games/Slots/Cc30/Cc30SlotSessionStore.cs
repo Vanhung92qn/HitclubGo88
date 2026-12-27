@@ -376,10 +376,10 @@ public sealed partial class Cc30SlotSessionStore(
 
         await using (var insert = context.CreateCommand(
             """
-            INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, extra_level, coin, total_bet, version,
-                                                status, next_command, state, won, outcome_from, business_day, finished_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12::jsonb, $13, $14, $15,
-                    CASE WHEN $10 = 2 THEN clock_timestamp() END)
+            INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, pool_level, extra_level, coin, total_bet,
+                                                version, status, next_command, state, won, outcome_from, business_day, finished_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11, $12, $13::jsonb, $14, $15, $16,
+                    CASE WHEN $11 = 2 THEN clock_timestamp() END)
             """))
         {
             insert.Parameters.Add(Bigint(order.SessionId));
@@ -388,6 +388,9 @@ public sealed partial class Cc30SlotSessionStore(
             insert.Parameters.Add(Bigint(order.PlayerId));
             insert.Parameters.Add(Bigint(order.LoginId));
             insert.Parameters.Add(Smallint(checked((short)bet.BetLevel)));
+            // The level whose pools this spin played for, written down rather than worked out again: the reconciliation reads the
+            // pools a session may move by it (ICc30Slot.PoolBet; CLAUDE.md §3.1 rule 5).
+            insert.Parameters.Add(Smallint(checked((short)slot.PoolBet(bet).BetLevel)));
             insert.Parameters.Add(Smallint(checked((short)bet.ExtraLevel)));
             insert.Parameters.Add(Bigint(bet.Coin));
             insert.Parameters.Add(Bigint(bet.TotalBet));
@@ -714,14 +717,19 @@ public sealed partial class Cc30SlotSessionStore(
         await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The bet level's pools, as the rules have them: a table that drifted from its version's ladder stops every spin of it (rule 16).</summary>
+    /// <summary>
+    /// The pools this bet plays for, as the rules have them: a table that drifted from its version's ladder stops every spin of it
+    /// (rule 16). Which rows those are is the version's to say (<see cref="ICc30Slot.PoolBet"/>): the family's own bet level, or the
+    /// one pool a version shares between every level (the Witcher). What a spin feeds them is a share of its OWN bet, read elsewhere.
+    /// </summary>
     private async Task<IReadOnlyList<PoolRow>> ReadPoolsAsync(ICc30Slot slot, CoinBet bet, CancellationToken cancellationToken)
     {
+        var owner = slot.PoolBet(bet);
         await using var command = dataSource.CreateCommand(
             "SELECT p.id, p.tier, p.seed, p.contribution_bp FROM game.cc30_slot_pool AS p WHERE p.game_id = $1 AND p.bet_level = $2 ORDER BY p.tier",
             QuickStatement);
         command.Parameters.Add(Smallint(slot.GameId));
-        command.Parameters.Add(Smallint(checked((short)bet.BetLevel)));
+        command.Parameters.Add(Smallint(checked((short)owner.BetLevel)));
         var pools = new List<PoolRow>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -733,9 +741,9 @@ public sealed partial class Cc30SlotSessionStore(
 
         var tiers = slot.Jackpots.Tiers;
         if (pools.Count != tiers.Count
-            || pools.Any(pool => !tiers.Contains(pool.Tier) || pool.Seed != slot.Jackpots.Seed(pool.Tier, bet) || pool.ContributionBp != slot.Jackpots.ContributionBp(pool.Tier)))
+            || pools.Any(pool => !tiers.Contains(pool.Tier) || pool.Seed != slot.Jackpots.Seed(pool.Tier, owner) || pool.ContributionBp != slot.Jackpots.ContributionBp(pool.Tier)))
         {
-            throw new InvalidOperationException($"The pools of game {slot.GameId} at bet level {bet.BetLevel} are not its rules' ({string.Join(", ", tiers)}).");
+            throw new InvalidOperationException($"The pools of game {slot.GameId} at bet level {owner.BetLevel} are not its rules' ({string.Join(", ", tiers)}).");
         }
 
         return pools;

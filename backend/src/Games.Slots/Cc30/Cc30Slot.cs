@@ -102,6 +102,14 @@ public interface ICc30Slot
     /// </summary>
     Cc30SlotCarries TrialCarries { get; }
 
+    /// <summary>
+    /// The bet whose pools a paid spin of <paramref name="bet"/> plays for. The family keeps a pool at every bet level, so the default is
+    /// the bet itself; a version whose client reads ONE jackpot key — and whose jackpot channel is shared by every level, so a key cannot
+    /// carry a number of one of them — answers the same bet always, and has that one pool (the Witcher: docs/cong/go88/HOP-DONG-WITCHER.md §7).
+    /// What a spin FEEDS the pool is always a share of what it really staked, never of this.
+    /// </summary>
+    CoinBet PoolBet(CoinBet bet) => bet;
+
     /// <summary>Whether an order can be laid on a paid spin of this bet. One that cannot waits for a spin it fits.</summary>
     bool Fits(Cc30SlotOrder order, CoinBet bet);
 

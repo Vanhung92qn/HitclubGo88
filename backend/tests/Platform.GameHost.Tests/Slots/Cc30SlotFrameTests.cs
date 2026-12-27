@@ -23,10 +23,14 @@ public sealed class Cc30SlotFrameTests
     }
 
     [Fact]
-    public void The_witchers_pool_is_keyed_by_its_own_prefix()
+    public void The_witchers_one_pool_is_keyed_by_its_prefix_and_tier_with_no_bet_level()
     {
         Assert.Equal("TWITCHER_JP_", WitcherFrames.Prefix);
-        Assert.Equal("TWITCHER_JP_1_GRAND", Cc30SlotFrame.PoolKey(WitcherFrames.Prefix, 1, JackpotTier.Grand));
-        Assert.Equal("TWITCHER_JP_5_GRAND", Cc30SlotFrame.PoolKey(WitcherFrames.Prefix, 5, JackpotTier.Grand));
+        // The Witcher leaves the bet level OUT: its client reads jackpotData[JP_NAMES[0]], the bare tier (T553/Jackpot9985.js:20-31),
+        // so every bet level asks the one pool by the one key.
+        Assert.Equal("TWITCHER_JP_GRAND", WitcherFrames.PoolKey);
+        var frames = new WitcherFrames();
+        Assert.Equal("TWITCHER_JP_GRAND", ((ICc30SlotFrames)frames).PoolKeyOf(1, JackpotTier.Grand));
+        Assert.Equal("TWITCHER_JP_GRAND", ((ICc30SlotFrames)frames).PoolKeyOf(5, JackpotTier.Grand));
     }
 }
