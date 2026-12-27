@@ -217,25 +217,46 @@ Ba phép đột biến, đều đỏ (27/12):
 ### 11.1 Chạy thử bằng trình duyệt thật (`e2e/genb-sontinhthuytinh-flow.mjs`, pha `sontinhthuytinh-flow`)
 
 Mười hai bước qua chính cảnh `g9999` của client đã phát hành: mở công tắc trên database của lượt chạy, đăng nhập, hũ có
-khoá ở sảnh, vào ô `kts_9999`, `jud` sáu khoá, một vòng không trúng, hai vòng server tự quay, vòng miễn phí 5 lượt, mini
+khoá ở sảnh, vào ô `kts_9999`, `jud` sáu khoá, một vòng không trúng, hai vòng server tự quay, vòng miễn phí, mini
 pick 15 rương **bỏ dở giữa chừng rồi vào lại**, nổ hũ, hai popup lịch sử, ra sảnh. Chạy cùng `cc30slot-admin`
 (`E2E_CC30_GAME=625`) nên cùng một lượt vừa chơi vừa xem trang quản trị.
 
-🔴 Bốn chỗ lượt chạy bắt được mà bài đơn lẻ không thấy — ba là **bài đọc sai**, một là **lỗi thật của máy chủ**:
+🔴 **Một lỗi thật của máy chủ** mà bài đơn lẻ không thấy — khung vào lại thiếu `lastEvent` ⇒ cảnh game **chết** khi vào lại
+giữa mini pick: `formatData` của họ đọc `t.lastEvent` trước khi người viết của bản chạy. Đã sửa:
+`SonTinhThuyTinhFrames.ResumeEvent` (hợp đồng §4.1), thêm hai bài khung.
+
+🔴 **Hai điều về chính game, không phải về bài test** — ai viết bài cho bản này phải biết trước:
+
+| Điều | Hậu quả cho bài chạy |
+|---|---|
+| **Mini pick tự chọn hộ người chơi.** `MiniGameDirector9999b` hẹn giờ ngay khi bàn rương mở (`setTriggerMiniGame`, dòng 335-338) và `timeoutTriggerMiniGame` (339-348) **bốc ngẫu nhiên** một rương chưa mở khi giờ tới; `waitingTimeForAutoTrigger: 15` (dòng 33, không chỗ nào đè), nhãn nói thẳng "Hệ thống sẽ tự chọn sau: Ns". Người chơi bốc thì hẹn lại (268-278) | Không bao giờ ghim "đúng một rương đang mở": lượt 9 thấy ta xin `openCell: 2`, rồi 3,6 giây sau có `openCell: 10` **không ai bấm**, và 20,8 giây sau khi vào lại có thêm `openCell: 12`. Bài nay khẳng định **số học của máy chủ** (đã lộ + còn nợ = 3 lượt), bàn vẽ lại **ít nhất** phần máy chủ đã lộ, và rương chưa mở **không mang giá trị nào** |
+| **Số vòng miễn phí không phải hằng số.** Lệnh của admin chỉ nói "quay ra lưới mở vòng miễn phí"; số Scatter trên lưới quyết định: 3 ⇒ 5 vòng, 4 ⇒ 10, từ 5 ⇒ 20 (`SonTinhThuyTinhSymbols.ScatterFreeSpins`) | Ghim 5 là đỏ ngay hôm lưới ra 4 Scatter (đã xảy ra, lượt 10: `freeSpinCount: 10`). Bài đọc số từ step của máy chủ rồi đếm đúng từng ấy lệnh `client-free-spin-request` |
+
+Ba chỗ **bài đọc sai** (xanh giả nếu chỉ hỏi "có dòng"):
 
 | Chỗ | Thật ra |
 |---|---|
-| **Khung vào lại thiếu `lastEvent`** (lỗi máy chủ) | Cảnh game **chết** khi vào lại giữa mini pick: `formatData` của họ đọc `t.lastEvent` trước khi người viết của bản chạy. Đã sửa: `SonTinhThuyTinhFrames.ResumeEvent` (hợp đồng §4.1), thêm hai bài khung |
 | Nhãn ví | Bản này đặt `isFormatWallet: false` trong cảnh, nên ví ghi bằng `formatMoney` ("5,000,000") chứ **không** rút gọn như The Witcher ("5M"): `T322/Wallet.js:9, 25-35` → `T251/animateNumberLabel.js:25-55` |
 | Bước không có `betId` | Khung của bản này nói `betValuePerLine` (xu) và `betLines` (**danh sách** 20 dòng); `betId` không có ô nào trong cả 11 khung của bản ghi |
 | Số tiền trên cutscene | Không đọc bằng đường con: cảnh **nối sẵn** nhãn vào script của cutscene (`winAmount`, `count`, `winReward`), có chỗ trỏ vào `cc.Node`, có chỗ trỏ thẳng vào `cc.Label`. Đọc bằng đường con ra `null` mà bài vẫn "thấy popup" |
 
-Hai chỗ nữa của riêng lượt chạy: popup tổng thưởng của vòng miễn phí **tự đóng** (phải đọc trang ở từng nhịp chờ, giữ số
-lớn nhất đã hiện), và phiên đang mở nằm trên trả lời vào bàn **dưới id người chơi** (`Cc30SlotGame.JoinAsync`), nhận ra
-bằng `stateType`.
+Bốn chỗ nữa của riêng lượt chạy, mỗi chỗ từng làm một lượt đỏ oan:
+- Popup tổng thưởng của vòng miễn phí **tự đóng** sau khi đếm xong (~4 giây: `TotalWinPanelv2.enter`) ⇒ phải đọc trang ở
+  **từng nhịp của mọi vòng chờ**, giữ số lớn nhất đã hiện. Chỉ đọc trong một vòng chờ thôi là trượt (lượt 8).
+- Phiên đang mở nằm trên trả lời vào bàn **dưới id người chơi** (`Cc30SlotGame.JoinAsync`), nhận ra bằng `stateType`.
+- Cutscene nổ hũ **giữ màn hình tới khi chạm** (`hideTouch`) và ví chỉ được ghi sau đó — mà nút chạm **chưa bấm được** ngay
+  lúc số hiện xong, nên phải chạm **lặp lại** tới khi ăn, dừng ngay khi ví khớp sổ cái.
+- Popup lịch sử **vẽ trước khi câu trả lời REST được ghi nhận** ⇒ phải **chờ** câu trả lời, đừng đọc danh sách một lần:
+  lượt 12 báo "không có `getHistoryUserSpinSummary`" trong khi hiện vật của chính lượt đó có, mã 200.
 
 Một chỗ ở kịch bản dùng chung `e2e/cc30slot-admin.mjs`: bước mở một hàng đòi **mọi** bước có ô lưới, mà một lượt mở rương
 thì không quay guồng nào (`ReadGrid` trả null) — nay so từng bước với lưới máy chủ gửi cho đúng bước đó.
+
+**Lỗi của client được tha, có đếm (C1)**: một `cc.Button` có chuyển màu mà không có đích riêng ghi màu lúc cảnh đang bị gỡ
+và ném lỗi **bên trong engine** (`_applyTransition` → `_updateColorTransition`, cả ngăn xếp là `cocos2d-js-min`, không có
+script game nào). Xảy ra khi rời game lúc cutscene hoặc bàn rương còn mở; `g9999bL.fire` có ba nút `Overlay` không đặt
+đích. Cảnh gỡ xong vẫn chạy tiếp bình thường tới hết lượt. Bài tha đúng chữ ký đó, **in ra số đã tha** (`NOTE C1`), và giữ
+lại mọi lỗi có script game trong ngăn xếp. Đã báo lead để làn client (chat 04) xem.
 
 ## 12. Còn lại
 
