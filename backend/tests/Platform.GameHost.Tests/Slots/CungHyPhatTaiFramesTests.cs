@@ -269,6 +269,69 @@ public sealed class CungHyPhatTaiFramesTests
     }
 
     /// <summary>
+    /// 🔴 The wheel is told only once the free round is OVER, however early the Gong locked it in. The recording cannot prove
+    /// the order by itself — its own wheel is won on the LAST free spin — so this one wins it on the FIRST and reads every frame
+    /// after it. The client is built on that order: MiniGameWriter9968.js:49-83 opens the wheel's board the moment a frame
+    /// carries <c>bonusGameRemain</c> and from there asks for no more free spins; it sends <c>client-mini-game-request</c>, which
+    /// the server refuses because what it owes is a free spin, and the round stands on a board that cannot turn. The play-through
+    /// on the real client hit exactly that before this was put right (docs/NHAT-KY.md 2026-12-28).
+    /// </summary>
+    [Fact]
+    public void A_wheel_won_early_in_the_free_round_is_not_told_until_the_round_is_over()
+    {
+        var recorded = Recorded[1];
+        var bet = BetOf(recorded[0]);
+        var step = CungHyPhatTaiGame.Opened(bet, Spun(recorded[0]["lastEvent"]!["normalGameResult"]!.AsObject(), free: false), null, OutcomeSource.Drawn);
+
+        // The recording's wheel-winning free spin, played FIRST instead of tenth.
+        step = CungHyPhatTaiGame.FreeSpun(CungHyPhatTaiGame.Read(step.State), Spun(recorded[10]["lastEvent"]!["freeGameResult"]!.AsObject(), free: true));
+        var held = CungHyPhatTaiGame.Read(step.State).Session;
+        Assert.Equal((CungHyPhatTaiPhase.FreeRound, 9, 1), (held.Phase, held.FreeLeft, held.WheelsLeft));
+
+        var publicId = Guid.NewGuid();
+        var onWire = Frames.Step(Played(publicId, 2, "11111111111111111111111111111111", bet, PlayCommand.FreeSpin, step, step.Won, 0, finished: false), UserId);
+        var resumed = Frames.Resume(
+            new Cc30OpenSession(1, publicId, bet.BetLevel, bet.ExtraLevel, 2, PlayCommand.FreeSpin, step.State, step.Won),
+            UserId);
+        foreach (var frame in new[] { onWire, resumed })
+        {
+            Assert.Equal(9, frame["freeGameRemain"]!.GetValue<int>());
+            Assert.Null(frame["bonusGameRemain"]);
+            Assert.Null(frame["bonusPlayRemain"]);
+            Assert.Null(frame["bonusGameTotal"]);
+        }
+
+        // 🔴 And no bg on the spin that won it either: S/T531/FreeGameWriter9968.js:255-288 reads bg alone to push
+        // _newGameMode "bonusGame", so bg mid-round takes the client out of the free spins just as surely. feature stays - that
+        // Gong did collect the jackpot cell, and the animation is its own.
+        var won = onWire["lastEvent"]!["freeGameResult"]!.AsObject();
+        Assert.Null(won["bg"]);
+        Assert.Equal(1, won["feature"]!.GetValue<int>());
+        Assert.Null(resumed["lastEvent"]!["freeGameResult"]!["bg"]);
+
+        // The nine spins the round still owes; then the three keys arrive together, on the step that has no freeGameRemain left.
+        for (var version = 1; version <= 9; version++)
+        {
+            step = CungHyPhatTaiGame.FreeSpun(
+                CungHyPhatTaiGame.Read(step.State),
+                Spun(recorded[version]["lastEvent"]!["freeGameResult"]!.AsObject(), free: true));
+        }
+
+        Assert.Equal(CungHyPhatTaiPhase.Wheel, CungHyPhatTaiGame.Read(step.State).Session.Phase);
+        var over = Frames.Step(Played(publicId, 11, "22222222222222222222222222222222", bet, PlayCommand.FreeSpin, step, step.Won, 0, finished: false), UserId);
+        Assert.Null(over["freeGameRemain"]);
+        Assert.Equal(
+            (1, 1, 1),
+            (over["bonusGameRemain"]!.GetValue<int>(), over["bonusPlayRemain"]!.GetValue<int>(), over["bonusGameTotal"]!.GetValue<int>()));
+
+        // The wheel the SESSION owes, told on the step the round ran out on, though that spin's own Gong won nothing: nine spins
+        // earlier is where it was locked, and this key is the only thing that opens the board.
+        var ending = over["lastEvent"]!["freeGameResult"]!.AsObject();
+        Assert.Equal(1, ending["bg"]!.GetValue<int>());
+        Assert.Null(ending["fg"]);
+    }
+
+    /// <summary>
     /// The history's detail of the free spin that reached the jackpot and of the turn that paid it: the grid BY REEL, as the
     /// live frame sends it too (SlotTableHistory9968.js:40-52 cuts it in threes, the same order the rules keep), the bar in
     /// <c>extraData.bonusRoll</c> with the spin's multiplier beside it (MiniTableBetHistory9968.js:17-38), and the wheel's step

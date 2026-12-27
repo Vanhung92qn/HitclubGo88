@@ -94,12 +94,15 @@ internal sealed class CungHyPhatTaiFrames : ICc30SlotFrames
         var last = new JsonObject();
         switch (played.Command)
         {
+            // 🔴 The wheels a step may tell: those the session owes, and only on the step whose free round has just run out.
+            // A Gong can lock the jackpot on any free spin, but telling it then takes the client out of the round (the rule and
+            // its evidence are at the bonus keys in Body) - the wheel is announced once, at the end, however early it was won.
             case PlayCommand.NormalSpin when shown.Spin is { } spin:
-                last["normalGameResult"] = Result(spin, bet);
+                last["normalGameResult"] = Result(spin, bet, session.FreeLeft == 0 ? session.WheelsLeft : 0);
                 break;
 
             case PlayCommand.FreeSpin when shown.Free is { } free:
-                last["freeGameResult"] = Result(free, bet);
+                last["freeGameResult"] = Result(free, bet, session.FreeLeft == 0 ? session.WheelsLeft : 0);
                 break;
 
             case PlayCommand.MiniGame when shown.Wheel is { } tier:
@@ -356,18 +359,26 @@ internal sealed class CungHyPhatTaiFrames : ICc30SlotFrames
             frame["freeGameTotal"] = session.FreeTotal;
         }
 
-        if (session.WheelsLeft > 0)
+        // 🔴 The wheel is announced only once the free round is OVER, however early the Gong locked it in. TDATA's session
+        // wins its wheel inside the round and still carries no bonus key at all on versions 1 to 10: all three appear together on
+        // version 11, the step whose freeGameRemain is gone, and bonusGameTotal alone survives onto version 12, the turn itself.
+        // The client is built on that: S/T531/MiniGameWriter9968.js:49-83 opens the wheel's board the moment a frame carries
+        // bonusGameRemain, and from there it asks for no more free spins - it sends client-mini-game-request, which the server
+        // refuses (error 9999) because what it owes is a free spin. Sent early, the round deadlocks on a board that cannot turn.
+        if (session.FreeLeft == 0)
         {
-            // The two names of the same count: the wheel's own writer reads bonusGameRemain to decide whether it turns again
-            // (S/T531/MiniGameWriter9968.js:49-83), the family's mini reads bonusPlayRemain (T317/MiniBaseWriter.js:33-57). TDATA
-            // [1][10] carries both at 1 and [1][11] neither.
-            frame["bonusGameRemain"] = session.WheelsLeft;
-            frame["bonusPlayRemain"] = session.WheelsLeft;
-        }
+            if (session.WheelsLeft > 0)
+            {
+                // The two names of the same count: the wheel's own writer reads bonusGameRemain to decide whether it turns again
+                // (S/T531/MiniGameWriter9968.js:49-83), the family's mini reads bonusPlayRemain (T317/MiniBaseWriter.js:33-57).
+                frame["bonusGameRemain"] = session.WheelsLeft;
+                frame["bonusPlayRemain"] = session.WheelsLeft;
+            }
 
-        if (session.WheelsTotal > 0)
-        {
-            frame["bonusGameTotal"] = session.WheelsTotal;
+            if (session.WheelsTotal > 0)
+            {
+                frame["bonusGameTotal"] = session.WheelsTotal;
+            }
         }
 
         if (won > 0)
@@ -419,7 +430,7 @@ internal sealed class CungHyPhatTaiFrames : ICc30SlotFrames
     }
 
     /// <summary>A spin as its <c>lastEvent</c> result carries it, with what it opened (S/T531/MainGameWriter9968.js:298-364).</summary>
-    private static JsonObject Result(CungHyPhatTaiSpin spin, CoinBet bet)
+    private static JsonObject Result(CungHyPhatTaiSpin spin, CoinBet bet, int wheelsTold)
     {
         var result = Spun(spin, bet);
         if (spin.FreeSpinsWon > 0)
@@ -428,15 +439,20 @@ internal sealed class CungHyPhatTaiFrames : ICc30SlotFrames
             result["fg"] = spin.FreeSpinsWon;
         }
 
-        if (spin.WheelsWon > 0)
+        if (wheelsTold > 0)
         {
-            result["bg"] = spin.WheelsWon;
+            // What the SESSION owes, not what this spin won: by the time the round runs out the Gong that locked the jackpot may
+            // be nine spins back, and the client opens the wheel's board on this key alone
+            // (S/T531/FreeGameWriter9968.js:255-288 reads bonusGame and pushes _newGameMode "bonusGame").
+            result["bg"] = wheelsTold;
         }
 
         if (spin.FreeSpinsWon > 0 || spin.WheelsWon > 0)
         {
             // 🔴 Only a Gong that collected the free round or the jackpot is "featured": the four recorded spins that collected
-            // credits alone carry no feature at all (TDATA [1][3], [1][4], [1][7], [1][8]).
+            // credits alone carry no feature at all (TDATA [1][3], [1][4], [1][7], [1][8]). This one stays with the SPIN - it is
+            // that Gong's own animation - while bg above waits for the round to end; on TDATA's session the two coincide,
+            // the Gong there having locked the jackpot on the last free spin of the round.
             result["feature"] = Featured;
         }
 

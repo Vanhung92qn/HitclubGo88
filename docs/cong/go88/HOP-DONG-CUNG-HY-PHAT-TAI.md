@@ -67,7 +67,7 @@ Thân một bước nằm ở `data["9968"].data`. Các ô bản ghi có (khung 
 | `normalGameMatrix`, `normalGameTableFormat`, `normalGamePayLines`, `normalGameWinAmount` | vòng tính tiền |
 | `freeGameMatrix`, `freeGameTableFormat`, `freeGamePayLines`, `freeGameWinAmount` | lượt miễn phí **vừa quay** |
 | `freeGameRemain`, `freeGameTotal` | lượt miễn phí còn lại / tổng đã cho (nổ lại cộng dồn) |
-| `bonusGameRemain`, `bonusGameTotal`, `bonusPlayRemain` | vòng quay hũ còn nợ / tổng đã nợ |
+| `bonusGameRemain`, `bonusGameTotal`, `bonusPlayRemain` | vòng quay hũ còn nợ / tổng đã nợ — **chỉ gửi khi vòng miễn phí đã hết** (ô dưới) |
 | `isFinished` | phiên đã xong |
 | `extend` | `{bRoll, nbRoll, mul, nswf, fswf, crAmt}` — §6, §7 |
 | `lastEvent` | bước vừa rồi: `normalGameResult` / `freeGameResult` / `bonusGameResult`, cộng `commandId` |
@@ -75,6 +75,19 @@ Thân một bước nằm ở `data["9968"].data`. Các ô bản ghi có (khung 
 `lastEvent.normalGameResult` và `lastEvent.freeGameResult` mang `matrix`, `swf`, `nudge`, `bRoll`, `mul`, và khi có thì
 `wAmt`, `crAmt`, `pLines`, `fg` (số lượt miễn phí mở ra), `bg` (số vòng quay hũ nợ thêm), `feature` (1 khi có Chiêng thu
 được gì đó). `lastEvent.bonusGameResult` mang `jpInfo` = `"<khoá quỹ>;<tiền>"`.
+
+🔴 **Bốn ô của bánh xe — `bonusGameRemain`, `bonusPlayRemain`, `bonusGameTotal` và `bg` của `lastEvent` — chỉ xuất hiện khi vòng miễn phí đã quay hết**, dù Chiêng khoá hũ từ lượt đầu. Bản ghi
+`TutorialData9968.json` trúng hũ ở lượt miễn phí CUỐI nên tự nó không nói ra thứ tự này: `version` 1–10 không mang ô `bonus*` nào,
+cả bốn hiện cùng lúc ở `version` 11 — bước không còn `freeGameRemain` — và `version` 12 (bánh xe đã quay) chỉ còn
+`bonusGameTotal`. Client dựa hẳn vào đó: `S/T531/FreeGameWriter9968.js:255-288` thấy `bg > 0` là đẩy `_newGameMode "bonusGame"`, còn
+`S/T531/MiniGameWriter9968.js:49-83` lấy `bonusGameRemain` để quay tiếp hay thoát — thấy một trong hai là mở bàn bánh xe và
+**thôi xin lượt miễn phí**, rồi gửi `client-mini-game-request` — server từ chối (lỗi `9999`) vì thứ nó đang nợ là một lượt quay
+miễn phí, và ván đứng lại trên một bàn không quay được. Bài chơi thử trên client thật đã bắt đúng cảnh này
+(`docs/NHAT-KY.md` 2026-12-28); chốt kiểm:
+`CungHyPhatTaiFramesTests.A_wheel_won_early_in_the_free_round_is_not_told_until_the_round_is_over`.
+
+`bg` mang số vòng quay **phiên đang nợ**, không phải số lượt quay ấy vừa thắng: Chiêng khoá hũ có thể ở chín lượt trước đó.
+`feature` thì vẫn đi theo đúng lượt quay có Chiêng (hiệu ứng của chính nó); trên bản ghi hai thứ trùng nhau vì Chiêng ở đó rơi đúng lượt cuối.
 
 🔴 **Ma trận đi THEO CỘT** (`guồng × 3 + hàng`, hàng 0 ở trên): `S/T531/DataStore9968.js` gọi
 `convertSlotMatrixTBLR(matrix, format)` (`UTIL`), hàm này cắt tuần tự theo `TABLE_FORMAT [3,3,3,3,3]` ⇒ ba ô đầu là cả
