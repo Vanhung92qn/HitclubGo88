@@ -11,7 +11,8 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The admin panel's "nổ hũ" (JackpotPopAdmin) asks a pop only of a game whose jackpot runs — its switch
 /// (Jackpot:Games:&lt;gid&gt;:Enabled, read by JackpotSwitch as the game's host reads it) on and sign-up closed — for every game it
-/// pops: Bầu Cua 2012, Tứ Linh 14 (its Hoàng Kim Long room), Aviator Classic 2506, Tài Xỉu 100 (its virtual jackpot, V577: on a side,
+/// pops: Bầu Cua 2012 and Bầu Cua Mini 4012 (V910: on gate 0 alone, its shares by each player's whole stake), Tứ Linh 14 (its Hoàng Kim
+/// Long room), Aviator Classic 2506, Tài Xỉu 100 (its virtual jackpot, V577: on a side,
 /// 1 Tài), Bát Môn 601 (V752: on a gate 0..7), Tam Hoa 602 (V792: on a gate 1..3), Cò Quay Nga 611 (V932: on a chamber 1..6),
 /// Xóc Đĩa 2009 (V803: its Phoenix room 9, on gate 7, "the bowl's gate"), Live Tài Xỉu 2305 (V811: on a side, 1..2) and Live Xóc Đĩa 2306
 /// (V811: on a gate, 1..7). A gid of no game it pops is refused before all of that.
@@ -29,6 +30,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     private static readonly (short GameId, int? Room, int Gate)[] Popped =
     [
         (2012, null, 0),
+        (4012, null, 0),
         (14, 0, 0),
         (2506, null, 0),
         (100, null, 1),
@@ -47,10 +49,10 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     /// <summary>
     /// The games of <see cref="Popped"/> production's compose writes no switch for — off, as their hosts read it: Tam Hoa (602), whose jackpot
     /// waits for the owner; Tứ Linh (14), whose host is gone and whose room ask stays until step 4 of docs/KE-HOACH-DON-SUNWIN.md drops it;
-    /// Bát Môn (601), Hắc Hồng (610), Cò Quay Nga (611), Xóc Đĩa 2009, Bầu Cua 2012, Aviator Classic 2506 and the Live tables 2305 and 2306, whose switches the
-    /// portals' own file writes (deploy/compose.portal.yml, held by DeployConsistencyTests).
+    /// Bát Môn (601), Hắc Hồng (610), Cò Quay Nga (611), Xóc Đĩa 2009, Bầu Cua 2012, Bầu Cua Mini 4012, Aviator Classic 2506 and the Live tables
+    /// 2305 and 2306, whose switches the portals' own file writes (deploy/compose.portal.yml, held by DeployConsistencyTests).
     /// </summary>
-    private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 610, 611, 2009, 2305, 2306];
+    private static readonly short[] NotWritten = [14, 2012, 2506, 601, 602, 610, 611, 2009, 2305, 2306, 4012];
 
     /// <summary>
     /// The pools of games this repository no longer has — Bầu Cua 16 and 12, Roulette 3D 427, Sun Rồng 501, Aviator Sun Phụng 506, Rồng
@@ -201,7 +203,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
     [Fact]
     public async Task Bau_Cua_versions_with_a_jackpot_are_pinned_and_every_pool_is_popped_somewhere()
     {
-        Assert.Equal(new short[] { 2012 }, JackpotPopAdmin.BauCuaGameIds.Order());
+        Assert.Equal(new short[] { 2012, 4012 }, JackpotPopAdmin.BauCuaGameIds.Order());
 
         await using var db = await fixture.CreateDatabaseAsync();
         var pools = new List<short>();
@@ -215,7 +217,7 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
         }
 
         // The read saw the pools: those of the games named here among them.
-        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 610, 2009, 2012, 2305, 2306, 2506 });
+        Assert.Subset(pools.ToHashSet(), new HashSet<short> { 14, 100, 427, 507, 601, 602, 610, 2009, 2012, 2305, 2306, 2506, 4012 });
         short[] unpopped = [.. RetiredPools, .. WaitingForTheirPage];
         Assert.Subset(pools.ToHashSet(), unpopped.ToHashSet());
         foreach (var gameId in pools)
@@ -378,6 +380,14 @@ public sealed partial class JackpotPopAdminSwitchTests(PostgresFixture fixture)
                 INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, die1, die2, die3)
                 VALUES ({gameId}, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
                         now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 0, 1, 2)
+                """,
+            // Mini: a round of it always carries a lucky number (V910), and never a slot cell.
+            4012 =>
+                """
+                INSERT INTO game.baucua_round (game_id, gn, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at, die1, die2, die3,
+                                               jp_ticket)
+                VALUES (4012, 7, 1000, now() - interval '2 seconds', now() - interval '1 second', now() + interval '20 seconds',
+                        now() + interval '22 seconds', now() + interval '30 seconds', now() + interval '32 seconds', 0, 1, 2, 123456)
                 """,
             // FourReels: its four slot cells drawn at the open, never four alike while it takes bets (V640).
             2012 =>

@@ -35,6 +35,12 @@ x-portal-env: &portal-env
   # the close, 202/1407/1415 and the lobby's row of gid 14), the api (which keeps it out of its public list), the worker and the admin
   # (their pops of 2012). While it is on the worker's create-account refuses (JackpotSwitch).
   Jackpot__Games__2012__Enabled: "true"
+  # Bầu Cua Mini 4012's jackpot ("Đại Lộc", won by a lucky number of the round, not by the dice; docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md
+  # §6 - lab only): ON for both portals, the lead's of 2026-12-27, under the owner's standing word that a finished game is turned on (the
+  # pool's numbers V910's: seed 50 million, 650 basis points, no cap). It pops only when the admin asks, and then its whole pool is shared
+  # by every player of the round, by what each staked. Read alike by the gamehost (the meter in the game and the lobby's row of ktmn_5998),
+  # the api (which keeps it out of its public list: told at the table alone), the worker and the admin (their pops of 4012).
+  Jackpot__Games__4012__Enabled: "true"
   # Aviator Classic 2506's jackpot (docs/cong/go88/HOP-DONG-AVIATOR.md section 8 - lab only): ON for both portals, the owner's of 2026-12-26
   # (the pool's numbers V670's). It only grows, by the players' and the shown guests' bets; an operator's ask alone pops it. Read alike by
   # the gamehosts (the meter in the game and in the lobby, the take-off), the api (which keeps it out of the public jackpot list: told at

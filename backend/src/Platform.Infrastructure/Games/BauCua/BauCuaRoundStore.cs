@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Games.BauCua;
 using Games.BauCua.Bonus;
+using Games.BauCua.Mini;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -60,6 +61,10 @@ public sealed partial class BauCuaRoundStore(
 
     /// <summary>The version draws a six-digit lucky number with every round (Bầu Cua Mini 4012): <c>game.baucua_round.jp_ticket</c>.</summary>
     public bool DrawsJackpotTicket { get; } = luckyNumbers;
+
+    // Mini (4012): the jackpot of version 2 shared by a player's TOTAL stake in the round, popped on one gate, laying nothing
+    // on the dice (CloseMiniJackpotAsync). The version that draws a lucky number is that version: the number IS its jackpot.
+    private bool PopsOverRoundStakes => DrawsJackpotTicket;
 
     /// <summary>The lease's statements and the driver's reads: one row by its key, bounded as Sicbo's are (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
@@ -444,7 +449,9 @@ public sealed partial class BauCuaRoundStore(
         // never when the admin forces a result (the forced dice win; the ask waits for a later empty round). FourReels' pops
         // over the bets and beside a forced result: the dice are not its pattern.
         var decided = jackpot is { } jp
-            ? FourReels
+            ? PopsOverRoundStakes
+                ? await CloseMiniJackpotAsync(connection, transaction, roundId, gn, walletStake, forced ?? drawn, jp, cancellationToken).ConfigureAwait(false)
+                : FourReels
                 ? await CloseFourReelsJackpotAsync(connection, transaction, roundId, gn, walletStake, forced ?? drawn, jp, cancellationToken).ConfigureAwait(false)
                 : await JackpotStore.CloseRoundWithinAsync(
                         connection, transaction, GameId, roundId, gn, walletStake, anyWallet || forced is not null, jp, gate => BauCuaJackpotPattern.ResultsOf(gate, reels), cancellationToken)
@@ -453,8 +460,11 @@ public sealed partial class BauCuaRoundStore(
         var popped = decided is { Status: JackpotPopStatus.Popped } pop ? pop.Gate : (int?)null;
 
         // What the close lays as the result: auto-lose's three animals (reels kept) take precedence over a jackpot pop's triple.
-        // FourReels' pop lays its four cells alone, after the forced dice if any ($8 then).
-        var laid = FourReels && popped is not null
+        // FourReels' pop lays its four cells alone, after the forced dice if any ($8 then). Mini's pop lays NOTHING — its
+        // lucky number is not the dice (docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6) —, so only a set result is laid there.
+        var laid = PopsOverRoundStakes
+            ? forced is not null ? ", die1 = $5, die2 = $6, die3 = $7" : string.Empty
+            : FourReels && popped is not null
             ? forced is not null ? ", die1 = $5, die2 = $6, die3 = $7, reel1 = $8, reel2 = $8, reel3 = $8, reel4 = $8" : ", reel1 = $5, reel2 = $5, reel3 = $5, reel4 = $5"
             : forced is not null
             ? ", die1 = $5, die2 = $6, die3 = $7"
@@ -481,7 +491,7 @@ public sealed partial class BauCuaRoundStore(
                     close.Parameters.Add(Smallint((short)cells));
                 }
             }
-            else if (popped is { } gate)
+            else if (popped is { } gate && !PopsOverRoundStakes)
             {
                 close.Parameters.Add(Smallint((short)gate));
             }
@@ -556,6 +566,66 @@ public sealed partial class BauCuaRoundStore(
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Mini's jackpot at its round's close (4012, docs/cong/go88/HOP-DONG-BAU-CUA-MINI.md §6; the lead 2026-12-27), version 2 of
+    /// the model with two differences from FourReels'. The pool is shared by each player's TOTAL stake in the round, not by what
+    /// it put on one animal — the rules picture pays the lucky number, which no gate owns —, so everybody stands on ONE gate
+    /// (<see cref="BauCuaMiniGame.JackpotGate"/>, where the operator's ask is written: AdminGameEndpoints): the accounts with a
+    /// wallet that bet, read here in the close's transaction after its lock, and the virtual table's names collapsed the same way
+    /// (<paramref name="jackpot"/> holds them by gate). And a pop lays NOTHING on the round: the dice stand as they rolled or as an
+    /// admin set them, and <c>results</c> records them — <see cref="CloseAsync(BauCuaLease, long, JackpotClose?, CancellationToken)"/>
+    /// writes no result for a pop of this version. The real players' shares are paid at the settlement
+    /// (<see cref="JackpotStore.PayWalletSharesAsync"/>); with nobody at all on the gate the ask is cancelled.
+    /// </summary>
+    private async Task<JackpotPop?> CloseMiniJackpotAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long roundId, long gn, long walletStake, Dice dice, JackpotClose jackpot, CancellationToken cancellationToken)
+    {
+        var wallets = new List<JackpotStake>();
+        await using (var bets = new NpgsqlCommand(
+            """
+            SELECT b.player_id, pl.display_name, sum(b.amount)::bigint
+              FROM game.baucua_bet AS b
+              JOIN identity.player AS pl ON pl.id = b.player_id
+             WHERE b.round_id = $1
+             GROUP BY b.player_id, pl.display_name
+             ORDER BY b.player_id
+            """,
+            connection,
+            transaction))
+        {
+            bets.Parameters.Add(Bigint(roundId));
+            await using var reader = await bets.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                wallets.Add(new JackpotStake(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), Wallet: true));
+            }
+        }
+
+        // The table's names as the round showed them, summed over the gates each one bet: one stake a name, as the wallets are.
+        var names = jackpot.NamesByGate.Values
+            .SelectMany(stakes => stakes)
+            .GroupBy(stake => stake.PlayerId)
+            .OrderBy(group => group.Key)
+            .Select(group => new JackpotStake(group.Key, group.First().DisplayName, group.Sum(stake => stake.Amount)))
+            .ToList();
+
+        var gate = BauCuaMiniGame.JackpotGate;
+        var results = new[] { (int)dice.First, (int)dice.Second, (int)dice.Third };
+        return await JackpotStore.CloseRoundWithinAsync(
+                connection,
+                transaction,
+                GameId,
+                roundId,
+                gn,
+                walletStake,
+                new Dictionary<int, IReadOnlyList<JackpotStake>> { [gate] = wallets },
+                forced: false,
+                new JackpotClose(jackpot.VirtualStake, new Dictionary<int, IReadOnlyList<JackpotStake>> { [gate] = names }),
+                _ => results,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>Freezes an open round to void it (1 -> 5) when the game stops with nobody to hand it to, while it is NOT YET due to close.</summary>
     public async Task<bool> FreezeForVoidAsync(BauCuaLease lease, long roundId, CancellationToken cancellationToken)
     {
@@ -614,10 +684,11 @@ public sealed partial class BauCuaRoundStore(
             return false;
         }
 
-        // FourReels' pop (version 2): its real players' shares are paid first, keyed by the pop — sent again, applied once —, and
-        // the round settles only once they are, so what tells a player its balance afterwards reads them in it
-        // (docs/THIET-KE-HU.md §6; AviatorRoundStore's settlement). Only a closed round pops, and a closed round only settles.
-        if (settle && FourReels)
+        // The pop of version 2 (FourReels, and Mini over the round's stakes): its real players' shares are paid first, keyed by
+        // the pop — sent again, applied once —, and the round settles only once they are, so what tells a player its balance
+        // afterwards reads them in it (docs/THIET-KE-HU.md §6; AviatorRoundStore's settlement). Only a closed round pops, and a
+        // closed round only settles.
+        if (settle && (FourReels || PopsOverRoundStakes))
         {
             await JackpotStore.PayWalletSharesAsync(dataSource, ledger, GameId, roundId, cancellationToken).ConfigureAwait(false);
         }
