@@ -365,9 +365,6 @@ ce4e03e86bd3 SELECT p.id,
 aaa967a9160d SELECT v.subject, v.detail, count(*) OVER ()
 88ffb0b959f1 SELECT s.id,
 e602a0048d6d SELECT f.player_id,
-2fefa38ca03b SELECT s.id, s.game_id, s.stake, s.lines, s.symbols, s.won, s.paid_lines, s.sticky_reels, 
-8d79553d7080 SELECT f.player_id, f.game_id, f.stake, f.sticky_reels, f.multiplier, s.id, s.free_spin, s
-adb899c59c8b SELECT s.id, f.id
 487d57a891c7 SELECT g.id,
 844cc9f77912 SELECT g.id,
 7b40ad0b9fa4 SELECT g.id,
