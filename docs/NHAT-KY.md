@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 36: Rồng Hổ Ktek và Sư Tử Hộ Vệ vào nền, nút mua của Khủng Long, sáu bài chơi thử (lead)
+
+- **Vào main với công tắc đóng**: Rồng Hổ Ktek 2507 (chat 50: dây 3919, khách ảo V1076, trang chỉnh cầu), Sư Tử Hộ Vệ 634 (chat 51: dây, nút mua, trang admin, V1081). Trang chỉnh cầu Tụ Phú Quý 3407 (chat 37), nút mua và trang admin của Khủng Long 633 (chat 49).
+  Danh sách người chia trang của Baccarat Classic 2420 (chat 43). Số công tắc: 74.
+- **Bài chơi thử trên client thật vào kho**: 622, 623, 628, 632 (bản client đang chờ phát hành) và 2420 (bản đang phát hành), xanh cả hai cổng.
+- **Mỗi bản dựng client có sáu tệp hình mang tên mà engine không hỏi tới**: trình dựng Cocos ghi tên phần con là `<uuid>.<md5>@6c48a.json`, engine tải `<uuid>@6c48a.<md5>.json`, nên hình ra 404. `tools/client_subasset_names.py` đổi tên sau khi dựng và trước khi làm bảng băm;
+  `tools/client_release.py` từ chối phát hành bản còn tên sai (`MISNAMED_PART_RE`, bài `MisnamedPartTests`). Đột biến: bản `hitclub-2712b` chưa đổi tên bị từ chối, bản `hitclub-2812` đã đổi tên thì qua.
+- **Nút mua vòng miễn phí của slot Ktek bản v3** (633 và 634) là lệnh quay thường với `bId` = khoá mức cược nối thêm `"1"`; `exD.eb` là hệ số nhân nguyên của cược thường. Giá mua là số đo: trung bình một phiên mua chia 0,95 (633: 340 xu, 634: 360 xu). Lệnh đặt kết quả của admin không áp vào lượt mua;
+  auto thua vẫn áp: vòng vẫn mở đủ, không vòng nào trả gì.
+- **Họ Rồng Hổ lại có bộ chạy ván** (`RongHoDriver`, `RongHoBetWriter`), lấy từ bản đã xoá ở đợt dọn 2E, bỏ phần hũ. Ván chia bằng `IRongHoDeal` của từng bản, nên khoá và MD5 của 2507 sinh cùng một lần bốc với hai lá bài. Lịch sử cược đọc cửa theo `game_id`: 2507 có 19 cửa, 507 có 7,
+  từ cửa 5 trở đi đánh số khác nhau.
+- **Trang Sicbo chỉ đếm "ván có thưởng" ở bản có trả thưởng**; bảng lịch sử rỗng hiện một dòng thay vì một ô hẹp.
+- **Mười bàn Live im từ 04:04 tới 05:13** vì nguồn ngừng gửi ván, cùng lúc ở cả hai cổng. Script deploy của lead nay đi tiếp khi chỉ các bàn Live đứng, và dừng khi có game khác đứng.
+
 ## 2026-12-28 — Linh Châu Ất Tỵ 623: gói 5, chơi thử trên client thật hai cổng (chat 39)
 
 - **Chơi hết một lượt trên client thật**: `e2e/genb-linhchau-flow.mjs` (mới) đi từ ô sảnh `kts_9848` — bốn khoá hũ của sảnh trong
