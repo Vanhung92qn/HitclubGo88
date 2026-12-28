@@ -216,13 +216,34 @@ chính nó luôn bị dọn. Server phải dọn **đúng** các ô ấy, nếu 
 
 Nổ xong bàn **to thêm một trục và một hàng**, nhiều nhất 7×7 (ẢNH `9809_Content_SpecialSymbols3.png`).
 
-Thời điểm nổ: client chỉ chạy hoạt cảnh khi `mx1` **không còn ô `"E"` nào** và `bcnt < 30`
-(`C/T461/GameDataStore9809.ts:62-67`). REC khớp: bước 10 tạo ra `F33-1` nhưng `mx1` còn `"E"` ⇒ không nổ; bước 11 đổ đầy, ô
-`F33` rơi xuống đáy, `mx1` đầy ⇒ nổ; bước 12 là bàn 6×6 đã dọn và đổ đầy. Vậy **dấu `F33` trên một bàn đầy buộc server gửi
-thêm một bước thác**, và bàn của bước sau đó là bàn đã nổ, đã to thêm, đã rơi và đã đổ đầy.
+🔴 **Trục mới vào BÊN TRÁI, hàng mới vào TRÊN** — ô đang ở `(trục, hàng)` chuyển sang `(trục+1, hàng+1)`. Client làm đúng
+thế và không có đường nào khác: `C/T468/SlotTableData9809.ts:82-100` `convertNewMatrix` đọc ô mới `(r, l)` từ ô cũ
+`(r − thêm, l − thêm)`, còn `C/T468/SlotTableModule9809.ts:191-199` dời chỉ số của núi lửa **chưa nổ** sang
+`(trục + thêm) * cột_mới + (hàng + thêm)`. REC nói y như vậy: ở cú nổ giữa bước 11 và 12 của `9809_Tutorial_VND.json`, đặt
+trục mới bên trái thì **14 trên 17** ô sống sót nằm đúng chỗ REC ghi (ba ô lệch đúng là ba con khủng long, chúng tự đi trong
+lúc rơi); đặt bên phải chỉ được **1 trên 17**. Mọc sai chiều thì mọi ô sống sót trượt một trục khỏi chỗ người chơi vừa nhìn
+nó rơi xuống.
+
+Thời điểm nổ: client chỉ chạy hoạt cảnh khi khung nó nhận **qua được chốt của chính nó**
+(`C/T461/GameDataStore9809.ts:62-67`): có `F33` trên `mx1`, `mx1` **không còn ô `"E"` nào**, **không có `payLines`**, và
+`bcnt < 30`. REC khớp: bước 10 tạo ra `F33-1` nhưng `mx1` còn `"E"` ⇒ không nổ; bước 11 đổ đầy, ô `F33` rơi xuống đáy, `mx1`
+đầy ⇒ nổ; bước 12 là bàn 6×6 đã dọn và đổ đầy. Vậy **dấu `F33` trên một bàn đầy buộc server gửi thêm một bước thác**, và bàn
+của bước sau đó là bàn đã nổ, đã to thêm, đã rơi và đã đổ đầy.
+
+🔴 **Bất biến hai chiều, không co giãn**: bàn của bước N+1 to hơn **khi và chỉ khi** chốt của client qua được ở bước N.
+- To mà client không nổ ⇒ client giữ bàn 5×5, `mx` 36 ô tới nơi và `C/T460/VerticalCascadeModule9809.ts:207` đọc
+  `positions[t][s]` quá đuôi **trong một Promise** ⇒ bàn đứng hẳn, không lỗi nào nổi lên. Đo trên luật thật: **1 trong 80**
+  lượt thường và **1 trong 4,6** vòng mua (28/12).
+- Client nổ mà bàn không to ⇒ mọi bàn về sau lệch một trục so với màn hình.
+
+🔴 Bước lặng **không bảo đảm lặng**: thức ăn cũ có thể **rơi** xuống cạnh khủng long, không chỉ ô lấp mới cho ăn. Nên cờ
+"đã cho xem" của server phải là **phép đọc khung vừa gửi**, không phải lời hứa đặt trước ở bước trước đó.
 
 🔴 Hệ quả cho server: đừng rải phần thưởng của thanh hoa (§6) vào bước có `F33` chờ nổ — `bcnt ≥ 30` làm client bỏ qua
-hoạt cảnh nổ.
+hoạt cảnh nổ. Và vì thanh hoa chỉ **phát một lần mỗi vòng quay**, khi vòng ấy đã phát rồi mà thanh lại đầy thì `bcnt < 30`
+**không bao giờ** đúng lại trong cùng cơn thác: núi lửa ấy hết cửa, nên server **kết thúc cơn thác ngay** thay vì chạy tới
+phanh 300 bước (đo được 1 trong 33.000 lượt thường, 1 trong 700 vòng mua). Núi lửa ở lại trên bàn, bàn giữ nguyên cỡ —
+đúng cái client đang có trên màn hình.
 
 ## 8. Phiên resume
 
@@ -241,6 +262,27 @@ Khoá ngắn (`L` bảng đổi tên): `nMx` `normalGameMatrix`, `nLn` `normalGa
 (`C/T468/SlotTableData9809.ts:10`, `:98`) — bàn **cuối** của vòng tính tiền và của vòng miễn phí.
 
 🔴 `isResume` là cờ client tự đặt, **server không gửi** (`L:7909` `_onStateResume` gọi `parseDataPS(t, true)`).
+
+🔴 **Bàn "lần theo" (`traceWayMatrix`) KHÔNG đi qua `_getResumeInfo`**: `parseDataPS` lấy thẳng từ khoá của khung
+(`C/T461/GameDataStore9809.ts:19-26`, `:56-58`) — `b = mx1 || nMx1`, rồi `fta > 0` thì `b = fMx1 || b`. Nó mới là bàn mà client
+đọc **núi lửa** ra để tự chạy hoạt cảnh nổ (`:57-67`), nên khung resume phải mang nó:
+
+| `ss` | bàn lần theo client đọc | server gửi |
+|---|---|---|
+| 81 — thác của vòng tính tiền | `fMx1` nếu `fta > 0`, không thì `mx1 \|\| nMx1` | `nMx1` |
+| 82 — thác của vòng miễn phí | `fMx1` (trong vòng miễn phí `fta > 0` luôn) | `fMx1`, cùng ô với `rMx` |
+
+Thiếu cả ba khoá ⇒ `b` rỗng ⇒ **không dựng `cascadeInfo`, không dựng `explodeInfo`** ⇒ núi lửa đứng im trong khi server cho
+bàn to ra ở bước sau — **đứng bàn** đúng như lỗi 1 (§7). Đo trên bản phát hành: tải lại trang giữa thác của vòng miễn phí ném
+`TypeError … reading 'includes'` ở `C/T465/MovingSymbolData9809.ts:12` ở mọi khung từ đó trở đi, vì `_currentMovingSymbol` không bao
+giờ được gán (`C/T465/MovingSymbolModule9809.ts:372` đọc `symbolCode` của một con vật chưa ai dựng).
+
+Đường này chỉ đi qua khi **tải lại trang giữa một thác** (`ss` 81/82); rời bàn rồi vào lại giữa hai lượt miễn phí (`ss` 2) không chạm
+nó, vì `fMx` đủ cho `freeGameMatrix`.
+
+🔴 **Không gửi `rLn` ở 81/82.** Chốt nổ của client là `!payLines && !resumePl` (`:63`): còn một dòng trả trên khung resume
+nghĩa là "bước này có ăn, đừng nổ", và nó dập đúng hoạt cảnh mà bàn lần theo được mang theo để chạy. Cột `pl` của bảng trên là
+những gì `_getResumeInfo` ĐỌC, không phải những gì server gửi.
 
 ## 9. Không có hũ
 

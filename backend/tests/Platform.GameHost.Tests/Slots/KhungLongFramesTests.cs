@@ -304,6 +304,32 @@ public sealed class KhungLongFramesTests
     }
 
     /// <summary>
+    /// A session left standing on a volcano that has not blown yet resumes through the client's OWN eruption guard. The client
+    /// runs the eruption itself, off the board it traces the walk over, and that board is keyed by MODE, not by substate: fMx1
+    /// inside the free round, nMx1 outside it (C/T461/GameDataStore9809.ts:56-58, C/T468/SlotTableData9809.ts:98
+    /// getRawResumeMatrix). Carry neither and the client builds no cascadeInfo and no explodeInfo at all
+    /// (C/T461/GameDataStore9809.ts:57-67), does not erupt, and the step after it - a board one size larger - freezes the table
+    /// exactly the way <c>KhungLongSession.Showed</c> used to let it freeze. Measured on the shipped client: a reload in the
+    /// middle of a free round's cascade threw at T465/MovingSymbolData9809.ts:12 on every frame from then on. So the guard has
+    /// to pass across a reload as well, in both substates, and the board the walk is traced over has to be the board the
+    /// cascade carries on from.
+    /// </summary>
+    [Fact]
+    public void A_session_waiting_on_an_eruption_resumes_through_the_clients_own_guard()
+    {
+        var plain = Waiting(free: false);
+        Erupts(plain, "nMx1", 81);
+
+        var free = Waiting(free: true);
+        Erupts(free, "fMx1", 82);
+        Assert.True(
+            free["fta"] is not null && free["fta"]!.GetValue<int>() > 0,
+            "The free round's resume carries no fta, and under no fta the client never reads fMx1 (GameDataStore9809.ts:56).");
+        Assert.Equal(Cells(free["rMx"]), Cells(free["fMx1"]));
+        Assert.Null(free["nMx1"]);
+    }
+
+    /// <summary>
     /// The history's detail of a step: the board the walk is replayed over, the side the table is scaled by, and the two bars -
     /// each where C/T466/BetHistoryGameMode9809.ts reads it (:43-52 and :213-246).
     /// </summary>
@@ -494,6 +520,63 @@ public sealed class KhungLongFramesTests
 
         throw new InvalidOperationException("No session of two hundred reached the point the test wanted.");
     }
+
+    /// <summary>
+    /// The resume frame of the first session found standing on an erupting volcano: a cascade step whose frame the client's own
+    /// guard erupted on, so the step after it is the one that grows the board. The free-round case is hunted in BOUGHT rounds -
+    /// a plain spin reaches a free round far too seldom to find one inside a test.
+    /// </summary>
+    private static JsonObject Waiting(bool free)
+    {
+        var game = new KhungLongGame();
+        var bet = free
+            ? KhungLongGame.Ladder.At(7, KhungLongGame.BuyExtraLevel) ?? throw new InvalidOperationException("No bought bet at level 7.")
+            : Bet();
+        for (var seed = 0; seed < 400; seed++)
+        {
+            var random = new Seeded((ulong)(98_09_400 + seed));
+            var publicId = Guid.NewGuid();
+            var step = game.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
+            var version = 1;
+            while (step.Next is { } next)
+            {
+                var session = KhungLongGame.Read(step.State);
+                if (session.Phase == KhungLongPhase.Respin && session.Showed && session.InFree == free)
+                {
+                    return Frames.Resume(
+                        new Cc30OpenSession(1, publicId, bet.BetLevel, bet.ExtraLevel, version, next, Json(session), 0), UserId);
+                }
+
+                step = game.Advance(step.State, next, 0, random)!;
+                version++;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"No session of four hundred stood on an erupting volcano {(free ? "inside a free round" : "on a paid spin")}.");
+    }
+
+    /// <summary>
+    /// The four things the client asks of a frame before it plays the eruption itself (C/T461/GameDataStore9809.ts:62-67,
+    /// guarding <c>_getExplodeInfo</c>): an "F33-&lt;n&gt;" on the board it traces, no "E" on it, no pay line of any kind, and
+    /// <c>bcnt</c> under thirty. A frame that fails any of them leaves the volcano standing while the server grows the board.
+    /// </summary>
+    private static void Erupts(JsonObject frame, string traced, int substate)
+    {
+        Assert.Equal(substate, frame["ss"]!.GetValue<int>());
+        Assert.True(
+            frame[traced] is JsonArray,
+            $"The resume at ss {substate} carries no {traced}, so the client traces no board and builds no explodeInfo.");
+        var cells = Cells(frame[traced]);
+        Assert.Contains(cells, cell => cell.StartsWith("F33-", StringComparison.Ordinal));
+        Assert.DoesNotContain("E", cells);
+        Assert.Null(frame["pl"]);
+        Assert.Null(frame["rLn"]);
+        var bar = frame["bcnt"] is { } count ? count.GetValue<int>() : 0;
+        Assert.True(bar < KhungLongOdds.BarFull, $"The resume at ss {substate} carries a full bar ({bar}), which puts the eruption out.");
+    }
+
+    private static string[] Cells(JsonNode? board) => [.. board!.AsArray().Select(cell => cell!.GetValue<string>())];
 
     private static string Json(KhungLongSession session) => System.Text.Json.JsonSerializer.Serialize(session);
 
