@@ -60,15 +60,36 @@ internal sealed class KhungLongFrames : ICc30SlotFrames
     public string PoolPrefix => Prefix;
 
     /// <summary>
-    /// The join's <c>exD</c>: the ten bet levels (<c>mb</c>, keyed by the first character of each entry, L:9397-9410) and the
-    /// big win's rates (<c>ed</c>). No <c>eb</c>: this version has one extra level, keyed "0", and its client never offers a
-    /// choice of them - the buy feature its config flag names is not wired into the scene at all (§10 of the contract).
+    /// The join's <c>exD</c>: the ten bet levels (<c>mb</c>), the two extra levels (<c>eb</c>) and the big win's rates
+    /// (<c>ed</c>). Both ladders are read the same way - the client splits by ",", takes the FIRST CHARACTER of the part
+    /// before ";" as the key and <c>Number()</c> of the part after it as the value (L:2280-2296 parseBetConfig, fed
+    /// <c>exD.mb</c> and <c>exD.eb</c> at L:9400-9401 and L:9452; the short names map to mBet and eBet at L:2836-2842).
+    /// 🔴 <c>mb</c> is one entry a BET level, not one an entry of <see cref="BetLadder.All"/>: with two extra levels that
+    /// would be twenty entries, and the thirteen keys of a bet level would run out.
+    /// 🔴 <c>eb</c> holds MULTIPLIERS of the main bet, not counts of coins: the client's own total is
+    /// <c>betValue * extraBetValue</c> (L:2204-2211 calculateTotalBet, <c>extraBetValue</c> at L:2160-2165 falling back to 1
+    /// for a key it was never given). So "0;1" is the plain spin and "1;17" is the bought round, which is what the buy
+    /// popup prices and what the wallet it draws takes off (BuyFeatureModule.ts:68-71 getTotalExtraBet, slotlib.js:5695-5704
+    /// _updateWalletAfterBuyFeatureSpin). The books take the same: <see cref="KhungLongGame.BuyCoins"/> coins of the level.
     /// </summary>
     JsonObject ICc30SlotFrames.Extend(Cc30SlotCarries carries) => new()
     {
-        ["mb"] = Cc30SlotFrame.Ladder([.. KhungLongGame.Ladder.All.Select(bet => bet.TotalBet)]),
+        ["mb"] = Cc30SlotFrame.Ladder(
+            [.. KhungLongGame.Ladder.All.Where(bet => bet.ExtraLevel == KhungLongGame.Ladder.FirstExtraKey).Select(bet => bet.TotalBet)]),
+        ["eb"] = ExtraLadder,
         ["ed"] = ExtendData,
     };
+
+    /// <summary>
+    /// The two extra levels as the client reads them: the key each is sent under, and what it multiplies the main bet by.
+    /// Keyed from <see cref="BetLadder.FirstExtraKey"/>, which is 0 here, so <see cref="Cc30SlotFrame.Ladder"/> - keyed from
+    /// 1 and through <see cref="BetLadder.KeyOf"/> - is not the builder for it.
+    /// </summary>
+    public static readonly string ExtraLadder = string.Join(
+        ',',
+        KhungLongGame.Ladder.ExtraKeys.Select(key => string.Create(
+            CultureInfo.InvariantCulture,
+            $"{key};{KhungLongGame.Ladder.ExtraCoins[key - KhungLongGame.Ladder.FirstExtraKey] / CoinsASpin}")));
 
     public JsonObject Step(Cc30SlotPlayed played, string userId)
     {

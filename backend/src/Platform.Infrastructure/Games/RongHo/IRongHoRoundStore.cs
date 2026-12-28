@@ -55,6 +55,12 @@ public interface IRongHoRoundStore
 
     Task<IReadOnlyDictionary<int, long>> ReadGateTotalsAsync(long roundId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The newest rounds that have shown their cards and were not refunded, newest first: the table's road (<c>rh</c>) and
+    /// the key of the round before this one (<c>lMd5</c>).
+    /// </summary>
+    Task<IReadOnlyList<RongHoRoundRecord>> ReadShownRoundsAsync(int limit, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<PlacedBet>> ReadRoundBetsAsync(long roundId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PlacedBet>> ReadBetsAfterAsync(long roundId, long afterBetId, CancellationToken cancellationToken);

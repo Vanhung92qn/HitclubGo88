@@ -189,6 +189,30 @@ public static class RongHoKtekFrames
     }
 
     /// <summary>
+    /// The table a join or a catch-up gets while a round SHOWS ITS RESULT: <see cref="Table"/> and the public half of that
+    /// result as well. The client runs its finish script off the TABLE object for every client at that phase
+    /// (GW:1036-1040 <c>if (s == c.SHOW_RESULT) _makeScriptFinishTable(t)</c>); only a player who bet renders from its own
+    /// frame on top of it (GW:853 <c>s === c.SHOW_RESULT &amp;&amp; this.haveABet()</c>). That script reads <c>rg</c>,
+    /// <c>gwrs</c>, <c>prd</c> and <c>pwrs</c> off the table object it was handed (GW:1472-1527) and, with none of them,
+    /// passes <c>gateLose</c> = null to <c>hideFrameBetLose</c>, which walks <c>t.length</c> unguarded
+    /// (CompoBet3919.js:173-178). The sequence then throws inside its own first action: the player never gets a betting box
+    /// again and the watchdog resyncs for ever. 43 % of a round is this phase, so a join without this is a dead table
+    /// nearly half the time.
+    /// </summary>
+    public static JsonObject TableShown(
+        RongHoKtekTableState state,
+        RongHoKtekTableFacts facts,
+        RongHoKtekRoundWins wins,
+        RongHoKtekReveal reveal)
+    {
+        ArgumentNullException.ThrowIfNull(wins);
+        var table = Table(state, facts);
+        WriteResult(table, wins, recipientId: null);
+        WriteReveal(table, reveal);
+        return table;
+    }
+
+    /// <summary>
     /// <c>tsu</c> of a new round's phase 0: the table with its rules, its past, and the result that just finished as
     /// <c>lhr</c> — the client unshifts that one onto the road itself (GW:716-731), so it must NOT be in
     /// <see cref="RongHoKtekTableFacts.ResultHistory"/> as well.
@@ -359,8 +383,7 @@ public static class RongHoKtekFrames
     {
         ArgumentException.ThrowIfNullOrEmpty(userId);
         ArgumentNullException.ThrowIfNull(player);
-        ArgumentNullException.ThrowIfNull(row);
-        ArgumentNullException.ThrowIfNull(table);
+        RequireResultWhereShown(row, table);
         return new JsonObject
         {
             ["userInfo"] = new JsonObject
@@ -392,8 +415,7 @@ public static class RongHoKtekFrames
     {
         ArgumentException.ThrowIfNullOrEmpty(userId);
         ArgumentException.ThrowIfNullOrEmpty(tableId);
-        ArgumentNullException.ThrowIfNull(row);
-        ArgumentNullException.ThrowIfNull(table);
+        RequireResultWhereShown(row, table);
         return new JsonObject
         {
             [userId] = row,
@@ -536,6 +558,33 @@ public static class RongHoKtekFrames
                 ["keyR"] = reveal.KeyR,
                 ["keyI"] = reveal.KeyIndex,
             };
+        }
+    }
+
+    /// <summary>
+    /// A join and a catch-up are refused unless BOTH the table and the player's row say what the phase says. The client
+    /// builds its result sequence from the table object whenever <c>cs</c> opens with phase 3 (GW:1036-1040) and reads
+    /// <c>gwrs</c> there without a check, so a table of that phase that names no winning gate throws inside the client
+    /// (RongHoKtekFrames.TableShown); the row is held to the same rule because a bettor renders from it on top (GW:853).
+    /// Before phase 3 neither may carry a result: the client would show the round that has not been drawn.
+    /// </summary>
+    private static void RequireResultWhereShown(JsonObject row, JsonObject table)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(table);
+        var cs = table["cs"] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;
+        var shown = cs.StartsWith("3:", StringComparison.Ordinal);
+        foreach (var (name, frame) in new[] { ("table", table), ("row", row) })
+        {
+            var carries = frame["rg"] is not null && frame["gwr"] is not null;
+            if (shown != carries)
+            {
+                throw new ArgumentException(
+                    shown
+                        ? $"A table in phase 3 is told with a {name} that carries the result."
+                        : $"A table before phase 3 is told with a {name} that carries no result.",
+                    nameof(table));
+            }
         }
     }
 

@@ -213,7 +213,7 @@ function Kpi({ label, value, foot, valueClass }: { label: string; value: ReactNo
 
 function SectionHead({ title, aside, icon }: { title: string; aside?: ReactNode; icon?: string }): ReactNode {
   return (
-    <div className="bc-section-head">
+    <div className="td-section-head">
       <span className="t-h td-title">{icon ? <img src={art(icon)} alt="" /> : null}{title}</span>
       {aside ? <div className="td-aside">{aside}</div> : null}
     </div>
@@ -362,7 +362,7 @@ function Seat(p: SeatProps): ReactNode {
           </div>
         ) : current !== null ? (
           <div className="td-picker">
-            <div className="bc-section-head">
+            <div className="td-section-head">
               <span className="t-label">Chọn lá cho lần đoán kế tiếp · lá đang lật {cardName(current)}</span>
               <span className="td-legend">
                 <span className="hi">Cao hơn: TRÊN thắng</span>
@@ -685,9 +685,9 @@ export default function TrenDuoi({ onExpired }: { onExpired: () => void }): Reac
         <SectionHead
           title="Lãi lỗ người thật"
           aside={
-            <div className="bc-tabs" role="tablist" aria-label="Khoảng ngày">
+            <div className="td-tabs" role="tablist" aria-label="Khoảng ngày">
               {PERIODS.map((x) => (
-                <button key={x.kind} type="button" role="tab" aria-selected={periodKind === x.kind} className={`bc-tab${periodKind === x.kind ? ' on' : ''}`} onClick={() => setPeriodKind(x.kind)}>{x.name}</button>
+                <button key={x.kind} type="button" role="tab" aria-selected={periodKind === x.kind} className={`td-tab${periodKind === x.kind ? ' on' : ''}`} onClick={() => setPeriodKind(x.kind)}>{x.name}</button>
               ))}
             </div>
           }
@@ -771,7 +771,7 @@ export default function TrenDuoi({ onExpired }: { onExpired: () => void }): Reac
         </div>
       </section>
 
-      <div className="grid-2 td-grid2">
+      <div className="td-grid2">
         <section className="card card-pad reveal d2 td-section">
           <SectionHead icon="coin.png" title="Hũ theo mức cược" aside={<span className="muted-sm">Gom đủ 3 lá A trong một phiên là nổ hũ của mức đó.</span>} />
           <div className="td-pools">
@@ -862,7 +862,7 @@ export default function TrenDuoi({ onExpired }: { onExpired: () => void }): Reac
         </section>
       </div>
 
-      <div className="grid-2 td-grid2">
+      <div className="td-grid2">
         <section className="card card-pad reveal d3 td-section">
           <SectionHead title="Số phiên mỗi giờ hôm nay" aside={<span className="muted-sm">người thật · giờ Việt Nam</span>} />
           <Columns

@@ -7,11 +7,12 @@ public readonly record struct BetStake(int GateId, long Amount);
 
 /// <summary>
 /// One betting request of the client — <c>client-betting-request</c>: its <c>bettingDetails</c>, one per gate, under the
-/// request number <c>idx</c> the client gives it (BTGameStateTable3919.js:801-836). Each names the player's TOTAL on that
-/// gate in the round — <c>getTotalAmountProcessing()</c>, the chips the client is showing there less the ones a refusal
-/// took back (bt-betting-gate-manager.js:202-210, bt-betting-gate.js:131-134) — NEVER an amount to add: a request built
-/// while an earlier one is unanswered names that one's gates again, at their totals (its <c>remains</c>). A request is
-/// taken or refused WHOLE.
+/// request number <c>idx</c> the client gives it (BTGameStateTable3919.js:805-836 <c>_userBetting</c>, fed by
+/// <c>_sendCacheBetting</c> at :872-878). Each names the player's TOTAL on that gate in the round —
+/// <c>getAllSubmitingGate</c> (bt-betting-gate-manager3919.js:274-283) reads <c>getTotalAmountSubmiting()</c>, the chips
+/// the client is showing there less the ones a refusal took back (bt-betting-gate3919.js:151-154) — NEVER an amount to
+/// add: a request built while an earlier one is unanswered names that one's gates again, at their totals (its
+/// <c>remains</c>). A request is taken or refused WHOLE.
 /// </summary>
 /// <param name="RequestId">Chosen by the host when it arrives: tells, after a batch whose outcome was unknown, whether it went in.</param>
 /// <param name="Index">The client's <c>idx</c>: with the round and the player, the key of a request in the round.</param>
@@ -26,7 +27,7 @@ public sealed record BetRequest(Guid RequestId, long LoginId, long PlayerId, lon
 
     /// <summary>
     /// The client's <c>remains</c>: its requests still unanswered when it built this one
-    /// (BTGameStateTable3919.js:823, <c>Object.keys(_mapPendingMapNumber)</c>), whose chips this one's totals name again.
+    /// (BTGameStateTable3919.js:834, <c>Object.keys(_mapPendingMapNumber)</c>), whose chips this one's totals name again.
     /// One of them refused, the client took its chips back: this one is refused too
     /// (<see cref="BetRefusal.NamesARefusedRequest"/>).
     /// </summary>
@@ -78,7 +79,7 @@ public enum BetRefusal
 
     /// <summary>
     /// It names a request of its socket this round refused. In its remains: its totals hold that one's chips again, which
-    /// the client took back when it heard the refusal (bt-betting-gate.js:131-134, the fail amount) — taking them would
+    /// the client took back when it heard the refusal (bt-betting-gate3919.js:131, the fail amount) — taking them would
     /// charge for chips the player was shown returned; refused whole, the client takes this one's own chips back too, and
     /// the gates it holds are what the round holds. By its own number: a copy of that one the client resent, whose command
     /// was answered refused (the writer refuses it; a batch never holds two requests of a socket under one number).

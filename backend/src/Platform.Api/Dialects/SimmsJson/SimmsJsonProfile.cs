@@ -416,7 +416,7 @@ internal static class SimmsJsonProfile
 
     /// <summary>The real sites' <c>gameremove</c> (16/12, the same on both), comma-separated as the client splits it (GCM:930-935).</summary>
     private const string RemovedGames =
-        "kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775";
+        "kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football";
 
     /// <summary>Lô Đề 302's REST root on the game host (LoDeClassicRest.Prefix).</summary>
     private const string LoDeRestRoot = "/lode";

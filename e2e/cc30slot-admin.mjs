@@ -32,7 +32,8 @@ import { chromium } from 'playwright';
 const GAME = Number(process.env.E2E_CC30_GAME ?? 620);
 // Each version as the panel names it (Platform.Admin/web/src/cc30Slots.ts) and what it takes, in the order its rules declare
 // (ICc30Slot.Orders) - the picker is drawn from that list, so the order here is the order on screen. `pop` is the order this flow
-// lays and cancels: a jackpot of the dearest tier, which every version of the family has.
+// lays and cancels: a jackpot of the dearest tier for a version that has one, and the free round for a version that has no
+// jackpot at all (Khủng Long 633).
 const VERSIONS = {
   620: {
     name: 'The Witcher (Hitclub/Go88)',
@@ -156,12 +157,38 @@ const VERSIONS = {
     // V1065: one tier, the GRAND, and a pool of its own at each of the ten bet levels - the key names the level (9697_7_GRAND).
     poolsSay: 'ten, the GRAND of each of the ten bet levels',
   },
+  633: {
+    name: 'Khủng Long (Hitclub/Go88)',
+    orders: ['Vòng quay miễn phí (5 lượt) — chỉ lượt thường', 'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)'],
+    // 🔴 The family's first version with NO JACKPOT, so the order laid here is its free round and carries no tier at all
+    // (ICc30Slot.Orders of KhungLongGame). Everything else the page does, it does the same as the others'.
+    pop: { kind: 1, tier: null, label: 'Vòng quay miễn phí (5 lượt) — chỉ lượt thường' },
+    // V1070 writes no game.cc30_slot_pool row on purpose: the bundle has no jackpot class and the lobby tile names no pool
+    // (docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md §6). The page says so in one line instead of drawing a table.
+    poolsSay: null,
+  },
+  634: {
+    name: 'Sư Tử Hộ Vệ (Hitclub/Go88)',
+    orders: [
+      'Nổ hũ GRAND (mở vòng miễn phí rồi góp đủ 20 Scatter)',
+      'Vòng quay miễn phí (ít nhất 5 Scatter; số lượt bằng số Scatter sư tử gom được)',
+      'Không trúng gì',
+    ],
+    pop: { kind: 1, tier: 4, label: 'Nổ hũ GRAND (mở vòng miễn phí rồi góp đủ 20 Scatter)' },
+    // V1081: one tier, the GRAND, and a pool of its own at each of the THIRTEEN bet levels, which run "1".."9", "a".."d" - the
+    // key names the level (9775_4_GRAND, as the recording holds it).
+    poolsSay: 'thirteen, the GRAND of each of the thirteen bet levels',
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);
 const NAME = V.name;
 const ORDERS = V.orders;
 const POP = V.pop;
+// A tier as the books spell it: game.cc30_slot_force.tier is null for an order that pops nothing, and the read below gives '' for it.
+const POP_TIER = POP.tier === null ? '' : String(POP.tier);
+// Whether this version keeps jackpot pools at all. Khủng Long 633 keeps none, and the page draws one line instead of a table.
+const HAS_POOLS = V.poolsSay !== null;
 // The page's own words for a pool's row (Cc30SlotPage.tsx: TIER_NAMES, money, the contribution as a percentage with a comma).
 const TIER_NAMES = { 1: 'MINI', 2: 'MINOR', 3: 'MAJOR', 4: 'GRAND' };
 const NUMBER = new Intl.NumberFormat('vi-VN');
@@ -273,6 +300,9 @@ const pageState = (page) => page.evaluate(() => {
       const pictures = [...row.querySelectorAll('.cc-grid img')];
       return {
         id: Number(row.dataset.session),
+        // A gamble round is a session with no spin in it (Cc30SlotPage.tsx marks the row): the server sends no grid for it and
+        // the page draws a dash. Versions without a gamble never carry the mark.
+        gamble: row.dataset.gamble === '1',
         codes,
         lit: row.querySelectorAll('.cc-grid .on').length,
         marks: row.querySelectorAll('.cc-grid .cc-mark').length,
@@ -328,9 +358,17 @@ async function run(page, dir) {
   });
   const sorted = [...mine.pools].sort();
   const asWanted = [...wanted].sort((a, b) => (a.source < b.source ? -1 : 1));
-  step(`the pools drawn are the rows in the books: ${V.poolsSay}, each at its seed`,
-    wanted.length > 0 && sorted.length === wanted.length && asWanted.every((want, i) => want.test(sorted[i])),
-    { books, shown: mine.pools });
+  if (HAS_POOLS) {
+    step(`the pools drawn are the rows in the books: ${V.poolsSay}, each at its seed`,
+      wanted.length > 0 && sorted.length === wanted.length && asWanted.every((want, i) => want.test(sorted[i])),
+      { books, shown: mine.pools });
+  } else {
+    // A version with no jackpot: no row in the books, and the page says so in its own words rather than drawing an empty table
+    // (Cc30SlotPage.tsx: "Game này không có hũ."). Both halves, so neither a pool creeping in nor the line going missing passes.
+    step('the books hold no pool for this version, and the page says so in one line',
+      wanted.length === 0 && mine.pools.length === 1 && mine.pools[0].includes('Game này không có hũ'),
+      { books, shown: mine.pools });
+  }
 
   // The pool figure runs up to its value instead of jumping (Running in Cc30SlotPage.tsx), so read it once it has arrived: a read
   // taken mid-run gives a number the books never held. The game is not being played here, so the pool stands still.
@@ -339,9 +377,12 @@ async function run(page, dir) {
   const summed = (s) => NUMBER.format(s.pools.reduce((sum, row) => sum + Number((row.split('|')[2] ?? '0').replace(/\D/g, '')), 0));
   const settled = await until(() => pageState(page).then((s) => {
     const held = summed(s);
-    return held !== '0' && s.kpis['Hũ đang giữ'] === held ? s : null;
+    // With no pool the sum is 0 and stays 0: there is nothing to run up to, and 0 is the true figure, not a half-drawn one.
+    return (HAS_POOLS ? held !== '0' : held === '0') && s.kpis['Hũ đang giữ'] === held ? s : null;
   }), STEP_MS, 250);
-  step('the page says the game is open and holds what its pools come to',
+  step(HAS_POOLS
+    ? 'the page says the game is open and holds what its pools come to'
+    : 'the page says the game is open and holds nothing, because it has no pool',
     Boolean(settled) && settled.kpis['Công tắc game'] === 'Đang mở',
     { kpis: settled?.kpis ?? mine.kpis, summed: summed(settled ?? mine) });
 
@@ -360,7 +401,7 @@ async function run(page, dir) {
     return row && row.id !== (before?.id ?? 0) ? row : null;
   }, WAIT_MS, 500);
   step('the order waits in the books, for that player, by this admin, with its kind and its tier',
-    laid && laid.status === 1 && laid.kind === POP.kind && laid.tier === String(POP.tier)
+    laid && laid.status === 1 && laid.kind === POP.kind && laid.tier === POP_TIER
     && laid.player === playerId() && laid.by === `admin:${process.env.E2E_ADMIN_USER}`,
     { laid, want: POP });
   const shown = await until(() => pageState(page).then((s) => (s.waiting.length === 1 ? s : null)), STEP_MS, 500);
@@ -408,7 +449,7 @@ async function run(page, dir) {
   // are drawn before their pictures have loaded, so the loading is waited for too - otherwise the first read that sees the cells
   // calls every picture broken (it did, 631 on Go88 2026-12-27). A picture that never loads still fails the step below.
   const played = (await until(() => pageState(page).then((st) => (st.sessions.length > 0
-    && st.sessions.every((row) => row.codes.length > 0 && row.broken.length === 0) ? st : null)), STEP_MS, 500))
+    && st.sessions.every((row) => row.gamble || (row.codes.length > 0 && row.broken.length === 0)) ? st : null)), STEP_MS, 500))
     ?? await pageState(page);
   if (played.sessions.length === 0) {
     step(`nobody has played ${GAME} in the span, so no grid is drawn (run the version's own flow in the same stack to see them)`, true, null);
@@ -416,7 +457,9 @@ async function run(page, dir) {
     const served = await gridsOf(page, played.sessions.map((s) => s.id), 1);
     const byId = new Map((Array.isArray(served) ? served : []).map((s) => [s.id, s.steps?.[0]?.grid ?? null]));
     const wrong = played.sessions.filter((drawnSession) => {
-      const grid = byId.get(drawnSession.id);
+      const grid = byId.get(drawnSession.id) ?? null;
+      // A gamble round spins nothing, so the server sends no grid and the page has to draw none rather than an empty frame.
+      if (drawnSession.gamble) return grid !== null || drawnSession.codes.length > 0 || drawnSession.broken.length > 0;
       // The shape is the grid's own, whatever this version spins (a free game can be taller than the paid spin), and a cell the
       // reel does not have comes as code 0 (Cc30SlotGrid.NoCell), which the page draws as nothing: those are left out of both.
       return !grid || grid.cells.length !== grid.reels * grid.rows
@@ -424,11 +467,12 @@ async function run(page, dir) {
         || grid.marks.length !== drawnSession.marks
         || drawnSession.broken.length > 0;
     });
+    const gambles = played.sessions.filter((s) => s.gamble).length;
     step(`every one of the ${played.sessions.length} sessions draws the grid the server sent, and its pictures load`,
-      wrong.length === 0, { wrong: wrong.slice(0, 3), served: Array.isArray(served) ? served.length : served });
+      wrong.length === 0, { wrong: wrong.slice(0, 3), served: Array.isArray(served) ? served.length : served, gambles });
 
-    // A row opened: the paid spin and then the free spins of that session, in order.
-    const first = played.sessions[0];
+    // A row opened: the paid spin and then the free spins of that session, in order. A gamble round has no spin to open.
+    const first = played.sessions.find((s) => !s.gamble) ?? played.sessions[0];
     await page.locator(`.cc-sessions tr[data-session="${first.id}"]`).first().click();
     const opened = await until(() => page.evaluate(() => {
       const steps = [...document.querySelectorAll('.cc-open .cc-step')];

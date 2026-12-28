@@ -88,6 +88,7 @@ internal static partial class SimmsJsonRest
             [631] = new("kts_9710"),                                      // T589/LobbyConstants.ts:63; no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [632] = new("kts_9697"),                                      // the lobby's own tile (no LobbyConstants line); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [633] = new("kts_9809"),                                      // not in LobbyConstants.ts at all: the id is the captured lobby's (go88 :2409, hitclub :1032); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
+            [634] = new("kts_9775"),                                      // the lobby's tile (both captures, "Su Tu Ho Ve"); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2400] = new("ktf_1999", "TiPhuDaiDuong"),                    // :159; gameNameConvert :132; not in allowShowGameYourBet
             [2407] = new("ktrng_3998"),                                   // :163 (H T643 :161); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet
             [2420] = new("ktrng_3997"),                                   // :166 (H T643 :164); no gameNameConvert key: the name is HistoryWords'; not in allowShowGameYourBet

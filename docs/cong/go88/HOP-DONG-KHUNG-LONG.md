@@ -41,14 +41,16 @@ Cửa **cc30** (`Platform.GameHost/Games/Cc30/**`): socket.io v2 ở `/socket.io
 
 Khung vào bàn (`Cc30SlotGame.JoinAsync`, tên ô ngắn): `cId`, `exD`, `jp`, `gCN`.
 
-- `exD` mang **hai ô**:
+- `exD` mang **ba ô**:
   - `mb` = `"1;1000,2;2000,3;5000,4;10000,5;20000,6;50000,7;100000,8;200000,9;500000,a;1000000"` — mười bậc cược, một vòng
     quay là 20 xu đường (`GameConfig9809.ts:14` `TOTAL_BET_CREDIT = 20`; `Cc30SlotFrame.Ladder`; client lấy **ký tự đầu**
     mỗi khoá nên bậc thứ mười là `a`).
   - `ed` = `"bw:10;25;40"` — ba ngưỡng biểu ngữ thắng lớn, tính theo **tổng cược**. REC ràng buộc ba điểm: 1,5 tổng cược
     không có biểu ngữ (bước 4), 13,25 và 13,75 là `BIG` (bước 14 và 19), 43,95 là `SUPER` (bước 9). Ngưỡng `MEGA` nằm đâu
     đó giữa 13,75 và 43,95; 25 là con số tròn trong khoảng đó.
-  - **Không có `eb`**: bản này chỉ có một bậc phụ, khoá `0` (§10), client không mời chọn.
+  - `eb` = `"0;1,1;17"` — hai bậc phụ, đọc **y hệt** `mb` (`L:2280-2296 parseBetConfig`) nhưng giá trị là **hệ số nhân
+    cược chính**, không phải số xu: `totalBet = betValue × extraBetValue` (`L:2204-2211`). Khoá `0` là lượt thường (hệ số 1),
+    khoá `1` là **vòng mua** — xem §10. Thiếu ô này thì nút Mua báo giá bằng cược thường và ví client lệch sổ cái.
 - `jp` = `{}` **rỗng** và `gCN` vẫn là kênh hũ của dịch vụ: game không có hũ nào (§9). Client 9809 không có lớp hũ nào đọc
   `jp`, nên ô rỗng không vẽ gì.
 - Phiên đang mở gửi kèm dưới khoá `<userId>` (§8).
@@ -251,24 +253,46 @@ Game này **không có hũ nào**. Ba chứng cứ độc lập:
 Hệ quả trong backend: **không** có dòng `game.cc30_slot_pool` nào, **không** có dòng `Cc30LobbyTiles`, **không** có tên
 trong `JackpotCodes.Names`, và `ICc30Slot.Jackpots` là `JackpotLadder.None` (thêm ở tầng họ, commit `f32faba9d`).
 
-## 10. Mua tính năng: KHÔNG có trên bản này
+## 10. Mua tính năng: CÓ, và server phải phục vụ
 
-`GameConfig9809.ts:19` có `HAS_BUY_FEATURE = true`, nhưng **bản build này không cắm nó vào đâu cả**:
+> 🔴 Sửa ngày 28/12: mục này trước đây viết "không có trên bản này". **Sai** — phép kiểm đã nói dối: nó `grep` uuid nguyên dạng
+> trong `.fire`, mà Cocos 2.x ghi script trong cảnh bằng **uuid nén** (`cc.js._getClassId`), nên 0 lần tìm thấy không chứng minh gì.
+> Và nó soi `g9809-VI.fire`, là cảnh **nạp**, không phải cảnh chơi. Cách kiểm đúng: nén uuid rồi tìm trong `g9809L.fire` /
+> `g9809H.fire` (5 ký tự hex đầu + base64 từng 3 hex còn lại).
 
-- Cảnh `g9809-VI.fire` **không** chứa uuid của `scripts/T467/BuyFeatureModule9809.ts`
-  (`a33df9bd-7bdb-4dbd-8cd9-0ea0c3c2f294`) hay của `scripts/T259/BuyFeatureButton.ts`
-  (`e74be6d1-371c-4ff1-87de-9899dfd43779`) — đếm được 0 lần mỗi cái.
-- Hai nút duy nhất mang tên ấy là `cc.Node` `9809_Btn_Buy_Normal.png` và `9809_Panel_BuyFeature`, cả hai `_active: false`,
-  không gắn thành phần nào.
+`GameConfig9809.ts:19` có `HAS_BUY_FEATURE = true`, và cảnh chơi **cắm đủ cả ba phần**:
 
-Cờ bật vẫn đổi một thứ: lúc resume, `makeScriptResumeMode` (`L:5316-5341`) chọn `_resumeLastBetBuyFeature` thay cho
-`_resumeLastBet`. Cái đó dựng lại `bId` thành `betId[0] + _getDefaultExtraBetKey()` (`L:5766-5778`) — với một bậc phụ duy
-nhất, khoá `0`, nó ra đúng `bId` cũ. Vô hại.
+| Script | uuid | uuid nén | Nút trong `g9809L.fire` |
+|---|---|---|---|
+| `scripts/T259/BuyFeatureButton.ts` | `e74be6d1-…` | `e74bebRNxxP8YfemJnf1Dd5` | `Canvas/Director/UIManager/TopButton/BuyFeatureButton` (**đang bật**, có `cc.Button`) |
+| `…/ktek_slotv3_9809/scripts/T467/BuyFeatureModule9809.ts` | `a33df9bd-…` | `a33dfm9e9tNvYzZDqDDwvKU` | `Canvas/Director/PopupControl/BuyFeatureModule` (tắt sẵn, nút mở ra) |
+| `scripts/T259/BuyFeatureConfig.ts` | `31ff570c-…` | `31ff5cMC79EspF7Uj6VNmSd` | cùng nút ấy — `PREFIX_EXTRA_BET = "1"`, `CONTEXT_TEXT = "FREE SPINS"` |
 
-⇒ Hợp đồng này **không** có lệnh mua tính năng, và `BetLadder` chỉ có một bậc phụ (`[20]`, khoá đầu `0`). Nếu một bản
-client sau này cắm nút ấy vào, nó sẽ gửi `bId` có bậc phụ `"1"` (`BuyFeatureConfig.PREFIX_EXTRA_BET = "1"`,
-`getTotalExtraBet = extraBets[khoá phụ] × mainBets[khoá chính]`, `L:2496-2498`) — lúc đó thêm một bậc phụ và một luật
-"vòng quay này mở lượt miễn phí", không phải một lệnh mới.
+### 10.1 Luồng của client
+
+1. `BuyFeatureButton.onBtnBuyFeature` (`T259/BuyFeatureButton.ts:36-45`) mở popup khi `HAS_BUY_FEATURE`.
+2. Popup hiện giá `getTotalExtraBet(betKey, "1")` = `extraBets["1"] × mainBets[betKey]`
+   (`T259/BuyFeatureModule.ts:68-71`, `L:2496-2498`) — **`extraBets` là HỆ SỐ nhân cược chính**, không phải số xu
+   (`L:2204-2211`: `totalBet = betValue * extraBetValue`, và `extraBetValue` rơi về `1` cho khoá không có — `L:2160-2165`).
+3. Bấm xác nhận ⇒ `SEND_BUY_FEATURE_SPIN_REQUEST(betKey, "1")` (`BuyFeatureModule.ts:79-84`), kịch bản
+   `makeScriptBuyFeatureSpin` (`L:5375-5393`) chạy theo thứ tự: kiểm đủ tiền → **trừ ví ngay bằng
+   `getTotalExtraBet`** (`L:5695-5704`) → gửi **đúng lệnh `ng` thường** với `bId = betKey + "1"` (`L:5385`, `:9838`,
+   `triggerSpinRequest` `L:9715-9736`).
+
+⇒ Trên dây **không có lệnh mới nào**: vòng mua là một `ng` với bậc phụ `"1"`.
+
+### 10.2 Server phải trả gì
+
+- `exD.eb` trong `jg`: `"0;1,1;17"` — khoá `0` là lượt thường (hệ số 1), khoá `1` là vòng mua. Thiếu `eb` thì popup báo
+  giá bằng cược thường, ví client bị trừ sai và `ng {bId:"…1"}` bị server từ chối: ví trên màn hình lệch sổ cái.
+- `exD.mb` vẫn **một dòng một bậc cược** (mười dòng), không phải một dòng mỗi cặp (bậc cược × bậc phụ).
+- Một `ng` với bậc phụ `1` tiêu `KhungLongGame.BuyCoins` xu của bậc cược ấy và **chắc chắn** mở 5 vòng miễn phí
+  (`KhungLongSession.Forced`), còn lại chơi đúng luật thường — giá đo theo chính luật ấy (thiết kế §5).
+- **Lệnh của admin không áp lên lượt mua** (`KhungLongGame.Fits` đòi bậc phụ `0`): lệnh nằm chờ lượt thường kế tiếp,
+  không bị ăn mất (`Cc30SlotSessionStore.ReadLeversAsync`).
+- 🔴 **Auto thua thì CÓ chạm lượt mua** (sửa 28/12; dòng cũ ở đây viết ngược). Trên dây thì **không thấy gì khác**: vẫn `jg`
+  ấy, vẫn 5 vòng miễn phí, chỉ là không vòng nào ăn gì — không ô nào của khung mang cờ ấy, không ô nào chỉ phiên đói mới có
+  (`KhungLongFramesTests.The_starved_flag_never_reaches_the_client`). Người chơi thấy một vòng mua xui. Luật: thiết kế §8.1.
 
 ## 11. Những ô bản ghi có mà client không đọc
 

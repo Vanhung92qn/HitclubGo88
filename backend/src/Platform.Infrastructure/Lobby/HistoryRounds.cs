@@ -17,6 +17,8 @@ using PlinkoPayRates = Games.Plinko.PayRates;
 using RongHoCard = Games.RongHo.Card;
 using RongHoCoup = Games.RongHo.Coup;
 using RongHoGates = Games.RongHo.Gates;
+using RongHoKtekGates = Games.RongHo.Ktek.RongHoKtekGates;
+using RongHoKtekVariant = Games.RongHo.Ktek.RongHoKtekVariant;
 using RouletteGateGroup = Games.Roulette.GateGroup;
 using RouletteGates = Games.Roulette.Gates;
 using SicboGateKind = Games.Sicbo.GateKind;
@@ -146,7 +148,7 @@ internal static class HistoryRounds
                     played.AddRange(await XocDiaAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.RongHoRound:
-                    played.AddRange(await RongHoAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await RongHoAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.AviatorRound:
                     played.AddRange(await AviatorAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
@@ -367,19 +369,27 @@ internal static class HistoryRounds
             0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled, Detail = new GateStakesDetail(round.Bets, round.Voided ? [] : round.Faces) })];
     }
 
-    // Rồng Hổ (game.rongho_round: 507): the gates bet, and the gates the two cards won.
+    // Rồng Hổ (game.rongho_round, every version — 507, 2507; V100: 3 settled, 4 voided): the gates bet, and the gates the two
+    // cards won. 🔴 The two versions do NOT share a board: the Dual bundle (507) has seven gates (Games.RongHo.Gates), the Ktek
+    // bundle (2507) nineteen (RongHoKtekGates), and the seven they have in common are numbered differently from gate 5 on. Reading a
+    // 2507 round with the family's words would name the wrong gate, and a bet on gate 8 or past it would throw and take the whole
+    // history page with it — so both the words and the winning gates come from the version that played the round.
+    //
+    // Only 2507 shows its voided rounds, as the other generation-B games do: no portal of this line opens 507, the Sunwin-era Dual
+    // bundle (the comment on ReadAsync), and its rounds are read settled alone.
     private static async Task<List<PlayedRound>> RongHoAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.dragon_card, r.tiger_card]::smallint[], b.gate, sum(b.amount)::bigint, false
+            $"""
+            SELECT r.id, r.game_id, r.gn, 0::smallint, ARRAY[r.dragon_card, r.tiger_card]::smallint[], b.gate, sum(b.amount)::bigint, r.status = 4
               FROM game.rongho_round AS r
               JOIN game.rongho_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.dragon_card, r.tiger_card, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+               AND (r.status = 3 OR r.game_id = {RongHoKtekVariant.GameId})
+             GROUP BY r.id, r.game_id, r.gn, r.dragon_card, r.tiger_card, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -390,11 +400,17 @@ internal static class HistoryRounds
             round.Game,
             "RH" + Number(round.Number),
             Number(round.Number),
-            Played(round, HistoryWords.RongHoGate),
+            Played(round, gate => HistoryWords.RongHoGate(round.Game, gate)),
             // RHViewController.ts:707-711: the gates the round won, by name, joined by ", ".
-            string.Join(", ", RongHoGates.Winning(new RongHoCoup(RongHoCard.OfKind(round.Faces[0]), RongHoCard.OfKind(round.Faces[1])))
-                .Select(gate => HistoryWords.RongHoGate((short)gate))),
-            0))];
+            round.Voided ? null : string.Join(", ", RongHoWinning(round).Select(gate => HistoryWords.RongHoGate(round.Game, (short)gate))),
+            0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled })];
+    }
+
+    // The gates a Rồng Hổ round won, by its version's own board and paytable.
+    private static IReadOnlyList<int> RongHoWinning(GatedRound round)
+    {
+        var coup = new RongHoCoup(RongHoCard.OfKind(round.Faces[0]), RongHoCard.OfKind(round.Faces[1]));
+        return round.Game == RongHoKtekVariant.GameId ? RongHoKtekGates.Winning(coup) : RongHoGates.Winning(coup);
     }
 
     // Aviator (game.aviator_round: 506, 2506; V200: 3 settled, 4 voided): what the player staked, and the rate the bird reached. A voided
@@ -1362,6 +1378,7 @@ internal static class HistoryWords
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
         632 => "Thỏ Ngố",               // the lobby's gameName of kts_9697 (go88 :136, hitclub :2646); gameNameConvert has no key for it
         633 => "Khủng Long",            // the lobby's gameName of kts_9809 (go88 :2412, hitclub :1035); gameNameConvert has no key for it
+        634 => "Sư Tử Hộ Vệ",           // the lobby's name of the tile kts_9775, "Su Tu Ho Ve" (go88 :2451, hitclub :2483); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
@@ -1415,6 +1432,7 @@ internal static class HistoryWords
         631 => "ND",
         632 => "TN",
         633 => "KL",
+        634 => "SH",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1445,6 +1463,7 @@ internal static class HistoryWords
         631 => PitchRhythmResult(freeSpins, tiers),
         632 => ThoNgoResult(freeSpins, tiers),
         633 => KhungLongResult(freeSpins),
+        634 => GuardianLionsResult(freeSpins, tiers, respins),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1670,6 +1689,30 @@ internal static class HistoryWords
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 
+    // Sư Tử Hộ Vệ's respins on the board that grows a row on every win (Info_8.png), its free round (Info_4.png: five Scatters or
+    // more) and the GRAND the twentieth Scatter pours out (Info_6.png). How tall the board grew, the panel's multiplier and where the
+    // badges lay are the spins' own: the line does not tell them.
+    private static string? GuardianLionsResult(bool freeSpins, short[] tiers, int respins)
+    {
+        var said = new List<string>();
+        if (respins > 0)
+        {
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"{respins} lượt quay lại"));
+        }
+
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
     // Linh Châu Ất Tỵ's free round, which its pearl lights ("Vòng Quay Miễn Phí", 9848_Info_2.png), and its one jackpot, won by three
     // money trees in a free spin (9848_Info_4.png). The pearl's level, its multipliers and the upgraded scroll are the steps' own: the
     // line does not tell them.
@@ -1816,6 +1859,15 @@ internal static class HistoryWords
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Keno gate is 1 to 20."),
     };
 
+    /// <summary>
+    /// A Rồng Hổ gate in words, by the version that played it: the two boards are NOT the same board. The Dual bundle (507) has
+    /// seven gates, the Ktek bundle (2507) nineteen, and from gate 5 on even the seven they share are numbered differently — 5 is
+    /// Hổ Đen at 507 and Rồng Đỏ at 2507. Reading one version's round with the other's words names the wrong gate, and a gate
+    /// of 8 and up throws.
+    /// </summary>
+    public static string RongHoGate(short gameId, short gate) =>
+        gameId == RongHoKtekVariant.GameId ? RongHoKtekGate(gate) : RongHoGate(gate);
+
     /// <summary>RHViewController.ts:732-751: 1 Rồng, 2 Hổ, 3 Hòa, 4 Rồng Đen, 5 Hổ Đen, 6 Rồng Đỏ, 7 Hổ Đỏ.</summary>
     public static string RongHoGate(short gate) => gate switch
     {
@@ -1827,6 +1879,35 @@ internal static class HistoryWords
         6 => "Rồng Đỏ",
         7 => "Hổ Đỏ",
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Rồng Hổ gate is 1 to 7."),
+    };
+
+    /// <summary>
+    /// The Ktek bundle's nineteen gates (GameDefine3919.js:18-37 MAP_GATE_ID, whose keys are English: the words are ours, the
+    /// family's for the three it shares and the suits as players say them — cơ, rô, tép, bích). The order is the bundle's, not
+    /// the Dual bundle's: 4 and 5 are the Dragon's two colours, 6 and 7 the Tiger's.
+    /// </summary>
+    public static string RongHoKtekGate(short gate) => gate switch
+    {
+        1 => "Rồng",
+        2 => "Hổ",
+        3 => "Hòa",
+        4 => "Rồng Đen",
+        5 => "Rồng Đỏ",
+        6 => "Hổ Đen",
+        7 => "Hổ Đỏ",
+        8 => "Rồng Tài",
+        9 => "Rồng Xỉu",
+        10 => "Hổ Tài",
+        11 => "Hổ Xỉu",
+        12 => "Rồng Cơ",
+        13 => "Hổ Cơ",
+        14 => "Rồng Rô",
+        15 => "Hổ Rô",
+        16 => "Rồng Tép",
+        17 => "Hổ Tép",
+        18 => "Rồng Bích",
+        19 => "Hổ Bích",
+        _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "A Rồng Hổ Ktek gate is 1 to 19."),
     };
 
     /// <summary>

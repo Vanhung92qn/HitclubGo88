@@ -20,9 +20,17 @@ public sealed record RongHoGateResult(int Gate, long Stake, long Returned)
 
 /// <summary>
 /// One settled round of a player: when it first bet in the round (what the history shows, not the round's opening), the
-/// round's cards, the player's totals and each gate it bet on (ascending).
+/// round's cards, the player's totals and each gate it bet on (ascending), with the round's commitment where its version has
+/// one (<see cref="RoundCommitment"/>: the Ktek bundle 2507 always, the Dual bundle 507 never).
 /// </summary>
-public sealed record RongHoPlayerRound(long Gn, DateTimeOffset FirstBetAt, Coup Coup, long Stake, long Returned, IReadOnlyList<RongHoGateResult> Gates)
+public sealed record RongHoPlayerRound(
+    long Gn,
+    DateTimeOffset FirstBetAt,
+    Coup Coup,
+    long Stake,
+    long Returned,
+    IReadOnlyList<RongHoGateResult> Gates,
+    RoundCommitment? Commitment = null)
 {
     public long Net => Returned - Stake;
 }
@@ -132,7 +140,8 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
                  LIMIT $5)
             SELECT (SELECT count(*) FROM mine)::integer,
                    r.id, r.gn, pg.first_bet_at, r.dragon_card, r.tiger_card,
-                   pg.stake, pg.returned, b.id, b.gate, b.amount
+                   pg.stake, pg.returned, b.id, b.gate, b.amount,
+                   r.result_key, r.key_index, r.md5
               FROM (SELECT 1) AS one
               LEFT JOIN page AS pg ON true
               LEFT JOIN game.rongho_round AS r ON r.id = pg.round_id
@@ -147,7 +156,7 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
         command.Parameters.Add(Integer(take));
 
         var total = 0;
-        var pageRounds = new List<(long Id, long Gn, DateTimeOffset FirstBetAt, Coup Coup, long Stake, long Returned, List<PlacedBet> Bets)>();
+        var pageRounds = new List<(long Id, long Gn, DateTimeOffset FirstBetAt, Coup Coup, long Stake, long Returned, RoundCommitment? Commitment, List<PlacedBet> Bets)>();
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -168,6 +177,8 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
                         ReadCoup(reader, 4),
                         reader.GetInt64(6),
                         reader.IsDBNull(7) ? throw new InvalidOperationException($"Rong Ho round {roundId} is settled without the result of player {playerId}.") : reader.GetInt64(7),
+                        // The three go in together or not at all (V1075 ck_rongho_round_commitment_parts).
+                        reader.IsDBNull(13) ? null : new RoundCommitment(reader.GetString(11), reader.GetInt16(12), reader.GetString(13)),
                         []));
                 }
 
@@ -196,7 +207,7 @@ public sealed class RongHoHistoryStore(NpgsqlDataSource dataSource, short gameId
                 .OrderBy(gate => gate.Key)
                 .Select(gate => new RongHoGateResult(gate.Key, gate.Sum(bet => bet.Amount), gate.Sum(bet => bet.Returned)))
                 .ToList();
-            rounds.Add(new RongHoPlayerRound(round.Gn, round.FirstBetAt, round.Coup, round.Stake, round.Returned, gates));
+            rounds.Add(new RongHoPlayerRound(round.Gn, round.FirstBetAt, round.Coup, round.Stake, round.Returned, gates, round.Commitment));
         }
 
         return new RongHoPlayerHistoryPage(total, rounds);

@@ -46,6 +46,59 @@ public sealed class KhungLongRtpTests
         }
     }
 
+    /// <summary>
+    /// The bought round returns the same 95 % as the game does, which is what fixes its price: a bought spin is exactly the
+    /// session the game opens by itself (the same draw, the same tables, the same retrigger), so what it may pay is settled
+    /// by the rules and the one free number is what it costs. <see cref="KhungLongGame.BuyPrice"/> is therefore MEASURED
+    /// here, not chosen: the mean a bought session pays, divided by 0.95, rounded to the nearest ten coins. The failure
+    /// message carries both numbers, so a change in <see cref="KhungLongOdds"/> says what the price would have to become.
+    /// </summary>
+    [Fact]
+    public void The_bought_round_returns_ninety_five_percent()
+    {
+        var measured = Measure(new Xoshiro(98_09_117), BoughtSpins, 7, extraLevel: KhungLongGame.BuyExtraLevel);
+        var bet = KhungLongGame.Ladder.At(7, KhungLongGame.BuyExtraLevel)!.Value;
+
+        // Every bought session opens its round: that is what was paid for, and nothing in the rules may take it away.
+        Assert.Equal(BoughtSpins, measured.FreeRounds);
+
+        // 🔴 The price is PINNED to the measure, not merely checked against a band: the number the measure asks for is worked
+        // out here and must be the one the ladder charges. A change in KhungLongOdds then fails with the new price in hand.
+        var meanCoins = measured.Paid / (double)bet.Coin / BoughtSpins;
+        var priced = (int)(Math.Round(meanCoins / 0.95 / 10) * 10);
+        Assert.True(
+            priced == KhungLongGame.BuyCoins,
+            $"A bought round pays {meanCoins:N1} coins on average, so 95 % of it costs {meanCoins / 0.95:N1} coins — "
+            + $"{priced} to the nearest ten, which is BuyPrice {priced / (double)KhungLongSymbols.CoinsASpin:N2}. "
+            + $"The ladder charges {KhungLongGame.BuyCoins} ({measured.Rtp:P2} returned).");
+        Assert.InRange(measured.Rtp, 0.945, 0.955);
+
+        // The brake is a brake here too: no bought session of the run was cut short.
+        Assert.True(
+            measured.Longest < KhungLongOdds.CalmAfter,
+            $"The longest bought session took {measured.Longest} respins, and feeding stops at {KhungLongOdds.CalmAfter}.");
+    }
+
+    /// <summary>
+    /// A bought round costs the same share of the bet at every level, so one level's measure settles the price — but the
+    /// books take <see cref="KhungLongGame.BuyCoins"/> coins of THAT level's coin, which this walks through.
+    /// </summary>
+    [Fact]
+    public void A_bought_spin_costs_the_same_coins_at_every_bet_level()
+    {
+        foreach (var betLevel in Enumerable.Range(1, KhungLongGame.Ladder.Coins.Count))
+        {
+            var plain = KhungLongGame.Ladder.At(betLevel, KhungLongGame.Ladder.FirstExtraKey)!.Value;
+            var bought = KhungLongGame.Ladder.At(betLevel, KhungLongGame.BuyExtraLevel)!.Value;
+            Assert.Equal(plain.Coin, bought.Coin);
+            Assert.Equal(KhungLongGame.BuyCoins, bought.Coins);
+            Assert.Equal(plain.TotalBet * KhungLongGame.BuyPrice, bought.TotalBet);
+        }
+    }
+
+    /// <summary>Fewer than the plain measure: a bought session is a whole free round, which is some thirty times the work of a spin.</summary>
+    private const int BoughtSpins = 40_000;
+
     /// <summary>What a run of paid spins staked and what it paid back, with the pieces that make it up.</summary>
     internal sealed record Measured(
         long Staked, long Paid, long FoodPaid, long MultiplierPaid, long FreePaid, int FreeRounds, int Respins, int Grown, int Rewards, int Longest)
@@ -53,11 +106,11 @@ public sealed class KhungLongRtpTests
         public double Rtp => Paid / (double)Staked;
     }
 
-    internal static Measured Measure(IRandomSource random, int spins, int betLevel, bool detail = false)
+    internal static Measured Measure(IRandomSource random, int spins, int betLevel, bool detail = false, int? extraLevel = null)
     {
         ArgumentNullException.ThrowIfNull(random);
         var game = new KhungLongGame();
-        var bet = KhungLongGame.Ladder.At(betLevel, KhungLongGame.Ladder.FirstExtraKey)!.Value;
+        var bet = KhungLongGame.Ladder.At(betLevel, extraLevel ?? KhungLongGame.Ladder.FirstExtraKey)!.Value;
         long staked = 0;
         long paid = 0;
         long food = 0;

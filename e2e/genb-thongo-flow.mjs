@@ -1088,7 +1088,9 @@ async function main() {
       settings === 'pressed' && opened8 === 'pressed' && Boolean(rows) && rows.length >= 3 && rows.length <= total
       && rows.map((r) => r.id).join(',') === newestSessions(rows.length)
       && spinsRest?.http === 200 && String(newest?.id) === String(jackpotSession)
-      && newest?.lines === String(LINES) && digits(newest.totalBet) === BET && digits(newest.denom) === DENOM
+      // No denom on a row of this family: BetCellHistory9697.prefab leaves BetCellHistoryModule.betDenom unwired (so does 9710's),
+      // and the client's own code writes it only when it is there (assets/scripts/T307/BetCellHistoryModule.ts:77).
+      && newest?.lines === String(LINES) && digits(newest.totalBet) === BET && newest.denom === null
       && freeRow?.dots.free === true && freeRow?.dots.jackpot === (popsOf(freeSession).length > 0)
       && jackpotRow?.dots.jackpot === true && jackpotRow?.dots.free === true,
       { settings, opened: opened8, rows, total, books: newestSessions(rows?.length ?? 0), rest: spinsRest ?? null,

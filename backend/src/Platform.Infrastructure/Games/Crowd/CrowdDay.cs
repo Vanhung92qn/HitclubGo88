@@ -97,6 +97,9 @@ public static class CrowdDay
         // Sicbo Super 3407's table (V1010; ticket 37 of đợt 4): standing guests, the room's count (cps) and the player-list
         // popup's pages shown from them (action/3932/getTablePlayers).
         3407 => 100,
+        // Rồng Hổ Ktek 2507's table (V1076; ticket 50 of đợt 4): standing guests, who fill the table's
+        // players list (action/3919/getTablePlayers) and its chat — the 3919 frames carry no count of their own.
+        2507 => 100,
         // Bầu Cua Mini 4012's table (V912; the lead's ticket 22 of 2026-12-27): standing guests, whose chips show in the cells' totals.
         4012 => 100,
         _ => 0,

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Platform.Protocol.Cc30;
 
 namespace Platform.Protocol.Baccarat.Classic;
 
@@ -12,7 +13,8 @@ namespace Platform.Protocol.Baccarat.Classic;
 /// Client sources, from <c>Client/hitclub/assets/</c>: AN = scripts/T186/BTAnalytics_v2.js,
 /// SI = subgames/ktek_rng_3997/scripts/T184/BTStatisticAnalyticItem.js, DI = …/T184/BTDishRoadItem.js,
 /// SC = …/T184/BTScoreItem.js, PH = …/T131/PopupHistoryBacarat.js, HI = …/T350/HistoryItem3997.js,
-/// DIR = scripts/T187/BTDirector.js.
+/// DIR = scripts/T187/BTDirector.js, GW = subgames/ktek_rng_3997/scripts/T132/GameWriterBacarat.js,
+/// LIST = scripts/T200/BTPopupListUser.js.
 /// </summary>
 public static class BaccaratClassicRestBodies
 {
@@ -146,6 +148,23 @@ public static class BaccaratClassicRestBodies
         familyGate >= 1 && familyGate <= BaccaratWire.GateCount
             ? GateNames[familyGate]
             : throw new ArgumentOutOfRangeException(nameof(familyGate), familyGate, "No gate of Baccarat has this number.");
+
+    /// <summary>
+    /// <c>action/3997/getTablePlayers</c>: data {currPage, totalPage, players} — NOT Kim Tài's {totalHits, players}. This
+    /// bundle reads the three keys and pages by them (GW:926-953: it takes min(currPage, totalPage) and drops the answer
+    /// whole when currPage is missing or 0), asking page 1 when the list opens and the next page at every scroll to the
+    /// bottom (LIST:115-134). <paramref name="players"/> is the comma list the family writes its seats in
+    /// (<see cref="BaccaratFrames.Seats"/>, money in hundredths): GW:111-120 parses each row with the very same
+    /// _parsePlayerByStr the table frame's <c>ps</c> is parsed with, and the client itself leaves out its own row and the
+    /// people it already seats (GW:936-942).
+    /// </summary>
+    public static JsonObject TablePlayers(int currPage, int totalPage, IEnumerable<Cc30TableSeat> players) =>
+        Reply(new JsonObject
+        {
+            ["currPage"] = currPage,
+            ["totalPage"] = totalPage,
+            ["players"] = BaccaratFrames.Seats(players),
+        });
 
     /// <summary>Every answer of the calls is <c>{data: …}</c>.</summary>
     private static JsonObject Reply(JsonObject data) => new() { ["data"] = data };

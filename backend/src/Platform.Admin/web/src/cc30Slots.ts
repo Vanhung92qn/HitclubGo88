@@ -378,6 +378,86 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
       tall: [10],
     },
   },
+  633: {
+    name: 'Khủng Long (Hitclub/Go88)',
+    // The T-Rex: the game's own face, and the one symbol that still reads at badge size (the food does not).
+    badge: '/cc30/633/symbol-1.png',
+    rtp: 94.79,
+    rtpSource: 'KhungLongRtpTests: 94,79% lượt thường trên 2.000.000 lượt ở mức cược 7, và 94,80% cho vòng MUA (340 xu) trên 40.000 lượt — bản này KHÔNG có hũ, nên đây là tất cả',
+    // 🔴 Cả hai lệnh chỉ áp cho lượt THƯỜNG (bậc phụ 0). Lượt mua (bậc phụ 1) đã trả tiền để có vòng miễn phí, nên nó không
+    // nhận lệnh nào; lệnh đang chờ vẫn nằm đó cho lượt thường kế tiếp, không bị ăn mất (KhungLongGame.Fits).
+    //
+    // 🔴 AUTO THUA thì KHÁC: nó vẫn bắt lượt mua. Lệnh nhắm một lượt, còn auto thua là tỉ lệ trên mọi lượt người chơi bấm —
+    // một cái nút mua bước qua được nó là cái phanh không giữ. Lượt mua trúng auto thua vẫn MỞ đủ 5 vòng (đó là thứ đã bán)
+    // nhưng không vòng nào ăn gì và không vòng nào đẻ thêm vòng: cả phiên trả 0 xu (KhungLongSession.Starved).
+    orders: {
+      '1': 'Vòng quay miễn phí (5 lượt) — chỉ lượt thường',
+      '2': 'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)',
+    },
+    art: {
+      dir: '/cc30/633',
+      // The title reads "AGE OF DINOSAURS": the game's own art. "Khủng Long" is the lobby's name for it, on no picture.
+      title: '/cc30/633/title.png',
+      // The mint green of the game's own UI bar (_autoatlas/trang_11ecfde09/9809_BG_2.png).
+      accent: '59, 241, 186',
+      symbols: {
+        1: 'T-Rex — khủng long đỏ, ăn thịt',
+        2: 'Prota — khủng long xanh lá, ăn lá',
+        3: 'Pisou — khủng long xanh dương, ăn cá',
+        4: 'Terou — khủng long vàng, ăn quả',
+        5: 'Thịt cấp 1 (5 xu một ô)', 6: 'Thịt cấp 2 (10 xu một ô)', 7: 'Thịt cấp 3 (20 xu một ô)',
+        8: 'Lá cấp 1 (1 xu một ô)', 9: 'Lá cấp 2 (3 xu một ô)', 10: 'Lá cấp 3 (5 xu một ô)',
+        11: 'Cá cấp 1 (2 xu một ô)', 12: 'Cá cấp 2 (5 xu một ô)', 13: 'Cá cấp 3 (10 xu một ô)',
+        14: 'Quả cấp 1 (3 xu một ô)', 15: 'Quả cấp 2 (8 xu một ô)', 16: 'Quả cấp 3 (15 xu một ô)',
+        17: 'Wild — thay mọi thức ăn, mang màu con ăn nó',
+        18: 'Scatter — đủ 3 cái: 5 vòng miễn phí',
+        19: 'Mây mưa — ăn vào: thức ăn của chính con đó lên một cấp',
+        20: 'Mây giông — ăn vào: CẢ BỐN loại thức ăn lên một cấp',
+        21: 'Núi lửa — ăn vào: bắt đầu phun thay vì biến mất',
+        22: 'Bão — ăn vào: đổi vài ô thành thức ăn của con đó hoặc thành ô đặc biệt',
+        23: 'Núi lửa đang phun — lần rơi sau nó nổ, dọn các ô quanh nó và làm bàn to ra',
+        24: 'Ô đã dọn, chưa có gì rơi xuống',
+        25: 'Hệ số — trả thẳng ×3 tổng cược',
+        26: 'Hệ số — trả thẳng ×5 tổng cược',
+        27: 'Hệ số — trả thẳng ×10 tổng cược',
+        28: 'Hệ số — trả thẳng ×20 tổng cược',
+        29: 'Hệ số — trả thẳng ×50 tổng cược',
+        30: 'Hệ số — trả thẳng ×99 tổng cược',
+      },
+    },
+  },
+  634: {
+    name: 'Sư Tử Hộ Vệ (Hitclub/Go88)',
+    // The red guardian lion: the game's dearest symbol and its own face, the one that still reads at badge size (the suits do not).
+    badge: '/cc30/634/symbol-3.png',
+    rtp: 95.16,
+    rtpSource: 'GuardianLionsRtpTests: 95,16 % trên 2.000.000 lượt trả tiền ở mức cược 4 (hũ tính cả)',
+    orders: {
+      '1:4': 'Nổ hũ GRAND (mở vòng miễn phí rồi góp đủ 20 Scatter)',
+      '2': 'Vòng quay miễn phí (ít nhất 5 Scatter; số lượt bằng số Scatter sư tử gom được)',
+      '3': 'Không trúng gì',
+    },
+    art: {
+      dir: '/cc30/634',
+      // The title reads "GUARDIAN LIONS GigaReel": the game's own art. "Sư Tử Hộ Vệ" is the lobby's name for it, on no picture.
+      title: '/cc30/634/title.png',
+      // The gold of the game's own title art (rgb 243, 210, 122).
+      accent: '243, 210, 122',
+      symbols: {
+        1: 'Wild — sư tử bên phải biến cả khối thành Wild (không đổi Scatter); sáu ô một đường: 200 xu',
+        2: 'Scatter — sư tử bên trái gom; 5 cái trong khung nhìn: mở vòng miễn phí',
+        3: 'Sư tử đỏ — đắt nhất (3-4-5-6 ô: 25-50-100-150 xu)',
+        4: 'Sư tử tím (20-30-50-100 xu)',
+        5: 'Sư tử ngọc (10-15-25-50 xu)',
+        6: 'Sư tử trắng ngà (5-8-10-15 xu)',
+        7: 'Cơ (2-3-5-8 xu)',
+        8: 'Rô (2-3-5-8 xu)',
+        9: 'Nhép (1-2-3-5 xu)',
+        10: 'Bích (1-2-3-5 xu)',
+      },
+      mark: { file: 'mark.png', name: 'Huy hiệu hệ số — chỉ có ở vòng miễn phí, nhân đường trả đi qua ô này (×2 … ×10 theo số Scatter đã gom)' },
+    },
+  },
 }
 
 /** The gids of the family the panel knows a name for, ascending. */

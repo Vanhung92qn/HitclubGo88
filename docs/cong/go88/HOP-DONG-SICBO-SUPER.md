@@ -96,14 +96,25 @@ Mọi dòng dẫn `file:dòng` tính từ `Client/hitclub/assets/`. Chữ viết
 | `action/3932/getTablePlayers` | danh sách người ở bàn, 15 người một trang (`BCFG:197` `DEFAULT_NUMBER_PLAYER_ON_LIST`) |
 | `jackpothistory/rng` | **không dùng** — bản này không có hũ |
 
-🔴 Khác Dragon: 3932 có `getStatisticHistory` và **không** gọi `history/update-settings`.
+🔴 Khác Dragon: 3932 **khai** `getStatisticHistory` và **không** gọi `history/update-settings`.
+
+🔴 **3932 khai đường bảng cầu nhưng không bao giờ gọi.** Chỗ duy nhất gọi nó là
+`updateRealTimeAnalyticPopup` (`T435/BTPopupController3932.js:141-153`, `T448/PopupController3932.js:49-62`), gắn vào sự
+kiện `UPDATE_STATISTIC` — mà **không chỗ nào trong cây 3932 bắn sự kiện đó** (quét cả client: chỉ các game khác bắn nó,
+mỗi game trong bundle của mình — `GameDirectorBar.js:362`, `GameDirectorRongHo.js:407`, `GameDirectorSicbo.js:454`,
+`GameDirectorStudPoker.js:460`). Biểu đồ của popup lấy dữ liệu từ `getLastResult`: `PopupAnalytic3932.js:293-311
+callApiGetPage` bắn `CALL_API_GET_LAST_RESULT` với `API_URL.LAST_RESULT`, và `:177` gắn `updateUI` vào
+`ON_GET_LAST_RESULT_SUCCESS` ⇒ `onGetData(t)` đọc `t.data.resultList`.
+
+⇒ Đường này mở **để triển khai khớp với cấu hình của bundle**, không phải vì bundle cần. 🔴 Bundle nào **thật sự** gọi nó
+lại đòi dạng khác: `BTDirector3932.js:852-868` canh `data.results` khác rỗng rồi `reverse()`, không phải
+`data.resultList`. Ai mở đường này cho một bundle có gọi thật phải đọc bundle đó và trả đúng thứ nó đọc.
 
 `history/getStatisticHistory` **chưa có đường nào phục vụ** trước phiếu này: `Cc30Rest` chỉ mở `getLastResult`,
 `getUserHistory` và `update-settings`. Nó trả **đúng dạng** của `getLastResult` — `PopupController3932.js:49-62` gửi
-`{gameId, tableId, size}` (120), `BTDirector3932.js:852-868` đòi `data.results` khác rỗng rồi `reverse()`, và
-`PopupAnalytic3932.js:338-343`, `:547-550` đọc mỗi dòng bằng `gameNum` / `score` / `resultType` / `facesList`; cùng hàm
-`updateUI` mà `:177` gắn vào sự kiện `ON_GET_LAST_RESULT_SUCCESS`. Vì vậy `Cc30Rest.StatisticHistoryPath` gửi vào đúng
-bộ xử lý của `LastResultPath` (`size` bị kẹp xuống `PageLimit` = 100, như Dragon). Hai bundle khác cùng dòng cũng gọi
+`{gameId, tableId, size}` (120), và `PopupAnalytic3932.js:338-343`, `:547-550` đọc mỗi dòng bằng `gameNum` / `score` /
+`resultType` / `facesList`; cùng hàm `updateUI` mà `:177` gắn vào sự kiện `ON_GET_LAST_RESULT_SUCCESS`. Vì vậy
+`Cc30Rest.StatisticHistoryPath` gửi vào đúng bộ xử lý của `LastResultPath` (`size` bị kẹp xuống `PageLimit` = 100, như Dragon). Hai bundle khác cùng dòng cũng gọi
 đường này — Rồng Hổ 3919 (`BTBaseConfig3919.js:186`, bản cuối đổi thành `getStatisticHistoryFull`,
 `Config3919.js:69`) và Baccarat 3997 (`TableHistory3997.js:20-27`) — nên đường này mở ở **tầng cc30**, không phải ở
 riêng Sicbo Super.

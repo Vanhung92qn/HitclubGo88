@@ -586,6 +586,7 @@
 .tp-filters button:hover { color: var(--text); border-color: var(--tp-gold); }
 .tp-filters button.on { background: linear-gradient(180deg, #ffe7a0, #e0a020); border-color: #d99a14; color: #3b1800; box-shadow: 0 4px 12px -4px rgba(217, 154, 20, .7); }
 .tp-road { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.1rem, 1fr)); gap: .4rem; }
+.tp-road-empty { grid-column: 1 / -1; }
 .tp-bead {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: .12rem; padding: .3rem .1rem .25rem; border-radius: 12px; cursor: pointer; font: inherit;
   background: var(--surface-2); border: 1.5px solid transparent; color: var(--text-muted); animation: tp-pop .45s var(--tp-pop) both; transition: transform .15s, box-shadow .2s;

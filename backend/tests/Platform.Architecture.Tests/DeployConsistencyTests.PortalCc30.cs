@@ -24,14 +24,19 @@ public sealed partial class DeployConsistencyTests
     /// T413/RoomView3998.js:178 and T413/HistoryPopup3998.js:296, the last result at T411/GameLayer3998.js:499 and T411/StatisticPanel3998.js:310,
     /// the top winners at T413/RoomView3998.js:207 and T413/TopWinners3998.js:146, the table's player list at
     /// T414/ListUserPopupController3998.js:61 and :95, and the history switch at T408/HistorySetting3998.js:120. Baccarat Classic 3997 asks
-    /// three: the statistic at scripts/T186/BTAnalytics_v2.js:75 (its own path, subgames/ktek_rng_3997/scripts/T128/ConfigBacarat.js:41), the
-    /// top winners at scripts/T200/BTPopupTopWiner.js:62 and :76, and the user history at
-    /// subgames/ktek_rng_3997/scripts/T131/PopupHistoryBacarat.js:173 — never the last result: its bundle registers the handler
+    /// four: the statistic at scripts/T186/BTAnalytics_v2.js:75 (its own path, subgames/ktek_rng_3997/scripts/T128/ConfigBacarat.js:41), the
+    /// top winners at scripts/T200/BTPopupTopWiner.js:62 and :76, the user history at
+    /// subgames/ktek_rng_3997/scripts/T131/PopupHistoryBacarat.js:173, and the table's player list at scripts/T200/BTPopupListUser.js:119
+    /// and :132 — never the last result: its bundle registers the handler
     /// (T347/Director3997.js:39) but fires it nowhere, its road reading the statistic instead.
     /// Sicbo Super's three of its own, Client/hitclub/assets/subgames/ktek_rng_3932/scripts: its top winners at
     /// T435/BTPopupTopWiner3932.js:61-67 and :75-81, its table's player list at T424/BTDirector3932.js:910-921, and the chart popup's
     /// statistic history at T448/PopupController3932.js:49-62 and T435/BTPopupController3932.js:141-153 — the first bundle of the
-    /// line to ask THAT path, which is the cc30 layer's (Cc30Rest.StatisticHistoryPath), not one game's. A path the door drops answers
+    /// line to ask THAT path, which is the cc30 layer's (Cc30Rest.StatisticHistoryPath), not one game's.
+    /// Rồng Hổ Ktek's three of its
+    /// own are in Client/hitclub/assets/subgames/ktek_rng_3919/scripts: the statistics at T402/PopupAnalytics3919.js:91-105 and
+    /// T367/GameDirector3919.js:604-620, the top winners at T403/PopupTopWinner3919.js:66-71 and the table's player list at
+    /// T379/BTDirector3919.js:908-918 — its user history and its login are the shared paths above. A path the door drops answers
     /// nothing and leaves no line in the browser's network log (CLAUDE.md §4), so each one is named here.
     /// </summary>
     private static readonly string[] KtekRestAsked =
@@ -40,8 +45,9 @@ public sealed partial class DeployConsistencyTests
         "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
         "/history/getLastResult", "/action/5998/getTopWinnersInfo", "/jackpothistory/rng",
         "/action/3998/getTopWinnersInfo", "/action/3998/getTablePlayers", "/history/update-settings",
-        "/history/getStatisticBaccarat", "/action/3997/getTopWinnersInfo",
+        "/history/getStatisticBaccarat", "/action/3997/getTopWinnersInfo", "/action/3997/getTablePlayers",
         "/action/3932/getTopWinnersInfo", "/action/3932/getTablePlayers", "/history/getStatisticHistory",
+        "/history/getStatisticHistoryFull", "/action/3919/getTopWinnersInfo", "/action/3919/getTablePlayers",
     ];
 
     [Fact]
@@ -59,11 +65,13 @@ public sealed partial class DeployConsistencyTests
             Regex.Match(rest, @"public const string LoginPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
             Regex.Match(rest, @"public const string UserHistoryPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
             Regex.Match(rest, @"public const string StatisticHistoryPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
+            Regex.Match(rest, @"public const string StatisticHistoryFullPath = Prefix \+ ""([^""]+)"";").Groups[1].Value,
         ];
-        Assert.Equal(["auth/token/login", "history/getUserHistory", "history/getStatisticHistory"], mapped);
+        Assert.Equal(["auth/token/login", "history/getUserHistory", "history/getStatisticHistory", "history/getStatisticHistoryFull"], mapped);
         Assert.Contains("app.MapPost(LoginPath,", rest, StringComparison.Ordinal);
         Assert.Contains("app.MapGet(UserHistoryPath,", rest, StringComparison.Ordinal);
         Assert.Contains("app.MapGet(StatisticHistoryPath,", rest, StringComparison.Ordinal);
+        Assert.Contains("app.MapGet(StatisticHistoryFullPath,", rest, StringComparison.Ordinal);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var socketRoutes = Assert.Single(door, l => l.StartsWith("@genbCc30Socket path ", StringComparison.Ordinal))["@genbCc30Socket path ".Length..]
@@ -75,7 +83,8 @@ public sealed partial class DeployConsistencyTests
             ["/auth/token/login", "/history/getUserHistory", "/action/7994/*",
              "/history/getHistoryUserSpins", "/history/getHistoryUserSpinSummary", "/history/getHistoryUserSpinDetails", "/jackpothistory/slot",
              "/history/getLastResult", "/action/5998/*", "/jackpothistory/rng", "/action/3998/*", "/history/getStatisticBaccarat",
-             "/action/3997/*", "/history/update-settings", "/action/3932/*", "/history/getStatisticHistory"],
+             "/action/3997/*", "/history/update-settings", "/action/3932/*", "/history/getStatisticHistory",
+             "/history/getStatisticHistoryFull", "/action/3919/*"],
             restRoutes);
         Assert.All(KtekRestAsked, path => Assert.True(restRoutes.Any(route => Takes(route, path)), $"The door's @genbKtekRest does not take {path}."));
 

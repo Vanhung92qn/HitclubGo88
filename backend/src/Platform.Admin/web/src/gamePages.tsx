@@ -3,6 +3,7 @@ import GameResultPage from './GameResult'
 import TaiXiuMd5Page from './TaiXiuMd5'
 import BauCuaPage from './BauCua'
 import XocDiaPage from './XocDia'
+import RongHoKtekPage from './RongHoKtek'
 import TrenDuoiPage from './TrenDuoi'
 import CardOverviewPage from './CardOverview'
 import CardTablesPage from './CardTables'
@@ -117,6 +118,18 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
     pages: [{ view: 'xocdia', control: { label: 'Xóc Đĩa', icon: 'disc' }, render: (page) => <XocDiaPage onExpired={page.onExpired} /> }],
   },
   {
+    name: 'RongHo',
+    pages: [
+      // The gen-B portals' version, ktek_rng_3919 (docs/cong/go88/HOP-DONG-RONG-HO-3919.md), nineteen gates: only where
+      // their hosts serve it. The Dual version (507) went with cleanup 2E; Live's Rong Ho (320) has no board of its own.
+      {
+        view: 'rongho2507',
+        control: { label: 'Rồng Hổ (Hitclub/Go88)', icon: 'target', portalGame: 2507 },
+        render: (page) => <RongHoKtekPage onExpired={page.onExpired} />,
+      },
+    ],
+  },
+  {
     name: 'TrenDuoi',
     pages: [
       { view: 'trenduoi', control: { label: 'Trên Dưới', icon: 'target' }, render: (page) => <TrenDuoiPage onExpired={page.onExpired} /> },
@@ -189,6 +202,12 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         view: 'sicbo2407',
         control: { label: 'Sicbo Dragon (Hitclub/Go88)', icon: 'cube', portalGame: 2407 },
         render: (page) => <SicboPage key={2407} gameId={2407} onExpired={page.onExpired} />,
+      },
+      // The gen-B portals' other version, ktrng_3932 (docs/cong/go88/HOP-DONG-SICBO-SUPER.md): only where their hosts serve it.
+      {
+        view: 'sicbo3407',
+        control: { label: 'Sicbo Super (Hitclub/Go88)', icon: 'cube', portalGame: 3407 },
+        render: (page) => <SicboPage key={3407} gameId={3407} onExpired={page.onExpired} />,
       },
     ],
   },

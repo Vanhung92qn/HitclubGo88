@@ -244,20 +244,39 @@ public sealed class KhungLongFramesTests
     }
 
     /// <summary>
-    /// The join's <c>exD</c>: the ten bet levels keyed by the first character of each entry, and the big win's three rates. No
-    /// <c>eb</c> - this version has one extra level and its client never offers a choice (§10 of the contract).
+    /// The join's <c>exD</c>: the ten bet levels keyed by the first character of each entry, the two extra levels, and the big
+    /// win's three rates. 🔴 <c>mb</c> is one entry a BET level, not one an entry of the ladder: with two extra levels that
+    /// would be twenty, past the thirteen keys a bet level has. 🔴 <c>eb</c> holds MULTIPLIERS of the main bet, keyed from 0
+    /// (slotlib.js:2204-2211 totalBet = betValue * extraBetValue; §10 of the contract) - so the plain spin is "0;1" and the
+    /// bought round "1;<see cref="KhungLongGame.BuyPrice"/>", which is what the buy popup prices and the client's wallet takes.
     /// </summary>
     [Fact]
-    public void The_join_tells_the_ten_bet_levels_and_the_big_wins_rates_and_nothing_else()
+    public void The_join_tells_the_ten_bet_levels_the_two_extra_levels_and_the_big_wins_rates()
     {
         var extend = ((Platform.GameHost.Games.Slots.Cc30.ICc30SlotFrames)Frames).Extend(Cc30SlotCarries.None);
 
-        Assert.Equal(["ed", "mb"], extend.Select(entry => entry.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(["eb", "ed", "mb"], extend.Select(entry => entry.Key).Order(StringComparer.Ordinal));
         Assert.Equal(
             "1;1000,2;2000,3;5000,4;10000,5;20000,6;50000,7;100000,8;200000,9;500000,a;1000000",
             extend["mb"]!.GetValue<string>());
+        Assert.Equal($"0;1,1;{KhungLongGame.BuyPrice}", extend["eb"]!.GetValue<string>());
         Assert.Equal("bw:10;25;40", extend["ed"]!.GetValue<string>());
+
+        // What the client works out of the two, read back the way it reads them (parseBetConfig then calculateTotalBet): the
+        // bought round of a bet level costs exactly what the books take for it.
+        var mainBets = Read(extend["mb"]!.GetValue<string>());
+        var extraBets = Read(extend["eb"]!.GetValue<string>());
+        foreach (var bet in KhungLongGame.Ladder.All)
+        {
+            var key = BetLadder.KeyOf(bet.BetLevel);
+            Assert.Equal(bet.TotalBet, mainBets[key] * extraBets[bet.ExtraLevel.ToString(CultureInfo.InvariantCulture)]);
+        }
     }
+
+    /// <summary>A ladder as the client parses one: the FIRST character of each entry's key, and the number after the ";".</summary>
+    private static Dictionary<string, long> Read(string ladder) => ladder
+        .Split(',')
+        .ToDictionary(entry => entry.Split(';')[0][..1], entry => long.Parse(entry.Split(';')[1], CultureInfo.InvariantCulture));
 
     /// <summary>
     /// A session resumed in the middle of a cascade, and one waiting on a free spin, each carrying what <c>_getResumeInfo</c> reads
@@ -353,6 +372,106 @@ public sealed class KhungLongFramesTests
         }
 
         return key;
+    }
+
+    /// <summary>
+    /// 🔴 <see cref="KhungLongSession.Starved"/> is the operator's mark on a bought round the auto-lose caught, and the
+    /// player is never told. It lives in the session's state, which the client never sees; what the client sees is a round
+    /// of five spins that paid nothing, exactly as an unlucky one would look.
+    ///
+    /// Every frame of a starved session - each step and the resume a reconnect would get - is checked twice: no key of it
+    /// is named for the flag, and no key of it is one that ordinary play never sends. The second half is what catches a
+    /// leak under a name that says nothing, <c>q9</c> and its kind.
+    ///
+    /// 🔴 What it does NOT catch, so that nobody reads more into a green than it holds: a key ordinary play ALSO sends,
+    /// carrying the flag as its value (<c>frame["q9"] = session.Starved</c> on every frame). Both halves pass that, because
+    /// the key is then in the ordinary set too - the mutation was run and it stayed green. Catching it would mean comparing
+    /// the VALUES of a starved frame against an ordinary one, and no two sessions of this version have comparable frames:
+    /// the boards differ. The flag's only reader is <c>KhungLongGame.Advance</c>, which is where to look if that ever changes.
+    /// </summary>
+    [Fact]
+    public void The_starved_flag_never_reaches_the_client()
+    {
+        // What ordinary play sends, step frames and resume frames alike: the starved session is compared against both, so a
+        // key only a reconnect carries (fMx and its kin) is not read as a leak.
+        var ordinary = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (played, frame) in Session(200))
+        {
+            Keyed(frame, ordinary);
+            var session = KhungLongGame.ReadShown(played.Shown).After;
+            if (session.Phase == KhungLongPhase.Finished)
+            {
+                continue;
+            }
+
+            var next = session.Phase == KhungLongPhase.Respin ? PlayCommand.Respin : PlayCommand.FreeSpin;
+            Keyed(
+                Frames.Resume(
+                    new Cc30OpenSession(
+                        1, played.PublicId, played.BetLevel, played.ExtraLevel, played.Version, next, Json(session), played.SessionWon),
+                    UserId),
+                ordinary);
+        }
+
+        var game = new KhungLongGame();
+        var bet = KhungLongGame.Ladder.At(7, KhungLongGame.BuyExtraLevel)!.Value;
+        var random = new Seeded(98_09_860);
+        var publicId = Guid.NewGuid();
+        var step = game.Spin(bet, Cc30SlotCarries.None, new Cc30SlotLevers(null, PayRates.Scale), random);
+        Assert.True(KhungLongGame.Read(step.State).Starved, "The bought spin under a full auto-lose was not starved.");
+        var command = PlayCommand.NormalSpin;
+        var version = 1;
+        var frames = new List<JsonObject>();
+        while (true)
+        {
+            frames.Add(Frame(publicId, bet, version, command, step, 0));
+            if (step.Next is not { } next)
+            {
+                break;
+            }
+
+            var session = KhungLongGame.Read(step.State);
+            frames.Add(Frames.Resume(
+                new Cc30OpenSession(1, publicId, bet.BetLevel, bet.ExtraLevel, version, next, Json(session), 0), UserId));
+            command = next;
+            step = game.Advance(step.State, next, 0, random)!;
+            version++;
+        }
+
+        var ended = KhungLongGame.Read(step.State);
+        Assert.Equal(KhungLongOdds.FreeSpins, ended.FreeTotal);
+        Assert.Equal(0, ended.WonCoins);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var frame in frames)
+        {
+            Keyed(frame, seen);
+        }
+
+        Assert.DoesNotContain(seen, key => key.Contains("starv", StringComparison.OrdinalIgnoreCase));
+        var leaked = seen.Except(ordinary).Order().ToArray();
+        Assert.True(leaked.Length == 0, $"A starved session's frames carry keys ordinary play never sends: {string.Join(", ", leaked)}.");
+
+        static void Keyed(JsonNode? node, HashSet<string> into)
+        {
+            switch (node)
+            {
+                case JsonObject fields:
+                    foreach (var (key, value) in fields)
+                    {
+                        into.Add(key);
+                        Keyed(value, into);
+                    }
+
+                    break;
+                case JsonArray items:
+                    foreach (var item in items)
+                    {
+                        Keyed(item, into);
+                    }
+
+                    break;
+            }
+        }
     }
 
     /// <summary>A session opened at the first point the test asks for, as the join would carry it.</summary>
