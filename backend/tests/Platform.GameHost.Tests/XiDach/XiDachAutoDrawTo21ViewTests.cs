@@ -233,7 +233,7 @@ public sealed class XiDachAutoDrawTo21ViewTests
         var early = State(read, betting.AddSeconds(4).AddMilliseconds(-1));
         var guest = LineOf(early, Guest);
         Assert.Equal(["504", "888", XiDachAutoDrawTo21Wire.DealerId], early.Lines.Select(line => line.ExternalId));
-        Assert.Equal(("thanhtung", false, 0L, 5_000_000L), (guest.DisplayName, guest.IsReady, guest.BetAmount, guest.DisplayMoney));
+        Assert.Equal(("thanhtung", false, 0L, 5_000_000L), (guest.DisplayName, guest.IsReady, guest.BetAmount, guest.Money));
         Assert.Empty(early.Crossable);
         Assert.Equal(["504"], early.Playing);
 
@@ -242,7 +242,7 @@ public sealed class XiDachAutoDrawTo21ViewTests
 
         var shown = State(read, betting.AddSeconds(4));
         guest = LineOf(shown, Guest);
-        Assert.Equal((true, 3_000L, 4_997_000L), (guest.IsReady, guest.BetAmount, guest.DisplayMoney));
+        Assert.Equal((true, 3_000L, 4_997_000L), (guest.IsReady, guest.BetAmount, guest.Money));
         Assert.Equal([new XiDachAutoDrawTo21Cross("888", XiDachAutoDrawTo21Wire.PlayerPairGate, 3_000)], shown.Crossable);
         Assert.Equal(["504", "888"], shown.Playing);
     }
@@ -278,7 +278,7 @@ public sealed class XiDachAutoDrawTo21ViewTests
         // and its wallet is whole again once the round is settled: the seat's row already holds what is left.
         var end = State(pair with { Round = pair.Round with { Status = XiDachRoundStatus.Settled } }, pair.Round.FinishAt!.Value);
         Assert.Equal([("504", 10_000L), ("888", -3_000L)], end.Winners!.Select(won => (won.Player, won.Net)));
-        Assert.Equal(("-1", -3_000L, 5_000_000L), (LineOf(end, Guest).Hand.WinLose, LineOf(end, Guest).Hand.WonAmount, LineOf(end, Guest).DisplayMoney));
+        Assert.Equal(("-1", -3_000L, 5_000_000L), (LineOf(end, Guest).Hand.WinLose, LineOf(end, Guest).Hand.WonAmount, LineOf(end, Guest).Money));
         Assert.Equal(["504", "888"], end.Playing);
     }
 
