@@ -40,8 +40,9 @@ public static class AztecOdds
     /// 🔴 The same in the FREE round, which is where the game's generosity lives: 371 parts in some 10,120 move from the six rich
     /// symbols to the five cheap ones, so the outer reel holds what the middle four are full of a little more often, runs
     /// start more often, cascades run longer — and the free round's multiplier, which climbs by two a win and is KEPT for the
-    /// whole round, climbs with them. That one shift is what makes a round worth some eighty paid spins, which is what a buy
-    /// at fifty has to be priced against (<see cref="AztecGame.BuyPrice"/>). The total is the same 10,120, so nothing else moves.
+    /// whole round, climbs with them. That one shift is what makes a round worth some fifty paid spins -- 50.3 bets measured off a
+    /// plain run, 47.3 off a bought one -- which is what the buy at fifty is priced against (<see cref="AztecGame.BuyPrice"/>).
+    /// The total is the same 10,120, so nothing else moves.
     /// </summary>
     public static readonly WeightedSymbols FreeOuterOpening = new(
         (Ten, 477), (Jack, 477), (Queen, 477), (King, 274), (Ace, 274),

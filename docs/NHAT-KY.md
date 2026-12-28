@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Kho Báu Aztec 635: luật, cửa C6 và nhãn ví giữ phần thắng (chat 53, gói 1)
+
+- **Slot đầu tiên của dòng không đi cửa cc30.** Client `gps_aztec` nói REST thường (`/c6/slots/*`: `game-info`, `spin`, `tickets`, `tickets/<id>`) cộng một socket **Centrifuge v2 JSON** (`/c6/connection/ws`) chỉ để biết ví đổi. Cửa mới ở `Platform.GameHost/Games/C6/`; luật ở `Games.Slots/Aztec/`, tiền vẫn đi `Cc30SlotSessionStore` của họ slot, ký quỹ AK 67 / RK 25, không hũ.
+- **Luật**: bàn 6 cuộn × 5 hàng cộng hàng trên 4 ô, ăn theo **cách** (2.025 → 32.400), tầng rơi, hộp bạc → hộp vàng → Wild → **vỡ**, hệ số nhân +1 (thường) / +2 và giữ cả vòng (miễn phí), 4 Scatter = 10 vòng, mua vòng miễn phí đúng 50 lần cược. Đo: RTP **95,14 %** trên 1.000.000 vòng thường và **95,32 %** trên 100.000 lượt mua; giá mua công bằng 49,8. Trọng số, phanh và cách đo lại: `docs/cong/go88/THIET-KE-SLOT-AZTEC.md` §4.
+- 🔴 **Năm bảng trọng số, không phải một.** Trục ngoài, bốn trục giữa, hàng trên, bàn bù sau khi nổ và ký hiệu trong hộp mỗi thứ một bảng. Một bảng dùng chung cho tất cả đo ra hơn **mười lần** mức cho phép: trục ngoài mà giàu như trục giữa thì mọi chuỗi đều bắt đầu được.
+- 🔴 **Wild trong hộp vàng mà tham gia một lần thắng thì VỠ** (ô của nó nổ), không đứng lại. Thiếu điều này thì vòng miễn phí chạm phanh 30 bước **mỗi vòng quay** (29,5 bước thay vì 2,6): hộp vàng Wild ăn mọi ký hiệu nên không bao giờ hết thắng.
+- 🔴 **Nhãn ví nói trước kết quả, nếu đẩy cả ví.** Đọc mã client: nhãn chỉ theo con số được đẩy và **dán ngay** (`setBalance` → `BALANCE_CHANGED` → hud → `CounterController.setValue` → `_updateLabel`, không tween, không chốt chặn), mà COMMIT của một bước tới **trước khi** client quay trục. Nên `C6Sockets` **giữ phần thắng của bước lại**: đẩy ví đã xem (ví thật − tiền thắng của chính bước ấy) ngay, rồi ví thật sau 2,5 s — hoặc sớm hơn khi bước kế chiếm chỗ. Chỉ hạ xuống, không bao giờ nâng. Cùng lý do với mini slot Sunwin (`BalancePushPolicy`), khác ở chỗ client C6 **không bao giờ tự hỏi** số dư nên không thể bỏ đẩy. Hợp đồng §3.1.
+- 🔴 **Một bước tầng rơi diễn 2,25 s, một vòng quay chưa tới 1 s** (`ReelBlockView` vanish 1 s + transform 1 s + drop 0,25 s; `SpeedMode` NORMAL `durationSpin` 0,05 s). Số đo ấy mới chọn được 2,5 s, chứ không phải cảm giác "một vòng quay chừng hai giây".
+- **Cạm bẫy đã trả giá**: `--filter-class "*A*|*B*"` chạy **0 bài** (exit 5) hệt `--filter-method` — nền tảng test này không hiểu `|`; dùng một mẫu phủ cả hai (`*Tests.C6*`). Và phép đo RTP gộp (vòng thường + vòng miễn phí quy đổi) **lệch thấp** 1,2 điểm vì vòng miễn phí giữ hệ số nhân cả vòng, nên vòng 12 lượt đáng hơn 1,2 lần vòng 10 lượt: bỏ phép gộp, khẳng định thẳng RTP của lượt chạy.
+- Công tắc 635 **đóng** (V1105), mở cùng bản client mang vá AZ1 (địa chỉ server ghi cứng + `toWsUrl`).
 ## 2026-12-28 — Lượt 38: cho máy chơi dài mọi slot Ktek, ra năm lỗi làm đứng hình (lead)
 
 - **Vì sao**: Khủng Long 633 đứng hình trong lúc công tắc đang mở, trong khi kịch bản chơi thử của nó xanh ở cả hai cổng. Kịch bản của một game chơi mỗi
