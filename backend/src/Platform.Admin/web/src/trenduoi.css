@@ -198,7 +198,7 @@
 .td-period-kpis > div:first-child b { font-size: 1.3rem }
 .td-podium { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .6rem }
 .td-podium-card {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; padding: .55rem .75rem;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .55rem .75rem;
   border-radius: var(--radius-sm); border: 1px solid var(--border-soft); background: var(--surface-2)
 }
 .td-podium-card.up { border-left: 3px solid var(--success) }
@@ -268,7 +268,8 @@
   .td-kpis > :first-child { grid-column: 1 / -1 }
   .td-period-kpis, .td-bot-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .td-podium { grid-template-columns: 1fr }
-  .td-podium-card { flex-wrap: wrap }
+  .td-podium-card { grid-template-columns: minmax(0, 1fr) auto }
+  .td-podium-card > .t-label { grid-column: 1 / -1 }
   .td-odds { grid-template-columns: 1fr }
   .td-pops li { grid-template-columns: auto minmax(0, 1fr) auto }
   .td-pops li > .muted-sm { display: none }
