@@ -3,6 +3,11 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Hắc Thoại Ngộ Không 621: cùng lỗi với 622, vá cùng cách (lead)
+
+- **Vì sao**: client 621 cũng chỉ mở vòng miễn phí từ `fg` của khung kết thúc lượt tính tiền (`MainGameWriter9831.js:164-245`), máy chủ chỉ gửi `fg` ở bước quay. Lượt vừa có ba Scatter vừa bị Ngộ Không đánh trúng quái sẽ trả lại nút quay trong khi phiên chờ `fg`. Bài chơi máy qua 15 vòng miễn phí không gặp vì ca này hiếm; tìm ra khi đọc mã client để so với 622. Công tắc còn đóng.
+- **Vá** (`NgoKhongFrames.Step`): bước kết thúc lượt tính tiền gửi lại `fg`. Luật và tiền không đổi. Bài mới lấy 2.000 lượt trúng vòng, đỏ trên bản chưa vá. Hợp đồng: `docs/cong/go88/HOP-DONG-NGO-KHONG.md`.
+
 ## 2026-12-28 — Sắc Xuân Chợ Tết 622: trúng vòng miễn phí ở lượt còn nổ dây chuyền thì vào được vòng (lead)
 
 - **Triệu chứng**: lượt tính tiền vừa có ba Scatter vừa có dòng thắng thì sau khi nổ xong client trả lại nút quay, trong khi phiên đang chờ `fg`. Mọi lần bấm sau đó báo "Có lỗi xảy ra (9999)"; tải lại trang mới vào được vòng. Công tắc còn đóng nên chưa người chơi nào gặp.

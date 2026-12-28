@@ -152,6 +152,77 @@ public sealed class NgoKhongFramesTests
         Assert.Equal("9831_", ((ICc30SlotFrames)Frames).PoolPrefix);
     }
 
+    /// <summary>
+    /// 🔴 A paid spin that wins the free game AND gives Wukong something to destroy falls first, and the free game opens on the last fall:
+    /// the client leaves a frame with <c>tw</c> for the respin and reads <c>fg</c> out of the frame that ends the paid spin, and out of no
+    /// other (K/T578/MainGameWriter9831.js:164-245; DataStore9831.js:135 keeps nothing of the frame before). The recording holds no such
+    /// spin, and without the second <c>fg</c> the client gives its spin button back while the session waits for a free spin — what 622 did
+    /// on 28/12. So: every such spin, however many falls it takes, ends on a frame that announces what its Scatters won.
+    /// </summary>
+    [Fact]
+    public void The_free_game_is_announced_by_the_step_that_ends_the_paid_spin_however_many_falls_it_took()
+    {
+        var random = new SeededRandom(NgoKhongGame.Gid, 1, new DateOnly(2026, 12, 28), 0);
+        var game = new NgoKhongGame();
+        var levers = new Cc30SlotLevers(new Cc30SlotOrder(NgoKhongOrders.FreeGame, null), 0);
+        var publicId = Guid.Parse("00000000-0000-0000-0000-000000009831");
+        var fell = 0;
+        for (var spin = 0; spin < 2_000; spin++)
+        {
+            var step = game.Spin(Bet, levers, random);
+            var command = PlayCommand.NormalSpin;
+            var frames = new List<JsonObject>();
+            while (true)
+            {
+                frames.Add(Frames.Step(Played(publicId, frames.Count + 1, command, step), UserId));
+                if (step.Next != PlayCommand.Respin)
+                {
+                    break;
+                }
+
+                command = PlayCommand.Respin;
+                step = game.Advance(step.State, command, 0, random)!;
+            }
+
+            Assert.Equal(PlayCommand.FreeSpin, step.Next);
+            fell += frames.Count > 1 ? 1 : 0;
+            var won = frames[0]["fg"]!.GetValue<int>();
+            var last = frames[^1];
+            Assert.Null(last["rRe"]);
+            Assert.Equal((won, won, won), (last["fg"]!.GetValue<int>(), last["fRe"]!.GetValue<int>(), last["fta"]!.GetValue<int>()));
+
+            // The falls between the two say nothing.
+            Assert.All(frames.Skip(1).SkipLast(1), between => Assert.Null(between["fg"]));
+
+            // And the free game announces what its own steps award and nothing else: three on a kill, on the step that killed.
+            var free = game.Advance(step.State, PlayCommand.FreeSpin, 0, random)!;
+            Assert.Equal(
+                NgoKhongGame.ReadShown(free.Shown).FreeAwarded,
+                Frames.Step(Played(publicId, frames.Count + 1, PlayCommand.FreeSpin, free), UserId)["fg"]?.GetValue<int>() ?? 0);
+        }
+
+        // The case itself was seen, many times over: a run of spins that never fell would prove nothing.
+        Assert.InRange(fell, 20, 2_000);
+    }
+
+    private static Cc30SlotPlayed Played(Guid publicId, int version, PlayCommand command, Cc30SlotStep step) =>
+        new(
+            1,
+            publicId,
+            NgoKhongGame.Gid,
+            Bet.BetLevel,
+            Bet.ExtraLevel,
+            version,
+            "c",
+            command,
+            step.Shown,
+            step.Won,
+            step.Pop?.Tier,
+            0,
+            0,
+            step.Won,
+            false);
+
     /// <summary>An open session resumed, from the step the recording stopped the free game at: its grid and what it owes.</summary>
     [Fact]
     public void An_open_session_is_resumed_from_its_grid_its_free_spins_left_and_its_respins_owed()

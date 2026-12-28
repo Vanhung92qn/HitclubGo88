@@ -52,7 +52,7 @@ Một bước mang (ô nào không có giá trị thì **không gửi**, đúng 
 | `mx` | 20 ô của ma trận, **tên ký hiệu** chứ không phải số: `"2".."7"`, `"K"`, `"A"`, `"C1".."C3"`, `"D1".."D6"`, `"B"` |
 | `pl` | dòng trả: `ký hiệu;tiền(4 số lẻ);số cuộn;số cách;hệ số` |
 | `wa` `wat` `fa` `cfa` | thắng của bước · tổng đã vào ví · cộng dồn các bước **miễn phí** · cộng dồn chuỗi nổ hiện tại |
-| `fg` `fRe` `fta` | số lượt miễn phí vừa được thưởng · còn lại · tổng |
+| `fg` `fRe` `fta` | số lượt miễn phí vừa được thưởng · còn lại · tổng. 🔴 Lượt tính tiền trúng vòng miễn phí mà Ngộ Không còn đánh trúng quái thì `fg` đi **hai lần**: ở bước quay và ở bước quay lại **cuối cùng**. Client chỉ mở vòng từ khung kết thúc lượt (`MainGameWriter9831.js:164-245`: còn `tw` thì chạy bước rơi rồi thoát) và không giữ gì của khung trước (`DataStore9831.js` `formatData`). Bản ghi không có ca này |
 | `rRe` `rta` | lượt quay lại còn nợ · tổng lượt quay lại |
 | `iCs` | quái trên bàn: `ô:máu:thưởng` (`"8:3:700000.0"` = ô 8, 3 máu, thưởng 700.000) |
 | `rFw` | Ngộ Không: `ô:kiểu` — kiểu 1 đánh thường, 2 **Chí Mạng** (giết ngay) |

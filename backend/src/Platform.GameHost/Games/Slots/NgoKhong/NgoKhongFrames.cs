@@ -98,9 +98,16 @@ internal sealed class NgoKhongFrames : ICc30SlotFrames
             frame["cfa"] = bet.Pay(session.ChainWonCoins);
         }
 
-        if (shown.FreeAwarded > 0)
+        // 🔴 The client opens the free game on the step that ENDS the paid spin, and out of that frame alone: a frame with tw is left for
+        // the respin (K/T578/MainGameWriter9831.js:164-245 makeScriptShowResults) and nothing of it is kept (DataStore9831.js formatData
+        // puts each frame in playSession whole). So the award goes out with the spin that won it and, when Wukong destroyed something of
+        // that spin, again with the last of its falls — what 622 was found to need on 28/12. Inside the free game a kill's three go out
+        // with the kill, as recorded.
+        var endsPaidSpin = !shown.Free && !board.Cascades;
+        var awarded = endsPaidSpin ? session.FreeTotal : shown.FreeAwarded;
+        if (awarded > 0)
         {
-            frame["fg"] = shown.FreeAwarded;
+            frame["fg"] = awarded;
         }
 
         if (session.FreeLeft > 0)
