@@ -182,12 +182,15 @@ Phần riêng của bản này (`PitchRhythmFrames`):
 tiền tố `9710_` (`GameConfig9710.ts:17 JP_PREFIX_EVENT`). REC chứng minh: mọi bước đều mang đủ mười khoá trong `trialJpl`,
 và mỗi số đúng bằng 10.000 xu của mức cược ấy — là hạt giống (`PitchRhythmGame.Pools`). Kênh đẩy là `jud`, mặc định của họ.
 
-Ô sảnh `kts_9710` đọc **năm** khoá, mỗi khoá một dòng `LobbyKeyedJackpot` (`Cc30LobbyTiles`):
+Ô sảnh `kts_9710` đọc **sáu** khoá, mỗi khoá một dòng `LobbyKeyedJackpot` (`Cc30LobbyTiles`):
 
 | Chỗ đọc | Khoá | Nguồn |
 |---|---|---|
 | bốn tab cược của ô | `9710_6_GRAND` … `9710_9_GRAND` | `go88.capturedLobby.json` :268, :508, :760, :952 · `hitclub` :274, :520, :778, :986 |
-| bảng hũ của sảnh | `9710_a_GRAND` | `jackpotConfig.json` :69 · `T588/JackpotConfigManager.ts:154-157` |
+| ba nhãn hũ của ô (`jackPotType "Mini"`) | `9710_4_GRAND`, `9710_7_GRAND`, `9710_a_GRAND` | `jackpotConfig.json` :69 |
+
+🔴 Bảng của chính client (`T588/JackpotConfigManager.ts:154-157`) chỉ nêu `9710_a_GRAND` trong khi ô có **ba** nhãn, nên hai nhãn đứng ở "0"
+(chủ dự án thấy 29/12). `/api` trả bảng của mình thay bảng ấy: ba khoá, gieo 5 · 50 · 500 triệu, nhãn cuối vẫn là hũ to nhất như cũ.
 
 Mỗi tab hiện số thật của mức cược nó chơi, đúng bằng số game hiện trong nhãn hũ của chính mức ấy (chủ dự án qua lead, 27/12).
 Mức cược không có chỗ nào đọc thì không gửi dòng nào. Game đóng thì không có dòng nào cả — `ReadIconPoolsAsync` chỉ đọc game
@@ -204,7 +207,7 @@ Như cả họ (`Cc30SlotRefusal`, docs/HOP-DONG-SLOT-CC30.md §12): `cd` mang m
 |---|---|---|
 | 1 | Thân khung lồng hay phẳng? | **Phẳng** — `L:7931`; lớp `{service:{data}}` của REC là của tệp hướng dẫn, `L:7686` bóc ra |
 | 2 | Mấy bậc hũ? | **Một** bậc GRAND, **mười** quỹ (một mỗi mức cược). Phiếu ghi "ba bậc" là lead ghi nhầm, sửa 27/12 |
-| 3 | Ô sảnh đọc mấy khoá? | **Năm**: bốn tab cược (6…9) và bảng hũ (`a`) — lead chốt 27/12 sau khi thấy bốn `mucCuoc` khác nhau |
+| 3 | Ô sảnh đọc mấy khoá? | **Sáu**: bốn tab cược (6…9) và ba nhãn của ô (4, 7, `a`) — lead chốt 27/12, thêm hai nhãn 29/12 (§7) |
 | 4 | `pCL` khi thanh đầy là 0 hay 5? | **5** — client tự xoá thanh ở pre-stop của vòng sau; gửi 0 thì viên thứ năm không bao giờ sáng |
 | 5 | Ngưỡng thắng lớn? | `bw:10;50;100` tổng cược — bộ duy nhất khớp cả bốn bước có thưởng của REC |
 | 6 | Hệ số `mul` của vòng tính tiền? | Của Maple ở bậc mà vòng đó kết thúc (bậc = số Scatter của chính vòng đó), 1 khi Maple không xuống |

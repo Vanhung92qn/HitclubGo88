@@ -38,7 +38,7 @@ public sealed class Cc30LobbyTilesTests
     [InlineData(628, "TL_JP_1_GRAND,TL_JP_2_GRAND,TL_JP_3_GRAND,TL_JP_5_GRAND,TL_JP_6_GRAND")]
     [InlineData(629, "FTGONG_JP_3_GRAND,FTGONG_JP_4_GRAND,FTGONG_JP_5_GRAND,FTGONG_JP_6_GRAND")]
     [InlineData(630, "AICAP_JP_1_GRAND,AICAP_JP_2_GRAND,AICAP_JP_3_GRAND,AICAP_JP_4_GRAND,AICAP_JP_5_GRAND")]
-    [InlineData(631, "9710_6_GRAND,9710_7_GRAND,9710_8_GRAND,9710_9_GRAND,9710_a_GRAND")]
+    [InlineData(631, "9710_4_GRAND,9710_6_GRAND,9710_7_GRAND,9710_8_GRAND,9710_9_GRAND,9710_a_GRAND")]
     [InlineData(632, "9697_1_GRAND,9697_3_GRAND,9697_5_GRAND,9697_a_GRAND")]
     [InlineData(634, "9775_a_GRAND,9775_b_GRAND,9775_c_GRAND,9775_d_GRAND")]
     public void A_tile_is_told_the_pools_its_client_reads_under_the_clients_own_keys(short gameId, string keys)

@@ -66,7 +66,7 @@
   "kts_9985": {"jackpotKeys": ["TWITCHER_JP_GRAND"], "indexKey": "0"},
   "ktf_1999": {"jackpotKeys": ["TPDD1999_JP_GRAND"], "indexKey": "0"},
   "ktmn_5998": {"jackpotKeys": ["5998-JP-DAILOC"], "indexKey": "0"},
-  "kts_9710": {"jackpotKeys": ["9710_a_GRAND"], "indexKey": "0"},
+  "kts_9710": {"jackpotKeys": ["9710_4_GRAND", "9710_7_GRAND", "9710_a_GRAND"], "indexKey": "0"},
   "kts_9697": {"jackpotKeys": ["9697_a_GRAND"], "indexKey": "0"},
   "kts_9775": {"jackpotKeys": ["9775_a_GRAND", "9775_b_GRAND", "9775_c_GRAND", "9775_d_GRAND"], "indexKey": "0"},
   "lctp_baccarat_77778": {"jackpotKeys": ["BCR_BIGWIN_JP_GRAND"], "indexKey": "0"},

@@ -135,6 +135,11 @@ vẫn là `BanCaFrames.RoomJackpot`, cùng hình ở hai bản.
 - Phòng 4: `2034` Vàng rồi Bạc ngay khi vào bàn và mỗi khi hai hũ đổi. **Không bao giờ có 2033 ở phòng 4** (phòng 4 không có hũ Rồng);
   phòng 3 không có 2034.
 
+**Ô ngoài sảnh** (`ktf_1999`, cả hai cổng) không đọc các khung trên: nó đọc một khoá, `TPDD1999_JP_GRAND`
+(`T588/JackpotConfigManager.ts:146-149`), trong ô `JsKt` của khung 10000 trên socket mini. Máy chủ gửi **hũ lớn nhất trong ba hũ** của 2400
+(`BanCaJackpotReader.ReadIconPoolAsync`, như ô của Sunwin: chủ dự án chốt 2026-11-08) khi công tắc mở. Trước 29/12 không gửi nên ô hiện số
+viết sẵn của client, "55,000,000". Chốt: `SocketGatewayTests.A_generation_b_lobby_tells_plinko_s_three_pools_and_the_fish_s_largest_…`.
+
 ### 2.3 `1006` (lên / xuống) và ba nút phòng
 - Lên: `{kind:"1"|"3"|"4"}` chuỗi (`F9/T336/Config1999.js:70-74`; `F9/T225/gfLobbyLayer.js:153-166`).
 - Nút (`LB`): `BtnNormal` (`:324`, `onRoomNormalClick` `:1421`) và `BtnVip` (`:418`, `onRoomVipClick` `:1473`) lấy số phòng từ

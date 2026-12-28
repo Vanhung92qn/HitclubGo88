@@ -10,9 +10,13 @@ using Platform.GameHost.Games.Slots.Cc30;
 using Platform.Protocol.TaiXiu.Md5;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Protocol.Aviator.Classic;
+using Games.BanCa.HaiThan;
+using Games.Plinko;
+using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.Plinko;
 using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Protocol.RussianRoulette;
@@ -20,6 +24,7 @@ using Platform.Protocol.BatMon;
 using Platform.Protocol.BauCua.FourReels;
 using Platform.Protocol.BauCua.Mini;
 using Platform.Protocol.HacHong;
+using Platform.Protocol.Plinko;
 using Platform.Protocol.TamHoa;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.XocDia;
@@ -116,10 +121,17 @@ internal sealed class NoLobbyJackpotRows : ILobbyJackpotRows
 /// (<paramref name="live"/>: their narrators' — no read of the database here): one row, <c>b</c> 0, <c>J</c> the pool as the game's pages were
 /// last told it, 0 while its jackpot is off, for the jackpot table's lines of those gids, whose <c>mucCuoc</c> is empty; <c>lRs</c> the last
 /// <see cref="ResultsShown"/> results, for the Hitclub tiles' road (docs/cong/go88/HOP-DONG-LIVE.md §4).</item>
+/// <item>Plinko (608, the client's gid 270 — the rows are written under it), on a portal that serves it (<paramref name="plinko"/>) and while
+/// its game is open: a row a bet level of <see cref="PlinkoLobbyLevels"/>, <c>J</c> the level's pool as the game itself tells it
+/// (<see cref="PlinkoPoolReader"/>, its 1304), no <c>lRs</c> — the tile has three labels (<c>jackPotType "Mini"</c>, <c>jackpotKeys</c> empty:
+/// every row of the gid, by stake) and the jackpot table a line of gid 270 under each of the three (the owner, 2026-12-29;
+/// docs/cong/go88/HOP-DONG-PLINKO.md §13.2).</item>
 /// </list>
 /// Keyed (<see cref="ReadKeyedAsync"/>): the C5 Baccarat BigWin tile's clock (324; docs/cong/THIET-KE-C5-DOI-B.md §2.12), the jackpot its
 /// table shows, as Sunwin's Live icons read theirs (<see cref="LiveJackpotIcons"/>): the newest Dealer round's amount while its switch is
-/// open; and the cc30 slots' tiles (<paramref name="cc30Slots"/>), each by the keys its own bet tabs read (<see cref="Cc30LobbyTiles"/>).
+/// open; the cc30 slots' tiles (<paramref name="cc30Slots"/>), each by the keys its own bet tabs read (<see cref="Cc30LobbyTiles"/>); Bầu Cua
+/// Mini's (<paramref name="bauCuaMini"/>); and Bắn Cá Hải Thần's (2400, <paramref name="fish"/>), whose one label shows the largest of the
+/// game's three jackpots, as Sunwin's icon does (<see cref="BanCaJackpotReader"/>; the owner, 2026-11-08), while its switch is open.
 /// </summary>
 internal sealed class SimmsJsonLobbyJackpotRows(
     TrenDuoiHistoryStore trenDuoi,
@@ -137,8 +149,20 @@ internal sealed class SimmsJsonLobbyJackpotRows(
     bool xocDiaJackpot = false,
     IReadOnlyList<ILiveGenerationBLobbyRow>? live = null,
     Cc30SlotPoolReader? cc30Slots = null,
-    BauCuaHistoryStore? bauCuaMini = null) : ILobbyJackpotRows
+    BauCuaHistoryStore? bauCuaMini = null,
+    PlinkoPoolReader? plinko = null,
+    BanCaJackpotReader? fish = null) : ILobbyJackpotRows
 {
+    /// <summary>
+    /// The bet levels of Plinko the lobby shows, three of its five: the client drops a row of gid 270 under any other
+    /// (T606/MiniGameData.ts:119), and the captured jackpot table has its line under these three (mucCuoc 1000, 5000 and 10000).
+    /// </summary>
+    public static readonly IReadOnlyList<long> PlinkoLobbyLevels = [1_000, 5_000, 10_000];
+
+    /// <summary>Bắn Cá Hải Thần's tile, and the one key it reads its jackpot by (T588/JackpotConfigManager.ts:146-149, Go88 and Hitclub alike).</summary>
+    public const string FishTile = "ktf_1999";
+    public const string FishKey = "TPDD1999_JP_GRAND";
+
     /// <summary>The key the Baccarat BigWin tile reads its jackpot by (JackpotConfigManager.ts:158-161, Go88 and Hitclub alike).</summary>
     public const string BaccaratBigWinKey = "BCR_BIGWIN_JP_GRAND";
 
@@ -217,6 +241,13 @@ internal sealed class SimmsJsonLobbyJackpotRows(
 
         rows.AddRange((live ?? []).Select(table => table.LobbyRow).OfType<LobbyJackpotShown>());
 
+        if (plinko is not null)
+        {
+            rows.AddRange((await plinko.ReadAsync(PlinkoGame.GameId, cancellationToken).ConfigureAwait(false))
+                .Where(pool => pool.Open && PlinkoLobbyLevels.Contains(pool.Stake))
+                .Select(pool => new LobbyJackpotShown(PlinkoWire.ClientGameId, pool.Stake, pool.Amount)));
+        }
+
         return rows;
     }
 
@@ -237,6 +268,12 @@ internal sealed class SimmsJsonLobbyJackpotRows(
         if (bauCuaMini is not null && await bauCuaMini.ReadLobbyPoolAsync(cancellationToken).ConfigureAwait(false) is { } miniPool)
         {
             keyed.Add(new LobbyKeyedJackpot(BauCuaMiniWire.LobbyGameId, BauCuaMiniWire.JackpotKey, miniPool));
+        }
+
+        // Null while the game is closed: its tile keeps the client's own label, never a made-up 0.
+        if (fish is not null && await fish.ReadIconPoolAsync(BanCaHaiThanRules.GameId, cancellationToken).ConfigureAwait(false) is { } fishPool)
+        {
+            keyed.Add(new LobbyKeyedJackpot(FishTile, FishKey, fishPool));
         }
 
         return keyed;

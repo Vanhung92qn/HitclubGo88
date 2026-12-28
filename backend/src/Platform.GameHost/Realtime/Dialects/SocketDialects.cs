@@ -72,8 +72,10 @@ using Platform.GameHost.Games.Slots.Aztec;
 using Platform.GameHost.Games.Slots.Cc30;
 using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
+using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.HacHong;
+using Platform.Infrastructure.Games.Plinko;
 using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Games.RussianRoulette;
 using Platform.Infrastructure.Games.BauCua;
@@ -376,7 +378,11 @@ internal static class SocketDialects
                 provider.GetRequiredService<PortalGames>().Serves(BauCuaMiniGame.GameId)
                     && JackpotSwitch.Read(provider.GetRequiredService<IConfiguration>(), BauCuaMiniGame.GameId).On
                     ? provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaMiniOptions.GameId)
-                    : null))
+                    : null,
+                // Plinko's three rows, on a portal that serves the game; its switch is read with its pools (docs/cong/go88/HOP-DONG-PLINKO.md §13.2).
+                provider.GetRequiredService<PortalGames>().Serves(PlinkoGame.GameId) ? provider.GetRequiredService<PlinkoPoolReader>() : null,
+                // Bắn Cá's tile: the wire's own fish game, its switch read in the statement (docs/cong/go88/HOP-DONG-BAN-CA.md §2.2).
+                new BanCaJackpotReader(provider.GetRequiredService<NpgsqlDataSource>())))
             .AddSingleton<ITaiXiuWire>(TaiXiuClassicSimmsJsonWire.Instance)
             // Tài Xỉu 100's winners of a settled round, for the lobby's ticker this wire tells (TaiXiuBigWins): its narrator takes them.
             .AddSingleton<ITaiXiuRoundWinners>(provider => new TaiXiuRoundWinners(

@@ -85,9 +85,10 @@ internal static class Cc30LobbyTiles
         new(CungHyPhatTaiGame.Gid, "kts_9968", level => level is >= 3 and <= 6, level => CungHyPhatTaiFrames.PoolKeyAt(level, JackpotTier.Grand)),
 
         // Nhịp Điệu Sân Cỏ (T589/LobbyConstants.ts:63 SOCCER_BEAST): its four bet tabs read levels 6 to 9 (go88.capturedLobby.json :268,
-        // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986) and the jackpot table reads the tenth, 9710_a_GRAND
-        // (jackpotConfig.json :69, T588/JackpotConfigManager.ts:154-157).
-        new(PitchRhythmGame.Gid, "kts_9710", level => level is >= 6 and <= 10, level => Cc30SlotFrame.PoolKey(PitchRhythmFrames.Prefix, level, JackpotTier.Grand)),
+        // :508, :760, :952; hitclub.capturedLobby.json :274, :520, :778, :986). Its tile has THREE labels (jackPotType "Mini"), and the
+        // client's own table names the tenth level alone (T588/JackpotConfigManager.ts:154-157), which left two of them at 0 (the owner,
+        // 2026-12-29): jackpotConfig.json names three, 9710_4_GRAND, _7_ and _a_ — 5, 50 and 500 million at their seeds.
+        new(PitchRhythmGame.Gid, "kts_9710", level => level is 4 or (>= 6 and <= 10), level => Cc30SlotFrame.PoolKey(PitchRhythmFrames.Prefix, level, JackpotTier.Grand)),
 
         // Thỏ Ngố: its three bet tabs read levels 1, 3 and 5 (go88.capturedLobby.json :138, :378, :639; hitclub.capturedLobby.json
         // :2648, :2895, :3124) and the tile's own label the tenth, 9697_a_GRAND — the LAST key of its jackpotConfig.json row
