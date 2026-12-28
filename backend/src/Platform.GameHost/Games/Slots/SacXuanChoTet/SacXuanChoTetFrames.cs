@@ -101,9 +101,16 @@ internal sealed class SacXuanChoTetFrames : ICc30SlotFrames
             frame["wat"] = played.SessionWon;
         }
 
-        if (shown.FreeAwarded > 0)
+        // 🔴 The client opens the free game on the step that ENDS the paid spin, and out of that frame alone: with a fall owed it plays
+        // the fall and looks no further (K/T544/MainGameWriter9906.js:189-262 makeScriptShowResults), and it keeps nothing of the frame
+        // before (DataStore9906.js formatData puts each one in playSession whole). So the award goes out with the spin that won it and,
+        // when that spin fell, again with the last of its falls. Without it the client closed the round on a session that waited for fg,
+        // and every spin after was refused (28/12). A retrigger inside the free game needs none of this: that writer reads fRe.
+        var endsPaidSpin = !shown.Free && !board.Cascades;
+        var awarded = endsPaidSpin ? session.FreeTotal : shown.FreeAwarded;
+        if (awarded > 0)
         {
-            frame["fg"] = shown.FreeAwarded;
+            frame["fg"] = awarded;
 
             // The free game's own multipliers go out with the spin that OPENS it, and never again (TDATA v1 alone has them):
             // K/T544/FreeGameWriter9906.js:28-42 resumes the free game at `freeLeftMultiply || 2`.

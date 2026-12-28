@@ -177,6 +177,60 @@ public sealed class SacXuanChoTetFramesTests
         Assert.Equal(6, Recorded.Count(step => step.ContainsKey("ss")));
     }
 
+    /// <summary>
+    /// 🔴 A paid spin that wins the free game AND something else falls first, and the free game opens on the last fall: the client reads
+    /// <c>fg</c> out of the frame that ends the paid spin and out of no other (K/T544/MainGameWriter9906.js:189-262). No recording holds
+    /// such a spin — v1 won nothing but its ten — and without the second <c>fg</c> the client gave its spin button back while the session
+    /// waited for a free spin (28/12). So: every such spin, however many falls it takes, ends on a frame that announces the ten.
+    /// </summary>
+    [Fact]
+    public void The_free_game_is_announced_by_the_step_that_ends_the_paid_spin_however_many_falls_it_took()
+    {
+        var random = new SeededRandom(SacXuanChoTetGame.Gid, 1, new DateOnly(2026, 12, 28), 0);
+        var game = new SacXuanChoTetGame();
+        var bet = SacXuanChoTetGame.Ladder.Of("10")!.Value;
+        var levers = new Cc30SlotLevers(new Cc30SlotOrder(SacXuanChoTetOrders.FreeGame, null), 0);
+        var publicId = Guid.Parse("00000000-0000-0000-0000-000000009906");
+        var fell = 0;
+        for (var spin = 0; spin < 200; spin++)
+        {
+            var step = game.Spin(bet, levers, random);
+            var command = PlayCommand.NormalSpin;
+            var frames = new List<JsonObject>();
+            for (var version = 1; ; version++)
+            {
+                var frame = new JsonObject { ["v"] = version, ["cId"] = "c", ["isF"] = "F" };
+                frames.Add(Frames.Step(Played(publicId, frame, bet, command, step, step.Won, 0), UserId));
+                if (step.Next != PlayCommand.Respin)
+                {
+                    break;
+                }
+
+                command = PlayCommand.Respin;
+                step = game.Advance(step.State, command, 0, random)!;
+            }
+
+            Assert.Equal(PlayCommand.FreeSpin, step.Next);
+            fell += frames.Count > 1 ? 1 : 0;
+            var last = frames[^1];
+            Assert.Null(last["rRe"]);
+            Assert.Equal((10, 10, 10), (last["fg"]!.GetValue<int>(), last["fRe"]!.GetValue<int>(), last["fta"]!.GetValue<int>()));
+            Assert.Equal((2, 2), (last["flmul"]!.GetValue<int>(), last["frmul"]!.GetValue<int>()));
+
+            // The spin that won it says so as well; the falls between the two say nothing.
+            Assert.Equal(10, frames[0]["fg"]!.GetValue<int>());
+            Assert.All(frames.Skip(1).SkipLast(1), between => Assert.Null(between["fg"]));
+
+            // And the free game itself announces nothing its spins did not award: its writer counts by fRe.
+            var free = game.Advance(step.State, PlayCommand.FreeSpin, 0, random)!;
+            var opened = Frames.Step(Played(publicId, new JsonObject { ["v"] = 9, ["cId"] = "c", ["isF"] = "F" }, bet, PlayCommand.FreeSpin, free, free.Won, 0), UserId);
+            Assert.Equal(SacXuanChoTetGame.ReadShown(free.Shown).FreeAwarded, opened["fg"]?.GetValue<int>() ?? 0);
+        }
+
+        // The case itself was seen, many times over: a run of spins that never fell would prove nothing.
+        Assert.InRange(fell, 20, 200);
+    }
+
     /// <summary>An open session resumed inside the free game: the board as it stands, the paid board it opened on, and the standings.</summary>
     [Fact]
     public void An_open_session_is_resumed_from_the_free_spin_it_stands_on()

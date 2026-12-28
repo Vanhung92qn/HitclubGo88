@@ -57,14 +57,14 @@ Một bước mang (ô nào không có giá trị thì **không gửi**, đúng 
 | `ss` | 🔴 **chỉ có ở bước quay lại**: 81 nếu chuỗi nổ thuộc vòng tính tiền, 82 nếu thuộc vòng miễn phí. `MainGameWriter9906.js:140-147` đọc `isDropSymbols: subState >= 1`, nên một bước quay MỚI mà có `ss` sẽ thả ký hiệu xuống thay vì quay cuộn. (9831 gửi `ss` ở mọi bước; bản này thì không — khác nhau thật, đọc từ bản ghi) |
 | `mx` | **18** ô, tên ký hiệu, theo CUỘN và từ trên xuống: `"2".."9"`, `"J"`, `"Q"`, `"K"` (quý), `"A"` (Scatter), `"JP"` |
 | `lmul` `rmul` | hệ số của linh vật TRÁI và PHẢI sau khi bàn này nuốt xong (`DataStore9906.js:21-22` → `leftMultiply`, `rightMultiply`) |
-| `flmul` `frmul` | hệ số vòng miễn phí lúc MỞ, ×2 mỗi bên — chỉ gửi trên bước mở vòng (`FreeGameWriter9906.js:28-42` nối lại ở `freeLeftMultiply || 2`) |
+| `flmul` `frmul` | hệ số vòng miễn phí lúc MỞ, ×2 mỗi bên — chỉ gửi cùng `fg` của lượt tính tiền (`FreeGameWriter9906.js:28-42` nối lại ở `freeLeftMultiply || 2`) |
 | `pl` `rpl` | dòng trả từ đầu TRÁI và từ đầu PHẢI: `ký hiệu;tiền;số cuộn;số cách;xu bảng;hệ số` — **sáu** ô, họ chỉ có năm |
 | `ltwa` `rtwa` | tiền gốc của mỗi bên TRƯỚC hệ số (`leftNormalGameWinAmountTotal`, `rightNormalGameWinAmountTotal`) |
 | `wa` `wat` | thắng của bước · tổng đã vào ví |
 | `fa` | cộng dồn các bước quay miễn phí, **không tính** bước quay lại (bước quay lại bỏ hẳn ô này) |
 | `fra` `nra` | cộng dồn các bước QUAY LẠI, trong vòng miễn phí / trong vòng tính tiền (`DataStore9906.js:37-38`) |
 | `cfa` | cả chuỗi nổ hiện tại (bước mở chuỗi + mọi bước quay lại) — chỉ gửi trên bước quay lại |
-| `fg` `fRe` `fta` | lượt miễn phí vừa thưởng · còn lại · tổng |
+| `fg` `fRe` `fta` | lượt miễn phí vừa thưởng · còn lại · tổng. 🔴 Lượt tính tiền trúng vòng miễn phí mà còn nổ dây chuyền thì `fg` (kèm `flmul` `frmul`) đi **hai lần**: ở bước quay và ở bước quay lại **cuối cùng**. Client chỉ mở vòng từ khung kết thúc lượt (`MainGameWriter9906.js:189-262`: còn `rRe` thì chạy bước nổ rồi thoát) và không giữ gì của khung trước (`DataStore9906.js` `formatData`). Bản ghi không có ca này |
 | `rRe` `rta` | 1 nếu còn nợ một lượt quay lại · tổng lượt quay lại của phiên |
 | `wt` `bwc` `bwa` | tên cỡ thắng (`BIG`/`MEGA`/`SUPER`) · ba ngưỡng `"20,50,80"` · tiền cả chuỗi — gửi khi chuỗi nổ KẾT THÚC và đủ lớn |
 | `jp` | `["9906_<mức>_GRAND;<tiền>"]` khi nổ hũ; **không** có `jpAmt`, và không có thưởng thêm của nhà cái |

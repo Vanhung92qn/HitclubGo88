@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Sắc Xuân Chợ Tết 622: trúng vòng miễn phí ở lượt còn nổ dây chuyền thì vào được vòng (lead)
+
+- **Triệu chứng**: lượt tính tiền vừa có ba Scatter vừa có dòng thắng thì sau khi nổ xong client trả lại nút quay, trong khi phiên đang chờ `fg`. Mọi lần bấm sau đó báo "Có lỗi xảy ra (9999)"; tải lại trang mới vào được vòng. Công tắc còn đóng nên chưa người chơi nào gặp.
+- **Vì sao**: client mở vòng miễn phí từ `fg` của đúng khung **kết thúc** lượt tính tiền (`MainGameWriter9906.js:189-262`) và không giữ gì của khung trước. Máy chủ chỉ gửi `fg` ở khung của bước quay. Bản ghi duy nhất của game trúng vòng bằng một bàn không ăn gì, nên bài vàng và bài chơi thử đều không có ca này.
+- **Vá** (`SacXuanChoTetFrames.Step`): bước kết thúc lượt tính tiền gửi lại `fg`, `flmul`, `frmul`. Luật và tiền không đổi. Bài mới lấy 200 lượt trúng vòng, đòi khung cuối của mọi lượt có `fg` 10 dù nổ bao nhiêu bước, và đòi ít nhất 20 lượt có nổ.
+- **Tìm ra bằng** bài chơi máy `slot-soak` (mục Lượt 38). Hợp đồng: `docs/cong/go88/HOP-DONG-SAC-XUAN-CHO-TET.md` §4.
+
 ## 2026-12-28 — Slot không hũ: lượt trả đúng bằng tiền cược không còn bị sổ cái từ chối (lead)
 
 - **Triệu chứng**: ở Khủng Long 633, lượt quay có bước mở trả đúng bằng tiền cược thì gamehost ghi `A ledger transaction must move money
