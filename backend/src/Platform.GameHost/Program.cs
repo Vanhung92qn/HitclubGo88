@@ -7,6 +7,7 @@ using Platform.GameHost.Games.BauCua.Mini;
 using Platform.GameHost.Games.Baccarat;
 using Platform.GameHost.Games.Baccarat.Classic;
 using Platform.GameHost.Games.BanCa;
+using Platform.GameHost.Games.C6;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
@@ -75,6 +76,9 @@ IGameHostModule[] modules =
     new C5LiveModule(),
     // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
     new Cc30Module(),
+    // After every C6 game (C6Hosting): the Centrifuge socket Kho Báu Aztec (635) is played beside, and its REST. On a host
+    // whose portal has no C6 client it adds and maps nothing.
+    new C6Module(),
     // The generation-B clients' Bầu Cua (2012): on every host, its switch closed until the owner opens it.
     new BauCuaFourReelsModule(),
     // The generation-B clients' Xóc Đĩa (2009): on every host, its switch closed until the owner opens it.

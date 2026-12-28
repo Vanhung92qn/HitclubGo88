@@ -241,6 +241,7 @@ public static class Cc30Slots
         new Games.Slots.KhungLong.KhungLongGame(),
         new Games.Slots.SacXuanChoTet.SacXuanChoTetGame(),
         new Games.Slots.GuardianLions.GuardianLionsGame(),
+        new Games.Slots.Aztec.AztecGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

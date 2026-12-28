@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Kho Báu Aztec 635: luật, cửa C6 và nhãn ví giữ phần thắng (chat 53, gói 1)
+
+- **Slot đầu tiên của dòng không đi cửa cc30.** Client `gps_aztec` nói REST thường (`/c6/slots/*`: `game-info`, `spin`, `tickets`, `tickets/<id>`) cộng một socket **Centrifuge v2 JSON** (`/c6/connection/ws`) chỉ để biết ví đổi. Cửa mới ở `Platform.GameHost/Games/C6/`; luật ở `Games.Slots/Aztec/`, tiền vẫn đi `Cc30SlotSessionStore` của họ slot, ký quỹ AK 67 / RK 25, không hũ.
+- **Luật**: bàn 6 cuộn × 5 hàng cộng hàng trên 4 ô, ăn theo **cách** (2.025 → 32.400), tầng rơi, hộp bạc → hộp vàng → Wild → **vỡ**, hệ số nhân +1 (thường) / +2 và giữ cả vòng (miễn phí), 4 Scatter = 10 vòng, mua vòng miễn phí đúng 50 lần cược. Đo: RTP **95,14 %** trên 1.000.000 vòng thường và **95,32 %** trên 100.000 lượt mua; giá mua công bằng 49,8. Trọng số, phanh và cách đo lại: `docs/cong/go88/THIET-KE-SLOT-AZTEC.md` §4.
+- 🔴 **Năm bảng trọng số, không phải một.** Trục ngoài, bốn trục giữa, hàng trên, bàn bù sau khi nổ và ký hiệu trong hộp mỗi thứ một bảng. Một bảng dùng chung cho tất cả đo ra hơn **mười lần** mức cho phép: trục ngoài mà giàu như trục giữa thì mọi chuỗi đều bắt đầu được.
+- 🔴 **Wild trong hộp vàng mà tham gia một lần thắng thì VỠ** (ô của nó nổ), không đứng lại. Thiếu điều này thì vòng miễn phí chạm phanh 30 bước **mỗi vòng quay** (29,5 bước thay vì 2,6): hộp vàng Wild ăn mọi ký hiệu nên không bao giờ hết thắng.
+- 🔴 **Nhãn ví nói trước kết quả, nếu đẩy cả ví.** Đọc mã client: nhãn chỉ theo con số được đẩy và **dán ngay** (`setBalance` → `BALANCE_CHANGED` → hud → `CounterController.setValue` → `_updateLabel`, không tween, không chốt chặn), mà COMMIT của một bước tới **trước khi** client quay trục. Nên `C6Sockets` **giữ phần thắng của bước lại**: đẩy ví đã xem (ví thật − tiền thắng của chính bước ấy) ngay, rồi ví thật sau 2,5 s — hoặc sớm hơn khi bước kế chiếm chỗ. Chỉ hạ xuống, không bao giờ nâng. Cùng lý do với mini slot Sunwin (`BalancePushPolicy`), khác ở chỗ client C6 **không bao giờ tự hỏi** số dư nên không thể bỏ đẩy. Hợp đồng §3.1.
+- 🔴 **Một bước tầng rơi diễn 2,25 s, một vòng quay chưa tới 1 s** (`ReelBlockView` vanish 1 s + transform 1 s + drop 0,25 s; `SpeedMode` NORMAL `durationSpin` 0,05 s). Số đo ấy mới chọn được 2,5 s, chứ không phải cảm giác "một vòng quay chừng hai giây".
+- **Cạm bẫy đã trả giá**: `--filter-class "*A*|*B*"` chạy **0 bài** (exit 5) hệt `--filter-method` — nền tảng test này không hiểu `|`; dùng một mẫu phủ cả hai (`*Tests.C6*`). Và phép đo RTP gộp (vòng thường + vòng miễn phí quy đổi) **lệch thấp** 1,2 điểm vì vòng miễn phí giữ hệ số nhân cả vòng, nên vòng 12 lượt đáng hơn 1,2 lần vòng 10 lượt: bỏ phép gộp, khẳng định thẳng RTP của lượt chạy.
+- **Chơi thử đầu–cuối trên client thật, xanh cả hai cổng** (`e2e/genb-aztec-flow.mjs`, phase `aztec-flow`): 44 bước mỗi cổng — vào từ ô sảnh, socket đúng trên site, `game-info` đúng thang cược, một lượt phẳng, một lượt nổ tầng, một vòng miễn phí bỏ dở rồi vào lại bằng `last_state`, một vòng mua, một câu trả lời bị mất, cùng `spin_id` trả lại y nguyên và bị từ chối ở mức cược khác, ví cạn bị từ chối cả hai đầu, lịch sử cược, và tiền: sổ = sách = nhãn, mọi giao dịch tổng 0. Không một dòng `[C6_AZTEC] Skip`, không CSP, không gọi ra ngoài site, không 5xx. Nhịp socket đo được: máy chủ gửi `{}` đều **25,0 s** đúng như `connect` hứa, client đáp lại 1–1, mỗi lần vào bàn một socket, không nối đúp.
+- **Một lỗi của chính client** (đã báo làn client): rời bàn giữa ván thì `C6_AZTEC_ReelMotorBase.ts:294-296` đọc `speedMode` trên game manager đã bị huỷ (chốt chặn `this.gameManager ?` vẫn đúng), `SpinSpeedProfiles[undefined]` là `undefined` ⇒ ném `TypeError` vài khung — `ReelGroupController.ts:363` chốt chặn đúng chỗ ấy, motor thì không. Không chạm yêu cầu nào, không chạm tiền nào. Bài chơi thử **đếm và gọi tên** nó chứ không giấu (54 lần ở go88, 125 ở hitclub); mọi lỗi không bắt khác vẫn làm đỏ lượt chạy.
+- Công tắc 635 **đóng** (V1105), mở cùng bản client mang vá AZ1 (địa chỉ server ghi cứng + `toWsUrl`).
+
 ## 2026-12-28 — Lượt 41: Xì Dách 2422 vào bàn chơi được trên client thật (lead)
 
 - **Triệu chứng**: từ ngày mở (16/12), vào bàn là màn chờ của client che kín, không đặt cược được, ở cả hai cổng. Trên cổng thật có một lần gặp: Hitclub 18:44 ngày
@@ -21,8 +34,8 @@ Mục mới nhất ở trên cùng.
 - **Bảo trì** (chủ: "Đá Gà Live , Sportsbook tạm bảo trì chưa cần làm"): hồ sơ gửi `listMaintenance`, chạm ô thì client báo "Game đang bảo trì" và không mở gì. Danh sách gồm
   đủ năm ô chưa có game nào của ta phía sau: Đá Gà, Sportsbook, Thể thao A, Thể thao O, Kho Báu Aztec. Trước đó chạm vào là đi tìm nhà vận hành cũ: màn chờ đứng mãi, báo lỗi, hoặc
   mở tab mới có token đăng nhập trên địa chỉ.
-  - Có bài giữ hai chiều (`GenerationBLobbyTests`): ô nào ở một tab mà không mở game của ta thì phải nằm trong danh sách, và ngược lại. Gộp Kho Báu Aztec 635 thì bỏ
-    `gp-slot-aztec` trong cùng commit.
+  - Có bài giữ hai chiều (`GenerationBLobbyTests`): ô nào ở một tab mà không mở game của ta thì phải nằm trong danh sách, và ngược lại. Ô Kho Báu Aztec ra khỏi danh sách
+    cùng bản client có vá AZ1 (mục Lượt 42).
 - **The Witcher 620 và Ngũ Long 627 đứng hình khi vào lại một ván dở** (cả hai đang mở cho người chơi; chưa ai gặp: trên hai cổng thật chưa có ván nào của hai game). Tải lại trang giữa vòng miễn
   phí thì client văng `Cannot read properties of undefined (reading 'normalGameResult')`, nút quay xám, không đi tiếp được nữa.
   - Vì sao: client đọc một kết quả trong `lastEvent` của khung nối lại trước mọi ô khác (`T310/Writer.js:10-15`), hai bản này không gửi ô đó. Bản ghi mẫu của nhà làm game không có

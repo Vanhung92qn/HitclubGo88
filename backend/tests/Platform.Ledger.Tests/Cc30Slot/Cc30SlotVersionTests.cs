@@ -59,10 +59,14 @@ public sealed class Cc30SlotVersionTests(PostgresFixture fixture)
             Assert.Contains(slot.GameId, switches);
         }
 
-        // 633 keeps no pool at all, and that is what this is here for.
-        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 633"));
-        Assert.Contains((short)633, tiles);
-        Assert.Contains((short)633, switches);
+        // 633 keeps no pool at all, and that is what this is here for; 635 keeps none either, and is not even a cc30 game
+        // (it is played over the C6 wire) — the family's list is what carries both into the section.
+        foreach (var without in new short[] { 633, 635 })
+        {
+            Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = {without}"));
+            Assert.Contains(without, tiles);
+            Assert.Contains(without, switches);
+        }
     }
 
     private static async Task<List<short>> Ids(TestDatabase db, string sql)

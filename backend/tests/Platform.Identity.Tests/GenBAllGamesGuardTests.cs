@@ -85,6 +85,8 @@ public sealed class GenBAllGamesGuardTests(PostgresFixture fixture)
         [632] = LedgerReferenceKind.Cc30SlotSession,
         [633] = LedgerReferenceKind.Cc30SlotSession,
         [634] = LedgerReferenceKind.Cc30SlotSession,
+        // Kho Báu Aztec: the money of the cc30 slot family, the wire its own (C6).
+        [635] = LedgerReferenceKind.Cc30SlotSession,
     };
 
     /// <summary>
