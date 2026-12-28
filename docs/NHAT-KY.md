@@ -46,14 +46,34 @@ Mục mới nhất ở trên cùng.
   vòng vẫn mở bằng `Forced`.
 - **Tệp chính**: `Games.Slots/KhungLong/*` (luật thuần), `Platform.GameHost/Games/Slots/KhungLong/KhungLongFrames.cs` (dây), `Persistence/Sql/V1070_khunglong.sql` + EF `20261229090000`,
   `Platform.Admin/web/src/cc30Slots.ts` mục 633, `e2e/genb-khunglong-flow.mjs` (10 bước, cả hai cổng). Thiết kế: `docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md`; hợp đồng dây: `docs/cong/go88/HOP-DONG-KHUNG-LONG.md`.
-- 🔴 **Bài chơi thử dừng ở bước 3: cảnh `g9809-VI.fire` của client không mở được** — `CustomCanvasModuleSize.onLoad` đọc
-  `getScene().getComponentInChildren(CanvasModuleController)._canvasController` không kiểm null, mà node `Canvas` của cảnh ấy
-  **thiếu** `CanvasModuleController` (9710 có cả hai; 9697 và 9775 không có cái nào). Ném `TypeError`, cảnh đứng, `jg` không bao
-  giờ gửi. Có ở mọi bản build và cả hai cổng, cùng một tệp đã đóng gói ⇒ lỗi từ nguồn của hãng. Vá ở nguồn client (việc của
-  chat 04). **Công tắc 633 đóng tới khi vá xong.** Bước 1–2 đã xanh ở Hitclub.
+- 🔴 **Bản này mở bàn bằng màn "TAP TO START", và trước khi bấm thì không hỏi server câu nào**: `GameInit9809.start()` không gọi
+  `connect()` mà đưa nó cho màn mở đầu qua `SET_CALLBACK_INTRO_GAME`; `IntroGameModule9809.onClickJoinGame` chạy callback ấy sau
+  tween 3,5 giây. 9710, 9697, 9775 không có màn này. Bài chơi thử phải bấm `Canvas/Director/IntroGame/BtnJoinGame` rồi mới chờ
+  `jg` — cả lần vào lại, vì `joinGameSuccess()` của bản này để trống nên màn mở đầu không tự ẩn.
+- **Cảnh vào của 633 trên bản client ĐANG CHẠY (`*-2712z`) KHÔNG lệch khung** (soi ảnh chụp của bài chơi thử, cổng Hitclub): màn
+  mở đầu `g9809-VI` lên đủ — tranh tiêu đề "AGE OF DINOSAURS", bốn con khủng long, chữ "TAP TO START", huy hiệu Mini Game, nút
+  toàn màn hình — không méo, không lệch, không thiếu ảnh; màn chơi `g9809L` cũng vậy (bàn 5×5 giữa khung, cột Scatter, nút BUY,
+  `BET 20 XU / TOTAL 1K`, đồng hồ lượt miễn phí). Tức là KL1 **không** tốn gì nhìn thấy được: `CanvasModuleController` thiếu ở
+  đúng cảnh mở đầu, còn cỡ khung do `CustomCanvasModuleSize` của chính node ấy đặt, và các cảnh lớn mang đủ cả hai.
+- **KL1, lỗi thật của client nhưng không chặn**: node `Canvas` của `g9809-VI.fire` có `CustomCanvasModuleSize` mà thiếu
+  `CanvasModuleController`, `onLoad` đọc `._canvasController` không kiểm null nên ném một lần lúc nạp cảnh. Cảnh **duy nhất** của
+  cả client như vậy, có ở mọi bản build và hai cổng; nhưng cảnh vẫn đi tiếp sang `g9809L` sau ~3,6 giây. Chat 04 vá ở nguồn. Bài
+  miễn KL1 **có tên**: đúng câu lỗi, đúng khung `onLoad`, đúng hai bản build đã soi (so cả bảng băm), và số lỗi ≤ 2 lần số lần nạp
+  `g9809-VI`.
+- 🔴 **Một kết luận SAI của làn này, ghi lại vì cái bẫy đáng nhớ**: báo đầu tiên nói "cảnh không mở được ⇒ chặn công tắc". Sai —
+  hai thứ hỏng cùng một bước, và lỗi **ném ra** là cái nhìn thấy trước nên bị gán cho hậu quả của cái kia (nút mở đầu chưa bấm).
+  Phép kiểm bắt được nhầm lẫn: dựng bản sao hard-link của bản build, vá thử đúng lỗi ném ra, chạy lại — lỗi biến mất mà `jg` vẫn
+  không đi, nên nguyên nhân phải nằm chỗ khác.
 - **Một bẫy của chính bài chơi thử, đáng ghi**: "sảnh không có dòng hũ cho `kts_9809`" là XANH GIẢ khi 633 là bản duy nhất mở —
   sảnh chỉ gửi khung hũ (10000, `JsKt`) khi có bản nào đó **có quỹ**, nên server không gửi gì và phép kiểm đúng với một cái sảnh
   câm. Nay bước 1 mở thêm 631 (có 10 quỹ) để khung ấy tồn tại; bước 2 đòi thấy `kts_9710` trên đó và **không** thấy `kts_9809`.
+- 🔴 **Phép chờ vòng miễn phí phải tính theo ĐỨNG YÊN, không theo độ dài vòng**: vòng mua đẻ thêm hai lần là nợ 20 lượt, mỗi lượt
+  một thác client dựng hình (~20 s trên máy tải nặng) ⇒ ngân sách phẳng 300 s **đánh trượt bài khi game thắng nhiều** (chết ở
+  16/20). Nay mốc là 90 s không nhúc nhích: không `fg` mới đi ra **và** `version` của phiên không đổi.
+- **Hai bẫy nữa của bài chơi thử, đã sửa**: (1) ô `"E"` (ô thác vừa xoá, chưa rơi lấp) **không có ảnh** và đúng là phải thế — danh
+  sách sprite của bản này có 31 ô, không có `"E"`; bài miễn **đúng một mã ấy, có tên**, in ra riêng. (2) **Vòng mua trả tiền ngay
+  khi mở**, nên đọc số dư ở một câu psql rồi `won` ở câu khác là một cuộc đua — mỗi vòng miễn phí ghi tiền thắng và `won` trong
+  **cùng** giao dịch sổ cái, nên bài đọc **một câu** cả cặp; ví trên màn đọc trước mọi phép chờ vì client tự trừ giá ngay lúc gửi.
 - **Đột biến** (CLAUDE.md §4): lượt mua bỏ qua phép bốc auto thua ⇒ **ĐỎ**; vòng đói dùng `FreeOpening` thay `FreeCalm` ⇒ **ĐỎ** (`Expected 0, Actual 1`); khung thêm ô `starved` ⇒ **ĐỎ**; khung thêm ô `q9`
   chỉ khi đói ⇒ **ĐỎ**. Một phép đột biến **sống sót** và đã ghi thẳng vào bài: thêm ô `q9` cho **mọi** lượt mang giá trị cờ thì bài xanh — bắt được nó phải so **giá trị** khung, mà hai phiên của bản này
   không có khung so được với nhau.

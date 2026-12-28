@@ -74,6 +74,18 @@ const LOBBY_JACKPOT_DEFECT = new Map([
   ['go88 b29a73f31fbf124d78cd22af43915d9f635fc294', 'd4af0dba0b878947939b195ca92960286efe2c7cf164ba9ec2894fc4977bfc23'],
   ['hitclub d92db989d23bd4e17460c962812fc1b98b264a9a', '241d60eefef3c916596352bd9ee6c8015ea740249a3d21aff90e5138962227e1'],
 ]);
+// KL1, THIS game's own defect of the released builds, and the only one of the three excused here that is 633's: the Canvas node of
+// g9809-VI.fire - the splash scene the tile opens first - carries scripts/T284/CustomCanvasModuleSize but NOT the
+// scripts/T284/CanvasModuleController whose _canvasController its onLoad reads, so the scene throws once as it loads. It is the only
+// scene of the whole client in that state: 9710's Canvas has both components, 9697's and 9775's have neither. The throw costs nothing
+// that this phase can see - the client goes on to g9809 and g9809L about 3.6 s later, the game initialises, and every later step runs -
+// but it is a real defect and chat 04 patches it at source. Named, not excused by kind: the text and the frame must both match, and the
+// count may not pass two a load of that one scene (the client's own "LoadScene g9809-VI" line is what counts the loads). Anything else
+// reading _canvasController, or one error more than the scene was loaded, is kept and turns the run red.
+const INTRO_CANVAS_DEFECT = new Map([
+  ['hitclub e8e90d79ebc2db06a4d14e8309bfe79921e28f19', 'b8977a4caefb511cbb838d1a1fcaa9b122833e9e14e67111637610ea1292846f'],
+  ['go88 dfe04d110b9a71b6e2391b8d5ea5737453032d9a', 'f4365153303acca3fd15d367c4484a94b6a7ad1d1bc93d91000819164cd26bc2'],
+]);
 const GAME = 633;
 const TILE = 'kts_9809';
 // A sibling of the family that HAS pools (Nhịp Điệu Sân Cỏ 631, ten of them), opened only so the lobby's jackpot board
@@ -125,7 +137,26 @@ function query(statement) {
   return run.stdout.trim();
 }
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
+// 🔴 The ONE code of this version whose cells carry no picture, and are meant to: "E" is a cell the cascade has cleared and the
+// fall has not refilled yet. The version's own symbol list holds 31 frames - "2".."5" each with their O, P and Q steps, "A",
+// "F1".."F4", "F33", "H", "K", "K1".."K5" and "M" - and no "E" at all
+// (C/assets/subgames/ktek_slotv3_9809/_frompack/SymbolPrefab9809.prefab symbolSfList; the lookup is a plain map read,
+// C/assets/scripts/T279/SlotSymbolResourceManager.ts:32 getSymbolFrame, and a miss is assigned as the null frame,
+// C/assets/scripts/T279/SlotSymbolModule.ts:274-279). The cell stands there with its code between the clear and the fall, so a run
+// that never saw one would mean the cascade never ran. Every OTHER code without a frame is a real gap and fails the run.
+const NO_PICTURE = new Set(['E']);
 const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
+// 🔴 The balance AND one session's winnings, read in ONE statement. A bought round opens already paying: the client asks for its
+// free spins by itself the moment the round is up, and each spin credits its win and raises the row's won in the SAME ledger
+// transaction (Cc30SlotSessionStore.cs:870 MoveSessionAsync runs inside PostWithinLockedAsync). Two separate reads of that moving
+// pair are a race no wait can settle - the first run of this flow failed on exactly that, with the price taken and 9,700 of free
+// spins already paid between the two psql calls.
+const goldWith = (publicId) => {
+  const [balance, won] = query(
+    `SELECT (SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1),
+            coalesce((SELECT won FROM game.cc30_slot_session WHERE public_id = '${publicId}'), 0)`).split('|').map(Number);
+  return { balance, won };
+};
 // This version keeps no pool at all (V1070 writes none on purpose): nought is what every reader of them must see.
 const poolCount = () => Number(query(`SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = ${GAME}`));
 // An order of this player still waiting (status 1): what proves a bought spin did not spend one.
@@ -210,6 +241,12 @@ function installHelpers() {
     spin: `${UI}/SlotButtonHolder/NormalSpinButton/ButtonTouchArea`,
     freeSpin: `${UI}/SlotButtonHolder/FreeSpinButton/ButtonTouchArea`,
     settings: `${UI}/TopButton/SettingButton`,
+    // 🔴 The TAP TO START splash, which this version has and 9710 does not (ktek_slotv3_9809/scripts/T462/IntroGameModule9809.ts).
+    // Nothing is asked of the server until it is pressed: GameInit9809.start only hands connect() to SET_CALLBACK_INTRO_GAME, and
+    // IntroGameModule9809.onClickJoinGame runs that callback 3.5 s later. The press is cached (cacheHideIntroGame), so the second
+    // way in has no splash at all.
+    intro: 'Canvas/Director/IntroGame/BtnJoinGame',
+    introPanel: 'Canvas/Director/IntroGame',
     back: `${UI}/TopButton/BackToLobbyButton/Button`,
     // The buy button and its popup. Both are wired in this scene - the button carries scripts/T259/BuyFeatureButton.ts and the popup
     // ktek_slotv3_9809/scripts/T467/BuyFeatureModule9809.ts with T259/BuyFeatureConfig.ts (HOP-DONG-KHUNG-LONG.md §10).
@@ -501,6 +538,8 @@ function installHelpers() {
     },
     detailNext() { return this.pressAt(AT.betDetailNext); },
     back() { return this.pressBoth(AT.back, 'trigger'); },
+    introShown() { const n = this.nodeAt(AT.introPanel); return Boolean(n && n.activeInHierarchy); },
+    intro() { return this.pressBoth(AT.intro, 'onClickJoinGame'); },
   };
   window.__slot = h;
   const hook = () => {
@@ -546,7 +585,7 @@ function installHelpers() {
 class StepFailed extends Error {}
 const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [],
-  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], console: [], cellsSeen: 0, cellsBlank: [],
+  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], console: [], cellsSeen: 0, cellsBlank: [], cellsCleared: [],
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -643,7 +682,10 @@ const slot = async (page) => {
   // Kept from every read, so one blank symbol anywhere in the run fails the standing check below even if no step looked at it.
   if (screen && screen.cellsSeen > 0) {
     rec.cellsSeen += screen.cellsSeen;
-    for (const code of screen.cellsBlank) if (!rec.cellsBlank.includes(code)) rec.cellsBlank.push(code);
+    for (const code of screen.cellsBlank) {
+      const list = NO_PICTURE.has(code) ? rec.cellsCleared : rec.cellsBlank;
+      if (!list.includes(code)) list.push(code);
+    }
   }
   return screen;
 };
@@ -695,8 +737,26 @@ function keyedJackpots() {
 async function enterGame(page, label) {
   const from = rec.cc30.length;
   const tile = await until(() => ev(page, (id) => { const o = window.__slot.openGame(id); return o === 'no tile' ? null : o; }, TILE).catch(() => null), 30_000, 1_000);
-  // The scene draws its buttons before it asks to join (the spin button stands at DISABLE meanwhile), so the join is waited for on the
-  // wire and the screen read once the pools it carries have reached the client.
+  // 🔴 TAP TO START, and nothing is asked of the server before it. This version opens on a splash of its own
+  // (ktek_slotv3_9809/scripts/T462/IntroGameModule9809.ts) that 9710 has not: GameInit9809.start hands connect() to
+  // SET_CALLBACK_INTRO_GAME and does nothing else, and onClickJoinGame runs that callback after a 3.5 s tween. A run that waits for
+  // the join without pressing waits for ever - the scene loads, the game initialises, the wallet request goes out, and no jg ever
+  // does. The press is cached in the client (cacheHideIntroGame), so the second way in (step 6) finds no splash: pressed is null
+  // there, which is itself worth seeing in the artifact.
+  // 🔴 Waited for, not looked at once: the splash is not in the scene graph until g9809L is up, and a look before that finds
+  // nothing. (The first version of this line returned the string 'no splash' from the predicate - truthy, so until() took it on
+  // its first look, a second after the tile was pressed, and the run went on to wait for a jg nobody had asked for.)
+  const intro = await until(async () => {
+    const shown = await ev(page, () => window.__slot.introShown()).catch(() => null);
+    if (shown) {
+      // The splash as the player sees it. Worth a picture of its own: KL1 leaves THIS scene with no CanvasModuleController, so
+      // if the defect skews anything it skews here (g9809L carries its own, and the board is drawn to the right size).
+      await page.screenshot({ path: path.join(cfg.artifacts, `khunglong-${cfg.portal}-splash-${label}.png`) }).catch(() => {});
+      return ev(page, () => window.__slot.intro()).catch(() => null);
+    }
+    // On the way back in the splash may be gone before this looks: once the join is on the wire there is nothing left to press.
+    return cc30('in', JOIN_RESULT, from)[0] ? 'no splash' : null;
+  }, 120_000, 500) ?? 'never shown';
   const scene = await until(async () => { const s = await slot(page).catch(() => null); return s?.ready ? s : null; }, 180_000, 500);
   const joined = await until(() => cc30('in', JOIN_RESULT, from)[0], 120_000, 250);
   const shown = await until(async () => { const s = await slot(page).catch(() => null); return s?.joined ? s : null; }, 60_000, 250);
@@ -705,7 +765,7 @@ async function enterGame(page, label) {
   const join = joined?.data ?? null;
   // The resume rides under the player's own user id - the one key of the result that is none of the four the dialect names.
   const resumeKey = join ? Object.keys(join).find((k) => !['cId', 'exD', 'jp', 'gCN'].includes(k)) : null;
-  return { label, from, tile, scene: Boolean(scene), shown, joinSent: joinSent?.data ?? null, join, resume: resumeKey ? join[resumeKey] : null, resumeKey };
+  return { label, from, tile, intro, scene: Boolean(scene), shown, joinSent: joinSent?.data ?? null, join, resume: resumeKey ? join[resumeKey] : null, resumeKey };
 }
 
 // A paid spin through the spin button, played to the end of its cascade: the request, the first step it is answered with, the last
@@ -745,25 +805,44 @@ async function spinThrough(page, label) {
 
 // The free round plays itself: the client asks fg for each spin left. Some builds wait for the player's first tap on the free button, so
 // the tap is given when nothing has been asked for a while - the client's own path either way (SlotButtonFree.onTouchStart).
-async function playFreeRound(page, countFrom, tapFrom, sessionPublicId, timeoutMs) {
+//
+// 🔴 The deadline is on standing STILL (stallMs), not on how long the round runs (capMs is only a backstop). A round of this version
+// retriggers itself, and a bought one that retriggers twice owes twenty spins; every spin is a cascade the client animates, which on a
+// loaded machine is twenty seconds of it. A flat budget therefore fails the test for WINNING TOO MUCH - a run died at sixteen of
+// twenty with the round still going. Progress is a new fg going out OR the books moving the session's version on; while either keeps
+// happening the round is alive and the wait goes on.
+async function playFreeRound(page, countFrom, tapFrom, sessionPublicId, stallMs, capMs) {
   const saidFrom = rec.console.length;
   let tapped = 0;
   let asked = -1;
+  let seen = -1;
   let quiet = 0;
-  const finished = await until(async () => {
+  let finished = null;
+  const startedAt = Date.now();
+  let movedAt = startedAt;
+  while (Date.now() - startedAt < capMs) {
     const row = sessionOf(sessionPublicId);
-    if (row?.status === 2) return row;
+    if (row?.status === 2) { finished = row; break; }
     const sent = commandsSent(FREE_REQUEST, tapFrom);
-    // It plays itself while the spins keep going out; the tap is for a round that stands waiting for the player.
-    if (sent !== asked) { asked = sent; quiet = 0; return null; }
-    quiet += 1;
-    if (quiet >= 5 && tapped < 30) {
+    const version = row?.version ?? -1;
+    if (sent !== asked || version !== seen) {
+      asked = sent;
+      seen = version;
       quiet = 0;
-      const tried = await ev(page, () => window.__slot.freeTap()).catch(() => null);
-      if (tried === 'tapped') tapped += 1;
+      movedAt = Date.now();
+    } else {
+      if (Date.now() - movedAt > stallMs) break;
+      quiet += 1;
+      // The tap is for a round that stands waiting for the player; one every five quiet seconds, and never more than the spins a
+      // retriggering round could owe.
+      if (quiet >= 5 && tapped < 80) {
+        quiet = 0;
+        const tried = await ev(page, () => window.__slot.freeTap()).catch(() => null);
+        if (tried === 'tapped') tapped += 1;
+      }
     }
-    return null;
-  }, timeoutMs, 1_000);
+    await page.waitForTimeout(1_000);
+  }
   // Playwright hands a sent frame over after the socket has carried it, so the round's last fg can still be on its way here when
   // the books already say the round is over: let the count go QUIET before it is read, or it comes up one short. Quiet means the
   // same number three polls running - until() asks its check straight away, so "this read equals the one before it" settles on two
@@ -823,8 +902,9 @@ async function main() {
       Boolean(first.tile) && Boolean(first.shown) && socket?.host === cfg.host && Boolean(first.joinSent)
       && first.join?.exD?.mb === LADDER && first.join?.exD?.eb === EXTRA_LADDER && first.join?.exD?.ed === BIG_WINS
       && first.join?.exD?.metaDataUser?.currentWalletAmount === gold()
-      && first.join?.gCN === JACKPOT_CHANNEL && first.resume === null && first.shown.trialMode === false,
-      { tile: first.tile, socket: socket ?? null, sent: first.joinSent, join: first.join, screen: first.shown });
+      && first.join?.gCN === JACKPOT_CHANNEL && first.resume === null && first.shown.trialMode === false
+      && first.intro === 'pressed',
+      { tile: first.tile, intro: first.intro, socket: socket ?? null, sent: first.joinSent, join: first.join, screen: first.shown });
     // 🔴 The channel is still opened and still answered - the family gives every version one - but a version with no pool has
     // nothing to put in it: jp is an empty object in the join and the jud carries no key at all. The client's jackpot model stays
     // empty for ever, which is why nothing in this phase waits on it.
@@ -835,15 +915,20 @@ async function main() {
       && Object.keys(jackpotTold?.data ?? { a: 1 }).length === 0
       && Object.keys(first.join?.jp ?? { a: 1 }).length === 0
       && (screen.jackpotKeys === null || screen.jackpotKeys.length === 0)
-      && Boolean(settled) && digits(screen.betLabel) === BET,
+      // 🔴 The total bet is the one figure of this scene drawn SHORT: BetModule hands it to its label as a value
+      // (scripts/T294/BetModule.ts:50, ON_UPDATE_VALUE) and the label shortens it, so a bet of 1,000 reads "1K" and digits()
+      // would read it as 1. Every other number here - the wallet, the win, the history - comes out with its groups.
+      && Boolean(settled) && screen.betLabel === walletLabel(BET),
       { jud: jackpotTold ? { namespace: jackpotTold.namespace, ch: jackpotTold.ch, data: jackpotTold.data } : null,
         jp: first.join?.jp ?? null, screen });
 
-    // The buy button is on screen from the moment the game is ready, and says what the round costs before anybody presses it.
+    // The buy button is on screen and pressable from the moment the game is ready. What it asks is NOT read here: the price comes
+    // from BuyFeatureModule9809.getTotalExtraBet, and that component sits on a popup node the scene keeps inactive until the
+    // button opens it, so nothing live can be asked before the press. Step 7 opens the popup and reads the price there.
     const buyReady = await until(async () => { const v = await slot(page); return v?.buy?.pressable ? v.buy : null; }, 60_000);
-    rec.step(`the buy button: on screen and pressable, and the client prices its round at ${BUY_PRICE} spins = ${BUY} off the join's eb`,
-      Boolean(buyReady) && buyReady.shown && buyReady.asked === BUY,
-      { buy: buyReady ?? (await slot(page))?.buy ?? null, want: BUY });
+    rec.step('the buy button: on screen and pressable before anything has been bought, with its popup still closed',
+      Boolean(buyReady) && buyReady.shown && buyReady.pressable && buyReady.panel === false,
+      { buy: buyReady ?? (await slot(page))?.buy ?? null });
 
     // 4. A paid spin that pays nothing, ordered.
     order(ORDER.nothing);
@@ -871,7 +956,7 @@ async function main() {
       drawn.push(spun);
       if (spun.step?.id && sessionOf(spun.step.id)?.status === 1) {
         const freeFrom = rec.cc30.length;
-        const played = await playFreeRound(page, freeFrom, freeFrom, spun.step.id, 240_000);
+        const played = await playFreeRound(page, freeFrom, freeFrom, spun.step.id, 90_000, 900_000);
         drained.push({ round, finished: Boolean(played.finished), tapped: played.tapped, requests: played.requests });
       }
     }
@@ -934,7 +1019,7 @@ async function main() {
       { resumeKey: again.resumeKey, resume: again.resume, side, screen: resumed ?? await slot(page) });
     const freeFrom = rec.cc30.length;
     // What the round owes is counted from the paid spin that opened it: the client may have played a spin or two before the player left.
-    const round = await playFreeRound(page, opened.from, freeFrom, freeSession, 300_000);
+    const round = await playFreeRound(page, opened.from, freeFrom, freeSession, 90_000, 900_000);
     const freeWallet = await until(async () => { const s = await slot(page); return digits(s.wallet) === gold() ? s : null; }, 60_000);
     const freeScreen = await slot(page);
     await page.screenshot({ path: path.join(cfg.artifacts, `khunglong-${cfg.portal}-freegame.png`) });
@@ -967,6 +1052,9 @@ async function main() {
     const buyFrom = rec.cc30.length;
     const confirmed = await ev(page, () => window.__slot.buyConfirm());
     const buySent = await until(() => cc30('out', SPIN_REQUEST, buyFrom)[0], 20_000);
+    // Read BEFORE the round is waited on: the client takes the price off its own wallet in the same script that sends the request,
+    // so the figure is up at once - and waiting first would let the round's own winnings land on it.
+    const buyWallet = await until(async () => { const v = await slot(page); return digits(v.wallet) === buyBefore - BUY ? v : null; }, 60_000);
     const buyTold = await until(() => cc30('in', STATE_UPDATED, buyFrom)[0], 30_000);
     const buyStep = buyTold?.data ?? null;
     const buySession = buyStep?.id
@@ -982,19 +1070,22 @@ async function main() {
       return buyQuiet >= 3 ? now : null;
     }, 30_000, 400);
     const buyLast = buySteps().pop() ?? null;
-    const buyWallet = await until(async () => { const v = await slot(page); return digits(v.wallet) === gold() ? v : null; }, 60_000);
-    rec.step(`the bought round: ${SPIN_REQUEST} {bId:"${BUY_BET_ID}"}, the books take ${BUY}, the ledger = before − ${BUY}, and the round opens with ${FREE_SPINS} free spins`,
+    // The price, proved against a pair read together: whatever the round has paid itself by now, the balance is the price lighter
+    // than it was. The wallet on screen is read apart, because the client takes the price off locally the instant it confirms
+    // (slotlib L:5375-5393) and only credits a win when its own animation is over - so it shows the price taken and nothing yet won.
+    const buyPaid = buyStep?.id ? goldWith(buyStep.id) : { balance: gold(), won: 0 };
+    rec.step(`the bought round: ${SPIN_REQUEST} {bId:"${BUY_BET_ID}"}, the books take ${BUY}, the ledger = before − ${BUY} + what it has paid so far, and the round opens with ${FREE_SPINS} free spins`,
       confirmed === 'pressed' && buySent?.data?.bId === BUY_BET_ID && buyStep?.bId === BUY_BET_ID && buyStep?.sId === SERVICE
       && buySession?.totalBet === BUY && buySession.status === 1 && buySession.next === '3'
       && Number(buyLast?.fg) === FREE_SPINS && Number(buyLast?.fta) === FREE_SPINS && buyLast?.isF === 'F'
-      && gold() === buyBefore - BUY && Boolean(buyWallet),
-      { confirmed, sent: buySent?.data ?? null, books: buySession, ledger: gold(), before: buyBefore,
+      && buyPaid.balance === buyBefore - BUY + buyPaid.won && Boolean(buyWallet),
+      { confirmed, sent: buySent?.data ?? null, books: buySession, paid: buyPaid, before: buyBefore, want: buyBefore - BUY + buyPaid.won,
         last: buyLast ? { id: buyLast.id, bId: buyLast.bId, fg: buyLast.fg, fta: buyLast.fta, fRe: buyLast.fRe, wat: buyLast.wat ?? null } : null,
         wallet: (buyWallet ?? await slot(page)).wallet });
 
     // The round the player paid for, played out.
     const boughtFrom = rec.cc30.length;
-    const bought = await playFreeRound(page, buyFrom, boughtFrom, buyStep?.id, 300_000);
+    const bought = await playFreeRound(page, buyFrom, boughtFrom, buyStep?.id, 90_000, 1_500_000);
     const boughtWallet = await until(async () => { const v = await slot(page); return digits(v.wallet) === gold() ? v : null; }, 60_000);
     await page.screenshot({ path: path.join(cfg.artifacts, `khunglong-${cfg.portal}-bought.png`) });
     const boughtLast = cc30('in', STATE_UPDATED, buyFrom).map((m) => m.data).filter(Boolean).pop() ?? null;
@@ -1144,11 +1235,37 @@ function lobbyDefectSeen(pageErrors) {
   rec.excusedJ1 = { table, errors, lobbyJackpots: lobbyJackpots.length, withThanTai, whole };
   return { pageErrors: whole ? pageErrors.filter((v) => !isJ1(v)) : pageErrors, lobbyJackpotTable: reviewed };
 }
+// KL1 taken out of what JP1 left, on the build and table reviewed alone, and only when it came whole.
+function introDefectSeen(pageErrors) {
+  const table = INTRO_CANVAS_DEFECT.get(`${cfg.portal} ${cfg.clientCommit}`);
+  if (table === undefined) return { pageErrors, thrown: rec.thrown, introCanvasTable: null };
+  const reviewed = { expected: table, served: cfg.clientTable || null, same: cfg.clientTable === table };
+  if (!reviewed.same) {
+    console.log(`NOTE KL1 not excused: build ${cfg.clientCommit.slice(0, 9)} serves table ${cfg.clientTable || 'none'}, not ${table}, the one reviewed`);
+    return { pageErrors, thrown: rec.thrown, introCanvasTable: reviewed };
+  }
+  // 🔴 The same throw is recorded TWICE - once as the page's error and once as the client's own (cc._throw -> rec.thrown) - so
+  // both lists are named here. A thrown entry carries its first stack lines inside text; a page error carries them in where.
+  const isK1 = (v) => v.text.startsWith("TypeError: Cannot read properties of null (reading '_canvasController')")
+    && (/^\s*at \S*onLoad \(/.test(v.where ?? '') || /\|\s*at \S*onLoad \(/.test(v.text));
+  // The splash scene's own loads, counted off the client's console: cc.director's timer prints one line a load.
+  const loads = rec.console.filter((c) => c.text.includes('LoadScene g9809-VI')).length;
+  const errors = pageErrors.filter(isK1).length + rec.thrown.filter(isK1).length;
+  const whole = errors > 0 && loads > 0 && errors <= 2 * loads;
+  console.log(`NOTE KL1 of build ${cfg.clientCommit.slice(0, 9)} (g9809-VI.fire's Canvas has CustomCanvasModuleSize and no CanvasModuleController): ${errors} errors, ${loads} loads of that scene — ${whole ? 'excused' : 'NOT whole, kept'}`);
+  rec.excusedK1 = { table, errors, loads, whole };
+  return {
+    pageErrors: whole ? pageErrors.filter((v) => !isK1(v)) : pageErrors,
+    thrown: whole ? rec.thrown.filter((v) => !isK1(v)) : rec.thrown,
+    introCanvasTable: reviewed,
+  };
+}
 const seen = pageErrorsSeen();
 const lobbySeen = lobbyDefectSeen(seen.pageErrors);
+const introSeen = introDefectSeen(lobbySeen.pageErrors);
 const checks = [
   ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
-  ['no uncaught error', lobbySeen.pageErrors.length === 0 && rec.thrown.length === 0, [...lobbySeen.pageErrors, ...rec.thrown].slice(0, 5)],
+  ['no uncaught error', introSeen.pageErrors.length === 0 && introSeen.thrown.length === 0, [...introSeen.pageErrors, ...introSeen.thrown].slice(0, 5)],
   ['no request to another origin', rec.foreign.length === 0, rec.foreign.slice(0, 5)],
   ['no HTTP 5xx', rec.httpErrors.length === 0, rec.httpErrors.slice(0, 5)],
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
@@ -1160,8 +1277,9 @@ const checks = [
   // run, and a miss really does show (C/T279/SlotSymbolModule.ts:274-279 assigns the null frame and only warns) - the count proves
   // the check saw cells at all. A board of this version opens at 5 x 5, so a run that read fewer than twenty-five cells in all
   // never saw one: without that floor a renamed component or a board that never opened would read as clean.
-  ['every symbol the board showed had its picture', rec.cellsSeen >= BOARD && rec.cellsBlank.length === 0,
-    { cellsSeen: rec.cellsSeen, blank: rec.cellsBlank }],
+  // The cleared cell "E" is the one allowance, by name (NO_PICTURE above); it is reported so the allowance can never widen quietly.
+  ['every symbol the board showed had its picture, bar the cleared cell', rec.cellsSeen >= BOARD && rec.cellsBlank.length === 0,
+    { cellsSeen: rec.cellsSeen, blank: rec.cellsBlank, cleared: rec.cellsCleared }],
   // 🔴 A version with no pool must never ask for the jackpot history: the route is the family's and would answer an empty page,
   // so nothing would break loudly - the scene simply keeps the button switched off, and this is what proves it stayed off.
   ['the jackpot history was never asked for', rec.rest.every((r) => r.path !== JACKPOT_REST),
@@ -1169,6 +1287,7 @@ const checks = [
 ];
 if (seen.logDeviceTable) checks.push(['the build of the LD1 excuse serves the table reviewed', seen.logDeviceTable.same, seen.logDeviceTable]);
 if (lobbySeen.lobbyJackpotTable) checks.push(['the build of the JP1 excuse serves the table reviewed', lobbySeen.lobbyJackpotTable.same, lobbySeen.lobbyJackpotTable]);
+if (introSeen.introCanvasTable) checks.push(['the build of the KL1 excuse serves the table reviewed', introSeen.introCanvasTable.same, introSeen.introCanvasTable]);
 for (const [name, passed, detail] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
   rec.steps.push({ name, ok: passed, detail: passed ? null : detail });

@@ -308,23 +308,37 @@ Theo đúng danh mục [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md), trừ những d
   của con ăn nó. Thêm nhánh kia là đổi tỉ lệ trả ⇒ để sau, có số đo.
 - ~~Nút mua tính năng~~ — **đã làm** (28/12, chủ làn chốt đường (A)): cảnh chơi `g9809L.fire` **có** cắm nút ấy; bản ghi chép
   trước đó nói không là do phép kiểm tìm uuid nguyên dạng trong `.fire`, mà Cocos ghi uuid **nén** (HOP-DONG-KHUNG-LONG.md §10).
-- 🔴 **CHẶN CÔNG TẮC — lỗi của client, không phải của server: cảnh `g9809-VI.fire` không mở được.** Bấm ô `kts_9809` là client
-  ném ngay `TypeError: Cannot read properties of null (reading '_canvasController')`, cảnh đứng lại và **không bao giờ gửi `jg`**.
-  Gốc: `scripts/T284/CustomCanvasModuleSize.ts` ở `onLoad` làm
-  `director.getScene().getComponentInChildren(CanvasModuleController)._canvasController` — không kiểm null. Node `Canvas` của
-  `g9809-VI.fire` có `CustomCanvasModuleSize` (`customDSWidth: 1560`) nhưng **thiếu `CanvasModuleController`**.
+- 🔴 **Bản này mở bàn bằng một màn "TAP TO START", và trước khi bấm thì KHÔNG hỏi server một câu nào.** `GameInit9809.start()`
+  (`ktek_slotv3_9809/scripts/T461/GameInit9809.ts:10-14`) không gọi `connect()`; nó đưa `connect()` cho màn mở đầu qua sự kiện
+  `SET_CALLBACK_INTRO_GAME`, và `IntroGameModule9809.onClickJoinGame` (`T462`) chạy callback ấy sau một tween **3,5 giây**. Ba bản
+  slot v3 kia (9710, 9697, 9775) không có màn này. ⇒ Bài chơi thử phải bấm `Canvas/Director/IntroGame/BtnJoinGame` rồi mới chờ `jg`;
+  chờ suông thì chờ mãi — cảnh lên, game khởi tạo, ví hỏi xong, mà `jg` không bao giờ đi. Lần vào lại cũng bấm: `_isHideIntroGame`
+  đã lưu nên `jg` tự đi, nhưng `joinGameSuccess()` của bản này để TRỐNG, màn mở đầu không tự ẩn — bấm là cách ẩn nó.
+- **KL1 — lỗi thật của client, nhưng KHÔNG chặn**: node `Canvas` của `g9809-VI.fire` (màn mở đầu) mang
+  `scripts/T284/CustomCanvasModuleSize` mà **thiếu** `scripts/T284/CanvasModuleController` — `onLoad` của component ấy đọc
+  `._canvasController` không kiểm null nên ném một lần lúc nạp cảnh. Là cảnh **duy nhất** của cả client ở tình trạng đó
+  (`g9710-VI` có cả hai, `g9697-VI` và `g9775-VI` không có cái nào), và có ở mọi bản build, cả hai cổng. Cảnh vẫn đi tiếp sang
+  `g9809` rồi `g9809L` sau chừng 3,6 giây, nên nó không ngăn được gì. Chat 04 vá ở nguồn client (gói KL1).
 
-  | Cảnh `-VI` | `CanvasModuleController` | `CustomCanvasModuleSize` | |
-  |---|---|---|---|
-  | `g9710-VI` | có (`isPortrait: false`, `canvas` → `cc.Canvas`, `customDSWidth: 1560`) | có | chạy được |
-  | `g9697-VI`, `g9775-VI` | không | không | chạy được |
-  | **`g9809-VI`** | **không** | **có** | **ném** |
-
-  Có ở **mọi** bản build và **cả hai cổng** (`2712z`, `2712b`, `2812`), cùng một tệp cảnh đã đóng gói
-  (`assets/ktek_slotv3_9809/import/05/0568db189.5a784.json`, 37.520 byte) ⇒ lỗi từ nguồn của hãng, chưa ai vá.
-  Cách sửa gọn nhất, đúng theo bản anh em đang chạy: thêm một `CanvasModuleController` vào node `Canvas` của `g9809-VI.fire`
-  với đúng ba thuộc tính của 9710, `canvas` trỏ vào `cc.Canvas` của chính cảnh ấy. Sửa ở **nguồn client** (CLAUDE.md §7) ⇒
-  việc của chat 04; ghi vào `docs/cong/<cổng>/VA-CLIENT.md` khi vá.
-- **Bài chơi thử mới đi tới bước 2** vì lỗi trên: bước 1 (công tắc mở, sổ **không** có dòng quỹ) và bước 2 (bảng hũ của sảnh
-  **không** có dòng `kts_9809`, trong khi `kts_9710` có đủ năm quỹ) đã XANH ở Hitclub; bước 3–10 (vào bàn, quay, vòng miễn phí,
-  **nút Mua**, lịch sử cược) chưa chạy được lần nào. **Công tắc 633 phải đóng cho tới khi client vá xong và bài chạy đủ mười bước.**
+  🔴 **Ghi lại một kết luận SAI của chính làn này (28/12)**: báo đầu tiên nói "cảnh không mở được, công tắc bị chặn". Không đúng —
+  cảnh mở được, chỉ là bài chưa bấm nút mở đầu. Cái bẫy: hai thứ hỏng cùng lúc ở cùng một bước, và lỗi ném ra là cái **nhìn thấy
+  trước**, nên nó bị gán cho hậu quả của cái kia. Vá thử lỗi ném ra rồi chạy lại là phép kiểm đã bắt được nhầm lẫn: lỗi biến mất
+  mà `jg` vẫn không đi.
+- **Ô `"E"` không có ảnh, và đúng là phải thế**: `"E"` là ô thác vừa xoá, chưa được rơi lấp. Danh sách sprite của bản này có **31**
+  ô — `"2".."5"` kèm ba bậc `O`, `P`, `Q` của mỗi con, `"A"`, `"F1".."F4"`, `"F33"`, `"H"`, `"K"`, `"K1".."K5"`, `"M"` — và không
+  có `"E"` (`ktek_slotv3_9809/_frompack/SymbolPrefab9809.prefab` `symbolSfList`). Tra ảnh là một phép đọc map
+  (`T279/SlotSymbolResourceManager.ts:32`), trượt thì gán khung rỗng và chỉ `warn` (`T279/SlotSymbolModule.ts:274-279`). Bài chơi
+  thử miễn **đúng một mã ấy, có tên** (`NO_PICTURE`) và in ra riêng, nên không nới rộng lặng lẽ được; mọi mã khác thiếu ảnh là đỏ.
+- 🔴 **Vòng mua trả tiền NGAY khi nó mở, nên không đọc tách được số dư và `won`**: client tự xin từng vòng miễn phí ngay sau khi
+  ván mở, và mỗi vòng ghi tiền thắng cùng `won` của dòng phiên trong **cùng một giao dịch sổ cái**
+  (`Cc30SlotSessionStore.cs:870` gọi `MoveSessionAsync` bên trong `PostWithinLockedAsync`). Đọc hai lần (một câu số dư, một câu
+  `won`) là một cuộc đua không phép chờ nào giải được — lượt chạy đầu đỏ đúng vì thế, số dư đã trừ 17.000 *và* đã cộng 9.700 giữa
+  hai câu psql. Bài đọc **một câu** cả cặp (`goldWith`), và ví trên màn đọc **trước** mọi phép chờ ván vì client tự trừ giá ngay
+  trong đoạn mã gửi `ng`.
+- 🔴 **Phép chờ vòng miễn phí tính theo ĐỨNG YÊN, không theo độ dài vòng**: vòng của bản này tự đẻ thêm, vòng mua đẻ hai lần là
+  nợ **20** lượt, mỗi lượt một thác client dựng hình — trên máy đang tải nặng là chừng 20 giây một lượt. Ngân sách phẳng 300 s vì
+  thế **đánh trượt bài khi game thắng nhiều** (một lượt chạy chết ở 16/20 lúc vòng vẫn đang chạy). Nay mốc là 90 s **không nhúc
+  nhích** (không `fg` nào mới đi ra *và* `version` của phiên trong sổ không đổi), có chặn trên rất rộng chỉ để khỏi treo mãi.
+- **Bài `genb-khunglong-flow.mjs` miễn KL1 có tên, không miễn theo loại**: chỉ đúng câu lỗi ấy, chỉ khi khung ngăn xếp là `onLoad`,
+  chỉ trên hai bản build đã soi (`hitclub e8e90d79…`, `go88 dfe04d11…`, so cả bảng băm), và số lỗi không quá hai lần số lần nạp
+  `g9809-VI` (đếm bằng chính dòng `LoadScene g9809-VI` của client). Dư một lỗi, hay một chỗ khác đọc `_canvasController`, là đỏ.
