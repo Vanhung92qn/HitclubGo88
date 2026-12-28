@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 38: cho máy chơi dài mọi slot Ktek, ra năm lỗi làm đứng hình (lead)
+
+- **Vì sao**: Khủng Long 633 đứng hình trong lúc công tắc đang mở, trong khi kịch bản chơi thử của nó xanh ở cả hai cổng. Kịch bản của một game chơi mỗi
+  phần một lần, khoảng ba mươi lượt; trạng thái làm đứng hình một trên tám mươi lượt mới gặp.
+- **Phase `slot-soak`** (`e2e/genb-slot-soak.mjs`): vào từ ô sảnh, đồng hồ engine chạy nhanh 8 lần, 60 lượt tính tiền mỗi game, đặt đủ lệnh vòng miễn phí,
+  hũ, mini game, mua vòng ở bản có bán, tải lại trang giữa ván. Đỏ khi client đứng yên 45 giây trong lúc máy chủ còn chờ. Cách chạy: mục 9 của
+  `docs/cong/go88/THEM-SLOT-KTEK.md`.
+- **Năm lỗi máy chủ, mỗi lỗi một mục riêng**: 633 cho bàn to ra sau một bước client không cho núi lửa nổ, và 633 tải lại trang giữa vòng miễn phí (chat 49);
+  slot không hũ trả đúng bằng tiền cược bị sổ cái từ chối; 622 và 621 trúng vòng miễn phí ở lượt còn nổ dây chuyền thì client trả lại nút quay (lead).
+- **Không có migration.** Tiền chỉ đổi ở một chỗ: 633 giữ lại lượt trả đúng bằng cược, trước đó bị vứt đi (tỉ lệ trả chạy thật từ 93,49 % về 94,96 %).
+- **Hai điều về phép đo**:
+  - Bản đầu của bài chơi báo mọi lệnh của admin "không khớp": psql in cả nhãn "UPDATE 0" sau `UPDATE … RETURNING`, nên chuỗi trả về không bao giờ rỗng. Đếm bằng
+    `WITH gone AS (UPDATE … RETURNING id) SELECT count(*) FROM gone`.
+  - Chạy cùng lúc với dựng máy chủ và bộ kiểm thì bài chơi đỏ oan: trang tải quá 30 giây, máy chủ trả lời chậm 19 giây, client mất kết nối và về sảnh. Lượt nào đỏ
+    phải xem ảnh và khung cuối trước khi kết luận.
+
 ## 2026-12-28 — Hắc Thoại Ngộ Không 621: cùng lỗi với 622, vá cùng cách (lead)
 
 - **Vì sao**: client 621 cũng chỉ mở vòng miễn phí từ `fg` của khung kết thúc lượt tính tiền (`MainGameWriter9831.js:164-245`), máy chủ chỉ gửi `fg` ở bước quay. Lượt vừa có ba Scatter vừa bị Ngộ Không đánh trúng quái sẽ trả lại nút quay trong khi phiên chờ `fg`. Bài chơi máy qua 15 vòng miễn phí không gặp vì ca này hiếm; tìm ra khi đọc mã client để so với 622. Công tắc còn đóng.
