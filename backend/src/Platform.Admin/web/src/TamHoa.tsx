@@ -5,7 +5,8 @@ import './tamhoa.css'
 
 // Chỉnh cầu — Tam Hoa 602 (the gen-B portals' one wheel of three gates; docs/cong/go88/HOP-DONG-TAM-HOA.md), a copy of Bát Môn's page. The round
 // running — its phases, the gate shown, where it came from and the jackpot's reels (hidden until the bets close: the board never gives them before,
-// and never the result drawn at the open, V792), the real money on each gate — beside the set result: a gate, laid at the next close (§8.3), with
+// and never the result drawn at the open, V792), the real money on each gate and what the virtual table's guests show there (V975, V1131) — beside
+// the set result: a gate, laid at the next close (§8.3), with
 // what it would leave the house (the game's own rules, worked out by the server: TamHoaResultAdmin); the jackpot and its pop on a gate; the last
 // rounds, a round by its number, the real bettors. Auto-lose itself is on the Auto thua page.
 const GID = 602
@@ -176,6 +177,8 @@ export default function TamHoa({ onExpired }: { onExpired: () => void }): ReactN
   const askable = round?.status === 1 && clock < Date.parse(round.closesAt) - LAST_MS
   const stakes = useMemo(() => new Map((table?.gates ?? []).map((g) => [g.gate, g])), [table])
   const stake = (table?.gates ?? []).reduce((s, g) => s + g.stake, 0)
+  const shown = useMemo(() => new Map((table?.virtual?.gates ?? []).map((g) => [g.gate, g])), [table])
+  const shownStake = (table?.virtual?.gates ?? []).reduce((s, g) => s + g.stake, 0)
   const pending = table?.pending ?? null
   const jackpot = table?.jackpot ?? null
 
@@ -330,16 +333,18 @@ export default function TamHoa({ onExpired }: { onExpired: () => void }): ReactN
             <div className="th-board">
               {GATE_IDS.map((gate) => {
                 const g = stakes.get(gate)
+                const v = shown.get(gate)
                 const has = (g?.stake ?? 0) > 0
                 return (
                   <div
                     key={gate}
                     className={`th-box g${gate}${has ? ' has' : ''}${round?.result === gate ? ' won' : ''}${chosen === gate ? ' picked' : ''}`}
-                    title={g ? `${g.players} người` : undefined}
+                    title={`${g?.players ?? 0} người thật${v ? ` · ${v.people} khách ảo` : ''}`}
                   >
                     <i />
                     <span className="th-box-name">{gateName(gate)}</span>
                     <small>{has && g ? short(g.stake) : '—'}</small>
+                    {table?.virtual ? <span className="th-shown">ảo {v && v.stake > 0 ? short(v.stake) : '—'}</span> : null}
                   </div>
                 )
               })}
@@ -348,6 +353,7 @@ export default function TamHoa({ onExpired }: { onExpired: () => void }): ReactN
             <div className="th-foot">
               <span>Cửa <b>{money(stake)}</b></span>
               <span><b>{round?.players ?? 0}</b> người chơi thật</span>
+              {table?.virtual ? <span>Tiền ảo <b>{short(shownStake)}</b> · <b>{table.virtual.people}</b> khách ảo</span> : null}
               {round ? <span className="th-dim">{STATUSES[round.status] ?? round.status}</span> : null}
             </div>
           </div>

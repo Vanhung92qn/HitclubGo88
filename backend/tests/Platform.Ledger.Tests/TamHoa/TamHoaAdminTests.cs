@@ -57,6 +57,15 @@ public sealed class TamHoaAdminTests(PostgresFixture fixture)
         // 🔴 Nothing of the draw: not under any name the board has.
         AssertNoDraw(open);
 
+        // The guests as a game host told them: none told yet; this round's stakes; another round's never.
+        Assert.Null(open["virtual"]);
+        await TellGuestsAsync(db, round.Id);
+        var told = (await BoardAsync(admin))["virtual"]!;
+        Assert.Equal((210, 2, 900_000L, 7), ((int)told["people"]!, (int)told["gates"]![0]!["gate"]!, (long)told["gates"]![0]!["stake"]!, (int)told["gates"]![0]!["people"]!));
+        await TellGuestsAsync(db, round.Id - 1);
+        told = (await BoardAsync(admin))["virtual"]!;
+        Assert.Equal((210, 0), ((int)told["people"]!, told["gates"]!.AsArray().Count));
+
         var close = await world.CloseAsync(lease, round.Id, Ct);
         Assert.Equal(((int?)2, (ResultSource?)ResultSource.AdminSet), (close.Result, close.Source));
         var closed = await BoardAsync(admin);
@@ -402,6 +411,19 @@ public sealed class TamHoaAdminTests(PostgresFixture fixture)
         Assert.Empty(board["bettors"]!.AsArray());
         var preview = await admin.PreviewAsync(2, Ct);
         Assert.Equal((0L, 0L, 0L), (preview.Staked, preview.Returned, preview.HouseNet));
+    }
+
+    /// <summary>The table's guests as a game host tells them (V975): 210 of them, seven with 900,000 on gate 2 in <paramref name="roundId"/>.</summary>
+    private static async Task TellGuestsAsync(TestDatabase db, long roundId)
+    {
+        await using var tell = db.Admin.CreateCommand(
+            """
+            INSERT INTO game.virtual_table_shown (game_id, room, round_id, people, gates, told_at)
+            VALUES (602, '', $1, 210, '[{"gate": 2, "stake": 900000, "people": 7}]', now())
+            ON CONFLICT (game_id, room) DO UPDATE SET round_id = EXCLUDED.round_id
+            """);
+        tell.Parameters.AddWithValue(roundId);
+        await tell.ExecuteNonQueryAsync(Ct);
     }
 
     private static async Task<JsonNode> BoardAsync(TamHoaResultAdmin admin) => JsonNode.Parse(await admin.TableAsync(null, Ct))!;

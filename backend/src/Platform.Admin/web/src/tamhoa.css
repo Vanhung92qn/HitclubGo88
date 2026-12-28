@@ -53,6 +53,8 @@
 .th-box { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 72px; padding: 6px; border-radius: 10px; color: #fff; background: var(--th-felt); font-weight: 600; font-size: 13px; }
 .th-box i { width: 20px; height: 20px; border-radius: 50%; background: var(--gate); }
 .th-box small { font-weight: 500; font-size: 11px; opacity: .85; }
+/* What the virtual table's guests show on the gate: never money, so quieter than the real stake above it. */
+.th-shown { font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums; }
 .th-box.has { box-shadow: inset 0 0 0 2px var(--gate); }
 .th-box.has small { opacity: 1; font-weight: 700; color: var(--th-gold); }
 .th-box.won { outline: 2px solid #2eb872; outline-offset: -2px; }

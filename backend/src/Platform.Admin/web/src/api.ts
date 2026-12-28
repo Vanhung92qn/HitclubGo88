@@ -1896,7 +1896,7 @@ export async function clearRussianRouletteResult(id: number): Promise<Result<boo
 // draw sent first, and shows the round's own picture on all three reels. status, reason and gn as askTamHoaJackpot's.
 export const askRussianRouletteJackpot = askBatMonJackpot
 
-// Tam Hoa 602's board (the gen-B portals' one wheel of three gates, 1 Ngô · 2 Thục · 3 Ngụy; game.tamhoa_admin_table, V792, with what
+// Tam Hoa 602's board (the gen-B portals' one wheel of three gates, 1 Ngô · 2 Thục · 3 Ngụy; game.tamhoa_admin_table, V792 and V1131, with what
 // TamHoaResultAdmin adds by the game's rules): the newest round (or the one asked by number) — its result, the result's source (1 the draw ·
 // 2 chỉnh cầu · 3 auto thua · 4 a pop) and the jackpot's four reels only once its bets are closed (status 2 closed, 3 settled; 1 open,
 // 4 refunded, 5 refunding), never the result drawn at its open; what the round took, paid and left the house —, its real money per gate, its
@@ -1922,6 +1922,8 @@ export interface TamHoaTable {
     houseNet?: number
   } | null
   gates: Array<{ gate: number; stake: number; players: number }>
+  // The guests of the virtual table and their stakes by gate, as a game host told them within 2 s (V975): shown, never money. Null: none told.
+  virtual: { people: number; gates: Array<{ gate: number; stake: number; people: number }> } | null
   bettors: Array<{
     id: number
     name: string
