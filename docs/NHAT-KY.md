@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 42: người ảo ngồi bàn Xì Dách; gộp Kho Báu Aztec 635, công tắc còn đóng (lead)
+
+- **Khách ảo của Xì Dách 2422**: trước đó người chơi luôn ngồi một mình với nhà cái. Nay bàn nào có người chơi thì có một hoặc hai tên của đám đông ngồi cùng: cược hiện dần trong pha
+  cược, cầm lá thật của ván, rút và dằn như người, nói chuyện trong bàn, có tên ở bảng thắng lớn trong ngày. Đánh biên vào họ được, trả bằng xu thật theo hai lá đầu của họ. Không đồng nào
+  của họ vào sổ cái.
+  - Người lái, kho ván, não khách, lời chat và top của họ Xì Dách đã chạy theo gid nên không sửa; chỉ viết phần kể của bản này. Số nằm ở dòng 2422 của cài đặt bot (V1125), chỉnh ở trang
+    "Bot & bàn ảo". Thiết kế: [`docs/cong/THIET-KE-XI-DACH-DOI-B.md`](cong/THIET-KE-XI-DACH-DOI-B.md) §12.
+  - **Cạm bẫy**: người kể chỉ nhìn lại bàn vào các mốc đã hẹn. Lúc cược của khách hiện phải là một mốc (`XiDachAutoDrawTo21Timeline.NextChange`), nếu không cược chỉ hiện khi có việc khác.
+- **Kho Báu Aztec 635** (chat 53, mục ngay dưới): gộp gói 1, công tắc đóng. Ô ở sảnh vẫn báo bảo trì, vì bản client đang phục vụ còn gọi địa chỉ của hãng làm game và sẽ treo. Ô rời danh
+  sách cùng bản client có vá AZ1; tới lúc đó `GenerationBLobbyTests` giữ tên nó ở `AwaitingTheirClient`.
+- **Migration**: V1125 (cài đặt bot, mốc 20261229135000), V1105 (công tắc 635, mốc 20261229151000).
+- **Đã kiểm**: các lớp bị chạm ở Api, Admin, GameHost, Ledger, Identity và luật slot 635 đều đạt; không tệp golden nào đổi. Trên bản client đang phục vụ, `xidach-flow` của cả hai
+  cổng đạt từ lúc vào bàn tới lúc khách lật bài: cược của khách hiện trong pha cược, đánh biên bằng chạm thật, lá của khách không có trong khung nào trước lúc lật, sổ không có dòng nào
+  của khách.
+- **Cạm bẫy của bài chơi `xidach-flow`** (đều là lỗi của bài, không phải của máy chủ):
+  - Giờ cược còn lại phải tính theo `version` của khung (giờ máy chủ). Tính từ lúc trang nhận khung thì người vừa ngồi vào giữa pha tưởng còn đủ giờ.
+  - Máy đang dựng client thì tải lại trang mất hơn hai phút, lâu hơn một ván. Ghế không ai nhìn được đóng khi ván trả xong, nên client mở ra phòng chứ không phải bàn: đúng luật. Bài
+    chơi nay đọc sổ để biết là trường hợp nào, và mỗi trường hợp có phép kiểm riêng.
+
 ## 2026-12-28 — Kho Báu Aztec 635: luật, cửa C6 và nhãn ví giữ phần thắng (chat 53, gói 1)
 
 - **Slot đầu tiên của dòng không đi cửa cc30.** Client `gps_aztec` nói REST thường (`/c6/slots/*`: `game-info`, `spin`, `tickets`, `tickets/<id>`) cộng một socket **Centrifuge v2 JSON** (`/c6/connection/ws`) chỉ để biết ví đổi. Cửa mới ở `Platform.GameHost/Games/C6/`; luật ở `Games.Slots/Aztec/`, tiền vẫn đi `Cc30SlotSessionStore` của họ slot, ký quỹ AK 67 / RK 25, không hũ.

@@ -14,7 +14,8 @@
 //   6. "chống non" switched on in the settings popup: the hand drawn by the table itself; switched off again
 //      then the guests: the crowd's names in the seats beside him, their bets shown one by one, a cross bet laid on one of them by a tap and
 //      paid by that guest's own two cards - its cards told by no frame before its hand turns over, no coin of its anywhere in the books
-//   7. the page loaded again with cards in hand: back at the table through the tile, the hand played on, settled once
+//   7. the page loaded again with cards in hand: back at the table through the tile, the hand played on, settled once - or, on a machine that
+//      loads the page slower than a round lasts, the round paid without him, his seat given up and the room
 //   8. a leave asked for with money in the round: nothing sent, the client says it will leave and does so itself once the round has paid
 //   9. a table of the list taken by its row, then left at once
 //  10. the history, the top winners and the rules; a chat line out and back
@@ -851,17 +852,35 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     const again = await logIn(page, false);
     await ev(page, (id) => window.__xd.openGame(id), TILE);
-    const back = await until(() => cc30('in', JOIN_GAME_RESULT, reloadFrom)[0], 120_000);
+    const back = await until(() => cc30('in', JOIN_GAME_RESULT, reloadFrom)[0], 180_000);
+    // A seat nobody watches is kept while it holds a stake and closed as its round is paid: a page back after that finds the room. The books say
+    // which of the two it was, never the answer itself - the room told to a player whose stake is still on the table is a fault.
+    const late = back !== null && roundOf(round)?.status === SETTLED && seatOf() === null;
+    if (late) {
+      const paid = roundOf(round);
+      const roomLate = await until(async () => { const r = await ev(page, () => window.__xd.room()).catch(() => null); return r?.on && r.tables.length === tables.length ? r : null; }, 60_000, 300);
+      await page.waitForTimeout(800);
+      await shot(page, 'back-too-late');
+      rec.step('the page loaded again with cards in hand, back after the round had ended: the round paid without him, his seat given up, the room with the ledger\'s money',
+        fourth.total === 2 * CHIP && Boolean(drawing) && Boolean(again) && back.data?.extendData?.tableId === undefined && roomLate !== null && digits(roomLate.money) === gold()
+        && gold() === before + paid.returned - paid.stake - paid.extraPaid,
+        { bet: fourth, books: paid, room: roomLate ? { money: roomLate.money } : null, before, after: gold() });
+      const sitFrom = rec.cc30.length;
+      await tapButton(page, 'quick');
+      await until(() => cc30('in', JOIN_TABLE_RESULT, sitFrom)[0], 20_000);
+    }
     const boardAgain = await until(async () => { const t = await ev(page, () => window.__xd.table()).catch(() => null); return t?.on && t.menu && !t.waiting ? t : null; }, 45_000, 250)
       ?? await ev(page, () => window.__xd.table()).catch(() => null);
-    await shot(page, 'back-at-the-table');
-    const resumedPhase = back ? phaseOf(playerFrames(reloadFrom)[0]?.state ?? { cs: '-1' }) : null;
-    const resumedPresses = await playHand(page, round, reloadFrom);
-    const resumed = await until(() => { const r = roundOf(round); return r?.status === SETTLED ? r : null; }, 90_000, 250);
-    rec.step('the page loaded again with cards in hand: the tile goes straight back to the table, and the round is settled once',
-      fourth.total === 2 * CHIP && Boolean(drawing) && Boolean(again) && back?.data?.extendData?.tableId !== undefined && boardAgain?.on === true
-      && resumed !== null && gold() === before + resumed.returned - resumed.stake - resumed.extraPaid,
-      { bet: fourth, backAt: back?.data?.extendData?.tableId ?? null, resumedPhase, board: boardAgain, presses: resumedPresses, books: resumed, before, after: gold() });
+    if (!late) {
+      await shot(page, 'back-at-the-table');
+      const resumedPhase = back ? phaseOf(playerFrames(reloadFrom)[0]?.state ?? { cs: '-1' }) : null;
+      const resumedPresses = await playHand(page, round, reloadFrom);
+      const resumed = await until(() => { const r = roundOf(round); return r?.status === SETTLED ? r : null; }, 90_000, 250);
+      rec.step('the page loaded again with cards in hand: the tile goes straight back to the table, and the round is settled once',
+        fourth.total === 2 * CHIP && Boolean(drawing) && Boolean(again) && back?.data?.extendData?.tableId !== undefined && boardAgain?.on === true
+        && resumed !== null && gold() === before + resumed.returned - resumed.stake - resumed.extraPaid,
+        { bet: fourth, backAt: back?.data?.extendData?.tableId ?? null, resumedPhase, board: boardAgain, presses: resumedPresses, books: resumed, before, after: gold() });
+    }
     state = await nextBetting(round);
     await page.waitForTimeout(500);
     await shot(page, 'the-round-after');
