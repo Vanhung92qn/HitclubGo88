@@ -2783,3 +2783,31 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - 🔴 **Khủng Long 633 còn đứng hình, lỗi ở server, không phải ở bản này**: mã của game giống từng byte bản đang chạy. Server cho núi lửa nổ và gửi bàn lớn hơn ngay sau một bước còn ô trống, trong khi client chỉ lớn bàn khi bàn đầy
   (`ktek_slotv3_9809/scripts/T461/GameDataStore9809.ts:62-67`), nên client ném lỗi ở `T460/VerticalCascadeModule9809.ts:207`. Mô phỏng luật: 1 trong 80 lượt thường, 1 trong 5 vòng mua. Tiền không mất. Chat 49 vá ở server.
 - **Chưa kiểm**: điện thoại và máy thật, nghe bằng tai, bot thật.
+
+### Vá chờ gói kế tiếp — AZ1 máy chủ của Kho Báu Aztec 635 (28/12, phiếu 04), sau bản build `b1c157e62`
+
+**Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `9876e9e5c` trên `portal/go88-m1`, Hitclub `c23fe216b` trên `portal/hitclub-m1` (chưa push). Không nằm trong `*-2812b`; đi vào bản kế tiếp. Hợp đồng của game: phiếu 53.
+
+- **Lỗi**: game gọi thẳng máy chủ của nhà cung cấp cũ, CSP của trang chặn, nên người chơi đứng mãi ở màn "Đang tải trò chơi… Mất kết nối, đang thử lại".
+- **Vá** (Hitclub: thư mục `T` lớn hơn một số, cùng nội dung):
+  1. `T778/C6_AZTEC_SettingsRepository.ts:17`, `loadBaseUrl()`: trả `<origin của trang>/c6`. Bỏ phần chọn môi trường stag, pre, prod: không còn ai gọi.
+  2. `T778/C6_AZTEC_ApiClient.ts:21`, `toWsUrl()`: địa chỉ REST đổi `http` thành `ws`, ra `wss://<host>/c6/connection/ws`. Hàm gốc (`T835/C6_ApiClient.ts:634`) chỉ biết hai tên miền cũ.
+  3. `T782/C6_AZTEC_BalancePanel.ts:59`: bộ avatar theo cổng, Hitclub 103, Go88 102. Trước vá cổng nào cũng ra 102. Hai atlas đều có sẵn trong cả hai client.
+- **Chỉ đổi Aztec.** Hàm socket viết ở lớp con của Aztec, `T835/C6_ApiClient.ts` giữ nguyên; ngoài ra chỉ Aztec kế thừa lớp đó. Capybara (`T790/C6_CAPY_NetworkConfig.ts:22`) và Bóng Đá Nova
+  (`subgames/c6_football/scripts/T817/GPS_FOOTBALL_BuildConfig.ts:28`) có địa chỉ riêng, vẫn trỏ máy chủ cũ, và trên Hitclub vẫn chọn avatar 102.
+- **Vì sao nhận cổng bằng `enviromentName`**: dịch vụ avatar đọc `localStorage.enviroment`. Nơi duy nhất ghi khoá đó là `T592/LoadingScene.ts:825` (Hitclub `:849`), chỉ khi hồ sơ có `versionInfo`, mà hồ sơ hai cổng không có.
+  `brandCode` cũng không dùng được: hồ sơ không khai nên cả hai cổng đều ra `bc114102`.
+
+**Đo trước và sau**, bản sao của `*-2812b` chỉ đổi tệp mã `main`, chạy qua Caddy với CSP thật; máy chủ `/c6` là câu trả lời đóng thế:
+
+| | Trước (`*-2812b`) | Sau, cả hai cổng |
+|---|---|---|
+| Lấy thông tin game | 4 lần tới `api.syzcgemas.net`, bị chặn | `<trang>/c6/slots/game-info?game_id=gps_aztec` |
+| Socket | 3 lần tới `ws.syzcgemas.net`, bị chặn | `wss://<host>/c6/connection/ws` |
+| CSP chặn | `connect-src` | không |
+| Vào bàn | không, đứng ở màn tải | bàn sẵn sàng, số dư hiện, về sảnh được, 0 lỗi |
+| Avatar | không tới | Hitclub atlas 103, Go88 atlas 102 |
+
+- **Chính mã nguồn đã commit**, chạy trên Preview của hai editor với cùng câu trả lời đóng thế (`az-prev.mjs` của làn, ngoài repo): bàn sẵn sàng, địa chỉ REST và socket đúng, đúng một socket, atlas 103 và 102, 0 lỗi, cả hai cổng.
+- Máy chủ hứa nhịp `ping` 25 giây thì phải thật sự gửi `{}`. Bản đóng thế lúc đầu không gửi: client nối lại lần hai, có lần nạp lại cả bàn. Gửi nhịp đều và máy rảnh thì hết; chưa tách riêng hai nguyên nhân.
+- **Chưa kiểm**: quay thật và sổ tiền với máy chủ C6 (chat 53 đang chạy `aztec-flow` trên hai bản sao này), bản build thật, điện thoại thật.
