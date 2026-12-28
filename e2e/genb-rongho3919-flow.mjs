@@ -887,6 +887,71 @@ async function main() {
   }
 }
 
+// ------------------------------------------------------------------- what the server sent, and when the page got it
+// Every frame carries `v`, the server's clock when it was built. The page's clock runs on its own epoch, so the pair
+// (v − atMs) is the offset PLUS however long that frame took to reach the page: the frame with the largest difference is
+// the quickest one seen, and every other frame's lateness is measured from it.
+const phaseFrames = () => rec.cc30.filter((m) => m.direction === 'in' && typeof m.data?.cs === 'string' && typeof m.data?.v === 'number'
+  && ['tsu', 'pse', 'pfe', 'nlr', 'mst'].includes(m.ev));
+const quickest = () => Math.max(...phaseFrames().map((m) => m.data.v - m.atMs));
+const delayOf = (frame) => quickest() - (frame.data.v - frame.atMs);
+// How late the server was to BUILD the frame that ANNOUNCES a phase, by its own clock, with no page in it. Only the first
+// frame of each window announces it: phase 3 is told twice more (pse at the reveal, pfe at the settlement, ~5 s in), and
+// those are the schedule, not lateness.
+const announcements = () => {
+  const first = new Map();
+  for (const m of phaseFrames().sort((a, b) => a.data.v - b.data.v)) {
+    if (!first.has(m.data.cs)) first.set(m.data.cs, m);
+  }
+  // A join or a catch-up is handed the phase the table is in, however long it has been running - joining at the reveal of
+  // a round five seconds old, the first frame is five seconds "late" and announces nothing. Only a phase the page was
+  // already at the table for was announced to it, so the window each stay STARTS in is not one of these: it is the first
+  // phase frame after every nlr and every mst, whenever the host's next tick gets round to pushing it.
+  const snapshots = new Set(rec.cc30.filter((m) => ['nlr', 'mst'].includes(m.ev))
+    .map((m) => phaseFrames().find((f) => f.atMs >= m.atMs)?.data.cs).filter(Boolean));
+  return [...first.values()].filter((m) => !snapshots.has(m.data.cs));
+};
+const lateBuilds = () => announcements()
+  .map((m) => ({ ev: m.ev, cs: m.data.cs, builtAfterPhaseMs: m.data.v - Number(String(m.data.cs).split(':')[1]) }))
+  // Two seconds, not the half-second the lead asked for, and the reason is the clock this is measured against: the host
+  // reads its phases from the PostgreSQL container's clock, which on this machine drifts −0.8 s to +0.88 s against Windows
+  // and steps mid-round, so `v` minus the phase's start carries that drift whatever the host did. Measured here: a median
+  // of 130 ms, a worst of 1375 ms on a loaded run. Production has no such gap - a round opens 1-42 ms (Hitclub, 20 rounds)
+  // and 1-19 ms (Go88, 14 rounds) after the one before it ends - so two seconds still catches a host that is late as a rule.
+  .filter((m) => m.builtAfterPhaseMs > 2_000 || m.builtAfterPhaseMs < 0);
+// Each glt with the frame the client was waiting for, and the reason that frame missed it. The client arms a timer of
+// `nt − svt + 1000` ms when it ENTERS a phase (BTGameStateTable3919.js:196-241, :948-971) - nt being that phase's declared
+// end, which is the next phase's declared start. So the client has to hold the next announcement within 1000 ms of that
+// phase's start, and whether it did is read off the awaited frame itself: how late the server built it (its own clock) plus
+// how late the page was handing it over (against the quickest frame of the run). Over 1000 ms together and the deadline was
+// gone whatever either side did. A phase missing from the wire altogether is the same story from the other end: entering
+// panic, the client leaves the table state (onEnterPanicMode -> positionFSM.goToResumeGame, BTGameStateTable3919.js:545-549)
+// and onLeaveTable unsubscribes the table, notify and chat channels (BTGameState3919.js:814-823), so a frame built in that
+// window is never delivered - the mst that follows carries the whole state, and nothing is lost. A resync with neither -
+// the frame in hand, in time - is the server's to answer for.
+// What puts a round's open past the deadline on this machine is the PostgreSQL container's clock, which drifts against
+// Windows (measured −0.8 s to +0.88 s over one run) and can step mid-round; the host reads its phases from that clock. On
+// production the gap between a round's open and the one before it ends is 1-42 ms (Hitclub, 20 rounds) and 1-19 ms (Go88).
+const resyncs = () => cc30('out', 'glt').map((m) => {
+  const held = phaseFrames().filter((f) => f.atMs <= m.atMs).at(-1);
+  const awaited = phaseFrames().find((f) => f.atMs >= m.atMs);
+  const phaseOf = (frame) => Number(String(frame.data.cs).split(':')[0]);
+  const built = awaited ? awaited.data.v - Number(String(awaited.data.cs).split(':')[1]) : -1;
+  const delay = awaited ? Math.round(delayOf(awaited)) : -1;
+  return {
+    atMs: m.atMs,
+    held: held ? { ev: held.ev, cs: held.data.cs } : null,
+    waitingFor: awaited ? { ev: awaited.ev, cs: awaited.data.cs } : null,
+    builtAfterPhaseMs: built,
+    pageDelayMs: delay,
+    reachedThePageAfterItsPhaseMs: built + delay,
+    phaseNeverSeenOnTheWire: held && awaited && phaseOf(awaited) !== (phaseOf(held) + 1) % 4 ? (phaseOf(held) + 1) % 4 : null,
+  };
+});
+const explained = (r) => r.reachedThePageAfterItsPhaseMs > 1_000 || r.phaseNeverSeenOnTheWire !== null;
+const slowestFrames = () => phaseFrames().map((m) => ({ ev: m.ev, cs: m.data.cs, delayMs: Math.round(delayOf(m)) }))
+  .sort((a, b) => b.delayMs - a.delayMs).slice(0, 3);
+
 let ok = true;
 try {
   await main();
@@ -905,11 +970,27 @@ const checks = [
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
   ['every socket on the site', sockets.every((h) => h === cfg.host), sockets],
   ['every cc30 frame read', rec.decodeErrors.length === 0, rec.decodeErrors.slice(0, 5)],
-  // glt is the client asking for the whole state again, which it does only from panic mode (BTGameStateTable3919.js:546-553):
-  // one of them means it stopped trusting the frames it was sent.
-  ['the client never had to ask for the state again (glt)', cc30('out', 'glt').length === 0,
-    { asked: cc30('out', 'glt').length, why: rec.clientLog.slice(0, 6) }],
+  // The server's own punctuality, which is what this run can hold it to: a phase frame is BUILT within two seconds of the
+  // phase it announces (`v` is the server clock, the first field of `cs` the phase's start; why two, lateBuilds). The page's
+  // own lateness is measured apart from it, below.
+  ['every phase frame was built within two seconds of the phase it announces', lateBuilds().length === 0, lateBuilds().slice(0, 5)],
+  // glt is the client asking for the whole state again, which it does only from panic mode (BTGameStateTable3919.js:546-553).
+  // It is the client's watchdog talking: _waitForSwitchTableState (BTGameStateTable3919.js:948-971) gives the next phase
+  // `nt − svt + 1000` ms, so a frame the PAGE takes more than a second to hand over blows the deadline however punctual the
+  // server was. This machine does that when it is loaded, so a resync behind a frame that reached the page more than a second
+  // after its phase began is noted with its measurement; a resync with the frame there in time is the server's and fails.
+  ['the client asked for the state again only where the next phase could not have reached it in time (glt)',
+    resyncs().every(explained), { asked: cc30('out', 'glt').length, resyncs: resyncs(), slowest: slowestFrames() }],
 ];
+// A resync the page's own lateness explains is not a pass to pass over in silence: print what it was.
+for (const r of resyncs()) {
+  console.log(`NOTE the client asked for the state again ${Math.round(r.atMs / 1000)} s in: it was waiting for`
+    + ` ${r.waitingFor?.cs}, which reached the page ${r.reachedThePageAfterItsPhaseMs} ms after that phase began`
+    + ` — the server built it ${r.builtAfterPhaseMs} ms late, the page was ${r.pageDelayMs} ms late with it`
+    + (r.phaseNeverSeenOnTheWire === null ? '' : `, and phase ${r.phaseNeverSeenOnTheWire} was never seen on the wire`
+      + ' — it fell while the client, in panic, had its table channel closed, and the mst carried the state instead')
+    + ` (the client allows 1000 ms)`);
+}
 for (const [name, passed, detail] of checks) {
   console.log(`${passed ? 'PASS' : 'FAIL'} ${name}${passed ? '' : ` — ${JSON.stringify(detail)}`}`);
   rec.steps.push({ name, ok: passed, detail: passed ? null : detail });

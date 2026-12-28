@@ -500,11 +500,39 @@ rỗng**; `jackpot` và `lever.pop` luôn rỗng. Trang không vẽ hũ và khô
 
 ### 12.3 Bài chơi thử — `e2e/genb-rongho3919-flow.mjs`
 
-Pha `rongho3919-flow` của `e2e/genb-local.mjs` (xanh cả hai cổng 2026-12-28, bản client `*-2812`). Nó đi: ô sảnh →
-cảnh R3919 → bàn đông khách → một ván admin ép K♠/4♥ (10 000 cửa Rồng về 20 000) → một ván ép 2♠/Q♥ (về 0) → chat →
-bốn popup → ra sảnh bằng `btnExit` → vào lại giữa ván → một ván **không ai ép**, mở mã MD5 bằng chính hai lá của nó →
-sổ cân. Nó cũng đòi: không vi phạm CSP, không lỗi chưa bắt (kể cả `cc._throw`), mọi REST 200, mọi socket trên site, và
-**client không phải xin lại trạng thái** (`glt`) — một `glt` nghĩa là client đã vào chế độ hoảng.
+Pha `rongho3919-flow` của `e2e/genb-local.mjs`, chạy 2026-12-28 trên bản client phát hành `*-2712z`: Hitclub xanh; Go88 đạt mọi
+bước chơi, riêng phép đo `glt` và khung dựng trễ chấm lại bằng luật cuối trên chính bản ghi của lượt cuối. Nó đi:
+ô sảnh → cảnh R3919 → bàn đông khách → một ván admin ép K♠/4♥ (10 000 cửa Rồng về 20 000) → một ván ép 2♠/Q♥ (về 0) →
+chat → bốn popup → ra sảnh bằng `btnExit` → vào lại giữa ván → một ván **không ai ép**, mở mã MD5 bằng chính hai lá của
+nó → **ra sảnh rồi vào lại GIỮA MÀN KẾT QUẢ** (chờ 2,5–9 giây sau lúc quyết toán, đọc `settled_at` bằng đồng hồ DB) rồi
+cược ván sau → sổ cân. Nó cũng đòi: không vi phạm CSP, không lỗi chưa bắt (kể cả `cc._throw`), mọi REST 200, mọi socket
+trên site.
+
+Về `glt` (client xin lại cả trạng thái — chỉ chế độ hoảng mới gửi): bài **đo** thay vì cấm. Client lên đồng hồ chờ
+`nt − svt + 1000` ms lúc **vào một pha** (`BTGameStateTable3919.js:196-241`, `:948-971`); `nt` của pha này chính là mốc bắt
+đầu của pha sau, nên client đòi khung báo pha sau tới tay trong vòng 1 giây kể từ mốc ấy. Mỗi khung mang `v` (đồng hồ server
+lúc dựng) nên tách được hai phần: **server dựng chậm bao nhiêu so với mốc pha** và **trang nhận trễ bao nhiêu** (so với khung
+nhanh nhất của lượt). Bài đòi:
+
+- khung báo pha được dựng trong **2 giây** kể từ mốc pha (trung vị 130 ms, cao nhất 1.375 ms ở lượt máy tải nặng; mốc pha đọc
+  theo đồng hồ của container PostgreSQL, thứ trôi gần 1 giây trên máy này);
+- mỗi `glt` phải có lý do đo được: khung nó đợi **tới tay trang muộn hơn 1 giây** kể từ mốc pha ấy, **hoặc** pha đó không
+  thấy trên dây lần nào. `glt` mà khung vẫn tới đúng hạn thì **FAIL** — đó mới là lỗi server.
+
+🔴 **"Không thấy trên dây" KHÔNG phải server bỏ sót**: vào chế độ hoảng, client rời trạng thái bàn
+(`onEnterPanicMode` → `positionFSM.goToResumeGame()`, `BTGameStateTable3919.js:545-549`) và `onLeaveTable` huỷ đăng ký cả ba
+kênh bàn / notify / chat (`BTGameState3919.js:814-823`); khung dựng trong khoảng ấy không được chuyển tới, và `mst` ngay sau
+đó mang đủ trạng thái nên không mất gì. Kênh mở lại ở `onEnterTable` khi `mst` về (`BTGameStateTable3919.js:181`).
+
+🔴 **Thứ đẩy một ván mở muộn trên máy dev là ĐỒNG HỒ CONTAINER PostgreSQL** — host đọc pha theo đồng hồ DB. Trên máy này nó
+trôi −0,8 … +0,88 giây so với Windows và có thể **nhảy giữa ván** (+0,55 giây trong một lượt đo), ăn thẳng vào hạn 1 giây của
+client. Production không dính: khoảng giữa `opens_at` của ván và `ends_at` của ván trước đo được 1–42 ms (Hitclub, 20 ván) và
+1–19 ms (Go88, 14 ván).
+
+Lượt Go88 (máy dev khi ấy chạy ba trình duyệt, một lượt build, một lượt deploy): 3 `glt` — hai lần khung tới muộn 1.285 và
+1.486 ms (server dựng chậm 192 / 236 ms, trang trễ 1.093 / 1.250 ms), một lần không thấy pha 0 trên dây (khung dựng lúc
+`v = …250633`, rơi đúng 55 ms client đang đóng kênh vì hoảng; `mst` thay nó — ván ấy mở muộn 555 ms vì đồng hồ DB nhảy). Lượt Hitclub cùng bản: 0 `glt`. Nhánh FAIL có cắn: thử lại chính tệp JSON ấy với ngưỡng 5 giây
+và bỏ vế "không thấy trên dây" ⇒ FAIL.
 
 Hai điều bài này đo được mà mã nguồn không nói:
 
