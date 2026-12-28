@@ -254,6 +254,11 @@
 //                       Rồng and one set to 2♠/Q♥ lost, a round nobody steered opened from its own md5, the guests' chat, the four
 //                       popups, out by the table's menu to the lobby and back in mid-round, and the books against the ledger); 2507's
 //                       switch is opened on this run's database by the script itself, and its guests come from the configuration below
+//                       xidach-flow is genb-xidach-flow.mjs (a browser: Xì Dách 2422 — the one Ktek game with a room of tables and a hand of
+//                       the player's own — through the lobby tile ktc_7994: the room, a seat by "Chơi nhanh" and by a table's row, the bets,
+//                       the cards and the stands laid by TAPS, a bust and a Xì Bàng an operator set, chống non, the page loaded again with
+//                       cards in hand, a leave asked for mid-round, the popups, the chat, sent away after five rounds without a bet, and
+//                       the books against the ledger); 2422's switch is opened on this run's database by the script itself
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
 //                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first;
 //                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
@@ -359,6 +364,7 @@ const SCRIPTS = {
   'sicbodragon-flow': 'genb-sicbodragon-flow.mjs', 'sicbosuper-flow': 'genb-sicbosuper-flow.mjs',
   'baccarat-flow': 'genb-baccarat-flow.mjs',
   'rongho3919-flow': 'genb-rongho3919-flow.mjs',
+  'xidach-flow': 'genb-xidach-flow.mjs',
   'reenter-flow': 'genb-reenter-flow.mjs',
   'slot-soak': 'genb-slot-soak.mjs',
   'livecasino-flow': 'genb-livecasino-flow.mjs',
@@ -1177,6 +1183,7 @@ for (const phase of code === 0 ? phases : []) {
       'baccarat-flow': `---- ${portal}: Baccarat 2420 (the client's ktrng_3997) through the page: the table on screen from the tile, a round won on Cái and one lost, the coup against the books, the chat, the popups, out to the lobby and back in`,
       'sicbosuper-flow': `---- ${portal}: Sicbo Super 3407 (the client's ktrng_3932, the SHORT dialect) through the page: the table on screen from the tile, a round won on Tài by a tap on the board and one lost, the commitment, Tụ Phú Quý, the chat, the popups, out to the lobby and back in`,
       'rongho3919-flow': `---- ${portal}: Rồng Hổ 2507 (the client's ktrng_3919) through the page: the table on screen from the tile, a round won on Rồng and one lost, a round opened from its own md5, the chat, the popups, out to the lobby and back in`,
+      'xidach-flow': `---- ${portal}: Xì Dách 2422 (the client's ktc_7994) through the page: its room, a seat, hands bet, drawn and stood by taps, a double loss, chống non, the page loaded again with cards in hand, a leave registered, the popups, sent away`,
       'reenter-flow': `---- ${portal}: every Ktek game with a scene of its own, through the page: in from its tile, out through its back button, in again, out again`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,

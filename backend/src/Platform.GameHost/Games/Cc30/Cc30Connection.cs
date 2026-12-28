@@ -322,9 +322,14 @@ internal sealed partial class Cc30Connection
         }
     }
 
-    /// <summary>A channel the client opens (GN:1535-1552): <c>/p-…</c>, "presence" written "p".</summary>
+    /// <summary>
+    /// A channel the client opens (GN:1535-1552): <c>/p-…</c>, "presence" written "p"; and, at a table of Xì Dách 7994, the player's own,
+    /// <c>/private-&lt;user id&gt;</c> (ktNetworkGameState.js:1416-1420), which nothing is sent on. A socket closed for opening it comes back
+    /// and opens it again, without end: the table under the client's loading screen, no bet possible.
+    /// </summary>
     private static bool IsChannel(string namespaceName) =>
-        namespaceName.StartsWith("/p-", StringComparison.Ordinal) && namespaceName.Length <= 64;
+        (namespaceName.StartsWith("/p-", StringComparison.Ordinal) || namespaceName.StartsWith("/private-", StringComparison.Ordinal))
+        && namespaceName.Length <= 64;
 
     private void CompleteOutbox()
     {

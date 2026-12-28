@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 41: Xì Dách 2422 vào bàn chơi được trên client thật (lead)
+
+- **Triệu chứng**: từ ngày mở (16/12), vào bàn là màn chờ của client che kín, không đặt cược được, ở cả hai cổng. Trên cổng thật có một lần gặp: Hitclub 18:44 ngày
+  17/12, một tài khoản vào bàn, bị đóng socket 12 lần trong một phút rồi rời đi (nhật ký cũ ở VPS còn ghi). Chưa ai cược được ván nào.
+- **Vì sao**: khi vào bàn client mở hai kênh, `presence-<bàn>` và `private-<người chơi>` (`ktNetworkGameState.js:1416-1420`). Cửa cc30 chỉ nhận kênh đầu, coi kênh sau là gói lạ và đóng
+  socket. Client nối lại, mở lại hai kênh, lại bị đóng: 119 lần trong hai phút, mỗi lần bật lại màn chờ. Hợp đồng §1.3 đã ghi đủ hai kênh, nhưng bài đi qua cổng tự viết khung nên không
+  mở kênh như client; game này chưa từng có bài chơi bằng trình duyệt.
+- **Vá**: `Cc30Connection.IsChannel` nhận thêm `/private-…` (không gửi gì vào đó, như hợp đồng). Đã rà mọi chỗ mở kênh của hai client: chỉ game này dùng kênh ấy. Luật và tiền không đổi.
+- **Hai bài giữ**: bài cổng `A_round_at_a_public_table_…` mở và đóng kênh đúng như client; phase mới `xidach-flow` (`e2e/genb-xidach-flow.mjs`) chơi bằng chạm thật cả hai cổng: vào phòng,
+  chơi nhanh, cược ba cửa, rút, dằn, thua đôi, chống non, tải lại trang giữa ván, xin rời giữa ván, lịch sử, chat, bị mời ra sau năm ván không cược, sổ. Phase đòi socket của bàn không đứt lần nào.
+- **Bẫy**: ảnh chụp bàn trông bình thường suốt lúc hỏng, vì màn chờ chỉ hiện một phần mỗi giây. Dấu hiệu chắc là số socket mở trong một lần tải trang.
+- Không có migration.
+
 ## 2026-12-28 — Lượt 40: Đá Gà, Sportsbook báo bảo trì; The Witcher và Ngũ Long tải lại trang giữa vòng miễn phí thì chơi tiếp được (lead)
 
 - **Bảo trì** (chủ: "Đá Gà Live , Sportsbook tạm bảo trì chưa cần làm"): hồ sơ gửi `listMaintenance`, chạm ô thì client báo "Game đang bảo trì" và không mở gì. Danh sách gồm
@@ -16,8 +29,9 @@ Mục mới nhất ở trên cùng.
     khung nối lại nào, bài vàng chỉ so các ô đã gửi, và kịch bản của hai bản không tải lại trang giữa ván.
   - Vá: `WitcherFrames.Resume`, `NguLongFrames.Resume` gửi `lastEvent` với đúng một kết quả. Các slot tên ô dài khác (624, 625, 628, 629, 630) đã gửi sẵn. Luật và tiền không đổi.
 - **Máy chơi dài có tải lại trang giữa ván, đủ mười bốn slot Ktek** (`slot-soak`): 60 lượt mỗi game, trừ hai game hết 20 phút trước (630 được 54 lượt; 634 được 24 lượt và 139 vòng miễn phí).
-  620 và 627 đỏ ở lượt thứ 10; vá xong chơi lại 40 lượt mỗi game, tải lại trang 11 và 13 lần, đạt. 621 đạt 50 lượt rồi dừng vì trang thử không tải kịp, đang chơi lại; công tắc của nó còn đóng.
+  620 và 627 đỏ ở lượt thứ 10; vá xong chơi lại 40 lượt mỗi game, tải lại trang 11 và 13 lần, đạt. 621 chơi lại đạt 60 lượt (244 vòng miễn phí, 2 lần tải lại); công tắc của nó còn đóng.
 - Không có migration.
+- **Lên cổng thật**: Hitclub 15:52, Go88 15:56. Không lỗi, đối soát sạch.
 
 ## 2026-12-28 — Lượt 39: ô Livestream ở sảnh mở được, liệt kê mười bàn Live của cổng (lead)
 

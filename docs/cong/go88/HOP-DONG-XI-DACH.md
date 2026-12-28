@@ -91,7 +91,7 @@ Tên viết tắt mà client tự đổi (GN:375-381): `jgr`→`client-join-game
 |---|---|---|
 | `presence-7994` | vào sảnh | KNS:104, :1439 |
 | `presence-7994-notify` | vào sảnh; mang sự kiện `"1"` = toast hệ thống | KNS:1454-1455, :1174-1182 |
-| `presence-<tableId>` và `private-<userId>` | vào bàn | KNS:1416-1420 |
+| `presence-<tableId>` và `private-<userId>` | vào bàn; cửa phải nhận cả hai (`Cc30Connection.IsChannel`): đóng socket vì kênh sau thì client nối lại và mở lại mãi, màn chờ che bàn | KNS:1416-1420 |
 
 - Client đổi `presence` → `p` rồi mở namespace `/<kênh>?token=…&sv=v5` (GN:1999-2015); `unSubscribe` GN:2016-2035.
 - Ô `ch` chỉ được đọc ở hai chỗ, cả hai chỉ để **huỷ đồng hồ chờ**: `_waitToChangeStateEvent` so với `"precense"` (viết sai, KNS:1236-1241, :428-436),

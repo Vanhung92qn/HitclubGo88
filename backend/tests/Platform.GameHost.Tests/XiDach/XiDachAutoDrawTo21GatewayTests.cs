@@ -76,6 +76,12 @@ public sealed class XiDachAutoDrawTo21GatewayTests(PostgresFixture fixture)
         Assert.Equal(("player", tableId), (Str(first["stateType"]), Str(first["tableId"])));
         Assert.Equal(table["version"]!.GetValue<long>(), first["version"]!.GetValue<long>());
 
+        // 🔴 The two channels the client opens at a table (KNS:1416-1420): the table's and the player's own. A door that closes the socket on the
+        // second meets the client again a second later, for as long as he sits: no bet was ever possible at this table (played in a browser,
+        // 2026-12-28).
+        await seat.Raw.OpenChannelAsync("/p-" + tableId);
+        await seat.Raw.OpenChannelAsync("/private-" + me);
+
         // "Chống non" (GS:551-583): to 21, this version's highest; 22 refused — the answer tells the setting as stored —; a score no int
         // holds, and on with no score, refused alike (each was once stored as 16); then off.
         await seat.RequestAsync(XiDachAutoDrawTo21Wire.SetAutoDraw, "a-1", new JsonObject { ["enable"] = true, ["maxScore"] = 21 });
@@ -144,6 +150,12 @@ public sealed class XiDachAutoDrawTo21GatewayTests(PostgresFixture fixture)
         await seat.RequestAsync(Cc30Wire.LeaveTable, "l-2");
         var left = await seat.NextAsync(m => m.Event == XiDachAutoDrawTo21Wire.LeaveTableResult || IsError(m, "l-2"));
         Assert.Equal((XiDachAutoDrawTo21Wire.LeaveTableResult, XiDachAutoDrawTo21Wire.ServiceId, "l-2"), (left.Event, Str(left.Data["serviceId"]), Str(left.Data["commandId"])));
+
+        // Back in its lobby it closes both channels and asks for the lobby again on the same socket (KNS:1443-1476).
+        await seat.Raw.SendTextAsync("41/private-" + me + ",");
+        await seat.Raw.SendTextAsync("41/p-" + tableId + ",");
+        await seat.RequestAsync(Cc30Wire.JoinGame, "j-2", new JsonObject { ["env"] = 1, ["lang"] = "vi" });
+        await seat.NextAsync(m => m.Event == XiDachAutoDrawTo21Wire.JoinGameResult);
 
         // The history popup (HIS:190-209): the round, its gates — the main and the dealer's pair — adding up to what it netted, its cards.
         using var http = host.CreateClient();
