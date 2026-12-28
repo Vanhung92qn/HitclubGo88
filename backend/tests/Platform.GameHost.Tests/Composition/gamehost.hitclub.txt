@@ -161,6 +161,7 @@ Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTable #0: Singleton type Pl
 Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTop #0: Singleton type Platform.GameHost.Games.BauCua.Live.BauCuaLiveVirtualTop
 Platform.GameHost.Games.BauCua.Mini.BauCuaMiniNarrator #0: Singleton type Platform.GameHost.Games.BauCua.Mini.BauCuaMiniNarrator
 Platform.GameHost.Games.BauCua.Mini.BauCuaMiniServices #0: Singleton factory Platform.GameHost.Games.BauCua.Mini.BauCuaMiniServiceCollectionExtensions -> Platform.GameHost.Games.BauCua.Mini.BauCuaMiniServices
+Platform.GameHost.Games.BauCua.Mini.BauCuaMiniVirtualTop #0: Singleton factory Platform.GameHost.Games.BauCua.Mini.BauCuaMiniRest -> Platform.GameHost.Games.BauCua.Mini.BauCuaMiniVirtualTop
 Platform.GameHost.Games.Bots.BotBetBudget #0: Singleton type Platform.GameHost.Games.Bots.BotBetBudget
 Platform.GameHost.Games.Bots.BotChatTails #0: Singleton type Platform.GameHost.Games.Bots.BotChatTails
 Platform.GameHost.Games.Bots.BotFund #0: Singleton type Platform.GameHost.Games.Bots.BotFund

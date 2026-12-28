@@ -41,6 +41,7 @@ Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton typ
 Platform.Infrastructure.Games.Live.Money.LiveWinnersReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LiveWinnersReader
 Platform.Infrastructure.Games.LongTu.LongTuHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.LongTu.LongTuHistoryStore
 Platform.Infrastructure.Games.Plinko.PlinkoHistoryStore #0: Singleton type Platform.Infrastructure.Games.Plinko.PlinkoHistoryStore
+Platform.Infrastructure.Games.Plinko.PlinkoVirtualPops #0: Singleton type Platform.Infrastructure.Games.Plinko.PlinkoVirtualPops
 Platform.Infrastructure.Games.Ranking.NetWinnersStore #0: Singleton type Platform.Infrastructure.Games.Ranking.NetWinnersStore
 Platform.Infrastructure.Games.RussianRoulette.RussianRouletteHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.RussianRoulette.RussianRouletteHistoryStore
 Platform.Infrastructure.Games.Slots.SlotHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.Slots.SlotHistoryStore
