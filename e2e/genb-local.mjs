@@ -402,6 +402,10 @@ const BOTS_PHASE = phases.includes('cardsbots');
 // The games looked at (look-flow) with the bots a portal has: the card tables among them are empty without. Each card game's pools take some
 // twenty and keep them, and a player at a table of a game opened later is left alone when none is free.
 const LOOK_FLOW = phases.includes('look-flow');
+// The lobby looked at tile by tile (E2E_LOOK=lobby): the jackpots a portal runs, read from its own compose file.
+const PORTAL_JACKPOTS = LOOK_FLOW && process.env.E2E_LOOK === 'lobby'
+  ? Object.fromEntries([...fs.readFileSync(path.join(here, '..', 'deploy', 'compose.portal.yml'), 'utf8').matchAll(/^ +(Jackpot__Games__\d+__Enabled): "true"/gm)].map(([, key]) => [key, 'true']))
+  : {};
 const CARD_BOTS = Number(process.env.E2E_CARD_BOTS ?? (LOOK_FLOW ? '120' : '20'));
 if (BOTS_PHASE && (phases.length !== 1 || ![15, 5, 1, 11].includes(cardGid) || !Number.isInteger(CARD_BOTS) || CARD_BOTS < 1)) {
   console.error(`E2E_PHASES cardsbots: alone in its run, E2E_CARD_GID 15, 5, 1 or 11, E2E_CARD_BOTS a count (got ${process.env.E2E_PHASES}, ${process.env.E2E_CARD_GID}, ${process.env.E2E_CARD_BOTS})`);
@@ -449,6 +453,8 @@ const NUMBERGAME_FLOW = phases.includes('numbergame-flow');
 // them, so the run needs names enough for the settings' reserve to give 3012 a table (create-crowd below).
 const BAUCUABONUS_FLOW = phases.includes('baucuabonus-flow');
 const BAUCUAMINI_FLOW = phases.includes('baucuamini-flow');
+// Plinko 608 through the page: its ranking and its jackpot's pops are the crowd's, so the run needs names; the rest of it asks for none.
+const PLINKO_FLOW = phases.includes('plinko-flow');
 // Sicbo Dragon 2407 through the page with its table's guests on (HOP-DONG-SICBO-DRAGON.md §10): its switch opened by the script, its
 // master and its chat on here, and its crowd read from the configuration (below) — not from V1006's row — for the reason Bau Cua Bonus's
 // is: a name is judged by the version in force when ITS stint began, so a database just migrated shows almost nobody for twenty minutes.
@@ -670,6 +676,7 @@ const common = {
   TaiXiu__Bots__ChatEnabled: 'false',
   // Tài Xỉu MD5's phases wait for whole rounds: 20 s of bets instead of 50.
   ...(phases.some((p) => p.startsWith('txmd5')) ? { TaiXiu__Md5__BettingSeconds: '20' } : {}),
+  ...PORTAL_JACKPOTS,
   ...(BATMON || BATMON_FLOW ? { Jackpot__Games__601__Enabled: 'true' } : {}),
   ...(BATMON_FLOW ? {
     BatMon__Bots__Enabled: 'true', BatMon__Bots__ChatEnabled: 'true', Crowd__Reserve: '800', Crowd__Uses__601__Guests__Size: '60', Crowd__Uses__601__Guests__StayMinutes: '6',
@@ -899,7 +906,7 @@ if (BOTS_PHASE || LOOK_FLOW) {
 }
 
 if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW || SICBOSUPER_FLOW
-  || RONGHO3919_FLOW || XIDACH_FLOW || LOOK_FLOW) {
+  || RONGHO3919_FLOW || XIDACH_FLOW || LOOK_FLOW || BAUCUAMINI_FLOW || PLINKO_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
   // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt
@@ -909,6 +916,7 @@ if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLO
   // 2407 asks for its 13 seats and 90 guests of a reserve of 800 (above): with the two equal a place shows about its Size, and
   // 2420 asks for its 11 and 90 of the same reserve.
   // 2507 asks for its 12 seats and 120 guests of the same 800; 2422 for its 12 seat names, of whom two sit beside a lone player.
+  // A ranking takes its twenty from however many there are (CrowdTop): 4012's own top and 608's board and pops need no more.
   const CROWD = HACHONG_FLOW ? '25000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);

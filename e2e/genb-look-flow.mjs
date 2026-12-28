@@ -20,6 +20,11 @@
 // (2026-12-26) and three of them having stood empty until someone looked (2026-12-28). On one login, from the lobby, by the number the game's own
 // button opens the popup with: every tab it shows, and the day before where it has a date; then Tam Hoa's own popup, in its scene. Every
 // answer is twenty people, none twice, the most first; the client draws them row by row as the server sent them; no two boards alike.
+//
+// E2E_LOOK=lobby runs none of them either: every switch of this run's database opened and every jackpot a portal runs
+// (deploy/compose.portal.yml, turned on by e2e/genb-local.mjs), it reads the money of every tile that draws a jackpot
+// (one label or three, T589/LobbyViewController.ts:596-627). Plinko's three stood at 0 and Nhịp Điệu Sân Cỏ had one of its three until the
+// owner saw it (2026-12-29): a tile left out of the jackpots' table says nothing, in no log and in no test of the server.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -95,11 +100,16 @@ const BOARDS = [
   { opens: 230, name: 'Đào Vàng', dated: true },
   { opens: 270, name: 'Plinko', dated: true },
 ];
-const boardsOnly = env.E2E_LOOK === 'boards';
-const asked = boardsOnly ? [] : (env.E2E_LOOK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
-const games = boardsOnly ? [] : asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
-if (!boardsOnly && (games.length === 0 || games.length < asked.length)) {
-  console.error(`E2E_LOOK is boards, or names games of ${GAMES.map((g) => g.game).join(', ')}`);
+// The tiles whose jackpot comes with a table's own wire (Live Tài Xỉu, Live Xóc Đĩa, Baccarat Big Win): a run has no Dealer to give it.
+const NO_WIRE = ['qs_txgo-101', 'qs_xocdia-102', 'lctp_baccarat_77778'];
+
+// A run that opens no game: what it looks at, and with what.
+const PLACES = { boards: () => lookAtBoards(), lobby: () => lookAtLobby() };
+const place = PLACES[env.E2E_LOOK] ? env.E2E_LOOK : null;
+const asked = place ? [] : (env.E2E_LOOK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
+const games = place ? [] : asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
+if (!place && (games.length === 0 || games.length < asked.length)) {
+  console.error(`E2E_LOOK is ${Object.keys(PLACES).join(' or ')}, or names games of ${GAMES.map((g) => g.game).join(', ')}`);
   process.exit(2);
 }
 
@@ -290,6 +300,21 @@ function installHelpers() {
         date: shown(p.nodeSelectDateTime) ? p.lbTimeRequest.string : null,
         rows: p.listCachePoint.filter((r) => r.node.active).map((r) => ({ rank: r.txtRank.node.active ? r.txtRank.string : '', name: r.txtTenHienThi.string, won: r.txtTongPoint.string })),
       };
+    },
+    // The money every jackpot tile of the lobby was told, a tile of three labels all three; 0 where it was told nothing. `drawn`: its labels.
+    // A key is the tile's id and the label's index: Tài Xỉu's two doors are labels of its tile too, its jackpot the one the jackpots' table
+    // names. The client builds the tiles taken off the lobby as well, and shows them nowhere: left out.
+    tileMoney() {
+      const lobby = this.cls('LobbyViewController');
+      const l = lobby && lobby.Instance;
+      const config = this.manager('GameConfigManager');
+      const own = window.__require('JackpotConfigManager').JackpotConfigManager;
+      const table = own && own.jackpotConfig && own.jackpotConfig.jackpots;
+      if (!l || !l.mapMiniGameJackPotLobby || !config || !table) return null;
+      const threes = [...l.mapMiniGameJackPotLobby].map(([key, j]) => ({ key, told: [...j.listMoney], drawn: j.labels.map((x) => x.string) }));
+      const ones = [...l.mapSingleJackPotLobby].map(([key, label]) => ({ key, told: [l.mapJackPotOldValue.get(key) || 0], drawn: [label.string] }));
+      const tiles = [...threes, ...ones].map(({ key, ...money }) => ({ tile: key.slice(0, -1), index: key.slice(-1), ...money }));
+      return tiles.filter((t) => !config.listremoveGames.includes(t.tile) && (!table[t.tile] || (table[t.tile].indexKey || '0') === t.index));
     },
     moneyOf(component, label) { const c = this.all(component)[0]; return c && c[label] ? c[label].string : null; },
     words() { const s = this.scene(); return s ? s.getComponentsInChildren(cc.Label).filter((l) => this.seen(l.node) && l.string && l.string.trim()).map((l) => l.string.trim()).slice(0, 80) : []; },
@@ -564,6 +589,37 @@ async function lookAtBoards() {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ the lobby's jackpots
+async function lookAtLobby() {
+  const errors = [];
+  const sockets = [];
+  const refused = [];
+  const told = { game: 'lobby', steps: [], sockets, errors, refused };
+  const step = stepsOf(told, 'lobby');
+  // Every game this portal may ever open: the ones of Sunwin alone stay shut (docs/cong/README.md).
+  query('UPDATE game.game_switch SET open = true WHERE game_id NOT IN (1, 2, 4, 5, 7, 8, 400, 407, 420)');
+  const browser = await launch();
+  try {
+    const page = await portalPage(browser, { errors, sockets, refused, started: Date.now() });
+    const signedIn = await logIn(page);
+    if (!step('logged in', signedIn, signedIn ? {} : await state(page))) return false;
+    const served = (tiles) => tiles.filter((t) => !NO_WIRE.includes(t.tile));
+    const full = (t) => t.told.every((money) => money > 0) && t.drawn.every((label, i) => digits(label) === t.told[i]);
+    const read = () => ev(page, () => window.__look.tileMoney()).catch(() => null);
+    const all = await until(async () => { const tiles = await read(); return tiles?.length && served(tiles).every(full) ? tiles : null; }, 90_000, 1_000);
+    const tiles = all ?? await read() ?? [];
+    await page.screenshot({ path: path.join(cfg.artifacts, `lobby-${cfg.portal}.png`) }).catch(() => {});
+    const three = served(tiles).filter((t) => t.told.length === 3).length;
+    // Seen, not only not complained of: a dozen tiles of three labels at the least, and two known to draw one.
+    return step('every jackpot tile of the lobby is told its money, and draws what it was told', Boolean(all) && three >= 12 && ['ktf_1999', 'vgmn_100'].every((id) => tiles.some((t) => t.tile === id)),
+      { tiles: tiles.length, ofThree: three, empty: served(tiles).filter((t) => !full(t)), noWire: tiles.filter((t) => NO_WIRE.includes(t.tile)).map((t) => t.tile),
+        money: Object.fromEntries(tiles.map((t) => [t.tile, t.told.join(' ')])) });
+  } finally {
+    results.push(told);
+    await browser.close();
+  }
+}
+
 async function look({ game, tile, room, row, people }, picked) {
   const errors = [];
   const sockets = [];
@@ -622,12 +678,12 @@ async function look({ game, tile, room, row, people }, picked) {
 
 const results = [];
 let ok = true;
-if (boardsOnly) {
+if (place) {
   try {
-    ok = await lookAtBoards();
+    ok = await PLACES[place]();
   } catch (error) {
     ok = false;
-    console.log(`FAIL boards the flow stopped: ${String(error?.stack ?? error).slice(0, 600)}`);
+    console.log(`FAIL ${place} the flow stopped: ${String(error?.stack ?? error).slice(0, 600)}`);
   }
 }
 for (const [i, entry] of games.entries()) {
@@ -641,5 +697,5 @@ for (const [i, entry] of games.entries()) {
   }
 }
 fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-look-flow.json`), JSON.stringify({ portal: cfg.portal, ok, results }, null, 1));
-console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-look-flow: ${results.filter((r) => r.steps.length > 0 && r.steps.every((s) => s.ok)).length} of ${boardsOnly ? 1 : games.length} ${boardsOnly ? 'run of the boards' : 'games'}`);
+console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-look-flow: ${results.filter((r) => r.steps.length > 0 && r.steps.every((s) => s.ok)).length} of ${place ? 1 : games.length} ${place ? `run of the ${place}` : 'games'}`);
 process.exit(ok ? 0 : 1);

@@ -12,7 +12,9 @@
 //      books holding the bet, and the settlement paying 4 × 10,000 — the ledger agrees
 //   4. a round an operator set to three Nai: the same 10,000 on Bầu loses it all, and the ledger agrees
 //   5. out of the mini game and back in mid-round: the table's snapshot carries the running round, and the cells the player holds in it
-//   6. the money: the books' rounds of this player = the ledger, and every Bầu Cua transaction sums to zero
+//   6. the game's own top, by its own button: ten people, the most first, drawn as the server sent them (the owner found it empty,
+//      2026-12-29; it is no board of the shared popup, so genb-look-flow's run of the boards never opens it)
+//   7. the money: the books' rounds of this player = the ledger, and every Bầu Cua transaction sums to zero
 // Every step demands no CSP violation, no uncaught error (the client's own throws, through cc._throw, among them), no request to another
 // origin, no HTTP 5xx, every socket on the site.
 import { spawnSync } from 'node:child_process';
@@ -253,6 +255,22 @@ function installHelpers() {
       if (!b.isCanBet) return 'the layer refuses bets just now';
       b.setBettingValue(index, amount);
       return b.confirmBetting() ? 'sent' : 'the client refused it';
+    },
+    // The game's own top (T360/TopPopupController5998.js), by the button that opens it: a node with touch handlers, no cc.Button
+    // (T358/FunctionLayerController5998.js:23-31). Pressed again it closes.
+    pressTop() {
+      const f = this.live('FunctionLayerController5998');
+      const button = f && f.node.getChildByName('TopBtn');
+      if (!button || !this.seen(button)) return false;
+      f._onclickBet({ currentTarget: button });
+      return true;
+    },
+    top() {
+      const t = this.live('TopPopupController5998');
+      if (!t || !this.seen(t.node)) return null;
+      const text = (row, name) => { const n = row.getChildByName(name); const l = n && n.active && n.getComponent(cc.Label); return l ? l.string : ''; };
+      return t.node.getChildByName('TopScrollView').getChildByName('view').getChildByName('content').children
+        .map((row) => ({ rank: text(row, 'RankTxt'), name: text(row, 'NickNameTxt'), won: text(row, 'CoinTxt') }));
     },
     // The mini game's own close: FunctionLayerController5998's exit calls hideMiniGame() when the lobby holds it.
     leave() {
@@ -500,7 +518,25 @@ async function main() {
     const settled = third ? await until(() => (roundOf(third)?.status === SETTLED ? roundOf(third) : null), 150_000, 500) : null;
     rec.step('the round the player came back into settles too', Boolean(settled), { gn: betting?.gn ?? null, round: settled });
 
-    // 6. The money.
+    // 6. The game's own top. Its people go by the bot settings the migrations wrote, in force a minute and a half after them.
+    const inForce = await until(() => query('SELECT now() >= max(effective_at) FROM game.bot_settings_version') === 't', 150_000, 2_000);
+    const answering = page.waitForResponse((r) => new URL(r.url()).pathname === '/action/5998/getTopWinnersInfo', { timeout: 20_000 }).catch(() => null);
+    const pressedTop = await ev(page, () => window.__bcm.pressTop());
+    const winners = (await (await answering)?.json().catch(() => null))?.data?.winners ?? [];
+    // The client cuts a name at 15 letters to its first 11 and three dots, and draws no number for the first three (their icon says it).
+    const drawnTop = await until(async () => { const rows = await ev(page, () => window.__bcm.top()); return rows?.length ? rows : null; }, 15_000);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(cfg.artifacts, `baucuamini-${cfg.portal}-top.png`) });
+    const amounts = winners.map((w) => Number(w.winAmount));
+    rec.step('the game\'s own top, by its own button: ten people, none twice, the most first, drawn as sent',
+      Boolean(inForce) && pressedTop === true && winners.length === 10 && new Set(winners.map((w) => w.displayName)).size === 10
+      && amounts.every((amount, i) => amount > 0 && (i === 0 || amount <= amounts[i - 1]))
+      && drawnTop?.length === 10 && drawnTop.every((row, i) => row.name !== '' && row.won !== '' && winners[i].displayName.trim().startsWith(row.name.slice(0, 8))
+        && row.rank === (i < 3 ? '' : String(i + 1))),
+      { inForce: Boolean(inForce), pressed: pressedTop, sent: winners.length, first: winners[0] ?? null, last: winners.at(-1) ?? null, drawn: drawnTop?.length ?? null, rows: drawnTop?.slice(0, 4) ?? null });
+    await ev(page, () => window.__bcm.pressTop());
+
+    // 7. The money.
     const { stake, returned } = books();
     const pending = pendingResults();
     rec.step('the money: every Bầu Cua transaction sums to zero, the books\' settled rounds of this player = the ledger, and no set result is left over',

@@ -18,7 +18,11 @@
 //   6. a spin whose Spin Bonus bar fills: five balls in the middle bin and five in the 0.2× pair, the bar's threshold at ten balls
 //      (LuckyWheel.BarThresholds). 1901 comes with iLw true and mLw a multiplier the wheel can stop on; the wheel runs, the round ends,
 //      the balance = the ledger
-//   7. 608's switch closed again, read back closed
+//   7. the owner's three complaints of 2026-12-29, each from where a player meets it: the lobby tile's three money labels are the pools of
+//      its three largest bet levels (read before step 3); the scene's own menu opens the ranking, twenty people; the same menu opens the bet
+//      history, this run's three spins newest first as the books hold them, and the detail of a spin and of a won try; the jackpot's button
+//      opens the pops, each at least its bet level's seed. A board opened from the lobby proves nothing of the scene's own menu
+//   8. 608's switch closed again, read back closed
 // Every step demands no CSP violation, no uncaught error (the client's own throws, through cc._throw, among them), no request to another
 // origin, no HTTP 5xx, every socket on the site.
 import { spawnSync } from 'node:child_process';
@@ -87,6 +91,9 @@ const spinOf = (sid) => {
   const [kind, totalBet, paid, jackpot, balls, steps] = row.split('|').map(Number);
   return { kind, totalBet, paid, jackpot, balls, steps };
 };
+// The player's spins newest first, as the history is to show them: a won try is a spin that took nothing.
+const spinsOfHis = () => query(`SELECT id, stake, total_bet, bins_won + wheel_won + mini_won + jackpot_won, balls, jackpot_won, coalesce(jsonb_array_length(mini->'r'->0->'l'), 0), coalesce(jsonb_array_length(mini->'r'->1->'l'), 0) FROM game.plinko_spin WHERE player_id = ${playerId} AND game_id = ${GAME} ORDER BY id DESC`)
+  .split('\n').filter(Boolean).map((line) => { const [sid, stake, totalBet, paid, balls, jackpot, first, second] = line.split('|').map(Number); return { sid, stake, totalBet, paid, balls, jackpot, first, second }; });
 const spinsOfKind = (kind) => Number(query(`SELECT count(*) FROM game.plinko_spin WHERE player_id = ${playerId} AND game_id = ${GAME} AND kind = ${kind}`));
 // An operator's order for where the player's next spin's balls fall, as the admin page will write it: steps out of the middle bin.
 const order = (steps) => query(`INSERT INTO game.plinko_force (game_id, player_id, steps, created_by) VALUES (${GAME}, ${playerId}, ARRAY[${steps.join(',')}]::smallint[], 'e2e-plinko')`);
@@ -221,6 +228,36 @@ function installHelpers() {
         meter: t.CurrentMiniGameWheelData ? { points: t.CurrentMiniGameWheelData.currentPoint, total: t.CurrentMiniGameWheelData.totalPoint } : null,
       };
     },
+    // ---- What a player reads outside the board. The lobby tile's labels (T589/NewMiniGameJackPot.ts): what it was told, and what it draws.
+    tileMoney(key) {
+      const lobby = this.cls('LobbyViewController');
+      const tiles = lobby && lobby.Instance && lobby.Instance.mapMiniGameJackPotLobby;
+      const tile = tiles ? tiles.get(key) : null;
+      return tile && tile.isValid ? { told: [...tile.listMoney], drawn: tile.labels.map((l) => l.string) } : null;
+    },
+    // The scene's menu slides in over 0.3 s and answers no press while it moves (PopupBackPlinko.ts).
+    menuOpen() { const m = this.live('PopupBackPlinko'); return Boolean(m && m.content.active && m.btnClose.active && m.content.getNumberOfRunningActions() === 0); },
+    ranking() {
+      const p = this.live('PopupXepHangGame');
+      if (!p) return null;
+      return {
+        gid: p.gameId, date: p.lbTimeRequest ? p.lbTimeRequest.string : null, empty: p.txtEmpty && this.seen(p.txtEmpty.node) ? p.txtEmpty.string : null,
+        rows: p.listCachePoint.filter((r) => r.node.active).map((r) => ({ name: r.txtTenHienThi.string, won: r.txtTongPoint.string })),
+      };
+    },
+    cells(name) { return this.all(name).filter((x) => x.isValid && x.node.activeInHierarchy && x.data).sort((a, b) => b.node.convertToWorldSpaceAR(cc.v2(0, 0)).y - a.node.convertToWorldSpaceAR(cc.v2(0, 0)).y); },
+    bets() {
+      return this.live('PopupLSCPlinko') ? this.cells('LSCPlinkoItem').map((x) => ({ sid: x.lbPhienId.string, level: x.lbMucCuoc.string, bet: x.lbTongCuoc.string, won: x.lbTienThang.string, detail: x.btnDetail.interactable })) : null;
+    },
+    openDetail(row) { const x = this.cells('LSCPlinkoItem')[row]; return x ? this.press(x.btnDetail) : false; },
+    betDetail() {
+      const d = this.live('LSCPlinkoDetail');
+      return d ? { sid: d.lbSession.string, level: d.lbBetAmount.string, balls: d.lbBallAmount.string, jackpot: d.lbWinJackpot.string, won: d.lbTotalWin.string, rows: d.lsDetailRow.filter((r) => r.node.active).length } : null;
+    },
+    pops() {
+      return this.live('LSHPlinko') ? this.cells('LSHPlinkoItem').map((x) => ({ name: x.lbUserName.string, sid: x.lbSessionID.string, level: x.lbMucCuoc.string, bet: x.lbTongCuoc.string, won: x.lbTienThang.string })) : null;
+    },
+    closePopup(name) { const p = this.live(name); return p ? this.pressHandler('onClickClose', undefined, p.node) : false; },
     drop() { const t = this.pk(); return t ? this.press(t.btnStartDrop) : false; },
     tryLuck() { const t = this.pk(); return t ? this.press(t.btnTestLucky) : false; },
   };
@@ -340,6 +377,80 @@ async function logIn(page) {
   await page.waitForTimeout(1_000);
 }
 
+// What the lobby tile's three labels are to say: the pools of Plinko's three largest bet levels, the smallest first
+// (T589/LobbyViewController.ts:1177-1213 sorts them by bet level and gives a tile of three the last three).
+const TILE = 'vgs_2700';
+const TILE_STAKES = [1_000, 5_000, 10_000];
+async function tileOfLobby(page) {
+  const want = TILE_STAKES.map(pool);
+  const drawn = await until(async () => {
+    const t = await ev(page, (key) => window.__pk.tileMoney(key), TILE).catch(() => null);
+    return t && same(t.told, want) && t.drawn.every((l, i) => digits(l) === want[i]) ? t : null;
+  }, 60_000, 500);
+  await page.screenshot({ path: path.join(cfg.artifacts, `plinko-${cfg.portal}-lobby.png`) });
+  rec.step('the lobby tile\'s three money labels are the pools of 1,000, 5,000 and 10,000', Boolean(drawn), { want, tile: drawn ?? await ev(page, (key) => window.__pk.tileMoney(key), TILE) });
+}
+
+// The scene's own menu, then one of its lines, as a finger does it.
+async function fromMenu(page, line) {
+  const menu = await until(() => ev(page, () => (window.__pk.menuOpen() ? 'open' : window.__pk.pressAt('Canvas/MainGame/btnSetting') && null)), 15_000, 700);
+  return menu === 'open' && await until(() => ev(page, (at) => window.__pk.pressAt(at), `Canvas/PopupBack/content/${line}`).then((r) => r === 'pressed'), 5_000, 200);
+}
+async function popups(page) {
+  const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `plinko-${cfg.portal}-${name}.png`) });
+  const gone = (read) => until(async () => await ev(page, (name) => window.__pk[name](), read) === null, 10_000, 200);
+  // The people of a board go by the bot settings the migrations wrote, in force a minute and a half after them.
+  const inForce = await until(() => query('SELECT now() >= max(effective_at) FROM game.bot_settings_version') === 't', 150_000, 2_000);
+
+  const rankOpened = await fromMenu(page, 'iconBXH');
+  const ranking = await until(async () => { const b = await ev(page, () => window.__pk.ranking()); return b?.rows.length ? b : null; }, 20_000);
+  await page.waitForTimeout(800);
+  await shot('ranking');
+  const won = ranking?.rows.map((r) => digits(r.won)) ?? [];
+  const rankClosed = await ev(page, () => window.__pk.closePopup('PopupXepHangGame')) && await gone('ranking');
+  rec.step('the scene\'s own menu opens the ranking: twenty people, none twice, the most first',
+    Boolean(inForce) && Boolean(rankOpened) && ranking?.gid === 'vgs_270' && ranking.rows.length === 20 && new Set(ranking.rows.map((r) => r.name)).size === 20
+    && won.every((amount, i) => amount > 0 && (i === 0 || amount <= won[i - 1])) && Boolean(rankClosed),
+    { inForce: Boolean(inForce), opened: rankOpened, closed: Boolean(rankClosed), ranking: ranking ? { ...ranking, rows: ranking.rows.length, first: ranking.rows[0], last: ranking.rows.at(-1) } : await ev(page, () => window.__pk.ranking()) });
+
+  const his = spinsOfHis();
+  const betsOpened = await fromMenu(page, 'btnLSC');
+  const bets = await until(async () => { const b = await ev(page, () => window.__pk.bets()); return b?.length ? b : null; }, 20_000);
+  await page.waitForTimeout(800);
+  await shot('history');
+  // T648/LSCPlinkoItem.ts: the net with its sign, "Hoà" for none; a spin that took nothing is "Thử vận may".
+  const comma = (amount) => String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const netOf = (s) => { const net = s.paid - s.totalBet; return net === 0 ? 'Hoà' : `${net > 0 ? '+' : '-'}${comma(Math.abs(net))}`; };
+  const wanted = his.map((s) => ({ sid: ` #${s.sid}`, level: comma(s.stake), bet: s.totalBet === 0 ? 'Thử vận may' : comma(s.totalBet), won: netOf(s), detail: true }));
+  rec.step('the scene\'s own menu opens the bet history: this run\'s three spins newest first, each as the books hold it',
+    betsOpened && his.length === 3 && same(bets, wanted), { opened: betsOpened, drawn: bets ?? await ev(page, () => window.__pk.bets()), wanted });
+
+  const details = [];
+  for (const row of [0, his.length - 1]) {
+    const pressed = await ev(page, (i) => window.__pk.openDetail(i), row);
+    const drawn = await until(() => ev(page, () => window.__pk.betDetail()), 10_000);
+    await page.waitForTimeout(500);
+    await shot(`history-${row === 0 ? 'spin' : 'try'}`);
+    const s = his[row];
+    const want = { sid: `#${s.sid}`, level: comma(s.stake), balls: s.totalBet === 0 ? '0' : String(s.balls), jackpot: comma(s.jackpot), won: comma(s.paid), rows: (s.totalBet === 0 ? 0 : 1) + s.first + s.second };
+    const closed = await ev(page, () => window.__pk.pressHandler('onCloseDetailLSCPlinko')) && await gone('betDetail');
+    details.push({ pressed, drawn, want, ok: pressed && same(drawn, want) && Boolean(closed) });
+  }
+  const betsClosed = await ev(page, () => window.__pk.closePopup('PopupLSCPlinko')) && await gone('bets');
+  rec.step('the detail of the newest spin and of the won try: the session, the bet level, the balls, the jackpot and the win of the books, a line a game',
+    details.every((d) => d.ok) && Boolean(betsClosed), { details, closed: Boolean(betsClosed) });
+
+  const popsOpened = await ev(page, () => window.__pk.pressAt('Canvas/MainGame/BUTTON_LSH'));
+  const pops = await until(async () => { const p = await ev(page, () => window.__pk.pops()); return p?.length ? p : null; }, 20_000);
+  await page.waitForTimeout(800);
+  await shot('pops');
+  const popsClosed = await ev(page, () => window.__pk.closePopup('LSHPlinko')) && await gone('pops');
+  rec.step('the jackpot\'s own button opens its pops: at least five, each a name, a session, a bet level of the game and no less than its seed',
+    popsOpened === 'pressed' && pops?.length >= 5
+    && pops.every((p) => p.name.trim() !== '' && /^#\d+$/.test(p.sid) && [100, 500, 1_000, 5_000, 10_000].includes(digits(p.level)) && digits(p.won) >= 5_000 * digits(p.level))
+    && Boolean(popsClosed), { opened: popsOpened, closed: Boolean(popsClosed), rows: pops?.length, first: pops?.slice(0, 3) ?? await ev(page, () => window.__pk.pops()) });
+}
+
 // A spin through the drop button: the frame sent, the frame told, every ball landed and the round over.
 async function dropThrough(page, label, forMs = 180_000) {
   const ready = await until(async () => { const s = await pk(page); return s?.dropEnabled && s.inPlay === 0 ? s : null; }, 60_000);
@@ -373,6 +484,7 @@ async function main() {
   try {
     // 1, 2.
     await logIn(page);
+    await tileOfLobby(page);
 
     // 3. The tile and the first frame.
     const from = rec.frames.length;
@@ -462,6 +574,9 @@ async function main() {
       && Boolean(wheel.over) && wheel.books?.kind === 1 && gold() === wheel.before - STAKE * BALLS + wheel.books.paid && Boolean(wheelMoney),
       { told: wheel.told ? { iLw: wheel.told.iLw, mLw: wheel.told.mLw, wALw: wheel.told.wALw, wMn1: wheel.told.wMn1, wMn2: wheel.told.wMn2, tWA: wheel.told.tWA } : null,
         charges: middles.map((b) => b.sP), books: wheel.books, ledger: gold(), before: wheel.before, screen: wheel.over ?? await pk(page) });
+
+    // 7. The ranking, the bet history and the jackpot's pops, by the scene's own buttons.
+    await popups(page);
   } finally {
     await browser.close();
   }
