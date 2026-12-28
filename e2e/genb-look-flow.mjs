@@ -7,7 +7,8 @@
 //      A card game: every turn of his played by the client's own buttons, the cheapest that goes on (Xem, Theo, Xếp xong, a card tapped and
 //      played), until a round he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his
 //      rounds gave and took;
-//      Keno's guests: tickets of theirs on its board and lines of theirs in its chat, and not one row of theirs in the books;
+//      Keno's guests: tickets of theirs on its board and lines of theirs in its chat, and not one row of theirs in the books; Tam Hoa's: their
+//      bets beside his in its count and its money, their names in its list of players, their lines in its chat, and no row either;
 //   3. it stands there E2E_LOOK_SECONDS (default 60), a picture taken every third of it: no socket of the game closed, none opened again;
 //   4. no uncaught error, no request refused, nothing the page's own policy blocked;
 //   5. a table of people: one face a person. The lobby draws him by his login's `avatar`, a table by the `a` beside his uid: both the one he
@@ -230,6 +231,33 @@ function installHelpers() {
       return { secondsLeft: Math.round(t.cooldownTime) };
     },
     pressCall(handler) { return this.press(this.buttonWith(handler)) || null; },
+    // Whether a press on it reaches anything: a prefab copied from another game may still name that game's class, which its node does not have.
+    answers(handler) {
+      const button = this.buttonWith(handler);
+      return Boolean(button) && button.clickEvents.some((e) => e.handler === handler && cc.isValid(e.target) && e.target.getComponent(cc.js._getClassById(e._componentId) || e.component));
+    },
+    // The page buttons of Tam Hoa's list as the patch V-TH-2 makes them: calling the popup's own class.
+    mendPages() {
+      const list = this.all('DWPopupPlayerList').find((l) => this.seen(l.node));
+      const events = list ? list.node.getComponentsInChildren(cc.Button).flatMap((b) => b.clickEvents).filter((e) => /^onCLick(Next|Pre)Page$/.test(e.handler)) : [];
+      for (const e of events) e._componentId = cc.js._getClassId(list.constructor);
+      return events.length;
+    },
+    // Tam Hoa's table as the client draws it: who has bet and how much (DWController.updateBetInfo, 11007), the lines of its chat
+    // (DWChatController: rows of a name and its words); and the names of its list of players while that is open (DWPopupPlayerList).
+    tamHoaRoom() {
+      const c = this.all('DWController')[0];
+      const chat = this.all('DWChatController')[0];
+      const list = this.all('DWPopupPlayerList').find((l) => this.seen(l.node));
+      if (!c || !chat) return null;
+      return {
+        list: list ? { page: list.page, pages: list.totalPage } : null,
+        bettors: Number.parseInt(c.totalPlayerBetted.string, 10) || 0,
+        staked: c.totalBetMoney.node.parent.active ? c.totalBetMoney.string : '',
+        lines: chat._listChatItem.filter((x) => x.active && x.userName.string).map((x) => `${x.userName.string}${x.chat.string.trim()}`),
+        players: this.all('DWPopupPlayerListItem').filter((x) => this.seen(x.node) && x.lbName.string).map((x) => ({ name: x.lbName.string, money: x.lbMoney.string })),
+      };
+    },
     // The first room open to the whole house in Xóc Đĩa's list (Mu >= 1000; the client lists them first), pressed as a tap presses its row.
     pressRow() {
       const cell = this.all('TableCellRoomXocDia').filter((c) => c.isValid && this.seen(c.node) && c.data && c.data.Mu >= 1000 && c.data.rid > 0).sort((a, b) => a.index - b.index)[0];
@@ -397,6 +425,41 @@ async function betOnce(page, { lay, positions, label }, shot, step) {
 
 // What a game's guests do on screen, on the tab that shows it: never a row of theirs in the books.
 const GUESTS = {
+  602: async (page, shot, step) => {
+    const room = () => ev(page, () => window.__look.tamHoaRoom()).catch(() => null);
+    const press = (handler) => ev(page, (h) => window.__look.pressCall(h), handler);
+    const full = await until(async () => { const r = await room(); return r && r.bettors >= 5 && digits(r.staked) > 0 && r.lines.length >= 3 ? r : null; }, 150_000, 500);
+    await shot('guests');
+    const opened = await press('onClickedShowMenuBtn');
+    await page.waitForTimeout(600);
+    const asked = await press('onClickedPlayerListBtn');
+    const listed = await until(async () => { const r = await room(); return r && r.players.length >= 5 ? r.players : null; }, 15_000, 500);
+    await page.waitForTimeout(800);
+    await shot('guests-players');
+    // The list to its last page and one back: the client counts its pages by the rows it draws, and cannot leave an empty one. Up to the build
+    // *-2812c its two page buttons call Hắc Hồng's class and do nothing (docs/cong/go88/HOP-DONG-TAM-HOA.md §12, TH6): there they are pressed as
+    // the patch V-TH-2 makes them, and the step says so.
+    const turned = [];
+    const mended = await ev(page, () => window.__look.answers('onCLickNextPage')) ? 0 : await ev(page, () => window.__look.mendPages());
+    const turn = async (handler, by) => {
+      const from = await room();
+      const pressed = await press(handler);
+      const to = await until(async () => { const r = await room(); return r?.list?.page === from.list.page + by && r.players.length > 0 && r.players[0].name !== from.players[0].name ? r : null; }, 8_000, 250);
+      const now = to ?? await room();
+      turned.push(`${to ? '' : `stuck (pressed ${pressed}, was ${from.list.page}/${from.list.pages} ${from.players[0].name}) at `}${now?.list?.page}/${now?.list?.pages}: ${now?.players.length} from ${now?.players[0]?.name}`);
+      return to;
+    };
+    let at = await room();
+    while (at?.list && at.list.page < at.list.pages && turned.length < 20) at = await turn('onCLickNextPage', 1);
+    const last = at;
+    if (last?.list?.page > 1) at = await turn('onCLickPrePage', -1);
+    const leafed = last?.list?.pages > 1 && last.list.page === last.list.pages && at !== null && at.players.length === 24;
+    await press('onCloseClicked');
+    const strangers = Number(query(`SELECT count(*) FROM game.tamhoa_round_player WHERE player_id <> ${playerId}`));
+    return step('its guests: bets beside his, names in the list of players, lines in the chat, no row of theirs in the books',
+      full !== null && Boolean(opened) && Boolean(asked) && listed !== null && leafed && strangers === 0,
+      { bettors: full?.bettors, staked: full?.staked, lines: full?.lines, players: listed?.length, some: listed?.slice(0, 5), turned, deadPageButtonsMended: mended, strangers, ...(full ? {} : { room: await room() }) });
+  },
   2415: async (page, shot, step) => {
     const room = () => ev(page, () => window.__look.kenoRoom()).catch(() => null);
     const full = await until(async () => { const r = await room(); return r && r.tickets.length >= 5 && r.lines.length >= 2 ? r : null; }, 150_000, 1_000);
