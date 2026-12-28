@@ -434,7 +434,7 @@ internal static class SimmsJsonProfile
     /// Aztec 635, ours, whose scene in the released clients still calls its maker's own address: it leaves the list with the client build
     /// that has AZ1 (docs/cong/go88/HOP-DONG-AZTEC.md). A tile leaves the list in the commit that brings its game: GenerationBLobbyTests.
     /// </summary>
-    internal const string TilesUnderMaintenance = "sb_cockfight,sbt_1004,sbt_1000,bop_1,gp-slot-aztec";
+    internal const string TilesUnderMaintenance = "sb_cockfight,sbt_1004,sbt_1000,bop_1";
 
     /// <summary>Lô Đề 302's REST root on the game host (LoDeClassicRest.Prefix).</summary>
     private const string LoDeRestRoot = "/lode";
