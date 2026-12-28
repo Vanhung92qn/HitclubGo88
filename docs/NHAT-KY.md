@@ -164,6 +164,32 @@ Mục mới nhất ở trên cùng.
 - **Dòng công tắc trên trang là `Công tắc {gameId} <b>MỞ</b>`** — chữ bị cắt làm hai nút DOM, nên bài phải quét
   `document.body.textContent` bằng biểu thức chứ không duyệt nút lá (lần chạy đầu trả chuỗi rỗng vì vậy).
 
+## 2026-12-28 — Sư Tử Hộ Vệ (634): bài chơi thử trên client đang phát hành (chat 51, gói 4)
+
+- **`e2e/genb-guardianlions-flow.mjs`** (pha `guardianlions-flow` của `e2e/genb-local.mjs`, thêm một dòng vào `GAMES` của
+  `e2e/genb-reenter-flow.mjs`): 22 bước + 8 phép kiểm cuối + phép kiểm ảnh ký hiệu. Chạy trên bản client **đang phát hành**
+  (`Client/_build/hitclub-2712z`, `go88-2712z`) — 634 không cần bản client mới. **Đạt cả hai cổng**, chạy chung ngăn xếp với
+  `cc30slot-admin` ⇒ trang quản trị **PASS 21/21** (bước lưới xanh: 6 phiên, mỗi phiên vẽ đúng lưới server gửi). Đối soát của
+  worker sạch, lượt bắt kịp của vận hành sạch.
+- **Số đo lượt mua**: popup hiện 9.000 (= `exD.eb` khoá `"1"` × cược thường), `ng {bId:"11"}` trả bước `fg 5, fta 5` ⇒ 5 lượt
+  miễn phí, 0 quay lại, 7 lần chạm; ván số 5 trong sổ `totalBet 9000 / won 9775`; ví 5.013.375 → 5.014.150. Vòng nổ hũ dài hơn
+  nhiều: **30 lượt miễn phí + 1 quay lại**, nổ 1.000.140 = quỹ 1.000.130 + phần của lượt 10, quỹ về mầm. Sổ cái lượt chạy:
+  6 ván, cược 14.000, trả 1.083.390, 5.000.000 → 6.069.390, **0 giao dịch lệch**.
+- 🔴 **Năm điều của client 9775** (chi tiết ở §11 thiết kế): `TotalLineLabel` **bị tắt** — bản này hiện `TotalCreditLabel`
+  ("40 CREDITS") vì bàn mọc 40→100 đường · `DenomLabel` là **xu một đường** (25), không phải 40 credit · nhãn tiền có **dạng
+  ngắn** (`1K` cho 1.000) nên mọi phép so tiền phải đọc hai dạng · **`"E"` là ô RỖNG của client**, không phải ký hiệu thứ 11 —
+  phép kiểm ảnh coi "không ảnh mới đúng" · **dòng lịch sử cược không có cột xu** (prefab để trống nhãn `betDenom` của ô dùng
+  chung T307) nên nó đọc ra `null`; xu chỉ chứng minh được ở thanh cược.
+- 🔴 **Hạn chờ phải rộng cho vòng nổ hũ**: mỗi lượt miễn phí ép ít nhất một Scatter, mà mỗi Scatter lại cho thêm một lượt, nên
+  vòng chạy tới khi sư tử đủ 20 — đo được 22 rồi 30 lượt, quá 300 s trên máy đang chạy nhiều làn. Để **1.200 s** cho bước này.
+  Lượt quay nào cũng có thể còn **nợ quay lại trước khi mở vòng miễn phí** (`s 1 → s 8/ss 81 → s 2`), nên bước đóng băng đi
+  từng bước tới khi `s = 2` và `fRe > 0`, không đoán "bước kế là vòng miễn phí".
+- **Hai lượt hỏng không phải lỗi mã**: một lượt migrator không nối được DB (máy quá tải, checkpoint PostgreSQL 298 s), một lượt
+  cả GameHost mất DB giữa chừng (mọi driver cùng kêu `NpgsqlException: The operation has timed out`) ⇒ chạy lại theo
+  `KTEK-CHUNG.md`, đồng thời nới hạn chờ câu trả lời của một lượt quay lên 45 s/120 s.
+- **Tệp chính**: `e2e/genb-guardianlions-flow.mjs` (mới) · `e2e/genb-local.mjs` · `e2e/genb-reenter-flow.mjs` ·
+  `docs/cong/go88/THIET-KE-SLOT-SU-TU-HO-VE.md` §10–§11. Không mã C#, không migration, không công tắc mới.
+
 ## 2026-12-28 — Sư Tử Hộ Vệ (634): trang quản trị (chat 51, gói 3)
 
 - **Một mục `634` trong `Platform.Admin/web/src/cc30Slots.ts`** và 12 ảnh ở `web/public/cc30/634/` là hết phần mã: trang riêng dưới
