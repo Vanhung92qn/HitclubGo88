@@ -1054,7 +1054,9 @@ async function closedPhase(browser, rec, shots) {
   const urls = [];
   const walk = (v) => (Array.isArray(v) ? v.forEach(walk) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : typeof v === 'string' && /^(https?|wss?):\/\//.test(v) && urls.push(v));
   walk(profile?.body);
-  const offSite = urls.filter((u) => new URL(u).host !== cfg.host);
+  // The security tab's download button: the store and help pages it opens for a player, never fetched by the page (SimmsJsonRest.Totp.cs).
+  const playerLinks = ['https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2', 'https://apps.apple.com/app/google-authenticator/id388497605', 'https://support.google.com/accounts/answer/1066447'];
+  const offSite = urls.filter((u) => new URL(u).host !== cfg.host && !playerLinks.includes(u));
   rec.step('the profile: JSON, its URLs on the site, both sockets with the subprotocol', profile?.http === 200 && urls.length > 0 && offSite.length === 0
     && profile.body?.server_vg?.card_game?.isSubProtocol === true && profile.body?.server_vg?.mini_game?.isSubProtocol === true, { urls: urls.length, offSite });
   const images = rec.captchas.filter((c) => c.auth === 1);
@@ -1136,9 +1138,10 @@ async function closedPhase(browser, rec, shots) {
   // warning over the lobby (PopupWarningPhishing.show → WSLiveGamesHandle.connectWS; Go88 T630, Hitclub T631, :192), about 5 s after the
   // card socket: about when the lobby shows. Its LogIn, reaching the server after the login ended, would be refused with the same 105
   // (LogInRefused), and the page closes every socket at once on the first 105 it reads (onTokenExpired): the sweep never tried, which
-  // step 7 refuses.
+  // step 7 refuses. The profile has the warning off since 17/12 (warningPhishing.active false): no popup, no Live socket, none waited for.
+  const warned = profile.body?.warningPhishing?.active !== false;
   const loggedIn = (f) => f.direction === 'received' && f.type === 1 && f.frame?.[1] === true;
-  const liveBefore = await frameAfter(rec, 0, (f) => f.path === '/ws/live' && loggedIn(f), 30_000);
+  const liveBefore = !warned || await frameAfter(rec, 0, (f) => f.path === '/ws/live' && loggedIn(f), 30_000);
   const socketsBefore = [...new Set(rec.frames.filter(loggedIn).map((f) => f.path))].sort();
   mark = rec.rest.length;
   frames = rec.frames.length;

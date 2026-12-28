@@ -257,7 +257,10 @@ async function play({ game, tile }) {
     if (!step('out through its back button: the lobby again', out.pressed && out.lobby, { ...out, errors: errors.length - before })) { await shot('stuck'); return false; }
     const second = await enter(page, tile);
     await shot('second');
-    const whole = Boolean(second.back) && second.pictures?.dead === 0 && second.pictures.sprites >= Math.floor(first.pictures.sprites * 0.9);
+    // Sprites and spines together: the reels open on symbols drawn at random, some a sprite and some a spine (622: 82 pictures on every
+    // entry, 62 to 71 of them sprites), so the sprites alone fall below nine tenths by chance.
+    const drawn = (p) => p.sprites + p.spines;
+    const whole = Boolean(second.back) && second.pictures?.dead === 0 && drawn(second.pictures) >= Math.floor(drawn(first.pictures) * 0.9);
     if (!step('in again: as many pictures as the first time, every one alive', whole, { first: first.pictures, second: second.pictures })) return false;
     const home = await leave(page);
     if (!step('out again', home.pressed && home.lobby, home)) { await shot('stuck'); return false; }
