@@ -240,6 +240,9 @@ const pageState = (page) => page.evaluate(() => {
       const pictures = [...row.querySelectorAll('.cc-grid img')];
       return {
         id: Number(row.dataset.session),
+        // A gamble round is a session with no spin in it (Cc30SlotPage.tsx marks the row): the server sends no grid for it and
+        // the page draws a dash. Versions without a gamble never carry the mark.
+        gamble: row.dataset.gamble === '1',
         codes,
         lit: row.querySelectorAll('.cc-grid .on').length,
         marks: row.querySelectorAll('.cc-grid .cc-mark').length,
@@ -375,7 +378,7 @@ async function run(page, dir) {
   // are drawn before their pictures have loaded, so the loading is waited for too - otherwise the first read that sees the cells
   // calls every picture broken (it did, 631 on Go88 2026-12-27). A picture that never loads still fails the step below.
   const played = (await until(() => pageState(page).then((st) => (st.sessions.length > 0
-    && st.sessions.every((row) => row.codes.length > 0 && row.broken.length === 0) ? st : null)), STEP_MS, 500))
+    && st.sessions.every((row) => row.gamble || (row.codes.length > 0 && row.broken.length === 0)) ? st : null)), STEP_MS, 500))
     ?? await pageState(page);
   if (played.sessions.length === 0) {
     step(`nobody has played ${GAME} in the span, so no grid is drawn (run the version's own flow in the same stack to see them)`, true, null);
@@ -383,7 +386,9 @@ async function run(page, dir) {
     const served = await gridsOf(page, played.sessions.map((s) => s.id), 1);
     const byId = new Map((Array.isArray(served) ? served : []).map((s) => [s.id, s.steps?.[0]?.grid ?? null]));
     const wrong = played.sessions.filter((drawnSession) => {
-      const grid = byId.get(drawnSession.id);
+      const grid = byId.get(drawnSession.id) ?? null;
+      // A gamble round spins nothing, so the server sends no grid and the page has to draw none rather than an empty frame.
+      if (drawnSession.gamble) return grid !== null || drawnSession.codes.length > 0 || drawnSession.broken.length > 0;
       // The shape is the grid's own, whatever this version spins (a free game can be taller than the paid spin), and a cell the
       // reel does not have comes as code 0 (Cc30SlotGrid.NoCell), which the page draws as nothing: those are left out of both.
       return !grid || grid.cells.length !== grid.reels * grid.rows
@@ -391,11 +396,12 @@ async function run(page, dir) {
         || grid.marks.length !== drawnSession.marks
         || drawnSession.broken.length > 0;
     });
+    const gambles = played.sessions.filter((s) => s.gamble).length;
     step(`every one of the ${played.sessions.length} sessions draws the grid the server sent, and its pictures load`,
-      wrong.length === 0, { wrong: wrong.slice(0, 3), served: Array.isArray(served) ? served.length : served });
+      wrong.length === 0, { wrong: wrong.slice(0, 3), served: Array.isArray(served) ? served.length : served, gambles });
 
-    // A row opened: the paid spin and then the free spins of that session, in order.
-    const first = played.sessions[0];
+    // A row opened: the paid spin and then the free spins of that session, in order. A gamble round has no spin to open.
+    const first = played.sessions.find((s) => !s.gamble) ?? played.sessions[0];
     await page.locator(`.cc-sessions tr[data-session="${first.id}"]`).first().click();
     const opened = await until(() => page.evaluate(() => {
       const steps = [...document.querySelectorAll('.cc-open .cc-step')];
