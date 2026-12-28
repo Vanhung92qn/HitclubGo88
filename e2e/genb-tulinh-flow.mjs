@@ -1113,9 +1113,9 @@ async function main() {
     const jackpotRest = await restAnswer('/jackpothistory/slot', jackpotFrom);
     await page.screenshot({ path: path.join(cfg.artifacts, `tulinh-${cfg.portal}-jackpothistory.png`) });
     const shows = JSON.stringify(jackpotHistory?.labels ?? []);
-    rec.step('the jackpot history popup: jackpothistory/slot answered, the pop listed with its amount and the player\'s own name',
+    rec.step('the jackpot history popup: jackpothistory/slot answered, the pop listed with its amount and the player\'s own name, a full page with the crowd\'s pops',
       openedJackpots === 'pressed' && jackpotRest?.http === 200 && jackpotHistory?.empty === false
-      && shows.includes(popAmount.toLocaleString('en-US')) && shows.includes(displayName),
+      && shows.includes(popAmount.toLocaleString('en-US')) && shows.includes(displayName) && jackpotHistory.labels.length >= 6,
       { opened: openedJackpots, rest: jackpotRest ?? null, history: jackpotHistory, pop: popAmount, displayName });
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.jackpotHistoryClose));
     await page.waitForTimeout(1_200);

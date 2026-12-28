@@ -1315,10 +1315,10 @@ async function main() {
     const jackpotRest = rec.rest.find((r, i) => i >= jackpotFrom && r.path === '/jackpothistory/slot');
     await page.screenshot({ path: path.join(cfg.artifacts, `guardianlions-${cfg.portal}-jackpothistory.png`) });
     const shows = JSON.stringify(jackpotHistory?.rows ?? []);
-    rec.step('the jackpot history popup: jackpothistory/slot answered, the pop listed with its own amount and the player\'s own name',
+    rec.step('the jackpot history popup: jackpothistory/slot answered, the pop listed with its own amount and the player\'s own name, a full page with the crowd\'s pops',
       opened10 === 'pressed' && jackpotRest?.http === 200 && Boolean(jackpotHistory)
       // The jackpot history lists each POP, not what the whole spin paid.
-      && inBooks.every((pop) => jackpotHistory.rows.some((r) => moneyShown(r.won, pop.amount))) && shows.includes(displayName),
+      && inBooks.every((pop) => jackpotHistory.rows.some((r) => moneyShown(r.won, pop.amount))) && shows.includes(displayName) && jackpotHistory.rows.length >= 6,
       { opened: opened10, rest: jackpotRest ?? null, history: jackpotHistory, pops: inBooks.map((pop) => pop.amount), displayName });
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.jackpotHistoryBack));
     await until(async () => !(await ev(page, () => window.__slot.shownAt(window.__slot.AT.jackpotHistory))), 20_000, 250);

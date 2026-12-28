@@ -455,6 +455,9 @@ const BAUCUABONUS_FLOW = phases.includes('baucuabonus-flow');
 const BAUCUAMINI_FLOW = phases.includes('baucuamini-flow');
 // Plinko 608 through the page: its ranking and its jackpot's pops are the crowd's, so the run needs names; the rest of it asks for none.
 const PLINKO_FLOW = phases.includes('plinko-flow');
+// The cc30 slots with a jackpot: their history popup shows the crowd's pops among the real ones (V1129), so the run has a crowd.
+const SLOT_POPS_FLOW = ['witcher', 'ngokhong', 'sacxuanchotet', 'linhchau', 'ankhe', 'sontinhthuytinh', 'ngulong', 'tulinh', 'cunghyphattai', 'cleopatra',
+  'pitchrhythm', 'thongo', 'guardianlions'].some((slot) => phases.includes(`${slot}-flow`));
 // Sicbo Dragon 2407 through the page with its table's guests on (HOP-DONG-SICBO-DRAGON.md §10): its switch opened by the script, its
 // master and its chat on here, and its crowd read from the configuration (below) — not from V1006's row — for the reason Bau Cua Bonus's
 // is: a name is judged by the version in force when ITS stint began, so a database just migrated shows almost nobody for twenty minutes.
@@ -906,7 +909,7 @@ if (BOTS_PHASE || LOOK_FLOW) {
 }
 
 if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW || SICBOSUPER_FLOW
-  || RONGHO3919_FLOW || XIDACH_FLOW || LOOK_FLOW || BAUCUAMINI_FLOW || PLINKO_FLOW) {
+  || RONGHO3919_FLOW || XIDACH_FLOW || LOOK_FLOW || BAUCUAMINI_FLOW || PLINKO_FLOW || SLOT_POPS_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
   // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt
@@ -916,7 +919,8 @@ if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLO
   // 2407 asks for its 13 seats and 90 guests of a reserve of 800 (above): with the two equal a place shows about its Size, and
   // 2420 asks for its 11 and 90 of the same reserve.
   // 2507 asks for its 12 seats and 120 guests of the same 800; 2422 for its 12 seat names, of whom two sit beside a lone player.
-  // A ranking takes its twenty from however many there are (CrowdTop): 4012's own top and 608's board and pops need no more.
+  // A ranking takes its twenty from however many there are (CrowdTop): 4012's own top and 608's board and pops need no more, nor do the
+  // cc30 slots' pops.
   const CROWD = HACHONG_FLOW ? '25000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);
