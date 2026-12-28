@@ -14,12 +14,13 @@
 //   5. "Huỷ lệnh" leaves none waiting, and the row is cancelled (status 3) rather than deleted;
 //   6. the page carries NO auto-lose control (the owner's rule: it lives on the Auto thua page alone) - it only says where to change it;
 //   7. "Auto thua" lists The Witcher (#620); 5% saved, the page's own figure follows it, then 0% put back (game.cc30_slot_lever);
-//   8. the last sessions are drawn with the game's own symbols: every cell the page draws is the cell the server sent for that
+//   8. a version with a jackpot: its virtual jackpot history is on, and its switch turns it off and on again (game.slot_virtual_board);
+//   9. the last sessions are drawn with the game's own symbols: every cell the page draws is the cell the server sent for that
 //      session (GET /api/admin/cc30-slots/<gid>/grids, V963), every picture of them loads, and a row opened shows the free spins
 //      too. Those rows only exist when somebody has played: run the version's own flow in the same stack first
 //      (E2E_PHASES=witcher-flow,cc30slot-admin, ankhe-flow,cc30slot-admin or sontinhthuytinh-flow,cc30slot-admin), and the step
 //      says so when empty;
-//   9. the page at 390 px no wider than the screen; no page error, no 5xx.
+//  10. the page at 390 px no wider than the screen; no page error, no 5xx.
 // Nothing here moves money: the runner reconciles the books once the phase is over.
 //
 // Environment (set by e2e/genb-local.mjs): as plinko-admin.mjs's, plus E2E_CC30_GAME (default 620).
@@ -463,7 +464,25 @@ async function run(page, dir) {
   }
   step('the dial is this admin\'s in the books', psql(`SELECT changed_by FROM game.cc30_slot_lever WHERE game_id = ${GAME}`) === `admin:${process.env.E2E_ADMIN_USER}`, null);
 
-  // 8. The grids of the last sessions: what the page draws against what the server sent.
+  // 8. The virtual jackpot history (V1129), for a version with a jackpot: on from the migration, then off and on again by this admin.
+  const virtualBoard = () => psql(`SELECT enabled::text || '|' || changed_by FROM game.slot_virtual_board WHERE game_id = ${GAME}`);
+  const dial = page.locator('.sl .sl-switch');
+  if (HAS_POOLS) {
+    const first = await until(() => dial.getAttribute('aria-checked').then((on) => (on === 'true' ? on : null)), STEP_MS, 500);
+    step('the page says the virtual jackpot history is on, as the migration left it', first === 'true' && virtualBoard() === 'true|V1129', { page: first, books: virtualBoard() });
+    await dial.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(dir, `cc30slot-admin-${GAME}-virtual.png`) });
+    for (const on of ['false', 'true']) {
+      await dial.click();
+      const stored = await until(() => (virtualBoard() === `${on}|admin:${process.env.E2E_ADMIN_USER}` ? virtualBoard() : null), WAIT_MS, 500);
+      const says = await until(() => dial.getAttribute('aria-checked').then((v) => (v === on ? v : null)), STEP_MS, 500);
+      step(`the virtual jackpot history switched ${on === 'true' ? 'on' : 'off'} from the page, by this admin in the books`, stored !== null && says === on, { page: says, books: virtualBoard() });
+    }
+  } else {
+    step('a version with no jackpot has no virtual jackpot history to switch', (await dial.count()) === 0 && virtualBoard() === '', { books: virtualBoard() });
+  }
+
+  // 9. The grids of the last sessions: what the page draws against what the server sent.
   // The grids come on a read of their own, after the board that named the sessions: wait for them before reading the rows. The cells
   // are drawn before their pictures have loaded, so the loading is waited for too - otherwise the first read that sees the cells
   // calls every picture broken (it did, 631 on Go88 2026-12-27). A picture that never loads still fails the step below.
@@ -517,7 +536,7 @@ async function run(page, dir) {
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
   }
 
-  // 9. On a phone.
+  // 10. On a phone.
   await page.setViewportSize({ width: 390, height: 844 });
   // 🔴 A version with no jackpot draws ONE line where the others draw a row a pool ("Game này không có hũ."), so the count to
   // wait for is the books' rows for a version that has pools and that one line for a version that has none - waiting for 0 rows
