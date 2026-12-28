@@ -371,6 +371,9 @@ có mục mà thiếu `urlHtml` ⇒ `undefined.includes` ném. Vá client L1 (14
 - 🔴 Đừng nối thẳng từ `tv.html`: khung không origin là thứ giữ cho mã bên ngoài không đọc được phiên đăng nhập và máy chủ kia không biết tên
   miền của cổng.
 - Máy chủ kia tắt ⇒ TV báo đang kết nối lại và thử thưa dần (2 giây tới 60 giây). Ván, cược, hũ không đọc gì ở đây.
+- 🔴 **Im từ 29/12** (chủ báo 01:25; đo lúc 01:30 và 02:50): cả năm máy `plz1`…`plz5` mở socket được mà không gửi byte nào, ở cả hai bàn. Trang
+  nguồn đã dời từ `v.hitclubs.irish` sang `v.hitclubs.guru`; mở chính trang đó cũng trống. Lỗi ở nguồn, mã của ta không đổi; nguồn phát lại thì
+  TV tự hiện. Đổi máy chủ thì sửa hai chỗ: `picture.js` và CSP `@genbTvPicture`.
 - Đo 27/12 trên Chrome: từ lúc mở tới khung hình đầu 6,7 giây (2305) và 9,9 giây (2306), phần lớn là chờ khung khoá của luồng; người chơi đã
   chạm trang thì có tiếng ngay, chưa chạm thì phát câm và có nút loa.
 

@@ -14,6 +14,10 @@ The owner's choice, 27/12: HITCLUB's own two dealer tables, playing as the game 
   of the older client that plays both tables this way (`/livestream/taixiulivepre.html`, `/livestream/xocdialive.html`), read as a visitor.
 - Nobody owes us this server. When it stops, the TV says it is connecting again and keeps trying, slower and slower; the rounds, the bets and
   the jackpots go on, none of them reading anything here.
+- **It has been silent since 29/12** (first measured about 01:30, again at 02:50): the socket opens on plz1 to plz5, for both tables, and not one
+  byte comes. v.hitclubs.irish has moved to v.hitclubs.guru; its two pages name the same server and the same streams, and opened in a browser
+  they stand empty too, so the picture stopped at its source. The day it sends again the TV plays by itself; should that page name another
+  server, change `SERVER` in picture.js and `connect-src` of `@genbTvPicture` in `deploy/portal/Caddyfile`, then measure as below.
 - What it sends (measured 27/12): nanocosmos H5Live 4.18, H.264 and AAC in fMP4, 1920 x 1080 at 30 frames a second. The clock in the picture
   was one to eight seconds behind.
 - The player is nanocosmos's own, from its maker's address, version 4 as it stands on the day: no copy of it is in this repository.
