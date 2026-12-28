@@ -22,7 +22,12 @@
 
 /* ---------- sections ---------- */
 .td-section { margin-bottom: 1rem }
-.td-grid2 { margin-bottom: 0 }
+.td-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: .6rem }
+.td-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; align-items: start }
+@media (max-width: 1080px) { .td-grid2 { grid-template-columns: minmax(0, 1fr) } }
+.td-tabs { display: inline-flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: var(--radius-sm); background: var(--surface-2) }
+.td-tab { border: 0; border-radius: 7px; padding: .35rem .7rem; font: inherit; font-size: .84rem; font-weight: 700; color: var(--text-muted); background: transparent; cursor: pointer }
+.td-tab.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(16, 20, 40, .16) }
 .td-grid2 > .td-section { margin-bottom: 1rem }
 .td-title { display: inline-flex; align-items: center; gap: .45rem }
 .td-title img { height: 24px; width: auto }
@@ -184,7 +189,7 @@
 .td-range .input { min-height: 40px; padding: .35rem .6rem; width: auto }
 .td-span { margin: .2rem 0 .6rem }
 .td-period-kpis, .td-bot-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem }
-.td-bot-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: .5rem }
+.td-bot-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .5rem }
 .td-period-kpis > div, .td-bot-kpis > div {
   display: flex; flex-direction: column; gap: .15rem; padding: .55rem .7rem; border-radius: var(--radius-sm);
   background: var(--surface-2); border: 1px solid var(--border-soft); min-width: 0
@@ -263,6 +268,7 @@
   .td-kpis > :first-child { grid-column: 1 / -1 }
   .td-period-kpis, .td-bot-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .td-podium { grid-template-columns: 1fr }
+  .td-podium-card { flex-wrap: wrap }
   .td-odds { grid-template-columns: 1fr }
   .td-pops li { grid-template-columns: auto minmax(0, 1fr) auto }
   .td-pops li > .muted-sm { display: none }

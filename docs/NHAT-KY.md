@@ -15,6 +15,11 @@ Mục mới nhất ở trên cùng.
 - **Họ Rồng Hổ lại có bộ chạy ván** (`RongHoDriver`, `RongHoBetWriter`), lấy từ bản đã xoá ở đợt dọn 2E, bỏ phần hũ. Ván chia bằng `IRongHoDeal` của từng bản, nên khoá và MD5 của 2507 sinh cùng một lần bốc với hai lá bài. Lịch sử cược đọc cửa theo `game_id`: 2507 có 19 cửa, 507 có 7,
   từ cửa 5 trở đi đánh số khác nhau.
 - **Trang Sicbo chỉ đếm "ván có thưởng" ở bản có trả thưởng**; bảng lịch sử rỗng hiện một dòng thay vì một ô hẹp.
+- **Trang chỉnh cầu Rồng Hổ dựng lại** theo đúng bàn của bundle 3919: Rồng trái, Hổ phải, Hoà giữa, mỗi bên một cánh tám cửa; hai đầu thú và bộ 52 lá cắt từ chính bundle (`web/public/ronghoktek/SOURCES.md`). Trang in thêm số nhà cái được hoặc mất nếu ra kết quả đang chọn, tính trên tiền người thật của phiên.
+  Bản đầu có hai lỗi: in tỉ lệ của bản Dual (Hoà 1:9, bản này trả 16), và mượn lớp `bc-*` của trang Bầu Cua. `AdminPaytableTests` nay giữ tỉ lệ của đủ 19 cửa trên trang khớp `RongHoKtekPaytable`.
+- 🔴 **Trang mượn lớp CSS của trang khác thì vỡ im lặng**: trang Bầu Cua vẽ lại ngày 26/12 đã xoá `bc-section-head`, `bc-tab`, `grid-2`; trang Trên Dưới và Rồng Hổ đang dùng chúng nên mất bố cục mà bản dựng vẫn xanh. Trên Dưới nay có lớp riêng (`td-section-head`, `td-tabs`, `td-grid2`); nút Lưu ở trang bot bài lấy lại màu nút chính.
+  Chốt mới `AdminStylesheetTests`: mọi lớp có dấu gạch mà một trang gọi tên phải có trong một tệp css nào đó.
+- **Bài trình chạy phiên Rồng Hổ đỏ khi máy bận**: cửa cược của bài chỉ 1,5 giây, một lệnh cược mất hơn 3 giây khi bộ xử lý ở 100 %. Bài nay thử phiên kế tiếp, và chỉ khi lý do là hết giờ và đồng hồ database đã qua giờ đóng.
 - **Mười bàn Live im từ 04:04 tới 05:13** vì nguồn ngừng gửi ván, cùng lúc ở cả hai cổng. Script deploy của lead nay đi tiếp khi chỉ các bàn Live đứng, và dừng khi có game khác đứng.
 
 ## 2026-12-28 — Linh Châu Ất Tỵ 623: gói 5, chơi thử trên client thật hai cổng (chat 39)

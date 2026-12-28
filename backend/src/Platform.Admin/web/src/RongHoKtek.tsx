@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
-import './baucua.css'
 import './ronghoktek.css'
 
-// Rồng Hổ Ktek (gid 2507, the bundle ktek_rng_3919): one table, on the admin's own cards, tables and labels (light or dark
-// with the system), over the three side plates (public/ronghoktek/Type_*.png) and the 52 card faces
-// (public/ronghoktek/cards) — the Dual client's art, kept for this board when its page went with cleanup 2E; the 3919
-// bundle keeps its own cards in a sprite atlas, which an admin page has no way to read. A card kind is 4 × (rank − 1) + suit (Games.RongHo.Card): rank 1 = A (the lowest) … 13 = K; suit
-// 0 bích · 1 tép (black) · 2 rô · 3 cơ (red). Coup kinds 0..4 as Games.RongHo.CoupKind; gates 1..19 as RongHoKtekGate — this
-// board is NOT the Dual bundle's seven, and from gate 5 on even the ones they share are numbered differently.
-// The lever is for the round running (V104); the board shows the round's real players (V105). No jackpot and no gems here:
-// the Ktek bundle has neither.
+// Rồng Hổ Ktek (gid 2507, the bundle ktek_rng_3919): the table as the client draws it — Rồng blue on the left, Hổ red on the
+// right, Hòa between them, each side's eight gates beside it in the client's own order — over the bundle's two heads
+// and its 52 card faces (public/ronghoktek, SOURCES.md). A card kind is
+// 4 × (rank − 1) + suit (Games.RongHo.Card): rank 1 = A (the lowest) … 13 = K; suit 0 bích · 1 tép (black) · 2 rô · 3 cơ (red).
+// Coup kinds 0..4 as Games.RongHo.CoupKind; gates 1..19 as RongHoKtekGate — this board is NOT the Dual bundle's seven, and from
+// gate 5 on even the ones they share are numbered differently. The lever is for the round running (V104); the board shows the
+// round's real players (V105). No jackpot and no gems here: the Ktek bundle has neither.
 const GID = 2507
 const POLL_MS = 2000
 // The server refuses a lever in a round's last second (V104); the page stops offering it a little before.
@@ -23,43 +21,48 @@ const SUITS: ReadonlyArray<{ symbol: string; red: boolean; file: string; name: s
   { symbol: '♦', red: true, file: 'R', name: 'rô' },
   { symbol: '♥', red: true, file: 'C', name: 'cơ' },
 ]
-// The three sides as the client letters them, Hổ left and Rồng right as on its table.
-const SIDES: ReadonlyArray<{ gate: number; name: string; logo: string; odds: string; tone: string }> = [
-  { gate: 2, name: 'Hổ', logo: 'Type_ho.png', odds: '1:2', tone: 'tiger' },
-  { gate: 3, name: 'Hòa', logo: 'Type_hoa.png', odds: '1:9', tone: 'tie' },
-  { gate: 1, name: 'Rồng', logo: 'Type_rong.png', odds: '1:2', tone: 'dragon' },
+// What a winning gate gives back, the stake included, in ten-thousandths of it. 🔴 A copy of Games.RongHo.Ktek.RongHoKtekPaytable,
+// held to it gate by gate by Games.RongHo.Tests' AdminPaytableTests: the Dual bundle's rates are not this version's.
+const PAYS = { main: 20_000, tie: 160_000, colour: 19_500, highLow: 21_000, suit: 39_000 }
+// What Rồng and Hổ give back on a tie.
+const TIE_REFUND = 5_000
+type Box = { gate: number; face: string; cls: string; pays: number }
+const DRAGON: Box = { gate: 1, face: 'Rồng', cls: 'dragon', pays: PAYS.main }
+const TIGER: Box = { gate: 2, face: 'Hổ', cls: 'tiger', pays: PAYS.main }
+const TIE: Box = { gate: 3, face: 'Hòa', cls: 'tie', pays: PAYS.tie }
+// Each side's eight gates, two a row, in the client's order (the scene R3919L): they stand on that side's own card alone, whoever
+// wins. Tài is a card of 8..13 (8, 9, 10, J, Q, K), Xỉu one of A..6; a 7 loses both.
+const DRAGON_WING: readonly Box[] = [
+  { gate: 9, face: 'Xỉu', cls: 'word', pays: PAYS.highLow },
+  { gate: 8, face: 'Tài', cls: 'word', pays: PAYS.highLow },
+  { gate: 12, face: '♥', cls: 'suit red', pays: PAYS.suit },
+  { gate: 14, face: '♦', cls: 'suit red', pays: PAYS.suit },
+  { gate: 16, face: '♣', cls: 'suit', pays: PAYS.suit },
+  { gate: 18, face: '♠', cls: 'suit', pays: PAYS.suit },
+  { gate: 4, face: 'Đen', cls: 'word black', pays: PAYS.colour },
+  { gate: 5, face: 'Đỏ', cls: 'word crimson', pays: PAYS.colour },
 ]
-// The four colour gates, in THIS bundle's numbering: 4 and 5 are the Dragon's, 6 and 7 the Tiger's.
-const COLOURS: ReadonlyArray<{ gate: number; name: string; red: boolean }> = [
-  { gate: 6, name: 'Hổ Đen', red: false },
-  { gate: 7, name: 'Hổ Đỏ', red: true },
-  { gate: 4, name: 'Rồng Đen', red: false },
-  { gate: 5, name: 'Rồng Đỏ', red: true },
+const TIGER_WING: readonly Box[] = [
+  { gate: 10, face: 'Tài', cls: 'word', pays: PAYS.highLow },
+  { gate: 11, face: 'Xỉu', cls: 'word', pays: PAYS.highLow },
+  { gate: 15, face: '♦', cls: 'suit red', pays: PAYS.suit },
+  { gate: 13, face: '♥', cls: 'suit red', pays: PAYS.suit },
+  { gate: 19, face: '♠', cls: 'suit', pays: PAYS.suit },
+  { gate: 17, face: '♣', cls: 'suit', pays: PAYS.suit },
+  { gate: 7, face: 'Đỏ', cls: 'word crimson', pays: PAYS.colour },
+  { gate: 6, face: 'Đen', cls: 'word black', pays: PAYS.colour },
 ]
-// Tài is a card of 8..13 (8, 9, 10, J, Q, K), Xỉu one of A..6; a 7 loses both.
-const HIGHLOW: ReadonlyArray<{ gate: number; name: string; tone: string }> = [
-  { gate: 10, name: 'Hổ Tài', tone: 'tiger' },
-  { gate: 11, name: 'Hổ Xỉu', tone: 'tiger' },
-  { gate: 8, name: 'Rồng Tài', tone: 'dragon' },
-  { gate: 9, name: 'Rồng Xỉu', tone: 'dragon' },
-]
-// The eight suit gates: the Dragon's then the Tiger's, cơ · rô · tép · bích.
-const SUIT_GATES: ReadonlyArray<{ gate: number; name: string; suit: number; dragon: boolean }> = [
-  { gate: 12, name: 'Rồng Cơ', suit: 3, dragon: true },
-  { gate: 14, name: 'Rồng Rô', suit: 2, dragon: true },
-  { gate: 16, name: 'Rồng Tép', suit: 1, dragon: true },
-  { gate: 18, name: 'Rồng Bích', suit: 0, dragon: true },
-  { gate: 13, name: 'Hổ Cơ', suit: 3, dragon: false },
-  { gate: 15, name: 'Hổ Rô', suit: 2, dragon: false },
-  { gate: 17, name: 'Hổ Tép', suit: 1, dragon: false },
-  { gate: 19, name: 'Hổ Bích', suit: 0, dragon: false },
-]
+const PAYS_OF: ReadonlyMap<number, number> = new Map([DRAGON, TIGER, TIE, ...DRAGON_WING, ...TIGER_WING].map((b) => [b.gate, b.pays]))
+// A rate as the table's own boxes print it (the server's gr): "1 ăn 16", "1 ăn 1,95".
+function rate(units: number): string {
+  return `1 ăn ${(units / 10_000).toLocaleString('vi-VN', { maximumFractionDigits: 4 })}`
+}
 const KINDS: ReadonlyArray<{ kind: number; name: string; tone: string }> = [
-  { kind: 2, name: 'Hổ thắng · lá đen', tone: 'tiger' },
-  { kind: 3, name: 'Hổ thắng · lá đỏ', tone: 'tiger' },
-  { kind: 4, name: 'Hòa', tone: 'tie' },
   { kind: 0, name: 'Rồng thắng · lá đen', tone: 'dragon' },
   { kind: 1, name: 'Rồng thắng · lá đỏ', tone: 'dragon' },
+  { kind: 4, name: 'Hòa', tone: 'tie' },
+  { kind: 2, name: 'Hổ thắng · lá đen', tone: 'tiger' },
+  { kind: 3, name: 'Hổ thắng · lá đỏ', tone: 'tiger' },
 ]
 const GATE_NAMES: Record<number, string> = {
   1: 'Rồng', 2: 'Hổ', 3: 'Hòa',
@@ -77,6 +80,8 @@ const LABELS: Record<number, { name: string; cls: string }> = {
   6: { name: 'TEST', cls: 'test' },
   7: { name: 'VIP', cls: 'vip' },
 }
+
+type Bettor = api.RongHoKtekTable['bettors'][number]
 
 function art(file: string): string {
   return `/ronghoktek/${file}`
@@ -134,9 +139,42 @@ function winningGates(dragon: number, tiger: number): Set<number> {
   else if (rankOf(dragon) <= 6) won.add(9)
   if (rankOf(tiger) >= 8) won.add(10)
   else if (rankOf(tiger) <= 6) won.add(11)
-  won.add(SUIT_GATES.find((g) => g.dragon && g.suit === d)!.gate)
-  won.add(SUIT_GATES.find((g) => !g.dragon && g.suit === t)!.gate)
+  // The suit gates go cơ, rô, tép, bích, the Dragon's then the Tiger's: 12..19.
+  won.add(12 + 2 * (3 - d))
+  won.add(13 + 2 * (3 - t))
   return won
+}
+
+// What the house keeps of the round's real stakes if these two cards come out: the settlement's rule on each player's gates.
+function houseKeeps(bettors: readonly Bettor[], dragon: number, tiger: number): number {
+  const won = winningGates(dragon, tiger)
+  const tie = kindOf(dragon, tiger) === 4
+  let kept = 0
+  for (const b of bettors) {
+    for (const g of b.gates) {
+      const back = won.has(g.gate) ? (PAYS_OF.get(g.gate) ?? 0) : tie && g.gate <= 2 ? TIE_REFUND : 0
+      kept += g.stake - Math.floor((g.stake * back) / 10_000)
+    }
+  }
+  return kept
+}
+// The same over every pair of a coup kind: the least, the mean and the most the house keeps — the shoe still draws the pair.
+function houseOfKind(bettors: readonly Bettor[], kind: number): { least: number; mean: number; most: number } {
+  let least = Infinity
+  let most = -Infinity
+  let sum = 0
+  let pairs = 0
+  for (let d = 0; d < 52; d += 1) {
+    for (let t = 0; t < 52; t += 1) {
+      if (d === t || kindOf(d, t) !== kind) continue
+      const kept = houseKeeps(bettors, d, t)
+      least = Math.min(least, kept)
+      most = Math.max(most, kept)
+      sum += kept
+      pairs += 1
+    }
+  }
+  return { least, mean: Math.round(sum / pairs), most }
 }
 // What a coup kind alone settles: its side, and the winning side's colour. The suits and the ranks are still the shoe's, so
 // no other gate can be called before the cards are dealt.
@@ -158,13 +196,12 @@ function describe(p: { coupKind: number | null; dragonCard: number | null; tiger
 }
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
-type Bettor = api.RongHoKtekTable['bettors'][number]
 
-function CardFace({ card, label }: { card: number | null; label: string }): ReactNode {
+function CardFace({ card, side }: { card: number | null; side: 'dragon' | 'tiger' }): ReactNode {
+  const name = side === 'dragon' ? 'Rồng' : 'Hổ'
   return (
-    <figure className="rh-card">
-      {card === null ? <span className="rh-card-back">?</span> : <img src={cardImage(card)} alt={`${label} ${cardName(card)}`} />}
-      <figcaption>{label}</figcaption>
+    <figure className={`rhk-card ${side}`}>
+      {card === null ? <img src={art('cards/back.png')} alt={`Lá ${name} còn úp`} /> : <img src={cardImage(card)} alt={`${name} ${cardName(card)}`} />}
     </figure>
   )
 }
@@ -234,7 +271,7 @@ export default function RongHoKtek({ onExpired }: { onExpired: () => void }): Re
   const resultWaits = result?.status === 1
   // The kind the round's waiting set result names, shown chosen until another is picked.
   const shownChoice = kind >= 0 ? kind : resultWaits && result.coupKind !== null ? result.coupKind : -1
-  const bettors = table?.bettors ?? []
+  const bettors = useMemo(() => table?.bettors ?? [], [table])
   const settled = round?.status === 3
   const staked = bettors.reduce((s, b) => s + b.stake, 0)
   const returned = bettors.reduce((s, b) => s + (b.returned ?? 0), 0)
@@ -248,6 +285,7 @@ export default function RongHoKtek({ onExpired }: { onExpired: () => void }): Re
     else counts.tiger += 1
   }
   const pairKind = kindOf(dragon, tiger)
+  const ofKind = useMemo(() => (shownChoice >= 0 && bettors.length > 0 ? houseOfKind(bettors, shownChoice) : null), [bettors, shownChoice])
 
   const phase = !round
     ? { cls: 'fail', text: 'Chờ phiên mới' }
@@ -273,114 +311,175 @@ export default function RongHoKtek({ onExpired }: { onExpired: () => void }): Re
     setBusy(true)
     const r = await api.setRongHoKtekResult(GID, choice, null)
     setBusy(false)
-    if (r.ok) { toast('ok', `Đã đặt cầu phiên #${r.value.gn ?? gn ?? '—'}: ${describe(r.value.result)} — áp lúc chốt cược.`); setReload((x) => x + 1) }
+    if (r.ok) { toast('ok', `Đã đặt cho phiên #${r.value.gn ?? gn ?? '—'}: ${describe(r.value.result)}. Áp lúc chốt cược.`); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
-    else if (r.error === 'closed') toast('err', 'Phiên đã chốt cược (hoặc còn dưới 1 giây) — chờ phiên mới rồi đặt lại.')
+    else if (r.error === 'closed') toast('err', 'Phiên đã chốt cược hoặc còn dưới 1 giây. Chờ phiên mới rồi đặt lại.')
     else if (r.error === 'disabled') toast('err', 'Chỉ đặt được khi đăng ký đóng.')
     else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
-    else toast('err', 'Không đặt được cầu.')
+    else toast('err', 'Không đặt được kết quả.')
   }
 
   async function clearCau(): Promise<void> {
     setBusy(true)
     const r = await api.clearRongHoKtekResult(GID)
     setBusy(false)
-    if (r.ok) { toast('info', 'Đã huỷ cầu chờ.'); setReload((x) => x + 1) }
+    if (r.ok) { toast('info', 'Đã huỷ lệnh đang chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
     else toast('err', 'Không huỷ được.')
   }
 
+  const box = (b: Box): ReactNode => (
+    <GateBox key={b.gate} box={b} money={gate(b.gate)} win={winners.has(b.gate)} refund={isTie && b.gate <= 2} over={shown} />
+  )
+
   return (
-    <>
+    <div className="rhk">
       <div className="page-head">
         <div>
           <h1 className="page-title reveal">Rồng Hổ (Hitclub/Go88) — chỉnh cầu</h1>
           <p className="page-sub reveal d1">
-            Mọi lệnh áp cho phiên đang chạy, lúc chốt cược (trước khi lật bài). Tiền trên bàn là tiền người thật; bàn ảo không có trong sổ.
-            Mã MD5 đã công bố KHÔNG đổi theo cầu: phiên bị chỉnh sẽ không khớp mã của chính nó.
+            Lệnh áp cho phiên đang chạy, lúc chốt cược. Phiên bị chỉnh sẽ không khớp mã MD5 đã công bố của chính nó.
           </p>
         </div>
       </div>
 
-      {/* Phiên · đếm ngược */}
-      <div className="card card-pad reveal d2 bc-top">
-        <div className="bc-round">
-          <div className="t-label">Phiên</div>
-          <div className="bc-gn">#{gn ?? '—'}</div>
-          <span className={`pill ${phase.cls}`}>{phase.text}</span>
-        </div>
-        <div className="bc-count">
-          <div className="bc-count-num">{betting ? `${Math.max(0, Math.ceil(left / 1000))}s` : '—'}</div>
-          <div className="bc-progress" aria-hidden><i style={{ width: `${(1 - leftFrac) * 100}%` }} /></div>
-          <div className="muted-sm" style={{ marginTop: '.3rem' }}>{round ? `${money(round.players)} người thật cược` : 'Chưa có phiên'}</div>
-        </div>
-        <div className="bc-jackpot">
-          <div className="t-label">Tiền cược phiên</div>
-          <div className="bc-pot">{money(staked)}</div>
-          <div className="muted-sm">19 cửa · không có hũ</div>
-        </div>
-      </div>
+      <div className="rhk-top reveal d2">
+        {/* The table as the client lays it out: Rồng's gates, the two sides and the tie, Hổ's gates. */}
+        <section className="rhk-felt" aria-label={`Bàn Rồng Hổ, phiên #${gn ?? '—'}`}>
+          <header className="rhk-bar">
+            <div className="rhk-round">
+              <span className="rhk-gn"><small>Phiên</small>#{gn ?? '—'}</span>
+              <span className={`rhk-phase ${phase.cls}`}>{phase.text}</span>
+            </div>
+            <Clock seconds={betting ? Math.max(0, Math.ceil(left / 1000)) : null} left={leftFrac} />
+            <div className="rhk-sum">
+              <small>Tiền người thật</small>
+              <b>{money(staked)}</b>
+              <small>{round ? `${money(round.players)} người` : 'chưa có phiên'}</small>
+            </div>
+          </header>
 
-      {/* Bàn: Hổ · Hòa · Rồng, bốn cửa màu, hai lá */}
-      <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
-        <div className="rh-sides">
-          {SIDES.map((s) => {
-            const g = gate(s.gate)
-            const state = winners.has(s.gate) ? ' rh-win' : isTie && s.gate !== 3 ? ' rh-refund' : ''
-            return (
-              <div key={s.gate} className={`rh-side ${s.tone}${state}`}>
-                <Flag win={winners.has(s.gate)} refund={isTie && s.gate !== 3} />
-                <span className="rh-plate"><img className="rh-logo" src={art(s.logo)} alt={s.name} /></span>
-                <span className="rh-odds">{s.odds}</span>
-                <span className="rh-stake num">{money(g.stake)}</span>
-                <span className="muted-sm">{g.players > 0 ? `${g.players} người thật` : 'không ai'}</span>
+          <div className="rhk-board">
+            <div className="rhk-wing dragon" aria-label="Các cửa của lá Rồng">{DRAGON_WING.map(box)}</div>
+            <div className="rhk-centre">
+              <div className="rhk-cards">
+                <CardFace card={shown ? round.dragonCard : null} side="dragon" />
+                <span className={`rhk-medal ${shownKind !== null ? toneOf(shownKind) : ''}`}>
+                  {shownKind === null ? (betting ? 'Bài úp' : 'Chờ lật') : shownKind === 4 ? 'Hòa' : shownKind <= 1 ? 'Rồng thắng' : 'Hổ thắng'}
+                </span>
+                <CardFace card={shown ? round.tigerCard : null} side="tiger" />
               </div>
-            )
-          })}
-        </div>
-        <div className="rh-row">
-          {COLOURS.slice(0, 2).map((c) => <Colour key={c.gate} colour={c} money={gate(c.gate)} win={winners.has(c.gate)} />)}
-          <div className="rh-result">
-            <div className="rh-cards">
-              <CardFace card={shown ? round.tigerCard : null} label="Hổ" />
-              <CardFace card={shown ? round.dragonCard : null} label="Rồng" />
+              <div className="rhk-main">{box(DRAGON)}{box(TIGER)}{box(TIE)}</div>
             </div>
-            <div className={`rh-outcome ${shownKind !== null ? toneOf(shownKind) : ''}`}>
-              {shownKind !== null ? kindName(shownKind) : betting ? 'Bài úp — lật lúc chốt cược' : 'Chờ lật bài'}
-            </div>
+            <div className="rhk-wing tiger" aria-label="Các cửa của lá Hổ">{TIGER_WING.map(box)}</div>
           </div>
-          {COLOURS.slice(2).map((c) => <Colour key={c.gate} colour={c} money={gate(c.gate)} win={winners.has(c.gate)} />)}
-        </div>
+          <p className="rhk-note">Số trên bàn là tiền người thật; bàn ảo không có trong sổ. Hòa thì cửa Rồng và Hổ được trả lại nửa cược.</p>
+        </section>
 
-        {/* Tài / Xỉu từng bên, rồi tám cửa chất */}
-        <div className="rh-gates" style={{ marginTop: '.75rem' }}>
-          {HIGHLOW.map((g) => <Cell key={g.gate} name={g.name} odds="1:2" tone={g.tone} money={gate(g.gate)} win={winners.has(g.gate)} />)}
-        </div>
-        <div className="rh-gates suits" style={{ marginTop: '.5rem' }}>
-          {SUIT_GATES.map((g) => (
-            <Cell
-              key={g.gate}
-              name={`${g.name} ${SUITS[g.suit].symbol}`}
-              odds="1:4"
-              tone={g.dragon ? 'dragon' : 'tiger'}
-              money={gate(g.gate)}
-              win={winners.has(g.gate)}
-            />
-          ))}
-        </div>
+        {/* The lever, for the round running. */}
+        <section className="card card-pad rhk-ctl">
+          <div className="rhk-head">
+            <h2>Đặt kết quả</h2>
+            <span className="muted-sm">áp cho phiên #{gn ?? '—'}</span>
+          </div>
+          <div className="rhk-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === 'kind'} className={mode === 'kind' ? 'on' : ''} onClick={() => setMode('kind')}>Theo kết cục</button>
+            <button type="button" role="tab" aria-selected={mode === 'cards'} className={mode === 'cards' ? 'on' : ''} onClick={() => setMode('cards')}>Đúng hai lá</button>
+          </div>
+          {mode === 'kind' ? (
+            <>
+              <div className="rhk-kinds">
+                {KINDS.map((k) => (
+                  <button key={k.kind} type="button" className={`rhk-kind ${k.tone}${shownChoice === k.kind ? ' on' : ''}`} aria-pressed={shownChoice === k.kind} onClick={() => setKind(k.kind)}>
+                    {k.kind === 4 ? null : <img src={art(k.kind <= 1 ? 'ic_dragon.png' : 'ic_tiger.png')} alt="" />}
+                    <b>{k.kind === 4 ? 'Hòa' : k.kind <= 1 ? 'Rồng' : 'Hổ'}</b>
+                    <span>{k.kind === 4 ? 'hai lá bằng nhau' : k.kind % 2 === 0 ? 'thắng, lá đen' : 'thắng, lá đỏ'}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="muted-sm">
+                {shownChoice >= 0
+                  ? <>Chắc chắn thắng: <b>{[...gatesOfKind(shownChoice)].map((g) => GATE_NAMES[g]).join(', ')}</b>. Chất và Tài/Xỉu do bài rút ra.</>
+                  : 'Chọn một kết cục; server rút ngẫu nhiên một cặp lá đúng kết cục đó.'}
+              </p>
+              {ofKind ? (
+                <div className="rhk-house">
+                  <span>Nhà cái, trung bình</span>
+                  <b className={ofKind.mean >= 0 ? 'pnl-up' : 'pnl-dn'}>{signed(ofKind.mean)}</b>
+                  <small>từ {signed(ofKind.least)} tới {signed(ofKind.most)}, tuỳ lá rút ra</small>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <div className="rhk-pair">
+                <button type="button" className={`rhk-slot dragon${editing === 'dragon' ? ' on' : ''}`} aria-pressed={editing === 'dragon'} onClick={() => setEditing('dragon')}>
+                  <img src={cardImage(dragon)} alt={cardName(dragon)} /><span>Lá Rồng</span>
+                </button>
+                <span className={`rhk-verdict ${toneOf(pairKind)}`}>{kindName(pairKind)}</span>
+                <button type="button" className={`rhk-slot tiger${editing === 'tiger' ? ' on' : ''}`} aria-pressed={editing === 'tiger'} onClick={() => setEditing('tiger')}>
+                  <img src={cardImage(tiger)} alt={cardName(tiger)} /><span>Lá Hổ</span>
+                </button>
+              </div>
+              <div className="rhk-deck" aria-label={`Chọn lá ${editing === 'tiger' ? 'Hổ' : 'Rồng'}`}>
+                {SUITS.map((s, suit) => (
+                  <div key={s.file} className="rhk-suit">
+                    {RANKS.map((_r, i) => 4 * i + suit).map((card) => {
+                      const other = editing === 'tiger' ? dragon : tiger
+                      return (
+                        <button
+                          key={card}
+                          type="button"
+                          className={(editing === 'tiger' ? tiger : dragon) === card ? 'on' : ''}
+                          disabled={card === other}
+                          onClick={() => (editing === 'tiger' ? setTiger(card) : setDragon(card))}
+                          title={card === other ? `${cardName(card)} đang là lá bên kia` : cardName(card)}
+                        >
+                          <img src={cardImage(card)} alt={cardName(card)} loading="lazy" />
+                        </button>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+              <p className="muted-sm">Thắng: <b>{[...winningGates(dragon, tiger)].sort((a, b) => a - b).map((g) => GATE_NAMES[g]).join(', ')}</b>.</p>
+              {bettors.length > 0 ? (
+                <div className="rhk-house">
+                  <span>Nhà cái, với hai lá này</span>
+                  <b className={houseKeeps(bettors, dragon, tiger) >= 0 ? 'pnl-up' : 'pnl-dn'}>{signed(houseKeeps(bettors, dragon, tiger))}</b>
+                </div>
+              ) : null}
+            </>
+          )}
+          <div className="rhk-actions">
+            <button type="button" className="btn primary" disabled={busy || !canLever || (mode === 'kind' && shownChoice < 0)} onClick={setCau}>
+              Đặt cho phiên #{gn ?? '—'}
+            </button>
+            {resultWaits ? <button type="button" className="btn" disabled={busy} onClick={clearCau}>Huỷ lệnh</button> : null}
+          </div>
+          <div className={`rhk-lever${!result ? '' : result.status === 1 ? ' wait' : result.status === 2 ? ' done' : ' off'}`}>
+            {!result
+              ? `Phiên #${gn ?? '—'} chưa có lệnh: kết quả theo bài xáo, hoặc auto thua.`
+              : result.status === 1
+                ? <>Đã đặt <b>{describe(result)}</b>, chờ chốt cược ({result.createdBy}).</>
+                : result.status === 2
+                  ? <>Đã áp vào phiên #{gn}: <b>{describe(result)}</b>.</>
+                  : <>Lệnh không áp: {result.reason ?? '—'}</>}
+          </div>
+        </section>
       </div>
 
-      {/* Người chơi thật của phiên */}
-      <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
-        <div className="bc-section-head">
-          <span className="t-h">Người chơi thật · phiên #{gn ?? '—'}</span>
+      {/* The round's real players. */}
+      <section className="card card-pad reveal d2 rhk-block">
+        <div className="rhk-head">
+          <h2>Người chơi thật</h2>
           <span className="muted-sm">
-            {bettors.length} người · cược {money(staked)}
-            {settled ? <> · trả {money(returned)} · nhà cái <b className={staked - returned >= 0 ? 'pnl-up' : 'pnl-dn'}>{signed(staked - returned)}</b></> : null}
+            {bettors.length} người, cược {money(staked)}
+            {settled ? <>, trả {money(returned)}, nhà cái <b className={staked - returned >= 0 ? 'pnl-up' : 'pnl-dn'}>{signed(staked - returned)}</b></> : null}
           </span>
         </div>
         <div className="table-wrap">
-          <table className="tbl compact rh-players">
+          <table className="tbl compact rhk-players">
             <thead>
               <tr>
                 <th>Người chơi</th>
@@ -399,165 +498,91 @@ export default function RongHoKtek({ onExpired }: { onExpired: () => void }): Re
             </tbody>
           </table>
         </div>
-        <p className="muted-sm" style={{ margin: '.5rem 0 0' }}>
-          Số dư = ví + két. Kết quả phiên = tiền trả về − tiền cược (có sau khi trả thưởng). Lãi/lỗ trọn đời tính mọi game.
-        </p>
-      </div>
+        <p className="muted-sm rhk-under">Số dư gồm ví và két. Lãi/lỗ trọn đời tính mọi game.</p>
+      </section>
 
-      {/* Chỉnh cầu phiên đang chạy */}
-      <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
-        <div className="bc-section-head">
-          <span className="t-h">Chỉnh cầu · phiên #{gn ?? '—'}</span>
-          <div className="bc-tabs">
-            <button type="button" className={`bc-tab${mode === 'kind' ? ' on' : ''}`} onClick={() => setMode('kind')}>Theo kết cục</button>
-            <button type="button" className={`bc-tab${mode === 'cards' ? ' on' : ''}`} onClick={() => setMode('cards')}>Hai lá đích danh</button>
-          </div>
+      {/* The road. */}
+      <section className="card card-pad reveal d2 rhk-block">
+        <div className="rhk-head">
+          <h2>Soi cầu, {history.length} phiên gần nhất</h2>
+          <span className="rhk-counts">
+            <span><i className="dragon" />Rồng <b>{counts.dragon}</b></span>
+            <span><i className="tie" />Hòa <b>{counts.tie}</b></span>
+            <span><i className="tiger" />Hổ <b>{counts.tiger}</b></span>
+          </span>
         </div>
-        {mode === 'kind' ? (
+        {history.length === 0 ? <p className="muted-sm">Chưa có phiên nào.</p> : (
           <>
-            <p className="muted-sm">
-              Server rút ngẫu nhiên (RNG mật mã) một cặp lá đúng kết cục đã chọn, lúc chốt cược. Kết cục chỉ chốt cửa thắng và
-              màu lá bên thắng — chất lá và Tài/Xỉu vẫn do bài rút ra.
-            </p>
-            <div className="rh-choices">
-              {KINDS.map((k) => (
-                <button key={k.kind} type="button" className={`chip rh-tone ${k.tone}${shownChoice === k.kind ? ' active' : ''}`} onClick={() => setKind(k.kind)}>
-                  {k.name}
-                </button>
-              ))}
+            <div className="rhk-road" aria-label="Bảng cầu, cũ trước">
+              {road.map((h, i) => {
+                const k = kindOf(h.dragonCard, h.tigerCard)
+                return (
+                  <i key={h.gn} className={`rhk-bead ${toneOf(k)}${i === road.length - 1 ? ' last' : ''}`} title={`#${h.gn}: ${kindName(k)}. Rồng ${cardName(h.dragonCard)}, Hổ ${cardName(h.tigerCard)}`}>
+                    {RANKS[Math.max(rankOf(h.dragonCard), rankOf(h.tigerCard)) - 1]}
+                  </i>
+                )
+              })}
             </div>
-            {shownChoice >= 0 ? (
-              <p className="muted-sm" style={{ marginTop: '.5rem' }}>
-                Chắc chắn thắng: {[...gatesOfKind(shownChoice)].map((g) => GATE_NAMES[g]).join(' · ')}.
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <p className="muted-sm">
-              Chọn ô lá rồi chọn lá ở dưới. Kết cục: <b>{kindName(pairKind)}</b> — thắng: {[...winningGates(dragon, tiger)].sort((a, b) => a - b).map((g) => GATE_NAMES[g]).join(' · ')}.
-            </p>
-            <div className="rh-pair">
-              <button type="button" className={`rh-slot${editing === 'tiger' ? ' on' : ''}`} onClick={() => setEditing('tiger')}>
-                <img src={cardImage(tiger)} alt={cardName(tiger)} /><span>Lá Hổ</span>
-              </button>
-              <button type="button" className={`rh-slot${editing === 'dragon' ? ' on' : ''}`} onClick={() => setEditing('dragon')}>
-                <img src={cardImage(dragon)} alt={cardName(dragon)} /><span>Lá Rồng</span>
-              </button>
-            </div>
-            <div className="rh-deck" aria-label={`Chọn lá ${editing === 'tiger' ? 'Hổ' : 'Rồng'}`}>
-              {SUITS.flatMap((_s, suit) => RANKS.map((_r, i) => 4 * i + suit)).map((card) => (
-                <button
-                  key={card}
-                  type="button"
-                  className={(editing === 'tiger' ? tiger : dragon) === card ? 'on' : ''}
-                  onClick={() => (editing === 'tiger' ? setTiger(card) : setDragon(card))}
-                  title={cardName(card)}
-                >
-                  <img src={cardImage(card)} alt={cardName(card)} loading="lazy" />
-                </button>
-              ))}
+            <p className="muted-sm rhk-under">Màu là bên thắng, chữ là lá thắng (hòa: hai lá bằng nhau). Viên có viền là phiên mới nhất.</p>
+            <div className="table-wrap">
+              <table className="tbl compact rhk-last">
+                <thead>
+                  <tr><th>Phiên</th><th>Rồng</th><th>Hổ</th><th>Kết quả</th><th>Cửa thắng</th></tr>
+                </thead>
+                <tbody>
+                  {history.slice(0, 10).map((h) => {
+                    const k = kindOf(h.dragonCard, h.tigerCard)
+                    return (
+                      <tr key={h.gn}>
+                        <td className="rhk-mono">#{h.gn}</td>
+                        <td><span className={`rhk-cardtext${SUITS[suitOf(h.dragonCard)].red ? ' red' : ''}`}>{cardName(h.dragonCard)}</span></td>
+                        <td><span className={`rhk-cardtext${SUITS[suitOf(h.tigerCard)].red ? ' red' : ''}`}>{cardName(h.tigerCard)}</span></td>
+                        <td><span className={`rhk-verdict ${toneOf(k)}`}>{kindName(k)}</span></td>
+                        <td className="muted-sm">{[...winningGates(h.dragonCard, h.tigerCard)].sort((a, b) => a - b).map((g) => GATE_NAMES[g]).join(', ')}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
           </>
         )}
-        <div className="rh-actions">
-          <button type="button" className="btn primary" disabled={busy || !canLever || (mode === 'kind' && shownChoice < 0)} onClick={setCau}>
-            Đặt cầu phiên #{gn ?? '—'}
-          </button>
-          {resultWaits ? <button type="button" className="btn" disabled={busy} onClick={clearCau}>Huỷ cầu</button> : null}
-        </div>
-        <div className={`rh-lever${!result ? '' : result.status === 1 ? ' wait' : result.status === 2 ? ' done' : ' off'}`}>
-          {!result
-            ? `Phiên #${gn ?? '—'} chưa có cầu — kết quả theo bài xáo (hoặc auto-lose).`
-            : result.status === 1
-              ? <>Đã đặt: <b>{describe(result)}</b> — chờ chốt cược ({result.createdBy}).</>
-              : result.status === 2
-                ? <>Đã áp vào phiên #{gn}: <b>{describe(result)}</b>.</>
-                : <>Đã huỷ: {result.reason ?? '—'}</>}
-        </div>
-      </div>
-
-      {/* Soi cầu */}
-      <div className="card card-pad reveal d2" style={{ marginTop: '1rem' }}>
-        <div className="bc-section-head">
-          <span className="t-h">Soi cầu · {history.length} phiên gần nhất</span>
-          <span className="rh-counts">
-            <span><i className="rh-bead tiger">H</i>{counts.tiger}</span>
-            <span><i className="rh-bead tie">T</i>{counts.tie}</span>
-            <span><i className="rh-bead dragon">R</i>{counts.dragon}</span>
-          </span>
-        </div>
-        <div className="rh-road" aria-label="Bảng cầu, cũ trước">
-          {road.map((h) => {
-            const k = kindOf(h.dragonCard, h.tigerCard)
-            return (
-              <i key={h.gn} className={`rh-bead ${toneOf(k)}`} title={`#${h.gn}: ${kindName(k)} — Rồng ${cardName(h.dragonCard)} · Hổ ${cardName(h.tigerCard)}`}>
-                {k === 4 ? 'T' : k <= 1 ? 'R' : 'H'}
-              </i>
-            )
-          })}
-          {history.length === 0 ? <span className="muted-sm">Chưa có phiên nào.</span> : null}
-        </div>
-        {history.length > 0 ? (
-          <div className="table-wrap" style={{ marginTop: '.7rem' }}>
-            <table className="tbl compact">
-              <thead>
-                <tr><th>Phiên</th><th>Hổ</th><th>Rồng</th><th>Kết quả</th><th>Cửa thắng</th></tr>
-              </thead>
-              <tbody>
-                {history.slice(0, 10).map((h) => {
-                  const k = kindOf(h.dragonCard, h.tigerCard)
-                  return (
-                    <tr key={h.gn}>
-                      <td className="num" style={{ textAlign: 'left' }}>#{h.gn}</td>
-                      <td><span className={`rh-cardtext${SUITS[suitOf(h.tigerCard)].red ? ' red' : ''}`}>{cardName(h.tigerCard)}</span></td>
-                      <td><span className={`rh-cardtext${SUITS[suitOf(h.dragonCard)].red ? ' red' : ''}`}>{cardName(h.dragonCard)}</span></td>
-                      <td><span className={`rh-outcome ${toneOf(k)}`}>{kindName(k)}</span></td>
-                      <td className="muted-sm">{[...winningGates(h.dragonCard, h.tigerCard)].sort((a, b) => a - b).map((g) => GATE_NAMES[g]).join(' · ')}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </div>
+      </section>
 
       <div className="toasts">
         {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}${t.leaving ? ' leaving' : ''}`}>{t.text}</div>)}
       </div>
-    </>
-  )
-}
-
-function Colour({ colour, money: m, win }: { colour: { gate: number; name: string; red: boolean }; money: { stake: number; players: number }; win: boolean }): ReactNode {
-  return (
-    <div className={`rh-colour${win ? ' rh-win' : ''}`}>
-      <Flag win={win} refund={false} />
-      <span className={`rh-colour-name${colour.red ? ' red' : ''}`}>{colour.name}</span>
-      <span className="rh-odds">1:2</span>
-      <span className="rh-stake num">{money(m.stake)}</span>
-      <span className="muted-sm">{m.players > 0 ? `${m.players} người thật` : 'không ai'}</span>
     </div>
   )
 }
 
-// One of the twelve gates that have no art of their own: its name, its odds and the real money on it.
-function Cell({ name, odds, tone, money: m, win }: { name: string; odds: string; tone: string; money: { stake: number; players: number }; win: boolean }): ReactNode {
+// The countdown to the close, as a ring that empties.
+function Clock({ seconds, left }: { seconds: number | null; left: number }): ReactNode {
+  const round = 2 * Math.PI * 26
   return (
-    <div className={`rh-cell ${tone}${win ? ' rh-win' : ''}`}>
-      <Flag win={win} refund={false} />
-      <span className="rh-cell-name">{name}</span>
-      <span className="rh-odds">{odds}</span>
-      <span className="rh-stake num">{money(m.stake)}</span>
-      <span className="muted-sm">{m.players > 0 ? `${m.players} người thật` : 'không ai'}</span>
+    <div className={`rhk-clock${seconds === null ? ' idle' : seconds <= 5 ? ' hurry' : ''}`} role="timer" aria-label={seconds === null ? 'Không nhận cược' : `Còn ${seconds} giây`}>
+      <svg viewBox="0 0 60 60" aria-hidden>
+        <circle className="track" cx="30" cy="30" r="26" />
+        {seconds === null ? null : <circle className="left" cx="30" cy="30" r="26" strokeDasharray={round} strokeDashoffset={round * (1 - left)} />}
+      </svg>
+      <b>{seconds ?? '—'}</b>
     </div>
   )
 }
 
-// The win (or, on a tie, the refund) of a gate, as a corner flag.
-function Flag({ win, refund }: { win: boolean; refund: boolean }): ReactNode {
-  return win ? <span className="rh-flag">THẮNG</span> : refund ? <span className="rh-flag refund">HOÀN</span> : null
+// A gate of the table: its face, its rate and the real money on it. Lit when the round's cards won it, dimmed when they did not.
+function GateBox({ box, money: m, win, refund, over }: { box: Box; money: { stake: number; players: number }; win: boolean; refund: boolean; over: boolean }): ReactNode {
+  const state = win ? ' win' : refund ? ' refund' : over ? ' lost' : ''
+  return (
+    <div className={`rhk-gate ${box.cls}${state}`} title={GATE_NAMES[box.gate]}>
+      {box.gate === 1 ? <img className="rhk-beast" src={art('ic_dragon.png')} alt="" /> : box.gate === 2 ? <img className="rhk-beast" src={art('ic_tiger.png')} alt="" /> : null}
+      <span className="rhk-face">{box.face}</span>
+      <span className="rhk-rate">{rate(box.pays)}</span>
+      <span className={`rhk-stake${m.stake > 0 ? ' on' : ''}`}>{money(m.stake)}</span>
+      {m.players > 0 ? <span className="rhk-people">{m.players} người</span> : null}
+      {win ? <span className="rhk-flag">thắng</span> : refund ? <span className="rhk-flag back">hoàn ½</span> : null}
+    </div>
+  )
 }
 
 function PlayerRow({ bettor: b }: { bettor: Bettor }): ReactNode {
@@ -575,8 +600,8 @@ function PlayerRow({ bettor: b }: { bettor: Bettor }): ReactNode {
       <td><span className="ipcell">{b.ip ?? '—'}</span></td>
       <td className="num">{money(b.balance)}</td>
       <td>
-        <div className="rh-bets">
-          {b.gates.map((g) => <span key={g.gate} className="rh-bet">{GATE_NAMES[g.gate] ?? g.gate} <b>{money(g.stake)}</b></span>)}
+        <div className="rhk-bets">
+          {b.gates.map((g) => <span key={g.gate} className="rhk-bet">{GATE_NAMES[g.gate] ?? g.gate} <b>{money(g.stake)}</b></span>)}
         </div>
       </td>
       <td className="num">{money(b.stake)}</td>
