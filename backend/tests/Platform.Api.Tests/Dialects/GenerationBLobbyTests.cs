@@ -411,9 +411,7 @@ public sealed class GenerationBLobbyTests
     /// Every tile a tab shows opens a game of ours or says it is under maintenance (<c>listMaintenance</c>, which the client's
     /// checkLaunchGuards reads before it opens anything, T589/LobbyGameLaunchHandler.ts:120-123), and none does both: a game that comes takes
     /// its tile off the list in its own commit. The history's table has the tile of every game of the switch (GenBAllGamesGuardTests) but the
-    /// two Live tables of the socket live, whose history has ids of its own; the Livestream tile opens the rooms of all ten. One game of ours
-    /// is still under maintenance: Kho Báu Aztec 635, which the released clients cannot reach (their scene calls its maker's address until the
-    /// build with AZ1 is out); it leaves <see cref="AwaitingTheirClient"/> and the list with that build.
+    /// two Live tables of the socket live, whose history has ids of its own; the Livestream tile opens the rooms of all ten.
     /// </summary>
     [Theory]
     [MemberData(nameof(PortalsPathsAndClients))]
@@ -429,20 +427,16 @@ public sealed class GenerationBLobbyTests
         var ours = SimmsJsonRest.AllGamesGames.Values.Select(game => game.ClientId)
             .Concat(["qs_txgo-101", "qs_xocdia-102", "lcvv_10011"])
             .ToHashSet(StringComparer.Ordinal);
-        Assert.All(AwaitingTheirClient, id => Assert.Contains(id, ours));
 
         Assert.True(shown.Count == 71, $"{client}'s tabs show {shown.Count} tiles.");
         Assert.Equal(
-            shown.Where(id => !ours.Contains(id) || AwaitingTheirClient.Contains(id)).Order(StringComparer.Ordinal),
+            shown.Where(id => !ours.Contains(id)).Order(StringComparer.Ordinal),
             Listed("listMaintenance").Order(StringComparer.Ordinal));
 
         // The two the owner put there (28/12).
         Assert.Contains("sb_cockfight", Listed("listMaintenance"));
         Assert.Contains("sbt_1004", Listed("listMaintenance"));
     }
-
-    /// <summary>The tiles of games of ours that no released client can open yet.</summary>
-    private static readonly string[] AwaitingTheirClient = ["gp-slot-aztec"];
 
     /// <summary>
     /// Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): both real lobbies have its tile now, each drawn with a spine of its own lobby

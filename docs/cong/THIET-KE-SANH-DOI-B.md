@@ -222,7 +222,7 @@ Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựn
     khỏi banner.
   - Danh sách có năm bàn Live của nhà (`vgmn_111`…, `vgmn_888`, `vgmn_889`) ⇒ đầu `allGame` thành đúng bản thật.
   - Không game nào ta chạy nằm trong danh sách: Live đời B là `vgmn_110` / `vgmn_109`. Luật C7b chỉ cấm ẩn ô theo công tắc.
-- `listMaintenance` (từ 28/12): các ô không có game nào của ta phía sau, `sb_cockfight,sbt_1004,sbt_1000,bop_1,gp-slot-aztec`. Trang thật không
+- `listMaintenance` (từ 28/12): các ô không có game nào của ta phía sau, `sb_cockfight,sbt_1004,sbt_1000,bop_1`. Trang thật không
   gửi khoá này. Chủ dự án: Đá Gà và Sportsbook tạm bảo trì, chưa làm.
   - Client tách theo dấu phẩy (GCM G :1121-1127, H :1136-1141). Chạm ô thì hiện "Game đang bảo trì" và không mở gì (`checkLaunchGuards`,
     `T589/LobbyGameLaunchHandler.ts:120-123`); kiểm này chạy sau kiểm đăng nhập. Ô vẫn đứng đúng chỗ, hình không đổi.
