@@ -7,8 +7,8 @@
 // slot stack against a real browser.
 //   1. 631's switch opened on this run's database (the worker's game-switch); logged in through the login popup (the captcha's answer
 //      read from the test database); the lobby's balance = the ledger's
-//   2. the lobby's keyed jackpot frame (10000, JsKt - SlotFrames.LobbyKeyedJackpots): kts_9710 carries the FIVE keys its jackpot table
-//      reads (9710_6_GRAND … 9710_9_GRAND and 9710_a_GRAND), each the ledger's pool of that bet level
+//   2. the lobby's keyed jackpot frame (10000, JsKt - SlotFrames.LobbyKeyedJackpots): kts_9710 carries SIX keys, each the ledger's
+//      pool of that bet level: the tile's three labels read 9710_4_GRAND, _7_ and _a_, the lobby's four bet tabs _6_ to _9_
 //   3. the tile kts_9710: the bundle ktek_slotv3_9710 and its scene g9710-VI; the cc30 socket on the site (socket.io 2, /socket.io/),
 //      the join (jg) answered with exD.mb = the ladder of ten and exD.metaDataUser.currentWalletAmount = the ledger; the jackpot
 //      channel's jud with the ten pools; the wallet label = the ledger, the bet label = 1,000, the jackpot label = the pool of the bet
@@ -74,9 +74,9 @@ const LOBBY_JACKPOT_DEFECT = new Map([
 const GAME = 631;
 const TILE = 'kts_9710';
 const SERVICE = '9710';
-// The five keys the lobby's jackpot table reads for this tile, and the bet level each stands for (LobbyJackpotRows.PitchRhythmJackpotLevels,
-// Lobby/jackpotConfig.json:69 with T588/JackpotConfigManager.ts:154-157).
-const LOBBY_KEYS = [[6, '9710_6_GRAND'], [7, '9710_7_GRAND'], [8, '9710_8_GRAND'], [9, '9710_9_GRAND'], [10, '9710_a_GRAND']];
+// The six keys the lobby is told for this tile, and the bet level each stands for (Cc30LobbyTiles.cs): the tile's three labels read
+// 9710_4_GRAND, _7_ and _a_ (Lobby/jackpotConfig.json:69), the lobby's four bet tabs _6_ to _9_.
+const LOBBY_KEYS = [[4, '9710_4_GRAND'], [6, '9710_6_GRAND'], [7, '9710_7_GRAND'], [8, '9710_8_GRAND'], [9, '9710_9_GRAND'], [10, '9710_a_GRAND']];
 // The bet the run stakes. GameConfig9710 declares neither DEFAULT_BET nor DEFAULT_EXTRA_BET, so the scene opens on the first main bet key
 // its ladder sorts to and the extra key "0" (L:2320-2345 _getDefaultBetKey, _getDefaultExtraBetKey) — level 1, 1,000 a spin, betId "10".
 const BET_LEVEL = 1;
@@ -763,11 +763,11 @@ async function main() {
     // 1. What the player came in with: the ledger before a single spin, which step 11 reads the whole run against.
     const startedWith = await logIn(page);
 
-    // 2. The lobby's keyed jackpots: the tile's five keys, each the pool of its own bet level.
+    // 2. The lobby's keyed jackpots: the tile's six keys, each the pool of its own bet level.
     const keyed = await until(() => keyedJackpots(), 30_000, 500);
     const wantKeyed = Object.fromEntries(LOBBY_KEYS.map(([level, key]) => [key, pool(level)]));
     const toldKeyed = keyed?.tiles?.[TILE] ?? null;
-    rec.step(`the lobby's keyed jackpot frame (10000, JsKt): ${TILE} carries its five keys, each the ledger's pool of that bet level`,
+    rec.step(`the lobby's keyed jackpot frame (10000, JsKt): ${TILE} carries its six keys, each the ledger's pool of that bet level`,
       Boolean(toldKeyed) && JSON.stringify(toldKeyed) === JSON.stringify(wantKeyed),
       { told: toldKeyed, ledger: wantKeyed, tiles: keyed?.tiles ? Object.keys(keyed.tiles) : null });
 
