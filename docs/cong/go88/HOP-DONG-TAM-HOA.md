@@ -2,7 +2,7 @@
 
 Ngày: 2026-12-17 · Trạng thái: **lead gốc duyệt 17/12** (làn Bát Môn + Tam Hoa, phiếu lead gốc 2026-12-17), câu trả lời ở mục 16. Hàm
 băm SHA-256 (mục 7), cam kết kiểu A có dấu ván lái (mục 7, 8.2), hệ số 2,94 (mục 2), nhịp mặc định client (mục 4), hũ như đề xuất
-(mục 8.4): lead chốt vì client không có ảnh luật. Mã server: đang làm (mục 15).
+(mục 8.4): lead chốt vì client không có ảnh luật. Mã server xong, gồm khách ảo và chat ảo (mục 8.5).
 
 **Mã nguồn client thắng phiếu** (CLAUDE.md §5): phiếu làn ghi "MD5", client gọi chuỗi là SHA256 và mock gửi 64 hex (mục 7) ⇒ "MD5" của
 phiếu là tóm tắt sai. Hàm băm là SHA-256; **tên ô dây vẫn là `md5`**, không đổi một ký tự (`t.md5` ở DWC:335, 368).
@@ -168,7 +168,7 @@ lúc gửi `11005`:
 | 11010 | `{b: [{eid, v}], sid, aid: 1, iRB: false}` | "Đặt lại" (cược ván trước, DWC:592-607) hoặc "Gấp đôi" (gửi lại đúng cược ván này, DWC:608-628); cả hai chỉ khi client cho cược (DRH:48-57) | `sid` phải là ván đang nhận cược, không thì "Đã hết thời gian đặt cược."; nhận hay từ chối **cả lệnh**. Nhận ⇒ **một khung `11002`** (mục 6.2; câu 8) |
 | 11008 | `{mgs}` | Gửi chat (DCC:113-118; DRH:34-40) | Luật chat socket mini như Bát Môn (độ dài, lọc chữ, nhịp 3 tin / 5 s ⇒ "Bạn đang chat quá nhanh"). Gửi `11008` cho mọi người đang nghe, kể cả người gửi |
 | 11011 | `{}` | Nút lịch sử hũ (DMM:31-36; DRH:58-63) | Trả `11011` (mục 6.7) |
-| 11016 | `{pS: 25, pI}` | Danh sách người chơi, trang `pI` từ 0 (DMM:37-42; DPL:49-68; DRH:64-71) | Trả `11016` (mục 6.6) |
+| 11016 | `{pS: 25, pI}` | Danh sách người chơi, trang `pI` từ 0 (DMM:37-42; DPL:49-68; DRH:64-71) | Trả `11016`, mỗi trang 24 người (mục 6.6) |
 
 `aid`, `iRB`: đọc và bỏ qua. Mọi `11002`, `11010` đều có trả lời (nhận hoặc khung lỗi), không bao giờ im lặng.
 
@@ -212,10 +212,9 @@ Quy ước chung [ĐỊNH NGHĨA, theo client]:
 mới [ĐỊNH NGHĨA]. Client không có số theo từng cửa trước `11006`.
 
 **Một chỗ đọc đám đông** (lead, câu 9): mọi số "của bàn" — `tbU`/`tbM` (`11007`), `rs.b[].v`/`pc` (`11006`), `pc`/`bm` (`11000` gS 3) —
-và danh sách người chơi `11016` (mục 6.6) đọc qua **một** giao diện của host. Bây giờ nó chỉ đếm người thật từ DB; một bước sau (đám đông
-ảo cho 601/602 theo khuôn phiếu B của MD5) cộng thêm phần ảo **ở đúng chỗ đó**, không sửa nghiệp vụ tiền. `11002` (tiền của chính mình,
-cộng dồn 3 cửa, mục 6.2) đọc DB của người đó, không qua chỗ này: phần ảo không bao giờ là cược của người thật. Bây giờ **không** làm phần
-ảo.
+và danh sách người chơi `11016` (mục 6.6) đọc qua **một** giao diện của host (`ITamHoaTableFigures`). Từ 29/12 khách ảo (mục 8.5) được cộng
+**ở đúng chỗ đó**, không sửa nghiệp vụ tiền. `11002` (tiền của chính mình, cộng dồn 3 cửa, mục 6.2) đọc DB của người đó, không qua chỗ này:
+phần ảo không bao giờ là cược của người thật.
 
 ### 6.4 Mở ván `11005` và kết quả `11006`
 
@@ -243,8 +242,10 @@ hiện dòng của mình: chỉ vẽ khung tới (DCC:134-137).
 
 ### 6.6 Danh sách người chơi `11016` (chỉ gửi người hỏi)
 
-`{cmd: 11016, tC, ps: [{dn, m, a}]}` (DPL:36-44; DPI:19-30): `tC` tổng người đang nghe (gồm mình), `ps` = trang `pI` cỡ `pS`, xếp theo `m`
-giảm dần [ĐỊNH NGHĨA]. `a` = tên khung trong atlas `avarta_592daeaf` (prefab `contentPLayerList.prefab:249-250`) — cùng atlas với Bát
+`{cmd: 11016, tC, ps: [{dn, m, a}]}` (DPL:36-44; DPI:19-30): `tC` tổng người đang nghe (gồm mình) và khách ảo của ván, `ps` = trang `pI`,
+xếp theo `m` giảm dần [ĐỊNH NGHĨA]; `m` của khách ảo là số bịa (mục 8.5). 🔴 Mỗi trang **24 người**, dù client xin `pS: 25`: client vẽ 24
+hàng và đếm số trang theo 24 (`TamHoaWire.MostPerPage`; mục 12, TH3).
+`a` = tên khung trong atlas `avarta_592daeaf` (prefab `contentPLayerList.prefab:249-250`) — cùng atlas với Bát
 Môn: `Avatar{n − 1}` cho avatar n ∈ 1..60, ngoài khoảng `Avatar0`. Khung không có ⇒ ảnh trống, không lỗi.
 
 ### 6.7 Lịch sử hũ `11011` (chỉ gửi người hỏi)
@@ -361,12 +362,31 @@ vào `AutoLose.tsx`, trang Tam Hoa không có ô auto thua.
   góp, không nổ: bài xanh mà không chứng minh gì).
 - Mẫu nổ = kết quả g và slot `[g, g, g, g]` (màn chúc mừng theo màu `rs`, DWC:739-748; lịch sử hũ chia ba loại theo `rs[0]` 1..3,
   DLH:38-44). Lệnh nổ của admin (cửa g) áp vào ván đang nhận cược.
-- Chia: mọi người thật cược cửa g, theo tiền cược (`JackpotShares.Split`). Không bàn ảo ⇒ không khách ảo. Không ai cược g ⇒ lệnh huỷ
-  (`THIET-KE-HU.md` §4).
+- Góp và chia tính cả tiền khách ảo đã hiện tới lúc đóng (`JackpotClose`, mục 8.5): hũ lên sau mọi ván, kể cả ván chưa ai thật cược. Chia
+  cho mọi người cược cửa g theo tiền cược (`JackpotShares.Split`); suất của khách ảo chỉ hiện ở lịch sử hũ, không một đồng nào ra khỏi nhà
+  cái. Không ai, kể cả khách ảo, cược g ⇒ lệnh huỷ (`THIET-KE-HU.md` §4).
 - Tiền: suất người thật trả bằng một giao dịch `JackpotPop` (RK 24) từ `HouseCapital`, **trước** giao dịch quyết toán ván.
 - Người cược cửa nổ thắng cả tiền ván (`× 2,94`) lẫn suất hũ; `wm` và `jpV` gửi riêng (mục 6.4).
 - Số hũ trên dây: `tJpV` (`11000`) và `JNV` (`11006`) **luôn gửi**, kể cả khi hũ tắt (client đọc không kiểm, DWC:305, 502, 507). Giá trị là
   số hũ "đang hiện": giữa lúc trả suất hũ và `11006` vẫn là số trước khi nổ (bài học điểm 3 của Bát Môn, `ReadShownPoolAsync`).
+
+### 8.5 Khách ảo và chat ảo ([`../../THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16; 29/12, V1130)
+
+Chỉ để hiển thị: khách ảo không có ví, không dòng cược, không bút toán. Cần gạt của admin (đặt kết quả, auto thua) và số liệu nhà cái chỉ
+tính tiền thật. Khuôn chép của Bát Môn (đặt cược, hũ) và Hắc Hồng (chat).
+- **Ai**: tên đám đông (`identity.player` loại 3) mà `CrowdNames` chia cho game 602: 300 khách lúc đông nhất, mỗi người ở 15 phút, lên xuống
+  theo giờ trong ngày. Danh sách giữ nguyên trong một ván. Tiền hiện ở `11016` do mã suy từ id người đó (200 nghìn tới 2 tỷ, đa số ít tiền),
+  trôi chậm trong 10 %, trừ tiền đã đặt trong ván và cộng tiền về khi ván trả.
+- **Đặt**: 85 % khách đặt mỗi ván, phần lớn một cửa, số ít hai hoặc ba, bằng phỉnh của bàn, rải trong 90 % đầu giờ cược; mỗi ván có cửa
+  đông hơn cửa khác. Kế hoạch gieo từ mã ván và id khách ⇒ mọi host ra cùng một bàn, và **không nhìn** kết quả hay cược của ai.
+- **Chat**: câu tự ghép kiểu gõ thật (không dùng câu nhanh có sẵn của client), 600 câu mỗi giờ lúc đông nhất, nói cả khi phòng trống. Một
+  phần tư số tên là người hay nói, mỗi người một giọng. Câu đi theo cửa mình đặt, cầu, hũ, thắng thua của chính khách đó; không lặp câu
+  trong 60 câu gần nhất. 🔴 Không nói gì về kết quả trước khi bánh dừng (14 s sau `11006`). Chỉ host đang giữ lease nói.
+- **Hũ**: `TamHoaVirtualTable.ShownToTheClose` đưa tiền đã hiện lúc đóng vào `CloseAsync`. Host chưa đọc được tên khách thì trả "không biết"
+  (`null`): ván đó không góp và không quyết lệnh nổ, tiền ván vẫn chạy; ván sau quyết.
+- **Chỉnh**: dòng 602 ở trang admin "Bot & bàn ảo": số khách, thời gian ở, % đặt, nhịp chat, đua top. Trang Tam Hoa hiện khách ảo và tiền ảo
+  từng cửa bên cạnh tiền thật (`virtual` của `game.tamhoa_admin_table`, V1131). Công tắc cứng `TamHoa:Bots:Enabled` (compose); tắt thì bàn
+  chỉ còn người thật.
 
 ## 9. Số dư
 
@@ -415,9 +435,10 @@ thứ tự `317`/`11006` như pha `batmon-wire`].
 |---|---|---|---|
 | TH1 | 🔴 **Mã thương hiệu**: profile cổng lúc đó không gửi `app_info` (từ 26/12 gửi `app_info.brandCode` = `bc114102`, nên lỗi này không còn dù chưa vá client) ⇒ `getBrandCodeConfig()` ném TypeError (RMC:5-7). Tam Hoa đọc 5 chỗ: DCC:22 (`_initUI` lúc nạp scene), DCF:15, :19 (danh sách phỉnh), DMD:36 (mỗi `11000`/`11005`/`11006`), DPI:24 ⇒ **không mở được game** | RMC:5-7; 4 tệp trên | Vá **V-TH-1**: 5 chỗ đọc `getBrandCodeConfig()` → `getBrandCodeConfigOrG0()` (hàm đã có, RMC:10-13, vá V-BCB-4 của 3012) và 4 dòng import (DCC:6, DCF:3, DMD:6, DPI:2). Cổng rơi vào nhóm G0: phỉnh 1K…50M (DCF:11), khung chat `chatPrefabHit` (DCC:27). Kiểm: `grep -c "getBrandCodeConfig()"` trên 4 tệp = 0, toàn `assets` 41 → 36. **Lead (câu 11): vào gói client X**; đã phát hành 26/12, vá ở một chỗ thay cho năm (`VA-CLIENT.md` hai cổng); 602 mở cùng ngày |
 | TH2 | `htr` rỗng lúc đăng ký ⇒ `push` rồi `shift` giữ mảng rỗng: bảng soi cầu trống tới lần đăng ký sau | DWC:351-354, 477-481 | Chỉ xảy ra trước ván đầu. Không vá |
-| TH3 | Danh sách người chơi xin trang 25 người, hiện 24 và tính số trang theo 24 ⇒ người thứ 25 của mỗi trang không hiện | DPL:39-44, 55, 65; `DW_PopupPlayerList.prefab:973` | Server theo `pS` của client. Chỉ lộ khi > 24 người nghe. Không vá |
+| TH3 | Danh sách người chơi xin trang 25 người, vẽ 24 và tính số trang theo 24. Phát đúng 25 thì người thứ 25 của mỗi trang không hiện, và trang cuối có lúc rỗng (vd. 49 người: 3 trang, trang 3 bắt đầu từ người 51); từ trang rỗng client không lùi lại được (DPL:62: mảng rỗng thì không hỏi) | DPL:39-44, 49-68; `DW_PopupPlayerList.prefab:973` | **Server phát 24 người một trang** (29/12, khi bàn có khách ảo; mục 6.6). Không cần vá client. Các danh sách cùng kiểu đã quét, đều khớp: Bát Môn 25/25, Hắc Hồng 25/25, Cò Quay Nga 10/10, Bầu Cua Bonus nhận cả 200 người rồi tự chia trang |
 | TH4 | Rời game gửi `slotMachinePlugin` `1301` với gid 88 (Hắc Hồng — game Tam Hoa được nhân bản ra) | DWC:564; SRH:27-33 | Server bỏ qua, ghi log, không trả lời (`SocketSession.cs:774-779`). Không vá, **không đổi hành vi** (lead). Chú thích `backend/src/Platform.GameHost/Games/Slots/SlotCommands.cs:34` ("1301: không đường nào của client gửi") sai: sửa ở bước 4; log ồn thì chỉ hạ mức log |
 | TH5 | Nút "chi tiết" của dòng lịch sử cược trỏ vào khung chi tiết của Hắc Hồng; nút ẩn trong prefab | `DW_PopupLSC.prefab`; DLC:23-27 | Tính năng chết, không lỗi. Không vá |
+| TH6 | Hai nút lật trang của danh sách người chơi gọi lớp `HHPopupPlayerList` của Hắc Hồng, mà node của popup chỉ có `DWPopupPlayerList` ⇒ bấm không có gì xảy ra, chỉ xem được 24 người đầu (prefab chép từ Hắc Hồng, sót hai chỗ) | `DW_PopupPlayerList.prefab:1440, 1499` | Vá client **V-TH-2**: `_componentId` của hai sự kiện → `0ce5cOnANtDOJnlWOxoM0/n` (lớp của popup, như hai nút đóng ở `:1021`, `:1373`), cả hai cổng. Vào gói client kế tiếp sau `*-2812c` |
 
 ## 13. Không có bản Sunwin
 
@@ -481,8 +502,8 @@ Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Tam Hoa
    `jpV` riêng: DWC:459-466 (đọc), 497-504 (màn chúc mừng trước tiền thắng), 750-754 (nhãn chúc mừng chạy số `jpV`).
 8. **`11010` trả bằng một khung `11002`** (đủ 3 cửa, cộng dồn): client không có nhánh `11010` (mục 6.2)? — **Lead: đồng ý.**
 9. **Không đuổi** (`11021`, `11023`), không `11020`, `11022`; không bàn ảo, không bot chat (như Bát Môn)? — **Lead: đồng ý** cho TH1–TH8.
-   Một bước sau sẽ thêm đám đông ảo cho 601/602 theo khuôn phiếu B của MD5 ⇒ số của bàn và `11016` đọc qua MỘT chỗ (mục 6.3); không làm
-   phần ảo bây giờ.
+   Một bước sau sẽ thêm đám đông ảo cho 601/602 theo khuôn phiếu B của MD5 ⇒ số của bàn và `11016` đọc qua MỘT chỗ (mục 6.3). **Làm ngày
+   29/12** (lượt 50): khách ảo và chat ảo, mục 8.5.
 10. **AK 78 `TamHoaRoundEscrow`, RK 40 `TamHoaRound`**: còn trống trên main `4ce222654` (cuối là AK 77, RK 39 của Bát Môn). — **Lead: còn
     trống trên main `41504660a`**; lead kiểm lại lúc gộp.
 11. **Vá client V-TH-1** (mã thương hiệu, mục 12): bắt buộc để mở game. Vào gói client nào? — **Lead: gói client X.** Đặc tả ở `VA-CLIENT.md`
