@@ -344,9 +344,11 @@ Hitclub `T833/C6_BrandAvatarService.ts:12-18`, hai bản giống hệt nhau; b�
 🔴 **Khoá `enviroment` chỉ được ghi ở hai chỗ, cả hai đều không chạy ở cổng của ta**: `versionInfo.brand` khi hồ sơ **có**
 `versionInfo` (Go88 `T592/LoadingScene.ts:825` và `T592/LoadingSceneWebcc.ts:467`; Hitclub `:849` và `:483`) — hồ sơ của cả hai
 cổng không có `versionInfo`; và `"test"` khi `enviromentName` chứa "test" (Go88 `LoadingSceneWebcc.ts:442`, Hitclub `:451`) —
-tên môi trường của ta không chứa "test". Nên trên một trình duyệt sạch, atlas avatar của C6 rơi về **102 ở CẢ HAI cổng**.
-Chat 04 đo thấy 103 trên Hitclub trong editor Preview: muốn chốt thì đọc thẳng `localStorage.enviroment` trên **bản build**,
-vì một lượt chạy cũ để lại khoá trong localStorage của cùng hồ sơ trình duyệt là đủ để ra 103.
+tên môi trường của ta không chứa "test". Nên trước AZ1, atlas avatar của C6 rơi về **102 ở CẢ HAI cổng** — chat 04 đo trên bản sao, trình duyệt sạch:
+`localStorage.enviroment` là `null` ở cả hai cổng. **AZ1 đã vá**: ngay sau khi dựng dịch vụ, panel đặt lại brand theo tên
+cổng của chính client — `this.avatars.brand = GameConfigManager.getInstance().enviromentName.includes("hit") ? "103" : "102"`
+(Hitclub `T783/C6_AZTEC_BalancePanel.ts:59`, Go88 `T782/C6_AZTEC_BalancePanel.ts:59`) ⇒ sau AZ1: Hitclub 103, Go88 102, đo trên
+bản sao. Khoá `enviroment` vẫn không ai ghi; AZ1 không đụng `C6_BrandAvatarService`.
 
 Tới khi một bản client mang AZ1, bài e2e chạy trên một bản chỉ thay đúng hai đoạn trên (như chat 04 đã làm cho RS1). Công
 tắc 635 mở **cùng** bản client ấy.
