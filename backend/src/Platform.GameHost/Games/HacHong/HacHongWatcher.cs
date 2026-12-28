@@ -42,12 +42,13 @@ internal sealed class HacHongWatcher : IZoneWatch
     // 1 while a retry of its table waits out its pause.
     private int _retrying;
 
-    public HacHongWatcher(HacHongNarrator narrator, IZoneWatches zone, long playerId, string displayName)
+    public HacHongWatcher(HacHongNarrator narrator, IZoneWatches zone, long playerId, string displayName, short? avatarId)
     {
         _narrator = narrator;
         _zone = zone;
         PlayerId = playerId;
         DisplayName = displayName;
+        AvatarId = avatarId;
         Codec = zone.PushCodec;
     }
 
@@ -57,6 +58,9 @@ internal sealed class HacHongWatcher : IZoneWatch
 
     /// <summary>The player's display name, as its session has it: the client finds its own entries by it.</summary>
     public string DisplayName { get; }
+
+    /// <summary>The avatar the player picked, as its session has it (null: none), so its seat shows the face the lobby shows.</summary>
+    public short? AvatarId { get; }
 
     /// <summary>The frame type the zone logged in with: everything narrated to it is encoded in it.</summary>
     public WebSocketMessageType Codec { get; }

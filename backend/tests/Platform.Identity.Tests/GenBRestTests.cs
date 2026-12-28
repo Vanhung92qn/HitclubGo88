@@ -523,7 +523,7 @@ public sealed class GenBRestTests(PostgresFixture fixture)
         Assert.Equal("OK", root.GetProperty("status").GetString());
         Assert.Equal(200, root.GetProperty("code").GetInt32());
         var data = Assert.Single(root.GetProperty("data").EnumerateArray());
-        AssertKeys(data, "session_id", "token", "token2", "username", "fullname");
+        AssertKeys(data, "session_id", "token", "token2", "username", "fullname", "avatar");
         Assert.Equal(username, data.GetProperty("username").GetString());
         Assert.Equal(displayName, data.GetProperty("fullname").GetString());
         return new GenBSession(

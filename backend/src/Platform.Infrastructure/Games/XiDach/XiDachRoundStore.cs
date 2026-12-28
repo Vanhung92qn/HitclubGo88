@@ -439,19 +439,24 @@ public sealed partial class XiDachRoundStore(
             .Distinct()
             .ToArray();
         var names = new Dictionary<long, string>();
+        var avatars = new Dictionary<long, short>();
         if (people.Length > 0)
         {
-            await using var read = sql("SELECT id, display_name FROM identity.player WHERE id = ANY ($1)");
+            await using var read = sql("SELECT id, display_name, avatar_id FROM identity.player WHERE id = ANY ($1)");
             read.Parameters.Add(Bigints(people));
             await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 names[reader.GetInt64(0)] = reader.GetString(1);
+                if (!reader.IsDBNull(2))
+                {
+                    avatars[reader.GetInt64(0)] = reader.GetInt16(2);
+                }
             }
         }
 
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new XiDachTableRead(clock, table, seats, round, names) { Guests = guests };
+        return new XiDachTableRead(clock, table, seats, round, names) { Avatars = avatars, Guests = guests };
     }
 
     /// <summary>The tables' counters (<c>seq</c>) and the database's clock: what a narrator looks at each tick before reading a table whole.</summary>

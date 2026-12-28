@@ -96,10 +96,10 @@ internal sealed partial class RussianRouletteNarrator(
     public long? Pool => Volatile.Read(ref _told)?.Pool;
 
     /// <summary>Work loop of the zone's socket, its 8000: a watcher for the zone from now on, in place of the one it had.</summary>
-    public RussianRouletteWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public RussianRouletteWatcher Watch(long playerId, string displayName, short? avatarId, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new RussianRouletteWatcher(this, zone, playerId, displayName);
+        var watcher = new RussianRouletteWatcher(this, zone, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
@@ -155,7 +155,7 @@ internal sealed partial class RussianRouletteNarrator(
         var holding = phase == RussianRoulettePhase.Waiting
             ? RussianRouletteHolding.Nothing
             : await database.BoundedAsync(token => store.ReadHoldingAsync(round.Id, watcher.PlayerId, token), cancellationToken);
-        var me = await figures.ReadPlayerAsync(watcher.PlayerId, watcher.DisplayName, cancellationToken);
+        var me = await figures.ReadPlayerAsync(watcher.PlayerId, watcher.DisplayName, watcher.AvatarId, cancellationToken);
         RussianRouletteResult? result = null;
         if (phase == RussianRoulettePhase.Payout)
         {
@@ -186,12 +186,12 @@ internal sealed partial class RussianRouletteNarrator(
     /// table's figures have them; <paramref name="size"/> the client's <c>pS</c>, at most <see cref="RussianRouletteWire.MostPerPage"/>.
     /// </summary>
     public async Task<(int Count, IReadOnlyList<RussianRoulettePlayer> Page)> PlayersAsync(
-        long askerId, string askerName, int page, int size, CancellationToken cancellationToken)
+        long askerId, string askerName, short? askerAvatar, int page, int size, CancellationToken cancellationToken)
     {
-        var watching = new Dictionary<long, string> { [askerId] = askerName };
+        var watching = new Dictionary<long, (string Name, short? Avatar)> { [askerId] = (askerName, askerAvatar) };
         foreach (var watcher in _watchers.Keys)
         {
-            watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            watching.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         var all = await figures.ReadPlayersAsync(watching, cancellationToken);

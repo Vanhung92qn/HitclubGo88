@@ -93,10 +93,10 @@ internal sealed partial class LongTuNarrator(
     public ImmutableArray<LongTuPast> Road => Volatile.Read(ref _told)?.History ?? [];
 
     /// <summary>Work loop of the zone's socket, its 15000: a watcher for the zone from now on, in place of the one it had.</summary>
-    public LongTuWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public LongTuWatcher Watch(long playerId, string displayName, short? avatarId, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new LongTuWatcher(this, zone, playerId, displayName);
+        var watcher = new LongTuWatcher(this, zone, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
@@ -185,12 +185,13 @@ internal sealed partial class LongTuNarrator(
     /// Everyone at the table — every player watching here, once, the asker among them —, the richest first (15016, §6.7), as the table's
     /// figures have them. The client says "nobody is here" when the list holds one or none, so the asker is always in it.
     /// </summary>
-    public async Task<IReadOnlyList<LongTuSeat>> PlayersAsync(long askerId, string askerName, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<LongTuSeat>> PlayersAsync(
+        long askerId, string askerName, short? askerAvatar, CancellationToken cancellationToken)
     {
-        var watching = new Dictionary<long, string> { [askerId] = askerName };
+        var watching = new Dictionary<long, (string Name, short? Avatar)> { [askerId] = (askerName, askerAvatar) };
         foreach (var watcher in _watchers.Keys)
         {
-            watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            watching.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         return await figures.ReadSeatsAsync(watching, view.Current, view.DatabaseNow ?? time.GetUtcNow(), cancellationToken);
@@ -686,10 +687,10 @@ internal sealed partial class LongTuNarrator(
     /// </summary>
     private async Task<ImmutableArray<LongTuSeat>> ReadSeatsAsync(CancellationToken stop)
     {
-        var watching = new Dictionary<long, string>();
+        var watching = new Dictionary<long, (string Name, short? Avatar)>();
         foreach (var watcher in _watchers.Keys)
         {
-            watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            watching.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         return [.. await figures.ReadSeatsAsync(watching, view.Current, view.DatabaseNow ?? time.GetUtcNow(), stop)];

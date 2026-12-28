@@ -87,6 +87,18 @@ public sealed class XiDachAutoDrawTo21ViewTests
     private static XiDachAutoDrawTo21Line LineOf(XiDachAutoDrawTo21PlayerState state, long player) =>
         state.Lines.Single(line => line.ExternalId == player.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
+    /// <summary>The face beside another player's name is the one it picked, else its id's (777 is frame 57 of the sixty).</summary>
+    [Fact]
+    public void Another_player_sits_with_the_face_it_picked()
+    {
+        var scene = new Scene("8R", "8H");
+        Assert.Equal("Avatar57", LineOf(State(scene.Read, scene.DealtAt), Other).Avatar);
+
+        var picked = scene.Read with { Avatars = new Dictionary<long, short> { [Other] = 37, [Me] = 9 } };
+        var state = State(picked, scene.DealtAt);
+        Assert.Equal(("Avatar36", Viewer.Avatar), (LineOf(state, Other).Avatar, LineOf(state, Me).Avatar));
+    }
+
     /// <summary>🔴 The other's cards, score, strength and result — and the cross bet's result on them — in no frame before its hand turns over.</summary>
     [Fact]
     public void Another_players_cards_and_the_cross_bet_on_them_show_only_when_its_hand_turns_over()

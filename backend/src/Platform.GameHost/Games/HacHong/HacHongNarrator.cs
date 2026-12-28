@@ -94,10 +94,10 @@ internal sealed partial class HacHongNarrator(
     public int Watching => _watchers.Count;
 
     /// <summary>Work loop of the zone's socket, its 5000: a watcher for the zone from now on, in place of the one it had.</summary>
-    public HacHongWatcher Watch(long playerId, string displayName, IZoneWatches zone)
+    public HacHongWatcher Watch(long playerId, string displayName, short? avatarId, IZoneWatches zone)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var watcher = new HacHongWatcher(this, zone, playerId, displayName);
+        var watcher = new HacHongWatcher(this, zone, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         zone.Watch(watcher);
         return watcher;
@@ -189,9 +189,9 @@ internal sealed partial class HacHongNarrator(
     /// table's figures have them; <paramref name="size"/> the client's <c>pS</c>, at most <see cref="HacHongWire.MostPerPage"/>.
     /// </summary>
     public async Task<(int Count, IReadOnlyList<HacHongPlayer> Page)> PlayersAsync(
-        long askerId, string askerName, int page, int size, CancellationToken cancellationToken)
+        long askerId, string askerName, short? askerAvatar, int page, int size, CancellationToken cancellationToken)
     {
-        var all = await figures.ReadPlayersAsync(WatchingNow(askerId, askerName), cancellationToken);
+        var all = await figures.ReadPlayersAsync(WatchingNow((askerId, askerName, askerAvatar)), cancellationToken);
         var perPage = Math.Clamp(size, 1, HacHongWire.MostPerPage);
         return (all.Count, [.. all.Skip(Math.Max(0, page) * perPage).Take(perPage)]);
     }
@@ -638,18 +638,21 @@ internal sealed partial class HacHongNarrator(
     private Task<IReadOnlyList<HacHongSeat>> ReadSeatsAsync(long? roundId, CancellationToken stop) =>
         database.BackgroundAsync(token => figures.ReadSeatsAsync(roundId, WatchingNow(), token), stop);
 
-    /// <summary>The players whose zones watch here, by id with their display names; <paramref name="askerId"/> among them when given.</summary>
-    private Dictionary<long, string> WatchingNow(long? askerId = null, string? askerName = null)
+    /// <summary>
+    /// The players whose zones watch here, by id with their display names and the avatars they picked; <paramref name="asker"/> among them
+    /// when given.
+    /// </summary>
+    private Dictionary<long, (string Name, short? Avatar)> WatchingNow((long PlayerId, string Name, short? Avatar)? asker = null)
     {
-        var watching = new Dictionary<long, string>();
-        if (askerId is { } asker)
+        var watching = new Dictionary<long, (string Name, short? Avatar)>();
+        if (asker is { } asking)
         {
-            watching[asker] = askerName ?? string.Empty;
+            watching[asking.PlayerId] = (asking.Name, asking.Avatar);
         }
 
         foreach (var watcher in _watchers.Keys)
         {
-            watching.TryAdd(watcher.PlayerId, watcher.DisplayName);
+            watching.TryAdd(watcher.PlayerId, (watcher.DisplayName, watcher.AvatarId));
         }
 
         return watching;

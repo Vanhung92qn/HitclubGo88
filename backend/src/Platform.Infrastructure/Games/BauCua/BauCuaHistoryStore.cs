@@ -46,7 +46,8 @@ public sealed record BauCuaPlayerHistoryPage(int Total, IReadOnlyList<BauCuaPlay
 public sealed record BauCuaWinner(long PlayerId, string DisplayName, long Net);
 
 /// <summary>A player of one round and what it has staked in it, over every gate.</summary>
-public sealed record BauCuaBettor(long PlayerId, string DisplayName, long Stake);
+/// <param name="AvatarId">The avatar it chose; null for none.</param>
+public sealed record BauCuaBettor(long PlayerId, string DisplayName, long Stake, short? AvatarId = null);
 
 /// <summary>A guest as the virtual table and the virtual top know it: its id and its name, never its money.</summary>
 public sealed record BauCuaBot(long PlayerId, string DisplayName);
@@ -297,7 +298,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         // The round's positions come by their key (round, player); a round's players are sorted in memory.
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT p.player_id, pl.display_name, p.stake
+            SELECT p.player_id, pl.display_name, p.stake, pl.avatar_id
               FROM game.baucua_round_player AS p
               JOIN identity.player AS pl ON pl.id = p.player_id
              WHERE p.round_id = $1
@@ -313,7 +314,7 @@ public sealed class BauCuaHistoryStore(NpgsqlDataSource dataSource, short gameId
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            bettors.Add(new BauCuaBettor(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+            bettors.Add(new BauCuaBettor(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetInt16(3)));
         }
 
         return bettors;

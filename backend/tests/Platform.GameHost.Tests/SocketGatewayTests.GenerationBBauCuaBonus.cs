@@ -262,7 +262,7 @@ public sealed partial class SocketGatewayTests
         "[" + string.Join(',', cells.Select(cell => $$"""{"eid":{{BauCuaBonusWire.EidOf((int)cell.Gate)}},"mc":{{cell.Dice}},"pm":{{cell.Payout}}}""")) + "]";
 
     private static string SeatJson(SignedIn player, string displayName, long gold) =>
-        $$"""{"uid":"{{Id(player)}}","dn":"{{displayName}}","m":{{gold}},"a":"{{BauCuaBonusFrames.Avatar(AvatarUrls.IdFor(player.PlayerId))}}"}""";
+        $$"""{"uid":"{{Id(player)}}","dn":"{{displayName}}","m":{{gold}},"a":"{{BauCuaBonusFrames.Avatar(AvatarNames.IdFor(player.PlayerId, null))}}"}""";
 
     private static string Id(SignedIn player) => player.PlayerId.ToString(CultureInfo.InvariantCulture);
 

@@ -144,10 +144,10 @@ internal sealed partial class BauCuaFourReelsNarrator(
     /// A socket joined the room (<see cref="BauCuaFourReelsGame"/>): a watcher for its binding, told everything from now on. Its first
     /// turn, once <see cref="BauCuaFourReelsWatcher.Start"/> queues it, is the room.
     /// </summary>
-    public BauCuaFourReelsWatcher Watch(long playerId, string displayName, IHouseRoomSocket socket)
+    public BauCuaFourReelsWatcher Watch(long playerId, string displayName, short? avatarId, IHouseRoomSocket socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
-        var watcher = new BauCuaFourReelsWatcher(this, socket, playerId, displayName);
+        var watcher = new BauCuaFourReelsWatcher(this, socket, playerId, displayName, avatarId);
         _watchers[watcher] = 0;
         return watcher;
     }
@@ -185,12 +185,12 @@ internal sealed partial class BauCuaFourReelsNarrator(
         var thisRound = round is not null && told.RoundId == round.Id;
 
         // The players in the room: this one, the others here, the round's bettors as last told — once each.
-        var others = new Dictionary<long, string>();
+        var others = new Dictionary<long, (string Name, string Avatar)>();
         foreach (var other in _watchers.Keys)
         {
             if (other.PlayerId != watcher.PlayerId)
             {
-                others.TryAdd(other.PlayerId, other.DisplayName);
+                others.TryAdd(other.PlayerId, (other.DisplayName, Avatars.NameFor(other.PlayerId, other.AvatarId)));
             }
         }
 
@@ -198,7 +198,7 @@ internal sealed partial class BauCuaFourReelsNarrator(
         {
             if (bettor.PlayerId != watcher.PlayerId)
             {
-                others[bettor.PlayerId] = bettor.DisplayName;
+                others[bettor.PlayerId] = (bettor.DisplayName, bettor.Avatar);
             }
         }
 
@@ -213,8 +213,8 @@ internal sealed partial class BauCuaFourReelsNarrator(
         var players = new List<BauCuaFourReelsPlayer>(listed.Length + told.Guests.Length);
         for (var i = 0; i < listed.Length; i++)
         {
-            var name = i == 0 ? watcher.DisplayName : others[listed[i]];
-            players.Add(new BauCuaFourReelsPlayer(listed[i], name, golds[i].Gold, Avatars.NameFor(listed[i]), Stakes(stakes.GetValueOrDefault(listed[i]))));
+            var (name, avatar) = i == 0 ? (watcher.DisplayName, Avatars.NameFor(watcher.PlayerId, watcher.AvatarId)) : others[listed[i]];
+            players.Add(new BauCuaFourReelsPlayer(listed[i], name, golds[i].Gold, avatar, Stakes(stakes.GetValueOrDefault(listed[i]))));
         }
 
         foreach (var guest in told.Guests)
@@ -714,7 +714,8 @@ internal sealed partial class BauCuaFourReelsNarrator(
 
         var ids = top.Select(player => player.PlayerId).ToList();
         var stakes = await database.BackgroundAsync(token => store.ReadPlayerStakesAsync(roundId, ids, token), stop);
-        return [.. top.Select(player => new BauCuaFourReelsPlayer(player.PlayerId, player.DisplayName, 0, Avatars.NameFor(player.PlayerId), Stakes(stakes.GetValueOrDefault(player.PlayerId))))];
+        return [.. top.Select(player => new BauCuaFourReelsPlayer(
+            player.PlayerId, player.DisplayName, 0, Avatars.NameFor(player.PlayerId, player.AvatarId), Stakes(stakes.GetValueOrDefault(player.PlayerId))))];
     }
 
     /// <summary>The guests in the room now, as the room lists them: their money and, this round, their stakes.</summary>

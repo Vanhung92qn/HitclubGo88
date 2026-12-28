@@ -40,7 +40,7 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
         // Before anything: no authenticator, so the login reply said nothing about one.
         using (var quiet = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
         {
-            AssertKeys(quiet.RootElement.GetProperty("data")[0], "session_id", "token", "token2", "username", "fullname");
+            AssertKeys(quiet.RootElement.GetProperty("data")[0], "session_id", "token", "token2", "username", "fullname", "avatar");
         }
 
         // The QR: one string, the data URI the client hands to an Image, and real PNG bytes behind it.
@@ -151,7 +151,7 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
 
         Assert.Equal(0L, await api.Db.ScalarAsync<long>($"SELECT count(*) FROM identity.player_totp WHERE player_id = {playerId}"));
         using var gone = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct));
-        AssertKeys(gone.RootElement.GetProperty("data")[0], "session_id", "token", "token2", "username", "fullname");
+        AssertKeys(gone.RootElement.GetProperty("data")[0], "session_id", "token", "token2", "username", "fullname", "avatar");
 
         // With none registered, a code has nothing to check against.
         using var orphan = await PostAsync(client, SimmsJsonPaths.OtpSetting, session, SettingBody("ALLOW_LOGIN", "123456", true, true));
@@ -427,7 +427,7 @@ public sealed class GenBTotpTests(PostgresFixture fixture)
 
     private static void AssertRegisteredSession(JsonElement data)
     {
-        AssertKeys(data, "session_id", "token", "token2", "username", "fullname", "otps", "allow_login", "allow_login_other_device", "allow_withdraw", "allow_withdraw_safe");
+        AssertKeys(data, "session_id", "token", "token2", "username", "fullname", "avatar", "otps", "allow_login", "allow_login_other_device", "allow_withdraw", "allow_withdraw_safe");
         var otp = Assert.Single(data.GetProperty("otps").EnumerateArray());
         AssertKeys(otp, "type", "enable");
         Assert.Equal(("TOTP", true), (otp.GetProperty("type").GetString(), otp.GetProperty("enable").GetBoolean()));

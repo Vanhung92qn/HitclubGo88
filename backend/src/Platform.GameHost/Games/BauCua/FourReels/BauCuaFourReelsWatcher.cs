@@ -46,12 +46,13 @@ internal sealed class BauCuaFourReelsWatcher : IZoneWatch
     // 1 while a retry of its room waits out its pause.
     private int _retrying;
 
-    public BauCuaFourReelsWatcher(BauCuaFourReelsNarrator narrator, IHouseRoomSocket socket, long playerId, string displayName)
+    public BauCuaFourReelsWatcher(BauCuaFourReelsNarrator narrator, IHouseRoomSocket socket, long playerId, string displayName, short? avatarId)
     {
         _narrator = narrator;
         _socket = socket;
         PlayerId = playerId;
         DisplayName = displayName;
+        AvatarId = avatarId;
         Codec = socket.PushCodec;
     }
 
@@ -61,6 +62,9 @@ internal sealed class BauCuaFourReelsWatcher : IZoneWatch
 
     /// <summary>The player's display name, as its session has it: what the room lists it by.</summary>
     public string DisplayName { get; }
+
+    /// <summary>The avatar the player chose, as its session has it; null for none.</summary>
+    public short? AvatarId { get; }
 
     /// <summary>The frame type the socket's zone logged in with: everything narrated to it is encoded in it.</summary>
     public WebSocketMessageType Codec { get; }

@@ -228,6 +228,7 @@ public sealed class XiDachAutoDrawTo21GatewayTests(PostgresFixture fixture)
     {
         await using var host = await HostAsync();
         var an = await host.SignUpAsync("xd2422b", "xdshowb");
+        Assert.True(await host.Identity.SetAvatarAsync(an.PlayerId, 37, Ct));
         var binh = await host.SignUpAsync("xd2422c", "xdshowc");
         await using var first = await host.SeatAsync(an);
         await using var second = await host.SeatAsync(binh);
@@ -265,7 +266,9 @@ public sealed class XiDachAutoDrawTo21GatewayTests(PostgresFixture fixture)
             ["content"] = anId + ":::Rút tới 21 luôn!",
         });
         var said = await second.NextAsync(m => m.Event == Cc30Wire.SendChat);
-        Assert.Equal(("/p-" + tableId, anId + ":::Rút tới 21 luôn!", tableId), (said.Namespace, Str(said.Data["content"]), Str(said.Data["groupId"])));
+        Assert.Equal(
+            ("/p-" + tableId, anId + ":::Rút tới 21 luôn!", tableId, "Avatar36"),
+            (said.Namespace, Str(said.Data["content"]), Str(said.Data["groupId"]), Str(said.Data["av"])));
 
         // glt (KNS:969-1010): the player frame and the table frame beside it.
         await first.RequestAsync(Cc30Wire.LatestState, "g-1");

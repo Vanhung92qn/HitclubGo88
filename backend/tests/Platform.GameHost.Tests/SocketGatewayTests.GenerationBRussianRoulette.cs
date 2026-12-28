@@ -37,6 +37,7 @@ public sealed partial class SocketGatewayTests
         await using var host = await RussianRouletteHostAsync();
         var player = await host.SignUpAsync("roulette001", "rouletteshow1");
         var watcher = await host.SignUpAsync("roulette002", "rouletteshow2");
+        Assert.True(await host.Services.GetRequiredService<IIdentityService>().SetAvatarAsync(watcher.PlayerId, 37, Ct));
         using var mini = await GenerationBMiniAsync(host, player);
         var narrator = host.Services.GetRequiredService<RussianRouletteNarrator>();
 
@@ -74,6 +75,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal((sid, 2L), (joined["sid"]!.GetValue<long>(), joined["gS"]!.GetValue<long>()));
         Assert.InRange(joined["rmT"]!.GetValue<long>(), 1, 11_000);
         Assert.Equal(Grant, joined["p"]!["m"]!.GetValue<long>());
+        Assert.Equal("Avatar36", joined["p"]!["a"]!.GetValue<string>());
         Assert.Equal(round.Md5, joined["md5"]!.GetValue<string>());
         Assert.Null(joined["rs"]);
         Assert.Equal(2, narrator.Watching);
@@ -136,7 +138,7 @@ public sealed partial class SocketGatewayTests
         var players = await RussianRouletteFrameAsync(mini, RussianRouletteWire.Players, seen);
         Assert.Equal(2, players["tC"]!.GetValue<long>());
         Assert.Equal(
-            $$"""[{{RussianRoulettePlayerJson(watcher, "rouletteshow2", Grant)}},{{RussianRoulettePlayerJson(player, "rouletteshow1", Grant - staked)}}]""",
+            $$"""[{{RussianRoulettePlayerJson(watcher, "rouletteshow2", Grant, picked: 37)}},{{RussianRoulettePlayerJson(player, "rouletteshow1", Grant - staked)}}]""",
             players["ps"]!.ToJsonString());
 
         // 8011 with the jackpot off: an empty list, answered all the same.
@@ -400,8 +402,8 @@ public sealed partial class SocketGatewayTests
     /// <summary>The triple on the wire (§6.6): who fired first, who is left standing, the live chamber.</summary>
     private static string RussianRouletteTripleJson(Outcome outcome) => $"[{outcome.Starter},{outcome.Winner},{outcome.Chamber}]";
 
-    private static string RussianRoulettePlayerJson(SignedIn player, string displayName, long gold) =>
-        $$"""{"uid":"{{RussianRouletteId(player)}}","dn":"{{displayName}}","m":{{gold}},"a":"{{RussianRouletteFrames.Avatar(AvatarUrls.IdFor(player.PlayerId))}}"}""";
+    private static string RussianRoulettePlayerJson(SignedIn player, string displayName, long gold, short? picked = null) =>
+        $$"""{"uid":"{{RussianRouletteId(player)}}","dn":"{{displayName}}","m":{{gold}},"a":"{{RussianRouletteFrames.Avatar(AvatarNames.IdFor(player.PlayerId, picked))}}"}""";
 
     private static string RussianRouletteId(SignedIn player) => player.PlayerId.ToString(CultureInfo.InvariantCulture);
 

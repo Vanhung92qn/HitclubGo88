@@ -339,7 +339,7 @@ internal sealed class RussianRouletteVirtualTable(RussianRouletteCrowd crowd)
                 gold += drawn.ReturnOf(guest.PlayerId, outcome);
             }
 
-            return new RussianRoulettePlayer(guest.PlayerId, guest.DisplayName, Math.Max(0, gold), AvatarUrls.IdFor(guest.PlayerId));
+            return new RussianRoulettePlayer(guest.PlayerId, guest.DisplayName, Math.Max(0, gold), AvatarNames.IdFor(guest.PlayerId, avatarId: null));
         })];
     }
 

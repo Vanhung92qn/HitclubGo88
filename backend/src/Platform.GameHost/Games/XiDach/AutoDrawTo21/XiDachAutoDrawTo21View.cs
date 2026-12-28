@@ -67,7 +67,7 @@ internal static class XiDachAutoDrawTo21View
         var others = people.Where(player => player != viewer.PlayerId).ToList();
         var seated = read.Seats.Any(seat => seat.PlayerId == viewer.PlayerId);
         string Name(long player) => player == viewer.PlayerId ? viewer.DisplayName : read.Names?.GetValueOrDefault(player) ?? Nameless;
-        string Avatar(long player) => player == viewer.PlayerId ? viewer.Avatar : Cc30Rest.AvatarOf(player);
+        string Avatar(long player) => player == viewer.PlayerId ? viewer.Avatar : Cc30Rest.AvatarOf(player, read.Avatars.TryGetValue(player, out var chosen) ? chosen : null);
 
         // A guest's bet shows from its moment; while the round is live its seat's wallet shows less it, as a player's balance does.
         XiDachGuestBet? ShownBet(long player) => round?.GuestBetOf(player) is { } bet && bet.ShownAt <= now ? bet : null;

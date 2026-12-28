@@ -33,7 +33,7 @@ internal sealed class HacHongVirtualTableFigures(HacHongRealTableFigures real, H
     }
 
     public async Task<IReadOnlyList<HacHongPlayer>> ReadPlayersAsync(
-        IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         var players = await real.ReadPlayersAsync(watching, cancellationToken).ConfigureAwait(false);
         var guests = GuestPlayers();
@@ -45,7 +45,7 @@ internal sealed class HacHongVirtualTableFigures(HacHongRealTableFigures real, H
     /// what it holds in the round: the real seats' stakes from the database, a guest's from the plan that drew it.
     /// </summary>
     public async Task<IReadOnlyList<HacHongSeat>> ReadSeatsAsync(
-        long? roundId, IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        long? roundId, IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         var seats = await real.ReadSeatsAsync(roundId, watching, cancellationToken).ConfigureAwait(false);

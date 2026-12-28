@@ -392,7 +392,7 @@ internal sealed partial class XiDachAutoDrawTo21Session : ICc30Seat
             _lastChatAt = _services.Time.GetTimestamp();
         }
 
-        _services.Narrator.Chat(watch.TableId, PlayerId, _socket.DisplayName, text.Length > ChatMaxLength ? text[..ChatMaxLength] : text);
+        _services.Narrator.Chat(watch.TableId, PlayerId, _socket.DisplayName, _socket.Avatar, text.Length > ChatMaxLength ? text[..ChatMaxLength] : text);
         return Task.CompletedTask;
     }
 

@@ -111,16 +111,19 @@ public sealed class BanCaHaiThanFramesTests
     [InlineData(9_001L, (short)0, "Avatar1")]
     [InlineData(9_001L, (short)-1, "Avatar1")]
     [InlineData(9_019L, null, "Avatar19")]
-    [InlineData(9_020L, null, "Avatar0")]
+    [InlineData(9_020L, null, "Avatar20")]
+    [InlineData(9_059L, null, "Avatar59")]
+    [InlineData(9_060L, null, "Avatar0")]
     [InlineData(-9_001L, null, "Avatar1")]
+    [InlineData(long.MinValue, null, "Avatar8")]
     public void A_players_avatar_is_the_one_it_chose_else_its_default(long playerId, short? chosen, string name)
     {
         Assert.Equal(name, HaiThan.AvatarOf(playerId, chosen));
     }
 
     /// <summary>
-    /// The same index as the url the older games send, "Avatar{NN−1}" of "avatar_NN", for every choice that url's catalogue of twenty holds
-    /// and for none; past twenty only the atlas has a face (the theory above).
+    /// The same index as the url the older games send, "Avatar{NN−1}" of "avatar_NN", for every choice that url's catalogue of twenty
+    /// holds. Past twenty only the atlas has a face, and with no choice each gives the id one of its own (the theory above).
     /// </summary>
     [Fact]
     public void Hai_Thans_avatar_and_the_url_name_the_same_avatar()
@@ -128,7 +131,7 @@ public sealed class BanCaHaiThanFramesTests
         var checkedCount = 0;
         foreach (var playerId in new long[] { 1, 19, 20, 9_001, 123_456_789 })
         {
-            foreach (var chosen in Enumerable.Range(-1, 22).Select(id => (short?)id).Append(null))
+            foreach (var chosen in Enumerable.Range(1, AvatarUrls.Count).Select(id => (short?)id))
             {
                 var url = AvatarUrls.UrlFor(playerId, chosen);
                 var number = int.Parse(url.AsSpan(url.Length - 6, 2), CultureInfo.InvariantCulture);
@@ -137,7 +140,7 @@ public sealed class BanCaHaiThanFramesTests
             }
         }
 
-        Assert.Equal(5 * 23, checkedCount);
+        Assert.Equal(5 * 20, checkedCount);
     }
 
     /// <summary>

@@ -20,16 +20,16 @@ internal interface IHacHongTableFigures
 
     /// <summary>
     /// Everyone at the table, the richest first: <paramref name="watching"/> — the players whose zones watch the game here, by id, with
-    /// their display names — and whoever else the table shows (5016, §6.6).
+    /// their display names and the avatars they picked — and whoever else the table shows (5016, §6.6).
     /// </summary>
-    Task<IReadOnlyList<HacHongPlayer>> ReadPlayersAsync(IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken);
+    Task<IReadOnlyList<HacHongPlayer>> ReadPlayersAsync(IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken);
 
     /// <summary>
     /// The seats of the felt (<c>tPs</c>, <c>ps</c>): at most <see cref="HacHongSeats.Chairs"/> of those at the table, the richest, with
     /// what each holds in round <paramref name="roundId"/> (0 everywhere between rounds, where <paramref name="roundId"/> is null).
     /// </summary>
     Task<IReadOnlyList<HacHongSeat>> ReadSeatsAsync(
-        long? roundId, IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken);
+        long? roundId, IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken);
 
     /// <summary>How many the table says are at it (<c>tTU</c>), with <paramref name="here"/> zones watching on this host.</summary>
     int Watching(int here);
@@ -47,16 +47,17 @@ internal sealed class HacHongRealTableFigures(IHacHongRoundStore store, BalanceR
     public Task<HacHongTable> ReadTableAsync(long roundId, CancellationToken cancellationToken) => store.ReadTableAsync(roundId, cancellationToken);
 
     public async Task<IReadOnlyList<HacHongPlayer>> ReadPlayersAsync(
-        IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         var golds = await GoldOfAsync(watching, cancellationToken);
         return [.. golds.OrderByDescending(entry => entry.Gold).ThenBy(entry => entry.PlayerId)
-            .Select(entry => new HacHongPlayer(watching[entry.PlayerId], entry.Gold, AvatarUrls.IdFor(entry.PlayerId)))];
+            .Select(entry => new HacHongPlayer(
+                watching[entry.PlayerId].Name, entry.Gold, AvatarNames.IdFor(entry.PlayerId, watching[entry.PlayerId].Avatar)))];
     }
 
     public async Task<IReadOnlyList<HacHongSeat>> ReadSeatsAsync(
-        long? roundId, IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        long? roundId, IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         if (watching.Count == 0)
@@ -73,9 +74,9 @@ internal sealed class HacHongRealTableFigures(IHacHongRoundStore store, BalanceR
             : new Dictionary<long, IReadOnlyList<long>>();
         return [.. seated.Select(entry => new HacHongSeat(
             entry.PlayerId,
-            watching[entry.PlayerId],
+            watching[entry.PlayerId].Name,
             entry.Gold,
-            AvatarUrls.IdFor(entry.PlayerId),
+            AvatarNames.IdFor(entry.PlayerId, watching[entry.PlayerId].Avatar),
             holdings.TryGetValue(entry.PlayerId, out var own) ? own : NoStakes))];
     }
 
@@ -84,7 +85,7 @@ internal sealed class HacHongRealTableFigures(IHacHongRoundStore store, BalanceR
     private static readonly long[] NoStakes = new long[HacHongWire.Entries];
 
     private async Task<(long PlayerId, long Gold)[]> GoldOfAsync(
-        IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         long[] ids = [.. watching.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));

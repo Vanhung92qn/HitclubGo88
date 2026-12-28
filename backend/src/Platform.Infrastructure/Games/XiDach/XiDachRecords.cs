@@ -293,6 +293,9 @@ public sealed record XiDachTableRead(
     XiDachRoundRow? Round,
     IReadOnlyDictionary<long, string>? Names = null)
 {
+    /// <summary>The avatar of each of them who chose one; a guest never did.</summary>
+    public IReadOnlyDictionary<long, short> Avatars { get; init; } = new Dictionary<long, short>();
+
     /// <summary>The guests seated at the table now (docs/THIET-KE-XI-HOANG-GIA.md §19), in the order they came.</summary>
     public IReadOnlyList<XiDachGuestRow> Guests { get; init; } = [];
 }

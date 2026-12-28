@@ -57,7 +57,7 @@ internal sealed class LongTuSubscribeCommand(LongTuNarrator narrator) : IZoneCom
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, request.Watches!);
+        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, session.AvatarId, request.Watches!);
         var table = await watcher.AnswerAsync(request.Codec, cancellationToken);
         return table.Length == 0 ? null : request.Connection.Enqueue(table);
     }
@@ -67,7 +67,7 @@ internal sealed class LongTuSubscribeCommand(LongTuNarrator narrator) : IZoneCom
     {
         if (why == Unserved.OverBudget && !request.Watches!.IsWatching(LongTuWire.Plugin))
         {
-            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Watches));
+            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Session.AvatarId, request.Watches));
         }
 
         return null;
@@ -245,7 +245,7 @@ internal sealed class LongTuPlayersCommand(LongTuNarrator narrator) : IZoneComma
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        return request.Reply(LongTuFrames.Players(await narrator.PlayersAsync(session.PlayerId, session.DisplayName, cancellationToken)));
+        return request.Reply(LongTuFrames.Players(await narrator.PlayersAsync(session.PlayerId, session.DisplayName, session.AvatarId, cancellationToken)));
     }
 
     /// <summary>Over its budget: an empty list, answered all the same.</summary>

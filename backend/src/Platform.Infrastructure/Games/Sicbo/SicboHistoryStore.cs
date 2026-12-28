@@ -41,7 +41,8 @@ public sealed record SicboPlayerRound(long Gn, DateTimeOffset OpensAt, RoundDraw
 public sealed record SicboPlayerHistoryPage(int Total, IReadOnlyList<SicboPlayerRound> Rounds);
 
 /// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
-public sealed record SicboWinner(long PlayerId, string DisplayName, long Net);
+/// <param name="AvatarId">The avatar it chose; null for none, as a virtual racer's always is.</param>
+public sealed record SicboWinner(long PlayerId, string DisplayName, long Net, short? AvatarId = null);
 
 /// <summary>
 /// The reads behind Sicbo's history popups (docs/THIET-KE-SICBO.md §4.7): the last results, a player's settled rounds and the
@@ -248,7 +249,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource, short gameId)
         // the start — the window's rounds and one more — and the rounds from it on are an index range.
         await using var command = dataSource.CreateCommand(
             """
-            SELECT w.player_id, pl.display_name, w.net
+            SELECT w.player_id, pl.display_name, w.net, pl.avatar_id
               FROM (SELECT p.player_id, sum(p.returned - p.stake)::bigint AS net
                       FROM game.sicbo_round AS r
                       JOIN game.sicbo_round_player AS p ON p.round_id = r.id
@@ -277,7 +278,7 @@ public sealed class SicboHistoryStore(NpgsqlDataSource dataSource, short gameId)
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            winners.Add(new SicboWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+            winners.Add(new SicboWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetInt16(3)));
         }
 
         return winners;

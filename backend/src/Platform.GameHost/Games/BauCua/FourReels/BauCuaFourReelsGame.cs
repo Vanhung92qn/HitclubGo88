@@ -83,7 +83,7 @@ internal sealed partial class BauCuaFourReelsGame(
         }
 
         var session = request.Session;
-        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, request.Socket);
+        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, session.AvatarId, request.Socket);
         watcher.Start();
         return new HouseJoin.Joined(new HouseRoomBinding(request.RoomId, session.PlayerId, watcher));
     }

@@ -364,6 +364,10 @@ public sealed class BauCuaHistoryStoreTests(PostgresFixture fixture)
         var pool = await world.Players.PlayerAsync(1_000_000, Ct);
         await MarkTestAccountAsync(db, tester.Id);
         await MarkCrowdAsync(db, pool.Id);
+        await using (var pick = db.Admin.CreateCommand($"UPDATE identity.player SET avatar_id = 37 WHERE id = {z.Id}"))
+        {
+            Assert.Equal(1, await pick.ExecuteNonQueryAsync(Ct));
+        }
 
         // Four players stake 5,000 each, the highest id first (T4 over two gates): tied, they come by id, lowest first —
         // whatever order their rows were written in or are read in (a hash join hands them over in its own order). Z stakes
@@ -394,6 +398,8 @@ public sealed class BauCuaHistoryStoreTests(PostgresFixture fixture)
                 (w.Id, $"name{w.Id}", 1_000L),
             ],
             top.Select(bettor => (bettor.PlayerId, bettor.DisplayName, bettor.Stake)));
+        // Z alone picked a face.
+        Assert.Equal([37, null, null, null, null, null], top.Select(bettor => (int?)bettor.AvatarId));
         // As many as asked: the cut falls inside the tie, by id too.
         Assert.Equal([z.Id, t1.Id, t2.Id], (await history.ReadTopBettorsAsync(round.Id, 3, Ct)).Select(bettor => bettor.PlayerId));
         Assert.Equal([z.Id], (await history.ReadTopBettorsAsync(round.Id, 1, Ct)).Select(bettor => bettor.PlayerId));

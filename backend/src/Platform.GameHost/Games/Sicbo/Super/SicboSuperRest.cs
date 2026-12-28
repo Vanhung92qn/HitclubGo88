@@ -128,7 +128,7 @@ internal static class SicboSuperRest
         }
 
         return new Reply<TopWinnersData>(new TopWinnersData(
-            [.. winners.Select((winner, index) => new Winner(index + 1, winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]));
+            [.. winners.Select((winner, index) => new Winner(index + 1, winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId, winner.AvatarId)))]));
     });
 
     /// <summary>

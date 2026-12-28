@@ -655,12 +655,16 @@ bằng 400 chứ không phải 401 như các lệnh khác: 401 sẽ để ngư�
 - Lưu thành id 1..60 ở `identity.player.avatar_id` (V820 nới `ck_player_avatar` từ 1..20 của V432 — 20 là bảng URL của Sunwin,
   `AvatarUrls`). Tên khung ↔ id: `AvatarNames` (`Platform.Core/Identity/AvatarNames.cs`), id = số khung + 1.
 - Hiện ngay: popup tự vẽ lại theo `data[0].avatar`; trang tải lại thì đọc `avatar` của trả lời đăng nhập / kiểm phiên, và `a` của cmd 100.
-  Người chưa chọn ⇒ **không gửi khoá `avatar`** và `a` = `""`, để trang giữ ảnh nó nhớ trong localStorage, nếu không thì `"Avatar0"`
-  (BS:319-328).
-- **Ghế bàn game đời B** (Bát Môn 6016, Tam Hoa 11016, Bầu Cua Bonus 23016, Bắn Cá 1001/1006) cũng vẽ ảnh đã chọn: bốn bảng ghế dùng
-  chung một bảng khung 60 ô, lấy id qua `AvatarNames.IdFor(playerId, avatarId)` — chọn rồi thì ảnh đó, chưa chọn thì ảnh suy từ id như
-  trước (1..20), nên người chưa chọn không đổi mặt. Giá trị đi theo **phiên socket** (`Session.AvatarId`, đọc lúc socket đăng nhập), nên
-  đổi ảnh giữa chừng thì bàn nhận ảnh mới ở lần mở socket sau; popup và sảnh thì đổi ngay. Khách ảo vẫn lấy ảnh suy từ id của chúng.
+  Người chưa chọn ⇒ cả hai mang ảnh suy từ id, đúng ảnh các bàn vẽ (lượt 44; trước đó không gửi khoá `avatar` và `a` = `""`, nên sảnh vẽ
+  `"Avatar0"` còn bàn vẽ ảnh khác). Phải có ở trả lời đăng nhập: trang đặt sẵn `"Avatar0"` (LS:1034), `a` của cmd 100 chỉ được nhận khi
+  trang chưa có ảnh nào (BS:319-328). localStorage `<uid>UserAvarta` không chỗ nào của client ghi.
+- **Ghế bàn game đời B** (Bát Môn 6016, Tam Hoa 11016, Bầu Cua Bonus 23016, Bắn Cá 1001/1006; từ lượt 43 cả ô `a` của mọi bàn bài; từ
+  lượt 44 cả Hắc Hồng 5000/5016/5020, Cò Quay Nga 8000/8016, Long Tu 15000/15016, Xóc Đĩa 2009 và Bầu Cua 2012 (202, 200, 915), Xì Dách
+  2422 (dòng người chơi, `av` của chat), bảng thắng lớn trong ngày của Baccarat và Sicbo (`avt`)) cũng vẽ ảnh đã chọn: mọi bảng ghế dùng
+  chung một bảng khung 60 ô, lấy id qua `AvatarNames.IdFor(playerId, avatarId)` — chọn rồi thì ảnh đó, chưa chọn thì ảnh suy từ id, trải cả
+  60 khung (`|id % 60| + 1`; tới lượt 43 còn là `% 20`, gần nửa số bàn năm người có hai người trùng mặt). Giá trị đi theo **phiên socket**
+  (`Session.AvatarId`, đọc lúc socket đăng nhập), nên đổi ảnh giữa chừng thì bàn nhận ảnh mới ở lần mở socket sau; popup, sảnh và các bảng
+  đọc từ DB thì đổi ngay. Khách ảo vẫn lấy ảnh suy từ id của chúng.
 
 **Đổi mật khẩu** ([H] `T615/PopupChangePassword.ts`):
 - Captcha lấy ở `user.auth_changepw_url2` — chính là `auth_url`: một loại ảnh phục vụ cả đăng nhập, đăng ký và đổi mật khẩu (PCP:115 gửi
@@ -1010,7 +1014,7 @@ Cả đối tượng được giữ ở `loginDict`. Sau đó LS GET `logDeviceU
   host đời B chưa có bàn). `bcm` luôn là mảng, kể cả rỗng: chữ chạy chọn dòng theo `.length` (BC:94-96). Socket mini: chỉ `[1, true]`.
   - `vip`, `chip` = 0: cả hai client chỉ ghi, không chỗ nào đọc; cấp VIP ở sảnh lấy từ mục 4.3.
   - `id` = id người chơi (số); `uid` = `u` = id dạng chữ, như Sunwin (khung chat, bàn của Pha 3 phải dùng đúng giá trị này); `pvr` = có số
-    điện thoại đã xác minh; `a` = tên khung avatar người chơi đã chọn (`AvatarNames`, mục 2.8), `""` khi chưa chọn.
+    điện thoại đã xác minh; `a` = tên khung avatar của người chơi (`AvatarNames`, mục 2.8): đã chọn, không thì suy từ id.
   - `gold` / `safe` = số dư sổ cái đọc lúc đăng nhập.
 - 104 đẩy lại mỗi khi chữ chạy đổi, và thêm một lần sau đăng nhập nếu có thư chưa đọc hay tin mới; `ur` / `na` mang đúng số như Sunwin
   (client đọc rồi bỏ, mục 4.6).

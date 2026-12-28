@@ -65,7 +65,7 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
         // Before anything: no number, so the session check says nothing about one.
         using (var quiet = await ReadAsync(client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
         {
-            AssertKeys(quiet.RootElement.GetProperty("data")[0], "session_id", "token", "token2", "username", "fullname");
+            AssertKeys(quiet.RootElement.GetProperty("data")[0], "session_id", "token", "token2", "username", "fullname", "avatar");
         }
 
         using (var sent = await PostAsync(client, SimmsPhonePaths.SendOtp, session, Body(Number)))
@@ -136,7 +136,7 @@ public sealed class GenBPhoneTests(PostgresFixture fixture)
         using (var verified = await ReadAsync(client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
         {
             var data = verified.RootElement.GetProperty("data")[0];
-            AssertKeys(data, "session_id", "token", "token2", "username", "fullname", "phone");
+            AssertKeys(data, "session_id", "token", "token2", "username", "fullname", "avatar", "phone");
             Assert.Equal(Number, data.GetProperty("phone").GetString());
         }
 

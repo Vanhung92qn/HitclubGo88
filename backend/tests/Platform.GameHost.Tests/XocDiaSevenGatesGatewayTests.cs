@@ -11,6 +11,7 @@ using Platform.Core.Identity;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.SevenGates;
+using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Rooms;
@@ -85,6 +86,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         await using var host = await HostAsync(open: true);
         var first = await host.SignUpAsync("xdseven02", "xdsevenshow2");
         var second = await host.SignUpAsync("xdseven03", "xdsevenshow3");
+        Assert.True(await host.Services.GetRequiredService<IIdentityService>().SetAvatarAsync(second.PlayerId, 37, Ct));
         await using var a = await host.CardAsync(first);
 
         // 300: the ten rooms, each a row of the client's gid 9 and a room of 2009: the six tables of nine seats, their least money ten
@@ -123,7 +125,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         Assert.Equal([1_000L, 5_000, 10_000, 50_000, 100_000], shown["coins"]!.AsArray().Select(chip => (long)chip!));
         var self = shown["ps"]![0]!;
         Assert.Equal((Uid(first), first.DisplayName), ((string)self["uid"]!, (string)self["dn"]!));
-        Assert.NotNull(self["a"]);
+        Assert.Equal(Avatars.NameFor(first.PlayerId), (string)self["a"]!);
         // The soi cầu in booleans (true an even result), the white coins beside it.
         Assert.All(shown["tr"]!.AsArray(), result => Assert.True(result!.GetValueKind() is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False));
         Assert.Equal(shown["tr"]!.AsArray().Count, shown["trd"]!.AsArray().Count);
@@ -135,10 +137,12 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         // The second comes in: the first is told it (200, or a snapshot that lists it) and how many are in the room (206, or a snapshot's tTU).
         await using var b = await host.CardAsync(second);
         var secondShown = await b.JoinAsync(room);
-        Assert.Equal(Uid(second), (string)secondShown["ps"]![0]!["uid"]!);
-        await a.NextAsync((cmd, body) =>
+        Assert.Equal((Uid(second), "Avatar36"), ((string)secondShown["ps"]![0]!["uid"]!, (string)secondShown["ps"]![0]!["a"]!));
+        var told = await a.NextAsync((cmd, body) =>
             (cmd == TableWire.SeatChange && (long)body["t"]! == 1 && (string)body["p"]!["uid"]! == Uid(second))
             || (cmd == TableWire.Snapshot && Lists(body, second)));
+        var arrived = told["p"] ?? told["ps"]!.AsArray().Single(person => (string)person!["uid"]! == Uid(second));
+        Assert.Equal("Avatar36", (string)arrived!["a"]!);
         await a.NextAsync((cmd, body) => cmd is XocDiaSevenGatesWire.PeopleChanged or TableWire.Snapshot && (long)body["tTU"]! == 2);
 
         // 915: the room's people, the asker first, and how many.
@@ -148,7 +152,7 @@ public sealed partial class XocDiaSevenGatesGatewayTests(PostgresFixture fixture
         Assert.Equal(
             [Uid(first), Uid(second)],
             people["ps"]!.AsArray().Select(person => (string)person!["uid"]!));
-        Assert.Equal(second.DisplayName, (string)people["ps"]![1]!["dn"]!);
+        Assert.Equal((second.DisplayName, "Avatar36"), ((string)people["ps"]![1]!["dn"]!, (string)people["ps"]![1]!["a"]!));
 
         // 102: a line written at the table is told to the table, under its writer's name (dn, the chat log's).
         await a.SendAsync(ClientFrames.Room(room, TableWire.Chat, new JsonObject { ["mgs"] = "chào bàn" }));

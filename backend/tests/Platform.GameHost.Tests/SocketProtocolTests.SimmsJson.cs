@@ -28,7 +28,7 @@ public sealed partial class SocketProtocolTests
     /// key BS:305-346 reads, vip and chip 0 (§4.2).
     /// </summary>
     private const string GenerationBUserInfo =
-        """[5,{"cmd":100,"As":{"vip":0,"gold":1000,"chip":0,"safe":0},"id":42,"uid":"42","u":"42","a":"","pvr":false,"bcm":[]}]""";
+        """[5,{"cmd":100,"As":{"vip":0,"gold":1000,"chip":0,"safe":0},"id":42,"uid":"42","u":"42","a":"Avatar42","pvr":false,"bcm":[]}]""";
 
     private const string GenerationBNews = """[5,{"cmd":104,"ur":0,"bcm":[],"na":0}]""";
 

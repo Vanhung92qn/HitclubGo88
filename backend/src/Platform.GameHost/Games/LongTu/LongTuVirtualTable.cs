@@ -318,7 +318,7 @@ internal sealed class LongTuVirtualTable(LongTuCrowd crowd)
                 gold += drawn.ReturnOf(guest.PlayerId, reveal.Result);
             }
 
-            return new LongTuSeat(guest.PlayerId, guest.DisplayName, Math.Max(0, gold), AvatarUrls.IdFor(guest.PlayerId));
+            return new LongTuSeat(guest.PlayerId, guest.DisplayName, Math.Max(0, gold), AvatarNames.IdFor(guest.PlayerId, avatarId: null));
         })];
     }
 

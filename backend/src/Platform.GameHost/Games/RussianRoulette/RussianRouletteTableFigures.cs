@@ -20,12 +20,13 @@ internal interface IRussianRouletteTableFigures
 
     /// <summary>
     /// Everyone at the table, the richest first: <paramref name="watching"/> — the players whose zones watch the game here, by id, with their
-    /// display names — and whoever else the table shows.
+    /// display names and the avatars they picked — and whoever else the table shows.
     /// </summary>
-    Task<IReadOnlyList<RussianRoulettePlayer>> ReadPlayersAsync(IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken);
+    Task<IReadOnlyList<RussianRoulettePlayer>> ReadPlayersAsync(
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken);
 
     /// <summary>One zone's own player, as a table's <c>p</c> carries it (<c>uid</c>, <c>dn</c>, <c>a</c>, <c>m</c>; contract §6.1).</summary>
-    Task<RussianRoulettePlayer> ReadPlayerAsync(long playerId, string displayName, CancellationToken cancellationToken);
+    Task<RussianRoulettePlayer> ReadPlayerAsync(long playerId, string displayName, short? avatarId, CancellationToken cancellationToken);
 
     /// <summary>How many the table says are at it (<c>tTU</c>), with <paramref name="here"/> zones watching on this host.</summary>
     int Watching(int here);
@@ -36,19 +37,22 @@ internal sealed class RussianRouletteRealTableFigures(IRussianRouletteRoundStore
 {
     public Task<RussianRouletteTable> ReadTableAsync(long roundId, CancellationToken cancellationToken) => store.ReadTableAsync(roundId, cancellationToken);
 
-    public async Task<RussianRoulettePlayer> ReadPlayerAsync(long playerId, string displayName, CancellationToken cancellationToken)
+    public async Task<RussianRoulettePlayer> ReadPlayerAsync(
+        long playerId, string displayName, short? avatarId, CancellationToken cancellationToken)
     {
         var gold = await balances.AskAsync(playerId, cancellationToken);
-        return new RussianRoulettePlayer(playerId, displayName, gold.Gold, AvatarUrls.IdFor(playerId));
+        return new RussianRoulettePlayer(playerId, displayName, gold.Gold, AvatarNames.IdFor(playerId, avatarId));
     }
 
-    public async Task<IReadOnlyList<RussianRoulettePlayer>> ReadPlayersAsync(IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RussianRoulettePlayer>> ReadPlayersAsync(
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         long[] ids = [.. watching.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));
         return [.. ids
-            .Select((playerId, i) => new RussianRoulettePlayer(playerId, watching[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)))
+            .Select((playerId, i) => new RussianRoulettePlayer(
+                playerId, watching[playerId].Name, golds[i].Gold, AvatarNames.IdFor(playerId, watching[playerId].Avatar)))
             .OrderByDescending(player => player.Gold).ThenBy(player => player.PlayerId)];
     }
 

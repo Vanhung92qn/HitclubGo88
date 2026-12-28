@@ -514,7 +514,7 @@ public sealed partial class SocketGatewayTests
     }
 
     private static string BatMonPlayerJson(SignedIn player, string displayName, long gold) =>
-        $$"""{"dn":"{{displayName}}","m":{{gold}},"a":"{{BatMonFrames.Avatar(AvatarUrls.IdFor(player.PlayerId))}}"}""";
+        $$"""{"dn":"{{displayName}}","m":{{gold}},"a":"{{BatMonFrames.Avatar(AvatarNames.IdFor(player.PlayerId, null))}}"}""";
 
     private static string BatMonId(SignedIn player) => player.PlayerId.ToString(CultureInfo.InvariantCulture);
 

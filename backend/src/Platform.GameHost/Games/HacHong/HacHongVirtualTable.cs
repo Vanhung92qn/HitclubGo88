@@ -328,7 +328,7 @@ internal sealed class HacHongVirtualTable(HacHongCrowd crowd)
                 gold += drawn.ReturnOf(guest.PlayerId, outcome);
             }
 
-            return (guest.PlayerId, new HacHongPlayer(guest.DisplayName, Math.Max(0, gold), AvatarUrls.IdFor(guest.PlayerId)));
+            return (guest.PlayerId, new HacHongPlayer(guest.DisplayName, Math.Max(0, gold), AvatarNames.IdFor(guest.PlayerId, avatarId: null)));
         })];
     }
 

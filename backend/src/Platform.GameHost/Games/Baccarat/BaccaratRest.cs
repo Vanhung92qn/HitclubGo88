@@ -125,7 +125,7 @@ internal static class BaccaratRest
                 .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
         }
 
-        return BaccaratRestBodies.TopWinners([.. winners.Select(winner => new BaccaratWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
+        return BaccaratRestBodies.TopWinners([.. winners.Select(winner => new BaccaratWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId, winner.AvatarId)))]);
     });
 
     /// <summary>

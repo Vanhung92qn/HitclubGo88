@@ -62,7 +62,7 @@ internal sealed class RussianRouletteSubscribeCommand(RussianRouletteNarrator na
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
         var session = request.Session!;
-        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, request.Watches!);
+        var watcher = narrator.Watch(session.PlayerId, session.DisplayName, session.AvatarId, request.Watches!);
         var table = await watcher.AnswerAsync(request.Codec, cancellationToken);
         return table.Length == 0 ? null : request.Connection.Enqueue(table);
     }
@@ -72,7 +72,7 @@ internal sealed class RussianRouletteSubscribeCommand(RussianRouletteNarrator na
     {
         if (why == Unserved.OverBudget && !request.Watches!.IsWatching(RussianRouletteWire.Plugin))
         {
-            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Watches));
+            narrator.RetryTable(narrator.Watch(request.Session!.PlayerId, request.Session.DisplayName, request.Session.AvatarId, request.Watches));
         }
 
         return null;
@@ -294,7 +294,7 @@ internal sealed class RussianRoulettePlayersCommand(RussianRouletteNarrator narr
         var page = FrameValues.TryInteger(request.Body["pI"], out var asked) ? (int)Math.Clamp(asked, 0, 10_000) : 0;
         var size = FrameValues.TryInteger(request.Body["pS"], out var sized) ? (int)Math.Clamp(sized, 1, RussianRouletteWire.MostPerPage) : RussianRouletteWire.MostPerPage;
         var session = request.Session!;
-        var (count, players) = await narrator.PlayersAsync(session.PlayerId, session.DisplayName, page, size, cancellationToken);
+        var (count, players) = await narrator.PlayersAsync(session.PlayerId, session.DisplayName, session.AvatarId, page, size, cancellationToken);
         return request.Reply(RussianRouletteFrames.Players(count, players));
     }
 

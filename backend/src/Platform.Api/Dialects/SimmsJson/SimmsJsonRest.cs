@@ -436,7 +436,7 @@ internal static partial class SimmsJsonRest
         var (otps, switches) = OtpOf(await http.RequestServices.GetRequiredService<PlayerTotpStore>().ReadAsync(session.PlayerId, ct));
         var phone = await PhoneOfAsync(http, session.PlayerId, ct);
         return new SessionReply(Ok, OkCode, "", [new SessionData(
-            session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName, AvatarOf(session.AvatarId),
+            session.SessionToken, session.Signature, session.WsToken, session.Username, session.DisplayName, AvatarOf(session.PlayerId, session.AvatarId),
             phone, otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
     }
 
@@ -506,16 +506,16 @@ internal static partial class SimmsJsonRest
         var tokens = signedIn.Tokens;
         var (otps, switches) = OtpOf(otp);
         return new SessionReply(Ok, OkCode, "", [new SessionData(
-            tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName, AvatarOf(signedIn.AvatarId),
+            tokens.RefreshToken, tokens.Signature, tokens.WsToken, signedIn.Username, signedIn.DisplayName, AvatarOf(signedIn.PlayerId, signedIn.AvatarId),
             phone, otps, switches?.AllowLogin, switches?.AllowLoginOtherDevice, switches?.AllowWithdraw, switches?.AllowWithdrawSafe)]);
     }
 
     /// <summary>
-    /// The <c>avatar</c> of a login or session-check reply: the frame the player picked, or none at all — the page then keeps the avatar it
-    /// remembers, and cmd 100 decides ([H] T070/BaseScene.ts:319-328). Written as null ⇒ the key is left out (WhenWritingNull), which the
-    /// client reads as "say nothing about it" (LoadingScene.ts:458, PopupDangNhap.ts:659).
+    /// The <c>avatar</c> of a login or session-check reply: the frame the player picked, else the one its id gives — the face every table
+    /// draws it with. Never left out: the page puts "Avatar0" on whoever comes to the lobby (LoadingScene.ts:1034) and keeps it unless a
+    /// reply names another (:460, PopupDangNhap.ts:662-664); cmd 100's <c>a</c> counts only while it has none (T070/BaseScene.ts:319-328).
     /// </summary>
-    private static string? AvatarOf(short? avatarId) => avatarId is { } id ? AvatarNames.Of(id) : null;
+    private static string AvatarOf(long playerId, short? avatarId) => AvatarNames.Of(AvatarNames.IdFor(playerId, avatarId));
 
     private static StatusReply Error(int code, string message) => new(Fail, code, message);
 

@@ -200,7 +200,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(socket);
         var state = _tables[table];
-        var watcher = new XocDiaSevenGatesWatcher(this, socket, table, session.PlayerId, session.DisplayName);
+        var watcher = new XocDiaSevenGatesWatcher(this, socket, table, session.PlayerId, session.DisplayName, session.AvatarId);
         lock (_gate)
         {
             RememberLocked(session.PlayerId, session.DisplayName);
@@ -320,7 +320,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         return (
             first >= everyone.Count
                 ? []
-                : [.. everyone.Skip((int)first).Take(size).Select(person => new XocDiaSevenGatesPerson(person.PlayerId, person.DisplayName, person.Money, Avatars.NameFor(person.PlayerId)))],
+                : [.. everyone.Skip((int)first).Take(size).Select(person => new XocDiaSevenGatesPerson(person.PlayerId, person.DisplayName, person.Money, Avatars.NameFor(person.PlayerId, person.AvatarId)))],
             everyone.Count);
     }
 
@@ -445,10 +445,10 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         var players = new List<XocDiaSevenGatesPlayer>(listed.Length)
         {
-            new(new(watcher.PlayerId, watcher.DisplayName, gold.GetValueOrDefault(watcher.PlayerId), Avatars.NameFor(watcher.PlayerId)), mine),
+            new(new(watcher.PlayerId, watcher.DisplayName, gold.GetValueOrDefault(watcher.PlayerId), Avatars.NameFor(watcher.PlayerId, watcher.AvatarId)), mine),
         };
         players.AddRange(others.Select(other => new XocDiaSevenGatesPlayer(
-            new(other.PlayerId, other.DisplayName, gold.GetValueOrDefault(other.PlayerId), Avatars.NameFor(other.PlayerId)),
+            new(other.PlayerId, other.DisplayName, gold.GetValueOrDefault(other.PlayerId), Avatars.NameFor(other.PlayerId, other.AvatarId)),
             playing ? stakes.GetValueOrDefault(other.PlayerId) ?? [] : [])));
 
         // The newest round's MD5 at a room that shows it; what hashes to it only with that round's bowl open — its 907 told (§12).
@@ -1202,11 +1202,11 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
     /// </summary>
     private async Task<List<XocDiaPerson>> PeopleAsync(Table table, bool anew, CancellationToken stop)
     {
-        List<(long PlayerId, string DisplayName)> watching;
+        List<(long PlayerId, string DisplayName, short? AvatarId)> watching;
         lock (_gate)
         {
             watching = [.. table.Watchers.GroupBy(watcher => watcher.PlayerId).OrderBy(player => player.Key)
-                .Select(player => (player.Key, player.First().DisplayName))];
+                .Select(player => (player.Key, player.First().DisplayName, player.First().AvatarId))];
         }
 
         long[] unread = [.. watching.Select(player => player.PlayerId).Where(playerId => anew || !table.PeopleMoney.ContainsKey(playerId))];
@@ -1224,7 +1224,8 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
             table.PeopleMoney.Remove(gone);
         }
 
-        return [.. watching.Select(player => new XocDiaPerson(player.PlayerId, player.DisplayName, table.PeopleMoney.GetValueOrDefault(player.PlayerId)))];
+        return [.. watching.Select(player => new XocDiaPerson(
+            player.PlayerId, player.DisplayName, table.PeopleMoney.GetValueOrDefault(player.PlayerId), player.AvatarId))];
     }
 
     /// <summary>The table's settled results for the soi cầu, oldest first — read once; each payout told adds its own.</summary>

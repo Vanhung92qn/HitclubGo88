@@ -493,7 +493,7 @@ public sealed partial class SocketGatewayTests
         : new JsonObject { ["wm"] = paid["p"]!["wm"]!.GetValue<long>(), ["jpV"] = paid["p"]!["jpV"]!.GetValue<long>() }.ToJsonString();
 
     private static string TamHoaPlayerJson(SignedIn player, string displayName, long gold) =>
-        $$"""{"dn":"{{displayName}}","m":{{gold}},"a":"{{TamHoaFrames.Avatar(AvatarUrls.IdFor(player.PlayerId))}}"}""";
+        $$"""{"dn":"{{displayName}}","m":{{gold}},"a":"{{TamHoaFrames.Avatar(AvatarNames.IdFor(player.PlayerId, null))}}"}""";
 
     private static string TamHoaId(SignedIn player) => player.PlayerId.ToString(CultureInfo.InvariantCulture);
 

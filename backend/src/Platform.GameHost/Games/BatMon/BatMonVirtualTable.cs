@@ -274,7 +274,7 @@ internal sealed class BatMonVirtualTable(BatMonCrowd crowd)
                 gold += drawn.ReturnOf(guest.PlayerId, outcome, bonus);
             }
 
-            return (guest.PlayerId, new BatMonPlayer(guest.DisplayName, Math.Max(0, gold), AvatarUrls.IdFor(guest.PlayerId)));
+            return (guest.PlayerId, new BatMonPlayer(guest.DisplayName, Math.Max(0, gold), AvatarNames.IdFor(guest.PlayerId, avatarId: null)));
         })];
     }
 

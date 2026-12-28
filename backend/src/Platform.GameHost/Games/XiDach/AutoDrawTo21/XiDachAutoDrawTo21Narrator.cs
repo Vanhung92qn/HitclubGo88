@@ -147,12 +147,13 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
 
     /// <summary>
     /// A chat line of a table — <c>chat-message</c> on its channel, <c>presence-</c> and the table's id ({senderName, content "&lt;id&gt;:::&lt;text&gt;",
-    /// groupId, av}; KNS:1141-1162 reads the content alone and splits it at ":::") — under its writer's id, queued, encoded once, to every
+    /// groupId, av}; KNS:1141-1162 reads the content alone and splits it at ":::") — under its writer's id and face, queued, encoded once, to every
     /// socket of this host at the table. As the other cc30 games', the chat is this host's: a line reaches the sockets of the host that tells it.
     /// </summary>
-    public void Chat(long tableId, long writerId, string writerName, string text)
+    public void Chat(long tableId, long writerId, string writerName, string writerAvatar, string text)
     {
         ArgumentNullException.ThrowIfNull(writerName);
+        ArgumentNullException.ThrowIfNull(writerAvatar);
         ArgumentException.ThrowIfNullOrEmpty(text);
         var wireTable = XiDachAutoDrawTo21Wire.TableId(tableId);
         var line = new JsonObject
@@ -160,7 +161,7 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
             ["senderName"] = writerName,
             ["content"] = writerId.ToString(CultureInfo.InvariantCulture) + Cc30Wire.ChatIdSeparator + text,
             ["groupId"] = wireTable,
-            ["av"] = Cc30Rest.AvatarOf(writerId),
+            ["av"] = writerAvatar,
         };
         XiDachAutoDrawTo21Watch[] watches;
         lock (_gate)
@@ -270,7 +271,7 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
             // The guests' lines whose moment came (docs/THIET-KE-XI-HOANG-GIA.md §19.3): this host's sockets at the table hear them.
             foreach (var line in _chatter?.Due(table, clock) ?? [])
             {
-                Chat(table, line.GuestId, line.Name, line.Text);
+                Chat(table, line.GuestId, line.Name, Cc30Rest.AvatarOf(line.GuestId), line.Text);
             }
         }
 

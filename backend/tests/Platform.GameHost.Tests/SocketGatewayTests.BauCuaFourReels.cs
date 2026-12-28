@@ -7,6 +7,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Platform.GameHost.Realtime;
 using Platform.GameHost.Tables;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
@@ -108,6 +109,42 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(
             $$"""{"cmd":1407,"rt":{{Eids(settled.Dice.First, settled.Dice.Second, settled.Dice.Third)}},"ps":[{"uid":"{{player.PlayerId}}","m":{{gold}},"wm":{{returned}}}],"ew":{{Winning(settled.Dice)}},"jpl":[{"jpMS":{{Eids([.. cells])}},"jpf":false,"jpa":0,"jpi":0,"jpl":[]}]}""",
             finished.ToJsonString());
+    }
+
+    /// <summary>The face beside a name in the room is the one its player picked in the profile popup, else its id's: its own row, a player here, a bettor.</summary>
+    [Fact]
+    public async Task A_2012_room_lists_each_player_with_the_face_it_picked()
+    {
+        await using var host = await FourReelsHostAsync();
+        var picked = await host.SignUpAsync("bcfour31", "bcfourshow31");
+        var other = await host.SignUpAsync("bcfour32", "bcfourshow32");
+        Assert.True(await host.Services.GetRequiredService<IIdentityService>().SetAvatarAsync(picked.PlayerId, 37, Ct));
+        var (first, own) = await JoinFourReelsRoomAsync(host, picked);
+        await using var firstSocket = first;
+        Assert.Equal("Avatar36", FaceOf(own, picked));
+
+        // Here without a bet: listed as a player of the room. Then with one: as the round's bettor, read with it from the database.
+        var (second, before) = await JoinFourReelsRoomAsync(host, other);
+        await using (second)
+        {
+            Assert.Equal(("Avatar36", Avatars.NameFor(other.PlayerId)), (FaceOf(before, picked), FaceOf(before, other)));
+        }
+
+        await NextFourReelsRoundAsync(host, first);
+        await first.SendAsync(FourReelsBet(eid: 0, amount: 10_000));
+        JsonObject told;
+        do
+        {
+            told = await ReceiveUntilAsync(first, BauCuaFourReelsWire.OthersBet);
+        }
+        while (told["ps"]!.AsArray().Count == 0);
+
+        var (third, betting) = await JoinFourReelsRoomAsync(host, other);
+        await using var thirdSocket = third;
+        Assert.Equal("Avatar36", FaceOf(betting, picked));
+
+        static string Uid(SignedIn player) => player.PlayerId.ToString(CultureInfo.InvariantCulture);
+        static string FaceOf(JsonObject room, SignedIn player) => (string)room["ps"]!.AsArray().Single(row => (string)row!["uid"]! == Uid(player))!["a"]!;
     }
 
     [Fact]

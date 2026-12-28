@@ -25,7 +25,8 @@ public sealed record BaccaratPlayerRound(BaccaratResultRecord Round, long Stake,
 public sealed record BaccaratPlayerHistoryPage(int Total, IReadOnlyList<BaccaratPlayerRound> Rounds);
 
 /// <summary>A player of the day's top winners: its net winnings over the window, always above 0.</summary>
-public sealed record BaccaratDayWinner(long PlayerId, string DisplayName, long Net);
+/// <param name="AvatarId">The avatar it chose; null for none, as a virtual racer's always is.</param>
+public sealed record BaccaratDayWinner(long PlayerId, string DisplayName, long Net, short? AvatarId = null);
 
 /// <summary>A name of the crowd (kind 3) — no wallet, no login —, with when it was made: what the virtual table shows.</summary>
 public sealed record BaccaratCrowdName(long PlayerId, string DisplayName, DateTimeOffset CreatedAt);
@@ -191,7 +192,7 @@ public sealed class BaccaratHistoryStore(NpgsqlDataSource dataSource, short game
         // As Sicbo's: the window's rounds found by game number from the newest that opened before its start.
         await using var command = dataSource.CreateCommand(
             """
-            SELECT w.player_id, pl.display_name, w.net
+            SELECT w.player_id, pl.display_name, w.net, pl.avatar_id
               FROM (SELECT p.player_id, sum(p.returned - p.stake)::bigint AS net
                       FROM game.baccarat_round AS r
                       JOIN game.baccarat_round_player AS p ON p.round_id = r.id
@@ -220,7 +221,7 @@ public sealed class BaccaratHistoryStore(NpgsqlDataSource dataSource, short game
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            winners.Add(new BaccaratDayWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2)));
+            winners.Add(new BaccaratDayWinner(reader.GetInt64(0), reader.GetString(1), reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetInt16(3)));
         }
 
         return winners;

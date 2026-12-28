@@ -34,11 +34,12 @@ internal sealed class RussianRouletteVirtualTableFigures(
     }
 
     /// <summary>A zone's own player is always a real one: the guests never pass through here.</summary>
-    public Task<RussianRoulettePlayer> ReadPlayerAsync(long playerId, string displayName, CancellationToken cancellationToken) =>
-        real.ReadPlayerAsync(playerId, displayName, cancellationToken);
+    public Task<RussianRoulettePlayer> ReadPlayerAsync(
+        long playerId, string displayName, short? avatarId, CancellationToken cancellationToken) =>
+        real.ReadPlayerAsync(playerId, displayName, avatarId, cancellationToken);
 
     public async Task<IReadOnlyList<RussianRoulettePlayer>> ReadPlayersAsync(
-        IReadOnlyDictionary<long, string> watching, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken)
     {
         var players = await real.ReadPlayersAsync(watching, cancellationToken).ConfigureAwait(false);
         var guests = GuestPlayers();

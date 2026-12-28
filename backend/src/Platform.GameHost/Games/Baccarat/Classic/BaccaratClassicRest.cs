@@ -124,7 +124,7 @@ internal static class BaccaratClassicRest
         }
 
         return BaccaratRestBodies.TopWinners(
-            [.. winners.Select(winner => new BaccaratWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId)))]);
+            [.. winners.Select(winner => new BaccaratWinner(winner.DisplayName, winner.Net, Cc30Rest.AvatarOf(winner.PlayerId, winner.AvatarId)))]);
     });
 
     /// <summary>

@@ -196,7 +196,7 @@ public sealed partial class SocketGatewayTests
     {
         var (gold, safe) = await LedgerBalancesAsync(host, playerId);
         var id = playerId.ToString(CultureInfo.InvariantCulture);
-        return $$"""[5,{"cmd":100,"As":{"vip":0,"gold":{{gold}},"chip":0,"safe":{{safe}}},"id":{{id}},"uid":"{{id}}","u":"{{id}}","a":"","pvr":{{(verified ? "true" : "false")}},"bcm":[]}]""";
+        return $$"""[5,{"cmd":100,"As":{"vip":0,"gold":{{gold}},"chip":0,"safe":{{safe}}},"id":{{id}},"uid":"{{id}}","u":"{{id}}","a":"{{AvatarNames.Of(AvatarNames.IdFor(playerId, null))}}","pvr":{{(verified ? "true" : "false")}},"bcm":[]}]""";
     }
 
     private static string Unescape(string frame) => System.Text.Json.Nodes.JsonNode.Parse(frame)!.ToJsonString(Unescaped);

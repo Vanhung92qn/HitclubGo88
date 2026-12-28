@@ -26,10 +26,11 @@ internal interface ILongTuTableFigures
 
     /// <summary>
     /// Everyone at the table, the richest first: <paramref name="watching"/> — the players whose zones watch the game here, by id, with
-    /// their display names — and whoever else the table shows in <paramref name="round"/> at <paramref name="now"/>.
+    /// their display names and the avatars they picked — and whoever else the table shows in <paramref name="round"/> at
+    /// <paramref name="now"/>.
     /// </summary>
     Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(
-        IReadOnlyDictionary<long, string> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken);
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>How many the table shows beside the players watching here (<c>tTU</c>): none but with a crowd.</summary>
     int GuestsAt(LongTuRoundRecord? round, DateTimeOffset now);
@@ -116,13 +117,14 @@ internal sealed class LongTuRealTableFigures(ILongTuRoundStore store, BalanceRea
     }
 
     public async Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(
-        IReadOnlyDictionary<long, string> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watching);
         long[] ids = [.. watching.Keys];
         var golds = await Task.WhenAll(ids.Select(playerId => balances.AskAsync(playerId, cancellationToken)));
         return [.. ids
-            .Select((playerId, i) => new LongTuSeat(playerId, watching[playerId], golds[i].Gold, AvatarUrls.IdFor(playerId)))
+            .Select((playerId, i) => new LongTuSeat(
+                playerId, watching[playerId].Name, golds[i].Gold, AvatarNames.IdFor(playerId, watching[playerId].Avatar)))
             .OrderByDescending(seat => seat.Gold).ThenBy(seat => seat.PlayerId)];
     }
 
@@ -159,7 +161,7 @@ internal sealed class LongTuCrowdTableFigures(LongTuRealTableFigures real, LongT
     }
 
     public async Task<IReadOnlyList<LongTuSeat>> ReadSeatsAsync(
-        IReadOnlyDictionary<long, string> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken)
+        IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, LongTuRoundRecord? round, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var seats = await real.ReadSeatsAsync(watching, round, now, cancellationToken).ConfigureAwait(false);
         var guests = table.SeatsAt(round, now);

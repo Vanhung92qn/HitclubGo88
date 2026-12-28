@@ -56,8 +56,8 @@ internal sealed record SessionReply(
 /// <param name="Username">The name that signs in.</param>
 /// <param name="Fullname">The display name.</param>
 /// <param name="Avatar">
-/// The frame of the avatar the player picked ("Avatar0".."Avatar59", <c>AvatarNames</c>); left out when it picked none, so the page keeps
-/// the one it remembers (T592/LoadingScene.ts:458, T619/PopupDangNhap.ts:659 both read it only when it is there).
+/// The frame the player is drawn with ("Avatar0".."Avatar59", <c>AvatarNames</c>): the one it picked, else the one its id gives. Always
+/// there: without it the page keeps "Avatar0", and the player would wear one face in the lobby and another at every table.
 /// </param>
 /// <param name="Phone">
 /// The number the account activated (package 3b), in the local form <c>0987654321</c>: the account popup stars all but its first five
@@ -80,7 +80,7 @@ internal sealed record SessionData(
     [property: JsonPropertyName("token2")] string Token2,
     [property: JsonPropertyName("username")] string Username,
     [property: JsonPropertyName("fullname")] string Fullname,
-    [property: JsonPropertyName("avatar"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Avatar = null,
+    [property: JsonPropertyName("avatar")] string Avatar,
     [property: JsonPropertyName("phone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Phone = null,
     [property: JsonPropertyName("otps"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<OtpTypeState>? Otps = null,
     [property: JsonPropertyName("allow_login"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowLogin = null,

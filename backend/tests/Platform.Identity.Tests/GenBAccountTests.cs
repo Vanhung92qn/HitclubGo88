@@ -30,6 +30,13 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
         await SignUpAsync(api, "avatarpick1", "avatarshower1");
         var session = await SignInAsync(api, client, "avatarpick1");
 
+        // Before it picks: the face its id gives, which the page wears in the lobby and every table draws — never none.
+        var id = await api.Db.ScalarAsync<long>("SELECT id FROM identity.player WHERE username = 'avatarpick1'");
+        using (var unpicked = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
+        {
+            Assert.Equal(AvatarNames.Of(AvatarNames.IdFor(id, null)), unpicked.RootElement.GetProperty("data")[0].GetProperty("avatar").GetString());
+        }
+
         // The last frame of the atlas: V432's 1..20 had no room for it (V820 widens the CHECK to 1..60).
         using (var picked = await UpdateAsync(client, session, """{"avatar":"Avatar59"}"""))
         {
@@ -45,7 +52,7 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
         Assert.Equal((short)60, await api.Db.ScalarAsync<short>("SELECT avatar_id FROM identity.player WHERE username = 'avatarpick1'"));
         var live = await api.Services.GetRequiredService<IIdentityService>().AuthenticateSessionAsync(session, Ct);
         Assert.Equal((short?)60, live!.AvatarId);
-        Assert.Equal("Avatar59", AvatarNames.Wire(live.AvatarId));
+        Assert.Equal("Avatar59", AvatarNames.Of(AvatarNames.IdFor(live.PlayerId, live.AvatarId)));
 
         // And in the reply of the session check and of the next login, so a page that comes back draws the same face.
         using (var verified = await ReadAsync(await client.GetAsync($"/api/user/verify?token={session}&fg={Fingerprint}", Ct)))
@@ -210,9 +217,8 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The seat frames of the generation-B games (Bat Mon, Tam Hoa, Bau Cua Bonus, Ban Ca) spell the picked avatar, and a player who
-    /// picked none keeps the face its id always gave it — the one place the two catalogues meet, and the one that is easy to shift
-    /// by one.
+    /// The seat frames of the generation-B games spell the picked avatar, and a player who picked none wears the face its id gives it —
+    /// over all sixty, so a table of bots is a table of different faces.
     /// </summary>
     [Theory]
     [InlineData(null, 1)]
@@ -222,9 +228,17 @@ public sealed class GenBAccountTests(PostgresFixture fixture)
     [InlineData((short)61, 1)]
     public void A_seats_avatar_is_the_one_the_player_picked_else_the_one_its_id_gives(short? picked, int shown)
     {
-        // Player 20 * k: AvatarUrls.DefaultIdFor is 1, so "picked none" and "picked 1" are told apart by the frame, not by luck.
-        Assert.Equal(shown, AvatarNames.IdFor(AvatarUrls.Count * 3, picked));
-        Assert.Equal("Avatar" + (shown - 1), AvatarNames.Of(AvatarNames.IdFor(AvatarUrls.Count * 3, picked)));
+        // Player 60 * k: its id gives the first face, so a pick outside the atlas shows as none.
+        Assert.Equal(shown, AvatarNames.IdFor(AvatarNames.Count * 3, picked));
+        Assert.Equal("Avatar" + (shown - 1), AvatarNames.Of(AvatarNames.IdFor(AvatarNames.Count * 3, picked)));
+    }
+
+    [Fact]
+    public void Sixty_players_in_a_row_who_never_picked_wear_sixty_faces()
+    {
+        var faces = Enumerable.Range(1_000, AvatarNames.Count).Select(playerId => AvatarNames.Of(AvatarNames.IdFor(playerId, null)));
+
+        Assert.Equal(AvatarNames.Count, faces.Distinct().Count());
     }
 
     private static string Body(string password, string oldPassword, string token, string captcha) =>

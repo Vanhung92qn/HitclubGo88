@@ -789,7 +789,7 @@ internal sealed partial class BauCuaBonusNarrator(
 
     /// <summary>A guest as a seat: its money is the virtual table's, never a balance.</summary>
     private static BauCuaBonusSeat Seat(GuestShown guest) =>
-        new(guest.PlayerId, guest.DisplayName, guest.Gold, AvatarUrls.IdFor(guest.PlayerId));
+        new(guest.PlayerId, guest.DisplayName, guest.Gold, AvatarNames.IdFor(guest.PlayerId, avatarId: null));
 
     /// <summary>Who the table seats now, in one order: the players watching here and the <paramref name="guestIds"/>, once each.</summary>
     private ImmutableArray<long> SeatIds(IEnumerable<long> guestIds) =>

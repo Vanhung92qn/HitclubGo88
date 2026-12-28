@@ -100,10 +100,10 @@ không phải token truy cập `at_…` của Sunwin. Server (B4.1): host đời
 | `av` | tra `avatarAtlas.getSpriteFrame(av)`, không thấy thì `"Avatar0"` ⇒ phải là **chuỗi** `"Avatar0"`…`"Avatar59"` [SUY: số nguyên như HĐ luôn ra Avatar0] | `F9/T225/gfLobbyLayer.js:177-190`; `SG/_atlas/avarta.plist.meta` |
 | `promf` | popup tặng đạn khuyến mãi — không gửi | `F9/T227/gfPopupPromotion.js:39-63` |
 
-Server (B4.3, Q3 của lead): `av` = `"Avatar" + (n − 1)`, với n = `AvatarUrls.IdFor(playerId, avatarId)` — avatar người chơi đã chọn
-(1..20), không chọn thì mặc định theo id (`|id % 20| + 1`). Đây là cùng chỉ số với `avatar_NN` mà các game khác gửi
-(`backend/src/Platform.Core/Identity/AvatarUrls.cs:30`). n ngoài 1..60 ⇒ `"Avatar0"`
-(`backend/src/Platform.Protocol/BanCa/HaiThan/BanCaHaiThanFrames.cs:23`); qua `IdFor` thì n luôn trong 1..20. Atlas có đúng 60 khung
+Server (B4.3, Q3 của lead): `av` = `"Avatar" + (n − 1)`, với n = `AvatarNames.IdFor(playerId, avatarId)` — avatar người chơi đã chọn
+(1..60), không chọn thì mặc định theo id, trải cả 60 khung (`|id % 60| + 1`; tới lượt 43 còn là `% 20`, danh mục 20 ảnh của Sunwin).
+Chọn trong 1..20 thì cùng chỉ số với `avatar_NN` của dây cũ (`backend/src/Platform.Core/Identity/AvatarUrls.cs:30`). n ngoài 1..60 ⇒
+`"Avatar0"` (`backend/src/Platform.Protocol/BanCa/HaiThan/BanCaHaiThanFrames.cs:23`); qua `IdFor` thì n luôn trong 1..60. Atlas có đúng 60 khung
 `Avatar0`…`Avatar59` [ĐO 15/12: đếm tên khung trong `SG/_atlas/avarta.plist`]. Ghế trong bàn đọc `Avatar` y như sảnh
 (`F9/T221/gfPlayer.js:134-140`) ⇒ cùng công thức ở bước B4.4.
 

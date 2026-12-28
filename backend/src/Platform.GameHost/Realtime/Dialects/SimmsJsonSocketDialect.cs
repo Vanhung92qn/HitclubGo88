@@ -300,8 +300,8 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
     /// <summary>
     /// cmd 100 as BS:305-346 reads it (lead's Q1-Q2, 13/12): <c>As</c>; <c>id</c> the customer id; <c>uid</c> the user id — also the
     /// key of the avatar the page keeps, <c>&lt;uid&gt;UserAvarta</c> — and <c>u</c>, both the id as text, as Sunwin's <c>uid</c>; <c>a</c>
-    /// the frame of the avatar the player picked (<see cref="AvatarNames"/>), "" for none — the page then keeps the one it remembers, else
-    /// "Avatar0" (BS:319-328); <c>pvr</c> whether a number is verified; <c>bcm</c> the ticker — an array, never missing:
+    /// the frame the player is drawn with (<see cref="Avatars.NameFor"/>), the login reply's own <c>avatar</c> — the page takes it only while
+    /// it has none (BS:319-328); <c>pvr</c> whether a number is verified; <c>bcm</c> the ticker — an array, never missing:
     /// the ticker picks one of its lines by its length (BC:94-96); <c>lr</c> the room the page joins back (<see cref="LastRoom"/>).
     /// </summary>
     private static JsonArray UserInfo(LoggedInView view, TableWireTable tables)
@@ -315,7 +315,7 @@ internal sealed class SimmsJsonSocketDialect : ISocketDialect
             ["id"] = Int(playerId),
             ["uid"] = id,
             ["u"] = id,
-            ["a"] = AvatarNames.Wire(view.Session.AvatarId),
+            ["a"] = Avatars.NameFor(playerId, view.Session.AvatarId),
             ["pvr"] = view.Session.Phone is not null,
             ["bcm"] = Lines(view.TickerLines),
         };

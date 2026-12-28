@@ -47,9 +47,15 @@ public sealed class XiDachSeatTests(PostgresFixture fixture)
         var next = await world.PublicTableAsync(2, Ct);
         var staking = await world.SeatedAsync(table, 1_000_000, Ct);
         var watching = await world.SeatedAsync(table, 1_000_000, Ct);
+        await world.AsOwnerAsync($"UPDATE identity.player SET avatar_id = 37 WHERE id = {staking.Id}", Ct);
         var round = await world.BettingAsync(lease, table, Ct);
         Assert.True((await world.BetAsync(round, table, staking, "c", MainBet(5_000))).IsDone);
-        var seq = (await world.Store.ReadTableAsync(table, Ct))!.Table.Seq;
+        var read = (await world.Store.ReadTableAsync(table, Ct))!;
+        var seq = read.Table.Seq;
+
+        // The face of the one who picked one, beside everyone's name.
+        Assert.Equal([staking.Id, watching.Id], read.Names!.Keys.Order());
+        Assert.Equal([KeyValuePair.Create(staking.Id, (short)37)], read.Avatars);
 
         var (answer, elsewhere) = await world.Store.SitAsync(next, staking.Id, 1_000_000, Ct);
         Assert.Equal(XiDachRefusal.Elsewhere, answer.Refusal);

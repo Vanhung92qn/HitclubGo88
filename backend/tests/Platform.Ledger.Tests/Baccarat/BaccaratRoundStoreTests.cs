@@ -205,6 +205,38 @@ public sealed class BaccaratRoundStoreTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task The_days_winners_come_best_first_with_the_face_each_picked()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BaccaratWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var small = await world.Players.PlayerAsync(Funds, Ct);
+        var large = await world.Players.PlayerAsync(Funds, Ct);
+        var loser = await world.Players.PlayerAsync(Funds, Ct);
+        await using (var pick = db.Admin.CreateCommand($"UPDATE identity.player SET avatar_id = 37 WHERE id = {large.Id}"))
+        {
+            Assert.Equal(1, await pick.ExecuteNonQueryAsync(Ct));
+        }
+
+        // The Player wins twofold: +1,000 and +2,000; the Banker's backer loses and is on no list.
+        var round = await world.BettingAsync(lease, PlayerNatural, Ct);
+        await world.BetAsync(
+            round.Id,
+            Ct,
+            BaccaratWorld.Request(small, 1, (Gate.Player, 1_000)),
+            BaccaratWorld.Request(large, 1, (Gate.Player, 2_000)),
+            BaccaratWorld.Request(loser, 1, (Gate.Banker, 5_000)));
+        await world.CloseAndSettleAsync(lease, round.Id, Ct);
+
+        var history = new BaccaratHistoryStore(db.App, BaccaratWorld.GameId);
+        var top = await history.ReadTopWinnersAsync(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct);
+
+        Assert.Equal(
+            [(large.Id, $"name{large.Id}", 2_000L, (short?)37), (small.Id, $"name{small.Id}", 1_000L, null)],
+            top.Select(winner => (winner.PlayerId, winner.DisplayName, winner.Net, winner.AvatarId)));
+    }
+
+    [Fact]
     public async Task A_round_is_settled_once()
     {
         await using var db = await fixture.CreateDatabaseAsync();

@@ -27,19 +27,12 @@ public static class AvatarNames
         Prefix + (avatarId is >= 1 and <= Count ? avatarId - 1 : 0).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// What cmd 100's <c>a</c> and the login reply's <c>avatar</c> carry for a player: the frame it picked, or <c>""</c> when it
-    /// picked none. Empty keeps what the page already does — the avatar it remembers in localStorage, else <c>"Avatar0"</c>
-    /// (BS:319-328) — so a player who never picked sees no change.
-    /// </summary>
-    public static string Wire(short? avatarId) => avatarId is { } id && id is >= 1 and <= Count ? Of(id) : "";
-
-    /// <summary>
-    /// The avatar id a seat frame of the generation-B games shows for a player (1..<see cref="Count"/>): the one it picked, else the
-    /// default <see cref="AvatarUrls.DefaultIdFor"/> gives its id — the same default those seats had before anyone could pick, so a
-    /// player who never picked never changes face.
+    /// The avatar id a player is drawn with (1..<see cref="Count"/>) — in the lobby, on every seat, in every list: the one it picked, else
+    /// the one its id gives it. Over the whole atlas, so a table of players who never picked (every bot, every guest) is a table of
+    /// different faces. Not <see cref="AvatarUrls.DefaultIdFor"/>: that one knows only the twenty pictures of Sunwin's catalogue.
     /// </summary>
     public static int IdFor(long playerId, short? avatarId) =>
-        avatarId is { } id && id is >= 1 and <= Count ? id : AvatarUrls.DefaultIdFor(playerId);
+        avatarId is { } id && id is >= 1 and <= Count ? id : (int)(Math.Abs(playerId % Count) + 1);
 
     /// <summary>
     /// The id to store for a frame name the picker sent, or null when it names no frame of the atlas: the name must be

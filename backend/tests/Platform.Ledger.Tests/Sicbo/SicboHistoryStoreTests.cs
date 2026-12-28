@@ -252,6 +252,11 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
             Assert.Equal(1, await crowd.ExecuteNonQueryAsync(Ct));
         }
 
+        await using (var pick = db.Admin.CreateCommand($"UPDATE identity.player SET avatar_id = 37 WHERE id = {a.Id}"))
+        {
+            Assert.Equal(1, await pick.ExecuteNonQueryAsync(Ct));
+        }
+
         // 2-2-5 (Xỉu): A Xỉu 10,000: +10,000. The pool Xỉu 50,000: +50,000 — the best net, on nobody's list.
         var round = await world.BettingAsync(lease, Draw(TwoTwoFive, null, 'a'), Ct);
         await world.BetAsync(round.Id, Ct, SicboWorld.Request(a, 1, (Xiu, 10_000)), SicboWorld.Request(pool, 1, (Xiu, 50_000)));
@@ -259,7 +264,7 @@ public sealed class SicboHistoryStoreTests(PostgresFixture fixture)
 
         var top = await history.ReadTopWinnersAsync(DateTimeOffset.UtcNow - TimeSpan.FromHours(1), DateTimeOffset.UtcNow + TimeSpan.FromHours(1), 10, Ct);
 
-        Assert.Equal([a.Id], top.Select(w => w.PlayerId));
+        Assert.Equal([(a.Id, (short?)37)], top.Select(w => (w.PlayerId, w.AvatarId)));
     }
 
     private static async Task AssertNotListedAsync(SicboHistoryStore history, params char[] keys)

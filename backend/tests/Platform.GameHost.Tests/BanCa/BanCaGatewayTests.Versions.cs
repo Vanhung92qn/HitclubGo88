@@ -227,7 +227,7 @@ public sealed partial class BanCaGatewayTests
         // The diver's lobby: the default avatar of its id; then room 3, and its mate at the same desk.
         await using var diverLobby = await host.ConnectAsync(Lobby(diver.Tokens.Signature));
         await diverLobby.SendAsync(BanCaWire.LobbyOpen, HaiThanOpen());
-        Assert.Equal($"Avatar{AvatarUrls.DefaultIdFor(diver.PlayerId) - 1}", (await diverLobby.ReceiveUntilAsync(BanCaWire.LobbyLogin))["content"]!["av"]!.GetValue<string>());
+        Assert.Equal(AvatarNames.Of(AvatarNames.IdFor(diver.PlayerId, null)), (await diverLobby.ReceiveUntilAsync(BanCaWire.LobbyLogin))["content"]!["av"]!.GetValue<string>());
         await diverLobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
         var ticket = (await diverLobby.ReceiveUntilAsync(BanCaWire.LobbyRoomInfo))["content"]!["tok"]!.GetValue<string>();
         await using var mateLobby = await host.ConnectAsync(Lobby(mate.Tokens.Signature));
@@ -372,7 +372,7 @@ public sealed partial class BanCaGatewayTests
             var joined = (await HeardAsync(mateHeard, frame => Id(frame) == BanCaWire.GameBoard))["content"]!;
             Assert.Equal($$"""{"fid":{{boss}},"fkd":33,"lItm":[2,3,4,6]}""", joined["rd"]!["lpf"]![0]!.ToJsonString());
             Assert.Equal(
-                $"Avatar{AvatarUrls.DefaultIdFor(shooter.PlayerId) - 1}",
+                AvatarNames.Of(AvatarNames.IdFor(shooter.PlayerId, null)),
                 joined["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == shooter.PlayerId)!["av"]!.GetValue<string>());
 
             await race.CommitAsync(Ct);
@@ -523,7 +523,7 @@ public sealed partial class BanCaGatewayTests
         var shown = diverBoard["rd"]!["lf"]!.AsArray().Single(fish => fish!["fid"]!.GetValue<long>() == dragon.FishId)!;
         Assert.Equal((32L, (long)dragon.Path, false), (shown["fkd"]!.GetValue<long>(), shown["ip"]!.GetValue<long>(), shown.AsObject().ContainsKey("isL")));
         Assert.Equal(
-            $"Avatar{AvatarUrls.DefaultIdFor(diver.PlayerId) - 1}",
+            AvatarNames.Of(AvatarNames.IdFor(diver.PlayerId, null)),
             diverBoard["lu"]!.AsArray().Single(player => player!["uid"]!.GetValue<long>() == diver.PlayerId)!["av"]!.GetValue<string>());
     }
 
