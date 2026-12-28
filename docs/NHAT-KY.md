@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Hình tiếng Việt của bốn slot v3 vào nguồn client hai cổng, chưa build (chat 04)
+
+- **Việc**: chủ duyệt, gộp hai nhánh `*-vi-ktek` vào nguồn (Hitclub `ddde7a18a`, Go88 `def0d1e73`), sau AZ3. Bốn game: 631, 632, 633, 634. Chữ trong hình đổi sang tiếng Việt; không đổi mã.
+- **Đã kiểm trên Preview hai cổng**: mở từng bảng có chữ, khoảng 235 ảnh mỗi cổng, 0 hình trống, 0 chữ thiếu, 0 lỗi. Chưa có bản build, chưa chơi ván thật trên hình mới. Chỗ còn tiếng Anh và cách kiểm: mục cùng tên ở cuối
+  `docs/cong/go88/VA-CLIENT.md`.
+- **Cạm bẫy**:
+  - Đổi hình theo mã node chưa đủ: khung lịch sử của 9697 là hình chín mảnh, thiếu `_type` và `_sizeMode` thì hàng tiêu đề giãn ra cả bảng. Phép kiểm "hình có lên không" vẫn xanh; chỉ mở bảng ra xem mới thấy.
+  - Bật bằng tay một node mà game vốn để tắt thì chữ chồng nhau, trông như lỗi của game. Xem trạng thái node trong tệp nguồn trước khi kết luận.
+  - Cỡ ghi trong tệp khác cỡ hình không có nghĩa là hình bị bóp: phải đo lúc chạy.
+
 ## 2026-12-28 — Lượt 47: đối soát chạy hết được trở lại ở hai cổng (lead)
 
 - **Lỗi**: từ 20:24 (Hitclub) và 20:58 (Go88) mọi lượt đối soát dừng ở `CardStackMovesOnlyAtTheTables`: "could not resize shared memory segment … No space left on device". Nối băm song song để bảng
