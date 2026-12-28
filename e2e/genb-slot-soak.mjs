@@ -11,9 +11,10 @@
 //   3. whatever the game puts up to be tapped is tapped, as an impatient player does;
 //   4. nothing moved for E2E_SOAK_STALL seconds - neither the books nor the button - is a STALL: the last frames, the client's own errors
 //      and a picture are kept, the page is loaded again, and the round has to go on from the join's resume;
-//   5. every E2E_SOAK_RELOAD-th paid spin (0: none) the page is loaded again in the MIDDLE of its round, one to six steps in, and the
-//      round has to go on without an error of the client's: the resume frame has a shape of its own for every state a round can be left
-//      in, and a flow leaves one of them (633 left inside a cascade of its free round threw on every bite, 2026-12-28).
+//   5. every E2E_SOAK_RELOAD-th paid spin (0: none) the page is loaded again in the MIDDLE of its round - by turns one to six steps in,
+//      and inside the next free round, up to eight steps after it opened - and the round has to go on without an error of the client's:
+//      the resume frame has a shape of its own for every state a round can be left in, and a flow leaves one of them (633 left inside a
+//      cascade of its free round threw on every bite, 2026-12-28).
 // E2E_SOAK: the games to play, comma separated (default: all of GAMES). The run is red if any game stalled.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -86,6 +87,15 @@ const booksOf = (game) => {
        FROM (SELECT 1) AS one LEFT JOIN LATERAL (SELECT * FROM game.cc30_slot_session
              WHERE player_id = ${playerId} AND game_id = ${game} ORDER BY id DESC LIMIT 1) AS s ON true`).split('|');
   return { count: Number(count), id: id || null, version: Number(version || 0), status: Number(status || 0), next, won: Number(won || 0), bet: Number(bet || 0) };
+};
+// What the books hold of the open round when the page is thrown away: whether its free round has begun, and how many cells the board has
+// (633's grows from 25 to 64, and every size resumes on a board of its own).
+const stoodOn = (game) => {
+  const [free, state] = query(
+    `SELECT EXISTS (SELECT 1 FROM game.cc30_slot_step WHERE session_id = s.id AND command = 3), s.state
+       FROM game.cc30_slot_session AS s WHERE s.player_id = ${playerId} AND s.game_id = ${game} ORDER BY s.id DESC LIMIT 1`).split(/\|(.*)/s);
+  const cells = /"[Cc]ells":\s*\[([^\]]*)\]/.exec(state ?? '');
+  return { free: free === 't', cells: cells ? cells[1].split(',').length : null };
 };
 // The game's jackpots, the highest first: every version lets an order pop that one.
 const tiersOf = (game) => query(`SELECT coalesce(string_agg(DISTINCT tier::text, ','), '') FROM game.cc30_slot_pool WHERE game_id = ${game}`)
@@ -372,6 +382,8 @@ async function play(entry) {
     let nudgedAt = Date.now();
     let readyAt = 0;
     let leaveAt = 0; // the version of the open session at which the page is loaded again; 0: not asked for
+    let leaveFree = false; // the page is to be loaded again inside the next free round, wherever that opens
+    let leaves = 0;
     // The page loaded again, and the round the books hold goes on: a step taken, the session closed or the button free.
     const comeBack = async () => {
       const back = await logIn(page) && (await enter(page, entry, joins)).there;
@@ -394,9 +406,13 @@ async function play(entry) {
         movedAt = Date.now();
         readyAt = look?.spinnable ? Date.now() : 0;
       }
+      if (leaveFree && books.status === 1 && stoodOn(game).free) {
+        leaveFree = false;
+        leaveAt = books.version + Math.floor(Math.random() * 9);
+      }
       if (leaveAt > 0 && books.status === 1 && books.version >= leaveAt) {
         const before = errors.length;
-        const left = { at: Date.now() - began, afterSpins: told.spins, version: books.version, next: books.next };
+        const left = { at: Date.now() - began, afterSpins: told.spins, version: books.version, next: books.next, ...stoodOn(game) };
         told.reloads.push(left);
         leaveAt = 0;
         left.on = await comeBack();
@@ -457,7 +473,11 @@ async function play(entry) {
         }
         told.spins += 1;
         told.kinds[kind] = (told.kinds[kind] ?? 0) + 1;
-        if (RELOAD_EVERY > 0 && told.spins % RELOAD_EVERY === 0) leaveAt = 1 + Math.floor(Math.random() * 6);
+        leaveAt = 0;
+        if (RELOAD_EVERY > 0 && told.spins % RELOAD_EVERY === 0) {
+          if (leaves++ % 2 === 0) leaveAt = 1 + Math.floor(Math.random() * 6);
+          else leaveFree = true;
+        }
         if (told.spins % 30 === 0) say(`${told.spins} spins, ${JSON.stringify(playedOf(game))}, ${told.stalls.length} stalls, ${errors.length} errors`);
         movedAt = Date.now();
         nudgedAt = Date.now();
@@ -500,7 +520,7 @@ async function play(entry) {
     await browser.close().catch(() => {});
     const bad = told.stalls.length > 0 || Boolean(told.stopped) || told.openWhileReady.length > 0;
     console.log(`${bad ? 'FAIL' : 'PASS'} ${game} ${JSON.stringify({ spins: told.spins, kinds: told.kinds, played: told.played, unfit: told.unfit, stalls: told.stalls.length, resumed: told.resumed,
-      reloads: told.reloads.map((r) => `${r.next}@${r.version}${r.on ? '' : ' STOOD'}${r.errors?.length ? ' threw' : ''}`),
+      reloads: told.reloads.map((r) => `${r.next}@${r.version}${r.free ? ' free' : ''}${r.cells ? ` ${r.cells}` : ''}${r.on ? '' : ' STOOD'}${r.errors?.length ? ' threw' : ''}`),
       openWhileReady: told.openWhileReady.length, refused: told.refused.length, errors: Object.values(told.errors).map((e) => `${e.count}× ${e.first.slice(0, 120)}`), stopped: told.stopped ?? null, minutes: told.minutes })}`);
     fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-slot-soak.json`), JSON.stringify({ portal: cfg.portal, spins: SPINS, speed: SPEED, results }, null, 1));
   }
