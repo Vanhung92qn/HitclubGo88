@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Vá client AZ1, AZ2: Kho Báu Aztec 635 gọi máy chủ của mình, chờ gói sau (chat 04)
+
+- **AZ1**: game gọi `/c6` của chính trang thay cho máy chủ của nhà cung cấp cũ, và lấy avatar đúng cổng (Hitclub 103, Go88 102). **AZ2**: rời bàn giữa lúc quay không còn ném lỗi ở mỗi khung hình. Đã vá ở nguồn hai cổng, chưa build, không nằm trong
+  `*-2812b`. Commit: Hitclub `c23fe216b`, `b9d6f19ad`, `cf12b7261`; Go88 `9876e9e5c`, `f7c39f9b3`, `661ff3822`.
+- **Đã kiểm AZ1**: trước và sau trên bản sao của `*-2812b`, chính mã nguồn trên Preview, và chat 53 quay thật với máy chủ C6, 44 trên 44 bước mỗi cổng. AZ2 mới đo trên Preview; bản build kế tiếp phải chạy lại `aztec-flow`.
+- Capybara và Bóng Đá Nova không đổi gì, vẫn trỏ máy chủ cũ.
+- **Cạm bẫy**:
+  - Component Cocos đã huỷ vẫn "có", nhưng trường kiểu chữ của nó thành `""`. Chặn bằng `null != x` không bắt được; dùng `x || mặc định`.
+  - Máy chủ socket đóng thế phải thật sự gửi nhịp đã hứa, không thì client nối lại và nạp lại bàn.
+  - Lệnh nền dùng `curl` không đặt hạn chờ bị treo hơn một giờ rồi mới chạy tiếp, mở editor thứ hai trên cùng project. Luôn đặt `-m`.
+- Chi tiết: mục AZ1 và AZ2 của `docs/cong/go88/VA-CLIENT.md`.
+
 ## 2026-12-28 — Dựng bản client `*-2812b` cho hai cổng, chờ chủ duyệt phát hành (chat 04)
 
 - **Bản xin phát hành**: `_build/hitclub-2812b` (mã `c8731424fdf29d47`) và `_build/go88-2812b` (mã `f40c552d01f9aa47`), thay `*-2812`. Thêm ba vá AU1 (âm thanh), KL1 (vào Khủng Long 633), RS1 (đổi cỡ cửa sổ trên bàn Ktek, C5, C6). Hình tiếng Việt
