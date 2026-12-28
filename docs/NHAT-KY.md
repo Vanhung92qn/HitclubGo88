@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Vá client KL1: cảnh vào của Khủng Long 633, chờ gói sau (chat 04)
+
+- **KL1, đã vá ở nguồn hai cổng, chưa build**: cảnh `g9809-VI` cắm nhầm bộ chỉnh cỡ canvas đời cũ, nên mỗi lần vào game client ném `reading '_canvasController'`. Đổi lớp của đúng component đó, ba thuộc tính giữ nguyên. Vào gói kế tiếp cùng AU1.
+- 🔴 **633 không đứng vì lỗi này.** Game chờ người chơi bấm "TAP TO START" rồi mới gửi khung vào bàn; bài chơi thử chưa bấm nút đó. Bài học: lỗi ném ra ngay trước chỗ dừng chưa chắc là nguyên nhân dừng; chụp màn hình lúc dừng rồi hãy kết luận.
+- **Hai lỗi client thấy thêm, chưa sửa, chờ quyết**: hàm đổi cỡ của sảnh không được gỡ khi rời sảnh (mã dùng chung); bốn slot v3 9697, 9710, 9775, 9809 hiện chữ tiếng Anh dù có sẵn hình tiếng Việt, và hộp thông báo của 9809, 9775 mất chữ có dấu.
+- Chi tiết, cách kiểm và số commit: mục KL1 của `docs/cong/go88/VA-CLIENT.md`.
+
 ## 2026-12-28 — Lượt 35: ba slot Ktek nữa vào nền, dây của Tụ Phú Quý, ba trang admin (lead)
 
 - **Vào main với công tắc đóng**: Cung Hỷ Phát Tài 629 (chat 45, 24 quỹ), Khủng Long 633 (chat 49, bản slot Ktek đầu tiên không có hũ), Sắc Xuân Chợ Tết 622 (chat 38). Dây, đường REST và khách ảo của Tụ Phú Quý 3407 (chat 37). Trang chỉnh cầu Baccarat Classic 2420
