@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Dựng bản client `*-2812b` cho hai cổng, chờ chủ duyệt phát hành (chat 04)
+
+- **Bản xin phát hành**: `_build/hitclub-2812b` (mã `c8731424fdf29d47`) và `_build/go88-2812b` (mã `f40c552d01f9aa47`), thay `*-2812`. Thêm ba vá AU1 (âm thanh), KL1 (vào Khủng Long 633), RS1 (đổi cỡ cửa sổ trên bàn Ktek, C5, C6). Hình tiếng Việt
+  của bốn slot v3 không nằm trong bản này.
+- **Đã kiểm trên chính hai bản**, máy chủ thật ở máy: đăng nhập và sảnh, Sâm, hai cửa sổ Tài Xỉu, vào lại sáu game Ktek; ba vá đo trước và sau. Số đo, bảng băm: mục cuối `docs/cong/go88/VA-CLIENT.md`.
+- **Hai bài e2e cũ đỏ oan, đã sửa**: `closed` chưa biết ba liên kết trình xác thực trong hồ sơ đời B; `reenter-flow` chỉ đếm hình, nay đếm cả Spine (đột biến bỏ hình thì vẫn đỏ).
+- 🔴 **633 đứng hình ở vòng núi lửa, lỗi ở server** (chat 49 vá): bước "bày bàn đầy" vẫn có con ăn, bước sau server vẫn gửi bàn lớn hơn. Bài luật cũ cho qua tới một nửa số lần như vậy nên không đỏ; đo bằng một triệu phiên thì thấy 1 trong 80 lượt.
+- **Cạm bẫy**:
+  - Công cụ nén engine không cho ra cùng chữ hai lần: đổi tên biến, có lúc thay hằng số vào thẳng. Tệp engine khác băm không có nghĩa là mã khác; phải so từng module.
+  - `cmd /c start /wait` không trả mã thoát của chương trình: đọc dòng PASS / FAIL, đừng tin `exit=0`.
+  - Bài Tài Xỉu thường phải chờ sổ quyết toán khoảng 8 giây sau khi bát mở, và so đúng ván đã đặt.
+
 ## 2026-12-28 — Vá client RS1: đổi cỡ cửa sổ trong game Ktek, C5, C6, chờ gói sau (chat 04)
 
 - **RS1, đã vá ở nguồn hai cổng, chưa build**: hàm đổi cỡ của sảnh vẫn chạy sau khi sảnh bị huỷ. Trong game Ktek, C5, C6 nó ném lỗi khi cửa sổ qua mốc 13:6, và chưa qua mốc thì ép cỡ màn hình về 1560×720. Người chơi thấy: đổi cỡ cửa sổ trên bàn Sicbo 3932, 3998 thì bàn co lại, có dải đen.
