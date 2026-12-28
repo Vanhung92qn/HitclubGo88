@@ -20,6 +20,8 @@ Mục mới nhất ở trên cùng.
   - **Mở thử bằng client thật**: client Go88 đang phục vụ. Liêng, Phỏm, Catte, Cào Rùa mỗi game một ván bằng nút của client, tiền khớp sổ; Keno một vé, thấy vé và chat của khách; Xóc Đĩa 2009 và
     Bầu Cua 2012 vào bàn. Mặt ở sảnh và ở bàn là một, kể cả người đã chọn mặt 37; bốn người cùng bàn bốn mặt; không socket nào đứt. Bẫy: bấm rời bàn Phỏm giữa ván rồi để ghế tự hết giờ thì
     ván dài hơn hạn chờ của bài (sổ: ván xong năm giây thì ghế được trả), nên bài đánh tiếp trong lúc chờ.
+- **Lên cổng thật**: Hitclub 19:01, Go88 19:04 (28/12). `game-probe` đạt 75 game ở cả hai, 0 lỗi, 75 công tắc (mở 59). Người ảo ngồi được mọi mức cược ở cả mười game bài
+  (`stake_min`, `stake_max` để trống), nên bàn 200K do nút "Chơi nhanh" chọn cũng có người tới. Đếm lúc 19:05: trong 44 và 47 bàn từ ba người trở lên chỉ 2 và 3 bàn có hai người trùng mặt.
 
 ## 2026-12-28 — Lượt 43: mỗi ghế một gương mặt ở bàn bài, khách ảo của Keno, mở thử năm game bằng client thật (lead)
 
