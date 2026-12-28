@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 48: năm lỗi chủ báo khi chơi thử (lead)
+
+- **Chủ báo lúc 01:25**. Bốn lỗi sửa được ở máy chủ, không cần bản client mới; lỗi còn lại là nguồn hình ngoài đã tắt.
+  - **Bầu Cua Mini 4012, bảng top trống**: nút cúp đi đường riêng (`/cc30/…getTopWinnersInfo`), không qua bảng xếp hạng chung, nên chưa có người ảo. Nay trộn người thật và người ảo
+    (`BauCuaMiniVirtualTop`), số người và mức thắng chỉnh ở trang "Bot & bàn ảo" như game khác.
+  - **Plinko 608**: ô sảnh có ba hũ (mức cược 1.000, 5.000, 10.000); "Lịch sử cược" và chi tiết từng phiên, có cả lần "Thử Vận May" thua (`PlinkoHistoryStore.ReadPlayerBetsAsync`); "Lịch sử nổ hũ" có lần nổ
+    ảo (`PlinkoVirtualPops`, trên lớp chung `CrowdPops` mà Trên Dưới cũng dùng).
+  - **Nhịp Điệu Sân Cỏ 631, hai trong ba hũ hiện 0**: ô sảnh có ba nhãn mà máy chủ chỉ gửi một. Nay gửi đủ 5, 50, 500 triệu. Rà mọi ô có hũ thì ô **Bắn Cá** cũng chưa được gửi số, đang hiện số cứng 55 triệu
+    của client; nay hiện hũ lớn nhất của game, khoảng 10 triệu.
+  - **Keno 2415, Number Game 609, khung chat trống**: hai game duy nhất đặt "không nói khi phòng trống". V1128 tạo phiên bản cài đặt bot mới: nói cả khi không có ai, 600 câu mỗi giờ. Kho câu Number Game viết lại
+    theo khuôn ghép mảnh (`ChatForms`, dùng chung với Keno, Lô Đề Siêu Tốc, Aviator).
+  - **Video Tài Xỉu Live và Xóc Đĩa Live**: máy phát ngoài mở kết nối được nhưng không gửi hình, trang gốc của nguồn cũng trống. Ván và hũ không phụ thuộc hình nên vẫn chạy. Chi tiết và cách đổi nguồn:
+    `backend/src/Platform.Api/Dialects/SimmsJson/LiveTv/SOURCES.md`.
+- **Đã kiểm bằng client đang phát hành (`*-2812c`)**: Plinko và Bầu Cua Mini ở cả hai cổng, mở từng bảng từ nút trong cảnh; mọi ô có hũ ngoài sảnh (33 ô Hitclub, 32 ô Go88) đều có số và vẽ đúng số được gửi; Number Game và
+  Keno ở Hitclub.
+- **Đã chạy**: build không cảnh báo; Architecture 130, Api 206 (trọn), Identity đời B 150, các bài đếm của sổ cái 104, GameHost 177 bài của các game bị chạm, hai lớp socket (415 phương thức, tám phần); 0 bài đỏ. Bài chơi Keno
+  từng đỏ lúc 3 giờ sáng vì máy thử không đọc cài đặt bot trong DB và rơi về 4 câu mỗi phút: hằng số dự phòng nay bằng V1128 (10 câu).
+- **Cạm bẫy**:
+  - Bài `boards` của lượt 45 mở bảng từ sảnh nên báo đạt, trong khi nút nằm trong cảnh game mới là thứ người chơi bấm. Bảng nào mở từ trong cảnh thì phải thử từ trong cảnh.
+  - Hợp đồng Plinko từng ghi "cảnh không có lịch sử cược" vì chỉ tìm trong `assets/scripts`. Mã của game con nằm ở `assets/subgames`: tìm nút thì tìm cả `assets`.
+  - `new X()` của một record struct có tham số mặc định cho ra ô `null` và `0`, không phải giá trị mặc định đã ghi: một câu vu vơ của Number Game làm sập vòng chat. Đã đổi thành record lớp.
+  - Máy thử không có dàn tên và không bật hũ như cổng thật thì bảng trống mà không phải lỗi. `genb-local.mjs` nay tạo dàn tên cho hai bài này và đọc danh sách hũ bật từ `deploy/compose.portal.yml`.
+- **Còn lại**: "Lịch sử nổ hũ" của 13 slot họ cc30 có hũ và của bảy game bàn (601, 602, 610, 611, 2012, 2506, 4012) chỉ ghi lần nổ thật nên còn trống. Slot làm ở lượt 49. Hũ game bàn chỉ nổ khi
+  admin bấm (chủ, 26/12) nên không tự thêm lần nổ ảo; hỏi chủ trước.
+
 ## 2026-12-28 — Hình tiếng Việt của bốn slot v3 vào nguồn client hai cổng, chưa build (chat 04)
 
 - **Việc**: chủ duyệt, gộp hai nhánh `*-vi-ktek` vào nguồn (Hitclub `ddde7a18a`, Go88 `def0d1e73`), sau AZ3. Bốn game: 631, 632, 633, 634. Chữ trong hình đổi sang tiếng Việt; không đổi mã.
