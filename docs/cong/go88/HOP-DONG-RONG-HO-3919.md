@@ -217,15 +217,25 @@ Khác `ps`. Riêng bundle này (và 3932) có một bước cắt ô ở tầng 
 
 ⇒ ô trên dây: `id : tên : avatar : xu : <BỊ BỎ> : uenv : loại_ví`.
 
-🔴 **`uenv` phải là `0`.** `BD:763-765` đặt `isNoLobbyMode = (uenv == 0)`; `SB:49-50, 99-103`
-(`scripts/T394/BTSettingButton3919.js`) chọn **menu bàn** theo cờ đó. Gửi hàng bốn ô ⇒ client đọc `Number(undefined)` ⇒
-`NaN == 0` sai ⇒ lấy menu **có sảnh** (`btnLeaveTable`, `btnHide`, `btnHelp`) trong khi game này **không có sảnh bàn**
-(`BGS:419-421` `isLobbyMode()` = false) ⇒ người chơi **không có nút thoát**.
-
-Nút của menu không-sảnh (`SB:137-195`): `btnOutGame` (thoát game), `btnHistory`, `btnHelp_nlb`, `btnTopWinner`,
-`btnMaxBet_nlb`, `btnHistoryJP`, `btnSetting_nlb`, `btnHide_nlb`. Bài e2e phải bấm đúng nhóm này.
+🔴 **`uenv` phải là `0`.** `BGS:2419-2422` đọc nó rồi phát `NO_LOBBY_MODE`; `BD:763-765` đặt
+`isNoLobbyMode = (uenv == 0)`. Gửi hàng bốn ô ⇒ client đọc `Number(undefined)` ⇒ `NaN == 0` sai, và `loại_ví` ở ô 6 cũng
+mất (`BGS:1952` so `== 0`) — game này **không có sảnh bàn** (`BGS:419-421` `isLobbyMode()` = false).
 
 Server ghi: `"<id>:<tên>:<avatar>:<xu>:0:0:0"` (`RongHoKtekFrames.PlayerInfo`).
+
+🔴 **Sửa 2026-12-28 — menu bàn của cảnh R3919 là `MenuOptions3919`, không phải `BTSettingButton3919`.** Bản đầu của mục
+này chép nhóm nút của bundle anh em; bài chơi thử (`e2e/genb-rongho3919-flow.mjs`, chạy thật trên cả hai cổng) cho thấy
+cảnh dựng `subgames/ktek_rng_3919/scripts/T401/MenuOptions3919.js`:
+
+- mở bằng `ButtonManager3919.btnMenuOpen` → `GameDirector3919.js:638-644` → `menuOptionsComp.show()`;
+- nút (`MenuOptions3919.js:36-71`, mỗi nút `node.on("click", …)`): `btnExit` (ra sảnh cổng, phát `BACK_TO_ROOM_LIST` →
+  `BTDirector3919.backToRoomList` → `checkRegisLeaveTable`), `btnStayInTable`, `btnHistory` (`SHOW_HISTORY`),
+  `btnLeaderBoard` (`SHOW_TOP_WINNERS`), `btnRules`, `btnSettings`;
+- `btnExit` chỉ hiện khi `checkConditionCloseGameIframe()` đúng (`MenuOptions3919.js:172-177`), tức khi cấu hình chạy
+  **không** có `LOGIN_IFRAME`; hai cổng không đặt khoá đó (`scripts/T583/appConfig.js`, `/app-config.json`) nên nút luôn hiện.
+
+Bấm `btnExit` giữa ván mà người chơi **đang có cược trong ván đang chạy** thì client chỉ **ghi danh rời** và đi ở cuối ván
+(`BTGameState3919.js:1446-1470`); không có cược thì rời ngay. Hai đường đều kết thúc bằng một `lg` (§5.10).
 
 ---
 
@@ -242,6 +252,15 @@ Lên: `{serviceId, token, env, lang}` (`BGS:583-590`). Xuống `nlr` **phẳng**
 ```
 
 `BGS:510-513` đọc hàng người chơi ở `data[userId]` hoặc `data["player"]`, hàng bàn ở `data[extendData.tableId]`.
+
+🔴 **Vào bàn lúc đang hiện kết quả thì KHUNG BÀN phải mang kết quả** (đo 2026-12-28, lượt go88 chết vì thiếu):
+`GW:1036-1040` — `if (s == c.SHOW_RESULT) _makeScriptFinishTable(t)` — client dựng kịch bản kết quả từ **khung bàn**
+cho MỌI client; chỉ người **có cược** mới dựng thêm từ khung của mình (`GW:853` `s === c.SHOW_RESULT && this.haveABet()`).
+`_makeScriptFinishTable` đọc `rg`, `gwrs`, `prd`, `pwrs` ngay trên khung bàn ấy, không kiểm (`GW:1472-1527`); thiếu thì
+`gateLose` là `null` và `hideFrameBetLose` duyệt `t.length` (`CompoBet3919.js:173-178`) ⇒ **ném lỗi ngay trong hành động
+đầu tiên của chuỗi**: ô cược không bao giờ bật lại, client xin lại trạng thái mãi mãi. Pha 3 dài 16 giây trên 37,5 giây
+⇒ **43 % số lần vào bàn**. Server: `RongHoKtekFrames.TableShown` (= `Table` + kết quả + chìa), và `JoinResult` / `MultiState`
+**từ chối** khung bàn hay khung người chơi không khớp pha (`RequireResultWhereShown`, lấy mẫu của Baccarat 3997).
 
 ### 5.2 `glt` → `mst`
 
@@ -402,9 +421,26 @@ mà đổi lá ⇒ mã MD5 cũ không còn khớp. Đây là lựa chọn đã �
 | `action/3919/getTablePlayers` | `PopupListUser3919.js` | có |
 | `history/update-settings` | popup giữ lịch sử — cửa cc30 đã trả lời chung | có |
 
-`getStatisticHistoryFull` trả `data: {latestList: [{rs, …}], statistics: {totalItems, dts: [{type, cWin, per}]}, cIdx}`
-(`PA:68-110`, `STC:28-44`): `latestList` **cũ nhất trước** (`PA:114` tự `reverse()` trước khi vẽ), `rs` là 1/2/3, `type` của
-`dts` cũng 1/2/3 (`CFG:296-304` `ANALYTICS.GATE_BY_INDEX_SPRITE`).
+🔴 **Thân của `getStatisticHistoryFull` là PHẲNG** (sửa 2026-12-28, đọc lại mã bundle; bản đầu của mục này chép khuôn
+`statistics` + `cIdx` của bundle anh em): `data: {latestList: [{rs}], totalItems, dts: [{type, cWin, per}]}` — không có
+khối bọc nào. `PA:80` đưa thẳng `data` cho bộ đếm, bộ đếm đọc `totalItems` và `dts` ngay trên đó (`PA:68-90, 114-118`,
+`STC:28-44`); `AnalyticsMini3919.js:225-237` và `GameDirector3919.js:620-635` cũng chỉ đọc `t.data.latestList`.
+
+🔴 `latestList` đi **MỚI NHẤT TRƯỚC**: cả ba chỗ vẽ đều `reverse()` nó trước (`PA:117`, `AM:231`, `GD:631`). `rs` là 1/2/3,
+`type` của `dts` cũng 1/2/3 (`CFG:296-304` `ANALYTICS.GATE_BY_INDEX_SPRITE`).
+
+Đường của lớp BT nền (`BTBaseConfig3919.js:186` `history/getStatisticHistory`, thân `{resultList}`, đọc ở
+`BTDirector3919.js:850-866` qua `t.data.results`) **không bao giờ chạy**: `Config3919.js:69` đè khoá `STATISTIC`, và cả ba
+callback của bundle đều là của bundle. Cửa cc30 giữ cả hai đường cho các bundle khác (`Cc30Rest.StatisticHistoryPath` cho
+3932, `StatisticHistoryFullPath` cho 3919).
+
+Thân ba đường còn lại (`RongHoKtekRest`, bài `RongHoKtekFramesTests` / lượt chơi thử đã đi qua cả bốn):
+
+| Đường | Thân `data` |
+|---|---|
+| `history/getUserHistory` | `{resultList: [{gn, dt, coup, gates: [{gate, stake, net}]}], totalItems, curPage}` |
+| `action/3919/getTopWinnersInfo` | `{winners: [{rank, displayName, winAmount, isCU}]}`, giỏi nhất trước, 10 hàng (`CFG:226-228`) |
+| `action/3919/getTablePlayers` | `{currPage, totalPage, players: "id:tên:avatar:xu,…"}` (`GW:1292-1309`) — `players` là **chuỗi**, không phải mảng |
 
 Đường mới phải thêm vào `@genbKtekRest` của `deploy/portal/Caddyfile`: `/action/3919/*` và `/history/getStatisticHistoryFull`.
 
@@ -437,3 +473,51 @@ mà đổi lá ⇒ mã MD5 cũ không còn khớp. Đây là lựa chọn đã �
    đúng nút trong menu bàn. Mẫu: `isOnScreen`, `fromMenu` trong `e2e/genb-sicbodragon-flow.mjs`.
 3. **Ảnh đại diện là tên khung atlas** `Avatar0`…`Avatar59`: lấy `Cc30Session.Avatar` / `Cc30Table.AvatarOf`, đừng tự dựng
    `avatar_NN`.
+
+---
+
+## 12. Khách ảo, trang admin, bài chơi thử (làm xong 2026-12-28)
+
+### 12.1 Khách ảo — `V1076`
+
+Bàn 2507 chỉ có người **ảo để nhìn**: không hàng cược, không xu, không bút toán (`RongHoKtekVirtualTable`). Hàng của
+`game.bot_game_settings` (V1076, một **bản mới** chép bản đang đứng rồi thêm 2507): 12 tên ghế trong 12 phút — cc30 cho
+ngồi **năm người giàu nhất** (`MAX_SEAT` của `Config3919.js`) —, 120 khách đứng trong 10 phút, 92 % người ngồi có cược mỗi
+ván, đỉnh khán giả 100, chat bật 600 dòng/giờ với 20 ‰ biểu tượng, giữ 40 dòng cho trang quay lại, 20 tay đua bảng ngày
+kết ở 50–200 triệu. Tổng chỗ: `12 × 20 ÷ 12 + 120 × 20 ÷ 10 = 260` tên trên 24 750 = **0,0105** — đúng phần của Bầu Cua
+2012 (V981). Công tắc chạy: `RongHo:Ktek:Bots:Enabled` (+ `ChatEnabled`, `ChatPerMinute`, `VirtualTopEnabled`).
+
+### 12.2 Trang admin — "Rồng Hổ (Hitclub/Go88)"
+
+`Platform.Admin/web/src/RongHoKtek.tsx` + `ronghoktek.css`, ảnh ở `web/public/ronghoktek/` (3 ô cửa + 52 lá bài, lấy lại
+từ client Dual đã gỡ). Bốn tuyến: `GET/POST/DELETE /api/admin/games/{id}/rongho-result` và
+`GET /api/admin/games/{id}/rongho-table` (`RongHoKtekResultAdmin`, hàm SQL dùng chung của họ:
+`game.rongho_admin_table`, `game.admin_set_rongho_result`). Auto thua **không** nằm trong trang này — nó ở `AutoLose.tsx`
+(2507 đã có trong `GAMES` và `PORTAL_SUPPORTED`), theo lệ của chủ dự án.
+
+🔴 Bảng của họ dựng `gems` bằng `jsonb_build_array(gem1…gem5)` cho mọi ván đã đóng, nên ván 2507 đã đóng trả **năm ô
+rỗng**; `jackpot` và `lever.pop` luôn rỗng. Trang không vẽ hũ và không có cần nổ hũ.
+
+### 12.3 Bài chơi thử — `e2e/genb-rongho3919-flow.mjs`
+
+Pha `rongho3919-flow` của `e2e/genb-local.mjs` (xanh cả hai cổng 2026-12-28, bản client `*-2812`). Nó đi: ô sảnh →
+cảnh R3919 → bàn đông khách → một ván admin ép K♠/4♥ (10 000 cửa Rồng về 20 000) → một ván ép 2♠/Q♥ (về 0) → chat →
+bốn popup → ra sảnh bằng `btnExit` → vào lại giữa ván → một ván **không ai ép**, mở mã MD5 bằng chính hai lá của nó →
+sổ cân. Nó cũng đòi: không vi phạm CSP, không lỗi chưa bắt (kể cả `cc._throw`), mọi REST 200, mọi socket trên site, và
+**client không phải xin lại trạng thái** (`glt`) — một `glt` nghĩa là client đã vào chế độ hoảng.
+
+Hai điều bài này đo được mà mã nguồn không nói:
+
+1. 🔴 **Vào bàn giữa lúc hiện kết quả = bàn chết** (lượt go88 đầu tiên, 2026-12-28). `nlr` của ta mang khung bàn nói
+   `cs` pha 3 mà **không** mang `rg`/`gwr`/`prd`/`pwr` (chỉ khung người chơi mang), nên client ném
+   `TypeError: Cannot read properties of null (reading 'length')` ở `hideFrameBetLose` **1,8 giây sau khi vào bàn**, rồi
+   không bật lại ô cược: cược không bao giờ gửi đi (`pbd: null`, sổ không có dòng nào) và client `glt` 5 lần.
+   **Nguyên nhân là server** — xem luật ở §5.1; đã sửa (`TableShown` + `RequireResultWhereShown`) và bài có bước riêng
+   (ra sảnh → chờ 2,5–9 giây sau lúc quyết toán → vào lại → cược được ván sau). Phần của client vẫn nên vá cho chắc:
+   `CompoBet3919.js:173` duyệt `t.length` không kiểm, còn `ShowResultState3919.js:101`/`:135` đẩy nó vào hàng **vô điều
+   kiện** trong khi mọi chỗ khác dùng cùng biến đều bọc `if`.
+
+2. **Chế độ hoảng là đồng hồ, không phải khung.** `BTGameStateTable3919.js:948-960` chờ pha sau trong
+   `nt − svt + 1000` ms; trang bị nghẽn hơn một giây là quá hạn. `RongHoKtekNarration.Hold` (3 giây) chính là cái đỡ
+   việc đó: một pha đã quá hạn được báo kết thúc muộn thêm 3 giây, nên `nt` của pha 2 có khi là ~3,1 giây chứ không phải
+   1 giây — **đúng như thiết kế**, đừng "sửa" cho tròn.

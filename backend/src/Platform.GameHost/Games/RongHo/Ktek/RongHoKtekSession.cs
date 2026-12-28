@@ -225,7 +225,7 @@ internal sealed partial class RongHoKtekSession : ICc30Seat, ICc30Member
         {
             var player = PlayerState(view, version, mine.Stakes, mine.LastIndex, balance.Gold);
             var row = Row(view, player);
-            var table = RongHoKtekFrames.Table(_services.Narrator.TableState(view, Math.Max(1, view.TableVersion - 1)), view.Facts);
+            var table = TableFrame(view, _services.Narrator.TableState(view, Math.Max(1, view.TableVersion - 1)));
             return joining ? RongHoKtekFrames.JoinResult(UserId, player, row, table, id) : RongHoKtekFrames.MultiState(UserId, RongHoKtekWire.TableId, row, table, id);
         });
         _socket.BalanceChanged(balance);
@@ -464,6 +464,16 @@ internal sealed partial class RongHoKtekSession : ICc30Seat, ICc30Member
             index,
             lastIndex);
     }
+
+    /// <summary>
+    /// The table of a join or a catch-up. While the round shows its result the table carries it: the client builds its
+    /// finish sequence from the TABLE object for every client, bettor or not (GW:1036-1040), and throws on a table object
+    /// that says phase 3 and names no winning gate (RongHoKtekFrames.TableShown).
+    /// </summary>
+    private static JsonObject TableFrame(RongHoKtekView view, RongHoKtekTableState state)
+        => view.ResultShown && view.Wins is { } wins && RongHoKtekNarration.Reveal(view.Round) is { } reveal
+            ? RongHoKtekFrames.TableShown(state, view.Facts, wins, reveal)
+            : RongHoKtekFrames.Table(state, view.Facts);
 
     /// <summary>
     /// The player's row for a join or catch-up: in phase 3 it carries the cards as the client reads them there
