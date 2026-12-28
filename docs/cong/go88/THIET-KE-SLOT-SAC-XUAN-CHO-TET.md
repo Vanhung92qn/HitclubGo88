@@ -223,5 +223,5 @@ Của họ, không thêm câu nào: `Cc30SlotReconciliation` đọc theo `game_i
 ## 12. Còn lại
 
 - **Xong cả sáu gói A–F.** Công tắc 622 vẫn **đóng** trong V1015.
-- Mở công tắc khi bản client `*-2712b` đã phát hành: gói `ktek_slot_9906` nằm trong danh sách AK1 (13 khung ký hiệu đổi tên ở bản cũ) — đo được ghi ở [`SOURCES.md`](../../../backend/src/Platform.Admin/web/public/cc30/622/SOURCES.md).
+- Công tắc mở trên cổng thật cùng bản client `*-2812c`: gói `ktek_slot_9906` nằm trong danh sách AK1 (13 khung ký hiệu đổi tên ở bản cũ) — đo được ghi ở [`SOURCES.md`](../../../backend/src/Platform.Admin/web/public/cc30/622/SOURCES.md).
 - Lượt chơi thử đầu (28/12, bản `*-2712b`): Hitclub **32 PASS / 0 FAIL**, Go88 **32 PASS / 0 FAIL**; mỗi cổng 6 phiên trong sổ, 0 giao dịch lệch, mọi ký hiệu đứng trên lưới vẽ đúng ảnh của nó (12 ký hiệu trên 3.090 ô ở Hitclub, 3.120 ô ở Go88).

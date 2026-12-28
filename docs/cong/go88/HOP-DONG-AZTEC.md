@@ -1,7 +1,7 @@
 # Hợp đồng dây: Kho Báu Aztec (`gps_aztec`, mã chuẩn 635)
 
-Ngày: 2026-12-28 · Trạng thái: ĐANG DỰNG (gói 1 chat 53 đợt 4) — cửa C6, khung dây, lịch sử, tuyến Caddy đã xong; công tắc
-`game.game_switch` 635 **ĐÓNG** khi tạo, mở cùng bản client mang vá AZ1 (§13).
+Ngày: 2026-12-28 · Trạng thái: XONG (chat 53 đợt 4) — cửa C6, khung dây, lịch sử, tuyến Caddy, trang quản trị; công tắc
+`game.game_switch` 635 tạo **ĐÓNG**, mở trên cổng thật cùng bản client `*-2812c`, bản đầu mang vá AZ1 (§13).
 
 Mục lục: 1 Phạm vi và nguồn · 2 Cửa C6: REST · 3 Cửa C6: socket · 4 `spin_info` — khung một bước · 5 Nối bàn giữa hai bước ·
 6 Vòng quay miễn phí · 7 Mua tính năng · 8 Lịch sử cược · 9 Mở game và phiên dở · 10 🔴 `spin_id` là khoá chống trùng ·
@@ -328,7 +328,7 @@ Sáu mã client hiểu (`AC:498` và các chỗ bắt nó):
 
 ## 13. Vá client AZ1
 
-Game không chạy được hôm nay **chỉ** vì hai đoạn trong client (chat 04 làm; nhật ký ở [`VA-CLIENT.md`](VA-CLIENT.md)):
+Ở các bản client trước `*-2812c`, game không chạy được **chỉ** vì hai đoạn trong client (chat 04 vá; nhật ký ở [`VA-CLIENT.md`](VA-CLIENT.md)):
 
 1. `T778/C6_AZTEC_SettingsRepository.ts:21-32` — `loadBaseUrl()` trả **địa chỉ ghi cứng của nhà cung cấp** ⇒ phải trả
    `location.origin + "/c6"`.
@@ -350,8 +350,8 @@ cổng của chính client — `this.avatars.brand = GameConfigManager.getInstan
 (Hitclub `T783/C6_AZTEC_BalancePanel.ts:59`, Go88 `T782/C6_AZTEC_BalancePanel.ts:59`) ⇒ sau AZ1: Hitclub 103, Go88 102, đo trên
 bản sao. Khoá `enviroment` vẫn không ai ghi; AZ1 không đụng `C6_BrandAvatarService`.
 
-Tới khi một bản client mang AZ1, bài e2e chạy trên một bản chỉ thay đúng hai đoạn trên (như chat 04 đã làm cho RS1). Công
-tắc 635 mở **cùng** bản client ấy.
+Bài e2e `aztec-flow` chạy thẳng trên `*-2812c` (28/12, hai cổng 46/46, máy chủ không còn để ô ở diện bảo trì). Bản client cũ hơn
+mở ô này là gọi địa chỉ của nhà cung cấp: quay lui client thì đóng công tắc 635 và đưa ô về lại `TilesUnderMaintenance`.
 
 ---
 

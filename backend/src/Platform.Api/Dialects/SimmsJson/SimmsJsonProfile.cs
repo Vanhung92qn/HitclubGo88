@@ -430,9 +430,8 @@ internal static class SimmsJsonProfile
 
     /// <summary>
     /// The tiles of the real sites' lobby no game of ours stands behind, comma-separated as the client splits it (GCM Go88 :1121-1127,
-    /// Hitclub :1136-1141): Đá Gà and Sportsbook (the owner, 28/12: under maintenance for now) and the two other sports sites; and Kho Báu
-    /// Aztec 635, ours, whose scene in the released clients still calls its maker's own address: it leaves the list with the client build
-    /// that has AZ1 (docs/cong/go88/HOP-DONG-AZTEC.md). A tile leaves the list in the commit that brings its game: GenerationBLobbyTests.
+    /// Hitclub :1136-1141): Đá Gà and Sportsbook (the owner, 28/12: under maintenance for now) and the two other sports sites. A tile leaves
+    /// the list in the commit that brings its game: GenerationBLobbyTests.
     /// </summary>
     internal const string TilesUnderMaintenance = "sb_cockfight,sbt_1004,sbt_1000,bop_1";
 
