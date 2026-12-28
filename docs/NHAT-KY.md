@@ -3,6 +3,12 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 37: Rồng Hổ Ktek vào bàn đúng lúc hiện kết quả, ba bàn và một slot nữa mở cho người chơi (lead)
+
+- **Mở ở cả hai cổng**: Baccarat Classic 2420 và Sicbo Super 3407 (08:26 Hitclub, 08:31 Go88, ngay sau lượt 36), Khủng Long 633 (08:43). Bài chơi thử của cả ba chạy trên đúng bản client đang phục vụ người chơi (`*-2712z`).
+- **Vào lượt này**: khung vào bàn của Rồng Hổ 2507 mang kết quả khi bàn đang hiện kết quả (chat 50, mục riêng ở dưới); hàng nhân đôi của Bí Mật Cleopatra 630 trên trang admin (chat 46); bài chơi thử của 2507, 630, 633; ghi chú KL1 của chat 04. Không có migration.
+- **Ba bàn Ktek khác không dính lỗi của 2507**, lead đọc từng client: Sicbo Dragon 2407 và Baccarat 2420 dựng màn kết quả từ khung người chơi, Sicbo Super 3407 chạy `makeScriptPlayerState(playerData)` khi vào giữa ván (`GameWriter3932.js:812-814`). Chỉ 3919 dựng nó từ khung bàn (`GameWriter3919.js:1036-1040`).
+
 ## 2026-12-28 — Bí Mật Cleopatra 9988 (630): trang quản trị và chơi thử (chat 46, gói 3)
 
 - **Một mục `630` ở `Platform.Admin/web/src/cc30Slots.ts`** và không gì khác: trang riêng dưới Chỉnh cầu, hàng ở Auto thua, tên và
