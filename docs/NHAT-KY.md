@@ -9,6 +9,8 @@ Mục mới nhất ở trên cùng.
 - **Nay**: một trang ảnh 920×506 đủ cách chơi, tiền nhận về, hũ. Chữ và số ở `tools/faq-images/tamhoa.json`; `TamHoaRulesImageTests` ghim từng số vào mã luật. Chi tiết: [`docs/cong/go88/HOP-DONG-TAM-HOA.md`](cong/go88/HOP-DONG-TAM-HOA.md) §10.
   - Giữ một trang: hai mũi tên lật trang của khung luật này cũng gọi nhầm lớp của Hắc Hồng (TH6, cùng vá V-TH-2).
 - **Đã kiểm bằng client đang phát hành (`*-2812c`)**: hai cổng, mở bằng nút "?" của game, ảnh hiện trọn trong khung. Api.Tests chạy trọn 206 bài, Architecture 130, ảnh luật 56: 0 lỗi.
+- **Lên cổng thật** 29/12: Hitclub 04:51, Go88 04:52 (chỉ đổi ảnh `api`). `game-probe` 75/75 mỗi cổng, 0 lỗi ở mọi dịch vụ; trang luật tải được ở hai tên miền, đúng từng byte. Khách Tam Hoa đã đầy: một ván 67 người ở Hitclub, 62 ở Go88; hũ 5,71 và 5,22 triệu.
+- **Còn chờ**: V-TH-2 nằm trong bản client `2912` cùng AZ3 và hình tiếng Việt của bốn slot v3; lead giao chat 04 dựng 04:47, phát hành phải có lời chủ.
 
 ## 2026-12-29 — Lượt 50: bàn Tam Hoa có khách ảo và chat ảo (lead)
 
