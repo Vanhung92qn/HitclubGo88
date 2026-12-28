@@ -337,9 +337,16 @@ Game không chạy được hôm nay **chỉ** vì hai đoạn trong client (cha
    `console.warn("Using unformatted WS connection")` ⇒ với địa chỉ của ta phải trả `wss://<host>/c6/connection/ws`.
 
 Thêm một phát hiện nhỏ của gói 1, chat 04 quyết định có vá hay không: avatar của C6 là một sprite-frame `Avatar0`…`AvatarNN`
-trong atlas **thương hiệu**, và thương hiệu là `"103"` nếu `localStorage.enviroment` chứa "hit", ngược lại `"102"`
-(`T782/C6_AZTEC_BalancePanel.ts` + `C6_BrandAvatarService`). 🔴 **Không chỗ nào trong sảnh ghi `localStorage.enviroment`**,
-nên trên Hitclub atlas avatar của C6 rơi về thương hiệu 102 của Go88.
+trong atlas **thương hiệu** (`avatars/102/avatar`, `avatars/103/avatar`), và thương hiệu chỉ lấy từ **một** chỗ:
+`cc.sys.localStorage.getItem("enviroment")` chứa "hit" thì `"103"`, ngược lại `"102"` — Go88 `T832/C6_BrandAvatarService.ts:12-18`,
+Hitclub `T833/C6_BrandAvatarService.ts:12-18`, hai bản giống hệt nhau; bảng avatar vào panel phía dưới qua
+`T782/C6_AZTEC_BalancePanel.ts:5,51`. Không bản nào đọc `GameConfigManager.enviromentName` hay `brandCode`.
+🔴 **Khoá `enviroment` chỉ được ghi ở hai chỗ, cả hai đều không chạy ở cổng của ta**: `versionInfo.brand` khi hồ sơ **có**
+`versionInfo` (Go88 `T592/LoadingScene.ts:825` và `T592/LoadingSceneWebcc.ts:467`; Hitclub `:849` và `:483`) — hồ sơ của cả hai
+cổng không có `versionInfo`; và `"test"` khi `enviromentName` chứa "test" (Go88 `LoadingSceneWebcc.ts:442`, Hitclub `:451`) —
+tên môi trường của ta không chứa "test". Nên trên một trình duyệt sạch, atlas avatar của C6 rơi về **102 ở CẢ HAI cổng**.
+Chat 04 đo thấy 103 trên Hitclub trong editor Preview: muốn chốt thì đọc thẳng `localStorage.enviroment` trên **bản build**,
+vì một lượt chạy cũ để lại khoá trong localStorage của cùng hồ sơ trình duyệt là đủ để ra 103.
 
 Tới khi một bản client mang AZ1, bài e2e chạy trên một bản chỉ thay đúng hai đoạn trên (như chat 04 đã làm cho RS1). Công
 tắc 635 mở **cùng** bản client ấy.
