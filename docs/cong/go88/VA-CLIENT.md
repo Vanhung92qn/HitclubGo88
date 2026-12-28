@@ -2795,7 +2795,8 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
   3. `T782/C6_AZTEC_BalancePanel.ts:59`: bộ avatar theo cổng, Hitclub 103, Go88 102. Trước vá cổng nào cũng ra 102. Hai atlas đều có sẵn trong cả hai client.
 - **Chỉ đổi Aztec.** Hàm socket viết ở lớp con của Aztec, `T835/C6_ApiClient.ts` giữ nguyên; ngoài ra chỉ Aztec kế thừa lớp đó. Capybara (`T790/C6_CAPY_NetworkConfig.ts:22`) và Bóng Đá Nova
   (`subgames/c6_football/scripts/T817/GPS_FOOTBALL_BuildConfig.ts:28`) có địa chỉ riêng, vẫn trỏ máy chủ cũ, và trên Hitclub vẫn chọn avatar 102.
-- **Vì sao nhận cổng bằng `enviromentName`**: dịch vụ avatar đọc `localStorage.enviroment`. Nơi duy nhất ghi khoá đó là `T592/LoadingScene.ts:825` (Hitclub `:849`), chỉ khi hồ sơ có `versionInfo`, mà hồ sơ hai cổng không có.
+- **Vì sao nhận cổng bằng `enviromentName`**: dịch vụ avatar đọc `localStorage.enviroment`. Khoá đó chỉ được ghi khi hồ sơ có `versionInfo` (`T592/LoadingScene.ts:825`, `LoadingSceneWebcc.ts:467`; Hitclub `:849`, `:483`)
+  hoặc khi tên cổng chứa "test" (`LoadingSceneWebcc.ts:442`; Hitclub `:451`). Hai cổng không có cả hai điều đó; đo lúc chạy, khoá là `null` ở cả hai.
   `brandCode` cũng không dùng được: hồ sơ không khai nên cả hai cổng đều ra `bc114102`.
 
 **Đo trước và sau**, bản sao của `*-2812b` chỉ đổi tệp mã `main`, chạy qua Caddy với CSP thật; máy chủ `/c6` là câu trả lời đóng thế:
@@ -2810,4 +2811,24 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 - **Chính mã nguồn đã commit**, chạy trên Preview của hai editor với cùng câu trả lời đóng thế (`az-prev.mjs` của làn, ngoài repo): bàn sẵn sàng, địa chỉ REST và socket đúng, đúng một socket, atlas 103 và 102, 0 lỗi, cả hai cổng.
 - Máy chủ hứa nhịp `ping` 25 giây thì phải thật sự gửi `{}`. Bản đóng thế lúc đầu không gửi: client nối lại lần hai, có lần nạp lại cả bàn. Gửi nhịp đều và máy rảnh thì hết; chưa tách riêng hai nguyên nhân.
-- **Chưa kiểm**: quay thật và sổ tiền với máy chủ C6 (chat 53 đang chạy `aztec-flow` trên hai bản sao này), bản build thật, điện thoại thật.
+- **Quay thật với máy chủ C6** (chat 53 chạy `aztec-flow` trên hai bản sao và báo kết quả): 44 trên 44 bước ở mỗi cổng, CSP không chặn gì, không gọi ra ngoài trang, mỗi lần vào bàn đúng một socket. Bài này thấy một lỗi của client, vá ở AZ2 dưới đây.
+- **Chưa kiểm**: bản build thật, điện thoại thật.
+
+### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `b1c157e62`
+
+**Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `f7c39f9b3` + `661ff3822`, Hitclub `b9d6f19ad` + `cf12b7261` (chưa push). Tệp `T783/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+`T783/C6_AZTEC_ReelGroupController.ts:363`, `:559` (Hitclub `T784`). Đi cùng gói với AZ1.
+
+- **Lỗi** (chat 53 thấy): người chơi rời bàn khi trục còn quay thì mỗi khung hình ném `Cannot read properties of undefined (reading 'blurThreshold')`, tới khi cảnh gỡ xong. Không chạm tiền, người chơi không thấy gì.
+- **Nguyên nhân**: game manager bị huỷ trước các trục. Biến trỏ tới nó vẫn "có", còn `speedMode` đã bị engine xoá thành chuỗi rỗng `""`, nên tra bảng tốc độ ra `undefined`.
+- 🔴 **Trường kiểu chữ của component đã huỷ là `""`, không phải `undefined` hay `null`**: chặn bằng `null != x ? x : mặc định` không bắt được, phải dùng `x || mặc định`. Hai chỗ của
+  `ReelGroupController` chặn kiểu cũ nên cũng đổi, dù chưa thấy chúng ném lỗi.
+- **Đo trên Preview, mã nguồn thật** (`az-leave.mjs` của làn: cho 7 trục quay rồi về sảnh, đếm khung trục còn chạy sau khi manager đã huỷ):
+
+| | Khung chạy khi manager đã huỷ | Lỗi của game |
+|---|---|---|
+| Hitclub trước vá | 1.162 | mọi khung đều ném lỗi |
+| Hitclub sau vá | 371 | 0 |
+| Go88 sau vá | 364 | 0 |
+
+- **Chưa kiểm**: Go88 trước vá không đo riêng (hai tệp giống nhau; `aztec-flow` đếm 54 lần ở Go88, 125 ở Hitclub). Bản build kế tiếp phải chạy lại `aztec-flow`: số lỗi này phải về 0.

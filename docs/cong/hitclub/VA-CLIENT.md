@@ -1397,3 +1397,9 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 - Game gọi `/c6` của chính trang thay cho máy chủ của nhà cung cấp cũ, nên vào được bàn thay vì đứng ở màn tải.
 - Người chơi Hitclub thấy khác: avatar trong game lấy từ atlas 103 (của Hitclub, có sẵn trong client), trước vá là 102 của Go88.
 - Capybara và Bóng Đá Nova không đổi gì. Lý do, số đo trước và sau của cả hai cổng, việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `0e2024e18`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** `b9d6f19ad` + `cf12b7261` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+`T784/C6_AZTEC_ReelGroupController.ts:363`, `:559`. Rời bàn khi trục còn quay thì hết ném lỗi ở mỗi khung hình; người chơi không thấy khác.
+Nguyên nhân, số đo, bẫy về component đã huỷ: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
