@@ -51,8 +51,9 @@ public sealed partial class SocketGatewayTests
         // The roster read the crowd's names when the host started — before they were made: read them now, before the round opens (a round's
         // plan is drawn from the guests at its opening).
         var crowd = host.Services.GetRequiredService<VoltaCrowd>();
-        crowd.Know(await new VoltaCrowdStore(host.Db.App).ReadCrowdNamesAsync(Ct));
-        Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(Volta, DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
+        var names = await new VoltaCrowdStore(host.Db.App).ReadCrowdNamesAsync(Ct);
+        crowd.Know(names);
+        await UntilGuestsStandAsync(() => crowd.GuestsAt(Volta, DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         // The feed's match, the core's round on it.
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(Volta, open: true, "the tests", "open for the tests", Ct));

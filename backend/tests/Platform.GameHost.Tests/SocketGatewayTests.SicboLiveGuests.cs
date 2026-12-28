@@ -70,8 +70,9 @@ public sealed partial class SocketGatewayTests
 
         // The roster read the crowd's names when the host started — before they were made: read them now, as it does every five minutes.
         var crowd = host.Services.GetRequiredService<SicboLiveCrowd>();
-        crowd.Know(await new SicboHistoryStore(host.Db.App, SicboVariants.TaiPhuGameId).ReadCrowdNamesAsync(Ct));
-        Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
+        var names = await new SicboHistoryStore(host.Db.App, SicboVariants.TaiPhuGameId).ReadCrowdNamesAsync(Ct);
+        crowd.Know(names);
+        await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         var session = past + 1;
         await feed.OpenAsync(SicboLive, session, TimeSpan.FromMinutes(1), Ct);

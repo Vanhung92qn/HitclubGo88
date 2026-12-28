@@ -61,8 +61,9 @@ public sealed partial class SocketGatewayTests
         // The roster read the crowd's names when the host started — before they were made: read them now, as it does, before the round opens
         // (a round's plan is drawn from the guests at its opening).
         var crowd = host.Services.GetRequiredService<TaiXiuC5JackpotCrowd>();
-        crowd.Know(await new TaiXiuC5JackpotCrowdStore(host.Db.App).ReadCrowdNamesAsync(Ct));
-        Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
+        var names = await new TaiXiuC5JackpotCrowdStore(host.Db.App).ReadCrowdNamesAsync(Ct);
+        crowd.Know(names);
+        await UntilGuestsStandAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0, () => crowd.Know(names));
 
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TaiXiuJackpot, open: true, "the tests", "open for the tests", Ct));
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
