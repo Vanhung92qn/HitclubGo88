@@ -528,9 +528,28 @@ async function logIn(page) {
   return before;
 }
 
+// 🔴 The tile stays in the profile's listMaintenance (SimmsJsonProfile.TilesUnderMaintenance) until the client build carrying
+// AZ1 is released, because the build the portals serve today would go looking for the old operator. A press is then answered
+// with "Game đang bảo trì" and opens nothing (LobbyGameLaunchHandler.ts:120-123). The build under test IS the one with AZ1, so
+// the id is taken off the CLIENT's own copy of that list for this run — nothing on the server is touched. Once the server
+// drops the id as well, there is nothing to take off and this says so.
+async function offMaintenance(page) {
+  const list = await ev(page, (tile) => {
+    const config = window.__aztec.manager('GameConfigManager');
+    const held = config && config.listMaintenance;
+    if (!Array.isArray(held)) return { read: false };
+    const at = held.indexOf(tile);
+    if (at >= 0) held.splice(at, 1);
+    return { read: true, was: at >= 0, holds: held.indexOf(tile) >= 0, left: held.length };
+  }, TILE);
+  rec.step("the tile taken off the client's maintenance list: this build is not released yet",
+    list.read === true && list.holds === false, list);
+}
+
 // In through the lobby's tile and up to a board the client will take a press on. Returns what the game-info said.
 async function enterGame(page, why) {
   const from = rec.calls.length;
+  await offMaintenance(page);
   const opened = await ev(page, (id) => window.__aztec.openGame(id), TILE);
   const ready = await settled(page, 180_000);
   const info = calls(REST.info, from).at(-1) ?? null;
