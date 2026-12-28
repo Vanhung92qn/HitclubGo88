@@ -36,7 +36,7 @@ cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 
 // The game in the books and the client's id of its lobby tile. Bầu Cua Mini 4012 is no scene: it opens over the lobby. The crowded tables
 // go home through their own menu, not through a back button, so each one's own flow leaves by that menu and comes back in: Sicbo Dragon 2407
-// (genb-sicbodragon-flow.mjs, step 10) and Baccarat 2420 (genb-baccarat-flow.mjs, step 10).
+// (genb-sicbodragon-flow.mjs, step 10), Baccarat 2420 (genb-baccarat-flow.mjs, step 10) and Rồng Hổ 2507 (genb-rongho3919-flow.mjs).
 const GAMES = [
   { game: 620, tile: 'kts_9985' },
   { game: 621, tile: 'kts_9831' },

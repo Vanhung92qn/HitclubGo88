@@ -494,20 +494,57 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-12-28 — Lượt 33: luật của Cleopatra và Rồng Hổ Ktek, bài chơi thử đứng vững trên máy chậm (lead)
 
-- **2407 Sicbo Dragon mở lại 27/12 23:23 (Hitclub), 23:26 (Go88)** sau lượt 32. Client 3998 tự hỏi lại bàn (`_gotoPanicMode`, người chơi thấy vòng xoay) khi pha kế tiếp tới trễ quá 1 giây. Đo trên production 100 phút, 193 ván: quyết toán trễ
-  trung vị 2–3 ms, cao nhất 45 ms, đóng cược cao nhất 40 ms ⇒ người chơi thật không gặp; nó chỉ xảy ra trên máy dev đang quá tải.
-- **Gamble là một phiên của riêng nó** (chat 46, V1055): `gg` mở và xong trong một giao dịch, bước `version = 1` thứ hai của họ slot cc30. Phần góp hũ đọc theo LỆNH, không theo `version = 1` nữa; nếu không đối soát buộc tội một lượt gamble sạch là nợ hũ.
-  Luật thuần Bí Mật Cleopatra 630: 243 cách (phiếu ghi 50 dòng là sai), năm mức cược, đo 95,08 % và 95,12 % ở hai đầu thang.
-- **Rồng Hổ Ktek 2507** (chat 50, V1075, công tắc đóng): họ Rồng Hổ giờ có `IRongHoBoard`, kho ván hỏi bàn thay vì gọi tên một bản; 19 cửa, không hũ, mã MD5 do database tự kiểm. Đây là công tắc thứ 64.
-  `Cc30Table` nhận thêm `chatGroup`: bàn nào có kênh chat riêng thì truyền vào, các bàn đang có không đổi dòng nào.
-- **Bản client Hitclub 2712b** (chưa phát hành, chờ chủ): `reenter-flow` 7 game, `ngokhong-flow`, `ankhe-flow`, `sicbodragon-flow`, `pitchrhythm-flow`, `phone-flow`, `totp-flow`, `baucuamini-flow` đạt; SD1 không còn lần nào.
-- 🔴 **Bài của 624 chưa bao giờ đi tới lịch sử cược cho tới hôm nay**: trên các bản trước, vòng miễn phí treo vì thiếu hình (AK1) nên mọi bước sau đó chưa từng chạy. Khi chạy tới, nó gọi `closeBtn` trong khi client tên là `closeButton`, và không ai hỏi
-  nút có bấm được không. Mỗi lần đóng giờ đều là một điều kiện của bước. Dòng của con chim (`FREE_3`) chỉ là phần các lượt miễn phí trả; lượt mở vòng tự trúng thì phần đó nằm ở dòng `NORMAL`.
-- **Sáu bài đã đỏ trên main mà không ai thấy** (chat 37 chạy trọn `Platform.Ledger.Tests` mới lộ): mỗi lượt gộp chỉ chạy lớp bị chạm, còn bài đếm ở lớp khác thì không. Cả sáu là số cũ trong bài, mã đúng: `WireDialectTests` (7 trên 21 game),
-  `LedgerCompactionTests` (17 trên 18 loại ván), `JackpotCommandsTests` (quỹ 2012 từ V980 là 50 triệu), `LiveCompactionTests` (V811 cho trang hũ đọc kết quả ván), `MaintenanceEndpointTests` (đối soát coi là cũ sau 54 phút), `RetiredNamesTests`.
-  Từ nay lượt nào thêm một game thì chạy kèm `*WireDialect*`, `*LedgerCompactionTests*`, `*LobbyGameNames*`, `*GenBAllGames*`, `*MaintenanceWords*`.
-- **Năm chỗ bài chơi thử tự đỏ trên client đúng**, đã sửa và ghi vào `H:\giao-viec\dot-4\KTEK-CHUNG.md`: thoát giữa phiên phải đóng băng trang trước (`cc.director.pause()`); ô opacity 0 mà hình vẫn của đúng ký hiệu thì không phải thiếu hình; bàn chưa quay
-  có ít ô mang tên hơn; đọc số trên trang chi tiết sau khi nó điền xong; câu chat chỉ tính khi thấy khung gửi ra.
+## 2026-12-28 — Rồng Hổ Ktek 3919 (gid 2507): luật, sổ, dây cc30, khách ảo, trang chỉnh cầu, chơi thử hai cổng (chat 50 đợt 4)
+
+- **Họ Rồng Hổ có thêm một bản.** Bản Live (gid 320, socket C5) không đụng; bản Ktek nằm ở `Games.RongHo/Ktek` (luật thuần),
+  `Platform.Protocol/RongHo/Ktek` (dây) và `Platform.GameHost/Games/RongHo/Ktek` (khung dây, người kể, khách ảo). Tầng họ nhận
+  `IRongHoBoard` để kho ván hỏi bàn thay vì gọi tên một bản — hai bản dùng chung bảng ván, ký quỹ và nén P7b (§2 CLAUDE.md).
+- **Luật: 19 cửa, một lá mỗi bên.** 3 cửa chính (Rồng · Hổ · Hoà) + 4 cửa màu + 4 cửa Tài/Xỉu + 8 cửa chất. Trả (kể cả vốn):
+  chính ×2, Hoà ×16, màu ×1,95, chất ×3,9, Tài/Xỉu ×2,1; Hoà **hoàn 50 %** cho cửa Rồng/Hổ. Đo trọn giày 2.652 thế bài, từng cửa một:
+  Rồng/Hổ 97,06 % · Hoà 94,12 % · màu và chất 97,50 % · Tài/Xỉu 96,92 % — không cửa nào ≥ 100 %. Lá 7 **thua cả Tài lẫn Xỉu**
+  (chỗ dễ sai nhất của ảnh luật). Bài: `Games.RongHo.Tests` 228 bài.
+- **Sổ: V1075** (bàn, ván, lệnh set kết quả, công tắc đóng sẵn) + **V1076** (cài đặt khách ảo). Mốc EF `20261229100000`,
+  `20261229100100`. Cam kết MD5 **không ràng buộc** như Sicbo: ván bị can thiệp giữ nguyên mã đã công bố và bật `steered`;
+  bằng chứng một lệnh set đã dùng là **dòng lệnh** (`status = 2` + `applied_round_id`), không phải cờ `steered`.
+- **Dây cc30 nói tên NGẮN** (`Cc30Wire`), không phải tên dài Ktek: đã dẫn `file:dòng` của client cho từng ô trong
+  `docs/cong/go88/HOP-DONG-RONG-HO-3919.md`. `Cc30Table` nhận thêm `chatGroup` (bàn có kênh chat riêng), `Cc30Rest` thêm
+  `StatisticHistoryFullPath` + `ICc30History.StatisticsFullAsync` — 3919 đọc `getStatisticHistoryFull`, thân **phẳng**
+  (`latestList` · `totalItems` · `dts`), **mới nhất trước**; 3932 vẫn giữ `getStatisticHistory` của nó.
+- **Khách ảo**: 5 ghế, danh sách khán giả, chat theo tên cửa, 20 người đua bảng thắng lớn; quỹ tên ≤ 0,0105 mỗi game,
+  `CrowdDay.SeedPeak` 100.
+- **Trang chỉnh cầu** `RongHoKtek.tsx` + `ronghoktek.css` (mẫu Sun Rồng bản 2), 55 hình lá bài của chính bundle, 4 endpoint,
+  và 2507 vào mục Auto thua. Tên mới đều mang tiền tố `RongHoKtek*`: `RetiredNamesTests` cấm `RongHoResultAdmin`,
+  `RongHoAdminModule` và thư mục `web/public/rongho` của bản cũ.
+- **Chơi thử thật** `e2e/genb-rongho3919-flow.mjs` trên bản client `*-2812`: vào từ ô sảnh `ktrng_3919`, 19 cửa + chip + nút menu
+  **trên màn hình**, đặt cược, admin set kết quả, thắng và thua, chat, thống kê, danh sách người chơi, menu bàn, lịch sử.
+  Số dư khớp sổ cái, `unbalanced 0`, đối soát của worker sạch, không CSP, không origin lạ, không 5xx, **client không lần nào
+  phải hỏi lại trạng thái (`glt`)**.
+- **Cạm bẫy đã trả giá:**
+  - 🔴 **Tên số nhiều là báo động giả.** Bundle chỉ có `gwrs`/`tbrs`/`pwrs`, nhưng `gameState3919.js:122-141` `_convertProp`
+    **đổi tên** số ít của server thành số nhiều trước khi tầng bàn đọc. Suýt sửa cả bộ dựng khung cho "đúng" — server đang đúng.
+  - Thân `nlr` để id bàn ở **`userInfo.tableId`**, không ở `extendData`; khung bàn không mang `rg/gwr/prd/pwr` ở pha 1–2,
+    và **phải** mang chúng khi vào bàn ở pha 3 (mục 🔴 dưới đây).
+  - Bản `tbr` là bộ đếm nhỏ đếm lại mỗi ván: nhảy quá 1 trong một ván là client hoảng (`BTGameStateTable3919.js:373-395`);
+    pha kế tiếp tới trễ quá `nt − svt + 1000` ms cũng vậy (`:948-960`). Pha 2 báo `nt` ~3,1 s thay vì 1 s là **cố ý** —
+    `RongHoKtekNarration.Hold` 3 s chính là tấm đệm đó. Đo một lượt sạch: mọi pha lệch +0 ms trừ phần Hold.
+  - `wam` là **tổng gộp** của các cửa thắng (không trừ vốn), `tam` là phần hoàn.
+  - Bài khẳng định `tbd.includes("1:")` khớp nhầm cửa 11 ⇒ phải tách `"cửa:tiền"` thành map rồi so.
+  - Khung chat là **node dựng sẵn** (`ChatPopup3919.js:195-203`), chữ nằm ở hai Label của `ChatItem3919` và có khoảng trắng
+    đệm đầu dòng; đóng bằng `_hidePanelChat()`, không phải `'HIDE'`.
+  - Menu bàn là `MenuOptions3919` (mở bằng `ButtonManager3919.btnMenuOpen`), **không** phải `BTSettingButton3919`; `onLoad` đặt
+    `node.active = false` nên lọc theo `enabledInHierarchy` thì không bao giờ tìm thấy.
+- 🔴 **Vào bàn giữa lúc hiện kết quả thì bàn chết — lỗi của server, bắt được ở lượt chơi thử go88 đầu tiên.** `nlr` mang
+  khung bàn nói `cs` pha 3 nhưng không mang `rg`/`gwr`/`prd`/`pwr` (chỉ khung người chơi mang). Client dựng màn kết quả từ
+  **khung bàn** cho mọi người (`GW:1036-1040`), đọc `gwrs` ở đó không kiểm (`GW:1472-1527`), nên `gateLose` là `null` và
+  `hideFrameBetLose` duyệt `t.length` (`CompoBet3919.js:173-178`) ⇒ `TypeError` **1,8 giây sau khi vào bàn**, ô cược không
+  bao giờ bật lại: cược không gửi đi, sổ trống, client `glt` 5 lần. Pha 3 dài 16 / 37,5 giây ⇒ **43 % số lần vào bàn**.
+  Sửa: `RongHoKtekFrames.TableShown` (khung vào bàn = `Table` + kết quả + chìa) và chốt `RequireResultWhereShown` —
+  `JoinResult`/`MultiState` **từ chối** khung không khớp pha, cả hai chiều (mẫu lấy của Baccarat 3997). Đột biến: bỏ
+  `WriteResult` khỏi `TableShown` ⇒ 2 bài đỏ, khôi phục ⇒ 40/40 xanh. Bài chơi thử có bước riêng: ra sảnh, chờ 2,5–9 giây
+  sau lúc quyết toán (đồng hồ DB), vào lại giữa màn kết quả, rồi **cược ván sau**.
+  Lead đã soi ba bàn cùng họ khung (2407, 3407, 2420): client của chúng dựng màn kết quả từ khung người chơi nên không dính.
+  Phần của client vẫn nên vá cho chắc: `ShowResultState3919.js:101`/`:135` đẩy `_actionHideFrameBetLose` vào hàng vô điều
+  kiện trong khi mọi chỗ khác dùng cùng biến đều bọc `if`.
 
 ## 2026-12-28 — P7b mang theo cửa Tụ Phú Quý; hợp đồng dây 3932 (chat 37)
 

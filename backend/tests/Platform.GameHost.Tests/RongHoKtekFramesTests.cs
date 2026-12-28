@@ -267,6 +267,71 @@ public sealed class RongHoKtekFramesTests
         Assert.Equal("cmd-9", (string?)answer["commandId"]);
     }
 
+    /// <summary>
+    /// 🔴 A join that lands in the result phase hands the client the table it builds its finish from: GW:1036-1040 runs
+    /// <c>_makeScriptFinishTable</c> on the TABLE object whenever <c>cs</c> opens with phase 3, for every client, and that
+    /// script reads <c>rg</c>/<c>gwrs</c>/<c>prd</c>/<c>pwrs</c> there with no check (GW:1472-1527). So the table of a join
+    /// says everything the phase-3 <c>tsu</c> says AND everything a join says: the rules and the road as well.
+    /// </summary>
+    [Fact]
+    public void The_table_of_a_join_in_the_result_phase_says_what_both_frames_say()
+    {
+        var state = ATable(RongHoKtekWire.PhaseResult);
+        var reveal = new RongHoKtekReveal("k", "12-40", 5);
+        var shown = RongHoKtekFrames.TableShown(state, Facts, AResult(), reveal);
+
+        foreach (var source in new[] { RongHoKtekFrames.Table(state, Facts), RongHoKtekFrames.TableResult(state, AResult(), reveal) })
+        {
+            foreach (var (name, value) in source)
+            {
+                Assert.Equal(value?.ToJsonString(), shown[name]?.ToJsonString());
+            }
+        }
+
+        // The two it is made of: the road of a join, the winning gates of a result.
+        Assert.NotNull(shown["gr"]);
+        Assert.NotNull(shown["rh"]);
+        Assert.Equal("1,5,8", (string?)shown["gwr"]);
+        Assert.Equal("k", (string?)shown["key"]);
+    }
+
+    /// <summary>
+    /// 🔴 The chock: a join or a catch-up whose table says phase 3 and names no winning gate is refused here, because the
+    /// client throws on it (<c>hideFrameBetLose(null)</c>, CompoBet3919.js:173-178) and then never enables its betting box
+    /// again. The same for the other way round: a result told before phase 3 shows a round nobody has drawn.
+    /// </summary>
+    [Fact]
+    public void A_join_whose_table_does_not_say_what_its_phase_says_is_refused()
+    {
+        var reveal = new RongHoKtekReveal("k", "12-40", 5);
+        var showing = ATable(RongHoKtekWire.PhaseResult);
+        // A frame is built anew for every call: JoinResult and MultiState adopt what they are handed (a JsonNode has one parent).
+        JsonObject PlainTable() => RongHoKtekFrames.Table(showing, Facts);
+        JsonObject ShownTable() => RongHoKtekFrames.TableShown(showing, Facts, AResult(), reveal);
+        JsonObject BettingTable() => RongHoKtekFrames.Table(ATable(), Facts);
+        JsonObject PlainRow() => RongHoKtekFrames.Player(APlayer());
+        JsonObject ShownRow() => RongHoKtekFrames.Finish(
+            APlayer(new Dictionary<int, long> { [1] = 50_000 }),
+            RongHoKtekWire.PhaseResult,
+            1_700_000_018_000,
+            1_700_000_034_000,
+            AResult(),
+            reveal);
+
+        Assert.Throws<ArgumentException>(() => RongHoKtekFrames.JoinResult("994158", APlayer(), PlainRow(), PlainTable(), "j"));
+        Assert.Throws<ArgumentException>(() => RongHoKtekFrames.JoinResult("994158", APlayer(), ShownRow(), PlainTable(), "j"));
+        Assert.Throws<ArgumentException>(() => RongHoKtekFrames.JoinResult("994158", APlayer(), PlainRow(), ShownTable(), "j"));
+        Assert.Throws<ArgumentException>(() => RongHoKtekFrames.MultiState("994158", RongHoKtekWire.TableId, PlainRow(), PlainTable(), "g"));
+        Assert.Throws<ArgumentException>(() => RongHoKtekFrames.MultiState("994158", RongHoKtekWire.TableId, ShownRow(), PlainTable(), "g"));
+
+        // Before the cards are drawn, neither frame carries them.
+        Assert.Throws<ArgumentException>(() => RongHoKtekFrames.JoinResult("994158", APlayer(), ShownRow(), BettingTable(), "j"));
+
+        Assert.NotNull(RongHoKtekFrames.JoinResult("994158", APlayer(), ShownRow(), ShownTable(), "j"));
+        Assert.NotNull(RongHoKtekFrames.MultiState("994158", RongHoKtekWire.TableId, ShownRow(), ShownTable(), "g"));
+        Assert.NotNull(RongHoKtekFrames.JoinResult("994158", APlayer(), PlainRow(), BettingTable(), "j"));
+    }
+
     /// <summary>Who left and who came (GW:1320-1363): leavers by id, newcomers as whole rows.</summary>
     [Fact]
     public void The_list_of_comings_and_goings_names_leavers_by_id_only()
