@@ -263,6 +263,27 @@ Khoá ngắn (`L` bảng đổi tên): `nMx` `normalGameMatrix`, `nLn` `normalGa
 
 🔴 `isResume` là cờ client tự đặt, **server không gửi** (`L:7909` `_onStateResume` gọi `parseDataPS(t, true)`).
 
+🔴 **Bàn "lần theo" (`traceWayMatrix`) KHÔNG đi qua `_getResumeInfo`**: `parseDataPS` lấy thẳng từ khoá của khung
+(`C/T461/GameDataStore9809.ts:19-26`, `:56-58`) — `b = mx1 || nMx1`, rồi `fta > 0` thì `b = fMx1 || b`. Nó mới là bàn mà client
+đọc **núi lửa** ra để tự chạy hoạt cảnh nổ (`:57-67`), nên khung resume phải mang nó:
+
+| `ss` | bàn lần theo client đọc | server gửi |
+|---|---|---|
+| 81 — thác của vòng tính tiền | `fMx1` nếu `fta > 0`, không thì `mx1 \|\| nMx1` | `nMx1` |
+| 82 — thác của vòng miễn phí | `fMx1` (trong vòng miễn phí `fta > 0` luôn) | `fMx1`, cùng ô với `rMx` |
+
+Thiếu cả ba khoá ⇒ `b` rỗng ⇒ **không dựng `cascadeInfo`, không dựng `explodeInfo`** ⇒ núi lửa đứng im trong khi server cho
+bàn to ra ở bước sau — **đứng bàn** đúng như lỗi 1 (§7). Đo trên bản phát hành: tải lại trang giữa thác của vòng miễn phí ném
+`TypeError … reading 'includes'` ở `C/T465/MovingSymbolData9809.ts:12` ở mọi khung từ đó trở đi, vì `_currentMovingSymbol` không bao
+giờ được gán (`C/T465/MovingSymbolModule9809.ts:372` đọc `symbolCode` của một con vật chưa ai dựng).
+
+Đường này chỉ đi qua khi **tải lại trang giữa một thác** (`ss` 81/82); rời bàn rồi vào lại giữa hai lượt miễn phí (`ss` 2) không chạm
+nó, vì `fMx` đủ cho `freeGameMatrix`.
+
+🔴 **Không gửi `rLn` ở 81/82.** Chốt nổ của client là `!payLines && !resumePl` (`:63`): còn một dòng trả trên khung resume
+nghĩa là "bước này có ăn, đừng nổ", và nó dập đúng hoạt cảnh mà bàn lần theo được mang theo để chạy. Cột `pl` của bảng trên là
+những gì `_getResumeInfo` ĐỌC, không phải những gì server gửi.
+
 ## 9. Không có hũ
 
 Game này **không có hũ nào**. Ba chứng cứ độc lập:

@@ -1175,6 +1175,7 @@ async function main() {
     const sizeOf = (frame) => (Array.isArray(frame?.mx1) ? Math.round(Math.sqrt(frame.mx1.length)) : null);
     const biggest = (from) => cc30('in', STATE_UPDATED, from).map((m) => sizeOf(m.data)).reduce((a, b) => Math.max(a, b ?? 0), 0);
     let rounds = 0;
+    const huntIds = [];
     let sixAt = null;
     let sixSession = null;
     const huntDeadline = Date.now() + 1_500_000;
@@ -1185,6 +1186,8 @@ async function main() {
       const spun = await spinThrough(page, `eruption hunt ${rounds}`);
       const id = spun.step?.id ?? null;
       if (!id) { continue; }
+
+      huntIds.push(String(id));
 
       // The round is left to play itself while the frames are watched; the moment a board of six arrives the page is
       // reloaded, mid-round, with the session open in the books.
@@ -1226,8 +1229,10 @@ async function main() {
       if (backIn === 'asked again') { await logIn(page); }
       const back = await enterGame(page, 'after the reload at six');
       const join = await until(() => cc30('in', JOIN_RESULT, reloadFrom)[0], 120_000);
-      // 🔴 The resume board of this version comes as rMx, under the player's own user id - the one key of the join result
-      // that is none of the four the dialect names. nMx1 and fMx1 are NOT sent, so reading those finds nothing.
+      // 🔴 The board the cascade carries on from comes as rMx, under the player's own user id - the one key of the join
+      // result that is none of the four the dialect names. fMx1 rides with it inside a free round (nMx1 outside one): that is
+      // the board the client traces the walk over and reads the eruption off, and without it the page throws on every frame
+      // from the join onwards (docs/cong/go88/HOP-DONG-KHUNG-LONG.md §8).
       const resumed = join?.data ? Object.entries(join.data).map(([k, v]) => v).find((v) => v && typeof v === 'object' && Array.isArray(v.rMx)) : null;
       reloaded.size = resumed ? Math.round(Math.sqrt(resumed.rMx.length)) : null;
       reloaded.sub = resumed?.ss ?? null;
@@ -1259,7 +1264,11 @@ async function main() {
     const opened8 = await ev(page, () => window.__slot.betHistoryOpen());
     const rows = await until(async () => { const r = await ev(page, () => window.__slot.betRows()); return r.length > 0 ? r : null; }, 30_000);
     const spinsRest = rec.rest.find((r, i) => i >= restFrom && r.path === '/history/getHistoryUserSpins');
-    const freeRow = rows?.find((r) => String(r.id) === String(freeSession));
+    // 🔴 The eruption hunt orders free rounds of its own, and they are NEWER than the one step 11 ordered: on a page of
+    // six rows step 11's has been pushed off the end. A hunt round is the same thing - a free round at one bet - so the row
+    // read for the free dot is step 11's while it is still on the page, and the newest hunt round's once it is not.
+    const freeRow = rows?.find((r) => String(r.id) === String(freeSession))
+      ?? rows?.find((r) => huntIds.includes(String(r.id)));
     const boughtRow = rows?.find((r) => String(r.id) === String(buyStep?.id));
     await page.screenshot({ path: path.join(cfg.artifacts, `khunglong-${cfg.portal}-history.png`) });
     rec.step('the bet history popup: its rows are the books\' sessions, the free round\'s and the bought round\'s carry the free dot, none of them a jackpot dot, and the bought row\'s stake is the price it paid',

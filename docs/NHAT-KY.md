@@ -245,9 +245,10 @@ Mục mới nhất ở trên cùng.
 - **Deploy lượt 34 xong ở cả hai cổng (04:31–04:44)**; máy dò game báo đỏ đúng hai bàn 2305, 2306. Nguồn HITCLUB ngừng gửi ván từ 04:04:47 và 04:05:02 ở cả hai cổng, trước khi Go88 được deploy, nên không phải do bản mới. `deploy-both.sh` dừng khi một cổng báo khác 0: phải tự chạy tiếp cổng kia.
 - **Hai bài đỏ vì máy quá tải, không phải vì mã**: `BaccaratGatewayTests.A_player_joins_bets_on_player_and_banker…` và `…The_bonus_tables_guests_sit_bet…` đặt cược theo đồng hồ của ván; máy chậm thì cược rơi ngoài giờ và bài đọc khung của ván sau. Chạy riêng thì xanh.
 
-## 2026-12-28 — Khủng Long 9809 (gid 633): núi lửa nổ làm đứng bàn, và trục mới mọc sai bên (chat 49)
+## 2026-12-28 — Khủng Long 9809 (gid 633): núi lửa nổ làm đứng bàn, trục mới mọc sai bên, khung resume thiếu bàn lần theo (chat 49)
 
-Hai lỗi máy chủ của 633 khi núi lửa nổ, tổ trưởng giao vá trong một gói. Công tắc đang mở trong lúc vá.
+Ba lỗi máy chủ của 633 quanh cú nổ núi lửa, vá trong một gói: hai cái tổ trưởng giao, cái thứ ba do chính bài chơi
+trên client thật lòi ra. Công tắc đang mở trong lúc vá.
 
 - 🔴 **Lỗi 1 — bàn đứng hẳn.** Client tự chạy hoạt cảnh nổ và chỉ chạy khi **khung nó nhận qua được chốt của chính nó**
   (`T461/GameDataStore9809.ts:62-67`): có `F33` trên `mx1`, `mx1` không còn `"E"`, **không có `payLines`**, `bcnt < 30`.
@@ -282,9 +283,29 @@ Hai lỗi máy chủ của 633 khi núi lửa nổ, tổ trưởng giao vá tron
   **Đột biến**: trả lại `before.Showed ||` ⇒ **ĐỎ**; bỏ `&& !stuck` ⇒ **ĐỎ**; mọc lại bên phải ⇒ **ĐỎ** cả hai bài trục
   (bài REC ra đúng `Actual: 1`). 🔴 Bản đầu của bài REC so với bảng chép tay nên **sống sót** phép đột biến — viết lại cho
   nó gọi `Blown().Fallen()` mới bắt được.
+- 🔴 **Lỗi 3 — tải lại trang giữa thác thì bàn đứng, lần này vì khung resume thiếu một khoá.** Bài chơi trên bản phát
+  hành bắt được: tải lại trang giữa một thác của vòng miễn phí (bàn đã 6×6) thì join mang bàn về đúng cỡ, client đi thêm
+  **đúng một** bước rồi ném `TypeError … reading 'x'` ở `setPosition` ở **mọi khung** từ đó, ván không chạy tiếp (lượt trước
+  đó ném `reading 'includes'` ở `T465/MovingSymbolData9809.ts:12`, cùng gốc). Nguyên nhân: `parseDataPS` dựng bàn "lần theo" từ
+  `fMx1 || mx1 || nMx1` (`T461/GameDataStore9809.ts:19-26`, `:56-58`) chứ không qua `_getResumeInfo`; khung `ss = 82` của ta chỉ
+  có `rMx` ⇒ **không dựng `cascadeInfo`, cũng không dựng `explodeInfo`** (`:57-67`). Nặng hơn cái nhìn thấy: không có `explodeInfo`
+  thì núi lửa đang chờ **không nổ**, server vẫn cho bàn to ra ở bước sau ⇒ đứng bàn **đúng như lỗi 1**. Đường này chỉ đi qua khi
+  tải lại trang giữa thác (`ss` 81/82); rời bàn rồi vào lại giữa hai lượt miễn phí (`ss` 2) không chạm, vì `fMx` đủ.
+  Vá: nhánh Respin của `KhungLongFrames.Resume` gửi `fMx1` khi ở vòng miễn phí, `nMx1` khi không — một mảng **mới**, cùng ô với
+  `rMx`. 🔴 **Không gửi `rLn`**: còn một dòng trả thì chốt của client đọc là "bước này có ăn, đừng nổ" và dập đúng hoạt cảnh cần chạy.
+  **Bài**: `A_session_waiting_on_an_eruption_resumes_through_the_clients_own_guard` dựng lại phiên đang chờ nổ ở **cả 81 lẫn 82**
+  (82 săn trong **vòng mua**, lượt thường tới vòng miễn phí quá thưa) rồi đòi khung resume qua đúng bốn điều kiện nổ, và `fMx1` bằng
+  `rMx` từng ô. **Đột biến**: bỏ `fMx1` ⇒ **ĐỎ**; khôi phục bằng ghi tệp mới rồi dựng `--no-incremental` ⇒ **12/12 xanh**.
+- **Bốn ca trên client thật** (hai lượt trên bản đang phục vụ `hitclub-2712z`, 230 khung bước): **nổ thường** — thấy, 5 lần, bàn lên
+  tới 7×7; **bước lặng có ăn rồi nổ** — thấy, **cả 5** đều phải chờ thêm 1–2 bước vì bước lặng vẫn có `"E"` và `pl` (đúng ca từng làm
+  đứng bàn: ví dụ phiên `22c7f482` bước 13 và 14 có `F33-0` nhưng còn `"E"`+`pl` ⇒ không to; bước 15 sạch ⇒ bước 16 **6×6**);
+  **hai núi lửa một lượt** — **chưa thấy** trên trang (đo trên luật: 679 lần / 1.000.000 lượt thường, không ép ra trong bài);
+  **tải lại trang giữa vòng khi bàn đã 6×6** — thấy, và chính nó lòi ra lỗi 3. Cỡ bàn của client và của server **không lệch lần nào**
+  ở mọi bước đã chốt (`boardSplits` rỗng cả hai lượt).
 - **Tệp chính**: `Games.Slots/KhungLong/KhungLongGame.cs` (cờ `Showed`, `stuck`), `KhungLongBoard.cs` (`Grown`),
-  `Games.Slots.Tests/KhungLongRulesTests.cs`, `e2e/genb-khunglong-flow.mjs`, `docs/cong/go88/HOP-DONG-KHUNG-LONG.md` §7,
-  `docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md` §3.
+  `Platform.GameHost/Games/Slots/KhungLong/KhungLongFrames.cs` (`Resume`), `Games.Slots.Tests/KhungLongRulesTests.cs`,
+  `Platform.GameHost.Tests/Slots/KhungLongFramesTests.cs`, `e2e/genb-khunglong-flow.mjs`,
+  `docs/cong/go88/HOP-DONG-KHUNG-LONG.md` §7 và §8, `docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md` §3.
 
 ## 2026-12-28 — Khủng Long 9809 (gid 633): nút Mua đo được giá, và auto thua bắt được lượt mua (chat 49)
 

@@ -207,13 +207,17 @@ internal sealed class KhungLongFrames : ICc30SlotFrames
         {
             frame["s"] = RespinMode;
             frame["ss"] = free ? RespinFreeMode : RespinNormalMode;
-            // 81 carries on from nMx1, 82 from rMx, and both walk over rMx: the board standing is all of them. 🔴 A fresh array
-            // each time - a JsonNode belongs to one parent, and handing the same one to two keys throws on the join.
-            if (!free)
-            {
-                frame["nMx1"] = Names(session.Cells);
-            }
-
+            // 81 carries on from nMx1, 82 from rMx, and both walk over rMx: the board standing is all of them. The board the
+            // walk is traced over is keyed by MODE, not by substate - fMx1 inside the free round, nMx1 outside it
+            // (C/T461/GameDataStore9809.ts:56-58, b = fMx1 || mx1 || nMx1 once freeGameTotal > 0; C/T468/SlotTableData9809.ts:98
+            // getRawResumeMatrix) - and the eruption is read off THAT board, not off rMx: with none of the three keys present
+            // the client builds neither cascadeInfo nor explodeInfo (C/T461/GameDataStore9809.ts:57-67), so a volcano standing
+            // at the resume never blows and the board freezes the way bug 1 used to freeze it.
+            // 🔴 No rLn (respinGamePayLines): a pay line left on the resume is the client's own "this step paid, do not
+            // erupt" (same guard, !C), and it would put out the very eruption this board is carried for.
+            // 🔴 A fresh array each time - a JsonNode belongs to one parent, and handing the same one to two keys throws
+            // on the join.
+            frame[free ? "fMx1" : "nMx1"] = Names(session.Cells);
             frame["rMx"] = Names(session.Cells);
             frame["rRe"] = 1;
         }
