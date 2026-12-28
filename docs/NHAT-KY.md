@@ -21,6 +21,8 @@ Mục mới nhất ở trên cùng.
   - Giờ cược còn lại phải tính theo `version` của khung (giờ máy chủ). Tính từ lúc trang nhận khung thì người vừa ngồi vào giữa pha tưởng còn đủ giờ.
   - Máy đang dựng client thì tải lại trang mất hơn hai phút, lâu hơn một ván. Ghế không ai nhìn được đóng khi ván trả xong, nên client mở ra phòng chứ không phải bàn: đúng luật. Bài
     chơi nay đọc sổ để biết là trường hợp nào, và mỗi trường hợp có phép kiểm riêng.
+- **Lên cổng thật**: Hitclub 16:47, Go88 16:51 (28/12). `game-probe` đạt 75 game ở cả hai, 0 lỗi, đối soát khớp, 75 công tắc (mở 59, 635 đóng). `/c6/slots/game-info` và
+  `/c6/slots/spin` trên hai trang thật tới đúng máy chủ C6 (403 khi không có vé). Cài đặt bot lên bản 27, tổng kho tên 0,45736 trên trần 0,5.
 
 ## 2026-12-28 — Kho Báu Aztec 635: luật, cửa C6 và nhãn ví giữ phần thắng (chat 53, gói 1)
 
