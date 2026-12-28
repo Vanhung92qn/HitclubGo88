@@ -1,6 +1,6 @@
 # Thiết kế: Bí Mật Cleopatra (630) trên ngăn xếp slot cc30
 
-Ngày: 2026-12-27 · Trạng thái: **gói 1 — luật thuần + bài đo tỉ lệ trả**. Dây (hợp đồng) viết ở gói 2. Ngăn xếp dùng chung:
+Ngày: 2026-12-28 · Trạng thái: **XONG cả ba gói** (luật + bài đo tỉ lệ trả · dây, sảnh, lịch sử, V1056 · trang quản trị, V1057, chơi thử). Ngăn xếp dùng chung:
 [`../../THIET-KE-SLOT-CC30.md`](../../THIET-KE-SLOT-CC30.md). Danh mục chỗ phải chạm: [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
 Khảo sát nhóm Ktek: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md).
 
@@ -137,7 +137,7 @@ Lead chốt 27/12/2026. Hình dạng:
   hết hạn. Làm từng lượt trọn vẹn thì ví luôn đúng — không gom, không quét, không khung vào lại. Client nhận được: `gg` không
   bật `requestingNewPS` (`T321/gameStateSlot.js:445,468`) và `_checkMismatchData` bỏ qua khi `id` khác phiên đang nhớ (`:838-868`);
   ví thử của client cũng cộng/trừ từng lượt đúng kiểu này (`_updateTrialWallet`, `GambleGameDirector9988.js:626-637`); nhãn
-  `"GambleX2"` mỗi dòng lịch sử (`BetCellHistory9988.js:56-57`) cũng khớp.
+  `"GameX2"` mỗi dòng lịch sử (`BetCellHistory9988.js:56-57`, nhánh `isDefault = true` của prefab) cũng khớp.
 - **Điều kiện server kiểm, dưới khoá tài khoản chính**: phiên MỚI NHẤT của người chơi ở game này đã xong, `won > 0`, và
   `totalBet` **đúng bằng** `won` ấy — nhờ vậy một khoản thắng không nhân được hai lần. Còn lượt (tối đa 5, số lượt còn lại ghi
   trong `state`), và chưa quá `expiredTime` 60 giây.
@@ -189,7 +189,7 @@ thư mục ấy. Lưới của một bước bonus vẽ **bàn như lúc rơi**:
 ## 10. Lịch sử
 
 - Lịch sử của họ: `getHistoryUserSpins` / `…Summary` / `…Details`, khung ở `CleopatraFrames` (gói 2).
-- Dòng của một lượt gamble mang `metaData.prevPlaySessionId` và `metaData.gambleUserBet`; client tự dán nhãn `"GambleX2"`
+- Dòng của một lượt gamble mang `metaData.prevPlaySessionId` và `metaData.gambleUserBet`; client tự dán nhãn `"GameX2"`
   (`BetCellHistory9988.js:56-57`). Dòng thường để nhãn mặc định `"243"`.
 
 ## 11. Kiểm thử
@@ -200,7 +200,9 @@ thư mục ấy. Lưới của một bước bonus vẽ **bàn như lúc rơi**:
 | `Platform.Ledger.Tests` | `Cc30SlotGambleStepTests` (một lượt gamble thua đối soát sạch dưới cả sáu phép kiểm của họ; và những gì DB từ chối dù mã có làm gì: góp vào hũ, nổ hũ, được bù, bước thứ hai là gamble, bước đầu là lệnh khác) |
 | `Platform.GameHost.Tests` | `CleopatraFramesTests` — **khung vàng**: cả 33 khung của bản ghi dựng lại từ lưới của chính nó và so **từng khoá** (ba phiên một lượt, vòng miễn phí 11 khung kể cả cú nổ, bàn bonus 13 khung, ba lượt gamble), cộng khung `join`, khung vào lại, khung lấy tiền về, năm khoá quỹ và lịch sử (hàng, cuộn, một bước, thẻ gamble) |
 | `Platform.Ledger.Tests` (bản này) | `CleopatraSchemaTests` — V1056 trên PostgreSQL thật: công tắc đóng, `session_game`, năm quỹ bằng đúng `CleopatraGame.Pools`/`.Ladder`, không dòng nào trong `game.slot_pool` |
-| gói sau | `Platform.Identity.Tests` `*Cc30Slot*`, e2e `genb-cleopatra-flow.mjs` và `cc30slot-admin.mjs` với `E2E_CC30_GAME=630` |
+| `Platform.Ledger.Tests` (gói 3) | `Cc30SlotGambleStoreTests` — `Cc30SlotSessionStore.GambleAsync` trên PostgreSQL thật: thắng và thua (ví ±tiền đem nhân, quỹ GRAND đứng yên, phiên + bước + giao dịch khớp), gửi lại cùng lệnh và cùng mã lệnh trên socket mới, hai lượt song song trên một khoản thắng, phiên cũ hơn bị từ chối `Busy`, và bảy cửa từ chối không ghi gì — mỗi bài kết thúc bằng một vòng đối soát sạch của cả sáu phép kiểm họ |
+| `Platform.Identity.Tests` (gói 3) | `Cc30SlotAdminTests.The_board_leaves_a_gamble_round_out_of_the_machine_and_counts_it_in_a_block_of_its_own` — V1057 trên PostgreSQL thật: một lượt quay (lệnh nổ hũ, để chắc chắn có tiền đem nhân) rồi một lượt nhân đôi, và bảng chỉ đếm lượt quay ở `bySource`/`days`/`players` trong khi khối `gamble` đếm đúng lượt nhân đôi; hai dòng `recent` nói đúng cái nào là cái gì. Cùng lớp: bảng của Witcher (không có gamble) vẫn đọc y như cũ. Thêm `*SlotSectionAdminTests*` |
+| e2e (gói 3) | `genb-cleopatra-flow.mjs` (pha `cleopatra-flow`) và `cc30slot-admin.mjs` qua pha `cc30slot-admin-cleopatra` (`E2E_CC30_GAME=630`) |
 
 **Phép đột biến (27/12/2026, CLAUDE.md §4).** Chốt kiểm được chứng minh là kêu, không phải đồ trang trí:
 
@@ -223,6 +225,54 @@ Khôi phục bằng **ghi tệp mới** (`os.replace`, mtime mới — không `c
 2. `bonus1Transform` luôn **bằng** `bonus1`, dù "transform" ở mọi ô khác nghĩa là "như lúc rơi" (xem hợp đồng §4).
 3. `isFinished` của khung gamble là của **lượt** (`false` khi còn lượt), không phải của hàng phiên (xong ngay khi ghi).
 
-## 12. Còn lại
+## 12. Gói 3 — trang quản trị và chơi thử
 
-- Gói 3: trang quản trị + chơi thử trên client thật ở hai cổng.
+- **Bài DB của lượt nhân đôi** (`Cc30SlotGambleStoreTests`, lead đòi trước khi mở công tắc): §11. Phép đột biến — bỏ chỗ so
+  `order.SessionId <= previous.SessionId` trong `Cc30SlotSessionStore.OpenGambleAsync`, dựng lại, chạy lại ⇒ **ĐỎ** đúng bài
+  "phiên cũ hơn bị từ chối `Busy`". Khôi phục bằng **ghi tệp mới** rồi dựng `--no-incremental`: xanh 6/6.
+- **Tiền nhân đôi tách khỏi tỉ lệ trả của máy** (`V1057`, lead chốt 27/12): `game.admin_cc30_slot_board` thêm hai CTE —
+  `gambles` (phiên nào có bước `command = 6`) và `spins` (phần còn lại) — rồi `bySource`, `days`, `players` đọc `spins`, nên KPI
+  tỉ lệ trả không bao giờ thấy một lượt nhân đôi. Khối `gamble` mới (`rounds`, `bet`, `won`) là thẻ KPI riêng "Nhân đôi (tính
+  riêng)", chỉ hiện khi có lượt; mỗi dòng của bảng phiên mang cờ `gamble`, và dòng ấy ghi "Nhân đôi" thay cho "mức n".
+  Làm trong SQL chứ không trong trang: trang tính RTP từ `bySource`, lọc ở trang thì số vẫn lệch.
+- **Mục trang quản trị** (`cc30Slots.ts` dòng 630) + **14 ảnh ký hiệu** chép **nguyên byte** từ atlas của bundle
+  (`_autoatlas/trang_1d6bc5c6b/`), nguồn và băm ở `web/public/cc30/630/SOURCES.md`; ảnh của hai cổng trùng từng byte (đã so
+  `sha256` từng tệp). 🔴 Mã 15 (ô trống của bàn bonus) **không có ảnh**: `Cc30SlotArt` thêm trường `blank`, và `cc30Symbol`
+  trả `src: ''` cho mã nằm trong đó, nếu không trang gọi `symbol-15.png` và ăn 404. Không khai `mark`: ô Thần RA đã có ảnh của
+  chính nó (`symbol-14.png`), vẽ thêm dấu góc là vẽ lại cùng tấm ảnh.
+- 🔴 **Mã `1` là Pharaoh, không phải Cleopatra.** Mười bốn tấm ảnh đã mở ra xem: mã 1 là khuôn mặt vàng dưới khăn nemes
+  xanh-vàng có rắn hổ mang, còn Cleopatra là **Wild** (mã 13, tấm có chữ WILD). Hằng số đổi tên `CleopatraSymbols.Pharaoh`.
+  **Phép đột biến**: đổi `t.command = 6` thành `= 7` trong CTE `gambles`, dựng lại `--no-incremental`, chạy lại ⇒ bài
+  `The_board_leaves_a_gamble_round_out_of_the_machine…` **ĐỎ** (`(0, 0, 0)` thay cho `(1, 316705, 633410)`), sáu bài kia của lớp
+  vẫn xanh. Khôi phục bằng **ghi tệp mới** rồi dựng `--no-incremental`: **xanh 7/7**.
+- **Chơi thử**: `e2e/genb-cleopatra-flow.mjs`, pha `cleopatra-flow` của `e2e/genb-local.mjs` — xem §11 và
+  [`HOP-DONG-BI-MAT-CLEOPATRA.md`](HOP-DONG-BI-MAT-CLEOPATRA.md) §9. Mười bốn bước, và tám cạm bẫy — mỗi cái trả giá bằng
+  một lượt chạy đỏ:
+  - 🔴 **Ví của cảnh 9988 ghi số nguyên vẹn, không rút gọn.** `WalletPrefab` của `g9988L.fire` mang `isFormatWallet = false`,
+    nên nhãn **chạy** tới số đầy đủ (`UPDATE_ANIMATE_STYLE`, `scripts/T322/Wallet.js:25`) chứ không viết `5M` như sảnh và như
+    cảnh 9998. Bài đọc nhãn theo chữ số và chờ nó chạy xong.
+  - 🔴 **Cutscene nổ hũ tắt trước khi phiên đóng sổ.** `JackpotWin9988.js` chạy số trong `totalDuration = 10` giây, giữ
+    `delayShowTime = 1,5` giây rồi mờ đi và **xoá nhãn**; mà hũ nổ ở lượt miễn phí **đầu tiên**, còn hàng phiên chỉ `status = 2`
+    sau cả mười lượt. Đọc sau khi sổ xong là đọc vào nhãn rỗng: bài canh màn hình từ lúc bấm quay.
+  - 🔴 **Nút "nhân đôi" và nút "lấy tiền" không bao giờ bị ẩn**, client chỉ tắt `cc.Button.interactable`
+    (`SlotButton9988.js` `disableGamble`/`enableGamble`; `GambleGameDirector9988.js:192` tắt khi vừa chọn tay, `:372` bật lại khi
+    về nhàn). Chờ "nút hiện ra" là chờ nhầm — phải chờ nút **bấm được**.
+  - **Một lượt nhân đôi là phiên không có bàn.** `e2e/cc30slot-admin.mjs` đòi mọi phiên của bảng vẽ được lưới và đỏ oan ở ba
+    hàng nhân đôi; nay nó đọc `data-gamble` của hàng (trang đánh dấu) và đòi hàng ấy **không** vẽ lưới nào, còn các hàng khác
+    vẫn như cũ. Bản nào không có gamble thì không có dấu, nên không đổi gì.
+  - 🔴 **Cutscene thắng lớn khoá nút quay cho tới khi có người tắt nó.** Hết vòng miễn phí, `FreeGameResult` phủ cả màn và nút
+    quay tối suốt — hai lượt chạy chờ hết 90 giây mà bàn bonus không mở ra (ảnh chụp cuối bước cho thấy bàn sạch và khoản thắng
+    24.900). Vòng chờ của bài nay cứ ~2 giây lại bấm tắt các lớp phủ (`FreeGameResult/ExitBtn`, `WinEffect/gradiant`,
+    `JackpotWin/gradiant`) và chờ tới 150 giây.
+  - 🔴 **Popup lịch sử chỉ xin trang đầu, sáu dòng** (`from = 0`, `size = 6`, không cuộn): thứ tự các bước phải đọc lịch sử
+    **trước** lượt nhân đôi, vì mấy lượt săn một vòng thắng đẩy vòng miễn phí, bàn bonus và cú nổ khỏi trang một. Lượt nhân đôi
+    có bước riêng sau đó, soi đúng dòng của nó.
+  - 🔴 **Nút đóng danh sách lịch sử không phải nút prefab trỏ tới**: `BetHistory9988.prefab` nối cả hai `closeButton` vào
+    `Panel/Detail/Close`, nút nằm trong thẻ chi tiết và tắt theo thẻ. Bài tìm nút tên `Close` trong `betHistoryNode`.
+  - Lượt nhân đôi là tung đồng xu và không lệnh admin nào với tới (§5), nên bài chơi tới khi thắng một lượt mới lấy tiền về.
+    Tám lượt là chưa đủ: một lượt chạy thua cả tám (1/256) và bài đỏ vì xui; nay mười sáu (1/65.536).
+  - 🔴 **Khung đã gửi tới chậm hơn bút toán đã commit.** Bài nghe khung qua kênh gỡ lỗi của trình duyệt, còn phiên đóng thì đọc
+    thẳng DB — máy bận thì sổ đã `status = 2` trong khi hai khung xin lượt cuối còn đang trên đường về tiến trình bài. Một lượt
+    chạy đếm **8** mã lệnh trong khi `game.cc30_slot_step` của phiên ấy có đủ **10** mã khác nhau (version 2→11), tiền và sổ
+    đều đúng. Bài nay chờ bộ ghi khung đuổi kịp sổ (`commandsSent(…) >= FREE_SPINS`) rồi mới đếm. Lượt 3 từng đếm 9/10 cùng
+    một nguyên do.

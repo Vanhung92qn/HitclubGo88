@@ -1,10 +1,10 @@
 # Hợp đồng dây: Bí Mật Cleopatra (`kts_9988`, mã chuẩn 630)
 
-Ngày: 2026-12-27 · Trạng thái: **ĐANG DỰNG** (phiếu 46 đợt 4, gói 1 — luật thuần + bài đo tỉ lệ trả đã xong; khung dây là gói 2).
+Ngày: 2026-12-28 · Trạng thái: **XONG** (phiếu 46 đợt 4, cả ba gói: luật, dây, trang quản trị + chơi thử).
 Công tắc `game.game_switch` 630 vào **ĐÓNG**; mở khi chơi thử trên prod xong.
 
 Mục lục: 1 Phạm vi và nguồn · 2 Vào bàn · 3 Lệnh lên · 4 Khung xuống · 5 Bản ghi thật của server cũ · 6 Chiều ma trận ·
-7 Hũ: một quỹ mỗi mức cược · 8 Thang cược · 9 Gamble · 10 Câu đã chốt · 11 Chỗ cắm trong nền (gói 2)
+7 Hũ: một quỹ mỗi mức cược · 8 Thang cược · 9 Gamble · 10 Câu đã chốt · 11 Chỗ cắm trong nền · 12 Chơi thử
 
 Thiết kế (luật, tỉ lệ trả, bảng DB, quản trị): [`THIET-KE-SLOT-BI-MAT-CLEOPATRA.md`](THIET-KE-SLOT-BI-MAT-CLEOPATRA.md).
 Nền chung của nhóm Ktek: [`KHAO-SAT-KTEK.md`](KHAO-SAT-KTEK.md) · [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md).
@@ -173,7 +173,9 @@ lộn thứ tự.
 ≈55 giây). Nhờ vậy khung không cần đồng hồ nào — `Cc30SlotHosting.Version` dựng khung không có dịch vụ.
 
 Dòng lịch sử của một lượt gamble mang `metaData.prevPlaySessionId` và `metaData.gambleUserBet`; client tự dán nhãn
-`"GambleX2"` thay cho `"243"` (`T517/BetCellHistory9988.js:52-57`).
+`"GameX2"` thay cho `"243"`: `T517/BetCellHistory9988.js:52-57` viết `isDefault ? "GameX2" : "GambleX2"`, và prefab
+`_frompack/*/BetCellHistory9988.prefab` của bundle mang `isDefault = true` ở **cả hai** client (đã đọc prefab; lượt chạy
+e2e 28/12 đọc được đúng chữ `GameX2` trên màn).
 
 ## 10. Câu đã chốt
 
@@ -195,4 +197,28 @@ Theo [`THEM-SLOT-KTEK.md`](THEM-SLOT-KTEK.md): `Cc30Slots.All`, `Cc30SlotHosting
 (`Cc30SlotWire`, `Cc30SlotGame.GambleAsync`/`CollectAsync`, `Cc30SlotTrial.Gamble`, `Cc30SlotSessionStore.GambleAsync`,
 `Cc30SessionLine.GambleFollows`, `ICc30SlotFrames.Collected`), là phần tầng họ còn lại.
 
-`jackpotConfig.json` và `BannerTaps` đã có sẵn ô `kts_9988` — không phải thêm. Mục admin `cc30Slots.ts` là gói 3.
+`jackpotConfig.json` và `BannerTaps` đã có sẵn ô `kts_9988` — không phải thêm.
+
+## 12. Chơi thử (gói 3 — xong)
+
+`e2e/genb-cleopatra-flow.mjs`, pha `cleopatra-flow` của [`../../../e2e/genb-local.mjs`](../../../e2e/genb-local.mjs): ô sảnh với
+**năm** khoá hũ, vào bàn, một vòng quay không trúng gì (lưới trên màn đúng lưới khung gửi, mọi ô có ảnh), hai vòng server rút,
+vòng miễn phí **bỏ ngang giữa chừng rồi vào lại**, bàn bonus (mọi lượt quay lại là `mg` `openCell: 0` — bài đếm và đòi
+`client-respin-request` bằng **0** suốt cả lượt chạy), nổ hũ GRAND, một lượt nhân đôi rồi **lấy tiền về**, hai popup lịch sử,
+ra sảnh, và tiền. Trang quản trị: pha `cc30slot-admin-cleopatra` (`E2E_CC30_GAME=630`) — chạy **cùng một ngăn xếp** với
+`cleopatra-flow`, nếu không bước lưới chỉ nói "chưa ai chơi".
+
+**Kết quả 28/12**: cả hai cổng xanh trọn pha trên cùng một bản mã — `PASS genb hitclub-cleopatra-flow` và
+`PASS genb go88-cleopatra-flow`, mỗi lượt 14 bước cộng các phép kiểm chung (38 dòng `PASS`, 0 dòng `FAIL`), kèm
+`PASS cc30slot-admin 21/21`. Bước tiền: 9 phiên mỗi cổng, `unbalanced: 0`, sổ khớp "mang vào − mọi khoản đặt + mọi khoản trả"
+(Hitclub 5.088.200; Go88 5.116.900).
+
+Hai chỗ của riêng popup lịch sử, mỗi chỗ trả giá bằng một lượt chạy đỏ:
+
+- 🔴 **Popup chỉ xin đúng trang đầu, sáu dòng.** `BetHistory9988` gọi `getHistoryUserBetSlot` với `from = 0`, `size = 6` một lần
+  rồi thôi — không cuộn, không xin thêm. Nên bài phải đọc lịch sử **trước** lượt nhân đôi: mấy lượt săn một vòng thắng đẩy vòng
+  miễn phí, bàn bonus và cú nổ hũ khỏi trang một, và dòng cần soi biến mất dù sổ vẫn đủ.
+- 🔴 **Nút đóng danh sách không phải nút prefab trỏ tới.** `BetHistory9988.prefab` nối **cả** `BetHistory.closeButton` lẫn
+  `BetDetailHistory.closeButton` vào cùng một nút `Panel/Detail/Close` — nút ấy nằm trong thẻ chi tiết nên tắt theo thẻ, bấm vào
+  không còn tác dụng. Nút đóng của chính danh sách là `Panel/History/ControlPanel/Close`; bài tìm nút tên `Close` bên trong
+  `betHistoryNode` chứ không tin trường `closeButton`.

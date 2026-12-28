@@ -558,6 +558,7 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
                     <tr
                       key={s.id}
                       data-session={s.id}
+                      data-gamble={s.gamble ? '1' : undefined}
                       className={`${fresh.has(s.id) ? 'cc-fresh' : ''}${art ? ' cc-row' : ''}${open ? ' open' : ''}`}
                       onClick={art ? () => setOpened(open ? null : s.id) : undefined}
                     >

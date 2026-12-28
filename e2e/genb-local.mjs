@@ -81,6 +81,14 @@
 //                       a free round the page is STOPPED inside and then loaded again to resume from the tile, every pop of an ordered
 //                       jackpot against the books, both history popups, out through the back button), 632's switch opened on this run's
 //                       own database by the script;
+//                       cleopatra-flow is genb-cleopatra-flow.mjs (Bí Mật Cleopatra 630 — the third of variant A, and the family's
+//                       FIRST game with a gamble — through the client's own scene g9988: the lobby's five keyed jackpots of the tile
+//                       kts_9988, one a bet level, the join on the cc30 socket, a spin that pays nothing and two the server draws, the
+//                       ten free spins the Scatters open LEFT in the middle of and resumed, the hold-and-respin board whose every turn
+//                       goes out as a mini game request and never a respin, the GRAND popped by the wild on all five reels of a free
+//                       spin, a win gambled round by round and then taken, both history popups, out to the lobby), 630's switch opened
+//                       on this run's own database by the script;
+//                       cc30slot-admin-cleopatra is cc30slot-admin.mjs with E2E_CC30_GAME=630, driving Bí Mật Cleopatra's five pools;
 //                       ngokhong-flow is genb-ngokhong-flow.mjs (Hắc Thoại Ngộ Không 621 — the third Ktek slot, and the FIRST of the
 //                       family's variant B: the short request names (jg, ng, fg, rg) and a step that rides flat in the body
 //                       (KHAO-SAT-KTEK.md §3.3) — through the client's own scene g9831: the lobby's ELEVEN keyed jackpots of the tile
@@ -315,6 +323,7 @@ const SCRIPTS = {
   'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs', 'tulinh-flow': 'genb-tulinh-flow.mjs',
   'khunglong-flow': 'genb-khunglong-flow.mjs',
   'thongo-flow': 'genb-thongo-flow.mjs',
+  'cleopatra-flow': 'genb-cleopatra-flow.mjs', 'cc30slot-admin-cleopatra': 'cc30slot-admin.mjs',
   'ngokhong-flow': 'genb-ngokhong-flow.mjs',
   'cunghyphattai-flow': 'genb-cunghyphattai-flow.mjs',
   'linhchau-flow': 'genb-linhchau-flow.mjs',
@@ -549,7 +558,7 @@ const WORKER_PORT = lanePort(lane, 3);
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
 const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin', 'cc30slot-admin-ankhe',
-  'sicbosuper-admin'];
+  'cc30slot-admin-cleopatra', 'sicbosuper-admin'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -1135,6 +1144,8 @@ for (const phase of code === 0 ? phases : []) {
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
       'khunglong-flow': `---- ${portal}: Khủng Long 633 (the client's kts_9809) through the page: no pool and no line on the jackpot board, the join, spins with their cascades, a free round left and resumed, the BUY button pressed, the bet history`,
+      'cleopatra-flow': `---- ${portal}: Bí Mật Cleopatra 630 (the client's kts_9988) through the page: the join, spins, the free game left and resumed, the bonus board, a jackpot, a win gambled and taken, both histories`,
+      'cc30slot-admin-cleopatra': `---- ${portal}: Bí Mật Cleopatra 630 on the cc30 slot family's admin page: its five pools, the four orders it takes, one laid and cancelled, auto thua`,
       'tulinh-flow': `---- ${portal}: Kho Báu Tứ Linh 628 (the client's kts_9991) through the page: the join, spins, the choice of free games, TOP UP played, a FREE GAME left and resumed, the golden bowl's GRAND, both histories`,
       'thongo-flow': `---- ${portal}: Thỏ Ngố 632 (the client's kts_9697) through the page: four keyed jackpots, the join, spins, a free round the page was stopped inside and resumed, every pop of one round, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
@@ -1216,6 +1227,7 @@ for (const phase of code === 0 ? phases : []) {
       ...(phase === 'minislot-admin-meo' ? { E2E_MINISLOT_GAME: '605' } : {}),
       // One script drives every cc30 slot's admin page; the phase says which version (cc30slot-admin.mjs VERSIONS).
       ...(phase === 'cc30slot-admin-ankhe' ? { E2E_CC30_GAME: '624' } : {}),
+      ...(phase === 'cc30slot-admin-cleopatra' ? { E2E_CC30_GAME: '630' } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }

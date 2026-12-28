@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.Cc30;
+using Games.Slots.Cleopatra;
 using Games.Slots.Witcher;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -129,6 +130,59 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
             [drawn.SessionId, lost.SessionId],
             board.GetProperty("recent").EnumerateArray().Select(r => r.GetProperty("id").GetInt64()).Where(id => id == drawn.SessionId || id == lost.SessionId));
         Assert.Equal(today, DateOnly.ParseExact(page.RootElement.GetProperty("today").GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// 🔴 A gamble round is a session of the game as well, but it is not a spin of the machine: it stakes a win the machine has
+    /// already paid and hands it all back over any number of rounds (100%), so counting rounds in with the spins drags the
+    /// version's return towards 100% and buries the 95% the reels really pay. V1057 keeps them apart: the machine's figures
+    /// (bySource, days, players) read the spins alone, the rounds get a block of their own, and every recent line says which it
+    /// is. A version with no gamble reads exactly as it did, which the Witcher's board above still shows.
+    /// </summary>
+    [Fact]
+    public async Task The_board_leaves_a_gamble_round_out_of_the_machine_and_counts_it_in_a_block_of_its_own()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, CleopatraGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+        // The one order whose win is certain, so the round below always has something to stake: the pop pays the whole GRAND.
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(CleopatraGame.Gid, player.Username, CleopatraOrders.Jackpot, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        var paid = await h.SpinAsync(player, "10");
+        var played = await h.PlayOutAsync(player);
+        Assert.NotEmpty(played);
+        Assert.True(played[^1].SessionWon > 0, "the ordered pop left the session with nothing to gamble");
+        var round = await h.GambleAsync(player, CleopatraGame.LeftHand);
+        var spinBet = await h.Db.ScalarAsync<long>($"SELECT total_bet FROM game.cc30_slot_session WHERE id = {paid.SessionId}");
+        var spinWon = await h.Db.ScalarAsync<long>($"SELECT won FROM game.cc30_slot_session WHERE id = {paid.SessionId}");
+        var stake = await h.Db.ScalarAsync<long>($"SELECT total_bet FROM game.cc30_slot_session WHERE id = {round.SessionId}");
+        var paidBack = await h.Db.ScalarAsync<long>($"SELECT won FROM game.cc30_slot_session WHERE id = {round.SessionId}");
+        Assert.True(stake > 0);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(CleopatraGame.Gid, DateTimeOffset.UtcNow, today.AddDays(-1), today, Ct));
+        var board = page.RootElement.GetProperty("board");
+
+        // The round, counted on its own.
+        var gamble = board.GetProperty("gamble");
+        Assert.Equal(
+            (1, stake, paidBack),
+            (gamble.GetProperty("rounds").GetInt32(), gamble.GetProperty("bet").GetInt64(), gamble.GetProperty("won").GetInt64()));
+
+        // The machine: the paid spin alone, wherever the figure is read. The round's stake never joins the amount wagered, so the
+        // return the panel draws stays the reels' own.
+        var sources = board.GetProperty("bySource").EnumerateArray().ToList();
+        Assert.Equal(1, sources.Sum(x => x.GetProperty("sessions").GetInt32()));
+        Assert.Equal(spinBet, sources.Sum(x => x.GetProperty("bet").GetInt64()));
+        Assert.Equal(spinWon, sources.Sum(x => x.GetProperty("won").GetInt64()));
+        var day = board.GetProperty("days").EnumerateArray().Last();
+        Assert.Equal((1, 1, spinBet), (day.GetProperty("sessions").GetInt32(), day.GetProperty("players").GetInt32(), day.GetProperty("bet").GetInt64()));
+        var who = Assert.Single(board.GetProperty("players").EnumerateArray().ToList());
+        Assert.Equal((player.Username, 1, spinBet), (who.GetProperty("username").GetString(), who.GetProperty("sessions").GetInt32(), who.GetProperty("bet").GetInt64()));
+
+        // Both sessions are still listed, each saying what it is: the page names the round rather than calling it a bet level.
+        var recent = board.GetProperty("recent").EnumerateArray()
+            .ToDictionary(r => r.GetProperty("id").GetInt64(), r => r.GetProperty("gamble").GetBoolean());
+        Assert.Equal(new Dictionary<long, bool> { [paid.SessionId] = false, [round.SessionId] = true }, recent);
     }
 
     /// <summary>
@@ -316,6 +370,14 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
             var order = new Cc30SpinOrder(await Store.NextSessionIdAsync(Ct), Guid.NewGuid(), GameId, player.Test.Id, player.Test.LoginId, betId, "9985---" + Guid.NewGuid().ToString("D"));
             var result = await Store.SpinAsync(order, Ct);
             return result.Played ?? throw new Xunit.Sdk.XunitException($"The paid spin was refused: {result.Refusal}.");
+        }
+
+        /// <summary>A gamble round on the player's newest session of the game: a whole session of its own (V1055).</summary>
+        public async Task<Cc30SlotPlayed> GambleAsync(Player player, int option)
+        {
+            var order = new Cc30GambleOrder(await Store.NextSessionIdAsync(Ct), Guid.NewGuid(), GameId, player.Test.Id, player.Test.LoginId, option, "9985---" + Guid.NewGuid().ToString("D"));
+            var result = await Store.GambleAsync(order, Ct);
+            return result.Played ?? throw new Xunit.Sdk.XunitException($"The gamble round was refused: {result.Refusal}.");
         }
 
         /// <summary>The player's open session to its end: the Witcher's free spins take no argument.</summary>
