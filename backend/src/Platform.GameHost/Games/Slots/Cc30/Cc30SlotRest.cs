@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Games.Slots.Cc30;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
 
 namespace Platform.GameHost.Games.Slots.Cc30;
@@ -49,11 +50,12 @@ internal static class Cc30SlotRest
         ArgumentNullException.ThrowIfNull(app);
         var rest = app.Services.GetRequiredService<Cc30RestServices>();
         var history = app.Services.GetRequiredService<Cc30SlotHistoryStore>();
+        var virtualBoards = app.Services.GetRequiredService<SlotVirtualBoards>();
         var games = app.Services.GetServices<ICc30Game>().OfType<Cc30SlotGame>().ToDictionary(game => game.ServiceId, StringComparer.Ordinal);
         app.MapGet(SpinsPath, (HttpContext http) => SpinsAsync(http, rest, history, games));
         app.MapGet(SummaryPath, (HttpContext http) => DetailAsync(http, rest, history, games, summary: true));
         app.MapGet(DetailsPath, (HttpContext http) => DetailAsync(http, rest, history, games, summary: false));
-        app.MapGet(JackpotHistoryPath, (HttpContext http) => JackpotsAsync(http, rest, history, games));
+        app.MapGet(JackpotHistoryPath, (HttpContext http) => JackpotsAsync(http, rest, history, virtualBoards, games));
         return app;
     }
 
@@ -144,10 +146,12 @@ internal static class Cc30SlotRest
     /// <c>?serviceId=kts_…&amp;from&amp;size&amp;type=GRAND-MAJOR&amp;betIds=…</c> (SlotBaseHistory.ts:139-155): the version's pops of the tiers
     /// <c>type</c> names — of every player, every bet level: what the original made of <c>betIds</c> (10 … 60, no bet of the game) the
     /// client does not say — newest first, as <c>{total, data}</c> (:191-198; not the <c>{data:…}</c> of the others). A row is when,
-    /// whose, at what bet, the pool and boost it paid, and its tier's name (SlotJackpotCellHistory.ts:54-73). No token asked: Frankenstein's
+    /// whose, at what bet, the pool and boost it paid, and its tier's name (SlotJackpotCellHistory.ts:54-73). Among them by time, while the
+    /// game's switch is on, its virtual pops (<see cref="SlotVirtualBoards"/>, V1129): shown, never booked. No token asked: Frankenstein's
     /// and Lộc Mã Như Ý's popup sends none (slot QA on production 2026-11-21: a 401 shown as "Lỗi kết nối"), the r011 clients' one is not read.
     /// </summary>
-    private static Task JackpotsAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games) =>
+    private static Task JackpotsAsync(
+        HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, SlotVirtualBoards virtualBoards, Dictionary<string, Cc30SlotGame> games) =>
         Cc30Rest.RespondAsync(http, rest, async cancellationToken =>
         {
             var serviceId = http.Request.Query["serviceId"].ToString();
@@ -165,10 +169,20 @@ internal static class Cc30SlotRest
 
             var from = Cc30Rest.Parameter(http.Request, "from", 0, 0, MostFrom);
             var size = Cc30Rest.Parameter(http.Request, "size", 8, 1, MostSize);
-            var page = await rest.Database.BoundedAsync(ct => history.PopsAsync(game.Slot.GameId, tiers, from, size, ct), cancellationToken);
+
+            // The page is cut from both together: the real pops up to its end, and the crowd's of the tiers asked for.
+            var real = await rest.Database.BoundedAsync(ct => history.PopsAsync(game.Slot.GameId, tiers, 0, from + size, ct), cancellationToken);
+            var named = tiers.Select(JackpotTiers.Name).ToHashSet(StringComparer.Ordinal);
+            var invented = (await rest.Database.BoundedAsync(ct => virtualBoards.PopsAsync(game.Slot.GameId, ct), cancellationToken))
+                .Where(pop => named.Contains(pop.Description)).ToList();
             return new JackpotPage(
-                page.Total,
-                [.. page.Lines.Select(line => new JackpotRow(line.At.ToUnixTimeMilliseconds(), line.DisplayName, line.TotalBet, line.Amount, JackpotTiers.Name(line.Tier)))]);
+                real.Total + invented.Count,
+                [
+                    .. real.Lines.Select(line => new JackpotRow(line.At.ToUnixTimeMilliseconds(), line.DisplayName, line.TotalBet, line.Amount, JackpotTiers.Name(line.Tier)))
+                        .Concat(invented.Select(pop => new JackpotRow(pop.At.ToUnixTimeMilliseconds(), pop.Name, pop.Stake, pop.Paid, pop.Description)))
+                        .OrderByDescending(row => row.Time)
+                        .Skip(from).Take(size),
+                ]);
         });
 
     /// <summary>The tiers a <c>type</c> names, dash-separated ("GRAND-MAJOR", Config9929.ts:135), of those the version runs; every one when it names none.</summary>

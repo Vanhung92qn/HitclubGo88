@@ -348,6 +348,12 @@ lời ⇒ 10 s rồi "lỗi hệ thống" (`recoverEvent "DIE"`). Rời chế đ
     (đúng "GRAND" hay "MAJOR").
   - `type` = các tầng, nối bằng gạch ngang.
   - `betIds` không phải bet id nào của Na Tra (bet id là "11"…"75"); server cũ dùng nó ra sao: client không cho biết.
+  - **Lần nổ ảo** (chủ dự án, 26/12/2026: lịch sử nổ hũ của game nào cũng có người; V1129): trộn vào giữa các lần nổ thật theo thời gian,
+    `total` đếm cả hai. Chỉ hai bậc popup hỏi: mỗi bản trung bình 1 lần GRAND và 2 lần MAJOR mỗi ngày, chia cho các mức cược, mức rẻ nhiều hơn.
+    Tiền = mầm của quỹ, cộng 0,4 % mầm mỗi ngày kể từ lần nổ ảo trước và phần lẻ dưới 2 % mầm: hũ thật của họ này chỉ lớn lên bằng lượt quay
+    thật nên luôn đứng gần mầm. Mã: `Games.Slots/Cc30/Cc30VirtualPops.cs`, đọc qua `SlotVirtualBoards`.
+  - Chỉ để xem: không dòng DB, không trừ hũ, không vào sổ hay thống kê. Công tắc từng game ở trang admin của slot, trong ô "Hũ"
+    (`game.slot_virtual_board`); tắt thì sau khoảng 30 giây chỉ còn lần nổ thật.
 - **Nhãn hũ icon sảnh** (gid 421, một nhãn): `GET /api100/gameapi/public/jackpot/all` lúc nạp cấu hình sảnh, không hỏi lại. Client gom
   theo `gameId`, xếp `betting` tăng dần, nhãn hiện số dư mục đầu (lobby BEConfigLoaderView.ts:462-519; FullScreenGameItemView.ts:174-186).
   Đẩy socket `cmd 317` cũng được (LobbyViewController.ts:2096-2129); `cmd 10000` không cho 421.

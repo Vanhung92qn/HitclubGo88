@@ -206,6 +206,58 @@ public sealed class WitcherGatewayTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// The popup of the jackpot history with the crowd in it (V1129): a page of virtual pops, newest first, each at a bet of the game and for
+    /// no less than the pool's seed; the next page goes on from it; and a real pop is the first line of all, among them by its time.
+    /// </summary>
+    [Fact]
+    public async Task The_jackpot_history_lists_the_crowds_pops_and_a_real_one_among_them_by_its_time()
+    {
+        await using var host = await HostAsync(open: true, Grant);
+        var crowd = new List<string>();
+        for (var i = 1; i <= 3; i++)
+        {
+            var name = await host.SignUpAsync($"witchcrowd{i}", $"khachxem{i}");
+            crowd.Add($"khachxem{i}");
+            await using var kind = host.Db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id = {name.PlayerId}");
+            Assert.Equal(1, await kind.ExecuteNonQueryAsync(Ct));
+        }
+
+        var player = await host.SignUpAsync("witcher03", "witchershow3");
+        using var http = host.CreateClient();
+        async Task<(long Total, List<(long Time, string Name, long Bet, long Won, string Tier)> Rows)> PageAsync(int from)
+        {
+            var page = await GetWithoutTokenAsync(http, $"/cc30/jackpothistory/slot?serviceId=kts_{Service}&from={from}&size=8&type=GRAND-MAJOR&betIds=10-20-30-40-50&c=VND");
+            return (page["total"]!.GetValue<long>(), [.. page["data"]!.AsArray().Select(row => (
+                row!["time"]!.GetValue<long>(), row["dn"]!.GetValue<string>(), row["betAmt"]!.GetValue<long>(), row["jpAmt"]!.GetValue<long>(), row["jpType"]!.GetValue<string>()))]);
+        }
+
+        var (total, first) = await PageAsync(0);
+        var (_, second) = await PageAsync(8);
+        Assert.True(total >= 16, $"{total} pops since the epoch: less than two pages.");
+        Assert.Equal((8, 8), (first.Count, second.Count));
+        var rows = first.Concat(second).ToList();
+        Assert.Equal(rows.OrderByDescending(row => row.Time), rows);
+        Assert.Equal(16, rows.Distinct().Count());
+        Assert.All(rows, row =>
+        {
+            Assert.Contains(row.Name, crowd);
+            Assert.Contains(row.Bet, new long[] { 1_000, 5_000, 10_000, 30_000, 100_000 });
+            Assert.True(row is { Won: >= FirstPool, Tier: "GRAND" } && row.Time <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        });
+
+        await using var client = await host.ConnectAsync(player.Tokens.Signature);
+        await JoinAsync(client, player.Tokens.Signature);
+        await host.OrderAsync(player.PlayerId, WitcherOrders.Jackpot, JackpotTier.Grand);
+        var popped = await StepAsync(client, player.Tokens.Signature, Cc30SlotWire.NormalSpinLong, new JsonObject { [Cc30SlotWire.BetIdLongKey] = Cheapest });
+        var (after, withReal) = await PageAsync(0);
+        Assert.InRange(after, total + 1, total + 2);
+        var real = Assert.Single(withReal, row => row.Name == "witchershow3");
+        Assert.Equal((CheapestBet, popped["winJackpotAmount"]!.GetValue<long>(), "GRAND"), (real.Bet, real.Won, real.Tier));
+        Assert.Equal(withReal.OrderByDescending(row => row.Time), withReal);
+        await host.AssertNoCc30MoneyLeftUnbalancedAsync();
+    }
+
+    /// <summary>
     /// The three refusals the client reads, on one host: a closed game is joined and its paid spin alone refused (<c>0029</c>, the client
     /// leaves the game); opened, a wallet too small for the cheapest bet is <c>0001</c> (a dialog, and the client plays on); and a free spin
     /// with no session is <c>0007</c>. Every code under the long keys, which is how this client reads an error.

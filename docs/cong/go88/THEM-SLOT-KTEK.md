@@ -190,6 +190,9 @@ chính người chơi dẫn ván, không có lệnh chạy nền) · **`game.cc3
 để liệt kê game. Trước V1071 trang admin tìm game của họ bằng bảng quỹ hũ, nên bản KHÔNG có hũ (Khủng Long 633) không có ô
 tổng quan, không có dòng công tắc và thống kê ngày về 0 sau khi nén. Quên dòng này thì `Cc30SlotVersionTests` đỏ.
 
+**Bản có hũ thêm một dòng nữa** (V1129, 29/12): `game.slot_virtual_board` (bật) — lịch sử nổ hũ của game có lần nổ của người ảo
+(`docs/HOP-DONG-SLOT-CC30.md` §13). Thiếu dòng này thì popup trống tới lần nổ thật đầu tiên, và `BigSlotAdminTests` đỏ.
+
 Đối soát: họ đã đăng ký sẵn (`Cc30SlotReconciliation` trong `ReconciliationCatalog.cs:28,61`) và đọc theo `game_id`, nên bản mới
 **không phải thêm câu nào**. Chạm vào `LedgerReconciler.Cc30Slot.cs` thì phải chạy trọn `*Reconcil*` và ghi lại
 `ReconciliationSnapshot`.

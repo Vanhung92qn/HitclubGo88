@@ -1,4 +1,5 @@
 using Games.Slots;
+using Games.Slots.Cc30;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Time;
@@ -11,12 +12,13 @@ namespace Platform.Infrastructure.Games.Slots;
 /// The slots' virtual boards as the lobby's popups show them (docs/THIET-KE-SLOT-LON.md §19, VH1, VT1, VH3; owner 2026-11-08): each
 /// game's virtual pops and big wins up to now, while its switch is on (game.slot_virtual_board, V350). A board is a pure function
 /// of the game's pools, the crowd's names and the business day (<see cref="SlotVirtualBoard"/>): built once a day a game, its
-/// names read every <see cref="NamesFor"/>, its switch every <see cref="SwitchFor"/>. Thread-safe.
+/// names read every <see cref="NamesFor"/>, its switch every <see cref="SwitchFor"/>. A version of the cc30 family has pops of its own
+/// tiers and no big wins (<see cref="Cc30VirtualPops"/>; V1129): it has no top. Thread-safe.
 /// </summary>
 /// <remarks>
 /// 🔴 Display only: the invented lines appear in the two popups that read this — the jackpot history and the top
-/// (<see cref="SlotHistoryStore"/>) — and nowhere else: no row, no money, no chat, no announcement, no report. A real spin always
-/// keeps its own line.
+/// (<see cref="SlotHistoryStore"/>; the cc30 family's history, Cc30SlotRest) — and nowhere else: no row, no money, no chat, no
+/// announcement, no report. A real spin always keeps its own line.
 /// </remarks>
 public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider time, BusinessCalendar calendar)
 {
@@ -65,7 +67,9 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
 
     private async Task<Board?> BoardAsync(short gameId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (SlotMachines.Of(gameId) is not { } machine || !await IsOnAsync(gameId, now, cancellationToken).ConfigureAwait(false))
+        var machine = SlotMachines.Of(gameId);
+        var cc30 = Cc30Slots.Of(gameId);
+        if ((machine is null && cc30 is null) || !await IsOnAsync(gameId, now, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
@@ -80,12 +84,21 @@ public sealed class SlotVirtualBoards(NpgsqlDataSource dataSource, TimeProvider 
             }
         }
 
-        var pools = await ReadPoolsAsync(gameId, cancellationToken).ConfigureAwait(false);
-        var built = new Board(
-            day,
-            names,
-            [.. pools.SelectMany(pool => SlotVirtualBoard.Pops(machine, pool, names, day, calendar.StartOf))],
-            SlotVirtualBoard.BigWins(machine, pools, names, day.AddDays(1 - SlotVirtualBoard.BigWinDays), day, calendar.StartOf));
+        Board built;
+        if (machine is not null)
+        {
+            var pools = await ReadPoolsAsync(gameId, cancellationToken).ConfigureAwait(false);
+            built = new Board(
+                day,
+                names,
+                [.. pools.SelectMany(pool => SlotVirtualBoard.Pops(machine, pool, names, day, calendar.StartOf))],
+                SlotVirtualBoard.BigWins(machine, pools, names, day.AddDays(1 - SlotVirtualBoard.BigWinDays), day, calendar.StartOf));
+        }
+        else
+        {
+            built = new Board(day, names, Cc30VirtualPops.Of(cc30!, names, day, calendar.StartOf), []);
+        }
+
         lock (_gate)
         {
             _boards[gameId] = built;

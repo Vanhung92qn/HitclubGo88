@@ -1,4 +1,6 @@
 using Games.Slots;
+using Games.Slots.KhungLong;
+using Games.Slots.Witcher;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Ledger.Tests.Infrastructure;
@@ -91,6 +93,40 @@ public sealed class SlotVirtualBoardStoreTests(PostgresFixture fixture)
         var (realTop, realRanked) = await store.ReadTopAsync(SlotMachines.ThanTaiWildPopsGid, 6, 0, Ct);
         Assert.Equal(1L, realRanked);
         Assert.DoesNotContain(realTop, spin => crowd.Contains(spin.DisplayName));
+    }
+
+    /// <summary>
+    /// A version of the cc30 family (V1129): on from its migration, its pops up to now, newest first, taken by the crowd's names; none for a
+    /// version without a jackpot; none once its switch is off.
+    /// </summary>
+    [Fact]
+    public async Task A_cc30_slot_with_a_jackpot_has_virtual_pops_from_its_migration_until_it_is_switched_off()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        var one = await world.Players.PlayerAsync(0, Ct);
+        await using (var kind = db.Admin.CreateCommand($"UPDATE identity.player SET kind = 3 WHERE id = {one.Id}"))
+        {
+            Assert.Equal(1, await kind.ExecuteNonQueryAsync(Ct));
+        }
+
+        var name = await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {one.Id}");
+        var clock = new SetClock(TimeProvider.System.GetUtcNow());
+        var boards = new SlotVirtualBoards(db.App, clock, BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId));
+
+        var pops = await boards.PopsAsync(WitcherGame.Gid, Ct);
+        Assert.True(pops.Count >= 8, $"{pops.Count} pops: less than a page of the popup.");
+        Assert.Equal(pops.OrderByDescending(pop => pop.At), pops);
+        Assert.All(pops, pop => Assert.True(pop.At <= clock.Now && pop.Name == name && pop.Description == "GRAND"));
+        Assert.Empty(await boards.PopsAsync(KhungLongGame.Gid, Ct));
+
+        await using (var off = db.Admin.CreateCommand($"UPDATE game.slot_virtual_board SET enabled = false WHERE game_id = {WitcherGame.Gid}"))
+        {
+            Assert.Equal(1, await off.ExecuteNonQueryAsync(Ct));
+        }
+
+        clock.Now += SlotVirtualBoards.SwitchFor + TimeSpan.FromSeconds(1);
+        Assert.Empty(await boards.PopsAsync(WitcherGame.Gid, Ct));
     }
 
     [Fact]

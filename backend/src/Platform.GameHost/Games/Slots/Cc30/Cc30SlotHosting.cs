@@ -35,6 +35,7 @@ using Platform.GameHost.Games.Slots.ThoNgo;
 using Platform.GameHost.Games.Slots.Witcher;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Ledger;
 using Platform.Protocol.Cc30;
@@ -62,6 +63,7 @@ internal static class Cc30SlotHosting
         var (slot, frames) = Version(gameId);
         services.TryAddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
         services.TryAddSingleton(provider => new Cc30SlotHistoryStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        services.TryAddSingleton<SlotVirtualBoards>();
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton(new Cc30SlotTrialRandom(new CryptoRandomSource()));
         services.AddCc30Clock();

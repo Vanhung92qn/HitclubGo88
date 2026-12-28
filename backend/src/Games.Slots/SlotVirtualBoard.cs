@@ -14,7 +14,9 @@ public sealed record VirtualWin(
 public sealed record VirtualName(long Id, string Name, DateTimeOffset Since);
 
 /// <summary>A pool of a version as the board reads it: its stake, its seed, its place among the version's stakes (cheapest 0).</summary>
-public sealed record VirtualPool(long Stake, long Seed, int Place);
+/// <param name="Series">Tells apart the pools a game has more than one of at a stake (a cc30 slot's jackpot tiers): each draws its own days.</param>
+/// <param name="GrowthBpPerDay">Its growth a day between two virtual pops, in parts of ten thousand of its seed.</param>
+public sealed record VirtualPool(long Stake, long Seed, int Place, int Series = 0, int GrowthBpPerDay = SlotVirtualBoard.GrowthBpPerDay);
 
 /// <summary>
 /// A game's virtual board, a pure function of the game, its pools, the crowd's names and the business day (owner, 2026-11-08,
@@ -61,6 +63,9 @@ public static class SlotVirtualBoard
     private const int PopsPurpose = 1;
     private const int WinsPurpose = 2;
 
+    /// <summary>What each series of a pool adds to its purpose: beyond the purposes there are, so no two draw the same.</summary>
+    private const int SeriesStep = 16;
+
     /// <summary>
     /// The virtual pops of one pool from <see cref="Epoch"/> through <paramref name="through"/>, in time order. <paramref name="dayStart"/>
     /// is the instant a business day begins. No names, no pops.
@@ -104,11 +109,11 @@ public static class SlotVirtualBoard
         var founded = FoundedBy(names);
         for (var day = Epoch; day <= through; day = day.AddDays(1))
         {
-            var random = new SeededRandom(gameId, pool.Stake, day, PopsPurpose);
+            var random = new SeededRandom(gameId, pool.Stake, day, PopsPurpose + (SeriesStep * pool.Series));
             foreach (var at in Times(random, Poisson(random, popsPerDay[pool.Place]), dayStart(day)))
             {
                 var minutes = (long)(at - since).TotalMinutes;
-                var grown = pool.Seed + (pool.Seed * GrowthBpPerDay * minutes / (10_000L * 24 * 60));
+                var grown = pool.Seed + (pool.Seed * pool.GrowthBpPerDay * minutes / (10_000L * 24 * 60));
                 var players = pool.Seed * random.NextBelow(200) / 10_000;
                 var (symbols, description) = draw(random);
                 var winner = Winner(names, founded, at, random);
