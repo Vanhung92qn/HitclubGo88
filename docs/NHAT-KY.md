@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 43: mỗi ghế một gương mặt ở bàn bài, khách ảo của Keno, mở thử năm game bằng client thật (lead)
+
+- **Ảnh đại diện ở bàn bài đời B**: mọi ghế cùng một mặt, vì máy chủ gửi `"a": ""` (nợ ghi ở [`docs/cong/go88/THIET-KE-BAN-CHOI.md`](cong/go88/THIET-KE-BAN-CHOI.md) §9). Client chỉ
+  hiểu tên khung `Avatar0`…`Avatar59` (`T608/PlayerView.ts:194-218`): chuỗi rỗng ra `Avatar0`, chuỗi không có chữ "Avatar" ra mặt ngẫu nhiên. Nay cả mười bàn bài gửi tên theo
+  `AvatarNames`: mặt người chơi đã chọn, chưa chọn thì theo mã người chơi. Xóc Đĩa 2009 và Bầu Cua 2012 trước đó gửi địa chỉ kiểu Sunwin nên mặt đổi ở mỗi khung; cũng đã sửa. 2306 và
+  dây Sunwin giữ nguyên, cố ý.
+- **Khách ảo của Keno 2415**: Keno là bàn đông người duy nhất chưa có ai ngoài người chơi. Khách đặt vé ở ngăn "Cược mới" khi cửa còn mở và nói chuyện ở ngăn "Chat", chỉnh ở trang
+  "Bot & bàn ảo" (dòng 2415, V1126: 40 khách, đặt 25 % số ván, 240 dòng một giờ). Không đồng nào vào sổ cái. Hợp đồng: [`docs/cong/go88/HOP-DONG-KENO.md`](cong/go88/HOP-DONG-KENO.md) §6.1.
+  - 🔴 **Bi đã nằm trong dòng ván từ lúc khoá cược**, khoảng bảy giây trước khi người chơi thấy bi cuối. Khách chỉ đọc bi khi ván đã trả xong và năm giây sau mới nhắc tới. Có bài giữ: hai
+    máy chủ cùng hạt giống, khác bi, phải nói y hệt nhau tới lúc trả.
+- **Bài mở thử `look-flow`** (`e2e/genb-look-flow.mjs`): game nào chưa từng được mở bằng client thật thì mở từ ô sảnh, cược hoặc chơi lượt bằng nút của client, so tiền với sổ, đứng nửa
+  phút, rời bàn bằng nút của client. Bài học của Xì Dách 2422 (mở mười hai ngày mà không ai cược được).
+  - Kết quả năm game Tam Hoa 602, Mậu Binh 2004, Liêng 2005, Xì Tố 2007, Keno 2415: Go88 đạt cả năm (35 bước, tiền khớp sổ). Hitclub đạt Tam Hoa và
+    Mậu Binh; ba game còn lại đang chạy lúc lượt này lên cổng, kết quả ghi thêm ở dòng dưới.
+  - **Bẫy của bài**: gamehost thử phải có `Tables__Slot`, không thì phòng bài trống bàn. Còn ghế ở bàn thì lần đăng nhập sau client đi thẳng về bàn, không ra sảnh. `owner_id` của người
+    chơi có thể trùng số với tài khoản nhà (kind 32): cộng tiền người chơi phải lọc kind 1, 2, 3. Bấm đúng giây đóng ván thì bị từ chối, đúng luật. Ô cược của Keno trong suốt.
+- **Gộp gói 2 của Kho Báu Aztec 635** (chat 53, mục ngay dưới): lệnh thắng lớn ba bậc và trang quản trị. Công tắc vẫn đóng.
+- **Migration**: V1126 (cài đặt bot, mốc 20261229154000).
+- **Đã kiểm**: dựng cả solution 0 cảnh báo; Architecture 130, Api 99, Ledger 104, Identity 17, Admin 18, luật slot 45 và 300 bài GameHost của các lớp bị chạm đều đạt. Riêng phần ảnh
+  đại diện chạy thêm 1.735 bài GameHost: tám bài còn ghim giá trị rỗng cũ, đã sửa và đạt. Danh sách đăng ký của máy chủ chỉ thêm ba dòng của khách Keno.
+  - **Đột biến** chốt "không lộ bi": cho đọc bi ngay khi khoá cược, và cho nói ngay khi trả; cả hai đều làm bài đỏ, trả lại thì xanh 17/17.
+
 ## 2026-12-28 — Lượt 42: người ảo ngồi bàn Xì Dách; gộp Kho Báu Aztec 635, công tắc còn đóng (lead)
 
 - **Khách ảo của Xì Dách 2422**: trước đó người chơi luôn ngồi một mình với nhà cái. Nay bàn nào có người chơi thì có một hoặc hai tên của đám đông ngồi cùng: cược hiện dần trong pha
@@ -36,7 +58,9 @@ Mục mới nhất ở trên cùng.
 - **Bài chơi dài mới, phase `aztec-soak`** (cùng tệp với `aztec-flow`, `E2E_AZTEC_SOAK=1`; `slot-soak` chỉ chạy cửa cc30 nên không dùng được): **60 vòng liên tiếp KHÔNG một lệnh nào trong sách** (`ordersEverLaid` = 0), 3 vòng mua ở vòng 8/30/52, tải lại trang giữa vòng 8 và 52. Kết quả go88: **23/23 xanh**, 143 bước, 3 vòng mua đều lấy đúng 50× cược và chơi hết 10 lượt miễn phí (16, 16, 21 bước), hai vòng bị bỏ giữa chừng đều chơi nốt (thắng 68.000 và 1.566.000); **mỗi vòng**: sổ cái nhúc nhích đúng bằng cược và thắng của chính vòng ấy, nhãn ví trên màn = sổ cái, không `[C6_AZTEC] Skip`, không ném, không lỗi console, không 4xx/5xx. Cuối lượt: cược 2.070.000, trả 2.339.000, mọi giao dịch tổng 0, đối soát sạch (89 giao dịch, 178 bút toán).
 - 🔴 **Bẫy của bài chơi dài**: tải lại trang giữa vòng thì client **lên thẳng sảnh** vì token còn sống — không có popup đăng nhập để bấm. Hàm `logIn` của `aztec-flow` chỉ biết lần khởi động đầu nên đứng 150 s rồi báo "không có popup"; phải có `soakLogIn` nhận cả hai lối. Và bài chơi dài phải chạy **lượt riêng**: `aztec-flow` cố ý tiêu sạch ví ở bước 9, chạy nối đuôi thì bài chơi dài hết tiền — nay nó tự đòi đủ tiền cho mọi lượt cược ngay từ đầu và nói rõ nếu thiếu.
 - **Lỗi thứ hai của chính client, đã báo làn client (AZ3)**: `C6_AZTEC_ReelGroupController.ts:329` (go88-m1 T783, hitclub T784) gọi `gameManager.audio.playSfx("sfx_symbol_vanish")` trong `scheduleOnce`; rời bàn xong thì `gameManager` vẫn truthy nhưng `audio` đã bị Cocos `_destruct` dọn thành null ⇒ 28 lần `TypeError` không bắt trong 0,4 s. Tìm ra bằng cách đọc thẳng tệp đã dựng ở **đúng cột** ngăn xếp chỉ (`index…js:1:2016291`). Cùng hình dạng còn ở ~15 chỗ khác (mọi tệp phát âm thanh). Không chạm tiền, không chạm yêu cầu nào; bài e2e **đếm và gọi tên** cả AZ2 lẫn AZ3 (hằng `TEARDOWN` nay là danh sách) chứ không giấu — mọi lỗi không bắt khác vẫn làm đỏ lượt chạy. 🔴 Hai bản sao `az1` đo hôm nay **không** mang AZ2, nên lượt ra 0 lần `blurThreshold` chỉ nói lên thời điểm rời bàn.
-- **Một điều chưa lý giải, để lại cho làn sảnh**: `listMaintenance` của profile có 5 ô (kể cả `gp-slot-aztec`, `SimmsJsonProfile.cs:437`) nhưng `GameConfigManager.listMaintenance` trong client lúc ở sảnh chỉ có **hai ô Live** `qs_txgo-101`, `qs_xocdia-102` — đúng hai ô mà client **tự thêm** khi nguồn live trả `errC` 10005 (`LobbyViewController.addMaintenance`, :1693-1700). Nghĩa là danh sách của máy chủ hình như không tới được chốt chặn của sảnh trong lượt e2e này. Bước bảo trì của `aztec-flow` nay ghi thêm `_serverConfig.listMaintenance` (máy chủ gửi gì) bên cạnh (client giữ gì) để lượt sau trả lời dứt điểm.
+- **Bẫy: chạy e2e sau rebase mà không dựng lại.** Ba lượt e2e của gói này chạy trên máy chủ dựng TRƯỚC khi rebase (`Platform.Api.dll` 16:37, rebase 16:48), nên hồ sơ của lượt thử
+  chưa có `listMaintenance` và client chỉ còn hai ô Live nó tự thêm. Danh sách bảo trì không hỏng: hai trang thật gửi đủ năm ô, `livecasino-flow` ở lượt 40 đã bấm từng ô và ô nào
+  cũng báo "Game đang bảo trì". `genb-local` chạy DLL có sẵn, không tự dựng: rebase xong phải `dotnet build` rồi mới chạy. Lead đã dựng và chạy lại trên cây gộp (lượt 43).
 
 ## 2026-12-28 — Kho Báu Aztec 635: luật, cửa C6 và nhãn ví giữ phần thắng (chat 53, gói 1)
 
