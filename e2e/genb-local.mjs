@@ -129,7 +129,8 @@
 //                       them), each switch opened on this run's own database by the script;
 //                       look-flow is genb-look-flow.mjs (the games with no browser play test of their own, or those E2E_LOOK names, each
 //                       opened from its tile on a login of its own and stood at for E2E_LOOK_SECONDS: no socket lost, no error, nothing
-//                       refused, its pictures kept to be read), each switch opened on this run's own database by the script;
+//                       refused, its pictures kept to be read), each switch opened on this run's own database by the script, Keno's guests
+//                       on and 800 names made for them;
 //                       livecasino-flow is genb-livecasino-flow.mjs (the lobby's "Livestream" tile: its ten rooms, its tabs, and a room of
 //                       each kind opened);
 //                       slot-soak is genb-slot-soak.mjs (every cc30 slot, or those E2E_SOAK names, played for a long time on a login of
@@ -761,7 +762,7 @@ const common = {
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
   ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW
-    || SICBOSUPER_FLOW || RONGHO3919_FLOW || XIDACH_FLOW ? {} : { BotSettings__Source: 'Database' }),
+    || SICBOSUPER_FLOW || RONGHO3919_FLOW || XIDACH_FLOW || LOOK_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
   // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
   // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
@@ -775,6 +776,11 @@ const common = {
   ...(LONGTU_FLOW ? {
     LongTu__Bots__Enabled: 'true', LongTu__Bots__ChatEnabled: 'true', Crowd__Reserve: '800',
     Crowd__Uses__612__Guests__Size: '40', Crowd__Uses__612__Guests__StayMinutes: '6',
+  } : {}),
+  // Keno 2415's guests while the games are looked at (V1126's row of it, read from the configuration): its board "Cược mới" and its chat.
+  ...(LOOK_FLOW ? {
+    Keno__TwentyOfEighty__Bots__Enabled: 'true', Crowd__Reserve: '800',
+    Crowd__Uses__2415__Guests__Size: '40', Crowd__Uses__2415__Guests__StayMinutes: '10',
   } : {}),
   // As compose.portal.yml: a portal never opens an operator's socket.
   Live__Enabled: 'false',
@@ -892,7 +898,7 @@ if (BOTS_PHASE || LOOK_FLOW) {
 }
 
 if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW || SICBOSUPER_FLOW
-  || RONGHO3919_FLOW || XIDACH_FLOW) {
+  || RONGHO3919_FLOW || XIDACH_FLOW || LOOK_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
   // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt

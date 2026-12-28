@@ -6,6 +6,7 @@
 //      books say, and the client's own label told the same;
 //      A card game: every turn of his played by the client's own buttons, the cheapest that goes on (Xem, Theo, Xếp xong), until a round
 //      he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his rounds gave and took;
+//      Keno's guests: tickets of theirs on its board and lines of theirs in its chat, and not one row of theirs in the books;
 //   3. it stands there E2E_LOOK_SECONDS (default 60), a picture taken every third of it: no socket of the game closed, none opened again;
 //   4. no uncaught error, no request refused, nothing the page's own policy blocked;
 //   5. a card game: out by the client's own back button, the seat left in the books (a kept seat is where his next sign-in lands).
@@ -183,6 +184,17 @@ function installHelpers() {
       for (const handler of ['chonLaBaiTay', 'onXemClick', 'onBtnXemClicked', 'onTheoClick', 'onBtnTheoClicked', 'onClickedXepXongBtn']) if (this.press(this.buttonWith(handler))) return handler;
       return null;
     },
+    // Keno's room as the client draws it: the tickets of its tab "Cược mới" (KenoController.addVecuocOnChat) and the lines of its tab "Chat"
+    // (ChatKenoController.loadChat: thirty rows, the empty ones not told yet).
+    kenoRoom() {
+      const c = this.all('ChatKenoController')[0];
+      if (!c) return null;
+      const text = (row, name) => row.getChildByName('line1').getChildByName(name).getComponent(cc.Label).string;
+      return {
+        tickets: c.parentContentTong.children.filter((n) => n.active).map((row) => ({ who: text(row, 'User'), money: text(row, 'Money'), gate: text(row, 'Type') })),
+        lines: c.chatArray.filter((x) => x.node.active && x.username.string).map((x) => x.content.string),
+      };
+    },
     moneyOf(component, label) { const c = this.all(component)[0]; return c && c[label] ? c[label].string : null; },
     words() { const s = this.scene(); return s ? s.getComponentsInChildren(cc.Label).filter((l) => this.seen(l.node) && l.string && l.string.trim()).map((l) => l.string.trim()).slice(0, 80) : []; },
   };
@@ -261,6 +273,22 @@ async function betOnce(page, { lay, positions, label }, shot, step) {
   return step('its round settled: the wallet what the books say, the client\'s own label the same', paid !== null && shown !== null && gold() === before - Number(paid[1]) + Number(paid[2]),
     { paid, ledger: gold(), label: await ev(page, ([c, l]) => window.__look.moneyOf(c, l), label) });
 }
+
+// What a game's guests do on screen, on the tab that shows it: never a row of theirs in the books.
+const GUESTS = {
+  2415: async (page, shot, step) => {
+    const room = () => ev(page, () => window.__look.kenoRoom()).catch(() => null);
+    const full = await until(async () => { const r = await room(); return r && r.tickets.length >= 5 && r.lines.length >= 2 ? r : null; }, 150_000, 1_000);
+    for (const [handler, name] of [['onClickTongTab', 'tickets'], ['onClickChatTab', 'chat']]) {
+      await ev(page, (h) => window.__look.pressCall(h), handler);
+      await page.waitForTimeout(1_200);
+      await shot(`guests-${name}`);
+    }
+    const strangers = Number(query(`SELECT count(*) FROM game.keno_twenty_of_eighty_round_player WHERE player_id <> ${playerId}`));
+    return step('its guests: tickets on "Cược mới", lines in the chat, no row of theirs in the books', full !== null && strangers === 0,
+      { ...(full ?? await room() ?? {}), strangers });
+  },
+};
 
 // Every coin of his: the wallet, the safe and the chips he sits with (kinds 1 to 3) - an account of the house may carry the same owner's number.
 const allHis = () => Number(query(`SELECT coalesce(sum(balance), 0) FROM ledger.account WHERE owner_id = ${playerId} AND kind IN (1, 2, 3)`));
@@ -352,6 +380,7 @@ async function look({ game, tile, room }) {
       if (!step('from the room to a table by the client\'s own quick join', joined?.pressed === true, { joined, scene: (await state(page))?.scene, offers: (await ev(page, () => window.__look.offers())).slice(0, 40) })) return false;
     }
     const played = BETS[game] ? await betOnce(page, BETS[game], shot, step) : room ? await playHands(page, game, shot, step, hisBefore) : true;
+    const peopled = GUESTS[game] ? await GUESTS[game](page, shot, step) : true;
     const standing = Date.now() - started;
     const live = () => sockets.filter((s) => s.closedAtMs === null).length;
     const had = live();
@@ -366,7 +395,7 @@ async function look({ game, tile, room }) {
       { sockets: sockets.map((s) => ({ ...s })), closed: closed.length, opened: sockets.length - opens, words });
     const clean = step('no uncaught error, nothing refused', errors.length === before.errors && refused.length === before.refused,
       { errors: errors.slice(before.errors, before.errors + 5), count: errors.length - before.errors, refused: refused.slice(before.refused, before.refused + 8) });
-    return (room ? await leaveTable(page, game, shot, step) : true) && played && quiet && clean;
+    return (room ? await leaveTable(page, game, shot, step) : true) && played && peopled && quiet && clean;
   } finally {
     results.push(told);
     await browser.close();

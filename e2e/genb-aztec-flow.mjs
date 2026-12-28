@@ -547,9 +547,9 @@ async function offMaintenance(page) {
     if (at >= 0) held.splice(at, 1);
     return {
       read: true, was: at >= 0, holds: held.indexOf(tile) >= 0, left: held.length, list: held.slice(0, 8),
-      // 🔴 What the SERVER sent, beside what the client made of it: measured 28/12, the client's own list holds only the two
-      // Live tiles it adds itself when the upstream answers 10005 (LobbyViewController.addMaintenance, :1693-1700), not the
-      // five of the profile - so this says plainly whether the profile's listMaintenance reached the client at all.
+      // What the SERVER sent, beside what the client made of it: the client adds two Live tiles of its own when the upstream
+      // answers 10005 (LobbyViewController.addMaintenance, :1693-1700). `sent: null` means the run's api was built before the
+      // profile had the list (rebase, then build, then run): that is what `was: false` meant on 28/12.
       sent: config && config._serverConfig ? config._serverConfig.listMaintenance ?? null : null,
     };
   }, TILE);
