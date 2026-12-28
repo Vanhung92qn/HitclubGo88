@@ -102,17 +102,17 @@ Cột **Vào được**:
 
 | # | Game | `GAME` · `GAMEID` | Bundle · scene | Vào được | Họ của ta |
 |---|---|---|---|---|---|
-| 1 | Cào Rùa (PIJR:73) | BACAY=15 (MCGH:81) · vgcg_15 (:127) | bacay (GBC:6) · BaCayScene | Có: ô thật là `comingSoon` (CL:680), server ta sửa có chủ đích từ 26/12 (R12); cũng mở được qua lời mời (PIJR:178-179) | Mới |
-| 2 | Catte (PIJR:79) | CATTE=18 (:82) · vgcg_18 (:128) | catte (GBC:22) · CatteScene | Có (CL:248) | Mới |
+| 1 | Cào Rùa (PIJR:73) | BACAY=15 (MCGH:81) · vgcg_15 (:127) | bacay (GBC:6) · BaCayScene | Có: ô thật là `comingSoon` (CL:680), server ta sửa có chủ đích từ 26/12 (R12); cũng mở được qua lời mời (PIJR:178-179) | CaoRua (604) — [`HOP-DONG-CAO-RUA.md`](HOP-DONG-CAO-RUA.md) |
+| 2 | Catte (PIJR:79) | CATTE=18 (:82) · vgcg_18 (:128) | catte (GBC:22) · CatteScene | Có (CL:248) | Catte (603) — [`HOP-DONG-CATTE.md`](HOP-DONG-CATTE.md) |
 | 3 | Xì Tố (PIJR:88) | XITO=7 (:83) · vgcg_7 (:129) | xito (GBC:43) · MainXiTo | Có (CL:638) | XiTo (7) — luật khác Sunwin: tố từ lá thứ ba, không trần 20 × (A14) ⇒ bản mới (SO-LUAT §16, chưa có trên main; mã chuẩn 2007, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-XI-TO.md`](HOP-DONG-XI-TO.md) |
 | 4 | Mậu Binh (PIJR:76) | BINH=4 (:84) · vgcg_4 (:130) | maubinh (GBC:41) · MainMauBinh | Có (CL:220) | MauBinh (4) — luật khác Sunwin ⇒ bản 2004 `ScaledScoops` (M4, SO-LUAT §13.4 trên main); hợp đồng: [`HOP-DONG-MAU-BINH.md`](HOP-DONG-MAU-BINH.md) |
-| 5 | Tiến Lên Đếm Lá (PIJR:64) | TIENLEN=1 (:85) · vgcg_1 (:131) | tldl (GBC:77) · TLDLScene | Có (CL:206) | TienLen, luật Đếm Lá — Mới [SUY] |
+| 5 | Tiến Lên Đếm Lá (PIJR:64) | TIENLEN=1 (:85) · vgcg_1 (:131) | tldl (GBC:77) · TLDLScene | Có (CL:206) | TienLen, bản Đếm Lá (2001) — [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md) |
 | 6 | Poker (PIJR:85) | POKER=6 (:86) · vgcg_6 (:132) | poker (GBC:42) · MainPoker | Có (CL:652) | Poker (6) — hợp đồng: [`HOP-DONG-POKER.md`](HOP-DONG-POKER.md) |
 | 7 | Liêng (PIJR:82) | LIENG=5 (:87) · vgcg_5 (:133) | lieng (GBC:33) · LiengScene | Có (CL:596) | Lieng (5) — luật khác Sunwin ở số vòng cược ⇒ bản ba vòng (SO-LUAT §14.2, chưa có trên main; mã chuẩn 2005, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-LIENG.md`](HOP-DONG-LIENG.md) |
-| 8 | Sâm Lốc (PIJR:70) | SAM=2 (:88) · vgcg_2 (:134) | samlocremake (GBC:63) · SamLocRemake | Có (CL:666) | SamLoc (2) |
+| 8 | Sâm Lốc (PIJR:70) | SAM=2 (:88) · vgcg_2 (:134) | samlocremake (GBC:63) · SamLocRemake | Có (CL:666) | SamLoc, bản 2002 — [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md) |
 | 9 | Xóc Đĩa (PIJR:94) | XOCDIA=9 (:89) · vgcg_9 (:135) | xocdia (GBC:44) · MainXocDia | Có (CL:263) | XocDia `Classic` (9) — 7 cửa ⇒ bản mới 2009 `SevenGates` (lead chung xác nhận 14/12; dây đời B đã nối 16/12); hợp đồng: [`HOP-DONG-XOC-DIA.md`](HOP-DONG-XOC-DIA.md) |
 | 10 | Phỏm (PIJR:91) | PHOM=8 (:90) · vgcg_8 (:136) | phom (GBC:48) · PhomScene | Có (CL:234) | Phom (8) — luật khác Sunwin: giá ăn, Ù gửi, đền, ù tròn / ù khan ⇒ bản `RisingEats` (SO-LUAT §17.1, trên main từ 15/12, V579 đóng; mã chuẩn 2008, lead chung xác nhận 14/12); hợp đồng: [`HOP-DONG-PHOM.md`](HOP-DONG-PHOM.md) |
-| 11 | Tiến Lên MN (PIJR:67) | TLMN=11 (:91) · vgcg_11 (:137) | tlmnremake (GBC:78) · TLMNRemakeScene | Có (CL:192) | TienLen (1) |
+| 11 | Tiến Lên MN (PIJR:67) | TLMN=11 (:91) · vgcg_11 (:137) | tlmnremake (GBC:78) · TLMNRemakeScene | Có (CL:192) | TienLen, bản Miền Nam (3001) — [`HOP-DONG-BAN-CHOI.md`](HOP-DONG-BAN-CHOI.md) |
 | 12 | Bầu Cua (PIJR:97) | BAU_CUA=14 (:103) · vgcg_14 (:155) | baucua (GBC:40) · MainBauCua | Có (CL:371) | BauCua `Classic` (12) — hũ bốn ô slot ⇒ bản mới 2012 `FourReels` (lead chốt 14/12); hợp đồng: [`HOP-DONG-BAU-CUA.md`](HOP-DONG-BAU-CUA.md) |
 | 13 | Sicbo | SICBO=12 (:92) · vgcg_12 (:138) | không có | Không | — |
 | 14 | Chắn (PIJR:101) | CHAN_GTS=20 (:93) · vgcg_20 (:139) | không có trong GBC; ô `comingSoon` "ChanScene" (CL:817) không có `.fire` | Không | Chan (408) |
@@ -135,37 +135,37 @@ Cột **Vào được**:
 
 | # | Game | `GAME` · `GAMEID` | Bundle · scene | Vào được | Họ của ta |
 |---|---|---|---|---|---|
-| 24 | Thần Tài | THAN_TAI=204 (:95) · vgs_204 (:160) | thantai (GBC:84) · ThanTai | Có (CL:445) | Slots `ThanTai` (204) [SUY: cùng tên, cùng gid; so luật ở Pha 3] |
+| 24 | Thần Tài | THAN_TAI=204 (:95) · vgs_204 (:160) | thantai (GBC:84) · ThanTai | Có (CL:445) | Slots `WildPops` (2204) — [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) |
 | 25 | Bóng Đá | FOOT_BALL=205 (:96) · vgs_205 (:141) | slotfootball (GBC:74) · SlotFootball | Có\* | Mới (205 của Sunwin là Thủy Cung) |
-| 26 | Tây Du Ký | TAYDUKY=218 (:97) · vgs_218 (:142) | slottayduky (GBC:76) · SlotTayDuKy | Có (CL:286) | Mới. Controller là `scripts/T682/AVGController.ts` — có thể là Avenger (218) đổi hình [SUY] |
-| 27 | Cung Hỷ Phát Tài | FORTUNE_GONG=9968 (:107) · kts_9968 (:171) | ktek_slot_9968 (GBC:120) · g9968 | Có (CL:571) | Slot Ktek: coi là game mới (kế hoạch mục 2.3); 0.4 không đối chiếu với cc30 ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
-| 28 | Ăn Khế Trả Vàng | — · kts_9998 (:148, :152) | ktek_slot_9998 (GBC:142) · g9998b | Có (CL:471) | như #27 |
-| 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | như #27 |
+| 26 | Tây Du Ký | TAYDUKY=218 (:97) · vgs_218 (:142) | slottayduky (GBC:76) · SlotTayDuKy | Có (CL:286) | Tây Du Ký (606) — [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) |
+| 27 | Cung Hỷ Phát Tài | FORTUNE_GONG=9968 (:107) · kts_9968 (:171) | ktek_slot_9968 (GBC:120) · g9968 | Có (CL:571) | Cung Hỷ Phát Tài (629) trên cửa cc30: [`HOP-DONG-CUNG-HY-PHAT-TAI.md`](HOP-DONG-CUNG-HY-PHAT-TAI.md) |
+| 28 | Ăn Khế Trả Vàng | — · kts_9998 (:148, :152) | ktek_slot_9998 (GBC:142) · g9998b | Có (CL:471) | Ăn Khế Trả Vàng (624) trên cửa cc30, chờ bản client mới: [`HOP-DONG-AN-KHE-TRA-VANG.md`](HOP-DONG-AN-KHE-TRA-VANG.md) |
+| 29 | Sơn Tinh Thuỷ Tinh | — · kts_9999 (:150, :153) | ktek_slot_9999 (GBC:145) · g9999b | Có (CL:521) | Sơn Tinh Thuỷ Tinh (625) trên cửa cc30: [`HOP-DONG-SON-TINH-THUY-TINH.md`](HOP-DONG-SON-TINH-THUY-TINH.md) |
 | 30 | Biệt Đội Mỹ Nữ | — · kts_9996 (:149) | không có | Không | — |
 | 31 | Tứ Linh | — · kts_9991 (:156) | ktek_slot_9991 (GBC:138) · g9991 | Có (CL:4) | TuLinh `Cc30` (628) trên cửa cc30: [`HOP-DONG-KHO-BAU-TU-LINH.md`](HOP-DONG-KHO-BAU-TU-LINH.md) · [`THIET-KE-SLOT-KHO-BAU-TU-LINH.md`](THIET-KE-SLOT-KHO-BAU-TU-LINH.md) |
 | 32 | 5 Dragon | — · kts_9987 (:157) | ktek_slot_9987 (GBC:126) · g9987 | Có (CL:546) | NguLong `Cc30` (627) trên cửa cc30: [`HOP-DONG-NGU-LONG.md`](HOP-DONG-NGU-LONG.md) · [`THIET-KE-SLOT-NGU-LONG.md`](THIET-KE-SLOT-NGU-LONG.md) |
 | 33 | Frozen | — · kts_9990 (:158) | không có | Không | — |
 | 34 | Ma Đao Lệ Ảnh | — · kts_9984 (:161) | không có | Không | — |
-| 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | như #27 |
+| 35 | The Witcher | — · kts_9985 (:162) | ktek_slot_9985 (GBC:123) · g9985 | Có (CL:56) | The Witcher (620) trên cửa cc30: [`HOP-DONG-WITCHER.md`](HOP-DONG-WITCHER.md) |
 | 36 | Bắn Cá | — · ktf_1999 (:159) | ktek_fish_1999 (GBC:150) · ktf1999Loading | Có (CL:80) | BanCa, bản `HaiThan` (mã chuẩn 2400) — khác bản `ThiemThu` (400) của Sunwin ở lớp dây, danh mục cá và phòng 4 ([`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md); [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §3) |
-| 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo, nhà cung cấp Ktek — chưa đối chiếu ([`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §8) |
-| 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37; mã chuẩn 3407, khoá NGẮN, có **Tụ Phú Quý** (đang dựng, phiếu 37) — [`HOP-DONG-SICBO-SUPER.md`](HOP-DONG-SICBO-SUPER.md) · [`THIET-KE-SICBO-SUPER.md`](THIET-KE-SICBO-SUPER.md) |
+| 37 | Sicbo Dragon | — · ktrng_3998 (:163) | ktek_rng_3998 (GBC:57) · R3998 | Có (CL:722) | Sicbo `Dragon` (2407) trên cửa cc30: [`HOP-DONG-SICBO-DRAGON.md`](HOP-DONG-SICBO-DRAGON.md) |
+| 38 | Sicbo Super | — · ktrng_3932 (:164) | ktek_rng_3932 (GBC:53) · R3932 | Có\* | như #37; mã chuẩn 3407, khoá NGẮN, có **Tụ Phú Quý** — [`HOP-DONG-SICBO-SUPER.md`](HOP-DONG-SICBO-SUPER.md) · [`THIET-KE-SICBO-SUPER.md`](THIET-KE-SICBO-SUPER.md) |
 | 39 | Roulette | — · ktrng_3994 (:165) | không có | Không | — |
 | 40 | Baccarat | — · ktrng_3997 (:166) | ktek_rng_3997 (GBC:55) · R3997 | Có (ô id `Baccarat`, CL:610) | Baccarat Ktek (mã chuẩn 2420) trên cửa cc30: [`HOP-DONG-BACCARAT-3997.md`](HOP-DONG-BACCARAT-3997.md) |
-| 41 | Aviator | AVIATOR=221 (:108) · vgmn_221 (:175) | r_aviator (GBC:39) · MainAviator | Có (CL:831) | Aviator (506) |
-| 42 | Mèo Tài Lộc | MEOTAILOC=224 (:110) · vgmn_224 (:176) | slotcandy (GBC:45) · MeoTaiLoc | Có (CL:908) | Mới |
-| 43 | Đào Vàng | DAO_VANG=230 (:113) · vgmn_230 (:177) | daovang (GBC:24) · DaoVang | Có\*: ô CL dùng id `vgmn_28389`, sceneName rỗng (CL:894) | Mới |
-| 44 | Plinko | PLINKO=270 (:116) · vgs_270 (:179) | plinko (GBC:49) · Plinko | Có\* | Mới |
-| 45 | Hắc Hồng | HAC_HONG=88 (:117) · vgmn_88 (:180) | hachong (GBC:30) · HacHong | Có\* | Mới |
-| 46 | Tam Hoa | TAM_HOA=89 (:124) · vgmn_89 (:197) | dynastywheel (GBC:82) · TamHoa | Có\* | Mới |
-| 47 | Bầu Cua Bonus | BAUCUA_BONUS=97 (:120) · vgmn_97 (:193) | baucuabonus (GBC:8) · BauCuaBonus | Có\* | BauCua, bản Bonus — Mới |
+| 41 | Aviator | AVIATOR=221 (:108) · vgmn_221 (:175) | r_aviator (GBC:39) · MainAviator | Có (CL:831) | Aviator, bản 2506 — [`HOP-DONG-AVIATOR.md`](HOP-DONG-AVIATOR.md) |
+| 42 | Mèo Tài Lộc | MEOTAILOC=224 (:110) · vgmn_224 (:176) | slotcandy (GBC:45) · MeoTaiLoc | Có (CL:908) | Mèo Tài Lộc (605) — [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md) |
+| 43 | Đào Vàng | DAO_VANG=230 (:113) · vgmn_230 (:177) | daovang (GBC:24) · DaoVang | Có\*: ô CL dùng id `vgmn_28389`, sceneName rỗng (CL:894) | Đào Vàng (607) — [`HOP-DONG-DAO-VANG.md`](HOP-DONG-DAO-VANG.md) |
+| 44 | Plinko | PLINKO=270 (:116) · vgs_270 (:179) | plinko (GBC:49) · Plinko | Có\* | Plinko (608) — [`HOP-DONG-PLINKO.md`](HOP-DONG-PLINKO.md) |
+| 45 | Hắc Hồng | HAC_HONG=88 (:117) · vgmn_88 (:180) | hachong (GBC:30) · HacHong | Có\* | Hắc Hồng (610) — [`HOP-DONG-HAC-HONG.md`](HOP-DONG-HAC-HONG.md) |
+| 46 | Tam Hoa | TAM_HOA=89 (:124) · vgmn_89 (:197) | dynastywheel (GBC:82) · TamHoa | Có\* | Tam Hoa (602) — [`HOP-DONG-TAM-HOA.md`](HOP-DONG-TAM-HOA.md) |
+| 47 | Bầu Cua Bonus | BAUCUA_BONUS=97 (:120) · vgmn_97 (:193) | baucuabonus (GBC:8) · BauCuaBonus | Có\* | BauCua `Bonus` (3012) — [`HOP-DONG-BAU-CUA-BONUS.md`](HOP-DONG-BAU-CUA-BONUS.md) |
 | 48 | Russian Roulette | RUSSIAN_ROULETTE=98 (:123) · vgmn_98 (:196) | russianroulette (GBC:61) · RussianRoulette | Có\* | `RussianRoulette` — Cò Quay Nga 611, [hợp đồng](HOP-DONG-CO-QUAY-NGA.md) |
-| 49 | Bát Môn | — · vgmn_99 (:174) | eightgates (GBC:26) · EightGate | Có\* | Mới |
+| 49 | Bát Môn | — · vgmn_99 (:174) | eightgates (GBC:26) · EightGate | Có\* | Bát Môn (601) — [`HOP-DONG-BAT-MON.md`](HOP-DONG-BAT-MON.md) |
 | 50 | Long Tu | — · vgmn_203 (:195) | longtu (GBC:38) · LongTu | Có\* | `LongTu` 612, [hợp đồng](HOP-DONG-LONG-TU.md) |
 | 51 | Lô Đề | — · vgld_1005 (:168) | lode (GBC:36) · Lode | Có (CL:708) | LoDe `Classic` (302) |
 | 52 | Lô Đề Siêu Tốc | LODE_ST=1005 (:109) · không có | lodest (GBC:37) · LodeST | Có (CL:880) | LoDe, bản MD5 đời B (2303; rút và cam kết lúc mở kỳ, khác máy với `SieuToc` 303) |
 | 53 | Keno | KENO=129873 (:105) · vgkn_1003 (:169) | keno (GBC:31) · Keno | Có (CL:153) | Keno `TwentyOfEighty` (2415; Keno của Sunwin là 415, cc30) — đã làm 16/12 |
-| 54 | Number game | NUMBER_GAME=129874 (:106) · vgnb_1002 (:170) | numbergame (GBC:47) · NumberGame | Có (CL:694) | Number Game 609 (họ mới) — đang làm, chat 21 đợt 4 |
+| 54 | Number game | NUMBER_GAME=129874 (:106) · vgnb_1002 (:170) | numbergame (GBC:47) · NumberGame | Có (CL:694) | Number Game (609) — [`HOP-DONG-NUMBER-GAME.md`](HOP-DONG-NUMBER-GAME.md) |
 
 **Live, thể thao, nhà cung cấp ngoài**
 
@@ -197,9 +197,11 @@ Cột **Vào được**:
 
 Ngoài bảng: id có trong CL hoặc `scripts/T589/LobbyConstants.ts` (LC) mà không có trong `GAMEID`:
 - có ô trong CL: `bop_1` (CL:417), `sbt_1000` (CL:431), `kts_9967` → g9967 (CL:30; không có `.fire`, không có trong GBC),
-  `kts_9906` → g9906 (CL:496; GBC:117), `kts_9988` → g9988 (CL:855; GBC:129), `mn_1005` (CL:880, ô của Lô Đề Siêu Tốc);
+  `kts_9906` → g9906 (CL:496; GBC:117; game 622), `kts_9988` → g9988 (CL:855; GBC:129; game 630), `mn_1005` (CL:880, ô của Lô Đề
+  Siêu Tốc);
 - chỉ có trong LC: `vgcg_3` (LC:11), `kts_9994` (LC:24), `kts_9982` · `kts_9983` · `kts_9986` (LC:37, 42, 43), `ktrng_3999` (LC:45),
-  `kts_9975` (LC:48), `sb_gs` (LC:59), `kts_9831` · `kts_9848` · `kts_9710` (LC:61-63).
+  `kts_9975` (LC:48), `sb_gs` (LC:59), `kts_9831` · `kts_9848` · `kts_9710` (LC:61-63) (game 621, 623, 631);
+- chỉ sảnh của server có ô: `gp-slot-aztec` (Kho Báu Aztec, nhóm C6, phiếu 53).
 
 ## 5. Số của client không phải số của ta
 
