@@ -40,6 +40,10 @@ XOR, uplink `q52`. `ICc30Game.ServiceId` của game này là `"9985"`.
 - Phiên đang mở gửi kèm trong khung vào bàn dưới khoá `<userId>` (`WitcherFrames.Resume`): lưới của vòng tính tiền,
   các cách thắng của nó, `freeGameTotal` / `freeGameRemain`, lưới vòng miễn phí cuối, `extend.fwm` / `fmbl` / `subSym1`.
   Không có `commandId` (chưa có lệnh nào của phiên mới).
+  - 🔴 Và `lastEvent` với **đúng một** ô kết quả: `freeGameResult` của vòng miễn phí vừa chơi, chưa chơi vòng nào thì `normalGameResult` của
+    vòng tính tiền (không `jpInfo`, không `freeGame`: client đã diễn xong lúc bước đó tới). Trước khi đọc các ô trên, client gọi
+    `formatData` (`T310/Writer.js:10-15` → `T550/DataStore9985.js:38-78`), hàm này lấy kết quả từ `t.lastEvent`; thiếu là ném lỗi, nút quay
+    xám và ván không đi tiếp được. Thiếu từ lúc mở game tới 28/12.
 - 🔴 Hũ trong game: khoá **`TWITCHER_JP_GRAND`** — tiền tố `TWITCHER_JP_` (`Config9985.js JP_PREFIX_EVENT`) + tên bậc,
   **không có ký tự mức cược** (`WitcherFrames.PoolKey`). Bản này **ghi đè** `renderJackpot` của họ: `T553/Jackpot9985.js:20-31`
   đọc `this.jackpotData[this.JP_Names[0]]`, tức chữ "GRAND" trơ sau khi cắt tiền tố — không phải khoá theo mức cược của lớp cha

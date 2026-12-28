@@ -69,6 +69,9 @@ Hai chỗ bản ghi mẫu thường **không có ca**, nên bài vàng xanh mà 
   của khung trước. Lượt vừa trúng vòng vừa còn nổ thì gửi `fg` ở bước quay **và** ở bước rơi cuối cùng. 621 và 622 đã dính (28/12).
 - 🔴 **Khung nối lại có một hình cho MỖI trạng thái phiên có thể bị bỏ dở**: giữa chuỗi nổ của lượt tính tiền, giữa chuỗi nổ của
   vòng miễn phí, giữa mini game… 633 bỏ dở trong vòng miễn phí từng làm client ném lỗi ở mọi bước sau đó (28/12).
+- 🔴 **Bản tên ô dài (`ktek_slot_99xx`): khung nối lại phải mang `lastEvent` với đúng MỘT ô kết quả**, dù bản ghi mẫu không có khung nối lại
+  nào. Client gọi `formatData(t)` trước khi đọc các ô khác (`T310/Writer.js:10-15`); thiếu là văng `Cannot read properties of undefined` và ván
+  đứng luôn. 624, 625 dính lúc dựng; 620 và 627 dính tới 28/12 khi đang mở cho người chơi, vì kịch bản của hai bản không tải lại trang giữa ván.
 
 ## 5. Cắm vào host và sảnh
 
@@ -232,7 +235,8 @@ Năm bẫy đã dính, đừng dính lại:
 tệp đó. Kịch bản của bản chơi mỗi phần một lần, khoảng ba mươi lượt; trạng thái một trên tám mươi lượt mới gặp thì nó không bao giờ
 thấy. `E2E_SOAK=<gid> E2E_SOAK_SPINS=60 E2E_SOAK_RELOAD=6` mất 5–8 phút một slot (đồng hồ engine chạy nhanh 8 lần): đặt đủ mọi lệnh
 của bản, tải lại trang giữa ván, và đỏ khi client đứng yên trong lúc máy chủ còn chờ. Ba lỗi đứng hình của ngày 28/12 đều tìm ra
-bằng cách này hoặc bằng cách đọc client theo dấu nó để lại.
+bằng cách này hoặc bằng cách đọc client theo dấu nó để lại. `E2E_SOAK_RELOAD` không được bỏ: 620 và 627 chơi 60 lượt không tải lại trang thì
+xanh, có tải lại thì đỏ ngay ván bỏ dở đầu tiên trong vòng miễn phí.
 
 ### 9.1 Trang admin của bản: dùng lại `e2e/cc30slot-admin.mjs`
 

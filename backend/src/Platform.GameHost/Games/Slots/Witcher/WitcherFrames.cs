@@ -126,25 +126,6 @@ internal sealed class WitcherFrames : ICc30SlotFrames
 
             case PlayCommand.FreeSpin when shown.Free is { } free:
             {
-                var result = new JsonObject { ["matrix"] = Names(free.Matrix) };
-                if (free.Wins.Count > 0)
-                {
-                    result["winAmount"] = bet.Pay(free.WonCoins);
-                    result["payLines"] = Lines(free.Wins, bet, free);
-                }
-
-                // fwm is the multiplier the NEXT spin uses, fmbl the bar after this one (TDATA session 4, steps 1-8).
-                result["fwm"] = free.MultiplierAfter;
-                if (free.BarAfter > 0)
-                {
-                    result["fmbl"] = free.BarAfter;
-                }
-
-                if (free.Landed > 0)
-                {
-                    result["flwc"] = free.Landed;
-                }
-
                 var extend = new JsonObject { ["fwm"] = free.MultiplierAfter };
                 if (free.BarAfter > 0)
                 {
@@ -160,7 +141,7 @@ internal sealed class WitcherFrames : ICc30SlotFrames
                 }
 
                 frame["freeGameWinAmount"] = bet.Pay(session.FreeWonCoins);
-                last["freeGameResult"] = result;
+                last["freeGameResult"] = Result(free, bet);
                 break;
             }
 
@@ -188,6 +169,11 @@ internal sealed class WitcherFrames : ICc30SlotFrames
     /// <summary>
     /// An open session as the join's <c>&lt;userId&gt;</c> carries it: the client resumes it from the paid spin's grid, its ways,
     /// the free spins left and the last free grid (W/T552/SlotGameWriter9985.js:23-120 reads exactly these).
+    /// <para>
+    /// 🔴 And a <c>lastEvent</c> with exactly one result: before that writer runs, the family's (T310/Writer.js:10-15) hands the frame to
+    /// <c>formatData</c>, which reads a result off <c>t.lastEvent</c> (W/T550/DataStore9985.js:38-78). Without it the scene died on the
+    /// way back into a round: "Cannot read properties of undefined (reading 'normalGameResult')", the spin button grey for good.
+    /// </para>
     /// </summary>
     public JsonObject Resume(Cc30OpenSession open, string userId)
     {
@@ -238,7 +224,51 @@ internal sealed class WitcherFrames : ICc30SlotFrames
         }
 
         frame["extend"] = extend;
+        frame["lastEvent"] = session.LastFree is { } last
+            ? new JsonObject { ["freeGameResult"] = Result(last, bet) }
+            : new JsonObject { ["normalGameResult"] = Paid(session, bet) };
         return frame;
+    }
+
+    /// <summary>
+    /// The paid spin of an open session as a result. Neither its jackpot nor the free spins it opened: the client played both when the
+    /// spin landed, and how many are left is <c>freeGameRemain</c>.
+    /// </summary>
+    private static JsonObject Paid(WitcherSession session, CoinBet bet)
+    {
+        var result = new JsonObject { ["matrix"] = Names(session.Matrix) };
+        if (session.Wins.Count > 0)
+        {
+            result["payLines"] = Lines(session.Wins, bet, null);
+            result["winAmount"] = bet.Pay(session.Wins.Sum(win => win.Coins));
+        }
+
+        return result;
+    }
+
+    /// <summary>A free spin as a result: <c>freeGameResult</c> of its own step, and of the session resumed after it.</summary>
+    private static JsonObject Result(WitcherFreeSpin free, CoinBet bet)
+    {
+        var result = new JsonObject { ["matrix"] = Names(free.Matrix) };
+        if (free.Wins.Count > 0)
+        {
+            result["winAmount"] = bet.Pay(free.WonCoins);
+            result["payLines"] = Lines(free.Wins, bet, free);
+        }
+
+        // fwm is the multiplier the NEXT spin uses, fmbl the bar after this one (TDATA session 4, steps 1-8).
+        result["fwm"] = free.MultiplierAfter;
+        if (free.BarAfter > 0)
+        {
+            result["fmbl"] = free.BarAfter;
+        }
+
+        if (free.Landed > 0)
+        {
+            result["flwc"] = free.Landed;
+        }
+
+        return result;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------

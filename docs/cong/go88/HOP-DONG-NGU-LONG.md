@@ -51,6 +51,9 @@ phong bì XOR, uplink `q52`. `ICc30Game.ServiceId` của game này là `"9987"`.
 - Phiên đang mở gửi kèm dưới khoá `<userId>` (`NguLongFrames.Resume`): lưới vòng tính tiền và cách thắng của nó,
   `freeGameTotal` / `freeGameRemain`, lưới miễn phí cuối và `freeGameWinAmount`, rồi `extend` (`fsor`, `fgoi`, `subSym`,
   `nnwm`, `fSubSym`). Không có `commandId` — chưa có lệnh nào của phiên mới.
+  - 🔴 Và `lastEvent` với **đúng một** ô kết quả: `freeGameResult` của vòng miễn phí vừa chơi, chưa chơi vòng nào thì `normalGameResult`.
+    Client gọi `formatData` trước khi đọc các ô trên (`T310/Writer.js:10-15` → `T503/DataStore9987.js:71-120`); thiếu là ném lỗi và ván
+    không đi tiếp được. Không gửi `freeSpinOptionResult`: lượt chọn còn nợ nằm ở `extend.fsor`. Thiếu từ lúc mở game tới 28/12.
 - Hũ trong khung vào bàn: ô `jackpot` mang **mười** quỹ (§7); kênh đẩy là `presence-9987-jackpot`
   (`Cc30SlotWire.JackpotChannel`). Mọi người chơi mở cùng một kênh nên `jud` đẩy cả mười khoá, client tự lấy khoá của
   bậc thêm nó đang đặt (`T504/Jackpot9987.js:36-58`).

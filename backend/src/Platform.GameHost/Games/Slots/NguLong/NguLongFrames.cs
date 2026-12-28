@@ -101,6 +101,11 @@ internal sealed class NguLongFrames : ICc30SlotFrames
     /// <summary>
     /// An open session as the join's <c>&lt;userId&gt;</c> carries it: the client resumes it from the paid spin's board, the free
     /// spins left, the dragon in play and the last free board (N/T505/MainGameWriter9987.js reads exactly these).
+    /// <para>
+    /// 🔴 And a <c>lastEvent</c> with exactly one result, as the Witcher's: the family's writer (T310/Writer.js:10-15) hands the frame to
+    /// <c>formatData</c> first, and that reads the result off <c>t.lastEvent</c> (N/T503/DataStore9987.js:71-120). Never
+    /// <c>freeSpinOptionResult</c>: a pick is over once it is answered, and the choice still owed is <c>extend.fsor</c>.
+    /// </para>
     /// </summary>
     public JsonObject Resume(Cc30OpenSession open, string userId)
     {
@@ -115,6 +120,9 @@ internal sealed class NguLongFrames : ICc30SlotFrames
         }
 
         frame["extend"] = Extend(session);
+        frame["lastEvent"] = session.LastFree is { } last
+            ? new JsonObject { ["freeGameResult"] = Result(last, bet, null) }
+            : new JsonObject { ["normalGameResult"] = Result(session.Paid, bet, null) };
         return frame;
     }
 
@@ -165,9 +173,10 @@ internal sealed class NguLongFrames : ICc30SlotFrames
     /// place only — <c>!freeGame</c> decides whether an auto-spin's timer resumes (N/T505/MainGameWriter9987.js:235, 442) — so
     /// sending it would stop a timer the vendor's server left running.
     /// </summary>
-    private static JsonObject Result(NguLongSpin spin, CoinBet bet, Cc30SlotPlayed played)
+    /// <param name="played">The step this result answers; null for the spin a resumed session stands on, whose jackpot was told when it landed.</param>
+    private static JsonObject Result(NguLongSpin spin, CoinBet bet, Cc30SlotPlayed? played)
     {
-        var jackpot = played.JackpotTier is null ? 0 : checked(played.JackpotWon + played.Boost);
+        var jackpot = played?.JackpotTier is null ? 0 : checked(played.JackpotWon + played.Boost);
         var result = new JsonObject { ["matrix"] = Cells(spin) };
         var paid = checked(NguLongGame.Pay(bet, spin.WonCoins) + jackpot);
         if (paid > 0)
@@ -185,7 +194,7 @@ internal sealed class NguLongFrames : ICc30SlotFrames
             result["nwm"] = spin.Multiplier;
         }
 
-        if (played.JackpotTier is { } tier)
+        if (played?.JackpotTier is { } tier)
         {
             // 🔴 The recorded server left the level OUT of this key — "FDRAGON_JP__GRAND", two underscores (TDATA frame 18) — and
             // the client only looks for "GRAND" or "MAJOR" in it (N/T505/MainGameWriter9987.js:185-300). Spelled as it was

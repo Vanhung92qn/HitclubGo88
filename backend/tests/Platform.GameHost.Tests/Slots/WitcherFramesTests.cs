@@ -143,6 +143,36 @@ public sealed class WitcherFramesTests
         Assert.Equal(recorded[1]["extend"]!.ToJsonString(), resumed["extend"]!.ToJsonString());
         Assert.False(resumed["isFinished"]!.GetValue<bool>());
         Assert.Null(resumed["commandId"]);
+
+        // The free spin it stands on, as its step told it: one result, or the client's formatData throws and the scene stays dead.
+        var stood = Assert.Single(resumed["lastEvent"]!.AsObject());
+        Assert.Equal("freeGameResult", stood.Key);
+        var told = recorded[1]["lastEvent"]!["freeGameResult"]!.AsObject();
+        Assert.Equal(told.Select(entry => entry.Key).Order(StringComparer.Ordinal), stood.Value!.AsObject().Select(entry => entry.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(told["matrix"]!.ToJsonString(), stood.Value!["matrix"]!.ToJsonString());
+    }
+
+    /// <summary>
+    /// A session whose free spins have not begun is resumed on its paid spin: the one result of its <c>lastEvent</c>, with what the ways
+    /// paid and neither the free spins it opened nor a jackpot, which the client has already played.
+    /// </summary>
+    [Fact]
+    public void An_open_session_with_no_free_spin_played_is_resumed_on_its_paid_spin()
+    {
+        var paid = Recorded[4][0];
+        var bet = WitcherGame.Ladder.Of(Bets[paid["betId"]!.GetValue<string>()])!.Value;
+        var step = WitcherGame.Opened(bet, WitcherSpin.Read(Grid(paid, "normalGameMatrix"), Swords(paid)), OutcomeSource.Drawn);
+
+        var resumed = Frames.Resume(
+            new Cc30OpenSession(1, Guid.Parse(paid["id"]!.GetValue<string>()), bet.BetLevel, bet.ExtraLevel, 1, PlayCommand.NormalSpin, step.State, step.Won),
+            UserId);
+
+        var stood = Assert.Single(resumed["lastEvent"]!.AsObject());
+        Assert.Equal("normalGameResult", stood.Key);
+        Assert.Equal(paid["normalGameMatrix"]!.ToJsonString(), stood.Value!["matrix"]!.ToJsonString());
+        Assert.Equal(paid["normalGameWinAmount"]?.GetValue<long>(), stood.Value!["winAmount"]?.GetValue<long>());
+        Assert.Null(stood.Value!["freeGame"]);
+        Assert.Null(stood.Value!["jpInfo"]);
     }
 
     private static Cc30SlotPlayed Played(Guid publicId, JsonObject frame, CoinBet bet, PlayCommand command, Cc30SlotStep step, long sessionWon, long jackpotWon) =>

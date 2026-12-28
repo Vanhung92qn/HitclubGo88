@@ -170,6 +170,39 @@ public sealed class NguLongFramesTests
         Assert.Equal(recorded[2]["extend"]!.ToJsonString(), resumed["extend"]!.ToJsonString());
         Assert.False(resumed["isFinished"]!.GetValue<bool>());
         Assert.Null(resumed["commandId"]);
+
+        // The free spin it stands on, as its step told it: one result, or the client's formatData throws and the scene stays dead.
+        var stood = Assert.Single(resumed["lastEvent"]!.AsObject());
+        Assert.Equal("freeGameResult", stood.Key);
+        var told = recorded[2]["lastEvent"]!["freeGameResult"]!.AsObject();
+        Assert.Equal(told.Select(entry => entry.Key).Order(StringComparer.Ordinal), stood.Value!.AsObject().Select(entry => entry.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(told["matrix"]!.ToJsonString(), stood.Value!["matrix"]!.ToJsonString());
+    }
+
+    /// <summary>
+    /// A session that still owes its dragon is resumed on its paid spin: the one result of its <c>lastEvent</c>. The choice is told by
+    /// <c>extend.fsor</c> alone, never by a <c>freeSpinOptionResult</c>, which is the answer to a pick nobody has made.
+    /// </summary>
+    [Fact]
+    public void An_open_session_that_owes_its_dragon_is_resumed_on_its_paid_spin()
+    {
+        var paid = Recorded[3][0];
+        var bet = NguLongGame.Ladder.Of(paid["betId"]!.GetValue<string>())!.Value;
+        var step = NguLongGame.Opened(
+            bet,
+            NguLongSpin.Read(false, Grid(paid, "normalGameMatrix", free: false), Multiplier(paid), Marks(paid, "subSym", free: false)),
+            OutcomeSource.Drawn);
+
+        var resumed = Frames.Resume(
+            new Cc30OpenSession(1, Guid.Parse(paid["id"]!.GetValue<string>()), bet.BetLevel, bet.ExtraLevel, 1, PlayCommand.NormalSpin, step.State, step.Won),
+            UserId);
+
+        Assert.Equal(1, resumed["extend"]!["fsor"]!.GetValue<int>());
+        var stood = Assert.Single(resumed["lastEvent"]!.AsObject());
+        Assert.Equal("normalGameResult", stood.Key);
+        Assert.Equal(paid["normalGameMatrix"]!.ToJsonString(), stood.Value!["matrix"]!.ToJsonString());
+        Assert.Equal(paid["normalGameWinAmount"]?.GetValue<long>(), stood.Value!["wAmt"]?.GetValue<long>());
+        Assert.Null(stood.Value!["jpInfo"]);
     }
 
     /// <summary>Frames the step and gives back the session's running total, the pool of a pop counted in.</summary>
