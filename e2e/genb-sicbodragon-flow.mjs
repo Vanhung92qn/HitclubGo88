@@ -123,6 +123,13 @@ const listOf = (answer, key) => {
     return null;
   }
 };
+// 🔴 "gate:amount,…" is read by SPLITTING, never by searching for "3:" — that substring is in "23:100" too, so a frame holding
+// gate 23 and no gate 3 would answer for gate 3 (found in Sicbo Super's flow, 2026-12-28, where a table frame did exactly that).
+// Returns the amount on the gate, or null when it is not there. Dragon writes hundredths of a coin (contract §4.4).
+const onGate = (amounts, gate) => {
+  const found = String(amounts ?? '').split(',').map((one) => one.split(':')).find((one) => one[0] === String(gate));
+  return found ? Number(found[1]) : null;
+};
 // The round the client numbers "#0000123": the books hold the number alone.
 const number = (gn) => Number(String(gn ?? '').replace(/[^0-9]/g, ''));
 // What the books hold of this player on one round of this game: its stake, what it was paid back, the status, the dice and the
@@ -583,9 +590,9 @@ async function playRound(page, dice, expectedMultiple, label) {
   const sent = await ev(page, (g) => window.__sbd.bet(g), TAI);
   const request = await until(() => cc30('out', BET_REQUEST, from)[0], 20_000);
   // The frames tell the stake back in HUNDREDTHS (contract §4.4: bds is 100 × the coins), the request in whole coins.
-  const told = await until(() => playerFrames(from).find((f) => number(f.gn) === gn && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 20_000);
+  const told = await until(() => playerFrames(from).find((f) => number(f.gn) === gn && onGate(f.bds, TAI) !== null), 20_000);
   const inTheBooks = await until(() => (staked(gn, TAI) === STAKE ? true : null), 25_000);
-  const onTheTable = await until(() => tableFrames(from).find((f) => number(f.gn) === gn && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 25_000);
+  const onTheTable = await until(() => tableFrames(from).find((f) => number(f.gn) === gn && (onGate(f.bds, TAI) ?? 0) >= STAKE / 100), 25_000);
   const settled = await until(() => (roundOf(gn)?.status === 3 ? roundOf(gn) : null), 150_000, 500);
   const finish = await until(() => playerFrames(from).find((f) => number(f.gn) === gn && Number(f.cs) === PHASE.finish && f.dr), 30_000);
   return {
@@ -655,6 +662,8 @@ async function main() {
       // its gate map was built with (betting-gate-manager-3998.js:44) — a member of the gate list the server sent, which is text.
       && String(won.request?.bettingDetails?.[0]?.type) === String(TAI) && won.request.bettingDetails[0].betAmount === STAKE
       && won.bds === `${TAI}:${STAKE / 100}` && won.inTheBooks
+      // The table's own money carries this stake on Tài as well, the gate read by splitting (see onGate).
+      && onGate(won.tableBds, TAI) >= STAKE / 100
       && won.round?.stake === STAKE && won.round?.returned === won.due
       && won.round?.dice.join('-') === WON_DICE.join('-')
       && won.finish?.mn === won.ledgerAfter
@@ -789,7 +798,7 @@ async function main() {
     const betAgain = await ev(page, (g) => window.__sbd.bet(g), TAI);
     const gnAgain = number(again?.gn);
     const heldAgain = await until(() => (staked(gnAgain, TAI) === STAKE ? true : null), 25_000);
-    const snapshot = await until(() => playerFrames(fromBet).find((f) => number(f.gn) === gnAgain && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 25_000);
+    const snapshot = await until(() => playerFrames(fromBet).find((f) => number(f.gn) === gnAgain && onGate(f.bds, TAI) !== null), 25_000);
     await shot(page, 'again');
     rec.step('back in by the tile, mid-round: the table on screen again, its snapshot the running round and the result before it (rh, the panel beside the board), and the stake the player then lays stands in it',
       isOnScreen(back.screen) && back.joins === 0 && typeof running?.gn === 'string' && running.cs !== undefined

@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Bài chơi thử Sicbo Super 3407 trên client thật, hai cổng (chat 37)
+
+- **Bài**: `e2e/genb-sicbosuper-flow.mjs` (pha `sicbosuper-flow` của `e2e/genb-local.mjs`), 983 dòng, 19 bước trên bản client đang
+  phát hành `*-2712z`. **XANH TRỌN cả Go88 lẫn Hitclub** (26/26 mục, đối soát sạch: 28 tài khoản, 8 giao dịch, 17 bút toán, outbox 0).
+  Bước: mở công tắc 3407 · đăng nhập qua popup · ô `ktrng_3932` mở **cảnh R3932** · `nlr` mang bàn dưới id của nó (52 trần, thang xu
+  server gửi, md5) và dòng của chính người chơi · **người chơi THẤY 52 cửa, 10 xu, nút menu** · bàn đông (8 ghế, 66–73 người, xu
+  trên cả 52 cửa) · ván ép 6-5-4 thắng Tài · cam kết · ván ép 1-2-3 thua · **Tụ Phú Quý** · chat · bốn popup · ra sảnh bằng nút rời bàn
+  rồi vào lại giữa ván · tiền.
+- 🔴 **Đặt cược bằng MỘT CÚ CHẠM THẬT vào đúng chỗ của cửa trên màn hình**, không gọi hàm của ô. Bàn của 3932 nhận cược bằng
+  `TOUCH_START`/`TOUCH_END` trên cả bảng rồi dò ô bằng `cc.PolygonCollider` (`BTCompoBet3932.js:168-230`), nên bài đổi điểm thế giới của ô
+  sang toạ độ CSS, **đem điểm đó hỏi chính `_getBetBoxByTouchLocation` của client** trước khi chạm, và chỉ chạm khi client nói điểm
+  ấy thuộc ô đó. Cả bảy lượt đặt cược đều là "tapped on screen" (điểm giữa ô); đường lùi gọi tay có sẵn nhưng không dùng tới, và bài **ghi rõ
+  đã đi đường nào** nên không bao giờ lùi âm thầm. Xu cũng chọn bằng cú chạm vào đồng xu.
+- 🔴 **Bẫy đọc "cửa:tiền" bằng `includes("3:")`**: chuỗi `"23:10000"` cũng chứa `"3:"`. Lần chạy thứ hai bắt trúng một khung `tbr`
+  **không hề có cửa 3** và báo đạt. Nay tách bằng `onGate()` (cắt theo dấu phẩy rồi so trường đầu). ⚠️ **`e2e/genb-sicbodragon-flow.mjs`
+  đang trên main có đúng lỗi này** ở ba chỗ — đã sửa cùng cách, và thêm một khẳng định **tiền của bàn** mang đúng khoản này trên Tài (trước
+  chỉ chờ khung rồi bỏ vào phần ghi chú, không kiểm gì). Chạy lại 2407 sau khi sửa: **XANH**.
+- 🔴 **Cam kết phải đòi theo PHA**: `md5` chỉ đi theo khung bàn khi ván chưa lật (`SicboNarration.Md5`: null từ `ShowResult`), vì từ lúc lật thì
+  chìa khóa đã ra. Vào bàn đúng pha 4 thì khung không có `md5` — lần chạy thứ năm đỏ vì bài đòi vô điều kiện. Nay `commitmentStands()`
+  đòi băm ở pha 0–2 và đòi **không có gì** từ pha 3, cả hai lượt vào bàn.
+- **Bốn chỗ khác Sicbo Dragon, đã trả giá mỗi chỗ một lượt chạy**:
+  - `GameWriter3932` **giữ `mxa` nguyên chuỗi** (`:700-704`, `:1037-1041`); bản đã tách chỉ đưa cho bảng cược. Đếm `Object.keys` của chuỗi ra
+    **610** (số ký tự), không phải 52.
+  - **`pfe` không mang dòng người chơi**, nên phải hỏi `'mn' in finish` chứ không `finish.mn ?? null` (trường thiếu đọc ra `null` không phân biệt
+    được với trường có mà bằng `null`). Tiền đòi trên khung `wallet-updated` ngay sau đó.
+  - **Hộp chat gửi bằng phím Enter của bàn phím**: `ChatPopup3932` không có `getIsSendChat` của 3998; nút gửi bên cạnh chỉ chạy khi cảnh đặt
+    `isSFX` (`:115-123`), nên bài gõ vào `messInput` rồi phát `editing-return` — đúng việc người chơi làm.
+  - **`getTablePlayers` trả `players` là CHUỖI** `"eui:tên:ảnh:xu,…"`, không phải mảng như lịch sử và bảng xếp hạng.
+- 🔴 **Phát một `TOUCH_END` trần làm nổ client**: nút đóng của hộp chat có kèm `cc.Button`, và `_onTouchEnded` của nó gọi
+  `event.stopPropagation()` ⇒ `emit(TOUCH_END)` không tham số ném `TypeError`. Phải đưa một `cc.Event.EventTouch` thật.
+- **`history/getStatisticHistory`: bài đếm được 0 lần hỏi** trên cả hai cổng — đúng như đã ghi ở hợp đồng §3: bundle khai đường đó mà
+  không bao giờ gọi; biểu đồ của nó ăn `getLastResult`.
+- **Tụ Phú Quý đúng từng cửa**: `gb` trên khung của chính người chơi (`pse` và `pfe`, không bao giờ trên `tsu`) **trùng từng ký tự** với
+  `game.sicbo_round_rich_gate` của cùng ván, mọi ván đều có cửa nâng (3–7 cửa một ván). Cửa Tài không bao giờ nâng
+  (`GateBonus.SuperChance` = 0 cho Tài, Xỉu, Chẵn, Lẻ, mặt đơn), nên số tiền hai ván ép ở trên là số trả thường, bài đòi đúng con số đó.
+
 ## 2026-12-28 — Trang chỉnh cầu Sicbo Super 3407: một trang riêng, ảnh của chính bundle 3932 (chat 37)
 
 - **Một trang mỗi bản, không thêm tệp**: `backend/src/Platform.Admin/web/src/gamePages.tsx` thêm mục `sicbo3407` dùng lại
