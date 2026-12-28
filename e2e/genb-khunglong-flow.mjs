@@ -1028,7 +1028,14 @@ async function main() {
     order(ORDER.freeGame);
     const opened = await spinThrough(page, 'free game');
     const freeSession = opened.step?.id ?? null;
-    const openInBooks = freeSession ? await until(() => { const row = sessionOf(freeSession); return row?.status === 1 ? row : null; }, 30_000, 250) : null;
+    // 🔴 The books row is the one spinThrough caught the moment they stopped asking for a respin, NOT a fresh read: the
+    // client starts the free round ITSELF a few seconds after the award (three fg of one cId go out on their own), and a read
+    // taken after that finds the session on the FIRST FREE SPIN's own cascade - still open, but next_command 5 again. A run on
+    // hitclub-2812b read exactly that (version 6, next 5) and failed a step the game had got right: the award rode the last
+    // step of the cascade, rRe absent and rta unmoved, which is all this step is here to prove.
+    const openInBooks = opened.session?.status === 1
+      ? opened.session
+      : freeSession ? await until(() => { const row = sessionOf(freeSession); return row?.status === 1 ? row : null; }, 30_000, 250) : null;
     // 🔴 The free spins ride on the spin's LAST step, not its first: the round opens when the cascade the three Scatters started
     // runs out. FAKE_NEXT_MODE is on for this version (GameConfig9809.ts:16), so no nm or fm is sent at all - the client works the
     // next mode out of rRe and fRe itself (L:3885 _checkNextMode).
@@ -1214,7 +1221,7 @@ async function main() {
     // round back ON THE BOARD IT GREW TO. 🔴 Nobody had tried this case: a resume of this version reads its board out of the
     // session's substate, and a resume that answered with a five of five would put the client back a size while the books
     // went on at six.
-    const reloaded = { size: null, cols: null, left: null, finished: null };
+    const reloaded = { size: null, key: null, cols: null, left: null, finished: null };
     if (sixAt) {
       const reloadFrom = rec.cc30.length;
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -1233,8 +1240,16 @@ async function main() {
       // result that is none of the four the dialect names. fMx1 rides with it inside a free round (nMx1 outside one): that is
       // the board the client traces the walk over and reads the eruption off, and without it the page throws on every frame
       // from the join onwards (docs/cong/go88/HOP-DONG-KHUNG-LONG.md §8).
-      const resumed = join?.data ? Object.entries(join.data).map(([k, v]) => v).find((v) => v && typeof v === 'object' && Array.isArray(v.rMx)) : null;
-      reloaded.size = resumed ? Math.round(Math.sqrt(resumed.rMx.length)) : null;
+      // 🔴 The key the board arrives under is chosen by the SUBSTATE, and a reload lands wherever the round happens to
+      // be: in the middle of a cascade (ss 81/82) it is rMx, between two free spins (ss 2) it is fMx. Both are the board the
+      // round carries on from and both must be the size it grew to - reading only rMx reports "no board at all" for a resume
+      // that was perfectly good (a run on hitclub-2812b reloaded at ss 2 and read null while the client sat at six of six).
+      const resumed = join?.data
+        ? Object.entries(join.data).map(([, v]) => v).find((v) => v && typeof v === 'object' && (Array.isArray(v.rMx) || Array.isArray(v.fMx)))
+        : null;
+      const resumeBoard = resumed?.rMx ?? resumed?.fMx ?? null;
+      reloaded.size = resumeBoard ? Math.round(Math.sqrt(resumeBoard.length)) : null;
+      reloaded.key = resumed ? (Array.isArray(resumed.rMx) ? 'rMx' : 'fMx') : null;
       reloaded.sub = resumed?.ss ?? null;
       const settled = await until(async () => { const v = await slot(page); return v?.spinnable || v?.freeLeft ? v : null; }, 120_000);
       reloaded.cols = settled?.cols ?? null;
@@ -1246,7 +1261,7 @@ async function main() {
       rec.step(`the page reloaded in the middle of a round at ${sixAt}: the join brings the round back on the board it grew to, and the round plays out`,
         Boolean(back) && reloaded.size === sixAt && reloaded.cols === sixAt
         && Boolean(reloaded.finished) && reloaded.finished.status === 2,
-        { entered: back, backIn, resumeSize: reloaded.size, sub: reloaded.sub, clientCols: reloaded.cols, freeLeft: reloaded.left,
+        { entered: back, backIn, resumeSize: reloaded.size, resumeKey: reloaded.key, sub: reloaded.sub, clientCols: reloaded.cols, freeLeft: reloaded.left,
           books: reloaded.finished, requests: rest.requests, moving: await ev(page, () => window.__slot.moving()).catch(() => null) });
     }
 

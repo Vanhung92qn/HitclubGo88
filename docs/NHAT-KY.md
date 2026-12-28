@@ -359,6 +359,18 @@ trên client thật lòi ra. Công tắc đang mở trong lúc vá.
   **hai núi lửa một lượt** — **chưa thấy** trên trang (đo trên luật: 679 lần / 1.000.000 lượt thường, không ép ra trong bài);
   **tải lại trang giữa vòng khi bàn đã 6×6** — thấy, và chính nó lòi ra lỗi 3. Cỡ bàn của client và của server **không lệch lần nào**
   ở mọi bước đã chốt (`boardSplits` rỗng cả hai lượt).
+- **Ba bẫy nữa của chính bài chơi**, lòi ra khi chạy trên bản xin phát hành `hitclub-2812b` (lượt 1 dừng ở bước 15, lượt 2 ở bước 25
+  — `rec.step` **ném khi một bước đỏ**, nên một bước đỏ là mất trọn phần còn lại của bài):
+  - **Trên trang lịch sử 6 hàng**, săn núi lửa đặt thêm vài vòng miễn phí mới hơn ⇒ vòng đặt ở bước 11 bị đẩy khỏi trang. Bài chơi nào
+    đặt thêm phiên **trước** bước lịch sử đều dính.
+  - 🔴 **Client tự bắt đầu vòng miễn phí** khoảng 19 giây sau bước thưởng (gửi `fg` ba lần cùng một `cId`), nên đọc sổ **sau đó** thấy
+    `next_command = 5` trở lại — đó là thác của **lượt miễn phí đầu tiên**, không phải thác cũ chưa xong. Phải dùng dòng sổ chụp **đúng
+    lúc sổ ngừng đòi respin**, không đọc lại.
+  - 🔴 **Khoá của bàn resume do PHÂN TRẠNG chọn**: giữa thác (`ss` 81/82) là `rMx`, giữa hai lượt miễn phí (`ss` 2) là `fMx`. Tải lại trang
+    rơi vào đâu là may rủi, nên bài chơi phải đọc **cả hai** và ghi lại nó rơi vào đường nào.
+- **Lượt 3 trên `hitclub-2812b` (client `0e2024e18`): 40/40 xanh**, đối soát sạch (92 giao dịch / 184 bút toán). Trúng đúng đường vừa vá:
+  `resumeKey rMx`, `ss 82`, bàn về **6×6**, client `cols 6`, ván chạy hết (trả 21.900). Bốn ca: nổ thường **4**, bước lặng có ăn rồi nổ **4**
+  (chờ 1–1–1–2 bước), hai núi lửa một lượt **0**, tải lại ở 6×6 **có**; bàn lên tới **7×7**, `boardSplits` rỗng.
 - **Tệp chính**: `Games.Slots/KhungLong/KhungLongGame.cs` (cờ `Showed`, `stuck`), `KhungLongBoard.cs` (`Grown`),
   `Platform.GameHost/Games/Slots/KhungLong/KhungLongFrames.cs` (`Resume`), `Games.Slots.Tests/KhungLongRulesTests.cs`,
   `Platform.GameHost.Tests/Slots/KhungLongFramesTests.cs`, `e2e/genb-khunglong-flow.mjs`,
