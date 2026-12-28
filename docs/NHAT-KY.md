@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 51: bảng luật của Tam Hoa (lead)
+
+- **Vì sao**: bấm "?" ở Tam Hoa ra "tải thất bại". Client không mang chữ luật, nó hỏi máy chủ bằng khoá `tamhoa` mà máy chủ chưa có khoá này. Quét mọi khoá luật hai client hỏi: trong các game đang mở, chỉ Tam Hoa thiếu.
+- **Nay**: một trang ảnh 920×506 đủ cách chơi, tiền nhận về, hũ. Chữ và số ở `tools/faq-images/tamhoa.json`; `TamHoaRulesImageTests` ghim từng số vào mã luật. Chi tiết: [`docs/cong/go88/HOP-DONG-TAM-HOA.md`](cong/go88/HOP-DONG-TAM-HOA.md) §10.
+  - Giữ một trang: hai mũi tên lật trang của khung luật này cũng gọi nhầm lớp của Hắc Hồng (TH6, cùng vá V-TH-2).
+- **Đã kiểm bằng client đang phát hành (`*-2812c`)**: hai cổng, mở bằng nút "?" của game, ảnh hiện trọn trong khung. Api.Tests chạy trọn 206 bài, Architecture 130, ảnh luật 56: 0 lỗi.
+
 ## 2026-12-29 — Lượt 50: bàn Tam Hoa có khách ảo và chat ảo (lead)
 
 - **Vì sao**: rà chat sau khi chủ báo Keno và Number Game im lặng thì Tam Hoa 602 là game cuối cùng có khung chat mà không có ai. Bàn cũng luôn trống: hũ đứng ở mầm 5 triệu, danh sách người chơi chỉ có mình.
@@ -19,6 +26,7 @@ Mục mới nhất ở trên cùng.
   client kế tiếp. Bài chơi nối hai nút như bản vá sẽ làm và lật được hết danh sách ở cả hai cổng.
 - **Đã quét mọi nút nối trong prefab và cảnh của hai client** (gần 9.000 sự kiện mỗi bên): trong các game đang mở, hai nút trên là chỗ duy nhất người chơi bấm mà mất chức năng. Nền tối của bảng lịch sử nổ hũ ở các slot v3 bấm cũng
   không đóng bảng, nhưng nút X vẫn đóng được.
+- **Lên cổng thật** 29/12: Hitclub 04:38, Go88 04:41. `game-probe` 75/75 mỗi cổng, 0 lỗi ở mọi dịch vụ, đối soát sạch (04:42 và 04:45). Khách vào dần trong khoảng 20 phút như thiết kế: 04:45 Hitclub có 32 khách đặt một ván, Go88 16; hũ Hitclub từ 5.003.000 lên 5.199.810; chat đã có người nói ở cả hai cổng.
 - **Đã chạy**: 717 bài của các lớp bị chạm và các bài đếm toàn cụm, 0 lỗi (`c53`, sau khi rebase); build 0 cảnh báo.
 - **Cạm bẫy**:
   - Phép quét nút lần đầu báo "0 nút hỏng" vì chỉ đọc sự kiện tham chiếu theo số, trong khi prefab viết thẳng sự kiện vào nút; lần hai báo hơn 500 nút vì quên rằng Cocos nhận cả lớp con. Chỉ tin khi nó thấy đúng hai nút đã biết là hỏng.
