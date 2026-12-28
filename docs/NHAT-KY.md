@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 39: ô Livestream ở sảnh mở được, liệt kê mười bàn Live của cổng (lead)
+
+- **Trước đó**: chạm ô Livestream (`lcvv_10011`) thì màn chờ đứng mãi, phải tải lại trang. Cảnh đọc `server_vg.live_casino.list` mà hồ sơ không có khoá đó, nên ném lỗi sau
+  khi đã bật màn chờ.
+- **Nay**: hồ sơ gửi đường hỏi, `GET /api/live-casino/list` trả mười phòng: Tài Xỉu Live, Xóc Đĩa Live và tám bàn C5. Chạm phòng là vào thẳng bàn. Phòng có công tắc đóng vẫn hiện và báo
+  bảo trì, cùng luật với ô sảnh. Chỉ đổi máy chủ: không vá client, không migration, không đụng tiền.
+- **Hai hình phải thêm**, vì atlas của cảnh không có: Xóc Đĩa BigWin lấy nguyên thẻ trong atlas sảnh; Tài Xỉu Jackpot ghép từ xúc xắc, xu, pháo hoa và khung thẻ có sẵn của client.
+- **Tệp chính**: `SimmsJsonRest.LiveCasino.cs`, `GameSwitchStore.OpenAmongAsync`, `Banner/room_*.png`, `deploy/portal/Caddyfile` (thêm đường vào `@genbRest`).
+- **Kiểm trên client đang phục vụ người chơi** (`*-2712z`), chạm thật: hai cổng đều qua hết các bước của `e2e/genb-livecasino-flow.mjs`. Thiết kế:
+  [`docs/cong/THIET-KE-SANH-DOI-B.md`](cong/THIET-KE-SANH-DOI-B.md) §6.
+- Bài chơi máy `slot-soak` sửa hai chỗ đỏ oan, ghi ở mục Lượt 38.
+
 ## 2026-12-28 — Lượt 38: cho máy chơi dài mọi slot Ktek, ra năm lỗi làm đứng hình (lead)
 
 - **Vì sao**: Khủng Long 633 đứng hình trong lúc công tắc đang mở, trong khi kịch bản chơi thử của nó xanh ở cả hai cổng. Kịch bản của một game chơi mỗi
@@ -16,8 +28,11 @@ Mục mới nhất ở trên cùng.
 - **Hai điều về phép đo**:
   - Bản đầu của bài chơi báo mọi lệnh của admin "không khớp": psql in cả nhãn "UPDATE 0" sau `UPDATE … RETURNING`, nên chuỗi trả về không bao giờ rỗng. Đếm bằng
     `WITH gone AS (UPDATE … RETURNING id) SELECT count(*) FROM gone`.
-  - Chạy cùng lúc với dựng máy chủ và bộ kiểm thì bài chơi đỏ oan: trang tải quá 30 giây, máy chủ trả lời chậm 19 giây, client mất kết nối và về sảnh. Lượt nào đỏ
-    phải xem ảnh và khung cuối trước khi kết luận.
+  - Bài chơi tua đồng hồ của engine nhanh 8 lần thì tua cả đồng hồ mạng của client: 10 giây chờ máy chủ đáp còn 1,25 giây thật, máy bận một chút là client tự cắt
+    kết nối và về sảnh, trông như game đứng hình. Nay đồng hồ mạng (`WSHandlerBase.update`) giữ tốc độ thật, và trang rớt mạng rồi vào lại được đếm riêng (`lost`).
+  - Windows hết cổng tạm thời thì psql báo không nối được máy chủ (lỗi 10048) và bài chơi dừng giữa chừng; nay hỏi lại tối đa 10 lần. Lượt nào đỏ phải xem ảnh và
+    khung cuối trước khi kết luận.
+- **Lên cổng thật**: Hitclub 13:37, Go88 13:42. Không lỗi, đối soát sạch.
 
 ## 2026-12-28 — Hắc Thoại Ngộ Không 621: cùng lỗi với 622, vá cùng cách (lead)
 

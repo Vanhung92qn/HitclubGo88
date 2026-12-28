@@ -14,7 +14,10 @@
 //   5. every E2E_SOAK_RELOAD-th paid spin (0: none) the page is loaded again in the MIDDLE of its round - by turns one to six steps in,
 //      and inside the next free round, up to eight steps after it opened - and the round has to go on without an error of the client's:
 //      the resume frame has a shape of its own for every state a round can be left in, and a flow leaves one of them (633 left inside a
-//      cascade of its free round threw on every bite, 2026-12-28).
+//      cascade of its free round threw on every bite, 2026-12-28);
+//   6. a page that lost its connection is back in the lobby (the client closes its own main socket after ten seconds without an answer,
+//      WSHandlerBase.update; those ten seconds are left at the real speed): the machine's doing, not the game's. It is counted apart (lost),
+//      and the player walks in again. Back in the lobby with no socket lost, the game threw him out: that is a stall.
 // E2E_SOAK: the games to play, comma separated (default: all of GAMES). The run is red if any game stalled.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -48,7 +51,8 @@ const GAME_CAP_MS = Number(env.E2E_SOAK_CAP_MIN ?? 20) * 60_000;
 const RELOAD_EVERY = Number(env.E2E_SOAK_RELOAD ?? 0);
 
 // The game in the books, the client's id of its lobby tile, its spin button's node, and what an operator may order into its next spin
-// (each version's own Orders class: the kinds differ from game to game). buys: the game sells its free round.
+// (each version's own Orders class: the kinds differ from game to game). buys: the game sells its free round. grows: the cells of a board
+// that grows inside the round.
 const GAMES = [
   { game: 620, tile: 'kts_9985', spin: 'Canvas/g9985/GUI/NormalSpinButtonGroup/SlotButtonPrefab/SpinBtn', free: 2, jackpot: 1 },
   { game: 621, tile: 'kts_9831', spin: 'Canvas/g9831/MainGamePrefab/SlotButtonV2/Buttons/SpinBtn', free: 2, jackpot: 1 },
@@ -62,7 +66,7 @@ const GAMES = [
   { game: 630, tile: 'kts_9988', spin: 'Canvas/g9988/MainGamePrefab/SlotButtonPrefab/SpinBtn', free: 2, jackpot: 1, extra: 3 },
   { game: 631, tile: 'kts_9710', spin: 'Canvas/Director/ShakeNode/UIManager/NormalSpinButton/ButtonTouchArea', free: 2, jackpot: 1 },
   { game: 632, tile: 'kts_9697', spin: 'Canvas/Director/CameraHolder/UIManager/FG_1_9697/NormalSpinButton9697', free: 2, jackpot: 1 },
-  { game: 633, tile: 'kts_9809', spin: 'Canvas/Director/UIManager/SlotButtonHolder/NormalSpinButton/ButtonTouchArea', free: 1, buys: true },
+  { game: 633, tile: 'kts_9809', spin: 'Canvas/Director/UIManager/SlotButtonHolder/NormalSpinButton/ButtonTouchArea', free: 1, buys: true, grows: 25 },
   { game: 634, tile: 'kts_9775', spin: 'Canvas/Director/UIManager/NormalSpinButton', free: 2, jackpot: 1, buys: true },
 ];
 const asked = (env.E2E_SOAK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
@@ -73,9 +77,14 @@ if (games.length === 0 || games.length < asked.length) {
 }
 
 function query(statement) {
-  const run = spawnSync(cfg.psql, [cfg.pg, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
-  if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
-  return run.stdout.trim();
+  // A connection the machine would not open ("Address already in use": its ports are everybody's, and a soak asks thousands of times) has
+  // asked nothing yet, so it is asked again; what the database itself refuses is not.
+  for (let left = 10; ; left--) {
+    const run = spawnSync(cfg.psql, [cfg.pg, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
+    if (run.status === 0) return run.stdout.trim();
+    if (left === 0 || !/connection to server .* failed/s.test(run.stderr ?? '')) throw new Error(`psql: ${run.stderr}`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  }
 }
 const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
 const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
@@ -212,7 +221,17 @@ function installHelpers() {
       const real = cc.director.calculateDeltaTime;
       cc.director.calculateDeltaTime = function soaked(now) { real.call(this, now); this._deltaTime *= window.__soakSpeed; };
       cc.director.__soaked = true;
-      return true;
+      // 🔴 The client measures its own network patience on that clock: ten seconds without a pong and it closes its main socket and goes
+      // back to the lobby (WSHandlerBase.update, timeAutoReconnect). Eight times as fast that is a second and a quarter, which any busy
+      // machine takes now and then. Its socket handlers keep the real time.
+      let handler = null;
+      try { const m = window.__require('WSHandlerBase'); handler = (m && m.default) || m; } catch (e) { handler = null; }
+      if (handler && handler.prototype && typeof handler.prototype.update === 'function') {
+        const update = handler.prototype.update;
+        handler.prototype.update = function patient(dt) { return update.call(this, dt / window.__soakSpeed); };
+        return true;
+      }
+      return 'the network too';
     },
     spinButton(at) {
       const n = this.nodeAt(at);
@@ -332,11 +351,12 @@ const redact = (text) => text.replace(/("(?:token|tkn|access_token|signature)"\s
 
 async function play(entry) {
   const { game } = entry;
-  const told = { game, spins: 0, kinds: {}, played: {}, unfit: [], stalls: [], refused: [], openWhileReady: [], reloads: [], errors: {}, resumed: 0, minutes: 0 };
+  const told = { game, spins: 0, kinds: {}, played: {}, unfit: [], stalls: [], lost: [], refused: [], openWhileReady: [], reloads: [], errors: {}, resumed: 0, minutes: 0 };
   results.push(told);
   const errors = [];
   const frames = [];
   const joins = { count: 0 };
+  const dropped = []; // when the client's main sockets closed
   const began = Date.now();
   const browser = await chromium.launch({
     headless: env.E2E_HEADED !== '1',
@@ -352,7 +372,10 @@ async function play(entry) {
     await context.addInitScript(installHelpers);
     const page = await context.newPage();
     page.on('websocket', (ws) => {
-      if (!ws.url().includes('/socket.io/')) return;
+      if (!ws.url().includes('/socket.io/')) {
+        ws.on('close', () => dropped.push(Date.now() - began));
+        return;
+      }
       // The cc30 door's own frames, decoded as the client decodes them; one decoder a connection.
       const decoder = createCc30Decoder();
       const keep = (direction) => ({ payload }) => {
@@ -374,7 +397,8 @@ async function play(entry) {
       return;
     }
     if (first.closed.length) say(`closed on the way in: ${JSON.stringify(first.closed)}`);
-    if (!await ev(page, (times) => window.__soak.faster(times), SPEED)) say('NOTE the clock could not be run faster');
+    const faster = await ev(page, (times) => window.__soak.faster(times), SPEED);
+    if (faster !== true) say(`NOTE ${faster ? 'the client counts its network patience on the fast clock' : 'the clock could not be run faster'}`);
     const tiers = entry.jackpot ? tiersOf(game) : [];
     let jackpots = 0;
     let books = booksOf(game);
@@ -391,6 +415,7 @@ async function play(entry) {
       const stood = booksOf(game);
       const goesOn = () => { const b = booksOf(game); return b.version !== stood.version || b.status === 2; };
       await enter(page, entry, joins, goesOn);
+      dropped.length = 0; // the sockets of the page just thrown away
       await ev(page, (times) => window.__soak.faster(times), SPEED).catch(() => null);
       return Boolean(await until(async () => {
         const seen = await ev(page, (p) => window.__soak.look(p), entry.spin).catch(() => null);
@@ -408,9 +433,24 @@ async function play(entry) {
         movedAt = Date.now();
         readyAt = look?.spinnable ? Date.now() : 0;
       }
-      if (leaveFree && books.status === 1 && stoodOn(game).free) {
-        leaveFree = false;
-        leaveAt = books.version + Math.floor(Math.random() * 9);
+      if (look && !look.there && dropped.some((at) => Date.now() - began - at < 90_000) && (await state(page))?.lobby) {
+        const lost = { at: Date.now() - began, afterSpins: told.spins, version: books.version, next: books.next, sockets: dropped.slice(-4) };
+        told.lost.push(lost);
+        lost.on = await comeBack();
+        say(`the page lost its connection and went back to the lobby at command ${lost.next || 'none'}, step ${lost.version}; walked in again: ${lost.on ? 'the round goes on' : 'STILL standing'}`);
+        if (!lost.on || told.lost.length >= 6) { told.stopped = lost.on ? 'the connection lost six times' : 'a round left by a lost connection does not go on'; break; }
+        movedAt = Date.now();
+        stamp = '';
+        continue;
+      }
+      if (leaveFree && books.status === 1) {
+        // A board that grows (633) is left grown and in the middle of a cascade: the resume with the most to get right, and by chance alone
+        // nine loadings of fifty spins met it not once.
+        const stood = stoodOn(game);
+        if (stood.free && (!entry.grows || (stood.cells > entry.grows && books.next === '5'))) {
+          leaveFree = false;
+          leaveAt = entry.grows ? books.version : books.version + Math.floor(Math.random() * 9);
+        }
       }
       if (leaveAt > 0 && books.status === 1 && books.version >= leaveAt) {
         const before = errors.length;
@@ -521,7 +561,7 @@ async function play(entry) {
     }
     await browser.close().catch(() => {});
     const bad = told.stalls.length > 0 || Boolean(told.stopped) || told.openWhileReady.length > 0;
-    console.log(`${bad ? 'FAIL' : 'PASS'} ${game} ${JSON.stringify({ spins: told.spins, kinds: told.kinds, played: told.played, unfit: told.unfit, stalls: told.stalls.length, resumed: told.resumed,
+    console.log(`${bad ? 'FAIL' : 'PASS'} ${game} ${JSON.stringify({ spins: told.spins, kinds: told.kinds, played: told.played, unfit: told.unfit, stalls: told.stalls.length, resumed: told.resumed, lost: told.lost.length,
       reloads: told.reloads.map((r) => `${r.next}@${r.version}${r.free ? ' free' : ''}${r.cells ? ` ${r.cells}` : ''}${r.on ? '' : ' STOOD'}${r.errors?.length ? ' threw' : ''}`),
       openWhileReady: told.openWhileReady.length, refused: told.refused.length, errors: Object.values(told.errors).map((e) => `${e.count}× ${e.first.slice(0, 120)}`), stopped: told.stopped ?? null, minutes: told.minutes })}`);
     fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-slot-soak.json`), JSON.stringify({ portal: cfg.portal, spins: SPINS, speed: SPEED, results }, null, 1));
