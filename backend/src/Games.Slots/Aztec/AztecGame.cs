@@ -32,6 +32,24 @@ public static class AztecOrders
 
     /// <summary>A spin that pays nothing: its board is drawn until one pays nothing and buys no round, so the session ends at once.</summary>
     public const short Nothing = 2;
+
+    /// <summary>A round that pays at least ten times the bet: the client's own BIG WIN banner (<see cref="AztecOdds.AimBets"/>).</summary>
+    public const short BigWin = 3;
+
+    /// <summary>A round that pays at least thirty-five times the bet: the client's MEGA WIN banner.</summary>
+    public const short MegaWin = 4;
+
+    /// <summary>A round that pays at least fifty times the bet: the client's SUPER MEGA WIN banner.</summary>
+    public const short SuperMegaWin = 5;
+
+    /// <summary>Whether this kind is one of the three big wins.</summary>
+    public static bool IsBigWin(short kind) => kind is BigWin or MegaWin or SuperMegaWin;
+
+    /// <summary>
+    /// What a big-win kind promises, in BETS; null for a kind that promises no win. The three kinds run in the order of
+    /// <see cref="AztecOdds.AimBets"/>, so a tier added there is a kind here and nothing else changes.
+    /// </summary>
+    public static int? AimBets(short kind) => IsBigWin(kind) ? AztecOdds.AimBets[kind - BigWin] : null;
 }
 
 /// <summary>What one step of a session showed. The frame the client is sent is built from this and nothing else.</summary>
@@ -89,6 +107,11 @@ public sealed record AztecStage(
 /// losing streak — but every board of it is drawn until it pays nothing, so the whole session pays nothing. It lives in the
 /// session's own state and no frame the client is sent carries it.
 /// </param>
+/// <param name="AimCoins">
+/// What a big win an operator ordered still owes this round, in coins; 0 for a session nobody ordered a big win of. 🔴 It is
+/// last and it has a default so that a session STORED before this field reads back as 0 and plays on exactly as it did: with
+/// no aim, not one draw of the round differs and the random source is asked for nothing more.
+/// </param>
 public sealed record AztecSession(
     int BetLevel,
     int ExtraLevel,
@@ -106,7 +129,8 @@ public sealed record AztecSession(
     long SpinWonCoins,
     long FreeWonCoins,
     long WonCoins,
-    bool Starved);
+    bool Starved,
+    long AimCoins = 0);
 
 /// <summary>What one step shows: the step it played and the session after it.</summary>
 public sealed record AztecShown(PlayCommand Command, AztecStage Stage, AztecSession After);
@@ -179,18 +203,26 @@ public sealed class AztecGame : ICc30Slot
     /// </summary>
     public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
 
-    /// <summary>What an operator may order of a paid spin (<see cref="AztecOrders"/>); both fit every PLAIN bet of the ladder.</summary>
+    /// <summary>
+    /// What an operator may order of a paid spin (<see cref="AztecOrders"/>); each fits every PLAIN bet of the ladder. None
+    /// carries a tier: this version has no jackpot, so there is no pool to name, and the three big wins are three KINDS —
+    /// a tier here would read as "hũ GRAND" on a page for a game that pops nothing.
+    /// </summary>
     public IReadOnlyList<Cc30SlotOrder> Orders { get; } =
     [
         new(AztecOrders.FreeGame, null),
+        new(AztecOrders.SuperMegaWin, null),
+        new(AztecOrders.MegaWin, null),
+        new(AztecOrders.BigWin, null),
         new(AztecOrders.Nothing, null),
     ];
 
     /// <summary>
-    /// Both orders fit every plain bet: no plain bet of this version plays differently from another. 🔴 Neither fits a BOUGHT
+    /// Every order fits every plain bet: no plain bet of this version plays differently from another. 🔴 None fits a BOUGHT
     /// spin (<see cref="BuyExtraLevel"/>): the free round is what the player has just paid <see cref="BuyPrice"/> spins for,
-    /// so "pay nothing" would take the purchase and "free round" is what the spin does anyway. An order that does not fit is
-    /// not swallowed — the family leaves it waiting for a spin it fits — so it is still there for the next plain spin.
+    /// so "pay nothing" would take the purchase, "free round" is what the spin does anyway, and a big win ordered of it would
+    /// be a round the house sold and then paid for twice over. An order that does not fit is not swallowed — the family
+    /// leaves it waiting for a spin it fits — so it is still there for the next plain spin.
     ///
     /// 🔴 This is about ORDERS, not the auto-lose, which does reach a bought spin (see <see cref="Spin"/> and
     /// <see cref="AztecSession.Starved"/>): an order names one spin and a bought one is not it, while the auto-lose is a rate
@@ -202,7 +234,7 @@ public sealed class AztecGame : ICc30Slot
         return Ladder.At(bet.BetLevel, bet.ExtraLevel) == bet
             && bet.ExtraLevel == PlainExtraLevel
             && order.Tier is null
-            && order.Kind is AztecOrders.FreeGame or AztecOrders.Nothing;
+            && (order.Kind is AztecOrders.FreeGame or AztecOrders.Nothing || AztecOrders.IsBigWin(order.Kind));
     }
 
     /// <summary>
@@ -240,16 +272,27 @@ public sealed class AztecGame : ICc30Slot
             }
         }
 
+        // Every cell a box covers is marked, and a GOLD box's cells are marked a second time: an operator's page frames the one
+        // in silver and the other in gold, which is the difference the player sees and the difference that matters (a gold box
+        // turns into a Wild when it wins, a silver one only turns gold).
         var marks = new SortedSet<int>();
+        var gilt = new SortedSet<int>();
         foreach (var box in stage.Boxes)
         {
             for (var row = box.Bottom; row < box.Bottom + box.Height; row++)
             {
                 marks.Add(Drawn(box.Reel, row, rows));
+                if (box.BoxType == AztecBox.Gold)
+                {
+                    gilt.Add(Drawn(box.Reel, row, rows));
+                }
             }
         }
 
-        return new Cc30SlotGrid(AztecBoard.Reels, rows, cells, [.. lit], [.. marks], stage.SpinType is AztecSpinTypes.FreeSpin or AztecSpinTypes.FreeCascade);
+        return new Cc30SlotGrid(
+            AztecBoard.Reels, rows, cells, [.. lit], [.. marks],
+            stage.SpinType is AztecSpinTypes.FreeSpin or AztecSpinTypes.FreeCascade,
+            [.. gilt]);
 
         static int Drawn(int reel, int row, int rows) => (reel * rows) + 1 + (AztecBoard.Rows - 1 - row);
     }
@@ -307,16 +350,26 @@ public sealed class AztecGame : ICc30Slot
         }
 
         // 🔴 A bought spin opens the round whatever else happens to it, the auto-lose included: the Scatters are laid on its
-        // board so the board tells the player the truth about the round they paid for.
-        var plant = bought || kind == AztecOrders.FreeGame ? AztecOdds.ScattersForFree : 0;
+        // board so the board tells the player the truth about the round they paid for. A big win ordered of a spin opens the
+        // round too — that is where a win of tens of bets comes from in this game, the multiplier being kept for the round.
+        var plant = bought || kind == AztecOrders.FreeGame || AztecOrders.IsBigWin(kind) ? AztecOdds.ScattersForFree : 0;
         var starved = bought && kind == AztecOrders.Nothing;
+
+        // What the ordered win owes, in coins: a bet is CoinsASpin coins, so "ten times the bet" is ten times that.
+        var aim = AztecOrders.AimBets(kind) is { } bets ? checked((long)bets * CoinsASpin) : 0L;
+
+        // 🔴 An aim of 0 draws exactly as before and asks the random source for nothing more: the spins of every player who
+        // was never ordered a big win, and every session stored before the aim existed, are untouched by this.
         var board = kind == AztecOrders.Nothing
             ? AztecFill.Losing(random, false, plant)
-            : AztecFill.Opening(random, false, plant);
+            : aim > 0
+                // The paid spin aims at its share of the round, counting itself among the spins that pay it.
+                ? AztecFill.Aimed(random, false, plant, aim / (AztecOdds.FreeSpins + 1), AztecOdds.BaseMultiplier)
+                : AztecFill.Opening(random, false, plant);
         var opened = new AztecSession(
             bet.BetLevel, bet.ExtraLevel, AztecPhase.Cascade,
             board.Main, board.Top, board.Boxes, [], [],
-            false, 0, 0, AztecOdds.BaseMultiplier, 0, 0, 0, 0, starved);
+            false, 0, 0, AztecOdds.BaseMultiplier, 0, 0, 0, 0, starved, aim);
         return Played(bet, opened, PlayCommand.NormalSpin, AztecSpinTypes.NormalSpin, true, source, random);
     }
 
@@ -337,9 +390,26 @@ public sealed class AztecGame : ICc30Slot
 
             case AztecPhase.FreeSpin when command == PlayCommand.FreeSpin:
             {
+                // The multiplier this spin runs at: a round keeps what it climbed to, and only its first spin sets it.
+                var at = session.Free ? session.Multiplier : AztecOdds.FreeMultiplier;
+
                 // 🔴 A starved session bought its round under an auto-lose: it keeps every spin it paid for and not one of
                 // them pays or retriggers, so its boards are drawn until they pay nothing.
-                var board = session.Starved ? AztecFill.Losing(random, true) : AztecFill.Opening(random, true);
+                //
+                // 🔴 A round that still owes an ordered big win draws for it instead: this spin aims at its share of what is
+                // left, and the round's LAST spin is given the Scatters as well, which retriggers it. That is what makes the
+                // promise good — a round cannot run out of spins while it still owes — and it is the game's own mechanism,
+                // not a new one: four Scatters on a free spin's board buy another ten, as they do for any player.
+                var owed = session.AimCoins;
+                var board = session.Starved
+                    ? AztecFill.Losing(random, true)
+                    : owed > 0
+                        ? AztecFill.Aimed(
+                            random, true,
+                            session.FreeLeft <= 1 ? AztecOdds.ScattersForFree : 0,
+                            ((owed + session.FreeLeft) - 1) / session.FreeLeft,
+                            at)
+                        : AztecFill.Opening(random, true);
                 var spinning = session with
                 {
                     Phase = AztecPhase.Cascade,
@@ -351,7 +421,7 @@ public sealed class AztecGame : ICc30Slot
                     Free = true,
                     FreeLeft = session.FreeLeft - 1,
                     // The round starts at two and KEEPS what it climbs to: only the first spin of a round sets it.
-                    Multiplier = session.Free ? session.Multiplier : AztecOdds.FreeMultiplier,
+                    Multiplier = at,
                     Cascades = 0,
                     SpinWonCoins = 0,
                 };
@@ -411,6 +481,7 @@ public sealed class AztecGame : ICc30Slot
             Multiplier = Math.Min(multiplier + step, AztecOdds.MostMultiplier),
             Cascades = cascades,
             SpinWonCoins = checked(before.SpinWonCoins + coins),
+            AimCoins = Math.Max(0, before.AimCoins - coins),
             FreeWonCoins = before.Free ? checked(before.FreeWonCoins + coins) : before.FreeWonCoins,
             WonCoins = checked(before.WonCoins + coins),
         };

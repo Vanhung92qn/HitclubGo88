@@ -179,6 +179,22 @@ const VERSIONS = {
     // key names the level (9775_4_GRAND, as the recording holds it).
     poolsSay: 'thirteen, the GRAND of each of the thirteen bet levels',
   },
+  635: {
+    name: 'Kho Báu Aztec (Hitclub/Go88)',
+    orders: [
+      'Vòng quay miễn phí (10 lượt) — chỉ lượt thường',
+      'Vòng miễn phí, thắng từ 50× cược (SUPER MEGA WIN) — chỉ lượt thường',
+      'Vòng miễn phí, thắng từ 35× cược (MEGA WIN) — chỉ lượt thường',
+      'Vòng miễn phí, thắng từ 10× cược (BIG WIN) — chỉ lượt thường',
+      'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)',
+    ],
+    // 🔴 No jackpot here either (as 633), so the order laid is one of the game's own: the richest big win, which carries no
+    // tier - the three big wins are three KINDS, the client's own banners, not a ladder of pools (AztecOrders).
+    pop: { kind: 5, tier: null, label: 'Vòng miễn phí, thắng từ 50× cược (SUPER MEGA WIN) — chỉ lượt thường' },
+    // V1105 writes no game.cc30_slot_pool row: the lobby tile gp-slot-aztec names no pool at either portal and the client
+    // carries no jackpot class (docs/cong/go88/THIET-KE-SLOT-AZTEC.md §6).
+    poolsSay: null,
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);
@@ -305,7 +321,10 @@ const pageState = (page) => page.evaluate(() => {
         gamble: row.dataset.gamble === '1',
         codes,
         lit: row.querySelectorAll('.cc-grid .on').length,
-        marks: row.querySelectorAll('.cc-grid .cc-mark').length,
+        // A marked cell wears the version's sub-symbol (the Witcher's swords) OR is framed as a tall box (Kho Báu Aztec),
+        // and a box the game has turned gold is framed a second way: both are marks, counted here as the server counts them.
+        marks: row.querySelectorAll('.cc-grid .cc-mark, .cc-grid .cc-cell.boxed').length,
+        gilt: row.querySelectorAll('.cc-grid .cc-cell.boxed.gold').length,
         broken: pictures.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.getAttribute('src')),
       };
     }),
@@ -465,6 +484,7 @@ async function run(page, dir) {
       return !grid || grid.cells.length !== grid.reels * grid.rows
         || grid.cells.filter((code) => code !== 0).join(',') !== drawnSession.codes.join(',')
         || grid.marks.length !== drawnSession.marks
+        || (grid.gilt ?? []).length !== drawnSession.gilt
         || drawnSession.broken.length > 0;
     });
     const gambles = played.sessions.filter((s) => s.gamble).length;
@@ -499,7 +519,11 @@ async function run(page, dir) {
 
   // 9. On a phone.
   await page.setViewportSize({ width: 390, height: 844 });
-  const back = await until(() => pageState(page).then((s) => (drawn(s) && s.pools.length === wanted.length ? s : null)), STEP_MS, 500);
+  // 🔴 A version with no jackpot draws ONE line where the others draw a row a pool ("Game này không có hũ."), so the count to
+  // wait for is the books' rows for a version that has pools and that one line for a version that has none - waiting for 0 rows
+  // on a version with no pools would never arrive.
+  const poolLines = HAS_POOLS ? wanted.length : 1;
+  const back = await until(() => pageState(page).then((s) => (drawn(s) && s.pools.length === poolLines ? s : null)), STEP_MS, 500);
   step('back on the page at 390 px, it reads its pools again', Boolean(back), null);
   const narrow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
   step('at 390 px the page is no wider than the screen', narrow.page <= narrow.screen, narrow);

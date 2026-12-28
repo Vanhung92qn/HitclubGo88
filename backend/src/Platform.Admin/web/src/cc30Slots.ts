@@ -49,6 +49,11 @@ export interface Cc30SlotArt {
   blank?: number[]
   /** The sub-symbol a grid marks cells with (the Witcher's twin swords), as marks names them. */
   mark?: { file: string; name: string }
+  /**
+   * A version whose marked cells are TALL BOXES rather than a sub-symbol: the page frames them instead of drawing a corner
+   * picture, in gold for the cells the grid also lists in gilt. The two strings say what each kind is, for the cell's tooltip.
+   */
+  boxes?: { silver: string; gold: string }
 }
 
 export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
@@ -456,6 +461,48 @@ export const CC30_SLOTS: Readonly<Record<number, Cc30SlotName>> = {
         10: 'Bích (1-2-3-5 xu)',
       },
       mark: { file: 'mark.png', name: 'Huy hiệu hệ số — chỉ có ở vòng miễn phí, nhân đường trả đi qua ô này (×2 … ×10 theo số Scatter đã gom)' },
+    },
+  },
+  635: {
+    name: 'Kho Báu Aztec (Hitclub/Go88)',
+    // The yellow mask: the game's dearest symbol and the one that still reads at badge size (the card ranks do not).
+    badge: '/cc30/635/symbol-200.png',
+    rtp: 95.14,
+    rtpSource: 'AztecRtpTests: 95,14 % lượt thường trên 1.000.000 lượt ở mức cược 4, và 95,32 % cho vòng MUA (50× cược) trên 100.000 lượt — bản này KHÔNG có hũ, nên đây là tất cả',
+    // 🔴 Lệnh nào cũng chỉ áp cho lượt THƯỜNG. Lượt MUA (bậc phụ 2) đã trả 50 lần cược để có vòng miễn phí nên không nhận lệnh
+    // nào; lệnh đang chờ vẫn nằm đó cho lượt thường kế tiếp, không bị ăn mất (AztecGame.Fits). Auto thua thì KHÁC: nó vẫn bắt
+    // lượt mua, và lượt ấy vẫn mở đủ vòng đã bán nhưng không vòng nào ăn gì (AztecSession.Starved).
+    //
+    // Ba lệnh thắng lớn là ba bậc biểu ngữ của chính client (winThresholds 10 / 35 / 50 lần cược): mỗi lệnh mở vòng miễn phí
+    // rồi rút cho tới khi CẢ VÒNG trả ít nhất chừng ấy — là SÀN, không phải trần.
+    orders: {
+      '1': 'Vòng quay miễn phí (10 lượt) — chỉ lượt thường',
+      '5': 'Vòng miễn phí, thắng từ 50× cược (SUPER MEGA WIN) — chỉ lượt thường',
+      '4': 'Vòng miễn phí, thắng từ 35× cược (MEGA WIN) — chỉ lượt thường',
+      '3': 'Vòng miễn phí, thắng từ 10× cược (BIG WIN) — chỉ lượt thường',
+      '2': 'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)',
+    },
+    art: {
+      dir: '/cc30/635',
+      // The gold of the game's own box frame (textures/symbols/frames/gold_top.png, rgb 250, 191, 61).
+      accent: '250, 191, 61',
+      symbols: {
+        2: 'Wild — thay mọi ký hiệu trừ Scatter; chỉ đứng ở cuộn 2 đến 5',
+        3: 'Scatter — đủ 4 cái: 10 vòng miễn phí, mỗi cái thừa thêm 2 vòng',
+        100: 'A (4-6-8-10 xu một cách)', 101: 'K (4-6-8-10 xu)', 102: 'Q (1-2-3-4 xu)',
+        103: 'J (1-2-3-4 xu)', 104: '10 (1-2-3-4 xu)',
+        200: 'Mặt nạ vàng — đắt nhất (3-4-5-6 cuộn: 30-40-60-80 xu một cách)',
+        201: 'Mặt nạ đỏ (20-25-50-70 xu)',
+        202: 'Đầu thần hồng, mào vàng (10-25-40-60 xu)',
+        203: 'Rắn thần tím (8-15-20-30 xu)',
+        204: 'Huy hiệu đá xanh (6-10-12-15 xu)',
+        205: 'Bùa đá xanh lá (6-10-12-15 xu)',
+      },
+      // The tall boxes: two to four cells of one reel, which the page frames rather than wearing a corner picture.
+      boxes: {
+        silver: 'Khung bạc — thắng một lần thì thành khung vàng',
+        gold: 'Khung vàng — thắng một lần nữa thì cả khối thành Wild',
+      },
     },
   },
 }

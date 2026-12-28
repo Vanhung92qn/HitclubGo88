@@ -4021,6 +4021,8 @@ export interface Cc30SlotGrid {
   lit: number[]
   marks: number[]
   free: boolean
+  // Of marks, the cells the version marks a second way: Kho Báu Aztec's GOLD boxes against its silver ones. Empty for the rest.
+  gilt: number[]
 }
 
 // command: Games.Slots.Cc30.PlayCommand — 1 the paid spin, 3 a free spin. jackpotWon counts what the house added on top of the pool.

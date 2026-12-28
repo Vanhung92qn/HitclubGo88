@@ -176,6 +176,23 @@ public static class AztecOdds
     /// </summary>
     public const int LosingDraws = 10_000;
 
+    /// <summary>
+    /// What each big-win order guarantees, in BETS: the three tiers the client itself draws a banner for. Its own ladder is
+    /// <c>winThresholds = [2, 5, 10, 35, 50]</c> (T776/C6_AZTEC_GameManager.ts:41, read at <c>:777-786</c>
+    /// <c>resolveWinTier</c>), and only the last three have banner art — <c>big_win</c>, <c>mega_win</c>, <c>supermega_win</c>
+    /// (T781/C6_AZTEC_WinAnimation.ts:19-24, named in T777/C6_AZTEC_Domain.ts:11-18). So an operator orders the win the
+    /// player SEES a banner for, and the order promises the floor of that banner, never a ceiling.
+    /// </summary>
+    public static readonly IReadOnlyList<int> AimBets = [10, 35, 50];
+
+    /// <summary>
+    /// The most boards a spin aiming at a big win may be drawn before it settles for the richest it drew. A board that pays
+    /// at all is common and the aim of one spin is a share of the round's, so the first draws usually serve; the budget is
+    /// here so that a spin can never hang, and the free round's own retrigger (see <see cref="AimBets"/>) is what carries a
+    /// round whose draws all fell short.
+    /// </summary>
+    public const int AimedDraws = 2_000;
+
     // ----- drawing -------------------------------------------------------------------------------------------------------
 
     /// <summary>One draw of a weighted list: the index drawn, its chance being its weight over the total.</summary>

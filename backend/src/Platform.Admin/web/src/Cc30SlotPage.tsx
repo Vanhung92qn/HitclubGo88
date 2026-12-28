@@ -79,6 +79,7 @@ const NO_CELL = 0
 function Grid({ art, grid, big }: { art: Cc30SlotArt; grid: api.Cc30SlotGrid; big?: boolean }): ReactNode {
   const lit = new Set(grid.lit)
   const marks = new Set(grid.marks)
+  const gilt = new Set(grid.gilt ?? [])
   return (
     <div className={`cc-grid${big ? ' big' : ''}`} style={vars({ '--cc-rows': grid.rows })}>
       {Array.from({ length: grid.reels }, (_, reel) => {
@@ -106,9 +107,13 @@ function Grid({ art, grid, big }: { art: Cc30SlotArt; grid: api.Cc30SlotGrid; bi
             {cells.map((at) => {
               const code = grid.cells[at]
               const symbol = code === undefined ? { src: '', name: '?' } : cc30Symbol(art, code, reel)
+              // A version that frames its marked cells (Kho Báu Aztec's tall boxes) says so in its art block, and the gold ones
+              // come marked a second way. A version that declares no boxes draws its marks exactly as it always did.
+              const boxed = art.boxes && marks.has(at) ? (gilt.has(at) ? 'gold' : 'silver') : null
+              const says = boxed ? `${symbol.name} · ${art.boxes![boxed]}` : symbol.name
               return (
-                <div className={`cc-cell${lit.has(at) ? ' on' : ''}`} key={at} title={symbol.name} data-code={code}>
-                  {symbol.src ? <img src={symbol.src} alt={symbol.name} /> : null}
+                <div className={`cc-cell${lit.has(at) ? ' on' : ''}${boxed ? ` boxed ${boxed}` : ''}`} key={at} title={says} data-code={code}>
+                  {symbol.src ? <img src={symbol.src} alt={says} /> : null}
                   {marks.has(at) && art.mark ? <img className="cc-mark" src={`${art.dir}/${art.mark.file}`} alt={art.mark.name} title={art.mark.name} /> : null}
                 </div>
               )

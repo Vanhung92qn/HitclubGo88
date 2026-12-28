@@ -1,7 +1,8 @@
 # Thiết kế: Kho Báu Aztec (`gps_aztec`, mã chuẩn 635)
 
-Ngày: 2026-12-28 · Trạng thái: ĐANG DỰNG (gói 1 chat 53 đợt 4) — luật thuần, phép đo tỉ lệ trả, khung dây, cửa C6,
-migration V1105, sảnh/lịch sử đã xong; công tắc `game.game_switch` 635 **ĐÓNG** khi tạo, mở cùng bản client mang vá AZ1.
+Ngày: 2026-12-28 · Trạng thái: **XONG gói 1 + gói 2** (chat 53 đợt 4) — luật thuần, phép đo tỉ lệ trả, khung dây, cửa C6,
+migration V1105, sảnh/lịch sử, lệnh thắng lớn theo bậc và trang quản trị trong mục Slot; công tắc `game.game_switch` 635
+**ĐÓNG** khi tạo, mở cùng bản client mang vá AZ1.
 
 Mục lục: 1 Phạm vi · 2 Luật · 3 Bảng trả · 4 Tỉ lệ trả — trọng số và phép đo · 5 Phanh · 6 Tiền và bảng DB ·
 7 Trang quản trị · 8 Test
@@ -247,20 +248,71 @@ nhánh này phải **rebase lên main** trước khi gộp để mang bản vá 
 
 ## 7. Trang quản trị (gói 2)
 
-Vỏ chung của mục Slot (`Platform.Admin/web/src/cc30Slots.ts`), sân khấu theo màu của game (ảnh lấy từ `textures/`), lưới
-6 × 5 cộng hàng trên, hộp bạc/vàng vẽ đúng chiều cao. Lệnh:
+Vỏ chung của mục Slot (`Platform.Admin/web/src/cc30Slots.ts` + `Cc30SlotPage.tsx`), sân khấu theo màu của game (vàng khung
+hộp `250, 191, 61`), lưới 6 × 5 cộng hàng trên **chỉ ở bốn cuộn giữa**, hộp bạc/vàng vẽ đúng chiều cao. Lệnh:
 
 | Lệnh | `AztecOrders` | Hiệu lực |
 |---|---|---|
 | Mở vòng miễn phí | `FreeGame` = 1 | Đặt 4 Scatter lên bàn mở màn của vòng quay **thường** kế tiếp; bàn vẫn được rút chứ không bị giữ, nên nó có thể trả tiền, chạy tầng rơi và nổ lại |
-| Thắng lớn theo bậc | — | (gói 2) |
+| Thắng lớn 10× cược | `BigWin` = 3 | Mở vòng miễn phí rồi **rút cho tới khi cả vòng trả ít nhất 10 lần tiền cược** |
+| Thắng lớn 35× cược | `MegaWin` = 4 | Như trên, sàn 35 lần |
+| Thắng lớn 50× cược | `SuperMegaWin` = 5 | Như trên, sàn 50 lần |
 | Không trả gì | `Nothing` = 2 | Rút lại tới khi được một bàn không trả gì và dưới 4 Scatter |
+
+### 7.1 Ba bậc thắng lớn — lấy từ chính client
+
+Ba con số **không phải do ta chọn**: chúng là ba bậc biểu ngữ của client, `winThresholds = [2, 5, 10, 35, 50]`
+(`T776/C6_AZTEC_GameManager.ts:41`, dùng ở `:777-786`) với ba tấm ảnh `big_win` / `mega_win` / `supermega_win`
+(`T781/C6_AZTEC_WinAnimation.ts:19-24`) — `AztecOdds.AimBets = [10, 35, 50]`. Nên người chơi **thấy đúng cái biểu ngữ**
+mà nhà quản trị đã đặt. Mã lệnh là `kind` 3/4/5 với `Tier = null`: 635 **không có hũ** nào để xếp bậc, nên mượn
+`JackpotTier` của họ slot là sai chỗ.
+
+🔴 Sàn, không phải trần: lệnh hứa "ít nhất chừng ấy". Vòng trả nhiều hơn là chuyện bình thường, và nhãn trên trang quản trị
+nói đúng chữ "từ … trở lên".
+
+Lời hứa được giữ bằng **hai lớp**, mỗi lớp một bài test riêng (chủ trương của lead 28/12: giữ cả hai, vì lời hứa chắc quan
+trọng hơn việc một phép đột biến riêng lẻ làm đỏ):
+
+1. **Rút lại** (`AztecFill.Aimed`): bàn mở màn và từng vòng miễn phí được rút cho tới khi nó trả đủ **phần còn nợ chia cho
+   số vòng còn lại** (`AztecSession.AimCoins` trừ dần theo từng bước đã trả), tối đa `AztecOdds.AimedDraws` = 2.000 lần rút
+   rồi lấy bàn giàu nhất đã thấy.
+2. **Cắm Scatter cho vòng miễn phí CUỐI mà còn nợ**: vòng ấy nhận đủ 4 Scatter ⇒ nổ lại, thêm 10 vòng nữa để trả nốt. Đây
+   là chốt chặn: không có nó thì một chuỗi rút xui vẫn kết thúc thiếu.
+
+Đột biến đã đo (mỗi lần dựng `--no-incremental`, khôi phục bằng cách **ghi tệp mới** để mtime không cũ hơn DLL):
+
+| Bỏ gì | Kết quả |
+|---|---|
+| Chỉ bỏ lớp 1 (rút lại) | Lời hứa vẫn đạt ở các hạt giống ấy, nhưng vòng dài ra: 34 bước trung bình / 74 bước dài nhất (trần 28/70) ⇒ bài "một vòng đòi mức giàu nhất xong trong dúm bước" **ĐỎ** |
+| Chỉ bỏ lớp 2 (cắm Scatter) | Bài chốt chặn **ĐỎ**: "vòng miễn phí cuối còn nợ mang 0 Scatter" |
+| Bỏ **cả hai** | Chính lời hứa gãy: *"Kind 3 promised 10 bets (100000) and the round paid 98000 over 16 steps"* |
+
+🔴 **Không lệnh ⇒ không tốn một lần gọi RNG nào thêm**: `AimCoins` = 0 thì đường rút y như trước, và có bài so hai bộ sinh
+sau cả một vòng — chúng vẫn **cùng một bước**. Phiên cũ đã lưu trong DB đọc lại được: JSON không có `AimCoins` ⇒ 0 ⇒ chơi
+y hệt (`AztecGame.Json` bỏ qua thuộc tính chỉ-đọc, nên trường lưu tên PascalCase `"AimCoins"`).
+
+🔴 Không cần migration mới: `ck_cc30_slot_force_kind CHECK (kind BETWEEN 1 AND 99)` (V280:267) đã nhận 3/4/5. Số **V1106**
+cấp cho làn này **không dùng**, trả lại.
+
+### 7.2 Lưới trên trang: hộp cao được VẼ KHUNG
+
+Các game khác đánh dấu ô đặc biệt bằng một ảnh góc (`.cc-mark`). Hộp của Aztec cao 2–4 ô của **một** cuộn, nên trang
+**tô khung** quanh khối: `Cc30SlotGrid.Gilt` (thành viên thứ 7 của bản ghi, chỉ Aztec dùng) nói ô nào thuộc hộp **vàng**,
+`Marks` nói ô nào thuộc hộp nói chung; CSS `.cc-cell.boxed` tô bạc, `.cc-cell.boxed.gold` tô vàng. Không chép thêm ảnh nào
+cho khung: màu đo từ chính `textures/symbols/frames/silver_top.png` (202, 214, 221) và `gold_top.png` (250, 191, 61).
+
+13 ảnh ký hiệu chép **nguyên byte** từ bản client vào `Platform.Admin/web/public/cc30/635/` (196 KB), kèm
+`SOURCES.md` ghi sha256, kích thước và **ba bước tra tên của client** (`symbolIdToCode` FAA:113-143 → `symbolCodeToName`
+RBV:240-270 → `SymbolDefinitions` theo tên, RBV:53-59) cùng hai ngoại lệ (Wild không khai `icon` ⇒ lấy `frames/wild_x1.png`;
+Scatter lấy `icons/scatter_ic.png`).
+
+### 7.3 Auto thua
+
+`levers.AutoLoseBp`, phần vạn. 🔴 Vòng đã mua bị auto thua bắt vẫn **mở** vòng miễn phí và chơi đủ số spin, vòng ấy chỉ
+không trả gì (`AztecSession.Starved`).
 
 🔴 Không lệnh nào hợp với cược **đã mua**: một vòng đã trả tiền không phải để nhà quản trị sắp đặt. Lệnh đặt nhầm lên đó bị
 **từ chối** chứ không bị âm thầm bỏ (CLAUDE.md §3.2 quy tắc 16). Lệnh không hợp thì **chờ** vòng quay thường kế tiếp.
-
-Auto thua: `levers.AutoLoseBp`, phần vạn. 🔴 Vòng đã mua bị auto thua bắt vẫn **mở** vòng miễn phí và chơi đủ số spin,
-vòng ấy chỉ không trả gì (`AztecSession.Starved`).
 
 ---
 
@@ -268,10 +320,15 @@ vòng ấy chỉ không trả gì (`AztecSession.Starved`).
 
 | Bài | Ở đâu | Chứng minh gì |
 |---|---|---|
-| `AztecRulesTests` (17 bài) | `tests/Games.Slots.Tests` | Số cách 2.025–32.400 · tiền = bảng × cách × hệ số · chuỗi bắt từ trục trái nhất · Wild thay mọi thứ trừ Scatter và không tự trả · hộp cao đếm là một ký hiệu · bạc→vàng→Wild→nổ · hộp không thắng thì y nguyên · rơi theo từng đoạn của trục · Scatter không ra từ phần lấp, không ở hàng trên · 4 Scatter = 10 spin, mỗi Scatter thừa +2, nổ lại · hệ số +1 / +2 và vòng miễn phí GIỮ · vòng mua 50× · lệnh và auto thua · hộp không dời chỗ · khung một bước cộng đúng |
+| `AztecRulesTests` (18 bài) | `tests/Games.Slots.Tests` | Số cách 2.025–32.400 · tiền = bảng × cách × hệ số · chuỗi bắt từ trục trái nhất · Wild thay mọi thứ trừ Scatter và không tự trả · hộp cao đếm là một ký hiệu · bạc→vàng→Wild→nổ · hộp không thắng thì y nguyên · rơi theo từng đoạn của trục · Scatter không ra từ phần lấp, không ở hàng trên · 4 Scatter = 10 spin, mỗi Scatter thừa +2, nổ lại · hệ số +1 / +2 và vòng miễn phí GIỮ · vòng mua 50× · lệnh và auto thua · hộp không dời chỗ · khung một bước cộng đúng · lưới cho trang quản trị đánh dấu MỌI hộp và tô vàng đúng những hộp vàng |
 | `AztecRtpTests` (3 bài) | `tests/Games.Slots.Tests` | §4.3; và mọi bậc cược trả như nhau |
+| `AztecBigWinTests` (7 bài) | `tests/Games.Slots.Tests` | §7.1: cả ba bậc đều vượt sàn trong 200 vòng mỗi bậc · lệnh mở vòng miễn phí và kéo dài nó · vòng đòi mức giàu nhất xong trong ≤ 28 bước trung bình / 70 bước dài nhất · chốt chặn cắm Scatter chỉ cho vòng cuối còn nợ · **không lệnh thì hai bộ sinh vẫn cùng bước** · phiên cũ không có `AimCoins` đọc lại được · mỗi `kind` hợp mọi cược thường, không hợp cược mua, không bậc hũ |
+| `Cc30SlotGridTests` (20 bài) | `tests/Games.Slots.Tests` | Lưới của MỌI bản slot cc30 đúng hình, và mọi ô `Gilt` đều nằm trong `Marks` |
 | `AztecFramesTests` (11 bài) | `tests/Platform.GameHost.Tests/Slots` | Từng ô của khung so với `C6_AZTEC_FullApiAdapter.ts` (hợp đồng dây §4) |
 | `AztecSchemaTests` | `tests/Platform.Ledger.Tests/Cc30Slot` | Trên PostgreSQL thật: công tắc đóng, `session_game` có, `lease` không, `cc30_slot_version` có, không hũ, không phiên, không carry |
 | `GameSwitchTests`, `Cc30SlotVersionTests`, `MaintenanceWordsTests`, `GenBAllGamesGuardTests`, `WireDialectTests` | nhiều nơi | Các bảng đếm toàn cụm (74 → 75 công tắc) |
 | `GameHostCompositionTests` | `tests/Platform.GameHost.Tests/Composition` | Cửa C6 cắm đúng chỗ, cấu hình Sunwin **không đổi một byte** |
+| `Cc30SlotAdminTests` (7 bài), `SlotSectionAdminTests` (5 bài) | `tests/Platform.Identity.Tests` | Trang quản trị của họ: mục Slot liệt kê đủ bản, lệnh/auto thua đi đúng đường |
 | `genb-aztec-flow.mjs` | `e2e/` | Chơi thật trên client thật, hai cổng (gói 1, mục cuối) |
+| `cc30slot-admin.mjs` với `E2E_CC30_GAME=635` | `e2e/` | Trang quản trị 635 trong trình duyệt thật: **21/21** — không hũ nên một dòng "Game này không có hũ.", đúng năm lệnh của bản này theo thứ tự, một lệnh đặt rồi huỷ, auto thua lưu từ trang của nó, 12 phiên vẽ đúng lưới máy chủ gửi (hộp đếm bằng khung chứ không phải ảnh góc), ở 390 px không tràn |
+| `genb-aztec-flow.mjs` phase `aztec-soak` | `e2e/` | Chơi dài, **23/23 trên go88**: 60 vòng liên tiếp **không một lệnh nào** trong sách (`ordersEverLaid` = 0), 143 bước, 3 vòng mua (vòng 8, 30, 52) đều lấy 50× cược và chơi hết 10 lượt miễn phí, 2 vòng bị tải lại trang giữa chừng đều chơi nốt; mỗi vòng: sổ cái nhúc nhích đúng cược và thắng của chính vòng ấy, nhãn ví = sổ cái, không `[C6_AZTEC] Skip`, không ném, không lỗi console, không 4xx/5xx. 🔴 Chạy **lượt riêng**: `aztec-flow` cố ý tiêu sạch ví ở bước 9 |

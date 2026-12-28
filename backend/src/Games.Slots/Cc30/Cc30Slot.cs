@@ -58,7 +58,20 @@ public sealed record Cc30SlotOrder(short Kind, JackpotTier? Tier);
 /// that shows none. Never a cell that is not there.
 /// </param>
 /// <param name="Free">Whether this grid is a free spin's rather than the paid spin's.</param>
-public sealed record Cc30SlotGrid(int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free)
+/// <param name="Gilt">
+/// Of the cells in <paramref name="Marks"/>, the ones the version marks a SECOND way — Kho Báu Aztec's gold boxes, which turn
+/// into a Wild when they win, against its silver ones, which only turn gold (docs/cong/go88/THIET-KE-SLOT-AZTEC.md §3). Null or
+/// empty for every version that marks its cells one way only, which is all the rest; a page that knows nothing of it draws the
+/// marks as it always did.
+/// </param>
+public sealed record Cc30SlotGrid(
+    int Reels,
+    int Rows,
+    IReadOnlyList<short> Cells,
+    IReadOnlyList<int> Lit,
+    IReadOnlyList<int> Marks,
+    bool Free,
+    IReadOnlyList<int>? Gilt = null)
 {
     /// <summary>
     /// 🔴 The code of a cell a reel does not have, for a version whose reels are not all the same height. A page draws nothing

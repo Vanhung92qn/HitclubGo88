@@ -534,6 +534,69 @@ public sealed class AztecRulesTests
         }
     }
 
+    /// <summary>
+    /// The grid an operator's page is given (<see cref="ICc30Slot.ReadGrid"/>): six reels of SIX rows, row 0 the top row — which
+    /// only the middle four reels have, the outer two carrying <see cref="Cc30SlotGrid.NoCell"/> there — every cell of a tall box
+    /// marked, and the cells of a GOLD box marked a second time, which is how the page frames the two apart.
+    /// </summary>
+    [Fact]
+    public void The_grid_an_operators_page_draws_marks_every_box_and_gilds_the_gold_ones()
+    {
+        var game = new AztecGame();
+        var bet = Bet(AztecGame.BuyExtraLevel);
+        var random = new Xoshiro(63_5_117);
+        var silvers = 0;
+        var golds = 0;
+        for (var session = 0; session < 200 && (silvers == 0 || golds == 0); session++)
+        {
+            var step = game.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
+            while (true)
+            {
+                var stage = AztecGame.ReadShown(step.Shown).Stage;
+                var grid = game.ReadGrid(step.Shown)!;
+                Assert.Equal((AztecBoard.Reels, AztecBoard.Rows + 1), (grid.Reels, grid.Rows));
+
+                // The top row is the middle four reels' alone.
+                for (var reel = 0; reel < AztecBoard.Reels; reel++)
+                {
+                    var top = grid.Cells[reel * grid.Rows];
+                    Assert.Equal(AztecBoard.HasTop(reel), top != Cc30SlotGrid.NoCell);
+                }
+
+                var marked = stage.Boxes.Sum(box => box.Height);
+                var gilded = stage.Boxes.Where(box => box.BoxType == AztecBox.Gold).Sum(box => box.Height);
+                Assert.Equal(marked, grid.Marks.Count);
+                Assert.Equal(gilded, (grid.Gilt ?? []).Count);
+                Assert.All(grid.Gilt ?? [], cell => Assert.Contains(cell, grid.Marks));
+
+                // Every marked cell carries the symbol of the box it belongs to, which is what makes the frame read as a block.
+                foreach (var box in stage.Boxes)
+                {
+                    var symbol = stage.Main[AztecBoard.At(box.Reel, box.Bottom)];
+                    for (var row = box.Bottom; row < box.Bottom + box.Height; row++)
+                    {
+                        var at = (box.Reel * grid.Rows) + 1 + (AztecBoard.Rows - 1 - row);
+                        Assert.Contains(at, grid.Marks);
+                        Assert.Equal(symbol, grid.Cells[at]);
+                        Assert.Equal(box.BoxType == AztecBox.Gold, (grid.Gilt ?? []).Contains(at));
+                    }
+                }
+
+                silvers += stage.Boxes.Count(box => box.BoxType == AztecBox.Silver);
+                golds += stage.Boxes.Count(box => box.BoxType == AztecBox.Gold);
+                if (step.Next is not { } next)
+                {
+                    break;
+                }
+
+                step = game.Advance(step.State, next, 0, random)!;
+            }
+        }
+
+        // Both kinds were actually seen, or the test above has only been reading empty boards.
+        Assert.True(silvers > 0 && golds > 0, $"Boxes seen: {silvers} silver, {golds} gold.");
+    }
+
     // ----- the plumbing these properties are read through -------------------------------------------------------------
 
     /// <summary>Every bet level of the ladder, one-based as the ladder counts them.</summary>
