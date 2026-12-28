@@ -127,6 +127,12 @@
 //                       reenter-flow is genb-reenter-flow.mjs (every Ktek game with a scene of its own, on a login of its own: in from
 //                       its tile, out through its back button, in again with every picture alive, out again; E2E_REENTER names some of
 //                       them), each switch opened on this run's own database by the script;
+//                       slot-soak is genb-slot-soak.mjs (every cc30 slot, or those E2E_SOAK names, played for a long time on a login of
+//                       its own with the engine's clock run E2E_SOAK_SPEED times as fast (8): E2E_SOAK_SPINS paid spins (120), most the
+//                       server draws and the rest ordered into free rounds, jackpots and mini games or bought; what the books and the spin
+//                       button leave unmoved for E2E_SOAK_STALL seconds (45) is a stall, shot, and the page loaded again to see the round
+//                       go on; E2E_SOAK_RELOAD=n loads the page again in the middle of every n-th round (0, none); E2E_SOAK_CAP_MIN caps a
+//                       game's minutes (20)), each switch opened on this run's own database by the script;
 //                       cc30slot-admin is cc30slot-admin.mjs (the cc30 slot family's admin page, driven in a browser as plinko-admin is,
 //                       for the version E2E_CC30_GAME names — 620 by default: every pool of it at its seed, the orders the version
 //                       takes, one laid for the runner's player and cancelled again, no auto-lose control on the page, auto thua saved
@@ -352,6 +358,7 @@ const SCRIPTS = {
   'baccarat-flow': 'genb-baccarat-flow.mjs',
   'rongho3919-flow': 'genb-rongho3919-flow.mjs',
   'reenter-flow': 'genb-reenter-flow.mjs',
+  'slot-soak': 'genb-slot-soak.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
   'phone-flow': 'genb-phone-flow.mjs',
@@ -809,7 +816,7 @@ const password = `${crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-
 const worker = (...args) => spawnSync('dotnet', [dll('Platform.Worker'), ...args], {
   encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv,
 });
-const made = worker('create-account', username, password, `Genb${portal}`, TABLES ? runGame.coins : '5000000', '--owner-account');
+const made = worker('create-account', username, password, `Genb${portal}`, TABLES ? runGame.coins : phases.includes('slot-soak') ? '500000000' : '5000000', '--owner-account');
 if (made.status !== 0) {
   console.error(`FAIL create-account (${made.status}): ${(made.stdout ?? '').slice(-400)} ${(made.stderr ?? '').slice(-800)}`);
   process.exit(1);

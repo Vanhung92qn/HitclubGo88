@@ -63,6 +63,13 @@ Một lớp `ICc30SlotFrames` (`.../Cc30/ICc30SlotFrames.cs:13`): `Dialect`, `Po
 đang dở, của lịch sử (`getHistoryUserSpins`, `…Summary`, `…Details`), `BettingLines`. Phần vận chuyển, ví, chat, chống trùng: của
 họ, không chạm.
 
+Hai chỗ bản ghi mẫu thường **không có ca**, nên bài vàng xanh mà người chơi vẫn đứng hình:
+
+- 🔴 **Bản có nổ dây chuyền: `fg` phải có ở khung KẾT THÚC lượt tính tiền.** Client chỉ mở vòng miễn phí từ khung đó và không giữ gì
+  của khung trước. Lượt vừa trúng vòng vừa còn nổ thì gửi `fg` ở bước quay **và** ở bước rơi cuối cùng. 621 và 622 đã dính (28/12).
+- 🔴 **Khung nối lại có một hình cho MỖI trạng thái phiên có thể bị bỏ dở**: giữa chuỗi nổ của lượt tính tiền, giữa chuỗi nổ của
+  vòng miễn phí, giữa mini game… 633 bỏ dở trong vòng miễn phí từng làm client ném lỗi ở mọi bước sau đó (28/12).
+
 ## 5. Cắm vào host và sảnh
 
 | Tệp | Thêm gì |
@@ -220,6 +227,12 @@ Năm bẫy đã dính, đừng dính lại:
 4. **Đếm lượt miễn phí**: sổ ghi xong trước khi khung cuối tới bộ ghi ⇒ chờ đủ số khung rồi mới đếm.
 5. **`won` của phiên gồm cả tiền dòng lẫn hũ**: số nổ hũ phải tính `quỹ trước + ⌊cược × contribution_bp / 10000⌋`, đừng so `won`
    với riêng phần hũ mà `jpInfo` hay lịch sử kể.
+
+🔴 **Xong kịch bản của bản thì cho máy chơi dài**: phase `slot-soak` (`e2e/genb-slot-soak.mjs`), bản mới thêm một dòng vào `GAMES` của
+tệp đó. Kịch bản của bản chơi mỗi phần một lần, khoảng ba mươi lượt; trạng thái một trên tám mươi lượt mới gặp thì nó không bao giờ
+thấy. `E2E_SOAK=<gid> E2E_SOAK_SPINS=60 E2E_SOAK_RELOAD=6` mất 5–8 phút một slot (đồng hồ engine chạy nhanh 8 lần): đặt đủ mọi lệnh
+của bản, tải lại trang giữa ván, và đỏ khi client đứng yên trong lúc máy chủ còn chờ. Ba lỗi đứng hình của ngày 28/12 đều tìm ra
+bằng cách này hoặc bằng cách đọc client theo dấu nó để lại.
 
 ### 9.1 Trang admin của bản: dùng lại `e2e/cc30slot-admin.mjs`
 
