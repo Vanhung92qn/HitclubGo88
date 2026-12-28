@@ -299,8 +299,9 @@ async function logIn(page) {
 }
 
 // In from the lobby until the server has answered the join and the game's spin button is there: the splash some versions open on asks for
-// nothing until it is tapped (633), with the spin button already drawn behind it.
-async function enter(page, entry, joins) {
+// nothing until it is tapped (633), with the spin button already drawn behind it. A round left open comes back playing: a version that hides
+// its spin button inside the free round (633) never shows it then, and the books going on (goesOn) say as much.
+async function enter(page, entry, joins, goesOn = () => false) {
   const from = joins.count;
   const opened = await until(() => ev(page, (id) => window.__soak.openGame(id), entry.tile).catch(() => null), 30_000, 1_000);
   if (!opened) return { opened: null, there: false };
@@ -308,7 +309,7 @@ async function enter(page, entry, joins) {
   let nudgedAt = Date.now();
   const there = await until(async () => {
     last = await ev(page, (at) => window.__soak.look(at), entry.spin).catch(() => null);
-    if (last?.there && last.shown && joins.count > from) return last;
+    if (joins.count > from && ((last?.there && last.shown) || goesOn())) return last ?? {};
     if (Date.now() - nudgedAt > 3_000) { nudgedAt = Date.now(); await ev(page, () => window.__soak.nudge()).catch(() => null); }
     return null;
   }, 150_000, 500);
@@ -386,13 +387,14 @@ async function play(entry) {
     let leaves = 0;
     // The page loaded again, and the round the books hold goes on: a step taken, the session closed or the button free.
     const comeBack = async () => {
-      const back = await logIn(page) && (await enter(page, entry, joins)).there;
-      if (back) await ev(page, (times) => window.__soak.faster(times), SPEED);
+      if (!await logIn(page)) return false;
       const stood = booksOf(game);
-      return Boolean(back && await until(async () => {
-        const b = booksOf(game);
+      const goesOn = () => { const b = booksOf(game); return b.version !== stood.version || b.status === 2; };
+      await enter(page, entry, joins, goesOn);
+      await ev(page, (times) => window.__soak.faster(times), SPEED).catch(() => null);
+      return Boolean(await until(async () => {
         const seen = await ev(page, (p) => window.__soak.look(p), entry.spin).catch(() => null);
-        if (b.version !== stood.version || b.status === 2 || seen?.spinnable) return true;
+        if (goesOn() || seen?.spinnable) return true;
         await ev(page, () => window.__soak.nudge()).catch(() => null);
         return null;
       }, STALL_MS, 1_000));
