@@ -3,6 +3,58 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Bí Mật Cleopatra 9988 (630): trang quản trị và chơi thử (chat 46, gói 3)
+
+- **Một mục `630` ở `Platform.Admin/web/src/cc30Slots.ts`** và không gì khác: trang riêng dưới Chỉnh cầu, hàng ở Auto thua, tên và
+  huy hiệu trên mọi trang mục Slot đều dựng từ mục ấy. Không thêm endpoint ⇒ `Listings/Admin*.frozen.txt` không đổi. Bốn lệnh đúng
+  thứ tự `CleopatraOrders` (`1:4` nổ hũ GRAND, vòng miễn phí, bàn bonus, không trả gì); trang không có ô auto thua, chỉ hiện số.
+- **Mười bốn ảnh ký hiệu** chép **nguyên byte** vào `Platform.Admin/web/public/cc30/630/`, tổng **217.751 byte**; `SOURCES.md` ghi
+  nguồn, khung, px, byte, sha256 từng tệp. Bản Go88 giống hệt — đã băm đối chiếu **cả mười bốn**, khớp từng cái. Đã mở xem cả mười
+  bốn: không ảnh nào in thương hiệu nhà vận hành cũ.
+- 🔴 **Ô trống của bàn bonus cũng là một mã ký hiệu.** Bàn bonus trả mã `15` cho ô chưa mở, mà mã ấy không có ảnh nào — trang sẽ
+  xin `/cc30/630/symbol-15.png` và ăn 404. `Cc30SlotArt` nay có `blank?: number[]`; `cc30Symbol` trả `src: ''` cho mã trong danh
+  sách đó và chỉ vẽ tên. Các bản khác không khai thì không đổi gì.
+- **Mã 1 là PHARAOH, không phải Cleopatra**: đã mở xem từng ảnh — Cleopatra là mã 13, chính là Wild. Hằng số `Cleo` của
+  `CleopatraSymbols` đổi tên thành `Pharaoh` (9 chỗ) để tên trong mã khỏi nói sai hình.
+- 🔴 **Lượt nhân đôi không được tính vào tỉ lệ trả của máy.** `gg` là trò 100 % RTP ăn thua đôi; cộng chung thì tỉ lệ trả của 630
+  trôi về 100 % và che mất 95 % thật. `V1057` viết lại `game.admin_cc30_slot_board`: CTE `gambles` tách phiên có bước `command = 6`
+  ra khỏi `spins`, `bySource`/`days`/`players` chỉ đọc `spins`, thêm khối `gamble` {lượt, đặt, trả}, và mỗi dòng `recent` nói nó là
+  lượt quay hay lượt nhân đôi. Trang vẽ khối ấy thành ô KPI "Nhân đôi (tính riêng)" chỉ khi có lượt, cột mức cược của hàng nhân đôi
+  ghi "Nhân đôi", và hàng mang `data-gamble="1"` để bài chơi thử đọc được.
+  **Đột biến**: đổi `t.command = 6` thành `= 7` trong CTE `gambles` ⇒ `Cc30SlotAdminTests.The_board_leaves_a_gamble_round_out_of_the_machine…`
+  **đỏ** (`(0,0,0)` thay cho `(1, 316705, 633410)`), sáu bài kia vẫn xanh; khôi phục bằng ghi tệp mới rồi dựng lại `--no-incremental` ⇒ 7/7 xanh.
+- **`Cc30SlotGambleStoreTests`** (`Platform.Ledger.Tests`, PostgreSQL thật): thắng và thua chỉ chuyển đúng khoản đặt; gửi lại cùng
+  lệnh trên socket cũ lẫn socket mới đều trả bước đã ghi; hai lượt đua nhau trên một chuỗi thắng; phiên cũ hơn phiên mới nhất bị
+  từ chối `Busy` và không ghi gì; mọi cửa từ chối đều không ghi. Mỗi bài kết thúc bằng một vòng đối soát sạch.
+  **Đột biến**: bỏ chỗ so `order.SessionId <= previous.SessionId` trong `OpenGambleAsync` ⇒ bài "phiên cũ" **đỏ**; khôi phục bằng
+  ghi tệp mới (mtime = bây giờ) rồi chạy lại trên build `--no-incremental` ⇒ 59/59 xanh.
+- **e2e**: `e2e/genb-cleopatra-flow.mjs` (14 bước) và phase `cc30slot-admin-cleopatra` (`cc30slot-admin.mjs` với `E2E_CC30_GAME=630`,
+  như `cc30slot-admin-ankhe`). Tám cạm bẫy, mỗi cái trả giá bằng một lượt chạy đỏ:
+  - 🔴 **Ví của cảnh 9988 ghi số nguyên vẹn, không rút gọn**: `WalletPrefab` của `g9988L.fire` mang `isFormatWallet = false` nên nhãn
+    **chạy** tới số (`UPDATE_ANIMATE_STYLE`, `Wallet.js:25`) chứ không viết `5M` như sảnh và như 9998. Đọc nhãn theo chữ số.
+  - 🔴 **Cutscene nổ hũ xong trước khi sổ xong**: `JackpotWin9988.js` chạy số trong 10 s rồi xoá nhãn, mà hũ nổ ở lượt miễn phí
+    **đầu tiên** — phiên chỉ đóng sau cả mười lượt. Phải canh màn hình từ lúc bấm quay, không đọc sau khi sổ đã xong.
+  - 🔴 **Nút nhân đôi và nút "lấy tiền" không bao giờ bị ẩn**, client chỉ tắt `cc.Button.interactable`
+    (`SlotButton9988.js`, `GambleGameDirector9988.js:192` và `:372`). Chờ "nút hiện" là chờ nhầm.
+  - **Lượt nhân đôi là phiên không có bàn**: `cc30slot-admin.mjs` từng đòi mọi phiên vẽ được lưới và đỏ oan; nay đọc `data-gamble`
+    và đòi hàng ấy **không** vẽ lưới nào.
+  - 🔴 **Cutscene thắng lớn khoá nút quay**: hết vòng miễn phí, `FreeGameResult` phủ màn và nút quay tối suốt — hai lượt chạy
+    chờ hết 90 giây mà bàn bonus không mở. Vòng chờ nay cứ ~2 giây bấm tắt các lớp phủ (`FreeGameResult/ExitBtn`,
+    `WinEffect/gradiant`, `JackpotWin/gradiant`) và chờ tới 150 giây.
+  - 🔴 **Popup lịch sử chỉ xin trang đầu, sáu dòng** (`from = 0`, `size = 6`, không cuộn): phải đọc lịch sử **trước** lượt nhân
+    đôi, vì mấy lượt săn một vòng thắng đẩy vòng miễn phí, bàn bonus và cú nổ khỏi trang một. Lượt nhân đôi soi ở bước riêng.
+  - 🔴 **Nút đóng danh sách lịch sử không phải nút prefab trỏ tới**: `BetHistory9988.prefab` nối cả `BetHistory.closeButton` lẫn
+    `BetDetailHistory.closeButton` vào `Panel/Detail/Close` — nút nằm trong thẻ chi tiết, tắt theo thẻ. Nút thật là
+    `Panel/History/ControlPanel/Close`; bài tìm nút tên `Close` trong `betHistoryNode`.
+  - Lượt nhân đôi là tung đồng xu, không lệnh nào ép được: bài chơi 16 lượt mới chịu thua (tám lượt từng thua cả tám, 1/256).
+  - Dòng lịch sử của lượt nhân đôi ghi **`GameX2`**, không phải `GambleX2`: `BetCellHistory9988.js:56-57` chọn theo
+    `isDefault`, và prefab của **cả hai cổng** mang `isDefault = true`.
+- 🔴 **Khung client đã gửi tới chậm hơn bút toán đã commit — bẫy chung cho mọi bài e2e đếm lệnh.** Bài nghe khung qua kênh gỡ lỗi
+  của trình duyệt, còn "phiên đã đóng" thì đọc thẳng DB. Máy bận (ba làn e2e cùng chạy) thì sổ đã `status = 2` trong khi hai khung
+  xin lượt miễn phí cuối còn trên đường về tiến trình bài: lượt chạy đếm **8** mã lệnh, mà `game.cc30_slot_step` của phiên ấy có
+  đủ **10** mã khác nhau (version 2→11) và tiền đúng từng đồng. Không phải lỗi sản phẩm: bài chờ bộ ghi khung đuổi kịp sổ rồi mới
+  đếm. Lượt trước từng đếm 9/10 cùng một nguyên do và bị bỏ qua là "chập chờn" — nay có bằng chứng từ sổ.
+
 ## 2026-12-28 — Lượt 36: Rồng Hổ Ktek và Sư Tử Hộ Vệ vào nền, nút mua của Khủng Long, bảy bài chơi thử (lead)
 
 - **Vào main với công tắc đóng**: Rồng Hổ Ktek 2507 (chat 50: dây 3919, khách ảo V1076, trang chỉnh cầu), Sư Tử Hộ Vệ 634 (chat 51: dây, nút mua, trang admin, V1081). Trang chỉnh cầu Tụ Phú Quý 3407 (chat 37), nút mua và trang admin của Khủng Long 633 (chat 49).
