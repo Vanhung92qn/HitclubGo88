@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 50: bàn Tam Hoa có khách ảo và chat ảo (lead)
+
+- **Vì sao**: rà chat sau khi chủ báo Keno và Number Game im lặng thì Tam Hoa 602 là game cuối cùng có khung chat mà không có ai. Bàn cũng luôn trống: hũ đứng ở mầm 5 triệu, danh sách người chơi chỉ có mình.
+- **Nay**: 300 khách ảo lúc đông nhất, mỗi người ở 15 phút, 85 % đặt cược mỗi ván; tiền và số người hiện ở từng cửa, trong danh sách người chơi; chat như người gõ thật, 600 câu mỗi giờ lúc đông nhất. Khuôn chép của Bát Môn
+  (đặt cược, hũ) và Hắc Hồng (chat). Chi tiết: [`docs/cong/go88/HOP-DONG-TAM-HOA.md`](cong/go88/HOP-DONG-TAM-HOA.md) §8.5.
+  - Chỉ để hiển thị: không ví, không dòng cược, không bút toán. Hũ góp 1 % cả tiền khách ảo nên lớn dần; khi admin cho nổ thì chia theo tiền cược, chỉ người thật nhận xu.
+  - V1130 (EF `20261229158000`) tạo phiên bản cài đặt bot mới; V1131 (EF `20261229159000`) thêm khách ảo vào bảng của trang quản trị. Chỉnh ở "Bot & bàn ảo", dòng Tam Hoa. Trang Tam Hoa hiện tiền ảo cạnh tiền thật.
+- **Đường tiền**: `TamHoaRoundStore.CloseAsync` nhận thêm tiền ảo đã hiện (`JackpotClose?`). `null` nghĩa là "chưa biết ai đang ngồi": ván đó không góp hũ và không quyết lệnh nổ, để ván sau quyết. Hai đột biến (đóng ván như bàn
+  trống; coi "không biết" là "không có ai") đều đỏ đúng bài.
+- **Sửa kèm: bảng "Người chơi" của Tam Hoa lệch trang.** Client xin 25 người mỗi trang nhưng vẽ 24 và đếm số trang theo 24, nên người thứ 25 không bao giờ hiện, và trang cuối có lúc rỗng, không lùi lại được. Bàn vắng thì không ai thấy;
+  có 300 khách thì gặp thường xuyên. Máy chủ nay phát 24 người một trang. Các danh sách cùng kiểu của Bát Môn, Hắc Hồng, Cò Quay Nga, Bầu Cua Bonus đã quét, đều khớp.
+- **Đã kiểm bằng client đang phát hành (`*-2812c`)**: hai cổng, vào từ ô sảnh, đặt cược bằng nút của game, hơn 30 khách đặt cạnh, chat chạy, danh sách 24 tên một trang; sổ chỉ có dòng của người chơi thật.
+- **Còn một lỗi của client gốc (TH6)**: hai nút lật trang của bảng "Người chơi" gọi nhầm lớp của game Hắc Hồng nên bấm không có gì xảy ra; người chơi chỉ xem được 24 người đầu. Vá V-TH-2 (nối hai nút về `DWPopupPlayerList`) vào bản
+  client kế tiếp. Bài chơi nối hai nút như bản vá sẽ làm và lật được hết danh sách ở cả hai cổng.
+- **Đã quét mọi nút nối trong prefab và cảnh của hai client** (gần 9.000 sự kiện mỗi bên): trong các game đang mở, hai nút trên là chỗ duy nhất người chơi bấm mà mất chức năng. Nền tối của bảng lịch sử nổ hũ ở các slot v3 bấm cũng
+  không đóng bảng, nhưng nút X vẫn đóng được.
+- **Đã chạy**: 717 bài của các lớp bị chạm và các bài đếm toàn cụm, 0 lỗi (`c53`, sau khi rebase); build 0 cảnh báo.
+- **Cạm bẫy**:
+  - Phép quét nút lần đầu báo "0 nút hỏng" vì chỉ đọc sự kiện tham chiếu theo số, trong khi prefab viết thẳng sự kiện vào nút; lần hai báo hơn 500 nút vì quên rằng Cocos nhận cả lớp con. Chỉ tin khi nó thấy đúng hai nút đã biết là hỏng.
+  - Số khách theo giờ trong ngày: 4 giờ sáng chỉ còn khoảng 3 phần 10. Bài kiểm cần "bàn đông" thì thử phần luật thuần, đừng dựa vào số khách lúc chạy.
+  - Chỗ tên của đám đông gần đầy: tổng 0,4768 trên trần 0,5 ([`docs/THIET-KE-QUAN-LY-BOT.md`](THIET-KE-QUAN-LY-BOT.md) §16.3). Game kế tiếp có khách ảo phải lấy chỗ của game khác hoặc tăng `reserve`.
+
 ## 2026-12-29 — Lượt 49: "Lịch sử nổ hũ" của 13 slot mới có người ảo (lead)
 
 - **Vì sao**: 13 slot họ cc30 có hũ (620–625, 627–632, 634) chỉ ghi lần nổ thật, nên popup "Lịch sử nổ hũ" trống trơn khi chưa ai nổ. Các slot lớn cũ đã có người ảo từ trước. 633 và 635 không có hũ.
@@ -14,6 +36,7 @@ Mục mới nhất ở trên cùng.
 - **Đã kiểm bằng client đang phát hành (`*-2812c`)**: The Witcher ở Hitclub cùng trang quản trị của nó (24/24 bước), Nhịp Điệu Sân Cỏ ở Go88; popup đủ hàng, có cả người thật vừa nổ. Mười một bản còn lại dùng chung đường
   đọc và đã có bài đơn vị; bài chơi của từng bản nay đòi popup có ít nhất sáu hàng, chạy ở lần chơi kế tiếp.
 - **Đã chạy**: bộ kiểm của một lượt có migration, 0 bài đỏ. Bài khách ảo của Tài Xỉu Jackpot, Volta và Sicbo Live từng đỏ khi máy đang tải nặng vì chờ khách ngồi vào bàn chỉ 30 giây; nay chờ theo khách như các bài khác.
+- **Lên cổng thật**: Hitclub 03:55, Go88 03:58 (29/12); `game-probe` đạt đủ 75 game ở cả hai. Hỏi thẳng cổng thật: cả 13 bản đều có hàng ở "Lịch sử nổ hũ". Lượt đối soát đầu sau deploy sạch: Hitclub 03:58, Go88 04:02.
 - **Cạm bẫy**: tính năng mới ở trang quản trị phải có một bài đi qua cửa HTTP. Gọi thẳng lớp bên trong không chứng minh được nút bấm.
 - **Rà chat cùng lúc**: chỉ còn Tam Hoa 602 có khung chat mà chưa có khách ảo (lượt 50), và mười bàn bài thì bot ngồi chơi nhưng không nói (chủ, 28/10: "làm sau"; muốn làm thì hỏi).
 
