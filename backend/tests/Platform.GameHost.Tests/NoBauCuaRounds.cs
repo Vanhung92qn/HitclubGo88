@@ -2,6 +2,7 @@ using Games.BauCua;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Platform.GameHost.Games.BauCua.Mini;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 
@@ -17,10 +18,10 @@ internal static class NoBauCua
     public static IReadOnlyList<short> Versions { get; } = [BauCuaFourReelsOptions.GameId];
 
     /// <summary>
-    /// The versions only a portal's host registers (AddPortalGames): Bầu Cua Bonus (3012) on Hitclub and Go88. Every test host gets a
-    /// store of no round for each too; a host that does not run the version never asks for it.
+    /// The versions only a portal's host registers (AddPortalGames): Bầu Cua Bonus (3012) and Bầu Cua Mini (4012) on Hitclub and Go88. Every
+    /// test host gets a store of no round for each too; a host that does not run the version never asks for it.
     /// </summary>
-    public static IReadOnlyList<short> PortalVersions { get; } = [BauCuaBonusOptions.GameId];
+    public static IReadOnlyList<short> PortalVersions { get; } = [BauCuaBonusOptions.GameId, BauCuaMiniOptions.GameId];
 
     /// <summary>
     /// A store of no round for every version — and a host that registers a version these lists do not know stops here, rather
