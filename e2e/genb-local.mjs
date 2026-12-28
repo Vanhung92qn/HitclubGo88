@@ -257,8 +257,9 @@
 //                       xidach-flow is genb-xidach-flow.mjs (a browser: Xì Dách 2422 — the one Ktek game with a room of tables and a hand of
 //                       the player's own — through the lobby tile ktc_7994: the room, a seat by "Chơi nhanh" and by a table's row, the bets,
 //                       the cards and the stands laid by TAPS, a bust and a Xì Bàng an operator set, chống non, the page loaded again with
-//                       cards in hand, a leave asked for mid-round, the popups, the chat, sent away after five rounds without a bet, and
-//                       the books against the ledger); 2422's switch is opened on this run's database by the script itself
+//                       cards in hand, the crowd's names in the seats beside him and a cross bet on one of them, a leave asked for
+//                       mid-round, the popups, the chat, sent away after five rounds without a bet, and the books against the ledger);
+//                       2422's switch is opened on this run's database by the script itself, its guests come from the configuration below
 //                       lobby-look is genb-lobby-look.mjs (a browser: the lobby's season and support links changed on the admin's page, seen in
 //                       the client; its pictures of the seasons are the page's): the admin host as for txmd5-admin, its SPA built first;
 //                       lode-flow is genb-lode-flow.mjs (a browser: Lô Đề 302 through the client's own scene — every region and every bet
@@ -452,6 +453,9 @@ const SICBOSUPER_FLOW = phases.includes('sicbosuper-flow');
 // Rồng Hổ 2507 through the page with its table's guests on (HOP-DONG-RONG-HO-3919.md §9): its switch opened by the script, its master
 // and its chat on here, and its crowd read from the configuration (below) — not from V1076's row — for the reason Sicbo Dragon's is.
 const RONGHO3919_FLOW = phases.includes('rongho3919-flow');
+// Xì Dách 2422 through the page with its tables' guests on (THIET-KE-XI-DACH-DOI-B.md §12), its crowd read from the configuration (below) and
+// not from V1125's row, for the reason Sicbo Dragon's is.
+const XIDACH_FLOW = phases.includes('xidach-flow');
 // The run's crowd: its reserve and the names made for it, one number (a place then shows about its Size). E2E_CROWD_NAMES to change it.
 const BAUCUABONUS_NAMES = Number(process.env.E2E_CROWD_NAMES ?? '800');
 if (BAUCUABONUS_FLOW && (!Number.isInteger(BAUCUABONUS_NAMES) || BAUCUABONUS_NAMES < 1 || BAUCUABONUS_NAMES > 50_000)) {
@@ -725,6 +729,14 @@ const common = {
     // with a player whose day is level the client toasts "no top winners" instead of opening the popup.
     Crowd__Uses__2507__Racers__Size: '20',
   } : {}),
+  // Xì Dách's guests, their chat and its virtual top winners (XiDachBotOptions): V1125's row of 2422 read from the configuration, so guests sit
+  // down with the player's first round.
+  ...(XIDACH_FLOW ? {
+    XiDach__AutoDrawTo21__Bots__Enabled: 'true', XiDach__AutoDrawTo21__Bots__ChatEnabled: 'true', XiDach__AutoDrawTo21__Bots__ChatPerMinute: '30',
+    XiDach__AutoDrawTo21__Bots__VirtualTopEnabled: 'true',
+    Crowd__Reserve: '800', Crowd__Uses__2422__Seats__Size: '12', Crowd__Uses__2422__Seats__StayMinutes: '10',
+    Crowd__Uses__2422__Racers__Size: '20',
+  } : {}),
   ...(BAUCUABONUS_FLOW ? {
     BauCua__Bonus__Bots__Enabled: 'true', BauCua__Bonus__Bots__ChatEnabled: 'true',
     // 300 an hour in the settings (V955): a run watches for minutes, not hours, so its guests talk as much in a minute.
@@ -742,7 +754,7 @@ const common = {
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
   ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW
-    || SICBOSUPER_FLOW || RONGHO3919_FLOW ? {} : { BotSettings__Source: 'Database' }),
+    || SICBOSUPER_FLOW || RONGHO3919_FLOW || XIDACH_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
   // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
   // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
@@ -873,7 +885,7 @@ if (BOTS_PHASE) {
 }
 
 if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW || SICBOSUPER_FLOW
-  || RONGHO3919_FLOW) {
+  || RONGHO3919_FLOW || XIDACH_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
   // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt
@@ -882,7 +894,7 @@ if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLO
   // so a game whose row a migration has just added fills over the twenty minutes after that version takes effect, not at once.
   // 2407 asks for its 13 seats and 90 guests of a reserve of 800 (above): with the two equal a place shows about its Size, and
   // 2420 asks for its 11 and 90 of the same reserve.
-  // 2507 asks for its 12 seats and 120 guests of the same 800.
+  // 2507 asks for its 12 seats and 120 guests of the same 800; 2422 for its 12 seat names, of whom two sit beside a lone player.
   const CROWD = HACHONG_FLOW ? '25000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
   console.log(`${names.status === 0 ? 'ok  ' : 'FAIL'} create-crowd ${CROWD} ${(names.stdout ?? '').trim().slice(0, 200)}`);

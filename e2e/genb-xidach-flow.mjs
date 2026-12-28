@@ -12,6 +12,8 @@
 //      own, drawn to 16 and stood by taps, the money the settlement's, and nothing told of the dealer's cards before its turn
 //   5. a round whose dealer has a Xì Bàng: the double loss - the stake and once more
 //   6. "chống non" switched on in the settings popup: the hand drawn by the table itself; switched off again
+//      then the guests: the crowd's names in the seats beside him, their bets shown one by one, a cross bet laid on one of them by a tap and
+//      paid by that guest's own two cards - its cards told by no frame before its hand turns over, no coin of its anywhere in the books
 //   7. the page loaded again with cards in hand: back at the table through the tile, the hand played on, settled once
 //   8. a leave asked for with money in the round: nothing sent, the client says it will leave and does so itself once the round has paid
 //   9. a table of the list taken by its row, then left at once
@@ -69,7 +71,7 @@ const AUTO_DRAW = 'client-setting-auto-draw-card-request';
 const PHASE = { betting: 4, closed: 5, deal: 6, draw: 7, host: 8, result: 9, finish: 10, end: 11 };
 const SETTLED = 4;
 // The gates in the books (BetGate) and the dealer's hands an operator may order (HandKind).
-const GATE = { main: 1, dealerPair: 2, playerPair: 3 };
+const GATE = { main: 1, dealerPair: 2, playerPair: 3, cross: 4 };
 const HAND = { point: 0, busted: 1, fiveCards: 3, blackjack: 4, doubleAces: 5 };
 const PAIR_PAYS = 16;
 const REST = { history: '/history/getUserHistory', top: `/action/${SERVICE}/getTopWinnersInfo` };
@@ -107,6 +109,16 @@ const roundOf = (id) => json(
      LEFT JOIN game.xidach_round_player AS p ON p.round_id = r.id AND p.player_id = ${playerId}
     WHERE r.id = ${Number(id)}`);
 const gateIn = (id, gate) => Number(roundOf(id)?.gates?.[gate] ?? 0);
+// A guest of a round as the books hold it: its shown bet, its cards, this player's cross bet on it - and what of its may never be there: a bet
+// of its own, a ledger entry.
+const guestOf = (id, guest) => json(
+  `SELECT jsonb_build_object('kind', (SELECT p.kind FROM identity.player AS p WHERE p.id = ${Number(guest)}),
+            'shown', (SELECT b.amount FROM game.xidach_guest_bet AS b WHERE b.round_id = ${Number(id)} AND b.player_id = ${Number(guest)}),
+            'cards', (SELECT h.cards FROM game.xidach_hand AS h WHERE h.round_id = ${Number(id)} AND h.player_id = ${Number(guest)}),
+            'cross', (SELECT max(b.total) FROM game.xidach_bet AS b
+                       WHERE b.round_id = ${Number(id)} AND b.player_id = ${playerId} AND b.gate = ${GATE.cross} AND b.target_id = ${Number(guest)}),
+            'ownBets', (SELECT count(*) FROM game.xidach_bet AS b WHERE b.player_id = ${Number(guest)}),
+            'entries', (SELECT count(*) FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.owner_id = ${Number(guest)}))`);
 // An operator's set result for a table's next deal, through the function the admin's page calls (V262).
 const setDealer = (table, kind, points, pair) => json(
   `SELECT game.admin_set_xidach_result(${GAME}::smallint, ${Number(table)}::bigint, ${kind}::smallint, ${points ?? 'NULL'}::smallint, ${pair},
@@ -312,6 +324,16 @@ function installHelpers() {
       const at = cc.v2(points.reduce((s, p) => s + p.x, 0) / points.length, points.reduce((s, p) => s + p.y, 0) / points.length);
       return cc.Intersection.pointInPolygon(at, points) ? this._css(at) : null;
     },
+    // The box of another seat, for a cross bet on who sits there: the client's own map of seats to gates (g7994CurrentPlayer.js:168-174), and its
+    // own word that the gate may be bet on now (canCrossSideBet, :322-336). The boxes in the order g7994CommandManager.js:56 gives them.
+    crossBox(id) {
+      const model = this.model();
+      const player = model ? model.getCurrentPlayer() : null;
+      const other = model && model.getTableObject ? model.getTableObject().getPlayerById(id) : null;
+      const gate = player && other ? player.mapGateIdBySeat[other.getSeatIndex()] : null;
+      const box = [0, 1, 2, 15, 16, 17, 18].indexOf(Number(gate));
+      return box > 2 && player.canCrossSideBet(gate) ? box : null;
+    },
     chipPoint(value) {
       const holder = this.live('G7994ChipHolder');
       const chip = holder && holder.chipsArr ? holder.chipsArr.find((c) => Number(c.chipValue) === Number(value)) : null;
@@ -495,7 +517,10 @@ const lineOf = (text) => {
   const f = String(text ?? '').split(':');
   return { id: f[0], money: Number(f[4]), host: f[6] === '1', bet: Number(f[7]), stood: f[8] === '1', count: Number(f[9]), cards: (f[10] ?? '').split(';').filter(Boolean), shown: f[11] === '1', score: f[12] ?? '', strength: f[13] ?? '', result: f[14], won: f[15] };
 };
-const dealerOf = (state) => String(state.ps ?? '').split(',').map(lineOf).find((l) => l.host) ?? null;
+const linesOf = (state) => String(state.ps ?? '').split(',').filter(Boolean).map(lineOf);
+const dealerOf = (state) => linesOf(state).find((l) => l.host) ?? null;
+// Everybody at the table but this player and the dealer: in a run with one player, the guests.
+const guestsIn = (state) => linesOf(state).filter((l) => !l.host && l.id !== playerId);
 const newest = (from = 0) => { const all = playerFrames(from); return all.length ? all[all.length - 1].state : null; };
 const errors = (from = 0) => cc30('in', ERROR, from).flatMap((m) => (Array.isArray(m.data) ? m.data : [m.data])).map((e) => e?.code).filter(Boolean);
 
@@ -515,16 +540,15 @@ async function fromMenu(page, which) {
   await tap(page, point);
   return 'tapped';
 }
-// The board ready for a bet of a round that has just opened: at least `leastMs` of its betting left by the frame's own clock.
+// The board ready for a bet: at least `leastMs` of the round's betting left by the server's clock - the frame's own `version`, not the moment the
+// phase began, for a seat taken late in the betting is told that phase with little of it left.
 async function nextBetting(after, leastMs = 9_000) {
   return until(() => {
     const frames = playerFrames();
     const last = frames[frames.length - 1];
     if (!last || phaseOf(last.state) !== PHASE.betting || !last.state.psId || last.state.psId === after) return null;
     const ends = Number(String(last.state.cs).split(':')[2]);
-    const starts = Number(String(last.state.cs).split(':')[1]);
-    const told = playerFrames().find((f) => f.state.psId === last.state.psId && phaseOf(f.state) === PHASE.betting);
-    return ends - starts - (rec.now() - told.atMs) >= leastMs ? last.state : null;
+    return ends - Number(last.state.version) - (rec.now() - last.atMs) >= leastMs ? last.state : null;
   }, 120_000, 100);
 }
 // One bet by taps: the finger on the box `times` times, and the client's own request - it sends the gate's TOTAL, every 0.3 s.
@@ -764,6 +788,57 @@ async function main() {
     await ev(page, () => window.__xd.closePopups());
     rec.step('"chống non" off again: the books hold it off', off === 'off', { requests: cc30('out', AUTO_DRAW, from).map((m) => ({ enable: m.data.enable, maxScore: m.data.maxScore })), errors: errors(from) });
 
+    // The guests: the crowd's names beside him, and a cross bet on one of them.
+    let crossRounds = 0;
+    let crossed = null;
+    while (!crossed && crossRounds < 4) {
+      crossRounds++;
+      state = await nextBetting(round);
+      round = state?.psId;
+      from = rec.cc30.length;
+      before = gold();
+      await tapBox(page, 0, 1);
+      const open = await until(async () => {
+        const frame = newest(from);
+        if (!frame || frame.psId !== round || phaseOf(frame) !== PHASE.betting) return null;
+        const id = String(frame.sc ?? '').split(':')[0];
+        const box = id ? await ev(page, (x) => window.__xd.crossBox(x), id) : null;
+        return box ? { id, box } : null;
+      }, 13_000, 100);
+      if (open) {
+        const point = await tapBox(page, open.box, 1);
+        await page.waitForTimeout(500);
+        await shot(page, 'cross-bet');
+        const booked = await until(() => (guestOf(round, open.id)?.cross === CHIP ? true : null), 8_000);
+        if (booked) crossed = { ...open, point: { x: Math.round(point.x), y: Math.round(point.y) } };
+      }
+      await playHand(page, round, from);
+      const end = await endOf(page, round, from);
+      if (!crossed) continue;
+      await shot(page, 'cross-settled');
+      const guest = guestOf(round, crossed.id);
+      const frames = playerFrames(from).filter((f) => f.state.psId === round);
+      const line = (f) => guestsIn(f.state).find((l) => l.id === crossed.id);
+      const early = frames.filter((f) => phaseOf(f.state) === PHASE.betting).map(line).filter(Boolean);
+      const hidden = frames.map(line).filter((l) => l && !l.shown);
+      const last = frames.filter((f) => phaseOf(f.state) === PHASE.finish).map(line)[0] ?? null;
+      const finish = frames.find((f) => phaseOf(f.state) === PHASE.finish)?.state;
+      const paid = String(finish?.or ?? '').split(',').filter(Boolean).map((r) => ({ id: r.split(':')[0], gate: r.split(':')[1]?.split('|')[0], amount: Number(r.split('|')[1]), won: r.split('|')[2] === 'w' }));
+      const isPair = guest?.cards ? guest.cards[0] % 13 === guest.cards[1] % 13 : null;
+      const crowd = [...new Set(playerFrames().flatMap((f) => guestsIn(f.state).map((l) => l.id)))];
+      const most = Math.max(...playerFrames().map((f) => guestsIn(f.state).length));
+      rec.step('the crowd\'s names sit beside the player, a seat always left; one\'s bet shows during the betting, and a cross bet laid on it by a tap is booked',
+        guest?.kind === 3 && most >= 1 && most <= 2 && early.some((l) => l.bet === 0) !== early.every((l) => l.bet === 0) && early.at(-1)?.bet === guest.shown && guest.cross === CHIP,
+        { seen: crowd.length, atOnce: most, rounds: crossRounds, tapped: crossed, bets: [...new Set(early.map((l) => l.bet))], guest });
+      rec.step('the guest\'s cards in no frame before its hand turned over; the cross bet paid by those two cards; its own shown win or loss told, and no coin of its in the books',
+        hidden.length > 0 && hidden.every((l) => l.cards.length === 0 && !l.score) && last?.shown === true && last.cards.length === guest.cards.length
+        && paid.length === 1 && paid[0].id === crossed.id && paid[0].won === isPair && paid[0].amount === (isPair ? CHIP * (PAIR_PAYS - 1) : CHIP)
+        && end.told === end.net && gold() === before + end.net && String(finish?.ws ?? '').split(',').some((w) => w.startsWith(`${crossed.id}:`))
+        && guest.ownBets === 0 && guest.entries === 0,
+        { hiddenFrames: hidden.length, last, paid, isPair, told: end.told, net: end.net, ws: finish?.ws ?? null, guest });
+    }
+    if (!crossed) rec.step('a guest to lay a cross bet on, within four rounds', false, { rounds: crossRounds, crowd: guestsIn(newest() ?? {}).length });
+
     // 7. The page loaded again with cards in hand.
     state = await nextBetting(round);
     round = state?.psId;
@@ -855,7 +930,8 @@ async function main() {
       popups.history.http === 200 && popups.history.shown !== null && latest !== null && gnOf(latest.gn) === fifthBooks?.gn
       && (latest.bettings ?? latest.betInfos)?.[0]?.betAmount === fifthBooks.stake,
       { how: popups.history.how, http: popups.history.http, latest, books: fifthBooks, words: popups.history.shown?.slice(0, 20) });
-    rec.step('the day\'s top winners and the rules open', popups.top.http === 200 && popups.guide.shown === true,
+    rec.step('the day\'s top winners open with the crowd\'s names on the board, and the rules open', popups.top.http === 200 && popups.guide.shown === true
+      && (popups.top.answer?.data?.winners?.length ?? 0) >= 5 && !(popups.top.shown ?? []).join(' ').includes('CHƯA CÓ DỮ LIỆU'),
       { top: { how: popups.top.how, http: popups.top.http, winners: popups.top.answer?.data?.winners?.length ?? null, words: popups.top.shown?.slice(0, 8) }, guide: popups.guide.how });
     from = rec.cc30.length;
     const chat = await ev(page, () => window.__xd.openChat());
@@ -877,10 +953,16 @@ async function main() {
     rec.step('rounds without a bet: the table sends the player away and the room comes back', Boolean(away) && errors(from).includes('0027') && roomLast !== null && seatOf() === null,
       { errors: errors(from), message: why, room: Boolean(roomLast) });
 
+    // The guests' talk: what a table of the crowd says while he plays, each line by somebody who sat with him.
+    const crowdLines = cc30('in', 'chat-message').map((m) => String(m.data?.content ?? '')).map((c) => ({ by: c.split(':::')[0], text: c.split(':::').slice(1).join(':::') })).filter((c) => c.by !== playerId);
+    const sat = new Set(playerFrames().flatMap((f) => guestsIn(f.state).map((l) => l.id)));
+    rec.step('the guests talk at the table: words of their own, each by a name that sat there', crowdLines.length >= 3 && crowdLines.every((c) => sat.has(c.by) && c.text.length > 0 && c.text.length <= 60),
+      { lines: crowdLines.length, some: crowdLines.slice(0, 6).map((c) => c.text) });
+
     // 12. The money.
     const all = books();
     rec.step('the money: the ledger is the books\' rounds, and every transaction of the game sums to zero',
-      unbalanced() === 0 && gold() === startedWith - all.stake + all.returned - all.extra && all.rounds === 5,
+      unbalanced() === 0 && gold() === startedWith - all.stake + all.returned - all.extra && all.rounds === 5 + crossRounds,
       { startedWith, ledger: gold(), books: all, unbalanced: unbalanced() });
   } finally {
     await browser.close();
