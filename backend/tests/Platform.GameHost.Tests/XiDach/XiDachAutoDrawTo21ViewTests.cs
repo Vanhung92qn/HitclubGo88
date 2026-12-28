@@ -8,12 +8,13 @@ namespace Platform.GameHost.Tests.XiDach;
 /// <summary>
 /// What a seat of an AutoDrawTo21 table sees (docs/cong/go88/HOP-DONG-XI-DACH.md L7, W9, W10): another player's cards, score, strength and result —
 /// and what a bet on them says — only once that hand is turned over; its own cards from the deal. Two tables alike but for another player's
-/// cards give the same player frame, byte for byte, until then.
+/// cards give the same player frame, byte for byte, until then. A guest's hand is another player's (docs/cong/THIET-KE-XI-DACH-DOI-B.md §12).
 /// </summary>
 public sealed class XiDachAutoDrawTo21ViewTests
 {
     private const long Me = 504;
     private const long Other = 777;
+    private const long Guest = 888;
     private static readonly DateTimeOffset T0 = new(2026, 12, 16, 10, 0, 0, TimeSpan.Zero);
     private static readonly XiDachTimings Timings = XiDachVariants.AutoDrawTo21.Timings;
     private static readonly XiDachAutoDrawTo21Viewer Viewer = new(Me, "an", "Avatar3", 990_000, AutoDraw: true, 21);
@@ -217,6 +218,120 @@ public sealed class XiDachAutoDrawTo21ViewTests
         Assert.Equal(("-1", -5_000L), (end.Me.Hand.WinLose, end.Me.Hand.WonAmount));
         Assert.Equal(["504", "777"], end.Playing);
         Assert.Contains("ws", XiDachAutoDrawTo21Frames.Player(end, 1).Select(field => field.Key));
+    }
+
+    /// <summary>
+    /// A guest (docs/cong/THIET-KE-XI-DACH-DOI-B.md §12) sits after the players who came before it, its bet at its own moment of the betting: until then a seat
+    /// with its whole wallet and nothing laid, no gate for a cross bet; from then on a bet like a player's, its wallet less it, its hand to bet on.
+    /// </summary>
+    [Fact]
+    public void A_guest_sits_among_the_players_and_its_bet_shows_at_its_moment_with_its_wallet_less_it()
+    {
+        var read = WithGuest(null);
+        var betting = read.Round!.BettingAt;
+
+        var early = State(read, betting.AddSeconds(4).AddMilliseconds(-1));
+        var guest = LineOf(early, Guest);
+        Assert.Equal(["504", "888", XiDachAutoDrawTo21Wire.DealerId], early.Lines.Select(line => line.ExternalId));
+        Assert.Equal(("thanhtung", false, 0L, 5_000_000L), (guest.DisplayName, guest.IsReady, guest.BetAmount, guest.DisplayMoney));
+        Assert.Empty(early.Crossable);
+        Assert.Equal(["504"], early.Playing);
+
+        // The narrator looks again at that moment (NextChange): the bet shows by itself, not with the next thing a player does.
+        Assert.Equal(betting.AddSeconds(4), XiDachAutoDrawTo21Timeline.Of(read.Round).NextChange(betting.AddSeconds(1)));
+
+        var shown = State(read, betting.AddSeconds(4));
+        guest = LineOf(shown, Guest);
+        Assert.Equal((true, 3_000L, 4_997_000L), (guest.IsReady, guest.BetAmount, guest.DisplayMoney));
+        Assert.Equal([new XiDachAutoDrawTo21Cross("888", XiDachAutoDrawTo21Wire.PlayerPairGate, 3_000)], shown.Crossable);
+        Assert.Equal(["504", "888"], shown.Playing);
+    }
+
+    /// <summary>
+    /// 🔴 A guest's cards are another player's to everyone: hidden until its hand turns over, and so the cross bet on them. At the end it nets what its
+    /// shown bet makes of its hand's result, among the players — its money is nobody's.
+    /// </summary>
+    [Fact]
+    public void A_guests_cards_and_the_cross_bet_on_them_show_only_when_its_hand_turns_over()
+    {
+        var pair = WithGuest(["8R", "8H"]);
+        var no = WithGuest(["8R", "7B"]);
+        var resultAt = pair.Round!.ResultAt!.Value;
+        var moments = 0;
+        for (var at = pair.Round.DealtAt!.Value.AddMilliseconds(-1); at < resultAt; at = at.AddMilliseconds(250))
+        {
+            Assert.Equal(
+                XiDachAutoDrawTo21Frames.Player(State(no, at), 0).ToJsonString(),
+                XiDachAutoDrawTo21Frames.Player(State(pair, at), 0).ToJsonString());
+            moments++;
+        }
+
+        Assert.True(moments > 30);
+        var before = LineOf(State(pair, resultAt.AddMilliseconds(-1)), Guest);
+        Assert.Equal((2, 0, false, (string?)null), (before.Hand.NumOfCards, before.Hand.Codes.Count, before.Hand.IsShowCards, before.Hand.WinLose));
+
+        var after = State(pair, resultAt);
+        Assert.Equal(["8R", "8H"], LineOf(after, Guest).Hand.Codes);
+        Assert.Equal([new XiDachAutoDrawTo21CrossResult("888", XiDachAutoDrawTo21Wire.PlayerPairGate, true, 15_000)], after.MyCrossResults);
+
+        // Me 16 against the dealer's 17: the main bet lost (−5,000), the cross on the guest's pair won (+15,000). The guest's 16 lost its shown 3,000,
+        // and its wallet is whole again once the round is settled: the seat's row already holds what is left.
+        var end = State(pair with { Round = pair.Round with { Status = XiDachRoundStatus.Settled } }, pair.Round.FinishAt!.Value);
+        Assert.Equal([("504", 10_000L), ("888", -3_000L)], end.Winners!.Select(won => (won.Player, won.Net)));
+        Assert.Equal(("-1", -3_000L, 5_000_000L), (LineOf(end, Guest).Hand.WinLose, LineOf(end, Guest).Hand.WonAmount, LineOf(end, Guest).DisplayMoney));
+        Assert.Equal(["504", "888"], end.Playing);
+    }
+
+    /// <summary>
+    /// A table with a guest: me alone seated, the guest seated a second after me with a shown wallet of 5,000,000 and a bet of 3,000 that shows 4 s
+    /// into the betting. Taking bets (no hands), or — <paramref name="guestCards"/> given — at the dealer's turn: me 9♥ 7♦ with a cross bet of 1,000
+    /// on the guest, the guest's two cards the test's, the dealer 9♠ 6♦ drawing a 2♣ and checking both at once.
+    /// </summary>
+    private static XiDachTableRead WithGuest(string[]? guestCards)
+    {
+        var opens = T0;
+        var betting = opens + Timings.Start;
+        var closes = betting + Timings.Betting;
+        var dealtAt = closes + Timings.EndBetting;
+        var drawAt = dealtAt + Timings.Deal(3);
+        var hostAt = drawAt + Timings.DrawEarliestEnd;
+        IReadOnlyList<XiDachBetTotal> bets = [new(Me, BetGate.Main, null, 5_000), new(Me, BetGate.Cross, Guest, 1_000)];
+        XiDachRoundRow round;
+        if (guestCards is null)
+        {
+            round = new XiDachRoundRow(
+                21, 9, 321, XiDachRoundStatus.Betting, 1_000, 200_000, 1_000, 20_000,
+                opens, betting, closes, null, null, null, null, null, null, null, null, [], false, [], bets, [new(Me, 6_000, null, null, null)]);
+        }
+        else
+        {
+            IReadOnlyList<Card> dealer = [Card.Parse("9B"), Card.Parse("6R")];
+            IReadOnlyList<XiDachHandRow> hands =
+            [
+                new(Me, [Card.Parse("9C"), Card.Parse("7R")], true, false, null),
+                new(Guest, [.. guestCards.Select(Card.Parse)], true, false, null),
+            ];
+            var draws = new Queue<Card>([Card.Parse("2H")]);
+            var plan = DealerPlan.Make(dealer, XiDachRoundRow.PlannedHands(hands), _ => draws.Dequeue());
+            var resultAt = hostAt + Timings.Host(plan);
+            var finishAt = resultAt + Timings.Result;
+            var endAt = finishAt + Timings.Finish(doubleLoss: false);
+            round = new XiDachRoundRow(
+                21, 9, 321, XiDachRoundStatus.Dealer, 1_000, 200_000, 1_000, 20_000,
+                opens, betting, closes, dealtAt, drawAt, drawAt + Timings.Draw - Timings.AutoDrawLead, hostAt, resultAt, finishAt, endAt,
+                endAt + Timings.End, plan.DealerCards, false,
+                [.. hands.Select(hand => hand with { DealerCount = plan.CheckedAt[hand.PlayerId] })], bets, [new(Me, 6_000, null, null, null)]);
+        }
+
+        return new XiDachTableRead(
+            T0,
+            new XiDachTableRow(9, XiDachVariants.AutoDrawTo21GameId, 1_000, 2_000, 200_000, 1_000, 20_000, 4, false, 9),
+            [new XiDachSeatRow(Me, T0, T0, 0)],
+            round with { GuestBets = [new XiDachGuestBet(Guest, 3_000, betting + TimeSpan.FromSeconds(4))] },
+            new Dictionary<long, string> { [Me] = "an", [Guest] = "thanhtung" })
+        {
+            Guests = [new XiDachGuestRow(Guest, T0.AddSeconds(1), 5_000_000)],
+        };
     }
 
     /// <summary>

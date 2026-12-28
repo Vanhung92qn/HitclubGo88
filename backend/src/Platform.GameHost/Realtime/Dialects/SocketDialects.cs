@@ -133,7 +133,7 @@ internal static class SocketDialects
                 TaiXiuMd5Game.GameId => services.AddTaiXiuMd5(configuration),
                 LoDeMd5Game.GameId => services.AddLoDeMd5(configuration),
                 TwentyOfEightyGame.GameId => services.AddKenoTwentyOfEighty(configuration),
-                XiDachVariants.AutoDrawTo21GameId => services.AddXiDachAutoDrawTo21(configuration),
+                XiDachVariants.AutoDrawTo21GameId => services.AddXiDachAutoDrawTo21(),
                 BauCuaBonusGame.GameId => services.AddBauCuaBonus(configuration),
                 BauCuaMiniGame.GameId => services.AddBauCuaMini(configuration),
                 BatMonGame.GameId => services.AddBatMon(configuration),

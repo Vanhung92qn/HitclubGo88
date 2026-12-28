@@ -17,7 +17,8 @@ namespace Platform.GameHost.Games.XiDach.AutoDrawTo21;
 /// just written (<see cref="Wake"/>), it reads the counters of the tables its sockets watch; a table whose counter moved, or whose next
 /// seeable moment has come (a dealer's step, a phase), is read whole, and each of its sockets is told its own player frame — the whole
 /// state, versioned. A socket whose seat the table ended (rounds without a bet, docs/THIET-KE-XI-HOANG-GIA.md §7.4) is sent away. It
-/// also keeps its watchers' seats alive. It tells no guests and keeps no chat (the bundle asks for no chat history).
+/// also keeps its watchers' seats alive, and tells the lines the table's guests say (<see cref="XiDachBotChatter"/>, §19.3). It keeps no
+/// chat: the bundle asks for no chat history.
 /// </summary>
 internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IXiDachNarrator, IAsyncDisposable
 {
@@ -32,6 +33,7 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
     private readonly Cc30Clock _clock;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly XiDachBotChatter? _chatter;
     private readonly LogThrottle _failures;
     private readonly CancellationTokenSource _stop = new();
     private readonly Lock _gate = new();
@@ -44,13 +46,15 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
     private int _disposed;
     private long _touchDue;
 
+    /// <param name="chatter">The guests' talk (null: they say nothing).</param>
     public XiDachAutoDrawTo21Narrator(
         XiDachRoundStore store,
         ILedgerAccounts ledger,
         DatabaseWork database,
         Cc30Clock clock,
         TimeProvider time,
-        ILogger<XiDachAutoDrawTo21Narrator> logger)
+        ILogger<XiDachAutoDrawTo21Narrator> logger,
+        XiDachBotChatter? chatter = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         if (store.GameId != XiDachVariants.AutoDrawTo21GameId)
@@ -64,6 +68,7 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
         _clock = clock;
         _time = time;
         _logger = logger;
+        _chatter = chatter;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
@@ -123,6 +128,7 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
                 _watches.Remove(watch.TableId);
                 _seq.Remove(watch.TableId);
                 _next.Remove(watch.TableId);
+                _chatter?.Forget(watch.TableId);
             }
         }
     }
@@ -260,6 +266,12 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
             {
                 await TellTableAsync(table, stop);
             }
+
+            // The guests' lines whose moment came (docs/THIET-KE-XI-HOANG-GIA.md §19.3): this host's sockets at the table hear them.
+            foreach (var line in _chatter?.Due(table, clock) ?? [])
+            {
+                Chat(table, line.GuestId, line.Name, line.Text);
+            }
         }
 
         if (_time.GetTimestamp() >= _touchDue)
@@ -313,9 +325,12 @@ internal sealed partial class XiDachAutoDrawTo21Narrator : BackgroundService, IX
                 Unwatch(watch);
             }
         }
+
+        // After the frames that show it: a guest speaks only of what the table has seen.
+        _chatter?.Saw(read, read.Clock);
     }
 
-    /// <summary>The wallets of everyone at a table, as one read saw them (their lines show them).</summary>
+    /// <summary>The wallets of every player at a table, as one read saw them (their lines show them); a guest's is its seat's own.</summary>
     internal async Task<IReadOnlyDictionary<long, long>> WalletsAsync(XiDachTableRead read, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(read);

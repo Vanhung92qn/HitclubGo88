@@ -14,22 +14,14 @@ namespace Platform.GameHost.Games.XiDach.AutoDrawTo21;
 /// </summary>
 internal static class XiDachAutoDrawTo21Hosting
 {
-    /// <summary>This version's guests' switches (<see cref="XiDachBotOptions"/>): none may be on.</summary>
+    /// <summary>
+    /// This version's guests' switches (<see cref="XiDachBotOptions"/>): the master alone is set (deploy/compose.portal.yml); how many guests,
+    /// how often they bet, their chat and the virtual top are 2422's row of the bot settings (V1125).
+    /// </summary>
     public const string BotsSection = "XiDach:AutoDrawTo21:Bots";
 
-    /// <summary>
-    /// Refuses to start with this version's guests on (CLAUDE.md rule 16): its frames have no guest line, and its bots wait for their own
-    /// work (the lead, 2026-12-16: bots and guests of 2422 off, owed).
-    /// </summary>
-    public static IServiceCollection AddXiDachAutoDrawTo21(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddXiDachAutoDrawTo21(this IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(configuration);
-        if (XiDachBotOptions.FromConfiguration(configuration, BotsSection) is { Enabled: true })
-        {
-            throw new InvalidOperationException(
-                $"{BotsSection}:Enabled is on, but Xi Dach AutoDrawTo21 (2422) has no guests yet: its frames show players alone. Refusing to start.");
-        }
-
         var variant = XiDachVariants.AutoDrawTo21;
         var gameId = variant.GameId;
         return services
@@ -39,7 +31,8 @@ internal static class XiDachAutoDrawTo21Hosting
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<Cc30Clock>(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<ILogger<XiDachAutoDrawTo21Narrator>>()))
+                provider.GetRequiredService<ILogger<XiDachAutoDrawTo21Narrator>>(),
+                provider.GetRequiredKeyedService<XiDachBotChatter>(gameId)))
             .AddKeyedSingleton<IXiDachNarrator>(gameId, (provider, _) => provider.GetRequiredKeyedService<XiDachAutoDrawTo21Narrator>(gameId))
             // Before the driver's (XiDachHosting.AddXiDachVersion): the narrator starts first and stops last.
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<XiDachAutoDrawTo21Narrator>(gameId))
