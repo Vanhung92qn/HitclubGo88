@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
+using Games.Keno.TwentyOfEighty;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.GameHost.Games.Keno.TwentyOfEighty;
 using Platform.GameHost.Games.Live.Chat;
@@ -78,6 +79,14 @@ public sealed partial class SocketGatewayTests
                 ("kenoanh80", "25,000", "(Quick Keno 1)", "Thuỷ"),
                 (told["fu"]!.GetValue<string>(), told["mgs"]!["money"]!.GetValue<string>(), told["mgs"]!["dai"]!.GetValue<string>(),
                     told["mgs"]!["type"]!.GetValue<string>()));
+        }
+
+        // A guest's ticket: the same frame, to every page listening — and in no history (the 1205 below holds none of it).
+        listeners.TellGuest("khachao80", TwentyOfEightyBetType.Dragon, 50_000, DateTimeOffset.UtcNow);
+        foreach (var page in new[] { one, two, three })
+        {
+            var told = KenoChatBody(await ReceiveTextAsync(page), KenoTwentyOfEightyChat.Ticket);
+            Assert.Equal(("khachao80", "50,000", "Rồng"), (told["fu"]!.GetValue<string>(), told["mgs"]!["money"]!.GetValue<string>(), told["mgs"]!["type"]!.GetValue<string>()));
         }
 
         // A balance under the room's least: the host's words for it (T606/GameConfigManager.ts:261-262), in its popup; nobody told.

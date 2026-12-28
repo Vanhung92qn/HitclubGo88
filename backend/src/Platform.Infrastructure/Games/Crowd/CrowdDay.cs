@@ -84,6 +84,8 @@ public static class CrowdDay
         607 => 100,
         // Number Game 609's room (V901; the ticket of 2026-12-27): standing guests, whose tickets the page's "Vé cược" board shows.
         609 => 100,
+        // Keno 2415's room (V1126; the lead, 2026-12-28): standing guests, whose tickets the page's "Cược mới" board shows.
+        2415 => 100,
         // Cò Quay Nga 611's virtual table (V931; the lead's ticket 24 of 2026-12-27): standing guests, the table's count (tTU) shown from them.
         611 => 100,
         // Long Tu 612's table (V942; ticket 25 of đợt 4): standing guests, the table's count shown from them.
