@@ -22,9 +22,10 @@ namespace Platform.GameHost.Games.Keno.TwentyOfEighty;
 /// is answered the room's newest <see cref="HistoryLines"/> — its lines and its tickets, by time, oldest first, as <c>bH</c> (KC:698-701;
 /// CKC:82-109). 1206, sent as the page closes (KCH:31-35; KC:1081): it stops, answered its own command (KC:705-706).</item>
 /// <item>1211 <c>{mgs}</c> (KCH:36-42; CKC:53-62), from a zone that listens: said in the room — kept, and told to everyone listening on every
-/// host as 1211, its writer too. Today's page drops a 1211 it is told (KC:696-697, the page's K5): it sees the lines when it opens again.</item>
+/// host as 1211, its writer too. The page shows it since its patch K5 (2026-12-26); before that it saw the lines when it opened again.</item>
 /// <item>1212: the page sends one after each bet with the words of its own toast (KC:455-460) — never told again: its money is the page's to
-/// write. The host tells its own after each bet's COMMIT (<see cref="Tell"/>), to every zone listening here.</item>
+/// write. The host tells its own after each bet's COMMIT (<see cref="Tell"/>), to every zone listening here, and its guests' tickets
+/// (<see cref="TellGuest"/>), which are told and nothing else.</item>
 /// </list>
 /// The room is the game's own of the core's live chat (<see cref="KenoTwentyOfEightyHosting"/>), with its rules: the page's input box takes
 /// 40 characters (subgames/keno/Keno/Keno.fire:8818), and the host's least balance to chat is the client's <c>minGoldToChat</c>, 20,000
@@ -159,6 +160,14 @@ internal sealed partial class KenoTwentyOfEightyChat : ILivestreamChatListener
             Log.TicketUntold(_logger, ticket.BetId, ex);
         }
     }
+
+    /// <summary>
+    /// A guest's ticket (<see cref="KenoTwentyOfEightyGuests"/>): the same frame as a player's, told to every zone listening here and kept
+    /// NOWHERE — there is no bet, no row, no escrow and no ledger entry behind it, so no history ever shows it. Its bet id is 0: nothing of
+    /// the game owns it.
+    /// </summary>
+    public void TellGuest(string name, TwentyOfEightyBetType type, long amount, DateTimeOffset at) =>
+        Tell(new KenoTwentyOfEightyTicket(BetId: 0, name, type, amount, at));
 
     /// <summary>Work loop, 1205: the zone listens from now on; the room is listened to while some zone does.</summary>
     internal KenoTwentyOfEightyChatWatch Join(IZoneWatches zone)

@@ -328,7 +328,7 @@ public sealed partial class DeployConsistencyTests
         // Xóc Đĩa 2306's (V810's), Siêu Tốc MD5 2303's (V845's), Đào Vàng 607's (V881's), Number Game 609's (V901's), Cò Quay Nga 611's
         // (V931's), Long Tu 612's (V942's), Bầu Cua Mini 4012's (V912's), Sicbo Dragon
         // 2407's (V1006's), Sicbo Super 3407's (V1010's), Baccarat Classic 2420's (V1041's), Rồng Hổ Ktek 2507's (V1076's),
-        // Xì Dách 2422's (V1125's) — and no knob.
+        // Xì Dách 2422's (V1125's), Keno 2415's (V1126's) — and no knob.
         var portal = ReadLines("deploy/compose.portal.yml");
         Assert.Contains("XocDia__SevenGates__Bots__Enabled: \"true\"", portal);
         Assert.Contains("BauCua__FourReels__Bots__Enabled: \"true\"", portal);
@@ -349,6 +349,7 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains("Baccarat__Classic__Bots__Enabled: \"true\"", portal);
         Assert.Contains("RongHo__Ktek__Bots__Enabled: \"true\"", portal);
         Assert.Contains("XiDach__AutoDrawTo21__Bots__Enabled: \"true\"", portal);
+        Assert.Contains("Keno__TwentyOfEighty__Bots__Enabled: \"true\"", portal);
         Assert.DoesNotContain(portal, settings.IsMatch);
     }
 
