@@ -24,10 +24,21 @@ Mục mới nhất ở trên cùng.
 - **Trang chỉnh cầu** `RongHoKtek.tsx` + `ronghoktek.css` (mẫu Sun Rồng bản 2), 55 hình lá bài của chính bundle, 4 endpoint,
   và 2507 vào mục Auto thua. Tên mới đều mang tiền tố `RongHoKtek*`: `RetiredNamesTests` cấm `RongHoResultAdmin`,
   `RongHoAdminModule` và thư mục `web/public/rongho` của bản cũ.
-- **Chơi thử thật** `e2e/genb-rongho3919-flow.mjs` trên bản client `*-2812`: vào từ ô sảnh `ktrng_3919`, 19 cửa + chip + nút menu
+- **`glt` thì ĐO, không cấm.** Client lên đồng hồ chờ `nt − svt + 1000` ms lúc **vào một pha**
+  (`BTGameStateTable3919.js:196-241`, `:948-971`), mà `nt` của pha này là mốc bắt đầu của pha sau ⇒ khung báo pha sau phải
+  tới tay trong 1 giây kể từ mốc ấy. Khung mang `v` (đồng hồ server lúc dựng) nên tách được "server dựng chậm" khỏi "trang
+  nhận trễ". Bài đòi khung báo pha dựng trong 1 giây kể từ mốc pha (hai lượt xanh: trung vị 130 ms, cao nhất 683 ms — nửa
+  giây là dưới mức nhiễu của máy này), và mỗi `glt` phải có lý do đo được: khung nó đợi tới tay muộn hơn 1 giây, **hoặc**
+  pha ấy không thấy trên dây. `glt` lúc khung tới đúng hạn vẫn FAIL. Lượt Go88 có 3 `glt`: hai lần khung tới muộn 1.285 /
+  1.486 ms (server dựng chậm 192 / 236 ms), một lần không thấy pha 0 — **không phải server bỏ sót**: vào chế độ hoảng client
+  tự huỷ đăng ký kênh bàn (`onEnterPanicMode` → `goToResumeGame`, `BTGameStateTable3919.js:545-549`; `onLeaveTable`
+  `BTGameState3919.js:814-823`), khung rơi đúng 55 ms kênh đang đóng và `mst` ngay sau mang đủ trạng thái. Ván ấy mở muộn
+  555 ms vì **đồng hồ container PostgreSQL** nhảy — trên máy này nó trôi −0,8 … +0,88 s so với Windows, còn production đo
+  được 1–42 ms (Hitclub) và 1–19 ms (Go88) giữa `opens_at` và `ends_at` của ván trước (lead đo). Nhánh FAIL có cắn: ngưỡng 5 giây + bỏ vế
+  "host bỏ pha" trên chính tệp JSON ấy ⇒ FAIL.
+- **Chơi thử thật** `e2e/genb-rongho3919-flow.mjs` trên bản client phát hành `*-2712z`: vào từ ô sảnh `ktrng_3919`, 19 cửa + chip + nút menu
   **trên màn hình**, đặt cược, admin set kết quả, thắng và thua, chat, thống kê, danh sách người chơi, menu bàn, lịch sử.
-  Số dư khớp sổ cái, `unbalanced 0`, đối soát của worker sạch, không CSP, không origin lạ, không 5xx, **client không lần nào
-  phải hỏi lại trạng thái (`glt`)**.
+  Số dư khớp sổ cái, `unbalanced 0`, đối soát của worker sạch, không CSP, không origin lạ, không 5xx.
 - **Cạm bẫy đã trả giá:**
   - 🔴 **Tên số nhiều là báo động giả.** Bundle chỉ có `gwrs`/`tbrs`/`pwrs`, nhưng `gameState3919.js:122-141` `_convertProp`
     **đổi tên** số ít của server thành số nhiều trước khi tầng bàn đọc. Suýt sửa cả bộ dựng khung cho "đúng" — server đang đúng.
