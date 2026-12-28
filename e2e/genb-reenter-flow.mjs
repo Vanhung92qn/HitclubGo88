@@ -48,6 +48,7 @@ const GAMES = [
   { game: 629, tile: 'kts_9968' },
   { game: 631, tile: 'kts_9710' },
   { game: 632, tile: 'kts_9697' },
+  { game: 634, tile: 'kts_9775' },
   { game: 2422, tile: 'ktc_7994' },
 ];
 const asked = (env.E2E_REENTER ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);

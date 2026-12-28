@@ -299,8 +299,54 @@ và tên + huy hiệu trên mọi trang mục Slot tự có ([`THEM-SLOT-KTEK.md
   ở lịch sử cược. Huy hiệu hệ số (`Marks`) là `Board_Multiply` của `BetHistory.prefab`.
 - **e2e**: một mục `634` trong bảng `VERSIONS` của [`../../../e2e/cc30slot-admin.mjs`](../../../e2e/cc30slot-admin.mjs); kịch bản chạy nguyên si với `E2E_CC30_GAME=634`.
   Lượt 28/12 trên Hitclub: **PASS 20/20** (13 quỹ đúng mầm, ba lệnh đúng thứ tự, một lệnh đặt rồi huỷ, auto thua 5 % rồi 0 %).
-  Bước lưới nói "chưa ai chơi" vì chạy một mình — nó xanh khi chạy chung ngăn xếp với pha chơi thử (§9.1 của THEM-SLOT-KTEK).
+  Bước lưới nói "chưa ai chơi" vì chạy một mình; chạy chung ngăn xếp với pha chơi thử của gói 4 thì **PASS 21/21**, bước lưới
+  xanh trên cả hai cổng (§11).
 
-## 11. Còn lại
+## 11. Bài chơi thử trên client thật (gói 4)
 
-- Bài chơi thử trên client thật (gói 4).
+[`../../../e2e/genb-guardianlions-flow.mjs`](../../../e2e/genb-guardianlions-flow.mjs) — pha `guardianlions-flow` của [`../../../e2e/genb-local.mjs`](../../../e2e/genb-local.mjs), cộng một dòng `{ game: 634, tile: 'kts_9775' }`
+vào `GAMES` của [`../../../e2e/genb-reenter-flow.mjs`](../../../e2e/genb-reenter-flow.mjs). Chạy trên bản client **đang phát hành** (`Client/_build/<cổng>-2712z/web-mobile`): 634 không
+cần bản client mới.
+
+**33 dòng: 22 bước + 8 phép kiểm cuối + 1 phép kiểm ảnh ký hiệu** — bấm bằng chính `clickEvents` của prefab, đối chiếu khung cc30
+với sổ cái:
+
+1. Công tắc 634 mở trên DB của lượt chạy, 13 quỹ GRAND đúng mầm (V1081) · ô sảnh `kts_9775` mang **4 khoá hũ** trong khung
+   `10000`/`JsKt`, mỗi khoá = quỹ của bậc cược đó.
+2. Vào từ ô sảnh: `jg` trả `exD.mb` = thang 13 bậc, `exD.eb` = hai bậc mua, `exD.ed` = ngưỡng thắng lớn, ví = số dư sổ cái ·
+   **mọi thứ người chơi phải thấy** kiểm theo cả **dây node cha** (bàn, nút quay, ví, cược + credit, thanh hũ, nút Mua, cài đặt,
+   nút ra) · `jud` trả đủ 13 quỹ.
+3. Một lượt quay admin ép **trả 0 xu**: `ng {bId:"10"}` trả khung `state-updated` **phẳng 48 ô** · hai lượt máy tự quay, mỗi lượt
+   chơi hết chuỗi quay lại + miễn phí của nó.
+4. **Vòng miễn phí theo lệnh, cắt ngang giữa chừng**: đóng băng trang ngay sau lượt miễn phí đầu, tải lại trang, **về sảnh rồi vào
+   lại** — khung vào lại mang ván đang mở làm bản khôi phục (số lượt còn lại, bàn đang đứng và bàn trước đó) — rồi chơi nốt.
+5. **Nút Mua**: popup hiện giá **9.000** (= `eb` khoá `"1"` × 9 lượt cược thường), xác nhận → `ng {bId:"11"}`.
+6. Nổ **GRAND** theo lệnh: dây báo đúng số sổ cái giữ, quỹ trả rồi về mầm · lịch sử cược + chi tiết + tab kế · lịch sử hũ · nút về
+   sảnh · **sổ cái**: mọi giao dịch của họ tổng bằng 0, số dư = vốn ban đầu − tổng cược + tổng thắng.
+
+**Lượt cuối 28/12, cả hai cổng đạt** (`PASS genb hitclub-guardianlions-flow`, `PASS genb go88-guardianlions-flow`), chạy chung
+ngăn xếp với `cc30slot-admin` ⇒ trang quản trị **PASS 21/21**, kể cả bước lưới (6 phiên, mỗi phiên vẽ đúng lưới server gửi và ảnh
+tải được). Đối soát của worker sạch, lượt bắt kịp của vận hành sạch. Số đo của lượt Hitclub:
+
+| Hạng mục | Số đo |
+|---|---|
+| Lượt mua | `ng {bId:"11"}` cược **9.000**, bước trả `fg 5, fta 5` ⇒ 5 lượt miễn phí, 0 quay lại, 7 lần chạm; ván số 5 trong sổ: `totalBet 9000`, `won 9775`; ví 5.013.375 → 5.014.150 |
+| Vòng nổ hũ | **30 lượt miễn phí + 1 quay lại, 40 lần chạm**; nổ 1.000.140 = quỹ 1.000.130 + phần của lượt 10; quỹ về mầm 1.000.000; ván thắng 1.056.240 qua **32 phiên bản** |
+| Sổ cái | 6 ván, cược 14.000 (trong đó mua 9.000), trả 1.083.390, 5.000.000 → 6.069.390, **0 giao dịch lệch** |
+| Ảnh ký hiệu | **10/10 tên** ký hiệu đứng trên bàn vẽ đúng ảnh của mình, soi trên 214.740 ô (Go88: 252.540 ô) |
+
+### Năm điều của client 9775 mà bài chơi thử tìm ra
+
+1. 🔴 **`TotalLineLabel` bị TẮT** (`active: false`) ở bản này: bàn mọc từ 40 lên 100 đường nên client hiện `TotalCreditLabel`
+   ("40 CREDITS") thay cho số đường. Bài không đòi thấy node đó (ghi `demanded: false`), và đòi thấy `TotalCreditLabel`.
+2. 🔴 **`DenomLabel` là XU một đường, không phải credit**: bậc 1 hiện `25`, còn `40` là credit một lượt (40 đường của bàn ngắn).
+   Nhầm hai số này thì cả thanh cược lẫn dòng lịch sử đều sai.
+3. **Nhãn tiền có dạng ngắn**: ô cược hiện `1K` cho 1.000. Bài đọc cả hai dạng (`moneyShown`) cho mọi nhãn tiền.
+4. 🔴 **`"E"` là ô RỖNG của client** (`GameDataStore9775.ts` dựng hàng bằng `Array(6).fill("E")` rồi đọc lại thành `null`), không phải ký hiệu
+   thứ 11. Phép kiểm ảnh coi `"E"` và ô trống của khối GigaBlox là "không ảnh mới đúng".
+5. **Dòng lịch sử cược KHÔNG có cột xu**: prefab bản này để trống nhãn `betDenom` của ô dùng chung (T307) ⇒ đọc ra `null`.
+   Server vẫn gửi `betDenom`; xu chỉ chứng minh được ở thanh cược.
+
+Hai cạm bẫy khi chạy: vòng nổ hũ là **vòng dài nhất của cả nhóm Ktek** (mỗi lượt miễn phí ép ít nhất một Scatter, mà mỗi Scatter
+lại cho thêm một lượt) nên hạn của bước đó để **1.200 s**; và lượt quay nào cũng có thể còn nợ quay lại trước khi mở vòng miễn
+phí, nên bước đóng băng phải đi **từng bước** tới khi `s = 2` và `fRe > 0`.
