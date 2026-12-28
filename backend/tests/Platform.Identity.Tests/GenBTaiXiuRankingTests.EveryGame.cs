@@ -18,7 +18,8 @@ public sealed partial class GenBTaiXiuRankingTests
 {
     // What each popup asks with, and the game behind it.
     private static readonly (string Gid, short GameId)[] WinsTabs =
-        [("vgmn_100", 100), ("vgmn_101", 2100), ("vgcg_9", 2009), ("vgcg_14", 2012), ("vgmn_97", 3012), ("vgmn_99", 601), ("vgmn_89", 602)];
+        [("vgmn_100", 100), ("vgmn_101", 2100), ("vgcg_9", 2009), ("vgcg_14", 2012), ("vgmn_97", 3012), ("vgmn_99", 601), ("vgmn_89", 602),
+         ("vgmn_110", 2305)];
 
     private static readonly (string Gid, short GameId)[] DayTops =
         [("vgmn_199", 199), ("vgmn_202", 2202), ("vgmn_206", 206), ("vgcg_1", 2001), ("vgcg_2", 2002), ("vgcg_4", 2004), ("vgcg_5", 2005),
@@ -42,18 +43,25 @@ public sealed partial class GenBTaiXiuRankingTests
         await LayRowsForAsync(api.Db, ranked);
         await LayVersionAsync(api.Db, topOn: true, guests: 100, string.Join(", ", ranked));
 
-        // A wins at Xóc Đĩa and at Mậu Binh, just under the second racer of each; B loses at both; a bot wins more than A at Mậu Binh and is
-        // in nobody's ranking.
+        // A wins at Xóc Đĩa, at Mậu Binh and at Live Tài Xỉu, just under the second racer of each; B loses at all three; a bot wins more than A
+        // at Mậu Binh and is in nobody's ranking.
         var a = await SignUpAsync(api, "rankev01", "rankshowe1");
         var b = await SignUpAsync(api, "rankev02", "rankshowe2");
         var xocDiaNet = (await RacersAsync(api.Db, now, today, 2009))[1].Won - 1_000;
         var cardNet = (await RacersAsync(api.Db, now, today, 2004))[1].Won - 1_000;
+        var liveNet = (await RacersAsync(api.Db, now, today, 2305))[1].Won - 1_000;
         await LayXocDiaAndCardsAsync(api.Db, bounds.Midday, a.PlayerId, b.PlayerId, xocDiaNet, cardNet);
+        await LayLiveAsync(api.Db, bounds.Midday, a.PlayerId, b.PlayerId, liveNet);
 
         var seen = new Dictionary<string, HashSet<long>>();
         foreach (var (gid, gameId) in WinsTabs)
         {
-            (long, string, long)[] real = gameId == 2009 ? [(a.PlayerId, "rankshowe1", xocDiaNet)] : [];
+            (long, string, long)[] real = gameId switch
+            {
+                2009 => [(a.PlayerId, "rankshowe1", xocDiaNet)],
+                2305 => [(a.PlayerId, "rankshowe1", liveNet)],
+                _ => [],
+            };
             var (day, _) = await RankingAsync(client, a.Session, $"top/{gid}/daily/win");
             var (week, _) = await RankingAsync(client, a.Session, $"top/{gid}/weekly/win");
             var (expectedDay, expectedWeek) = (Mixed(real, await RacersAsync(api.Db, now, today, gameId)), Mixed(real, await RacersAsync(api.Db, now, monday, gameId)));
@@ -86,10 +94,10 @@ public sealed partial class GenBTaiXiuRankingTests
             AssertRanking(day, Mixed(real, await RacersAsync(api.Db, now, today, gameId)));
         }
 
-        // Twenty rows each; A third of the two it won at; no board a copy of another.
+        // Twenty rows each; A third of the three it won at; no board a copy of another.
         Assert.Equal(WinsTabs.Length + DayTops.Length, seen.Count);
         Assert.All(seen, board => Assert.Equal(20, board.Value.Count));
-        Assert.All(seen, board => Assert.Equal(board.Key is "vgcg_9" or "vgcg_4", board.Value.Contains(a.PlayerId)));
+        Assert.All(seen, board => Assert.Equal(board.Key is "vgcg_9" or "vgcg_4" or "vgmn_110", board.Value.Contains(a.PlayerId)));
         Assert.All(seen, board => Assert.DoesNotContain(b.PlayerId, board.Value));
         Assert.Equal(seen.Count, seen.Values.Select(ids => string.Join(',', ids.Order())).Distinct().Count());
 
@@ -113,7 +121,7 @@ public sealed partial class GenBTaiXiuRankingTests
     }
 
     [Fact]
-    public async Task The_jackpot_tab_of_the_three_games_that_have_it_is_their_real_shares_among_their_racers()
+    public async Task The_jackpot_tab_of_the_six_games_that_have_it_is_their_real_shares_among_their_racers()
     {
         var now = EveningOfToday();
         var bounds = Bounds.Of(now);
@@ -122,25 +130,47 @@ public sealed partial class GenBTaiXiuRankingTests
         await using var api = await ApiAsync(new MovableClock(now));
         var client = api.CreateClient();
         await LayCrowdAsync(api.Db);
-        await LayRowsForAsync(api.Db, [Classic, 2009, 2012]);
-        await LayVersionAsync(api.Db, topOn: true, guests: 100, "100, 2009, 2012");
+        await LayRowsForAsync(api.Db, [Classic, 2009, 2012, 2305, 324, 327]);
+        await LayVersionAsync(api.Db, topOn: true, guests: 100, "100, 2009, 2012, 2305, 324, 327");
         var a = await SignUpAsync(api, "rankev31", "rankshowh1");
 
-        // A's share of a pop of Xóc Đĩa today, just under the second racer; one of Bầu Cua's below every racer; none at Tài Xỉu.
-        var third = (await RacersAsync(api.Db, now, today, 2009, board: CrowdTopBoard.Jackpots))[1].Won - 1;
-        await LayPopsAsync(api.Db, [new(2009, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", third)]), new(2012, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", 1)])]);
-
-        foreach (var (gid, gameId) in new[] { ("vgmn_100", Classic), ("vgcg_9", (short)2009), ("vgcg_14", (short)2012) })
+        // A's share of a pop of Xóc Đĩa, of Live Tài Xỉu and of Baccarat Live today, just under the second racer; one of Bầu Cua's below every
+        // racer; none at Tài Xỉu. At Tài Xỉu Jackpot it is a name of the virtual table, one that races nowhere on the board.
+        var thirds = new Dictionary<short, long>();
+        foreach (var gameId in new short[] { 2009, 2305, 324, 327 })
         {
-            (long, string, long)[] real = gameId == 2009 ? [(a.PlayerId, "rankshowh1", third)] : [];
+            thirds[gameId] = (await RacersAsync(api.Db, now, today, gameId, board: CrowdTopBoard.Jackpots))[1].Won - 1;
+        }
+
+        var racing = (await RacersAsync(api.Db, now, monday, 327, board: CrowdTopBoard.Jackpots)).Select(racer => racer.PlayerId).ToHashSet();
+        var guest = Enumerable.Range(0, 100).Select(place => FirstCrowdId + place).First(id => !racing.Contains(id));
+        await LayLivePopAsync(api.Db, 324, bounds.Midday, a.PlayerId, "rankshowh1", thirds[324], wallet: true);
+        await LayLivePopAsync(api.Db, 327, bounds.Midday, guest, "khachc5", thirds[327], wallet: false);
+
+        await LayPopsAsync(api.Db, [
+            new(2009, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", thirds[2009])]),
+            new(2012, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", 1)]),
+            new(2305, bounds.Midday, 2, [(a.PlayerId, "rankshowh1", thirds[2305])])]);
+
+        foreach (var (gid, gameId) in new[]
+                 {
+                     ("vgmn_100", Classic), ("vgcg_9", (short)2009), ("vgcg_14", (short)2012), ("vgmn_110", (short)2305),
+                     ("lctp_baccarat_77778", (short)324), ("lctp_sicbo_77782", (short)327),
+                 })
+        {
+            var (taker, name) = gameId == 327 ? (guest, "khachc5") : (a.PlayerId, "rankshowh1");
+            (long, string, long)[] real = thirds.TryGetValue(gameId, out var third) ? [(taker, name, third)] : [];
             var (day, _) = await RankingAsync(client, a.Session, $"top-jp/{gid}/daily");
             var (week, _) = await RankingAsync(client, a.Session, $"top-jp/{gid}/weekly");
             var expectedDay = Mixed(real, await RacersAsync(api.Db, now, today, gameId, board: CrowdTopBoard.Jackpots));
             Assert.Equal(20, expectedDay.Length);
-            Assert.Equal(gameId == 2009 ? 2 : -1, Array.FindIndex(expectedDay, row => row.PlayerId == a.PlayerId));
+            Assert.Equal(thirds.ContainsKey(gameId) ? 2 : -1, Array.FindIndex(expectedDay, row => row.PlayerId == taker));
             AssertRanking(day, expectedDay);
             AssertRanking(week, Mixed(real, await RacersAsync(api.Db, now, monday, gameId, board: CrowdTopBoard.Jackpots)));
         }
+
+        // The C5 tables whose popup hides the tab: a game not served.
+        AssertRanking((await RankingAsync(client, a.Session, "top-jp/lctp_sicbo_77783/daily")).Reply);
     }
 
     [Fact]
@@ -292,4 +322,37 @@ public sealed partial class GenBTaiXiuRankingTests
                    (900001, 2, {FirstCrowdId}, 2, NULL, 1000, {cardNet * 2}, 0, 1000, 1, 0);
             """);
     }
+
+    /// <summary>
+    /// Live Tài Xỉu 2305's rounds as they ended at <paramref name="at"/>, their triggers off: one settled, <paramref name="winner"/> above by the
+    /// net given and <paramref name="loser"/> below; one refunded, which moves nothing.
+    /// </summary>
+    private static async Task LayLiveAsync(TestDatabase db, DateTimeOffset at, long winner, long loser, long net)
+    {
+        var settled = Text(at);
+        await ReplicaAsync(db, $"""
+            INSERT INTO game.live_bet_round (id, game_id, session_id, status, opens_at, closes_at, dealer_closes_at, closed_at, settled_at, voided_at,
+                                             void_reason, result_raw, rake_bp) OVERRIDING SYSTEM VALUE
+            SELECT r.id, 2305, r.id, r.status, t - interval '40 seconds', t - interval '10 seconds', t - interval '9 seconds', t - interval '10 seconds',
+                   CASE WHEN r.status = 3 THEN t END, CASE WHEN r.status = 4 THEN t END, CASE WHEN r.status = 4 THEN 1 END,
+                   CASE WHEN r.status = 3 THEN '456' END, CASE WHEN r.status = 3 THEN 0 END
+              FROM (SELECT '{settled}'::timestamptz AS t) AS fixed, (VALUES (900001::bigint, 3::smallint), (900002, 4)) AS r (id, status);
+            INSERT INTO game.live_bet_player (round_id, player_id, stake, returned, rake, first_bet_at)
+            VALUES (900001, {winner}, 1000, {1_000 + net}, 0, '{settled}'), (900001, {loser}, 1000, 0, 0, '{settled}'),
+                   (900002, {loser}, 5000, {net * 3}, 0, '{settled}');
+            """);
+    }
+
+    /// <summary>
+    /// Two pops of a C5 table's jackpot decided at <paramref name="at"/>, their triggers off: one shared, the name given its part of it; one that
+    /// was not shared (nobody on its gates), whose rows count for nobody.
+    /// </summary>
+    private static Task LayLivePopAsync(TestDatabase db, short gameId, DateTimeOffset at, long person, string name, long won, bool wallet) =>
+        ReplicaAsync(db, $"""
+            INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason, decided_at)
+            VALUES ({gameId}, 1, {gameId}001, ARRAY[1]::smallint[], 'A', '3,3', {won}, 1000, {(wallet ? won : 0)}, 0, '{Text(at)}'),
+                   ({gameId}, 2, {gameId}002, ARRAY[1]::smallint[], 'A', '3,3', {won}, 0, 0, 5, '{Text(at)}');
+            INSERT INTO game.live_jackpot_share (game_id, session_id, wallet, person_id, name, stake, won)
+            VALUES ({gameId}, 1, {wallet}, {person}, '{name}', 1000, {won}), ({gameId}, 2, {wallet}, {person}, '{name}', 1000, {won});
+            """);
 }

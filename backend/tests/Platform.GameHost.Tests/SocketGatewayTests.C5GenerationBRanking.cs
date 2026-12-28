@@ -11,8 +11,8 @@ using Platform.Ledger.Tests.Live.Money;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// C6b (docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4–Q6): the C5 tables' two ranking tabs on a generation-B host, at the routes the portal's door
-/// sends here (C5GenerationBRanking), this test's game on Bầu Cua's table — its page <c>lctp_baucua_77784</c>.
+/// C6b (docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4–Q5): the C5 tables' "Tổng thắng" on a generation-B host, at the route the portal's door sends
+/// here (C5GenerationBRanking), this test's game on Bầu Cua's table — its page <c>lctp_baucua_77784</c>.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -91,12 +91,11 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>
-    /// Both tabs ask for the session: none, or one the server does not know, is the api's answer, <c>code 401</c> in a 200. With one: the
-    /// jackpot tab is the empty list at all eight tables, even where "Tổng thắng" has a row; a page not a C5 table's, a table this host does
-    /// not serve, or a period the popup never asks, the empty list.
+    /// It asks for the session: none, or one the server does not know, is the api's answer, <c>code 401</c> in a 200. With one: a page not a C5
+    /// table's, a table this host does not serve, or a period the popup never asks, is the empty list.
     /// </summary>
     [Fact]
-    public async Task The_generation_b_c5_ranking_asks_for_the_session_and_its_jackpot_tab_is_the_empty_list_at_the_eight_tables()
+    public async Task The_generation_b_c5_ranking_asks_for_the_session_and_is_the_empty_list_for_a_page_it_does_not_serve()
     {
         await using var host = await C5GenerationBRankingHostAsync(null);
         var world = await LiveWorld.CreateAsync(host.Db, Ct, game: EchoGame.Id);
@@ -112,7 +111,6 @@ public sealed partial class SocketGatewayTests
 
         using var anonymous = host.Server.CreateClient();
         Assert.Equal(ended, await BodyAsync(anonymous, wins, HttpStatusCode.OK));
-        Assert.Equal(ended, await BodyAsync(anonymous, $"/api/history/ranking/top-jp/{BauCuaPage}/weekly", HttpStatusCode.OK));
         using var stranger = host.Server.CreateClient();
         stranger.DefaultRequestHeaders.Add(C5GenerationBRanking.SessionHeader, "not-a-session");
         Assert.Equal(ended, await BodyAsync(stranger, wins, HttpStatusCode.OK));
@@ -120,19 +118,8 @@ public sealed partial class SocketGatewayTests
         var reader = await host.SignUpAsync("c5rank02", "c5reader2");
         using var client = host.Server.CreateClient();
         client.DefaultRequestHeaders.Add(C5GenerationBRanking.SessionHeader, reader.Tokens.RefreshToken);
-        // The table has a winner on "Tổng thắng" (the jackpot tab's empty list is its own, not a table with nothing).
+        // The table has a winner: the empty lists below are not a table with nothing.
         Assert.Single(JsonDocument.Parse(await BodyAsync(client, wins, HttpStatusCode.OK)).RootElement.GetProperty("data").EnumerateArray());
-        foreach (var page in new[]
-                 {
-                     "lctp_dragontiger_314", "lctp_xocdia_77786", "lctp_sicbo_77783", BauCuaPage, "lctp_baccarat_77778", "lctp_sicbo_77782",
-                     "lctp_baccarat_77779", "lctp_roulette_77886",
-                 })
-        {
-            foreach (var period in new[] { "daily", "weekly" })
-            {
-                Assert.Equal(Empty, await BodyAsync(client, $"/api/history/ranking/top-jp/{page}/{period}", HttpStatusCode.OK));
-            }
-        }
 
         // Not a C5 table's page; a table this host does not serve (no game at its wire); a period the popup never asks.
         foreach (var path in new[]

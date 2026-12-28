@@ -1,4 +1,5 @@
 using Games.Aviator.Classic;
+using Games.Baccarat.Live;
 using Games.BatMon;
 using Games.BauCua.Bonus;
 using Games.DaoVang;
@@ -7,6 +8,8 @@ using Games.Slots;
 using Games.Slots.MiniPoker;
 using Games.HacHong;
 using Games.RussianRoulette;
+using Games.TaiXiu.C5Jackpot;
+using Games.TaiXiu.LiveBigSmall;
 using Games.TamHoa;
 using Games.XocDia;
 using Platform.Core.Time;
@@ -15,6 +18,7 @@ using Platform.Infrastructure.Games.BatMon;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Ranking;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.HacHong;
@@ -67,6 +71,10 @@ internal static partial class SimmsJsonRest
         [RussianRouletteHistory] = new(RussianRouletteGame.GameId, async (services, from, until, ct) =>
             [.. (await services.GetRequiredService<RussianRouletteHistoryStore>().ReadTopWinnersAsync(from, until, RankingMostRows, ct))
                 .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))]),
+        // Live Tài Xỉu's own button (onClickRank, T099/TXLiveController.ts:1381 of Go88, :1374 of Hitclub); Live Xóc Đĩa's scene has none.
+        [TaiXiuLiveHistory] = new(TaiXiuLiveBigSmallRules.Gid, async (services, from, until, ct) =>
+            [.. (await services.GetRequiredService<LiveWinnersReader>().ReadAsync(TaiXiuLiveBigSmallRules.Gid, from, until, RankingMostRows, ct))
+                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Amount))]),
     };
 
     /// <summary>
@@ -95,13 +103,17 @@ internal static partial class SimmsJsonRest
 
     /// <summary>
     /// The games of <c>GET {urlRanking}top-jp/{gid}/…</c>, the popup's jackpot tab: those with a jackpot among the ones that open it (Bát Môn and
-    /// Tam Hoa have popups of their own, without the tab).
+    /// Tam Hoa have popups of their own, without the tab). Of the eight C5 tables, the two whose tab both clients show (T611/PopupXepHangGame.ts
+    /// hides the other six's, :427-450): Baccarat Live and Tài Xỉu Jackpot, by their page ids. Their "Tổng thắng" is the game host's.
     /// </summary>
-    private static readonly Dictionary<string, short> JackpotTabGames = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, RankedGame> JackpotTabGames = new(StringComparer.Ordinal)
     {
-        [TaiXiuHistory] = 100,
-        [XocDiaRanking] = XocDiaVariants.SevenGatesGameId,
-        [BauCuaRanking] = BauCuaFourReelsGameId,
+        [TaiXiuHistory] = JackpotGame(100),
+        [XocDiaRanking] = JackpotGame(XocDiaVariants.SevenGatesGameId),
+        [BauCuaRanking] = JackpotGame(BauCuaFourReelsGameId),
+        [TaiXiuLiveHistory] = JackpotGame(TaiXiuLiveBigSmallRules.Gid),
+        ["lctp_baccarat_77778"] = C5JackpotGame(BaccaratLiveRules.Id),
+        ["lctp_sicbo_77782"] = C5JackpotGame(TaiXiuC5JackpotRules.Gid),
     };
 
     /// <summary>Xóc Đĩa 2009's gid in its ranking popup (GAMEID, T642/MessageCardGameHandler.ts:135).</summary>
@@ -119,11 +131,21 @@ internal static partial class SimmsJsonRest
         (100, CrowdTopBoard.Wins), (2100, CrowdTopBoard.Wins),
         (ClassicRules.GameId, CrowdTopBoard.Wins), (DaoVangGame.GameId, CrowdTopBoard.Wins), (PlinkoGame.GameId, CrowdTopBoard.Wins),
         .. WinsTabGames.Values.Concat(DayTopGames.Values).Select(game => (game.GameId, CrowdTopBoard.Wins)),
-        .. JackpotTabGames.Values.Select(gameId => (gameId, CrowdTopBoard.Jackpots)),
+        .. JackpotTabGames.Values.Select(game => (game.GameId, CrowdTopBoard.Jackpots)),
     ];
 
     private static RankedGame CardGame(short gameId) => new(gameId, async (services, from, until, ct) =>
         Rows(await services.GetRequiredService<NetWinnersStore>().ReadCardsAsync(gameId, from, until, TopMostRows, ct)));
+
+    /// <summary>A game's jackpot tab: what its own jackpot's pops shared.</summary>
+    private static RankedGame JackpotGame(short gameId) => new(gameId, async (services, from, until, ct) =>
+        [.. (await services.GetRequiredService<JackpotStore>().ReadTopWinnersAsync(gameId, from, until, RankingMostRows, ct))
+            .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Won))]);
+
+    /// <summary>A C5 table's jackpot tab: what the Dealer's pops shared at our table.</summary>
+    private static RankedGame C5JackpotGame(short gameId) => new(gameId, async (services, from, until, ct) =>
+        [.. (await services.GetRequiredService<LiveWinnersReader>().ReadJackpotsAsync(gameId, from, until, RankingMostRows, ct))
+            .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Amount))]);
 
     private static async Task<IReadOnlyList<RankedRow>> BauCuaRowsAsync(IServiceProvider services, short gameId, DateTimeOffset from, DateTimeOffset until, CancellationToken ct) =>
         [.. (await services.GetRequiredKeyedService<BauCuaHistoryStore>(gameId).ReadTopWinnersAsync(from, until, RankingMostRows, ct))
@@ -162,17 +184,13 @@ internal static partial class SimmsJsonRest
     /// A game's jackpot tab over business days <paramref name="first"/> to <paramref name="last"/>: what its pops shared to each name, among its
     /// virtual top of jackpots — which goes by the day, not by the pops, so it stands on a day the jackpot does not pop.
     /// </summary>
-    private static async Task<IReadOnlyList<RankedRow>> JackpotsBoardAsync(IServiceProvider services, short gameId, DateOnly first, DateOnly last, CancellationToken ct)
+    private static async Task<IReadOnlyList<RankedRow>> JackpotsBoardAsync(IServiceProvider services, RankedGame game, DateOnly first, DateOnly last, CancellationToken ct)
     {
         var calendar = services.GetRequiredService<BusinessCalendar>();
         var (from, until) = (calendar.StartOf(first), calendar.StartOf(last.AddDays(1)));
         var real = await services.GetRequiredService<RankingReads>().ReadAsync(
-            FormattableString.Invariant($"jackpots {gameId} {last.DayNumber - first.DayNumber}"),
-            from,
-            async token => [.. (await services.GetRequiredService<JackpotStore>().ReadTopWinnersAsync(gameId, from, until, RankingMostRows, token))
-                .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Won))],
-            ct);
-        return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(gameId, CrowdTopBoard.Jackpots, first, last, ct));
+            FormattableString.Invariant($"jackpots {game.GameId} {last.DayNumber - first.DayNumber}"), from, token => game.Read(services, from, until, token), ct);
+        return Mixed(real, await services.GetRequiredService<RankingRacers>().OverAsync(game.GameId, CrowdTopBoard.Jackpots, first, last, ct));
     }
 
     /// <summary>

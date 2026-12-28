@@ -207,16 +207,17 @@ public sealed partial class DeployConsistencyTests
     }
 
     /// <summary>
-    /// The C5 tables' ranking (C6b; docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4): the two tabs the popup asks under the api's ranking root for a C5
-    /// table's id go to the game host, whose routes (C5GenerationBRanking.cs) they are — before @genbRest, which covers them too.
+    /// The C5 tables' ranking (C6b; docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4): the "Tổng thắng" the popup asks under the api's ranking root for a
+    /// C5 table's id goes to the game host, whose route (C5GenerationBRanking.cs) it is — before @genbRest, which covers it too. Its jackpot tab
+    /// (SimmsJsonRest.JackpotTabGames) stays the api's.
     /// </summary>
     [Fact]
-    public void The_portal_door_sends_the_c5_tables_two_ranking_tabs_to_the_game_host_before_the_api_s_rest()
+    public void The_portal_door_sends_the_c5_tables_wins_tab_to_the_game_host_and_leaves_their_jackpot_tab_to_the_api()
     {
         var ranking = File.ReadAllText(Path.Combine(RepositoryLayout.RepositoryRoot, "backend/src/Platform.GameHost/Games/Live/C5/C5GenerationBRanking.cs"));
-        // The game host's two routes, up to their page: the api's two ranking paths, then the page a C5 table's own id (lctp_*).
+        // The game host's one route, up to its page: the api's ranking path, then the page a C5 table's own id (lctp_*).
         var routes = Regex.Matches(ranking, @"public const string \w+Route = ""(/[^""{]+)\{page\}[^""]*"";").Select(m => m.Groups[1].Value + "lctp_*").ToList();
-        Assert.Equal([RankingWinsPath + "/lctp_*", RankingJackpotsPath + "/lctp_*"], routes);
+        Assert.Equal([RankingWinsPath + "/lctp_*"], routes);
 
         var door = ReadLines("deploy/portal/Caddyfile");
         var routed = Assert.Single(door, l => l.StartsWith("@c5Ranking path ", StringComparison.Ordinal))["@c5Ranking path ".Length..]
@@ -228,10 +229,11 @@ public sealed partial class DeployConsistencyTests
         Assert.Contains("header_up X-Forwarded-For {client_ip}", block);
         Assert.DoesNotContain(block, l => l.Contains("api:8080", StringComparison.Ordinal));
 
-        // @genbRest covers these paths too (/api/history/*): the door serves the first handle that matches, so this one comes first.
+        // @genbRest covers this path too (/api/history/*): the door serves the first handle that matches, so this one comes first.
         var rest = Assert.Single(door, l => l.StartsWith("@genbRest path ", StringComparison.Ordinal))["@genbRest path ".Length..]
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Assert.Contains(rest, route => Covers(route, RankingWinsPath + "/lctp_sicbo_77783/daily/win"));
+        Assert.Contains(rest, route => Covers(route, RankingJackpotsPath + "/lctp_sicbo_77782/daily"));
         Assert.True(door.IndexOf("handle @c5Ranking {") < door.IndexOf("handle @genbRest {"), "The door asks @genbRest before the C5 ranking.");
     }
 

@@ -304,7 +304,8 @@ liền ⇒ `RATE_LIMIT_EXCEEDED`). Bài Sunwin có sẵn (`C5ChatSocketTests`,
    phục vụ bằng `C5Ranking.Merge`. B: Api, chỉ người thật — lệch câu 9.
 7. **Q5 — tuần**: người thật = net thắng các ván quyết toán từ thứ Hai 00:00 VN (`BusinessCalendar`; đọc mới cạnh `ReadTopWinnersAsync`,
    hôm nay chỉ có ngày); đua ảo tuần = cộng `RacersOf(ngày)` từng ngày của tuần tới hôm nay. Số dòng: 10 như Sunwin (popup vẽ bao nhiêu cũng được).
-8. **Q6 — `top-jp`**: Sunwin không có bảng hũ C5 ⇒ danh sách rỗng ở cả 8 (đồng hồ hũ 324 là việc riêng §8 câu 8).
+8. **Q6 — `top-jp`**: Sunwin không có bảng hũ C5 ⇒ danh sách rỗng ở cả 8 (đồng hồ hũ 324 là việc riêng §8 câu 8). Đổi 28/12: 324 và 327 có bảng,
+   xem "Sửa 28/12" cuối C6b.
 
 → verify: PG thật — ván của người chơi hiện, của người khác không; mỗi cửa một dòng, `total` = số dòng; `created_time_ts` đúng ms; cửa cộng đúng
 `Returned`; ván lệch ra một dòng gộp; tuần bắt đầu thứ Hai 00:00 VN; Sunwin `/api100` xếp hạng không đổi byte. Đột biến: một nhánh trỏ sai gid ⇒
@@ -361,7 +362,13 @@ GameHost là `internal` ở đó). Infrastructure đổi ⇒ cả 6 dịch vụ 
   người đua ảo `uid` "" (ItemPoint.ts:28 chỉ tô dòng của mình khi `uid` khớp). Ngày = ngày nghiệp vụ, người đua như Sunwin hiện. Tuần = từ thứ
   Hai 00:00 VN (`BusinessCalendar.WeekStartOf`) tới thứ Hai sau; người đua tuần = cộng `RacersOf(ngày)` thứ Hai → hôm nay theo TÊN (ngày đã qua
   đứng trọn vì `DayShare` = 1), bỏ trước khi cộng người không hiện được (không tên, ≤ 0, quá 2^53 − 1).
-- `top-jp`: danh sách rỗng ở cả 8 (Q6). Kỳ lạ (không `daily`/`weekly`): danh sách rỗng. Đọc DB tạm hỏng ⇒ 503 (như `C5Ranking`).
+- `top-jp`: danh sách rỗng ở cả 8 (Q6; đổi 28/12, dưới đây). Kỳ lạ (không `daily`/`weekly`): danh sách rỗng. Đọc DB tạm hỏng ⇒ 503 (như `C5Ranking`).
+- **Sửa 28/12 — tab "Săn hũ" của 324 và 327.** Popup ẩn cột tab ở sáu bàn (PXH:427-450) nhưng KHÔNG ẩn ở `lctp_baccarat_77778` và
+  `lctp_sicbo_77782`, hai bàn có hũ, nên người chơi mở ra thấy bảng trống; chủ đã dặn bảng nào cũng phải có người. `top-jp/lctp_*` về lại Api
+  (cửa cổng chỉ còn chuyển `top/lctp_*`; gamehost bỏ `JackpotsRoute`), chung một bảng với các game có hũ khác (`SimmsJsonRest.JackpotTabGames`):
+  phần chia thật của các lần nổ ở bàn ta (`game.live_jackpot_share`, đọc bằng `LiveWinnersReader.ReadJackpotsAsync`: người chơi và khách ảo,
+  theo lúc quyết định nổ, bỏ tài khoản thử) xếp chung với 20 người ảo của bảng hũ (`CrowdTopBoard.Jackpots`, một phần tư khoảng dẫn đầu của
+  game trong cài đặt bot). Sáu bàn kia: danh sách rỗng, popup không cho mở tab.
 - Sunwin không đổi byte: `C5Racer` thêm `PlayerId` tuỳ chọn (thân Sunwin chỉ ghi tên + tiền), `C5Ranking.RacersOf` nhận ngày (Sunwin gọi với hôm nay).
 - Gọi thẳng Api (cửa thiếu đường): không phiên ⇒ cùng thân 401 như gamehost (bài Identity khoá byte); có phiên ⇒ Api trả danh sách RỖNG, gamehost
   trả người thắng + người đua ⇒ sau deploy, phân biệt bằng lời gọi CÓ phiên ở bàn có người đua (bật top) hoặc người thắng; không có ai thì hai bên

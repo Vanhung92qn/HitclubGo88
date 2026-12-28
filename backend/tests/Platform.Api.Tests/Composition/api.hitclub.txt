@@ -38,6 +38,7 @@ Platform.Infrastructure.Games.HacHong.HacHongHistoryStore #0: Singleton factory 
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
 Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
 Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LivePlayerRoundReader
+Platform.Infrastructure.Games.Live.Money.LiveWinnersReader #0: Singleton type Platform.Infrastructure.Games.Live.Money.LiveWinnersReader
 Platform.Infrastructure.Games.LongTu.LongTuHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.LongTu.LongTuHistoryStore
 Platform.Infrastructure.Games.Plinko.PlinkoHistoryStore #0: Singleton type Platform.Infrastructure.Games.Plinko.PlinkoHistoryStore
 Platform.Infrastructure.Games.Ranking.NetWinnersStore #0: Singleton type Platform.Infrastructure.Games.Ranking.NetWinnersStore

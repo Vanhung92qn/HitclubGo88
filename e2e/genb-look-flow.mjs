@@ -15,6 +15,11 @@
 //   6. a card game: out by the client's own back button, the seat left in the books (a kept seat is where his next sign-in lands).
 // A picture is read by a person, and says whether the table lives. E2E_LOOK: the games to run, comma separated (default: all of
 // GAMES). E2E_LOOK_SECONDS: how long it stands there.
+//
+// E2E_LOOK=boards runs none of the games: it opens every ranking the client has (BOARDS), the owner's rule being that each has its people
+// (2026-12-26) and three of them having stood empty until someone looked (2026-12-28). On one login, from the lobby, by the number the game's own
+// button opens the popup with: every tab it shows, and the day before where it has a date; then Tam Hoa's own popup, in its scene. Every
+// answer is twenty people, none twice, the most first; the client draws them row by row as the server sent them; no two boards alike.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -60,10 +65,41 @@ const GAMES = [
   { game: 2012, tile: 'vgcg_14', people: true, ended: 'SELECT count(*) FROM game.baucua_round WHERE game_id = 2012 AND status = 3' },
   { game: 2415, tile: 'vgkn_1003' },
 ];
-const asked = (env.E2E_LOOK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
-const games = asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
-if (games.length === 0 || games.length < asked.length) {
-  console.error(`E2E_LOOK names games of ${GAMES.map((g) => g.game).join(', ')}`);
+// The rankings on the shared popup (T611/PopupXepHangGame.ts), each by what its game opens it with (GAME, T642/MessageCardGameHandler.ts; a C5
+// table by its page id, C5GameAdapter.showRank). `jackpots`: the popup shows its jackpot tab. `dated`: it has a day picker. `wins: false`: a C5
+// table's "Tổng thắng" is the game host's, which serves no such table without the Dealer's wire: here the popup says there is none.
+const BOARDS = [
+  { opens: 100, name: 'Tài Xỉu', tabs: true, jackpots: true },
+  { opens: 101, name: 'Tài Xỉu MD5', tabs: true },
+  { opens: 10110, name: 'Tài Xỉu Live', tabs: true, jackpots: true },
+  { opens: 9, name: 'Xóc Đĩa', tabs: true, jackpots: true },
+  { opens: 14, name: 'Bầu Cua', tabs: true, jackpots: true },
+  { opens: 97, name: 'Bầu Cua Bonus', tabs: true },
+  { opens: 'lctp_baccarat_77778', name: 'Baccarat Live', tabs: true, jackpots: true, wins: false },
+  { opens: 'lctp_sicbo_77782', name: 'Tài Xỉu Jackpot Live', tabs: true, jackpots: true, wins: false },
+  { opens: 199, name: 'Mini Poker' },
+  { opens: 199, name: 'Mini Poker, portrait', orientation: 0, sameAs: 'Mini Poker' },
+  { opens: 202, name: 'Kim Cương' },
+  { opens: 206, name: 'Trên Dưới' },
+  { opens: 1, name: 'Tiến Lên Đếm Lá' },
+  { opens: 2, name: 'Sâm Lốc' },
+  { opens: 4, name: 'Mậu Binh' },
+  { opens: 5, name: 'Liêng' },
+  { opens: 6, name: 'Poker' },
+  { opens: 7, name: 'Xì Tố' },
+  { opens: 8, name: 'Phỏm' },
+  { opens: 11, name: 'Tiến Lên Miền Nam' },
+  { opens: 15, name: 'Cào Rùa' },
+  { opens: 18, name: 'Catte' },
+  { opens: 221, name: 'Aviator', dated: true },
+  { opens: 230, name: 'Đào Vàng', dated: true },
+  { opens: 270, name: 'Plinko', dated: true },
+];
+const boardsOnly = env.E2E_LOOK === 'boards';
+const asked = boardsOnly ? [] : (env.E2E_LOOK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
+const games = boardsOnly ? [] : asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
+if (!boardsOnly && (games.length === 0 || games.length < asked.length)) {
+  console.error(`E2E_LOOK is boards, or names games of ${GAMES.map((g) => g.game).join(', ')}`);
   process.exit(2);
 }
 
@@ -230,6 +266,29 @@ function installHelpers() {
       return {
         tickets: c.parentContentTong.children.filter((n) => n.active).map((row) => ({ who: text(row, 'User'), money: text(row, 'Money'), gate: text(row, 'Type') })),
         lines: c.chatArray.filter((x) => x.node.active && x.username.string).map((x) => x.content.string),
+      };
+    },
+    // The shared ranking popup, opened as a game's own button opens it; Tam Hoa's own beside it (DWPopupBXH: rows of {fullname, total}).
+    openBoard(opens, orientation) {
+      const m = this.manager('CommonPrefabsManager');
+      if (!m) return false;
+      if (typeof opens === 'string') m.showPopupXepHangGameXDLiveV2(opens, null);
+      else m.showPopupXepHangGame(opens, orientation);
+      return true;
+    },
+    board() {
+      const own = this.all('DWPopupBXH').find((x) => x.isValid && x.enabledInHierarchy);
+      if (own) return { rows: own.lsItems.filter((r) => r.node.active && r.lbName.string).map((r) => ({ rank: r.lbIndex.string, name: r.lbName.string, won: r.lbMoney.string })) };
+      const p = this.all('PopupXepHangGame').find((x) => x.isValid && x.enabledInHierarchy);
+      if (!p) return null;
+      const shown = (node) => Boolean(node && node.activeInHierarchy);
+      return {
+        gid: p.gameId,
+        empty: shown(p.txtEmpty.node) ? p.txtEmpty.string : null,
+        tabs: shown(p.nodeBoardInfo),
+        jackpots: shown(p.nodeBoardLeft),
+        date: shown(p.nodeSelectDateTime) ? p.lbTimeRequest.string : null,
+        rows: p.listCachePoint.filter((r) => r.node.active).map((r) => ({ rank: r.txtRank.node.active ? r.txtRank.string : '', name: r.txtTenHienThi.string, won: r.txtTongPoint.string })),
       };
     },
     moneyOf(component, label) { const c = this.all(component)[0]; return c && c[label] ? c[label].string : null; },
@@ -400,32 +459,122 @@ async function leaveTable(page, game, shot, step) {
     { had, back, exit, seats: seats(), state: await state(page) });
 }
 
+const launch = () => chromium.launch({
+  headless: env.E2E_HEADED !== '1',
+  executablePath: env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  args: cfg.siteAddress.hostname === new URL(cfg.base).hostname ? [] : [`--host-resolver-rules=MAP ${new URL(cfg.base).hostname} ${cfg.siteAddress.hostname}`],
+});
+// The portal's page: what it threw, the sockets it opened and what was refused it kept in the lists given.
+async function portalPage(browser, { errors, sockets, refused, started, onFrame }) {
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  context.on('weberror', (e) => errors.push(String(e.error().stack ?? e.error().message).split('\n').slice(0, 4).join(' | ').slice(0, 500)));
+  await context.exposeBinding('__lookThrown', (_, text) => errors.push(text));
+  await context.addInitScript(installHelpers);
+  const page = await context.newPage();
+  page.on('websocket', (ws) => {
+    const socket = { path: new URL(ws.url()).pathname, atMs: Date.now() - started, closedAtMs: null, frames: 0 };
+    sockets.push(socket);
+    ws.on('framereceived', ({ payload }) => { socket.frames++; onFrame?.(payload); });
+    ws.on('close', () => { socket.closedAtMs = Date.now() - started; });
+  });
+  page.on('response', (r) => { if (r.status() >= 400) refused.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  return page;
+}
+const stepsOf = (told, label) => (name, ok, detail) => { told.steps.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${label} ${name} — ${JSON.stringify(detail)}`); return ok; };
+
+// ------------------------------------------------------------------------------------------------ the rankings
+const ROWS = 20;
+async function lookAtBoards() {
+  const errors = [];
+  const sockets = [];
+  const refused = [];
+  const told = { game: 'boards', steps: [], sockets, errors, refused };
+  const step = stepsOf(told, 'boards');
+  const browser = await launch();
+  try {
+    const page = await portalPage(browser, { errors, sockets, refused, started: Date.now() });
+    const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `board-${cfg.portal}-${name}.png`) }).catch(() => {});
+    const board = () => ev(page, () => window.__look.board()).catch(() => null);
+    // The racers go by the bot settings the migrations wrote, in force a minute and a half after them.
+    const inForce = await until(() => query('SELECT now() >= max(effective_at) FROM game.bot_settings_version') === 't', 150_000, 2_000);
+    if (!step('the bot settings in force, logged in', Boolean(inForce) && await logIn(page), { state: await state(page) })) { await shot('not-in'); return false; }
+    await page.waitForTimeout(2_000);
+    const before = { errors: errors.length, refused: refused.length };
+
+    // One ask of the popup: what the server answered, and what the client drew of it.
+    const ask = async (press) => {
+      const coming = page.waitForResponse((r) => /^\/api\/history\/(ranking\/)?top/.test(new URL(r.url()).pathname), { timeout: 20_000 }).catch(() => null);
+      const pressed = await press();
+      const response = pressed ? await coming : null;
+      if (response === null) return { pressed: Boolean(pressed), ok: false };
+      const url = new URL(response.url());
+      const rows = ((await response.json().catch(() => null))?.data ?? []).map((r) => [r.fullname, r.game_winlost ?? r.total]);
+      const drawn = await until(async () => {
+        const b = await board();
+        return b && b.rows.length === rows.length && b.rows.every((r, i) => r.name === rows[i][0] && digits(r.won) === rows[i][1] && (i < 3 || r.rank === String(i + 1))) ? b : null;
+      }, 10_000, 200);
+      const people = rows.length === ROWS && new Set(rows.map(([name]) => name)).size === ROWS
+        && rows.every(([name, won], i) => name.trim() !== '' && Number.isSafeInteger(won) && won > 0 && (i === 0 || won <= rows[i - 1][1]));
+      return { asked: `${url.pathname.replace('/api/history/', '')}${url.search}`, status: response.status(), rows, people, drawn: drawn !== null, now: drawn ?? await board(), ok: people && drawn !== null };
+    };
+    const press = (handler) => () => until(() => ev(page, (h) => window.__look.pressCall(h), handler), 5_000, 200);
+    const told1 = ({ asked: what, status, rows, people, drawn, now, ok: good }) => ({ asked: what, status, rows: rows?.length, first: rows?.[0], last: rows?.at(-1), ...(good ? {} : { people, drawn, now }) });
+
+    const seen = new Map();
+    let all = true;
+    for (const [i, { opens, name, tabs, jackpots, dated, wins, orientation, sameAs }] of BOARDS.entries()) {
+      const asks = [await ask(() => ev(page, ([o, w]) => window.__look.openBoard(o, w), [opens, orientation]))];
+      const shown = asks[0].now ?? {};
+      await page.waitForTimeout(500);
+      await shot(`${String(i + 1).padStart(2, '0')}-${opens}`);
+      const dressed = shown.tabs === Boolean(tabs) && shown.jackpots === Boolean(jackpots) && Boolean(shown.date) === Boolean(dated);
+      if (wins === false) asks[0].ok = asks[0].status === 200 && asks[0].rows.length === 0 && Boolean(shown.empty);
+      if (tabs) {
+        if (jackpots) {
+          asks.push(await ask(press('onClickSanHu')), await ask(press('onClickNgay')));
+          await page.waitForTimeout(500);
+          await shot(`${String(i + 1).padStart(2, '0')}-${opens}-jackpots`);
+        }
+        if (wins !== false) asks.push(...(jackpots ? [await ask(press('onClickTongThang'))] : [await ask(press('onClickNgay'))]));
+      }
+      if (dated) asks.push(await ask(press('onShowRankNormalPrevClick')));
+      // By rank: a game's two tabs may name the same people. On a Monday its day is its week: one row of the list a tab.
+      for (const one of asks) if (!sameAs && one.rows?.length) seen.set(`${name}${one.asked.includes('top-jp') ? ', jackpots' : ''}`, one.rows.map(([who]) => who).join());
+      const closed = await press('onClickClose')() && await until(async () => await board() === null, 5_000, 200);
+      all = step(`${name}: its people on every tab, drawn as sent`, dressed && asks.every((one) => one.ok) && Boolean(closed),
+        { asks: asks.map(told1), tabs: shown.tabs, jackpots: shown.jackpots, date: shown.date, closed: Boolean(closed) }) && all;
+    }
+
+    openSwitch(602);
+    await until(() => ev(page, () => window.__look.openGame('vgmn_89')).catch(() => null), 30_000, 1_000);
+    const menu = await until(() => ev(page, () => window.__look.pressCall('onClickedShowMenuBtn')).catch(() => null), 30_000, 500);
+    await page.waitForTimeout(600);
+    const tamHoa = await ask(press('onClickedBXHBtn'));
+    await page.waitForTimeout(800);
+    await shot('602');
+    seen.set('Tam Hoa', tamHoa.rows?.map(([who]) => who).join());
+    all = step('Tam Hoa: its people on its own popup, drawn as sent', Boolean(menu) && tamHoa.ok, told1(tamHoa)) && all;
+
+    all = step('no two boards alike', new Set(seen.values()).size === seen.size, { boards: seen.size, kinds: new Set(seen.values()).size }) && all;
+    return step('no uncaught error, nothing refused', errors.length === before.errors && refused.length === before.refused,
+      { errors: errors.slice(before.errors, before.errors + 5), count: errors.length - before.errors, refused: refused.slice(before.refused, before.refused + 8) }) && all;
+  } finally {
+    results.push(told);
+    await browser.close();
+  }
+}
+
 async function look({ game, tile, room, row, people }, picked) {
   const errors = [];
   const sockets = [];
   const refused = [];
   const faces = new Map();
   const started = Date.now();
-  const browser = await chromium.launch({
-    headless: env.E2E_HEADED !== '1',
-    executablePath: env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    args: cfg.siteAddress.hostname === new URL(cfg.base).hostname ? [] : [`--host-resolver-rules=MAP ${new URL(cfg.base).hostname} ${cfg.siteAddress.hostname}`],
-  });
+  const browser = await launch();
   const told = { game, tile, steps: [], sockets, errors, refused };
-  const step = (name, ok, detail) => { told.steps.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${game} ${name} — ${JSON.stringify(detail)}`); return ok; };
+  const step = stepsOf(told, game);
   try {
-    const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
-    context.on('weberror', (e) => errors.push(String(e.error().stack ?? e.error().message).split('\n').slice(0, 4).join(' | ').slice(0, 500)));
-    await context.exposeBinding('__lookThrown', (_, text) => errors.push(text));
-    await context.addInitScript(installHelpers);
-    const page = await context.newPage();
-    page.on('websocket', (ws) => {
-      const socket = { path: new URL(ws.url()).pathname, atMs: Date.now() - started, closedAtMs: null, frames: 0 };
-      sockets.push(socket);
-      ws.on('framereceived', ({ payload }) => { socket.frames++; gatherFaces(faces, payload); });
-      ws.on('close', () => { socket.closedAtMs = Date.now() - started; });
-    });
-    page.on('response', (r) => { if (r.status() >= 400) refused.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+    const page = await portalPage(browser, { errors, sockets, refused, started, onFrame: (payload) => gatherFaces(faces, payload) });
     const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `look-${cfg.portal}-${game}-${name}.png`) }).catch(() => {});
     query(`UPDATE identity.player SET avatar_id = ${picked ?? 'NULL'} WHERE id = ${playerId}`);
     const signedIn = await logIn(page);
@@ -473,6 +622,14 @@ async function look({ game, tile, room, row, people }, picked) {
 
 const results = [];
 let ok = true;
+if (boardsOnly) {
+  try {
+    ok = await lookAtBoards();
+  } catch (error) {
+    ok = false;
+    console.log(`FAIL boards the flow stopped: ${String(error?.stack ?? error).slice(0, 600)}`);
+  }
+}
 for (const [i, entry] of games.entries()) {
   openSwitch(entry.game);
   try {
@@ -484,5 +641,5 @@ for (const [i, entry] of games.entries()) {
   }
 }
 fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-look-flow.json`), JSON.stringify({ portal: cfg.portal, ok, results }, null, 1));
-console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-look-flow: ${results.filter((r) => r.steps.length > 0 && r.steps.every((s) => s.ok)).length} of ${games.length} games`);
+console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-look-flow: ${results.filter((r) => r.steps.length > 0 && r.steps.every((s) => s.ok)).length} of ${boardsOnly ? 1 : games.length} ${boardsOnly ? 'run of the boards' : 'games'}`);
 process.exit(ok ? 0 : 1);

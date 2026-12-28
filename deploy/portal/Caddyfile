@@ -47,10 +47,11 @@ http://:8080 {
 	}
 
 	# The C5 tables' ranking (C6b; docs/cong/THIET-KE-C5-DOI-B.md §2.9, Q4): their popup asks under the api's ranking root, by the table's own
-	# id (lctp_*), but the tables' virtual racers live in the game host (as Sunwin's /api100/gameapi/public/ranking) — so these two of the
-	# api's paths go to whichever game host colour runs. Before @genbRest, which covers them too (/api/history/*): handles with named
-	# matchers keep their order, the first that matches serves. Plain REST: no socket delay or buffer settings.
-	@c5Ranking path /api/history/ranking/top/lctp_* /api/history/ranking/top-jp/lctp_*
+	# id (lctp_*), but the tables' virtual racers live in the game host (as Sunwin's /api100/gameapi/public/ranking) — so this one of the
+	# api's paths goes to whichever game host colour runs; the popup's jackpot tab (top-jp/lctp_*) stays the api's. Before @genbRest, which
+	# covers it too (/api/history/*): handles with named matchers keep their order, the first that matches serves. Plain REST: no socket
+	# delay or buffer settings.
+	@c5Ranking path /api/history/ranking/top/lctp_*
 	handle @c5Ranking {
 		reverse_proxy {
 			header_up X-Forwarded-For {client_ip}

@@ -342,6 +342,17 @@ CHỈ dòng 1 (xúc xắc và Tài / Xỉu là của ô, `:22-43`); huỷ-hoàn 
   ở 370 dòng "Ván huỷ - Hoàn trả …" giữ 2 dòng tới 15 chữ số, 2^53 − 1 gãy thành 3 dòng nhưng vẫn trong hàng ⇒ không rút gọn tiền.
   Ảnh và kịch bản: thư mục `l2-xoc-dia-live` trong `C:\Hitclubgo88\Client\_anh-preview`.
 
+### 5.1 Bảng xếp hạng của TX Live (28/12)
+
+Nút cúp ở bàn (`onClickRank`: Go88 `T099/TXLiveController.ts:1381`, Hitclub `:1374`) mở popup chung `T611/PopupXepHangGame.ts` với gid
+`vgmn_110`; XĐ Live không có nút này. Dây là dây xếp hạng của Tài Xỉu ([`HOP-DONG-TAI-XIU.md`](HOP-DONG-TAI-XIU.md) §6): tab "Tổng thắng" hỏi
+`top/vgmn_110/{daily|weekly}/win`, tab "Săn hũ" hỏi `top-jp/vgmn_110/{daily|weekly}`. Tới 28/12 hai tuyến không biết gid này nên popup luôn trống.
+- **Tổng thắng**: `LiveWinnersReader` (tách từ `LiveBetStore.ReadTopWinnersAsync`, câu SQL giữ nguyên): nhận về − cược của các ván đã quyết
+  toán trong ngày / tuần, chỉ ai lời; ván huỷ-hoàn không tính; bỏ tài khoản thử, đám đông và tài khoản đã đóng.
+- **Săn hũ**: phần chia của các lần nổ (`game.jackpot_share`, §3.4), như ba game có hũ khác.
+- **Người ảo**: dòng 2305 trong cài đặt bot, V1127: 20 người mỗi ngày, người dẫn đầu cuối ngày 200–800 triệu, tab hũ bằng một phần tư
+  ([`THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16.4); chỉnh ở trang admin Bot.
+
 ## 6. TV
 
 `setTVUrl()` chạy mỗi lần mở game (G `TXLiveController.ts:117`; `T774/XDLiveController.ts:369`) và dựng

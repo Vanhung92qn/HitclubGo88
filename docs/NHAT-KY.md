@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 45: bảng xếp hạng nào cũng có người, và bài mở thử mọi bảng bằng client thật (lead)
+
+- **Vì sao**: chủ đã dặn bảng xếp hạng nào cũng phải có người ảo (26/12). Soát lại từng nút mở bảng trong mã hai client, từng tab, thì còn ba chỗ người chơi mở ra thấy trống:
+  - **Tài Xỉu Live 2305**, cả hai tab: nút cúp hỏi `vgmn_110`, hai tuyến xếp hạng không biết gid này.
+  - **Tab "Săn hũ" của Baccarat Live 324 và Tài Xỉu Jackpot 327**: popup ẩn cột tab ở sáu bàn C5 kia, không ẩn ở hai bàn này, còn máy chủ trả danh sách rỗng cho cả tám.
+- **Nay**:
+  - 2305 dùng chung bảng của các game khác: người thật từ ván Live đã quyết toán (`LiveWinnersReader`, tách từ `LiveBetStore`), hũ từ `game.jackpot_share`, 20 người ảo mỗi ngày
+    (V1127, mốc 20261229155000: dẫn đầu cuối ngày 200–800 triệu như các bàn Live khác). Hợp đồng: [`docs/cong/go88/HOP-DONG-LIVE.md`](cong/go88/HOP-DONG-LIVE.md) §5.1.
+  - `top-jp/lctp_*` về lại Api: cửa cổng (`deploy/portal/Caddyfile`) chỉ còn chuyển `top/lctp_*` sang gamehost, tuyến hũ của gamehost bỏ. 324 và 327: phần chia thật của các lần nổ ở bàn
+    ta (`game.live_jackpot_share`, người chơi và khách ảo) xếp chung với người ảo của bảng hũ. Thiết kế: [`docs/cong/THIET-KE-C5-DOI-B.md`](cong/THIET-KE-C5-DOI-B.md) §2.9, "Sửa 28/12".
+- **Bài học**: soát bảng phải đọc cả mã client quyết định tab nào hiện (`T611/PopupXepHangGame.ts:427-450`), không chỉ nhìn cài đặt bot hay danh sách tuyến.
+- **Bài mở thử `E2E_LOOK=boards`** (`e2e/genb-look-flow.mjs`): một lần đăng nhập, mở mọi bảng của popup chung bằng đúng số mà nút của từng game dùng, bấm mọi tab nó hiện, lùi một ngày ở ba
+  bảng có chọn ngày, thử một bảng ở màn dọc, rồi mở bảng riêng của Tam Hoa trong cảnh. Đòi đủ hai mươi người, không trùng tên, số giảm dần, client vẽ đúng từng dòng máy chủ gửi, và không
+  hai bảng nào giống nhau. Tab "Tổng thắng" của bàn C5 không thử được ở đây (không có dây của Dealer): bài của gamehost giữ.
+- **Đã kiểm**: dựng cả solution 0 cảnh báo; Architecture 130, Api 206 (trọn bộ), Identity 79, Admin 18, Ledger 161 và 57 bài GameHost của các lớp bị chạm đều đạt. Danh sách đăng ký: Api thêm
+  đúng một dòng (`LiveWinnersReader`), gamehost bớt đúng một dòng (tuyến `top-jp`).
+  - **Mở thử bằng client đang phục vụ, cả hai cổng**: 25 lần mở popup chung cộng bảng Tam Hoa, 29 danh sách, danh sách nào cũng đủ hai mươi người và đúng như máy chủ gửi; không lỗi trang,
+    không yêu cầu nào bị từ chối.
+- **Còn lại, chưa sửa**: số tiền của người ảo suy từ mã người chơi, mã game và ngày, không có phần riêng của cổng. Hai cổng có 19.353 trên 25.002 người ảo trùng mã (đếm 28/12), nên cùng một
+  ngày bảng của hai cổng ra gần như cùng dãy số, chỉ khác tên.
+
 ## 2026-12-28 — Lượt 44: một người một mặt, từ sảnh tới mọi bàn (lead)
 
 - **Vì sao**: lượt 43 cho mỗi ghế bàn bài một mặt nhưng còn ba chỗ hở. Mặt mặc định chỉ có 20 trên 60 khung của client, nên gần nửa số bàn năm người có hai người trùng mặt. Sảnh vẽ

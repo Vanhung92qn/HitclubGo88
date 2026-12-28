@@ -9,11 +9,11 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.GameHost.Games.Live.C5;
 
 /// <summary>
-/// The eight C5 tables' ranking on the generation-B clients (docs/cong/THIET-KE-C5-DOI-B.md §2.9, C6b). Their popup asks under the profile's
-/// <c>rankingConfig.urlRanking</c> — the api's root — <c>top/&lt;page&gt;/&lt;daily|weekly&gt;/win</c> on its "Tổng thắng" tab and
-/// <c>top-jp/&lt;page&gt;/&lt;daily|weekly&gt;</c> on its jackpot tab ([G] T611/PopupXepHangGame.ts:410-425, [H] :412-427), the page the
-/// table's own id (<c>lctp_*</c>), the session in <c>X-TOKEN</c>. The portal's door sends these two of the api's paths here (Q4,
-/// deploy/portal/Caddyfile): the tables' virtual racers live in this host, as for Sunwin's <see cref="C5Ranking"/>.
+/// The eight C5 tables' "Tổng thắng" on the generation-B clients (docs/cong/THIET-KE-C5-DOI-B.md §2.9, C6b). Their popup asks it under the
+/// profile's <c>rankingConfig.urlRanking</c> — the api's root — as <c>top/&lt;page&gt;/&lt;daily|weekly&gt;/win</c>
+/// ([G] T611/PopupXepHangGame.ts:410-425, [H] :412-427), the page the table's own id (<c>lctp_*</c>), the session in <c>X-TOKEN</c>. The
+/// portal's door sends this one of the api's paths here (Q4, deploy/portal/Caddyfile): the tables' virtual racers live in this host, as for
+/// Sunwin's <see cref="C5Ranking"/>. The popup's jackpot tab stays the api's (SimmsJsonRest.JackpotTabGames).
 /// <list type="bullet">
 /// <item>The body is the api's ranking body (SimmsJsonRest.Ranking: <c>status</c>, <c>code</c>, <c>message</c>, <c>data</c> of
 /// <c>uid</c>, <c>username</c>, <c>fullname</c>, <c>game_winlost</c>), read by the popup's <c>showRank</c> (PXH:755-811); a racer's
@@ -22,7 +22,6 @@ namespace Platform.GameHost.Games.Live.C5;
 /// in it (<see cref="LiveBetStore.ReadTopWinnersAsync"/>) with the lane's racers — the day's as Sunwin shows them; the week's, each name's
 /// days from Monday 00:00 in Vietnam (<see cref="BusinessCalendar.WeekStartOf"/>) to today summed —, merged by <see cref="C5Ranking.Merge"/>,
 /// ten rows (<see cref="C5Ranking.Rows"/>).</item>
-/// <item>The jackpot tab is the empty list at all eight (Q6): Sunwin keeps no C5 jackpot board.</item>
 /// <item>No session: the api's answer, <c>code 401</c> in a 200 (Q4). A page this host's wire does not name, or a period the popup never
 /// asks: the empty list.</item>
 /// </list>
@@ -31,9 +30,6 @@ internal static class C5GenerationBRanking
 {
     /// <summary>The "Tổng thắng" tab's route: the api's <c>/api/history/ranking/top</c> (SimmsJsonRest.RankingWinsPath) for a C5 page.</summary>
     public const string WinsRoute = "/api/history/ranking/top/{page}/{period}/win";
-
-    /// <summary>The jackpot tab's route: the api's <c>/api/history/ranking/top-jp</c> (SimmsJsonRest.RankingJackpotsPath) for a C5 page.</summary>
-    public const string JackpotsRoute = "/api/history/ranking/top-jp/{page}/{period}";
 
     /// <summary>Where the gen B client puts its session (T606/GameHTTPManager.ts:49-52; SimmsJsonRest.SessionHeader).</summary>
     public const string SessionHeader = "X-TOKEN";
@@ -67,14 +63,6 @@ internal static class C5GenerationBRanking
         }
 
         await WriteAsync(http, new TopReply(Ok, OkCode, "", [.. C5Ranking.Merge(real, RacersOf(services, asked)).Select(RowOf)])).ConfigureAwait(false);
-    }
-
-    public static async Task ServeJackpotsAsync(HttpContext http, string page, string period)
-    {
-        if (await AskedAsync(http, page, period).ConfigureAwait(false) is not null)
-        {
-            await WriteAsync(http, new TopReply(Ok, OkCode, "", [])).ConfigureAwait(false);
-        }
     }
 
     /// <summary>

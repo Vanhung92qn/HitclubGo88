@@ -426,7 +426,6 @@ Platform.Infrastructure.Persistence.PlatformDbContext #0: Scoped type Platform.I
 * /ws/sport order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.VoltaChatRoutes.ServeAsync
 * /ws/volta order 0 rate c5-live-address handler Platform.GameHost.Games.Volta.Classic.VoltaClassicRoutes.ServeSocketAsync
 * /ws/{endpoint} order 0 rate realtime-address handler Platform.GameHost.Realtime.RealtimeEndpoints.ServeAsync
-GET /api/history/ranking/top-jp/{page}/{period} order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5GenerationBRanking.ServeJackpotsAsync
 GET /api/history/ranking/top/{page}/{period}/win order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5GenerationBRanking.ServeWinsAsync
 GET /api100/gameapi/public/ranking order 0 rate c5-live-address handler Platform.GameHost.Games.Live.C5.C5Ranking.ServeAsync
 GET /cc30/action/3971/getTopWinnersInfo order 0 rate - handler Platform.GameHost.Games.Baccarat.BaccaratRest.lambda

@@ -439,8 +439,9 @@ Game mới chỉ cần dòng có bốn núm đó, thêm một dòng ở `SimmsJs
 - Người thật giữ số thật, xếp chung trước khi cắt 20. 🔴 Số ảo chỉ có trong câu trả lời: không DB, không báo cáo, không sổ cái, không số hũ.
 - V995 cho 20 người và khoảng dẫn đầu: Tài Xỉu 200–800 triệu; Xóc Đĩa 2009 150–600; Bầu Cua Bonus, Tam Hoa 50–200; Mini Poker, Kim Cương
   20–80; Trên Dưới 20–60; mười game bài 10–50. Game đã có người đua hay top thì giữ nguyên. V847 cho Plinko 608 dòng của nó: 20–80.
-- Tab "Săn hũ" (Tài Xỉu 100, Xóc Đĩa 2009, Bầu Cua 2012) có người ảo riêng, khác người của "Tổng thắng": tổng bằng một phần tư, mỗi 2–6 giờ
-  nhích một lần, không gắn với lần nổ thật (`CrowdTopBoard.Jackpots`).
+  V1127 cho Tài Xỉu Live 2305: 200–800, như các bàn Live khác (Xóc Đĩa Live 2306 không có nút xếp hạng nên vẫn 0 người).
+- Tab "Săn hũ" (Tài Xỉu 100, Xóc Đĩa 2009, Bầu Cua 2012, Tài Xỉu Live 2305, Baccarat Live 324, Tài Xỉu Jackpot 327) có người ảo riêng, khác
+  người của "Tổng thắng": tổng bằng một phần tư, mỗi 2–6 giờ nhích một lần, không gắn với lần nổ thật (`CrowdTopBoard.Jackpots`).
 - Dòng của người thật đọc tối đa 10 giây một lần mỗi bảng (`RankingReads`).
 - Game có lịch sử nổ hũ ảo (199, 2202, 206): người nổ hũ hôm nay thay chỗ một người cuối bảng từ đầu ngày, và tiền hũ cộng vào đúng lúc nổ
   (`CrowdTopDay.With`). Vì vậy tên trong lịch sử nổ hũ luôn có trên bảng cùng ngày, với số không nhỏ hơn.

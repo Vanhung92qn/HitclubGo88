@@ -6,6 +6,7 @@ using Platform.Core.Time;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Ranking;
 using Platform.Infrastructure.Games.TaiXiu;
 
@@ -21,14 +22,14 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <item>Tổng thắng: Sunwin's day top, over the business day or week — each player's net winnings of the rounds settled in it, the big
 /// names of the crowd among them (ITaiXiuRanking), above 0 only — kept in memory and added to as rounds settle
 /// (<see cref="TaiXiuRankingWeek"/>), never read whole for an ask.</item>
-/// <item>Jackpot, of Tài Xỉu, Xóc Đĩa and Bầu Cua (<see cref="JackpotTabGames"/>): each name's shares of the pops decided in it
-/// (JackpotStore.ReadTopWinnersAsync), the names the 1013 lists, among the game's virtual top of jackpots.</item>
+/// <item>Jackpot, of the games of <see cref="JackpotTabGames"/>: each name's shares of the pops decided in it (JackpotStore.ReadTopWinnersAsync:
+/// the names the 1013 lists; a C5 table's, LiveWinnersReader.ReadJackpotsAsync), among the game's virtual top of jackpots.</item>
 /// <item>The day and the week are the business ones (CLAUDE.md rule 14): BusinessCalendar's day, and its week from Monday 00:00 in
 /// Vietnam (the portal lead, 2026-12-14).</item>
 /// <item>Tài Xỉu MD5 (<c>vgmn_101</c>, GameReplace.TaiXiuMD5Variant.gameID: PXH:181; the lane's M3c, HOP-DONG-TAI-XIU-MD5.md §8): "Tổng
 /// thắng" as Tài Xỉu's, from the rounds of 2100. It has no jackpot: its jackpot tab is the empty list of a game not served. (Its popup hides
 /// its left board for it, PXH:428-444.)</item>
-/// <item>Xóc Đĩa, Bầu Cua, Bầu Cua Bonus, Bát Môn and Tam Hoa ask the same way: <see cref="WinsTabGames"/>.</item>
+/// <item>Xóc Đĩa, Bầu Cua, Bầu Cua Bonus, Bát Môn, Tam Hoa and Live Tài Xỉu ask the same way: <see cref="WinsTabGames"/>.</item>
 /// <item>Every "Tổng thắng" ranks the real players together with the game's virtual top (<see cref="CrowdTop"/>): Phiếu B M4 for MD5
 /// (2026-12-18), every game since 2026-12-26. SimmsJsonRest.RankingGames.cs says how.</item>
 /// <item>A game these do not serve, or a period the client never asks for, is an empty list: the popup shows "no data".</item>
@@ -62,6 +63,7 @@ internal static partial class SimmsJsonRest
         services.AddSingleton<RankingRacers>();
         services.AddSingleton<RankingReads>();
         services.AddSingleton<NetWinnersStore>();
+        services.AddSingleton<LiveWinnersReader>();
         services.AddKeyedSingleton(
             BauCuaFourReelsGameId, (provider, _) => new BauCuaHistoryStore(provider.GetRequiredService<Npgsql.NpgsqlDataSource>(), BauCuaFourReelsGameId));
         services.AddKeyedSingleton(TaiXiuClassicGame.GameId, (provider, _) => WeekOf(provider, provider.GetRequiredService<ITaiXiuRanking>()));
@@ -125,7 +127,7 @@ internal static partial class SimmsJsonRest
             return Ranked([]);
         }
 
-        return Ranked(JackpotTabGames.TryGetValue(gid, out var gameId) ? await JackpotsBoardAsync(services, gameId, first, today, ct) : []);
+        return Ranked(JackpotTabGames.TryGetValue(gid, out var game) ? await JackpotsBoardAsync(services, game, first, today, ct) : []);
     }
 
     /// <summary>

@@ -72,6 +72,12 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
             await db.ScalarAsync<string>($"SELECT count(*) || ' ' || min((SELECT count(*) FROM ledger.entry AS e WHERE e.transaction_id = t.id)) || ' ' || min(t.idempotency_key) FROM ledger.transaction AS t WHERE t.reference_kind = {LedgerReferenceKind.LiveJackpotPop} AND t.reference_id = {round.Id}"));
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
 
+        // The jackpot's own ranking: every share of it, the guests' too, most first, equal ones by id.
+        var reader = new LiveWinnersReader(db.App);
+        var took = await reader.ReadJackpotsAsync(Game, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct);
+        Assert.Equal([(alice.Id, 600_001L), (bob.Id, 200_000L), (7L, 100_000L), (8L, 100_000L)], took.Select(w => (w.PlayerId, w.Amount)));
+        Assert.Equal(["khach7", "khach8"], took.Skip(2).Select(w => w.DisplayName));
+
         // Then the round settles as any: T pays Tie 9 to 1 and gives A and B back.
         Assert.True(await world.Store.SettleAsync(world.Lease, round.Id, Ct));
         Assert.Equal(1_000_000 + 600_001, await world.Balance(alice));
@@ -122,6 +128,13 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Empty(await world.Store.ReadTopWinnersAsync(324, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, LiveBetStore.MostWinners + 1, Ct));
+
+        // The jackpot's own ranking: its shares alone, the test account's left out; another day, another game: nobody.
+        var reader = new LiveWinnersReader(db.App);
+        var took = await reader.ReadJackpotsAsync(Game, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct);
+        Assert.Equal([(bob.Id, 360_000L), (alice.Id, 120_000L)], took.Select(w => (w.PlayerId, w.Amount)));
+        Assert.Empty(await reader.ReadJackpotsAsync(Game, DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(-1), 10, Ct));
+        Assert.Empty(await reader.ReadJackpotsAsync(324, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct));
     }
 
     [Fact]

@@ -313,9 +313,10 @@ public sealed partial class GenBBetHistoryTests
     }
 
     /// <summary>
-    /// C6b (§2.9 Q4): the C5 tables' ranking is the game host's — the portal's door sends <c>top/lctp_*</c> and <c>top-jp/lctp_*</c> there.
-    /// Asked of the api instead (the door's route missing), it answers as for any game it does not rank: without a session the same 401 body,
-    /// byte for byte, as the game host's (SocketGatewayTests.C5GenerationBRanking); with one, the empty list where the game host has rows.
+    /// C6b (§2.9 Q4): the C5 tables' "Tổng thắng" is the game host's — the portal's door sends <c>top/lctp_*</c> there. Asked of the api instead
+    /// (the door's route missing), it answers as for any game it does not rank, as does the jackpot tab, the api's own, of a table whose popup
+    /// hides it: without a session the same 401 body, byte for byte, as the game host's (SocketGatewayTests.C5GenerationBRanking); with one, the
+    /// empty list.
     /// </summary>
     [Fact]
     public async Task A_c5_ranking_asked_of_the_api_is_its_401_without_a_session_and_the_empty_list_with_one()
