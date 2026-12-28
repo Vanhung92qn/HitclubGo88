@@ -29,6 +29,8 @@
 // holds (AD reconcileGridWithPreviousSpin), which is a server that sent the wrong positions_to_be_replaced or extra_box_before,
 // and the player sees symbols jump. No CSP violation, no uncaught error, no request to another origin, no HTTP 5xx, every socket
 // on the site.
+// The SECOND phase of this script, aztec-soak (E2E_AZTEC_SOAK=1), is the long play at the foot of the file: the same door and
+// the same helpers, sixty rounds in a row with no order of an operator's anywhere.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -100,6 +102,9 @@ const poolCount = () => Number(query(`SELECT count(*) FROM game.cc30_slot_pool W
 // An order of this player still waiting (status 1).
 const ordersWaiting = () => Number(query(
   `SELECT count(*) FROM game.cc30_slot_force WHERE game_id = ${GAME} AND player_id = ${playerId} AND status = 1`));
+// Every order ever laid for this player, whatever became of it: the long play demands nought of them.
+const ordersLaid = () => Number(query(
+  `SELECT count(*) FROM game.cc30_slot_force WHERE game_id = ${GAME} AND player_id = ${playerId}`));
 // An operator's order for the player's next paid spin (game.cc30_slot_force, as the admin's page writes it).
 const order = (kind) => query(
   `INSERT INTO game.cc30_slot_force (game_id, player_id, kind, tier, created_by)`
@@ -540,7 +545,13 @@ async function offMaintenance(page) {
     if (!Array.isArray(held)) return { read: false };
     const at = held.indexOf(tile);
     if (at >= 0) held.splice(at, 1);
-    return { read: true, was: at >= 0, holds: held.indexOf(tile) >= 0, left: held.length };
+    return {
+      read: true, was: at >= 0, holds: held.indexOf(tile) >= 0, left: held.length, list: held.slice(0, 8),
+      // 🔴 What the SERVER sent, beside what the client made of it: measured 28/12, the client's own list holds only the two
+      // Live tiles it adds itself when the upstream answers 10005 (LobbyViewController.addMaintenance, :1693-1700), not the
+      // five of the profile - so this says plainly whether the profile's listMaintenance reached the client at all.
+      sent: config && config._serverConfig ? config._serverConfig.listMaintenance ?? null : null,
+    };
   }, TILE);
   rec.step("the tile taken off the client's maintenance list: this build is not released yet",
     list.read === true && list.holds === false, list);
@@ -599,6 +610,25 @@ async function spinAndWatch(page, what, { expect } = {}) {
   if (expect) rec.step(what, expect(frames, settledNow), { steps: frames.length, state: settledNow?.state ?? null });
   return { pressed, frames, after: settledNow };
 }
+
+// 🔴 The throws this client makes by itself, both defects of its own and both of ONE shape: a player who leaves a round
+// destroys the game manager while a handler or a scheduled callback of its own still runs (the event bus hands out a frame or
+// two: ReelEvents.LANDED, STATE_CHANGED), and Cocos's _destruct has by then emptied the destroyed component - so a read off it
+// is undefined, and a read off what it held is null:
+//   · speedMode of the destroyed manager (C6_AZTEC_ReelMotorBase.ts:294-296; ReelGroupController.ts:363 guards the very same
+//     read and the motor does not). The client lane's patch AZ2 cures it, and the AZ1 builds measured here on 2026-12-28 do
+//     NOT carry AZ2 (chat 04 read both mirrors: still the unguarded read), so a run that ends with none of these says only
+//     that the player left at another moment - it is no measurement of the patch.
+//   · gameManager.audio, which the guards do not reach: they ask for `this.gameManager` and then read `.audio.playSfx` off it.
+//     The 28 throws of the go88 run were ONE site, read off the built file at the column the stack names
+//     (index…js:1:2016291): the vanish sound in a scheduleOnce, C6_AZTEC_ReelGroupController.ts:329 (T783 at go88, T784 at
+//     hitclub). Every file that plays a sound is written the same way (ReelGroupController :351, :365, :380, :627, :731;
+//     ReelMotorBase :242, :434, :439, :444; WinEffectsController :175, :189; SpinController :91, :128). Reported to the
+//     client lane as AZ3 on 2026-12-28; a build WITHOUT AZ2 already throws it, so it is no consequence of that patch.
+// Both cost the player nothing - the scene is already on its way out, no request and no money is touched - so both phases
+// count them apart and NAME them rather than hide them. Every other uncaught error still fails the run.
+const TEARDOWN = ["reading 'blurThreshold'", "reading 'playSfx'"];
+const teardownThrow = (text) => TEARDOWN.some((mark) => text.includes(mark));
 
 // ------------------------------------------------------------------------------------------------ the run
 async function main() {
@@ -948,11 +978,10 @@ async function main() {
     // the very same read ('null != A ? A : "NORMAL"'); the motor does not. It costs the player nothing -- the scene is already
     // on its way out, no request and no money is touched -- but it IS an uncaught TypeError, so it is counted and named here
     // rather than hidden, and reported to the client lane. Every OTHER uncaught error still fails the run.
-    const TEARDOWN = "reading 'blurThreshold'";
-    const teardown = rec.pageErrors.filter((e) => e.text.includes(TEARDOWN));
-    const uncaught = rec.pageErrors.filter((e) => !e.text.includes(TEARDOWN));
-    console.log(`NOTE the client's teardown throw (ReelMotorBase:294-296, speedMode off a destroyed manager): ${teardown.length}`);
-    rec.step('no CSP violation, no uncaught error but that one, no throw of the client\'s own',
+    const teardown = rec.pageErrors.filter((e) => teardownThrow(e.text));
+    const uncaught = rec.pageErrors.filter((e) => !teardownThrow(e.text));
+    console.log(`NOTE the client's own teardown throws (AZ2's speedMode, AZ3's gameManager.audio): ${teardown.length}`);
+    rec.step('no CSP violation, no uncaught error but those two of the client\'s own, nothing thrown',
       rec.csp.length === 0 && uncaught.length === 0 && rec.thrown.length === 0,
       {
         csp: rec.csp.slice(0, 4), errors: uncaught.slice(0, 4), thrown: rec.thrown.slice(0, 4),
@@ -967,7 +996,7 @@ async function main() {
       portal: cfg.portal, clientCommit: cfg.clientCommit, playerId, steps: rec.steps,
       calls: rec.calls, centrifuge: rec.centrifuge, sockets: rec.sockets, dropped: rec.dropped,
       csp: rec.csp, pageErrors: rec.pageErrors, thrown: rec.thrown, foreign: rec.foreign, httpErrors: rec.httpErrors,
-      teardownThrows: rec.pageErrors.filter((e) => e.text.includes("reading 'blurThreshold'")).length,
+      teardownThrows: rec.pageErrors.filter((e) => teardownThrow(e.text)).length,
       skipped: skipped(), console: rec.console,
     }, null, 1));
     if (failed.length > 0) console.log(`---- the client last said ----\n${said(0, 80).join('\n')}`);
@@ -977,12 +1006,235 @@ async function main() {
   }
 }
 
-main().then(() => {
+
+// ------------------------------------------------------------------------------------------------ the long play
+// The phase aztec-soak (E2E_AZTEC_SOAK=1). The flow above walks each part of the game once, some fifty spins, so a board the
+// drawing reaches once in eighty is one it never sees - and 633 stood still in exactly such a board with its flow green on both
+// portals. This phase plays SIXTY rounds in a row with NO order of an operator's anywhere in the books (whatever the server
+// draws is what is played), buys three of the rounds at fifty times the bet, and loads the page again in the MIDDLE of two of
+// them. Of every single round it asks the same four questions:
+//   · did the client say "[C6_AZTEC] Skip" - a frame that did not reconcile against the board it holds;
+//   · did anything throw, or land in the console as an error (the client's own teardown throw apart, see TEARDOWN);
+//   · did any call of the door come back 400 or worse;
+//   · do the three numbers agree - the wallet on the screen, the round in the books, the player's ledger account.
+const SOAK_ROUNDS = Number(env.E2E_SOAK_ROUNDS ?? 60);
+const soakAt = (name, fallback) => String(env[name] ?? fallback).split(',').map((n) => Number(n.trim())).filter(Boolean);
+const SOAK_BUY_AT = soakAt('E2E_SOAK_BUY_AT', '8,30,52');       // the rounds bought, which open ten free spins each
+const SOAK_RELOAD_AT = soakAt('E2E_SOAK_RELOAD_AT', '8,52');    // and those whose middle the page is loaded again in
+
+// 🔴 The page loaded again in the MIDDLE of a round: the client may come up already SIGNED IN - its token outlives the page,
+// and then there is no login popup to press and no captcha to answer - or it may ask to be logged in again. The flow's logIn
+// above only ever meets the first boot, where the popup is certain; here both are waited for. (A soak that used logIn alone
+// stood 150 s at a lobby it was already in, and called it "no login popup": measured 28/12.)
+async function soakLogIn(page) {
+  await page.goto(cfg.base);
+  let lastPress = 0;
+  const seen = await until(async () => {
+    const now = await ev(page, () => (window.__aztec ? { ...window.__aztec.state(), token: window.__aztec.captchaToken() } : null)).catch(() => null);
+    if (now?.loggedIn && now.lobby) return { already: true };
+    if (now?.loginSeen && now.token) return { already: false };
+    if (now && Date.now() - lastPress > 5_000) {
+      await ev(page, () => window.__aztec.pressLogin()).catch(() => null);
+      lastPress = Date.now();
+    }
+    return null;
+  }, 150_000, 250);
+  if (!seen) return 'neither a lobby nor a login popup';
+  if (seen.already) return 'the client came up signed in';
+  await page.waitForTimeout(1_200); // PopupDangNhap.checkTimeLogin drops a press within 1 s of the one before
+  const token = await ev(page, () => window.__aztec.captchaToken());
+  await ev(page, ([u, p, c]) => window.__aztec.logIn(u, p, c), [cfg.username, cfg.password, answerOf(token)]);
+  const lobby = await until(async () => {
+    const now = await ev(page, () => window.__aztec.state()).catch(() => null);
+    return now?.loggedIn && now.lobby ? now : null;
+  }, 90_000);
+  return lobby ? 'logged in again' : 'the login was not taken';
+}
+
+// One press: a plain spin, or the feature buy pressed as a player presses it (its popup, then its start button).
+async function soakPress(page, bought) {
+  if (!bought) return ev(page, () => window.__aztec.tapClass('C6_AZTEC_SpinButtonController'));
+  const asked = await ev(page, () => window.__aztec.tapClass('C6_AZTEC_FeatureButtonController'));
+  const priced = await until(async () => {
+    const popup = await ev(page, () => window.__aztec.buy());
+    return popup.open ? popup : null;
+  }, 30_000, 250);
+  if (!priced) return `no buy popup (${asked})`;
+  return ev(page, () => window.__aztec.pressBuyStart());
+}
+
+async function soakRun() {
+  fs.mkdirSync(cfg.artifacts, { recursive: true });
+  const opened = worker(['game-switch', String(GAME), 'open', '--by', 'e2e-aztec', '--note', 'genb-aztec-soak']);
+  rec.step(`635's switch opened on this run's database, and no pool row for it`, poolCount() === 0, { opened, pools: poolCount() });
+
+  const browser = await chromium.launch({
+    headless: env.E2E_HEADED !== '1',
+    executablePath: env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args: cfg.siteAddress.hostname === new URL(cfg.base).hostname ? [] : [`--host-resolver-rules=MAP ${new URL(cfg.base).hostname} ${cfg.siteAddress.hostname}`],
+  });
+  const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  await attach(context, page);
+  const rounds = [];
+  let opening = 0;
+  try {
+    opening = await logIn(page);
+    // 🔴 In a run of its OWN: the flow phase empties the wallet on purpose (its step 9 spins the ladder's top bet off against
+    // an order), so a soak after it in the same database would stand still for want of money and look like a defect of the
+    // game's. What it needs is every bet it is about to make, and it says so here rather than half way through.
+    const needs = SOAK_ROUNDS * BET + SOAK_BUY_AT.length * BUY;
+    rec.step('the wallet covers every bet of the long play', opening >= needs,
+      { ledger: opening, needs, rounds: SOAK_ROUNDS, bet: BET, buys: SOAK_BUY_AT.length, buy: BUY });
+    await enterGame(page, 'the long play begins');
+    for (let n = 1; n <= SOAK_ROUNDS; n += 1) {
+      const round = { n, bought: SOAK_BUY_AT.includes(n), reload: SOAK_RELOAD_AT.includes(n) };
+      rounds.push(round);
+      const ready = await settled(page, 180_000);
+      if (!ready) { round.stopped = 'the client never took another press'; break; }
+      const was = gold();
+      const idWas = lastSessionId();
+      const mark = {
+        console: rec.console.length, errors: rec.pageErrors.length, thrown: rec.thrown.length,
+        calls: rec.calls.length, skipped: skipped().length,
+      };
+      round.bet = ready.bet;
+      round.pressed = await soakPress(page, round.bought);
+      // The round the press opened, in the books: a session of this player newer than every one before it.
+      const publicId = await until(() => (lastSessionId() > idWas ? newestSessions(1) : null), 90_000, 200);
+      round.session = publicId;
+      if (!publicId) { round.stopped = `the books never took the press (${round.pressed})`; break; }
+      if (round.reload) {
+        // 🔴 In the MIDDLE of it: the books still hold the round open (status 1) and a step of it is already played, so what the
+        // client comes back to is a resume - game-info's last_state carrying the open session - and not a fresh board.
+        const mid = await until(() => {
+          const row = sessionOf(publicId);
+          return row && row.status === 1 && row.version >= 2 ? row : null;
+        }, 90_000, 250);
+        round.leftAt = mid;
+        if (mid) {
+          round.cameBack = await soakLogIn(page);
+          await enterGame(page, `round ${n} left in the middle, and walked back into`);
+        } else {
+          round.leftAt = 'the round was over before the page could be loaded again';
+        }
+      }
+      const row = await until(() => {
+        const settledRow = sessionOf(publicId);
+        return settledRow && settledRow.status === 2 ? settledRow : null;
+      }, 300_000, 400);
+      round.row = row;
+      const after = await settled(page, 180_000);
+      round.ledger = gold();
+      round.steps = stepsOf(publicId);
+      round.walletLabel = after?.walletLabel ?? null;
+      // The door's own answers for this round: a free round is one whose answers carry a free_spin_state, whatever opened it.
+      const answers = rec.calls.slice(mark.calls).filter((c) => c.path === REST.spin);
+      round.asked = answers.length;
+      round.free = answers.some((c) => c.info && c.info.free_spin_state);
+      // The three numbers. goldWith reads the wallet AND the round's winnings in ONE statement, because a round still paying
+      // moves both at once (the flow's own note above it).
+      const paid = Boolean(row) && round.ledger === was - row.totalBet + row.won && goldWith(publicId).balance === round.ledger;
+      round.money = paid;
+      round.screen = digits(round.walletLabel) === round.ledger;
+      round.skipped = skipped().length - mark.skipped;
+      round.threw = rec.pageErrors.slice(mark.errors).filter((e) => !teardownThrow(e.text)).length
+        + (rec.thrown.length - mark.thrown);
+      round.saidError = rec.console.slice(mark.console).filter((m) => m.type === 'error').map((m) => m.text.slice(0, 160));
+      round.refused = rec.calls.slice(mark.calls).filter((c) => c.http >= 400).map((c) => `${c.http} ${c.method} ${c.path}`);
+      if (n % 10 === 0 || round.bought) {
+        console.log(`     round ${n}/${SOAK_ROUNDS}: ${JSON.stringify({
+          bought: round.bought, steps: round.steps, free: round.free, bet: row?.totalBet ?? null, won: row?.won ?? null,
+          ledger: round.ledger, label: round.walletLabel,
+        })}`);
+      }
+    }
+
+    // What the rounds said, read together.
+    const played = rounds.filter((r) => r.row);
+    const stopped = rounds.filter((r) => r.stopped);
+    const bought = played.filter((r) => r.bought);
+    const freeRounds = played.filter((r) => r.free);
+    const steps = played.reduce((sum, r) => sum + r.steps, 0);
+    rec.step(`${SOAK_ROUNDS} rounds played with no order of an operator's`,
+      played.length === SOAK_ROUNDS && stopped.length === 0 && ordersLaid() === 0,
+      {
+        played: played.length, wanted: SOAK_ROUNDS, bought: bought.length, freeRounds: freeRounds.length,
+        steps, ordersEverLaid: ordersLaid(), stopped: stopped.map((r) => `${r.n}: ${r.stopped}`),
+      });
+    // 🔴 Bought and PLAYED: the books took the fifty, the answers carried a free round, and the steps written are more than its
+    // ten spins (the opening board is a step of its own), so a buy that opened nothing could not pass as one that did.
+    const buysTaken = bought.filter((r) => r.row && r.row.totalBet === BUY && r.free && r.steps > FREE_SPINS);
+    rec.step(`the ${SOAK_BUY_AT.length} bought rounds each took fifty times the bet and played their free spins out`,
+      buysTaken.length === bought.length && bought.length === SOAK_BUY_AT.length,
+      { want: SOAK_BUY_AT, bought: bought.map((r) => ({ n: r.n, totalBet: r.row?.totalBet ?? null, steps: r.steps, free: r.free, asked: r.asked })) });
+    const resumed = rounds.filter((r) => r.reload && r.row);
+    const CAME_BACK = ['the client came up signed in', 'logged in again'];
+    rec.step('the rounds left in the middle came back and played out',
+      resumed.length === SOAK_RELOAD_AT.length
+      && resumed.every((r) => r.leftAt && typeof r.leftAt === 'object' && CAME_BACK.includes(r.cameBack)),
+      { reloaded: resumed.map((r) => ({ n: r.n, leftAt: r.leftAt, cameBack: r.cameBack, steps: r.steps, won: r.row?.won ?? null })) });
+    const offBooks = played.filter((r) => !r.money);
+    rec.step('🔴 every round: the ledger moved by that round\'s own bet and win, and by nothing else',
+      offBooks.length === 0,
+      { rounds: played.length, off: offBooks.slice(0, 4).map((r) => ({ n: r.n, row: r.row, ledger: r.ledger })) });
+    const offScreen = played.filter((r) => !r.screen);
+    rec.step('🔴 every round: the wallet the player reads on the screen is the ledger',
+      offScreen.length === 0,
+      { rounds: played.length, off: offScreen.slice(0, 4).map((r) => ({ n: r.n, label: r.walletLabel, ledger: r.ledger })) });
+    rec.step('🔴 no "[C6_AZTEC] Skip" line in any round: every frame reconciled against the board the client held',
+      skipped().length === 0, { skipped: skipped().slice(0, 6) });
+    const threw = rounds.filter((r) => r.threw > 0);
+    const spoke = rounds.filter((r) => (r.saidError ?? []).length > 0);
+    const teardown = rec.pageErrors.filter((e) => teardownThrow(e.text));
+    console.log(`NOTE the client's own teardown throws (AZ2's speedMode, AZ3's gameManager.audio): ${teardown.length}`);
+    rec.step('no round threw, and none put an error in the console',
+      threw.length === 0 && spoke.length === 0 && rec.csp.length === 0,
+      {
+        threw: threw.slice(0, 3).map((r) => r.n), said: spoke.slice(0, 3).map((r) => ({ n: r.n, said: r.saidError })),
+        csp: rec.csp.slice(0, 3), teardownThrows: teardown.length,
+      });
+    const refused = rounds.filter((r) => (r.refused ?? []).length > 0);
+    rec.step('no call of the door came back 400 or worse, and every socket stayed on the site',
+      refused.length === 0 && rec.foreign.length === 0 && rec.sockets.every((sock) => sock.host === cfg.host),
+      {
+        refused: refused.slice(0, 4).map((r) => ({ n: r.n, calls: r.refused })),
+        foreign: rec.foreign.slice(0, 3), sockets: [...new Set(rec.sockets.map((sock) => `${sock.host}${sock.path}`))],
+      });
+
+    // The money, over the whole long play.
+    const closing = gold();
+    const money = books();
+    rec.step('🔴 every transaction of the family sums to zero', unbalanced() === 0, { unbalanced: unbalanced() });
+    rec.step('🔴 the ledger is the grant less every total bet plus every win',
+      closing === opening - money.bet + money.won,
+      { ledger: closing, opening, bet: money.bet, won: money.won, want: opening - money.bet + money.won });
+  } finally {
+    const failed = rec.steps.filter((step) => !step.ok);
+    fs.writeFileSync(path.join(cfg.artifacts, `aztec-soak-${cfg.portal}.json`), JSON.stringify({
+      portal: cfg.portal, clientCommit: cfg.clientCommit, playerId, wanted: SOAK_ROUNDS,
+      buyAt: SOAK_BUY_AT, reloadAt: SOAK_RELOAD_AT, steps: rec.steps, rounds,
+      csp: rec.csp, pageErrors: rec.pageErrors, thrown: rec.thrown, foreign: rec.foreign, httpErrors: rec.httpErrors,
+      teardownThrows: rec.pageErrors.filter((e) => teardownThrow(e.text)).length,
+      skipped: skipped(), sockets: rec.sockets,
+      // A round is thirty cells of board a step: the calls are kept only when something went wrong with them.
+      calls: failed.length > 0 ? rec.calls : rec.calls.slice(-20), console: failed.length > 0 ? rec.console : rec.console.slice(-40),
+    }, null, 1));
+    if (failed.length > 0) console.log(`---- the client last said ----\n${said(0, 80).join('\n')}`);
+    await page.screenshot({ path: path.join(cfg.artifacts, `aztec-soak-${cfg.portal}.png`) }).catch(() => {});
+    await context.close().catch(() => {});
+    await browser.close().catch(() => {});
+  }
+}
+
+const SOAK = env.E2E_AZTEC_SOAK === '1';
+const phase = SOAK ? 'aztec-soak' : 'aztec-flow';
+(SOAK ? soakRun : main)().then(() => {
   const failed = rec.steps.filter((s) => !s.ok).length;
-  console.log(failed === 0 ? `PASS aztec-flow ${cfg.portal}: ${rec.steps.length} steps` : `FAIL aztec-flow ${cfg.portal}`);
+  console.log(failed === 0 ? `PASS ${phase} ${cfg.portal}: ${rec.steps.length} steps` : `FAIL ${phase} ${cfg.portal}`);
   process.exit(failed === 0 ? 0 : 1);
 }, (error) => {
   if (!(error instanceof StepFailed)) console.error(error);
-  console.log(`FAIL aztec-flow ${cfg.portal}: ${error.message}`);
+  console.log(`FAIL ${phase} ${cfg.portal}: ${error.message}`);
   process.exit(1);
 });

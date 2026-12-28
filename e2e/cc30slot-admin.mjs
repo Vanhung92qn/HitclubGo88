@@ -321,7 +321,10 @@ const pageState = (page) => page.evaluate(() => {
         gamble: row.dataset.gamble === '1',
         codes,
         lit: row.querySelectorAll('.cc-grid .on').length,
-        marks: row.querySelectorAll('.cc-grid .cc-mark').length,
+        // A marked cell wears the version's sub-symbol (the Witcher's swords) OR is framed as a tall box (Kho Báu Aztec),
+        // and a box the game has turned gold is framed a second way: both are marks, counted here as the server counts them.
+        marks: row.querySelectorAll('.cc-grid .cc-mark, .cc-grid .cc-cell.boxed').length,
+        gilt: row.querySelectorAll('.cc-grid .cc-cell.boxed.gold').length,
         broken: pictures.filter((img) => !img.complete || img.naturalWidth === 0).map((img) => img.getAttribute('src')),
       };
     }),
@@ -481,6 +484,7 @@ async function run(page, dir) {
       return !grid || grid.cells.length !== grid.reels * grid.rows
         || grid.cells.filter((code) => code !== 0).join(',') !== drawnSession.codes.join(',')
         || grid.marks.length !== drawnSession.marks
+        || (grid.gilt ?? []).length !== drawnSession.gilt
         || drawnSession.broken.length > 0;
     });
     const gambles = played.sessions.filter((s) => s.gamble).length;
@@ -515,7 +519,11 @@ async function run(page, dir) {
 
   // 9. On a phone.
   await page.setViewportSize({ width: 390, height: 844 });
-  const back = await until(() => pageState(page).then((s) => (drawn(s) && s.pools.length === wanted.length ? s : null)), STEP_MS, 500);
+  // 🔴 A version with no jackpot draws ONE line where the others draw a row a pool ("Game này không có hũ."), so the count to
+  // wait for is the books' rows for a version that has pools and that one line for a version that has none - waiting for 0 rows
+  // on a version with no pools would never arrive.
+  const poolLines = HAS_POOLS ? wanted.length : 1;
+  const back = await until(() => pageState(page).then((s) => (drawn(s) && s.pools.length === poolLines ? s : null)), STEP_MS, 500);
   step('back on the page at 390 px, it reads its pools again', Boolean(back), null);
   const narrow = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
   step('at 390 px the page is no wider than the screen', narrow.page <= narrow.screen, narrow);

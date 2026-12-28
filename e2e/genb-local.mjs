@@ -368,6 +368,7 @@ const SCRIPTS = {
   'xidach-flow': 'genb-xidach-flow.mjs',
   'reenter-flow': 'genb-reenter-flow.mjs',
   'aztec-flow': 'genb-aztec-flow.mjs',
+  'aztec-soak': 'genb-aztec-flow.mjs',
   'slot-soak': 'genb-slot-soak.mjs',
   'livecasino-flow': 'genb-livecasino-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
@@ -1182,6 +1183,7 @@ for (const phase of code === 0 ? phases : []) {
       'baucuamini-flow': `---- ${portal}: Bầu Cua Mini 4012 (the client's ktmn_5998) through the page: the join, a round won, a round lost, out and back in`,
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
+      'aztec-soak': `---- ${portal}: Kho Báu Aztec 635 played long: sixty rounds the server draws with NO order of an operator's, three of them bought, two of them left in the middle and walked back into; of every round: no "[C6_AZTEC] Skip", nothing thrown, no answer of 400 or worse, and the wallet on the screen = the round in the books = the ledger`,
       'aztec-flow': `---- ${portal}: Kho Báu Aztec 635 (the client's gps_aztec, the C6 door: plain REST and a Centrifuge socket) through the page: the socket up, the tile, a spin that pays nothing as ordered, one that cascades, a free round left and resumed, the feature buy, an answer lost and said again under the same spin_id, an empty wallet, the bet history`,
       'khunglong-flow': `---- ${portal}: Khủng Long 633 (the client's kts_9809) through the page: no pool and no line on the jackpot board, the join, spins with their cascades, a free round left and resumed, the BUY button pressed, the bet history`,
       'cleopatra-flow': `---- ${portal}: Bí Mật Cleopatra 630 (the client's kts_9988) through the page: the join, spins, the free game left and resumed, the bonus board, a jackpot, a win gambled and taken, both histories`,
@@ -1267,6 +1269,9 @@ for (const phase of code === 0 ? phases : []) {
       ...(phase === 'totp-flow' ? { E2E_TOTP_KEY: TOTP_KEY } : {}),
       // One script drives both big slots' levers; the phase says which (minislot-admin.mjs GAMES).
       ...(phase === 'minislot-admin-meo' ? { E2E_MINISLOT_GAME: '605' } : {}),
+      // One script holds both of Kho Báu Aztec's phases: the flow walks each part of the game once, the soak plays sixty
+      // rounds in a row with no order of an operator's (genb-aztec-flow.mjs, soakRun).
+      ...(phase === 'aztec-soak' ? { E2E_AZTEC_SOAK: '1' } : {}),
       // One script drives every cc30 slot's admin page; the phase says which version (cc30slot-admin.mjs VERSIONS).
       ...(phase === 'cc30slot-admin-ankhe' ? { E2E_CC30_GAME: '624' } : {}),
       ...(phase === 'cc30slot-admin-cleopatra' ? { E2E_CC30_GAME: '630' } : {}),
