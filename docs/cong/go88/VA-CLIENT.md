@@ -2551,7 +2551,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon, AK1 tên hình Ktek, NK1 rời game 9831 (27/12, phiếu 04), sau bản build `dfe04d110`
 
-**Đã build cả hai cổng 28/12, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/go88-m1` (chưa push), sau
+**ĐÃ PHÁT HÀNH cả hai cổng 28/12 trong `*-2812c`** (bảng dưới là lần build đầu, `*-2712b`). Trên `portal/go88-m1` (chưa push), sau
 `dfe04d110`. Hitclub: cùng vá.
 
 | Bản build | Commit | Mã bản (tính ở máy) | Tệp | Byte, so với bản đang chạy |
@@ -2672,7 +2672,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `7bbb6903e`
 
-**`_build/go88-2812` và `_build/hitclub-2812`** thay `*-2712b`; chưa phát hành, và từ 28/12 đã được `*-2812b` ở mục cuối tệp thay.
+**`_build/go88-2812` và `_build/hitclub-2812`** thay `*-2712b`; bước này có trong bản đã phát hành `*-2812c`.
 
 - **Lỗi** (chat 48 thấy 28/12: vào Thỏ Ngố 632 là màn chơi không mở, engine báo lỗi 1210). Trình dựng của Cocos 2.4 có `md5Cache` ghi một hình cắt từ ảnh, nếu hình đó không nằm trong gói nào, thành
   `<uuid>.<md5>@6c48a.json`, và ghi md5 ấy vào `config.json` dưới uuid của **ảnh gốc**. Engine thì hỏi `<uuid>@6c48a.json` ⇒ 404 ⇒ cả màn chơi không nạp.
@@ -2690,7 +2690,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `7bbb6903e`
 
-**Đã build 28/12 (`_build/go88-2812b`), chưa phát hành.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
+**ĐÃ PHÁT HÀNH 28/12 trong `*-2812c`.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
 
 - **AU1** engine `engine-patch/2.4.15-a5786-nhan213.patch`, tệp `cocos2d/audio/CCAudio.js`, dấu `[AU1]` (hai dòng, `stop` và `setVolume`). `engine/` của hai client đã dựng lại.
   - Lỗi: âm thanh bị tắt hai lần trước lúc sẵn sàng phát thì engine ném `Cannot read properties of null (reading 'pause')`: lần tắt đầu đã thu hồi âm thanh, lần sau dùng phần tử đã mất. Lỗi cắt ngang hàng chờ của tệp, nên âm thanh khác
@@ -2704,7 +2704,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `7bbb6903e`
 
-**Đã build 28/12 (`_build/go88-2812b`), chưa phát hành.** Commit `8a3dabe90` trên `portal/go88-m1`, `60eac23aa` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1.
+**ĐÃ PHÁT HÀNH 28/12 trong `*-2812c`.** Commit `8a3dabe90` trên `portal/go88-m1`, `60eac23aa` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1.
 
 - **KL1** `ktek_slotv3_9809/…/g9809-VI.fire`, node `Canvas`, một dòng: component `CanvasScaleByOrientation` (`489090MPSZEt4mU9TodEQWL`) đổi lớp thành `CanvasModuleController` (`52255JT6lRJypv3ykfpi2YP`). Ba thuộc tính `isPortrait`, `canvas`, `customDSWidth` giữ nguyên; hai lớp dùng cùng tên, cùng nghĩa.
   - Lỗi: `CustomCanvasModuleSize` (`T284/CustomCanvasModuleSize.ts:23`) hỏi cảnh lấy `CanvasModuleController` rồi đọc thẳng, nên ném `reading '_canvasController'` mỗi lần vào game.
@@ -2723,7 +2723,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `7bbb6903e`
 
-**Đã build 28/12 (`_build/go88-2812b`), chưa phát hành.** Commit `b1c157e62` trên `portal/go88-m1`, `0e2024e18` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1 và KL1. Tệp `CanvasScene.ts` của hai cổng giống nhau.
+**ĐÃ PHÁT HÀNH 28/12 trong `*-2812c`.** Commit `b1c157e62` trên `portal/go88-m1`, `0e2024e18` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1 và KL1. Tệp `CanvasScene.ts` của hai cổng giống nhau.
 
 - **RS1** `T022/CanvasScene.ts`, `updateDesktopSize`: canvas đã huỷ thì không chỉnh `fitWidth`/`fitHeight` và không ép `cc.winSize` về 1560×720. Phần còn lại của hàm vẫn chạy.
 - **Lỗi**: `onLoad` đăng ký `cc.view.setResizeCallback` và không ai gỡ. Vào game có canvas không phải `CanvasScene` (Ktek, C5, C6) thì hàm của sảnh vẫn chạy, trên canvas đã huỷ:
@@ -2786,7 +2786,7 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 
 ### Vá chờ gói kế tiếp — AZ1 máy chủ của Kho Báu Aztec 635 (28/12, phiếu 04), sau bản build `b1c157e62`
 
-**Đã build 28/12 (`_build/*-2812c`), chưa phát hành.** Go88 `9876e9e5c` trên `portal/go88-m1`, Hitclub `c23fe216b` trên `portal/hitclub-m1` (chưa push). Hợp đồng của game: phiếu 53.
+**ĐÃ PHÁT HÀNH 28/12 trong `*-2812c`.** Go88 `9876e9e5c` trên `portal/go88-m1`, Hitclub `c23fe216b` trên `portal/hitclub-m1` (chưa push). Hợp đồng của game: phiếu 53.
 
 - **Lỗi**: game gọi thẳng máy chủ của nhà cung cấp cũ, CSP của trang chặn, nên người chơi đứng mãi ở màn "Đang tải trò chơi… Mất kết nối, đang thử lại".
 - **Vá** (Hitclub: thư mục `T` lớn hơn một số, cùng nội dung):
@@ -2816,7 +2816,7 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 
 ### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `b1c157e62`
 
-**Đã build 28/12 (`_build/*-2812c`), chưa phát hành.** Go88 `f7c39f9b3` + `661ff3822`, Hitclub `b9d6f19ad` + `cf12b7261` (chưa push). Tệp `T783/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+**ĐÃ PHÁT HÀNH 28/12 trong `*-2812c`.** Go88 `f7c39f9b3` + `661ff3822`, Hitclub `b9d6f19ad` + `cf12b7261` (chưa push). Tệp `T783/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
 `T783/C6_AZTEC_ReelGroupController.ts:363`, `:559` (Hitclub `T784`). Đi cùng gói với AZ1.
 
 - **Lỗi** (chat 53 thấy): người chơi rời bàn khi trục còn quay thì mỗi khung hình ném `Cannot read properties of undefined (reading 'blurThreshold')`, tới khi cảnh gỡ xong. Không chạm tiền, người chơi không thấy gì.
@@ -2833,9 +2833,10 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 
 - Go88 trước vá không đo riêng (hai tệp giống nhau; `aztec-flow` đếm 54 lần ở Go88, 125 ở Hitclub). Trên bản build, với máy chủ thật: 0 lỗi, xem mục `*-2812c` bên dưới.
 
-### Bản build `*-2812c` — `*-2812b` cộng AZ1, AZ2 (28/12, phiếu 04), bản xin phát hành
+### Bản build `*-2812c` — `*-2812b` cộng AZ1, AZ2 (28/12, phiếu 04), ĐANG CHẠY
 
-**Bản xin phát hành từ nay là `_build/hitclub-2812c` và `_build/go88-2812c`**, thay `*-2812b`. Chưa phát hành, phát hành thì hỏi chủ. Hai thư mục này và mọi thư mục `*-2712*`, `*-2812*` khác chỉ đọc.
+**ĐÃ PHÁT HÀNH 28/12 22:36 (chủ duyệt)**: Hitclub thay `2f2efab19781e0c3`, Go88 thay `a3e02afe8f3d5369` (`*-2712z`). Quay lui về trước bản này thì đóng công tắc
+621, 622, 623, 624, 628, 632, 635 và đưa ô Kho Báu Aztec về lại diện bảo trì. Hai thư mục này và mọi thư mục `*-2712*`, `*-2812*` khác chỉ đọc.
 
 | Bản | Commit client | Mã bản | Tệp | Bảng băm |
 |---|---|---|---|---|

@@ -1356,27 +1356,27 @@ Chưa kiểm: mọi thứ sau đăng nhập ngoài mười pha đó, P2 với bo
 
 ### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon, AK1 tên hình Ktek, NK1 rời game 9831 (27/12, phiếu 04), sau bản build `e8e90d79e`
 
-**Đã build 28/12 (`_build/hitclub-2712b`, mã bản `89847edc2ce4db31`), chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/hitclub-m1` (chưa push), sau `e8e90d79e`:
+**ĐÃ PHÁT HÀNH 28/12 trong `hitclub-2812c`** (build lần đầu ở `_build/hitclub-2712b`, mã bản `89847edc2ce4db31`). Trên `portal/hitclub-m1` (chưa push), sau `e8e90d79e`:
 `547874e7e` và `5faa27038` SP1 (`T589/LobbyViewController.ts:406-410`, `T589/LobbyGameInfo.ts:23`, `:56-65`); `34676a127` HT1 (hai tệp hộp tài khoản ở `T627/`, Go88 `T626/`; còn lại cùng dòng). `1895772f1` BM1 (`T360/StaticPopupController5998.js:57-59`). `206869e69` SD1 (`ktek_rng_3998/scripts/T408/SwitchDynamicAsset3998.js:33-39`). `8bd0776d0` AK1 (tên của 185 hình trong tám gói Ktek, không sửa mã). `735b2e534` NK1 (ba script của `ktek_slot_9831` và engine-patch).
 Lỗi, vá, số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md). SP1: Hitclub có 25 ô Spine (Go88 11), nên được lợi nhiều hơn:
 dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở sảnh từ 316 MB còn 70 MB.
 
 ### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `735b2e534`
 
-**`_build/hitclub-2812` (mã bản `dd62484d8ba8a517`) thay `hitclub-2712b`; chưa phát hành, và từ 28/12 đã được `hitclub-2812b` ở mục cuối tệp thay.** Lỗi, bước vá `tools/client_subasset_names.py` (chạy sau khi build, trước khi làm bảng băm), chốt chặn
+**`_build/hitclub-2812` (mã bản `dd62484d8ba8a517`) thay `hitclub-2712b`; bước này có trong bản đã phát hành `hitclub-2812c`.** Lỗi, bước vá `tools/client_subasset_names.py` (chạy sau khi build, trước khi làm bảng băm), chốt chặn
 ở công cụ phát hành, số đo của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `735b2e534`
 
-**Đã build 28/12 (`_build/hitclub-2812b`), chưa phát hành.** `1b8d29666` trên `portal/hitclub-m1` (chưa push), chỉ đổi engine-patch. Lỗi, vá và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+**ĐÃ PHÁT HÀNH 28/12 trong `hitclub-2812c`.** `1b8d29666` trên `portal/hitclub-m1` (chưa push), chỉ đổi engine-patch. Lỗi, vá và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `735b2e534`
 
-**Đã build 28/12 (`_build/hitclub-2812b`), chưa phát hành.** `60eac23aa` trên `portal/hitclub-m1` (chưa push), một dòng trong `g9809-VI.fire`. Lỗi, vá, cách kiểm của cả hai cổng và hai việc thấy thêm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+**ĐÃ PHÁT HÀNH 28/12 trong `hitclub-2812c`.** `60eac23aa` trên `portal/hitclub-m1` (chưa push), một dòng trong `g9809-VI.fire`. Lỗi, vá, cách kiểm của cả hai cổng và hai việc thấy thêm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `735b2e534`
 
-**Đã build 28/12 (`_build/hitclub-2812b`), chưa phát hành.** `0e2024e18` trên `portal/hitclub-m1` (chưa push), tệp `T022/CanvasScene.ts`.
+**ĐÃ PHÁT HÀNH 28/12 trong `hitclub-2812c`.** `0e2024e18` trên `portal/hitclub-m1` (chưa push), tệp `T022/CanvasScene.ts`.
 
 - Người chơi thấy khác: đổi cỡ cửa sổ trên bàn Sicbo 3932 và 3998 thì bàn hết co lại, hết dải đen; nút MINI GAME không còn ra ngoài màn hình.
 - Không gỡ hàm đổi cỡ ở `onDestroy`: gỡ thì khung MINI GAME đứng ở cỡ cũ. Canvas đã huỷ thì hàm chỉ bỏ phần chỉnh khung và phần ép cỡ 1560×720.
@@ -1392,7 +1392,7 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `hitclub-2812
 
 ### Vá chờ gói kế tiếp — AZ1 máy chủ của Kho Báu Aztec 635 (28/12, phiếu 04), sau bản build `0e2024e18`
 
-**Đã build 28/12 (`_build/hitclub-2812c`), chưa phát hành.** `c23fe216b` trên `portal/hitclub-m1` (chưa push): `T779/C6_AZTEC_SettingsRepository.ts:17`, `T779/C6_AZTEC_ApiClient.ts:21`, `T783/C6_AZTEC_BalancePanel.ts:59`.
+**ĐÃ PHÁT HÀNH 28/12 trong `hitclub-2812c`.** `c23fe216b` trên `portal/hitclub-m1` (chưa push): `T779/C6_AZTEC_SettingsRepository.ts:17`, `T779/C6_AZTEC_ApiClient.ts:21`, `T783/C6_AZTEC_BalancePanel.ts:59`.
 
 - Game gọi `/c6` của chính trang thay cho máy chủ của nhà cung cấp cũ, nên vào được bàn thay vì đứng ở màn tải.
 - Người chơi Hitclub thấy khác: avatar trong game lấy từ atlas 103 (của Hitclub, có sẵn trong client), trước vá là 102 của Go88.
@@ -1400,13 +1400,14 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `hitclub-2812
 
 ### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `0e2024e18`
 
-**Đã build 28/12 (`_build/hitclub-2812c`), chưa phát hành.** `b9d6f19ad` + `cf12b7261` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+**ĐÃ PHÁT HÀNH 28/12 trong `hitclub-2812c`.** `b9d6f19ad` + `cf12b7261` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
 `T784/C6_AZTEC_ReelGroupController.ts:363`, `:559`. Rời bàn khi trục còn quay thì hết ném lỗi ở mỗi khung hình; người chơi không thấy khác.
 Nguyên nhân, số đo, bẫy về component đã huỷ: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
-### Bản build `hitclub-2812c` — `hitclub-2812b` cộng AZ1, AZ2 (28/12, phiếu 04), bản xin phát hành
+### Bản build `hitclub-2812c` — `hitclub-2812b` cộng AZ1, AZ2 (28/12, phiếu 04), ĐANG CHẠY
 
-**Bản xin phát hành từ nay là `_build/hitclub-2812c`, thay `hitclub-2812b`; chưa phát hành, phát hành thì hỏi chủ.** Commit client `cf12b7261`, mã bản `178a4ebf2a0f188e`, 12.325 tệp, bảng băm
+**ĐÃ PHÁT HÀNH 28/12 22:36 (chủ duyệt), thay `2f2efab19781e0c3` (`hitclub-2712z`).** Quay lui về trước bản này thì đóng công tắc 621, 622, 623, 624, 628, 632, 635
+và đưa ô Kho Báu Aztec về lại diện bảo trì. Commit client `cf12b7261`, mã bản `178a4ebf2a0f188e`, 12.325 tệp, bảng băm
 `dee85b5e9fe07f66a6388daa77ab5676dae637de89c617e8d58a6bd54cef89f8`.
 
 - Khác `hitclub-2812b` chỉ ở năm module mã của Aztec và các tệp ghi tên theo tệp mã đó. Người chơi thấy khác: vào được Kho Báu Aztec khi công tắc 635 mở.
