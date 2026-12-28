@@ -188,6 +188,7 @@ public sealed class GenerationBRestTests
         // deleteLSCConfig.url since ticket 06 item 5: the one URL the client asks its own bet history's window at (its ten windows and their
         // words stay the client's own), served by SimmsJsonRest.HistorySetting (GenBBetHistoryTests.Window).
         // nativeMapping, empty, since the owner's console line of 27/12: without it each client writes an error at its login screen.
+        // listMaintenance since 28/12: the tiles with no game of ours behind them (GenerationBLobbyTests holds it to the tabs).
         Assert.Equal(
             [
                 "activePhoneNumberData.isActiveSms: (absent) -> false",
@@ -237,6 +238,7 @@ public sealed class GenerationBRestTests
                 "jackpot_history_url: (absent) -> \"https://lab.example/api/history/jackpots\"",
                 "kenoSocket: (absent) -> \"wss://lab.example/ws/keno\"",
                 "listCSKHLoDe: (absent) -> \"CSKH\"",
+                "listMaintenance: (absent) -> \"sb_cockfight,sbt_1004,sbt_1000,bop_1,gp-slot-aztec\"",
                 "lodeConfig.urlLode: (absent) -> \"https://lab.example/lode\"",
                 "lodeConfig.urlLodeSTMd5: (absent) -> \"https://lab.example/lodestmd5\"",
                 "lodeConfig.urlSocketLodeSTMd5: (absent) -> \"wss://lab.example/ws/lodestmd5?token=\"",

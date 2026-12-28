@@ -31,10 +31,11 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// event; and (26/12) <c>app_info</c>, its <c>brandCode</c> alone, and <c>jackpotConfig</c>, the lobby's jackpot labels; and (27/12) the
 /// season of <c>themeConfig</c> is the admin's, and so are four links, each sent while it is set (V830: <c>live_chat_url</c>,
 /// <c>hotlines</c>, <c>support_telegram_url</c>, <c>facebook_url</c>); and (ticket 06 item 5) <c>deleteLSCConfig</c>, the one URL the
-/// client asks its own bet history's window at. Not sent: <c>activePublicLobbyWeb</c> (the owner, 13/12: no
-/// public lobby, as the real Hitclub), the lobby REST keys nothing serves yet (<c>jackpot_url</c>, <c>top_user_url</c>,
-/// <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries (features beyond the lobby:
-/// VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>, <c>logDeviceURL</c>).
+/// client asks its own bet history's window at; and (28/12) <c>listMaintenance</c>, the tiles with no game of ours behind them. Not sent:
+/// <c>activePublicLobbyWeb</c> (the owner, 13/12: no public lobby, as the real Hitclub), the lobby REST keys nothing serves yet
+/// (<c>jackpot_url</c>, <c>top_user_url</c>, <c>gameStatusConfig.urlAPIMaintenance</c>), the real sites' other <c>comingsoon</c> entries
+/// (features beyond the lobby: VIP, payment, devices) and every third party's (§1.5's table; <c>favoriteGameConfig</c>,
+/// <c>logDeviceURL</c>).
 /// </para>
 /// </summary>
 internal static class SimmsJsonProfile
@@ -265,6 +266,10 @@ internal static class SimmsJsonProfile
             // the jackpot table's lines (JackpotContent.ts:23) and banners (BannerController.ts:136-140) of those games. Their house Live
             // tables (vgmn_111…, vgmn_888, vgmn_889) are among them: the front of allGame is then the real one.
             ["gameremove"] = RemovedGames,
+            // The tiles with no game of ours behind them, under maintenance: a press then says "Game đang bảo trì" (the client's own
+            // textMaintenance) and opens nothing (checkLaunchGuards, T589/LobbyGameLaunchHandler.ts:120-123, both clients). Without it each
+            // went looking for the old operator: a loading screen that never ends, an error, or a new tab with the login token in its address.
+            ["listMaintenance"] = TilesUnderMaintenance,
             // Idol Live (vgmn_890) "coming soon", as both real sites send it: the lobby then hides its button (LobbyViewController.ts
             // Hitclub :298-299, Go88 :282-283; getStatusForId, Hitclub GCM:673-679). The other three lists empty, as the sites'. No
             // urlAPIMaintenance: the client then asks no maintenance list (Hitclub GCM:484, Go88 :489).
@@ -422,6 +427,13 @@ internal static class SimmsJsonProfile
     /// <summary>The real sites' <c>gameremove</c> (16/12, the same on both), comma-separated as the client splits it (GCM:930-935).</summary>
     private const string RemovedGames =
         "kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football";
+
+    /// <summary>
+    /// The tiles of the real sites' lobby no game of ours stands behind, comma-separated as the client splits it (GCM Go88 :1121-1127,
+    /// Hitclub :1136-1141): Đá Gà and Sportsbook (the owner, 28/12: under maintenance for now), the two other sports sites, and Kho Báu
+    /// Aztec. A tile leaves the list in the commit that brings its game: GenerationBLobbyTests holds the two together.
+    /// </summary>
+    internal const string TilesUnderMaintenance = "sb_cockfight,sbt_1004,sbt_1000,bop_1,gp-slot-aztec";
 
     /// <summary>Lô Đề 302's REST root on the game host (LoDeClassicRest.Prefix).</summary>
     private const string LoDeRestRoot = "/lode";

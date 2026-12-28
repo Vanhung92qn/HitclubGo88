@@ -222,6 +222,14 @@ Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựn
     khỏi banner.
   - Danh sách có năm bàn Live của nhà (`vgmn_111`…, `vgmn_888`, `vgmn_889`) ⇒ đầu `allGame` thành đúng bản thật.
   - Không game nào ta chạy nằm trong danh sách: Live đời B là `vgmn_110` / `vgmn_109`. Luật C7b chỉ cấm ẩn ô theo công tắc.
+- `listMaintenance` (từ 28/12): các ô không có game nào của ta phía sau, `sb_cockfight,sbt_1004,sbt_1000,bop_1,gp-slot-aztec`. Trang thật không
+  gửi khoá này. Chủ dự án: Đá Gà và Sportsbook tạm bảo trì, chưa làm.
+  - Client tách theo dấu phẩy (GCM G :1121-1127, H :1136-1141). Chạm ô thì hiện "Game đang bảo trì" và không mở gì (`checkLaunchGuards`,
+    `T589/LobbyGameLaunchHandler.ts:120-123`); kiểm này chạy sau kiểm đăng nhập. Ô vẫn đứng đúng chỗ, hình không đổi.
+  - Trước đó mỗi ô đi tìm nhà vận hành cũ: Đá Gà đứng ở màn chờ, Sportsbook báo không kết nối được, Thể thao A mở tab mới có token đăng nhập
+    trên địa chỉ, Thể thao O báo lỗi chuyển tiền.
+  - Game nào có rồi thì bỏ ô của nó khỏi danh sách trong cùng commit: `GenerationBLobbyTests.Every_tile_of_a_tab_opens_a_game_of_ours_or_is_under_maintenance`
+    đỏ nếu quên, cả hai chiều.
 - `gameStatusConfig: {lsHot:{}, lsNew:{}, lsCommingSoon:{vgmn_890:1}, lsBaoTri:{}}` như trang thật. Idol Live (`vgmn_890`) "sắp có" ⇒ sảnh
   ẩn nút của nó (LVC H :298-299, G :282-283).
   - Không gửi `urlAPIMaintenance`: client khi đó không hỏi danh sách bảo trì (GCM H :484, G :489).

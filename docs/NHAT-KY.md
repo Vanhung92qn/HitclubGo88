@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 40: Đá Gà, Sportsbook báo bảo trì; The Witcher và Ngũ Long tải lại trang giữa vòng miễn phí thì chơi tiếp được (lead)
+
+- **Bảo trì** (chủ: "Đá Gà Live , Sportsbook tạm bảo trì chưa cần làm"): hồ sơ gửi `listMaintenance`, chạm ô thì client báo "Game đang bảo trì" và không mở gì. Danh sách gồm
+  đủ năm ô chưa có game nào của ta phía sau: Đá Gà, Sportsbook, Thể thao A, Thể thao O, Kho Báu Aztec. Trước đó chạm vào là đi tìm nhà vận hành cũ: màn chờ đứng mãi, báo lỗi, hoặc
+  mở tab mới có token đăng nhập trên địa chỉ.
+  - Có bài giữ hai chiều (`GenerationBLobbyTests`): ô nào ở một tab mà không mở game của ta thì phải nằm trong danh sách, và ngược lại. Gộp Kho Báu Aztec 635 thì bỏ
+    `gp-slot-aztec` trong cùng commit.
+- **The Witcher 620 và Ngũ Long 627 đứng hình khi vào lại một ván dở** (cả hai đang mở cho người chơi; chưa ai gặp: trên hai cổng thật chưa có ván nào của hai game). Tải lại trang giữa vòng miễn
+  phí thì client văng `Cannot read properties of undefined (reading 'normalGameResult')`, nút quay xám, không đi tiếp được nữa.
+  - Vì sao: client đọc một kết quả trong `lastEvent` của khung nối lại trước mọi ô khác (`T310/Writer.js:10-15`), hai bản này không gửi ô đó. Bản ghi mẫu của nhà làm game không có
+    khung nối lại nào, bài vàng chỉ so các ô đã gửi, và kịch bản của hai bản không tải lại trang giữa ván.
+  - Vá: `WitcherFrames.Resume`, `NguLongFrames.Resume` gửi `lastEvent` với đúng một kết quả. Các slot tên ô dài khác (624, 625, 628, 629, 630) đã gửi sẵn. Luật và tiền không đổi.
+- **Máy chơi dài có tải lại trang giữa ván: đủ mười bốn slot Ktek** (`slot-soak`, 60 lượt mỗi game). Mười hai game đạt ngay; 620 và 627 đỏ, vá xong chơi lại đạt.
+- Không có migration.
+
 ## 2026-12-28 — Lượt 39: ô Livestream ở sảnh mở được, liệt kê mười bàn Live của cổng (lead)
 
 - **Trước đó**: chạm ô Livestream (`lcvv_10011`) thì màn chờ đứng mãi, phải tải lại trang. Cảnh đọc `server_vg.live_casino.list` mà hồ sơ không có khoá đó, nên ném lỗi sau

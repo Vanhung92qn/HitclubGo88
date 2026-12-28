@@ -1,6 +1,7 @@
 // The lobby's "Livestream" tile on a client build of either portal, in a browser (docs/cong/THIET-KE-SANH-DOI-B.md §6): the phase
 // livecasino-flow of e2e/genb-local.mjs. The scene LiveStream asks the api which rooms there are (server_vg.live_casino.list) and draws
 // them; until 28/12 the profile named no list and the tile hung on its loading overlay for good.
+//   0. before it, the tiles with no game behind them (the profile's listMaintenance): each says it is under maintenance and opens nothing;
 //   1. in from the tile: ten rooms, each with a picture of its own — the scene's frames, or an image of ours — and none with its bare name;
 //   2. the tabs and Techplay's button leave the rooms the server put under them;
 //   3. a finger on a room whose switch is closed is told of the maintenance and goes nowhere;
@@ -196,6 +197,7 @@ function installHelpers() {
       }
       return words;
     },
+    maintained() { const m = this.manager('GameConfigManager'); return m ? [...m.listMaintenance] : []; },
     closePopups() { const m = this.manager('CommonPrefabsManager'); if (m && typeof m.closePopup === 'function') m.closePopup(true); },
     windowUp(name) {
       const c = this.cls(name);
@@ -276,6 +278,21 @@ async function run() {
     const page = await context.newPage();
     const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `livecasino-${name}.png`) }).catch(() => {});
     if (!step('signed in, on the lobby', await logIn(page))) return;
+
+    const maintained = await ev(page, () => window.__lc.maintained());
+    const answered = {};
+    for (const id of maintained) {
+      const pressed = await until(() => ev(page, (tile) => window.__lc.openTile(tile), id).catch(() => null), 10_000, 500);
+      const words = await until(() => ev(page, () => { const w = window.__lc.popup(); return w.length ? w : null; }).catch(() => null), 6_000);
+      await page.waitForTimeout(700);
+      if (id === maintained[0]) await shot('maintenance-tile');
+      const now = await state(page);
+      answered[id] = { pressed, words, stayed: Boolean(now?.lobby), pages: context.pages().length };
+      await ev(page, () => window.__lc.closePopups());
+      await until(() => ev(page, () => !window.__lc.popup().length).catch(() => false), 5_000);
+    }
+    step('a tile with no game behind it says it is under maintenance and opens nothing', ['sb_cockfight', 'sbt_1004'].every((id) => maintained.includes(id))
+      && Object.values(answered).every((a) => a.pressed && a.words?.some((w) => /bảo trì/i.test(w)) && a.stayed && a.pages === 1), answered);
 
     const rooms = await intoRooms(page);
     await page.waitForTimeout(1_000);

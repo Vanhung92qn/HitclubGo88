@@ -408,6 +408,37 @@ public sealed class GenerationBLobbyTests
     }
 
     /// <summary>
+    /// Every tile a tab shows opens a game of ours or says it is under maintenance (<c>listMaintenance</c>, which the client's
+    /// checkLaunchGuards reads before it opens anything, T589/LobbyGameLaunchHandler.ts:120-123), and none does both: a game that comes takes
+    /// its tile off the list in its own commit. The history's table has the tile of every game of the switch (GenBAllGamesGuardTests) but the
+    /// two Live tables of the socket live, whose history has ids of its own; the Livestream tile opens the rooms of all ten.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(PortalsPathsAndClients))]
+    public async Task Every_tile_of_a_tab_opens_a_game_of_ours_or_is_under_maintenance(string portal, string path, string client)
+    {
+        var profile = await ProfileAsync(portal, path);
+        string[] Listed(string key) => ((string)profile[key]!).Split(',');
+        var shown = profile["configLobby"]!["sortLobby"]!.AsObject()
+            .SelectMany(tab => tab.Value!.AsArray().Select(id => (string)id!))
+            .Where(id => id != "line")
+            .Except(Listed("gameremove"))
+            .ToHashSet(StringComparer.Ordinal);
+        var ours = SimmsJsonRest.AllGamesGames.Values.Select(game => game.ClientId)
+            .Concat(["qs_txgo-101", "qs_xocdia-102", "lcvv_10011"])
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.True(shown.Count == 71, $"{client}'s tabs show {shown.Count} tiles.");
+        Assert.Equal(
+            shown.Where(id => !ours.Contains(id)).Order(StringComparer.Ordinal),
+            Listed("listMaintenance").Order(StringComparer.Ordinal));
+
+        // The two the owner put there (28/12).
+        Assert.Contains("sb_cockfight", Listed("listMaintenance"));
+        Assert.Contains("sbt_1004", Listed("listMaintenance"));
+    }
+
+    /// <summary>
     /// Volta, 313 (V6; docs/cong/THIET-KE-VOLTA-DOI-B.md §7 V6): both real lobbies have its tile now, each drawn with a spine of its own lobby
     /// that has the animation "volta", opening VoMainScene — one tile, in every tab once.
     /// </summary>
@@ -729,13 +760,15 @@ public sealed class GenerationBLobbyTests
     private static JsonObject Captured(string client) =>
         JsonNode.Parse(Embedded($"{client}.capturedLobby.json", Sha256[client].Captured))!.AsObject();
 
-    private static async Task<JsonObject> ConfigLobbyAsync(string portal, string path)
+    private static async Task<JsonObject> ConfigLobbyAsync(string portal, string path) => (await ProfileAsync(portal, path))["configLobby"]!.AsObject();
+
+    private static async Task<JsonObject> ProfileAsync(string portal, string path)
     {
         await using var api = ApiHost.Create(portal: portal);
         using var client = api.CreateClient();
         using var response = await client.GetAsync(new Uri($"{path}?key=1765600000000", UriKind.Relative), Ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return JsonNode.Parse(await response.Content.ReadAsByteArrayAsync(Ct))!["configLobby"]!.AsObject();
+        return JsonNode.Parse(await response.Content.ReadAsByteArrayAsync(Ct))!.AsObject();
     }
 
     /// <summary>The API's embedded copy of a lobby, which must be the pinned bytes.</summary>
