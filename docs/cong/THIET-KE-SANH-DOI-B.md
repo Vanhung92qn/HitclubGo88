@@ -4,7 +4,7 @@ Ngày: 2026-12-17 · Trạng thái: HIỆN HÀNH — sảnh mà hồ sơ đời 
 (`themeConfig`), ô và tab (`configLobby`), `gameremove`, `gameStatusConfig`, banner (`bannerInfo`) và ảnh tự phục vụ; luật chọn ô và
 bằng chứng kiểm ảnh. Trước tệp này sảnh là bản đóng gói của client cộng ô C5 (`THIET-KE-C5-DOI-B.md` §2.11).
 
-Mục lục: 1. Chủ đề mùa và link hỗ trợ · 2. Sảnh · 3. Banner và ảnh từ xa · 4. Test và đột biến · 5. Còn để lại
+Mục lục: 1. Chủ đề mùa và link hỗ trợ · 2. Sảnh · 3. Banner và ảnh từ xa · 4. Test và đột biến · 5. Còn để lại · 6. Ô Livestream
 
 Viết tắt: G = client Go88 `6c6370ff7`, H = client Hitclub `7c84fc633` (hai bản đang phát hành, NHAT-KY 17/12); dòng dẫn là của
 `assets/scripts/` ở commit đó. LVC = `T589/LobbyViewController.ts`, GCM = `T606/GameConfigManager.ts`. Bản build kiểm ảnh: bản build của
@@ -216,8 +216,8 @@ Kết quả (dòng tổng của mỗi lần chạy; hồ sơ do chính API dựn
 
 ### 2.5 `gameremove`, `gameStatusConfig`, khoá không gửi
 
-- `gameremove` gửi nguyên văn như hai trang thật (giống nhau):
-  `kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football,kts_9775`.
+- `gameremove` như hai trang thật (giống nhau), trừ `kts_9775`: Sư Tử Hộ Vệ là game 634 của ta, mở từ 28/12:
+  `kts_9982,kts_9996,kts_9967,vgmn_113,vgmn_112,vgmn_111,vgmn_888,vgmn_889,lcvv_10011_evo,lcvv_10011_vivo,gps_football`.
   - Client tách theo dấu phẩy (GCM H :930-935) rồi bỏ các id đó khỏi mọi tab (LVC H :596-603), khỏi bảng hũ (`T588/JackpotContent.ts:23`) và
     khỏi banner.
   - Danh sách có năm bàn Live của nhà (`vgmn_111`…, `vgmn_888`, `vgmn_889`) ⇒ đầu `allGame` thành đúng bản thật.
@@ -288,6 +288,8 @@ Trang thật (16/12) có 7 banner, hai client cùng danh sách (thứ tự hai b
   | `banner_passcode_2705.png` | 256×402 | `ce2796e9` |
   | `banner_eventjp.jpg` | 256×402 | `f6884df5` |
   | `c5_longbao.png` (ảnh ô `lctp_baccarat_77779`) | 278×446 | `ffe33c34` |
+
+- Hai ảnh thêm 28/12 không lấy từ trang thật: `room_xocdia_bigwin.png` và `room_taixiu_jackpot.png`, ảnh hai phòng của ô Livestream (§6.3).
 
 - Ảnh ô từ xa: `urlIconRemote` của `lctp_baccarat_77779` (bản thật `/banner/c5_longbao.png`) ⇒ `/banner/c5_longbao-ffe33c34.png` ở cả hai client.
   LVC H :507-523 tải ảnh đó đè lên frame của ô.
@@ -380,7 +382,7 @@ Hình dạng một mục `lsEvents[i]` (tên ô **bất di bất dịch**, chép
 - Hũ và chấm cầu `vgcg_9` (dòng `gid 9` của `10000`): `XocDiaLobbyResultsTests` (Ledger, PG thật: công tắc đóng ⇒ không dòng; chỉ một phòng của game
   2009, chỉ ván đã quyết toán, đúng thứ tự, đúng giới hạn; ván nổ chưa quyết toán ⇒ vẫn số đã nổ) và bài socket `A_generation_b_lobby_tells_xoc_dia_s_tile_…` (GameHost, JSON đầu–cuối).
 - `GenerationBBannerTests` (7 bài):
-  - bảy ảnh qua HTTP (chín từ 17/12; gói X bỏ hai bản `c5_xocdia_bigwin`): đúng byte, đúng loại, đúng Cache-Control; tên lạ 404;
+  - chín ảnh qua HTTP (bảy từ gói X, thêm hai ảnh phòng 28/12): đúng byte, đúng loại, đúng Cache-Control; tên lạ 404;
     HEAD/POST/PUT/DELETE 405;
   - cổng Sunwin không phục vụ ảnh nào;
   - `bannerInfo` mỗi client: đúng khoá, bốn banner đúng thứ tự, `action` đúng từng ký tự, GET ảnh của từng banner ra đúng tệp của client.
@@ -424,3 +426,59 @@ Hình dạng một mục `lsEvents[i]` (tên ô **bất di bất dịch**, chép
   Thanh phải (`bcm` của `cmd 104`) vẫn trống, chờ chủ duyệt chữ.
 - Đổi mùa (`Season`), đổi banner hay bắt lại sảnh thật: một commit. Bắt lại ⇒ chạy `tools/lobby_art_check.py` trên bản bắt mới, cập nhật
   `ArtMissing` và sha256.
+
+## 6. Ô Livestream (`lcvv_10011`): mười bàn Live của cổng (28/12)
+
+Dòng dẫn trong mục này là của G; H có cùng tệp cùng dòng, trừ chỗ ghi riêng.
+
+### 6.1 Vì sao ô này từng treo
+
+- Cảnh `LiveStream` bật màn chờ ngay khi mở (`assets/subgames/livestream/scripts/T585/LiveStreamRoom.ts:78`) rồi đọc `liveCasinoData.list` để
+  hỏi danh sách phòng (:95), không kiểm `liveCasinoData` có hay không.
+- `liveCasinoData` lấy từ `server_vg.live_casino` của hồ sơ (`T606/GameConfigManager.ts` G :863-864, H :878-879). Hồ sơ của ta không gửi khoá đó
+  ⇒ `null.list` ném lỗi, màn chờ đứng mãi, người chơi phải tải lại trang.
+
+### 6.2 Máy chủ trả gì
+
+- Hồ sơ: `server_vg.live_casino = {"list": "https://<tên miền>/api/live-casino/list"}`. Không gửi `launch`: client chỉ hỏi nó cho phòng của hãng
+  khác (`T585/RoomItem.ts:215`), ta không có phòng nào như vậy.
+- `GET /api/live-casino/list` (`SimmsJsonRest.LiveCasino.cs`) ⇒ `{"status":"OK","code":…,"message":"","data":[…]}`. Không đòi phiên: câu trả lời như
+  nhau với mọi người. `status` khác `"OK"` thì client hiện `message` với nút hỏi lại (`LiveStreamRoom.ts:103-107`).
+
+| Ô của một phòng | Client dùng ở đâu | Ta gửi |
+|---|---|---|
+| `game_id` | `RoomItem.ts:163-200`: tìm ô sảnh cùng id, mở `sceneName` của ô đó. Ô không có scene thì chỉ `qs_txgo-101` mở được (cửa sổ Tài Xỉu Live) | id ô sảnh của bàn |
+| `provider` | :183: `inhouse` và `Techplay` thì cảnh tự mở; hãng khác thì hỏi `launch` | `inhouse` cho 2305, 2306; `Techplay` cho tám bàn C5 |
+| `group` | tab bên trái (`LiveStreamRoom.ts:303-322`) | `baccarat`, `roulette`, `sicbo`, `other` |
+| `icon` | :75-92: tên frame trong hai atlas của cảnh, hoặc đường bắt đầu bằng `/` ⇒ tải ảnh | tám frame, hai ảnh (§6.3) |
+| `game_name` | chỉ hiện khi không vẽ được `icon` (:93-96) | tên bàn |
+| `is_hot` | tab HOT (:310-313); thẻ của cảnh không có dấu HOT | ba bàn ở tab `gameHot` của trang thật: 2305, 2306, 328 |
+| `index` | thứ tự (`LiveStreamRoom.ts:269-271`) | 1–10 |
+| `status` | :182, :203: 2 thì chỉ báo "Game đang bảo trì, vui lòng thử lại sau!" | 1 khi công tắc mở, 2 khi đóng |
+
+- **Mười phòng, đủ cả khi công tắc đóng** (cùng luật với ô sảnh, §2.2 điều 5): Tài Xỉu Live, Xóc Đĩa Live, Xóc Đĩa BigWin, Tài Xỉu Jackpot, Bầu Cua
+  Live, Rồng Hổ Live, Baccarat BigWin, Baccarat Long Bảo, Sicbo BigWin, Roulette. Bàn Volta 313 không có trong đó: nó là trận bóng, cảnh không có hình
+  hay tab cho nó. Bàn C5 mới thêm vào `C5GenerationBTables` mà quên ở đây thì `GenerationBLiveCasinoTests` đỏ.
+- Công tắc đọc lại ở mỗi lần hỏi (`GameSwitchStore.OpenAmongAsync`, một câu), client hỏi mỗi lần mở cảnh.
+- Danh sách của trang thật cần đăng nhập nên không có bản bắt. Ở đó ô này là các bàn của hãng ngoài (Evolution, Vivo…); ở đây là các bàn cổng tự chạy.
+  Hai ô `lcvv_10011_evo`, `lcvv_10011_vivo` vẫn bị giấu (§2.5).
+- Nút hãng trên cảnh: chỉ nút nào có phòng mới hiện (`refreshTogglesVisibility` :149-166), nên còn `ALL` và Techplay. Cảnh không có nút cho `inhouse`:
+  Tài Xỉu Live và Xóc Đĩa Live nằm dưới `ALL` và dưới tab của chúng.
+
+### 6.3 Hai ảnh của ta
+
+Atlas của cảnh có thẻ cho tám bàn, thiếu Xóc Đĩa BigWin (321) và Tài Xỉu Jackpot (327):
+
+| Tệp | Cỡ | Làm từ đâu |
+|---|---|---|
+| `room_xocdia_bigwin.png` | 259×256 | frame `icon_tp_xocdiaBigwin_small` của atlas sảnh, cắt nguyên hình; hai client trùng từng byte |
+| `room_taixiu_jackpot.png` | 256×256 | ghép từ hình có sẵn của client: khung thẻ `iconDefault` và logo `logo_techplay` của cảnh, xúc xắc của `c5_taixiujackpot`, xu và pháo hoa trong spine của game; chữ bằng phông MyriadPro-Bold của client |
+
+Cảnh tải ảnh bắt đầu bằng `/` từ chính trang (`homeUrl` của ta trống) rồi co cho vừa thẻ (:100-130).
+
+### 6.4 Kiểm
+
+- `GenerationBLiveCasinoTests`: mỗi phòng có ô trong sảnh hai client, có hình, HOT đúng tab `gameHot`, trạng thái theo công tắc. `GenBLiveCasinoTests`
+  (Identity, PostgreSQL thật): hỏi đúng URL hồ sơ đưa, mở rồi đóng công tắc thì câu trả lời đổi theo, hai ảnh tải được.
+- `e2e/genb-livecasino-flow.mjs` (pha `livecasino-flow` của `genb-local.mjs`), chạm thật trên client: mười phòng có hình, từng tab, phòng đang bảo trì, mở
+  Rồng Hổ Live, Xóc Đĩa Live và cửa sổ Tài Xỉu Live.

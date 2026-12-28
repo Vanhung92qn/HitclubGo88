@@ -127,6 +127,8 @@
 //                       reenter-flow is genb-reenter-flow.mjs (every Ktek game with a scene of its own, on a login of its own: in from
 //                       its tile, out through its back button, in again with every picture alive, out again; E2E_REENTER names some of
 //                       them), each switch opened on this run's own database by the script;
+//                       livecasino-flow is genb-livecasino-flow.mjs (the lobby's "Livestream" tile: its ten rooms, its tabs, and a room of
+//                       each kind opened);
 //                       slot-soak is genb-slot-soak.mjs (every cc30 slot, or those E2E_SOAK names, played for a long time on a login of
 //                       its own with the engine's clock run E2E_SOAK_SPEED times as fast (8): E2E_SOAK_SPINS paid spins (120), most the
 //                       server draws and the rest ordered into free rounds, jackpots and mini games or bought; what the books and the spin
@@ -359,6 +361,7 @@ const SCRIPTS = {
   'rongho3919-flow': 'genb-rongho3919-flow.mjs',
   'reenter-flow': 'genb-reenter-flow.mjs',
   'slot-soak': 'genb-slot-soak.mjs',
+  'livecasino-flow': 'genb-livecasino-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
   'phone-flow': 'genb-phone-flow.mjs',

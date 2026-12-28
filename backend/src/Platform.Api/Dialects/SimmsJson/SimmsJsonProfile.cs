@@ -100,6 +100,11 @@ internal static class SimmsJsonProfile
                     ["uri"] = origin.Wss("/ws/mini"),
                     ["isSubProtocol"] = true,
                 },
+                // The rooms of the lobby's "Livestream" tile (lcvv_10011; SimmsJsonRest.LiveCasino.cs). The client keeps null without the
+                // object (GCM:863-864 in Go88, :878-879 in Hitclub) and the scene reads .list off it unchecked (T585/LiveStreamRoom.ts:95),
+                // its loading overlay up already: the tile hung there for good. "launch" is not sent: only a room of another studio asks it
+                // (T585/RoomItem.ts:215), and none of ours is one.
+                ["live_casino"] = new JsonObject { ["list"] = origin.Https(SimmsJsonRest.LiveCasinoListPath) },
             },
             ["pay"] = new JsonObject
             {

@@ -65,6 +65,7 @@ public sealed class GenerationBRestTests
         "GET /banner/{name}", "GET /live/c5/{name}", "GET /live/tv/{name}",
         "POST /api/inbox/user", "POST /api/inbox/system", "POST /api/inbox/read", "POST /api/inbox/delete", "POST /api/inbox/count",
         "POST /api/quest/list", "POST /api/quest/count", "POST /api/quest/reward", "GET /loyalty/ext/v1/profile",
+        "GET /api/live-casino/list",
     ];
 
     /// <summary>An ampersand as System.Text.Json writes it by default: escaped, six characters.</summary>
@@ -256,6 +257,7 @@ public sealed class GenerationBRestTests
                 "quest.reward: (absent) -> \"https://lab.example/api/quest/reward\"",
                 "rankingConfig.urlRanking: (absent) -> \"https://lab.example/api/history/ranking/\"",
                 "server_vg.card_game.isSubProtocol: false -> true",
+                "server_vg.live_casino.list: (absent) -> \"https://lab.example/api/live-casino/list\"",
                 "server_vg.mini_game.isSubProtocol: false -> true",
                 "themeConfig.themeType: (absent) -> 3",
                 "urlKeno: (absent) -> \"https://lab.example/keno/\"",

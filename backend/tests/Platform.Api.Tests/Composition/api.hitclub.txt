@@ -33,6 +33,7 @@ Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 2012] #0: Singleton
 Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore [key 3012] #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.BauCuaHistoryStore
 Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.BauCua.Bonus.BauCuaBonusHistoryStore
 Platform.Infrastructure.Games.DaoVang.DaoVangHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.DaoVang.DaoVangHistoryStore
+Platform.Infrastructure.Games.GameSwitchStore #0: Singleton type Platform.Infrastructure.Games.GameSwitchStore
 Platform.Infrastructure.Games.HacHong.HacHongHistoryStore #0: Singleton factory Platform.Api.Dialects.SimmsJson.SimmsJsonRest -> Platform.Infrastructure.Games.HacHong.HacHongHistoryStore
 Platform.Infrastructure.Games.Jackpot.JackpotStore #0: Singleton type Platform.Infrastructure.Games.Jackpot.JackpotStore
 Platform.Infrastructure.Games.Live.LiveTokenVault #0: Singleton type Platform.Infrastructure.Games.Live.LiveTokenVault
@@ -95,6 +96,7 @@ GET /api/history/jackpots order 0 rate genb-address handler Platform.Api.Dialect
 GET /api/history/ranking/top-jp/{gid}/{period} order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/history/ranking/top/{gid}/{period}/win order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/history/settings order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
+GET /api/live-casino/list order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/user/totp order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /api/user/verify order 0 rate genb-address handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda
 GET /banner/{name} order 0 rate - handler Platform.Api.Dialects.SimmsJson.SimmsJsonRest.lambda

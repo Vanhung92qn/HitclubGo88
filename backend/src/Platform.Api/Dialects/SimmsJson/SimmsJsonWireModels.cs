@@ -585,3 +585,29 @@ internal sealed record LoyaltyProfile(
 internal sealed record LoyaltyRewards(
     [property: JsonPropertyName("total_reward_level_up")] long LevelUp,
     [property: JsonPropertyName("total_reward_turn")] long Turn);
+
+/// <summary>The rooms of the lobby's "Livestream" tile (T585/LiveStreamRoom.ts:96-105): taken only with <c>status</c> "OK" and an array.</summary>
+internal sealed record LiveCasinoReply(
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("code")] int Code,
+    [property: JsonPropertyName("message")] string Message,
+    [property: JsonPropertyName("data")] IReadOnlyList<LiveCasinoRoom> Data);
+
+/// <summary>
+/// A room as RoomItem.ts draws and opens it. Its other keys are read only for another studio's room (<c>need_token</c>, <c>launch_url</c>) or
+/// shown nowhere (<c>meta_data.tid</c>: the scene hides the label it writes), so they are not sent.
+/// </summary>
+/// <param name="GameId">The lobby tile whose scene a tap opens; without one the room is not drawn (LiveStreamRoom.ts buildItemCache).</param>
+/// <param name="Icon">A frame of the scene's atlases, or a path beginning with "/": an image it loads.</param>
+/// <param name="Name">Drawn only when the icon cannot be.</param>
+/// <param name="Index">The rooms are sorted by it (ascending).</param>
+/// <param name="State">1 open, 2 under maintenance.</param>
+internal sealed record LiveCasinoRoom(
+    [property: JsonPropertyName("game_id")] string GameId,
+    [property: JsonPropertyName("provider")] string Provider,
+    [property: JsonPropertyName("group")] string Group,
+    [property: JsonPropertyName("game_name")] string Name,
+    [property: JsonPropertyName("icon")] string Icon,
+    [property: JsonPropertyName("is_hot")] bool Hot,
+    [property: JsonPropertyName("index")] int Index,
+    [property: JsonPropertyName("status")] int State);

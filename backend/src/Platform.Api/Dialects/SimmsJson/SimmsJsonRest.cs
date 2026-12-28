@@ -18,7 +18,8 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// sign-up, the session check, logout and the safe's balance — contract: docs/cong/go88/HOP-DONG-DANG-NHAP.md §2.7; and the mini games'
 /// bet history (Pha 3, SimmsJsonRest.History.cs), their jackpot history and ranking (SimmsJsonRest.Boards.cs), Tài Xỉu's ranking (SimmsJsonRest.Ranking.cs),
 /// the inbox and the quests (ticket C, SimmsJsonRest.Inbox.cs, SimmsJsonRest.Quest.cs), the VIP profile (SimmsJsonRest.Loyalty.cs), the profile
-/// popup's own account work (chat 03 of the fourth round, SimmsJsonRest.Account.cs). Names in the client:
+/// popup's own account work (chat 03 of the fourth round, SimmsJsonRest.Account.cs), the rooms of the "Livestream" tile
+/// (SimmsJsonRest.LiveCasino.cs). Names in the client:
 /// [H] is the patched Hitclub client's <c>assets/scripts/</c> (Go88's patched client has the same code).
 /// <list type="bullet">
 /// <item>Every reply is HTTP 200 with <c>{status, code, message, …}</c>, rate limits included: the client reads a body only for HTTP
@@ -122,6 +123,7 @@ internal static partial class SimmsJsonRest
         AddDaoVangHistory(builder.Services);
         AddInbox(builder.Services);
         AddQuests(builder.Services);
+        AddLiveCasino(builder.Services);
         builder.Services.AddLiveTokenVault();
         builder.Services.AddRateLimiter(options =>
         {
@@ -229,6 +231,8 @@ internal static partial class SimmsJsonRest
         app.MapPost(QuestRewardPath, (HttpContext http) => ReplyAsync(http, logger, QuestRewardAsync(http, site, identity, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(LoyaltyProfilePath, (HttpContext http) => ReplyAsync(http, logger, LoyaltyProfileAsync(http, identity, http.RequestAborted)))
+            .RequireRateLimiting(AddressPolicy);
+        app.MapGet(LiveCasinoListPath, (HttpContext http) => ReplyAsync(http, logger, LiveCasinoAsync(http, http.RequestAborted)))
             .RequireRateLimiting(AddressPolicy);
         app.MapGet(FaqPath + "{name}", (HttpContext http, string name) => FaqImage(http, name));
         app.MapGet(BannerPath + "{name}", (HttpContext http, string name) => BannerImageAsync(http, pictures, name, logger));

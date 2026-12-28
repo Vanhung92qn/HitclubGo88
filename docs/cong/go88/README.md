@@ -190,7 +190,7 @@ Cột **Vào được**:
 | 71 | Volta | — · sb_volta (:185) | vo (GBC:86) · VoMainScene | Có\* | Volta (313 `Classic`) — [`../DOI-CHIEU-NHA-CUNG-CAP.md`](../DOI-CHIEU-NHA-CUNG-CAP.md) §5 |
 | 72 | Sportsbook | — · sbt_1004 (:183) | sportsbook (GBC:66) · SbLogin | Có (CL:803) | — (nhà cung cấp thể thao) |
 | 73 | Đá Gà Live | — · sb_cockfight (:186) | dagalive (GBC:23) · DaGaLive | Có\* | — |
-| 74 | Live Casino | — · lcvv_10011 (:194) | livestream (GBC:34) · LiveStream | Có (CL:736) | — (nhà cung cấp ngoài) |
+| 74 | Live Casino | — · lcvv_10011 (:194) | livestream (GBC:34) · LiveStream | Có (CL:736) | Mười bàn Live của cổng ([`../THIET-KE-SANH-DOI-B.md`](../THIET-KE-SANH-DOI-B.md) §6) |
 | 75 | Live Casino Evo · Vivo | — · lcvv_10011_evo (:191) · lcvv_10011_vivo (:192) | livestream [SUY] | Có\* [SUY] | — |
 | 76 | Cảnh báo lừa đảo | — · vgmn_115 (:189) | popup (`scripts/T630/PopupWarningPhishing.ts:90`) | Không phải game | — |
 | 77 | Idol Live | — · vgmn_890 (:190) | popup (`scripts/T618/PopupIdolLive.ts:66`) | Không phải game | — |

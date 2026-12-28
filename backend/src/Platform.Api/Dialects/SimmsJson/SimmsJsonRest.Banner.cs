@@ -89,7 +89,8 @@ internal static partial class SimmsJsonRest
 }
 
 /// <summary>
-/// The lobby's remote images, embedded (Banner/*), and the profile's <c>bannerInfo</c> that points at them. An image one client alone shows
+/// The lobby's remote images, embedded (Banner/*), the pictures of two Live rooms among them (<see cref="SimmsJsonLiveCasino"/>), and the
+/// profile's <c>bannerInfo</c> that points at them. An image one client alone shows
 /// is embedded as <c>&lt;client&gt;.&lt;image&gt;</c> (the two sites draw their own brand on it), one both show as <c>&lt;image&gt;</c>; either is
 /// served under the image's own name and hash. Once the admin turns a banner on, those embedded four give way to the stored ones
 /// (<see cref="InfoOf"/>).
@@ -138,6 +139,11 @@ internal static class SimmsJsonBanner
         SimmsJsonRest.BannerPath + (Embedded.TryGetValue($"{client}.{image}", out var own) ? own.Served
             : Embedded.TryGetValue(image, out var shared) ? shared.Served
             : throw new InvalidOperationException($"No banner image {image} is embedded for {client}."));
+
+    /// <summary>The path both clients load an image they share at: the two Live rooms the scene has no picture of its own for.</summary>
+    public static string PathOf(string image) => Embedded.TryGetValue(image, out var shared)
+        ? SimmsJsonRest.BannerPath + shared.Served
+        : throw new InvalidOperationException($"No image {image} is embedded for both clients.");
 
     /// <summary>
     /// The <paramref name="client"/>'s <c>bannerInfo</c>: the banners the admin shows now (<paramref name="shown"/>, in their order), or

@@ -343,7 +343,7 @@ internal static class SimmsJsonLobby
         return tile;
     }
 
-    private static string PageIdOf(short gameId) => C5GenerationBTables.All.Single(table => table.GameId == gameId).PageId;
+    internal static string PageIdOf(short gameId) => C5GenerationBTables.All.Single(table => table.GameId == gameId).PageId;
 
     /// <summary>The embedded copy, refused if it is not the one its sha256 names: a hand edit of the copy stops the api at its start.</summary>
     private static byte[] Read(string name, string sha256)

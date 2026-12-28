@@ -151,6 +151,25 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     }
 
     /// <summary>
+    /// Which of these games are open now, in one statement (the lobby's Live tables: SimmsJsonRest.LiveCasino). A game without a row is
+    /// not among them, as <see cref="IsOpen"/> has it.
+    /// </summary>
+    public async Task<IReadOnlySet<short>> OpenAmongAsync(IReadOnlyCollection<short> games, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(games);
+        await using var command = dataSource.CreateCommand("SELECT s.game_id FROM game.game_switch AS s WHERE s.game_id = ANY ($1) AND s.open", Quick);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = games.ToArray() });
+        var open = new HashSet<short>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            open.Add(reader.GetInt16(0));
+        }
+
+        return open;
+    }
+
+    /// <summary>
     /// Opens or closes a game — the worker's command, nobody else. Returns the row before and after, and how the game
     /// stands with the row as this leaves it (read in the same transaction: a command that cannot read it has not
     /// changed the switch either); null for a game without a row (a game is added by its migration, never by this).

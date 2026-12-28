@@ -455,8 +455,9 @@ Ba điều chính:
   Sunwin (cùng `GameNetwork`, cùng tập lệnh slot `jg`/`ng`/`fg`/`fo`/`mg`/`rg`), nhưng **không game nào trùng số** với 21 bundle cc30 của
   Sunwin ⇒ mỗi game vẫn là luật mới; chỉ khung và lớp tiền chép được. Riêng Sicbo Dragon 3998 và Sicbo Super 3932 **trùng cả bảng 52 cửa**
   của Sicbo Tài Phú 3979 (mã chuẩn 407). Suy đoán cũ "có thể trùng" ở bản 2026-12-16 nay bỏ.
-- **`vgmn_111` / `vgmn_112`** (bundle `xdlivev2` / `txstlive`), **Live của nhà** `vgmn_113` / `vgmn_888` / `vgmn_889` / `vgmn_108`, **Live
-  Casino** `lcvv_10011*`: chưa đối chiếu (kế hoạch mục 2.3 ghi nguồn chưa rõ hoặc nhóm D).
+- **`vgmn_111` / `vgmn_112`** (bundle `xdlivev2` / `txstlive`), **Live của nhà** `vgmn_113` / `vgmn_888` / `vgmn_889` / `vgmn_108`: chưa đối
+  chiếu (kế hoạch mục 2.3 ghi nguồn chưa rõ hoặc nhóm D). **Live Casino** `lcvv_10011` không cần nguồn ngoài: ô đó liệt kê mười bàn Live của cổng
+  ([`THIET-KE-SANH-DOI-B.md`](THIET-KE-SANH-DOI-B.md) §6); `lcvv_10011_evo` và `_vivo` vẫn giấu.
 - **329** (Xóc Đĩa JP, bàn 77785) và **325** (Volta Balance): Go88 không có client.
 
 ## 9. Tài liệu đã sửa theo đối chiếu
