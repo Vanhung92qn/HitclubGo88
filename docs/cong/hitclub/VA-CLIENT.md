@@ -1384,7 +1384,7 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 
 ### Bản build `hitclub-2812b` — sáu vá của `hitclub-2812` cộng AU1, KL1, RS1 (28/12, phiếu 04), bản xin phát hành
 
-**Bản xin phát hành từ nay là `_build/hitclub-2812b`, thay `hitclub-2812`; chưa phát hành, phát hành thì hỏi chủ.** Commit client `0e2024e18`, mã bản `c8731424fdf29d47`, 12.325 tệp, bảng băm
+Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `hitclub-2812c` (mục bên dưới). Commit client `0e2024e18`, mã bản `c8731424fdf29d47`, 12.325 tệp, bảng băm
 `a4e09e8b04ead27f9349b62d90a35e9fafc0365f1e53c6123c5c5aa3d184d58a`.
 
 - Mọi bài chơi thử đạt trên chính bản này với máy chủ thật ở máy: đăng nhập và sảnh 28, Sâm 20, Tài Xỉu MD5 22 mục, cửa sổ Tài Xỉu thường, vào lại sáu game Ktek 6 trên 6. AU1, KL1, RS1 đều đo trước và sau.
@@ -1392,7 +1392,7 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 
 ### Vá chờ gói kế tiếp — AZ1 máy chủ của Kho Báu Aztec 635 (28/12, phiếu 04), sau bản build `0e2024e18`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** `c23fe216b` trên `portal/hitclub-m1` (chưa push): `T779/C6_AZTEC_SettingsRepository.ts:17`, `T779/C6_AZTEC_ApiClient.ts:21`, `T783/C6_AZTEC_BalancePanel.ts:59`.
+**Đã build 28/12 (`_build/hitclub-2812c`), chưa phát hành.** `c23fe216b` trên `portal/hitclub-m1` (chưa push): `T779/C6_AZTEC_SettingsRepository.ts:17`, `T779/C6_AZTEC_ApiClient.ts:21`, `T783/C6_AZTEC_BalancePanel.ts:59`.
 
 - Game gọi `/c6` của chính trang thay cho máy chủ của nhà cung cấp cũ, nên vào được bàn thay vì đứng ở màn tải.
 - Người chơi Hitclub thấy khác: avatar trong game lấy từ atlas 103 (của Hitclub, có sẵn trong client), trước vá là 102 của Go88.
@@ -1400,6 +1400,19 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 
 ### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `0e2024e18`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** `b9d6f19ad` + `cf12b7261` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+**Đã build 28/12 (`_build/hitclub-2812c`), chưa phát hành.** `b9d6f19ad` + `cf12b7261` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
 `T784/C6_AZTEC_ReelGroupController.ts:363`, `:559`. Rời bàn khi trục còn quay thì hết ném lỗi ở mỗi khung hình; người chơi không thấy khác.
 Nguyên nhân, số đo, bẫy về component đã huỷ: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Bản build `hitclub-2812c` — `hitclub-2812b` cộng AZ1, AZ2 (28/12, phiếu 04), bản xin phát hành
+
+**Bản xin phát hành từ nay là `_build/hitclub-2812c`, thay `hitclub-2812b`; chưa phát hành, phát hành thì hỏi chủ.** Commit client `cf12b7261`, mã bản `178a4ebf2a0f188e`, 12.325 tệp, bảng băm
+`dee85b5e9fe07f66a6388daa77ab5676dae637de89c617e8d58a6bd54cef89f8`.
+
+- Khác `hitclub-2812b` chỉ ở năm module mã của Aztec và các tệp ghi tên theo tệp mã đó. Người chơi thấy khác: vào được Kho Báu Aztec khi công tắc 635 mở.
+- Đăng nhập và sảnh, vào lại 621, Kho Báu Aztec với máy chủ thật ở máy: đều đạt. Số đo của cả hai cổng và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — AZ3 âm thanh sau khi rời Kho Báu Aztec (28/12, phiếu 04), sau bản build `cf12b7261`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** `9dfb68d73` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelGroupController.ts:306`, `:559` và `T784/C6_AZTEC_ReelMotorBase.ts:567`. Người chơi không thấy khác.
+Lỗi, số đo, chỗ chưa vá: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
