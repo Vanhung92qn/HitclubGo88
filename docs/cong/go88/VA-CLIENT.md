@@ -2714,7 +2714,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - 🔴 **Người chơi thấy khác, theo hướng đúng lên**: trước vá, đổi cỡ cửa sổ trên bàn Sicbo 3932 và 3998 thì bàn co lại, có dải đen trên dưới, hộp thông báo lệch xuống; nút MINI GAME có lúc ra ngoài màn hình. Sau vá bàn giống hệt lúc mở mới ở cỡ đó.
 - 🔴 **Vì sao không gỡ hàm ở `onDestroy`**: trong các game này, lớp MINI GAME (`MiniGameNode.onWindowResize`) chỉ biết cỡ mới qua `CanvasScene.onSizeChangeCallback`, do chính hàm này gọi. Đã đo cách gỡ hàm: hết lỗi, nhưng khung MINI GAME đứng ở cỡ cũ (1560×878 trong khi màn hình là 1700×720).
 - **Cách kiểm**: so vị trí từng nút đang vẽ sau khi đổi cỡ với chính cảnh đó mở mới ở cùng cỡ (sai số 2 điểm), không máy chủ. Bỏ ô biểu tượng của guồng vì ngẫu nhiên.
-  - Bản build `hitclub-2812`, thay riêng đoạn mã đã vá, sáu lần đổi cỡ mỗi game (`next/own.sh`), 12 game: 9710, 9988, 9991, 3919, 3932, 3997, 3998, 7994, C5 Baccarat, C6 Capybara, C6 Aztec (mới tới màn nạp, chỉ so được 5 nút), C6 Football. Có vá: đúng chỗ hết, 0 lỗi. Chưa vá, ví dụ:
+  - Bản build `hitclub-2812`, thay riêng đoạn mã đã vá, sáu lần đổi cỡ mỗi game (`next/own.sh`), 12 game: 9710, 9988, 9991, 3919, 3932, 3997, 3998, 7994, C5 Baccarat, C6 Capybara, C6 Aztec (không máy chủ thì chỉ tới màn mở đầu, so được 5 nút), C6 Football. Có vá: đúng chỗ hết, 0 lỗi. Chưa vá, ví dụ:
 
     | Game | Nút đúng chỗ khi chưa qua mốc | Khi qua mốc |
     |---|---|---|
