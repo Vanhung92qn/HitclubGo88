@@ -15,4 +15,10 @@ internal static class Avatars
     /// the default derived from its id.
     /// </summary>
     public static string UrlFor(long playerId, short? avatarId = null) => AvatarUrls.UrlFor(playerId, avatarId);
+
+    /// <summary>
+    /// The same for the generation-B clients, which draw a frame of their own atlas (<see cref="AvatarNames"/>) and take nothing else for a
+    /// face: a name without "Avatar" draws one at random, and "" the first of the atlas for everybody.
+    /// </summary>
+    public static string NameFor(long playerId, short? avatarId = null) => AvatarNames.Of(AvatarNames.IdFor(playerId, avatarId));
 }

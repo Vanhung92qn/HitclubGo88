@@ -392,12 +392,12 @@ public static class XiToFrames
     // A row of ps (XMM:92-113; PPV:140-156): m the chips — left after the bets, in a round —, rM the main balance and the
     // chips together, As an OBJECT the page hangs rM on (XMM:109), pi dealt into the round, pS / cb its state in the street,
     // cs its cards face up — or, in the receiver's own row when it resumes, its own cards and fc its hole card. On the
-    // generation-B wire a as "", and while a round is played cs on every row — [] with no card — and, on the receiver's own row
-    // before it chose, fc -1 (XiToController.ts:263-266, :1579, :1637 at Go88).
+    // generation-B wire, while a round is played, cs on every row — [] with no card — and, on the receiver's own row before it
+    // chose, fc -1 (XiToController.ts:263-266, :1579, :1637 at Go88).
     private static JsonObject SeatRow(TableSeat player, XiToSeatInRound? inRound, XiToResume? own, bool generationB, bool playing)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
-        ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
+        ArgumentException.ThrowIfNullOrEmpty(player.Avatar);
         var row = new JsonObject
         {
             ["uid"] = TableWire.Uid(player.PlayerId),
@@ -405,7 +405,7 @@ public static class XiToFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
             ["C"] = player.IsOwner,
-            ["a"] = generationB ? "" : player.AvatarUrl,
+            ["a"] = player.Avatar,
             ["r"] = player.IsReady,
             ["pid"] = Int(0),
             ["As"] = new JsonObject(),

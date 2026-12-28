@@ -146,9 +146,9 @@ public readonly record struct XocDiaSevenGatesStake(int Gate, long Amount);
 
 /// <summary>
 /// A person in a room as a list names it — the 202's rows, a 200's <c>p</c>, a 915's rows: the client finds a person by
-/// <c>uid</c> (XDC:384-390, :612, :627), places it by <c>m</c>, and shows <c>dn</c> and <c>a</c>.
+/// <c>uid</c> (XDC:384-390, :612, :627), places it by <c>m</c>, and shows <c>dn</c> and <c>a</c>, a frame of its atlas.
 /// </summary>
-public sealed record XocDiaSevenGatesPerson(long PlayerId, string DisplayName, long Gold, string AvatarUrl);
+public sealed record XocDiaSevenGatesPerson(long PlayerId, string DisplayName, long Gold, string Avatar);
 
 /// <summary>A row of the 202's <c>ps</c>: a person, and what it holds on each gate this round, IN ALL (XDC:349-372); empty between rounds.</summary>
 public sealed record XocDiaSevenGatesPlayer(XocDiaSevenGatesPerson Person, IReadOnlyList<XocDiaSevenGatesStake> Bets);

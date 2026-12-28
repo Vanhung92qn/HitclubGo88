@@ -387,13 +387,13 @@ public static class XocDiaSevenGatesFrames
     {
         ArgumentNullException.ThrowIfNull(person);
         ArgumentNullException.ThrowIfNull(person.DisplayName);
-        ArgumentNullException.ThrowIfNull(person.AvatarUrl);
+        ArgumentNullException.ThrowIfNull(person.Avatar);
         return new JsonObject
         {
             ["uid"] = TableWire.Uid(person.PlayerId),
             ["dn"] = person.DisplayName,
             ["m"] = Int(Gold(person.Gold)),
-            ["a"] = person.AvatarUrl,
+            ["a"] = person.Avatar,
         };
     }
 

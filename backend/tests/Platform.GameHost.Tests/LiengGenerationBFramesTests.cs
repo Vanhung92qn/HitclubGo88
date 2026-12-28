@@ -22,9 +22,9 @@ public sealed class LiengGenerationBFramesTests
         Seats: 5,
         ResultMilliseconds: 7_000,
         [
-            new TableSeat(1001, 0, "p1", 990_000, IsOwner: true, "/a/1.png", IsReady: false, 10_000, Dealt: true),
-            new TableSeat(1002, 1, "p2", 995_000, IsOwner: false, "/a/2.png", IsReady: false, 5_000, Dealt: true),
-            new TableSeat(1003, 2, "p3", 1_000_000, IsOwner: false, "/a/3.png", IsReady: true, 0, Dealt: false),
+            new TableSeat(1001, 0, "p1", 990_000, IsOwner: true, "Avatar1", IsReady: false, 10_000, Dealt: true),
+            new TableSeat(1002, 1, "p2", 995_000, IsOwner: false, "Avatar2", IsReady: false, 5_000, Dealt: true),
+            new TableSeat(1003, 2, "p3", 1_000_000, IsOwner: false, "Avatar3", IsReady: true, 0, Dealt: false),
         ]);
 
     // 1001 raised to 300; 1002 is to act, and turned 19 up.
@@ -112,19 +112,19 @@ public sealed class LiengGenerationBFramesTests
     }
 
     [Fact]
-    public void A_202_of_a_waiting_table_has_an_empty_cs_on_every_row_and_no_avatar()
+    public void A_202_of_a_waiting_table_has_an_empty_cs_on_every_row()
     {
         var waiting = Playing with { Phase = TablePhase.Waiting, Players = [.. Playing.Players.Select(player => player with { Dealt = false })] };
         var generationB = LiengFrames.Snapshot(waiting with { Wire = GenerationB }, 1_000, 10_000, round: null).ToJsonString();
         Assert.Equal(
             """[5,{"cmd":202,"b":100,"gS":1,"rmT":0,"aid":1,"Mu":5,"hpwd":false,"tfeg":7000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":10000,"C":true,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":5000,"C":false,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]}]"""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":10000,"C":true,"a":"Avatar1","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":5000,"C":false,"a":"Avatar2","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"Avatar3","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]}]"""
             + ""","mMBI":1000,"MMBI":10000}]""",
             generationB);
         Assert.Equal(
-            NoAvatar(LiengFrames.Snapshot(waiting, 1_000, 10_000, round: null).ToJsonString()).Replace("\"pi\":false}", "\"pi\":false,\"cs\":[]}", StringComparison.Ordinal),
+            LiengFrames.Snapshot(waiting, 1_000, 10_000, round: null).ToJsonString().Replace("\"pi\":false}", "\"pi\":false,\"cs\":[]}", StringComparison.Ordinal),
             generationB);
     }
 
@@ -135,16 +135,16 @@ public sealed class LiengGenerationBFramesTests
         var generationB = LiengFrames.ResumeSnapshot(Playing with { Wire = GenerationB }, 1_000, 10_000, Round, resume).ToJsonString();
         Assert.Equal(
             """[5,{"cmd":202,"b":100,"gS":4,"rmT":15000,"aid":1,"Mu":5,"hpwd":false,"tfeg":7000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":9700,"C":true,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":4,"cb":300,"pi":true,"cs":[]},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":4900,"C":false,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":6,"cb":100,"pi":true,"fc":[19],"cs":[24,25,27]},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]}]"""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":9700,"C":true,"a":"Avatar1","r":false,"pid":0,"As":{},"rM":1000000,"pS":4,"cb":300,"pi":true,"cs":[]},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":4900,"C":false,"a":"Avatar2","r":false,"pid":0,"As":{},"rM":1000000,"pS":6,"cb":100,"pi":true,"fc":[19],"cs":[24,25,27]},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"Avatar3","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]}]"""
             + ""","mMBI":1000,"MMBI":10000,"mb":300,"pots":[],"re":true}]""",
             generationB);
 
         // Sunwin's: re 1, the avatars, and cs on the receiver's row alone.
         var sunwin = LiengFrames.ResumeSnapshot(Playing, 1_000, 10_000, Round, resume).ToJsonString();
         Assert.Equal(
-            NoAvatar(sunwin).Replace("\"pi\":true}", "\"pi\":true,\"cs\":[]}", StringComparison.Ordinal).Replace("\"pi\":false}", "\"pi\":false,\"cs\":[]}", StringComparison.Ordinal)
+            sunwin.Replace("\"pi\":true}", "\"pi\":true,\"cs\":[]}", StringComparison.Ordinal).Replace("\"pi\":false}", "\"pi\":false,\"cs\":[]}", StringComparison.Ordinal)
                 .Replace("\"re\":1}", "\"re\":true}", StringComparison.Ordinal),
             generationB);
     }
@@ -154,7 +154,9 @@ public sealed class LiengGenerationBFramesTests
     {
         var generationB = LiengFrames.WatchSnapshot(Playing with { Wire = GenerationB }, 1_000, 10_000, Round, 15_000)[1]!;
         Assert.Null(generationB["re"]);
-        Assert.All(generationB["ps"]!.AsArray(), row => Assert.Equal(("[]", ""), (row!["cs"]!.ToJsonString(), (string)row["a"]!)));
+        Assert.Equal(
+            [("[]", "Avatar1"), ("[]", "Avatar2"), ("[]", "Avatar3")],
+            generationB["ps"]!.AsArray().Select(row => (row!["cs"]!.ToJsonString(), (string)row["a"]!)));
 
         // The plain 202 of a running round, its rows dealt in as they were dealt: the same.
         var plain = LiengFrames.Snapshot(Playing with { Wire = GenerationB }, 1_000, 10_000, Round)[1]!;
@@ -172,7 +174,4 @@ public sealed class LiengGenerationBFramesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => LiengFrames.Snapshot(Playing with { Wire = Neither }, 1_000, 10_000, Round));
         Assert.Throws<ArgumentOutOfRangeException>(() => LiengFrames.WatchSnapshot(Playing with { Wire = Neither }, 1_000, 10_000, Round, 0));
     }
-
-    private static string NoAvatar(string frame) =>
-        frame.Replace("\"/a/1.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/2.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/3.png\"", "\"\"", StringComparison.Ordinal);
 }

@@ -10,10 +10,10 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed class CaoRuaFramesTests
 {
-    private const string Row1 = """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"","r":false,"As":{}""";
-    private const string Row2 = """{"uid":"1002","sit":2,"dn":"p2","m":300000,"C":false,"a":"","r":false,"As":{}""";
-    private const string Row3 = """{"uid":"1003","sit":5,"dn":"p3","m":250000,"C":false,"a":"","r":false,"As":{}""";
-    private const string Row4 = """{"uid":"1004","sit":7,"dn":"p4","m":100000,"C":false,"a":"","r":false,"As":{}""";
+    private const string Row1 = """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar1","r":false,"As":{}""";
+    private const string Row2 = """{"uid":"1002","sit":2,"dn":"p2","m":300000,"C":false,"a":"Avatar2","r":false,"As":{}""";
+    private const string Row3 = """{"uid":"1003","sit":5,"dn":"p3","m":250000,"C":false,"a":"Avatar3","r":false,"As":{}""";
+    private const string Row4 = """{"uid":"1004","sit":7,"dn":"p4","m":100000,"C":false,"a":"Avatar4","r":false,"As":{}""";
 
     // A nine-seat table at stake 1,000 whose seats reveal their cards: 1001, 1002 and 1003 dealt in, 1004 watching.
     private static readonly TableSnapshot Revealing = new(
@@ -22,10 +22,10 @@ public sealed class CaoRuaFramesTests
         Seats: 9,
         ResultMilliseconds: 5_000,
         [
-            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "/a/1.png", IsReady: false, Dealt: true),
-            new TableSeat(1002, 2, "p2", 300_000, IsOwner: false, "/a/2.png", IsReady: false, Dealt: true),
-            new TableSeat(1003, 5, "p3", 250_000, IsOwner: false, "/a/3.png", IsReady: false, Dealt: true),
-            new TableSeat(1004, 7, "p4", 100_000, IsOwner: false, "/a/4.png", IsReady: false, Dealt: false),
+            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "Avatar1", IsReady: false, Dealt: true),
+            new TableSeat(1002, 2, "p2", 300_000, IsOwner: false, "Avatar2", IsReady: false, Dealt: true),
+            new TableSeat(1003, 5, "p3", 250_000, IsOwner: false, "Avatar3", IsReady: false, Dealt: true),
+            new TableSeat(1004, 7, "p4", 100_000, IsOwner: false, "Avatar4", IsReady: false, Dealt: false),
         ],
         Wire: TableWireKind.GenerationB);
 

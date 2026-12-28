@@ -22,9 +22,9 @@ public sealed class XiToGenerationBFramesTests
         Seats: 5,
         ResultMilliseconds: 7_000,
         [
-            new TableSeat(1001, 0, "p1", 990_000, IsOwner: true, "/a/1.png", IsReady: false, 10_000, Dealt: true),
-            new TableSeat(1002, 1, "p2", 995_000, IsOwner: false, "/a/2.png", IsReady: false, 5_000, Dealt: true),
-            new TableSeat(1003, 2, "p3", 1_000_000, IsOwner: false, "/a/3.png", IsReady: true, 0, Dealt: false),
+            new TableSeat(1001, 0, "p1", 990_000, IsOwner: true, "Avatar1", IsReady: false, 10_000, Dealt: true),
+            new TableSeat(1002, 1, "p2", 995_000, IsOwner: false, "Avatar2", IsReady: false, 5_000, Dealt: true),
+            new TableSeat(1003, 2, "p3", 1_000_000, IsOwner: false, "Avatar3", IsReady: true, 0, Dealt: false),
         ]);
 
     // While the cards are chosen: the antes are each seat's bet and the street's (docs/cong/go88/HOP-DONG-XI-TO.md §13), no card face up, no pot.
@@ -138,15 +138,15 @@ public sealed class XiToGenerationBFramesTests
         var generationB = XiToFrames.ResumeSnapshot(Playing with { Wire = GenerationB }, 1_000, 10_000, Choosing, resume).ToJsonString();
         Assert.Equal(
             """[5,{"cmd":202,"b":100,"gS":4,"rmT":0,"aid":1,"Mu":5,"hpwd":false,"tfeg":7000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":9900,"C":true,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":100,"pi":true,"cs":[]},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":4900,"C":false,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":100,"pi":true,"cs":[51,37],"fc":-1},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]}]"""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":9900,"C":true,"a":"Avatar1","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":100,"pi":true,"cs":[]},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":4900,"C":false,"a":"Avatar2","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":100,"pi":true,"cs":[51,37],"fc":-1},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"Avatar3","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false,"cs":[]}]"""
             + ""","mMBI":1000,"MMBI":10000,"mb":100,"pots":[],"re":1}]""",
             generationB);
 
         // Sunwin's: the avatars, no fc before the choice, cs on the receiver's row alone; re 1 on both.
         Assert.Equal(
-            NoAvatar(XiToFrames.ResumeSnapshot(Playing, 1_000, 10_000, Choosing, resume).ToJsonString())
+            XiToFrames.ResumeSnapshot(Playing, 1_000, 10_000, Choosing, resume).ToJsonString()
                 .Replace("\"pi\":true}", "\"pi\":true,\"cs\":[]}", StringComparison.Ordinal).Replace("\"pi\":false}", "\"pi\":false,\"cs\":[]}", StringComparison.Ordinal)
                 .Replace("\"cs\":[51,37]}", "\"cs\":[51,37],\"fc\":-1}", StringComparison.Ordinal),
             generationB);
@@ -171,7 +171,8 @@ public sealed class XiToGenerationBFramesTests
         var generationB = XiToFrames.WatchSnapshot(Playing with { Wire = GenerationB }, 1_000, 10_000, Betting, 15_000)[1]!;
         Assert.Null(generationB["re"]);
         Assert.Equal(["[25,48,34]", "[51,50,30]", "[]"], generationB["ps"]!.AsArray().Select(row => row!["cs"]!.ToJsonString()));
-        Assert.All(generationB["ps"]!.AsArray(), row => Assert.Equal(((string?)null, ""), (row!["fc"]?.ToJsonString(), (string)row["a"]!)));
+        Assert.All(generationB["ps"]!.AsArray(), row => Assert.Null(row!["fc"]));
+        Assert.Equal(["Avatar1", "Avatar2", "Avatar3"], generationB["ps"]!.AsArray().Select(row => (string)row!["a"]!));
         Assert.Equal("""[{"id":1,"m":200},{"id":2,"m":1200}]""", generationB["pots"]!.ToJsonString());
 
         // While the cards are chosen nobody has a card face up: an empty cs on every row.
@@ -180,13 +181,13 @@ public sealed class XiToGenerationBFramesTests
     }
 
     [Fact]
-    public void A_202_of_a_waiting_table_has_no_cs_and_no_avatar()
+    public void A_202_of_a_waiting_table_has_no_cs()
     {
         var waiting = Playing with { Phase = TablePhase.Waiting, Players = [.. Playing.Players.Select(player => player with { Dealt = false })] };
 
         // Its page reads cs only while it views a round (XiToController.ts:258-268 at Go88).
         var generationB = XiToFrames.Snapshot(waiting with { Wire = GenerationB }, 1_000, 10_000, round: null).ToJsonString();
-        Assert.Equal(NoAvatar(XiToFrames.Snapshot(waiting, 1_000, 10_000, round: null).ToJsonString()), generationB);
+        Assert.Equal(XiToFrames.Snapshot(waiting, 1_000, 10_000, round: null).ToJsonString(), generationB);
         Assert.DoesNotContain("\"cs\"", generationB, StringComparison.Ordinal);
     }
 
@@ -200,7 +201,4 @@ public sealed class XiToGenerationBFramesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => XiToFrames.Snapshot(Playing with { Wire = Neither }, 1_000, 10_000, Choosing));
         Assert.Throws<ArgumentOutOfRangeException>(() => XiToFrames.WatchSnapshot(Playing with { Wire = Neither }, 1_000, 10_000, Choosing, 0));
     }
-
-    private static string NoAvatar(string frame) =>
-        frame.Replace("\"/a/1.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/2.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/3.png\"", "\"\"", StringComparison.Ordinal);
 }

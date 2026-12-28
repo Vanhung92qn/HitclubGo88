@@ -71,6 +71,7 @@ internal sealed partial class TableActor
         {
             Machine = confirm.Watch is IMachineWatch machine && machine.PlayerId == held.PlayerId,
             DisplayName = confirm.Session.DisplayName,
+            AvatarId = confirm.Session.AvatarId,
             LoginId = confirm.Session.LoginId,
             Shown = confirm.Balances,
         };
@@ -120,6 +121,7 @@ internal sealed partial class TableActor
         Unbound(seat);
         seat.LoginId = rejoin.Session.LoginId;
         seat.DisplayName = rejoin.Session.DisplayName;
+        seat.AvatarId = rejoin.Session.AvatarId;
         if (_stage == Stage.Waiting)
         {
             EnsureOwner(fresh: seat);
@@ -529,7 +531,7 @@ internal sealed partial class TableActor
         seat.DisplayName,
         _buyIn is null ? seat.Shown.Gold + (seat.Dealt && _liveRound is not null ? _hold : 0) : seat.Shown.Gold,
         seat.Place == _owner,
-        Avatars.UrlFor(seat.PlayerId),
+        _wire == TableWireKind.GenerationB ? Avatars.NameFor(seat.PlayerId, seat.AvatarId) : Avatars.UrlFor(seat.PlayerId),
         seat.Ready,
         Chips: _buyIn is null ? 0 : seat.Chips,
         Dealt: seat.Dealt);

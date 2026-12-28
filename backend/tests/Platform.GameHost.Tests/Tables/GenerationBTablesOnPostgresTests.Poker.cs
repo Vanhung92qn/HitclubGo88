@@ -78,7 +78,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var joined = ca.Of(TableWire.Snapshot)[0];
         Assert.Equal((1L, 40 * PokerStake, 200 * PokerStake), ((long)joined["gS"]!, (long)joined["mMBI"]!, (long)joined["MMBI"]!));
         Assert.Null(joined["cmc"]);
-        Assert.Equal("""{"As":{},"pi":false,"a":""}""", Picked(joined["ps"]![0]!.AsObject(), "As", "pi", "a"));
+        Assert.Equal($$"""{"As":{},"pi":false,"a":"{{Face((string)joined["ps"]![0]!["uid"]!)}}"}""", Picked(joined["ps"]![0]!.AsObject(), "As", "pi", "a"));
 
         // Ready, the countdown (754), the deal: to each its own two cards; the button acts first, three-handed.
         RoomClient[] seats = [ca, cb, cc];
@@ -119,7 +119,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal((4L, false, ua, $"[{{\"id\":1,\"m\":2400000}}]"), ((long)watching["gS"]!, watching.ContainsKey("re"), (string)watching["D"]!, watching["pots"]!.ToJsonString()));
         Assert.Equal(Shown(board[..3]), watching["cmc"]!.ToJsonString());
         Assert.All(watching["ps"]!.AsArray(), row => Assert.False(row!.AsObject().ContainsKey("cs")));
-        Assert.All(watching["ps"]!.AsArray(), row => Assert.Equal("", (string)row!["a"]!));
+        Assert.All(watching["ps"]!.AsArray(), row => Assert.Equal(Face((string)row!["uid"]!), (string)row["a"]!));
         Assert.Equal(
             [true, true, true, false],
             watching["ps"]!.AsArray().OrderBy(row => (long)row!["sit"]!).Select(row => (bool)row!["pi"]!));
@@ -206,7 +206,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.Equal(tableId, await JoinAsync(cl, pool));
         var waiting = Assert.Single(cl.Of(TableWire.Snapshot));
         Assert.Equal((1L, false), ((long)waiting["gS"]!, waiting.ContainsKey("cmc")));
-        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal(("", false), ((string)row!["a"]!, (bool)row["pi"]!)));
+        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal((Face((string)row!["uid"]!), false), ((string)row["a"]!, (bool)row["pi"]!)));
 
         Assert.Equal(coins, await CoinsAsync(db));
         Assert.Empty(host.Logs.Errors);

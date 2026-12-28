@@ -40,7 +40,7 @@ public static class BauCuaFourReelsFrames
                 ["uid"] = TableWire.Uid(player.PlayerId),
                 ["dn"] = player.DisplayName,
                 ["m"] = Int(player.Gold),
-                ["a"] = player.AvatarUrl,
+                ["a"] = player.Avatar,
                 ["b"] = Stakes(player.Bets),
             });
         }
@@ -87,13 +87,13 @@ public static class BauCuaFourReelsFrames
     /// 200 with <c>t: 1</c>, somebody came into the room (GameController.ts:308-315 → BCC:523-547): <c>p</c> its uid, name, gold and
     /// avatar, as a row of 202 without bets. The client seats the richest at the next 1404.
     /// </summary>
-    public static JsonArray PlayerJoined(long playerId, string displayName, long gold, string avatarUrl) =>
+    public static JsonArray PlayerJoined(long playerId, string displayName, long gold, string avatar) =>
         TableFrames.SeatJoined(new JsonObject
         {
             ["uid"] = TableWire.Uid(playerId),
             ["dn"] = displayName,
             ["m"] = Int(Amount(gold, allowZero: true)),
-            ["a"] = avatarUrl,
+            ["a"] = avatar,
         });
 
     /// <summary>200 with <c>t: 2</c>, somebody left the room (GameController.ts:374-377).</summary>

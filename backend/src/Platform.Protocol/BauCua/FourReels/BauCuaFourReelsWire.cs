@@ -100,8 +100,9 @@ public enum BauCuaFourReelsPhase
 }
 
 /// <summary>A player in the room as 202 lists it (BCC:473-491, 523-547): found by its uid, seated by gold.</summary>
+/// <param name="Avatar">A frame of the client's atlas, "Avatar0" to "Avatar59".</param>
 /// <param name="Bets">What it holds on each family gate this round, in all; empty between rounds.</param>
-public sealed record BauCuaFourReelsPlayer(long PlayerId, string DisplayName, long Gold, string AvatarUrl, IReadOnlyList<BauCuaStake> Bets);
+public sealed record BauCuaFourReelsPlayer(long PlayerId, string DisplayName, long Gold, string Avatar, IReadOnlyList<BauCuaStake> Bets);
 
 /// <summary>Everything 202 carries for one socket that joins the room (§4).</summary>
 /// <param name="RemainingMilliseconds">Of the bets, while <see cref="BauCuaFourReelsPhase.Betting"/>; 0 otherwise.</param>

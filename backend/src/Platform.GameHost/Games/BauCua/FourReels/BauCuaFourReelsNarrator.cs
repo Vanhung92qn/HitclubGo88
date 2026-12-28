@@ -214,7 +214,7 @@ internal sealed partial class BauCuaFourReelsNarrator(
         for (var i = 0; i < listed.Length; i++)
         {
             var name = i == 0 ? watcher.DisplayName : others[listed[i]];
-            players.Add(new BauCuaFourReelsPlayer(listed[i], name, golds[i].Gold, Avatars.UrlFor(listed[i]), Stakes(stakes.GetValueOrDefault(listed[i]))));
+            players.Add(new BauCuaFourReelsPlayer(listed[i], name, golds[i].Gold, Avatars.NameFor(listed[i]), Stakes(stakes.GetValueOrDefault(listed[i]))));
         }
 
         foreach (var guest in told.Guests)
@@ -497,7 +497,7 @@ internal sealed partial class BauCuaFourReelsNarrator(
         {
             OfferAll([
                 .. left.Select(BauCuaFourReelsFrames.PlayerLeft),
-                .. arrived.Select(guest => BauCuaFourReelsFrames.PlayerJoined(guest.PlayerId, guest.DisplayName, guest.Money, Avatars.UrlFor(guest.PlayerId))),
+                .. arrived.Select(guest => BauCuaFourReelsFrames.PlayerJoined(guest.PlayerId, guest.DisplayName, guest.Money, Avatars.NameFor(guest.PlayerId))),
             ]);
         }
     }
@@ -714,12 +714,12 @@ internal sealed partial class BauCuaFourReelsNarrator(
 
         var ids = top.Select(player => player.PlayerId).ToList();
         var stakes = await database.BackgroundAsync(token => store.ReadPlayerStakesAsync(roundId, ids, token), stop);
-        return [.. top.Select(player => new BauCuaFourReelsPlayer(player.PlayerId, player.DisplayName, 0, Avatars.UrlFor(player.PlayerId), Stakes(stakes.GetValueOrDefault(player.PlayerId))))];
+        return [.. top.Select(player => new BauCuaFourReelsPlayer(player.PlayerId, player.DisplayName, 0, Avatars.NameFor(player.PlayerId), Stakes(stakes.GetValueOrDefault(player.PlayerId))))];
     }
 
     /// <summary>The guests in the room now, as the room lists them: their money and, this round, their stakes.</summary>
     private ImmutableArray<BauCuaFourReelsPlayer> GuestsAtTable() =>
-        [.. shown.Guests.Select(guest => new BauCuaFourReelsPlayer(guest.PlayerId, guest.DisplayName, guest.Money, Avatars.UrlFor(guest.PlayerId), Stakes(shown.StakesOf(guest.PlayerId))))];
+        [.. shown.Guests.Select(guest => new BauCuaFourReelsPlayer(guest.PlayerId, guest.DisplayName, guest.Money, Avatars.NameFor(guest.PlayerId), Stakes(shown.StakesOf(guest.PlayerId))))];
 
     /// <summary>Everyone the room lists: the players here, the bettors listed and the guests, once each (<c>tTU</c>).</summary>
     private long People(IEnumerable<BauCuaFourReelsPlayer> bettors, IEnumerable<BauCuaFourReelsPlayer> guests) =>

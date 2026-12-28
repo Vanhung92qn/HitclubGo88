@@ -13,7 +13,7 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// The card tables' frames on the generation-B wire (docs/cong/go88/HOP-DONG-BAN-CHOI.md §2-§4, §9.1), beside Sunwin's of the same
-/// table, character for character: what the generation-B client needs — <c>As</c>, <c>pi</c> and <c>a:""</c> on every row, <c>gS</c> 4
+/// table, character for character: what the generation-B client needs — <c>As</c> and <c>pi</c> on every row, <c>gS</c> 4
 /// for a round on, <c>re:true</c>, words shown at index 2 = 2, <c>dn</c> on a chat line, the payer of a chop — and Sunwin's frames
 /// without any of it. The table of gids: the client's 2 is Sâm 2002, never Sunwin's 2.
 /// </summary>
@@ -25,8 +25,8 @@ public sealed class GenerationBTableFramesTests
         Seats: 2,
         ResultMilliseconds: 5_000,
         [
-            new TableSeat(1001, Seat: 0, "p1", 500_000, IsOwner: true, "/a/03.png", IsReady: false, Dealt: true),
-            new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "/a/07.png", IsReady: true),
+            new TableSeat(1001, Seat: 0, "p1", 500_000, IsOwner: true, "Avatar3", IsReady: false, Dealt: true),
+            new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "Avatar7", IsReady: true),
         ]);
 
     [Fact]
@@ -34,15 +34,15 @@ public sealed class GenerationBTableFramesTests
     {
         Assert.Equal(TableWireKind.Sunwin, Table.Wire);
         Assert.Equal(
-            """[5,{"cmd":202,"b":1000,"gS":3,"rmT":0,"aid":1,"Mu":2,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"/a/03.png","r":false},{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"/a/07.png","r":true}]}]""",
+            """[5,{"cmd":202,"b":1000,"gS":3,"rmT":0,"aid":1,"Mu":2,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar3","r":false},{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar7","r":true}]}]""",
             TableFrames.Snapshot(Table).ToJsonString());
     }
 
     [Fact]
-    public void On_the_generation_b_wire_every_row_carries_As_pi_and_an_empty_avatar_and_a_running_round_is_gS_4()
+    public void On_the_generation_b_wire_every_row_carries_As_and_pi_and_a_running_round_is_gS_4()
     {
         Assert.Equal(
-            """[5,{"cmd":202,"b":1000,"gS":4,"rmT":0,"aid":1,"Mu":2,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"","r":false,"As":{},"pi":true},{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"","r":true,"As":{},"pi":false}]}]""",
+            """[5,{"cmd":202,"b":1000,"gS":4,"rmT":0,"aid":1,"Mu":2,"hpwd":false,"tfeg":5000,"ps":[{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar3","r":false,"As":{},"pi":true},{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar7","r":true,"As":{},"pi":false}]}]""",
             TableFrames.Snapshot(Table with { Wire = TableWireKind.GenerationB }).ToJsonString());
 
         // A waiting table is 1 on both wires; a game's own number other than the coarse one is the game's (Sâm's 3 while it asks).

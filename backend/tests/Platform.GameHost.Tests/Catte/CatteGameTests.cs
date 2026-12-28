@@ -34,10 +34,10 @@ public sealed class CatteGameTests
         6,
         5_000,
         [
-            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "/a/1.png", IsReady: false, Dealt: true),
-            new TableSeat(1002, 1, "p2", 300_000, IsOwner: false, "/a/2.png", IsReady: false, Dealt: true),
-            new TableSeat(1003, 2, "p3", 250_000, IsOwner: false, "/a/3.png", IsReady: false, Dealt: true),
-            new TableSeat(1004, 3, "p4", 100_000, IsOwner: false, "/a/4.png", IsReady: false),
+            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "Avatar1", IsReady: false, Dealt: true),
+            new TableSeat(1002, 1, "p2", 300_000, IsOwner: false, "Avatar2", IsReady: false, Dealt: true),
+            new TableSeat(1003, 2, "p3", 250_000, IsOwner: false, "Avatar3", IsReady: false, Dealt: true),
+            new TableSeat(1004, 3, "p4", 100_000, IsOwner: false, "Avatar4", IsReady: false),
         ],
         Wire: TableWireKind.GenerationB);
 
@@ -304,10 +304,10 @@ public sealed class CatteGameTests
         var step = Down(Up(Down(Up(Up(Begun(), 0, 48), 1, 0), 2, 6), 1, 39), 2, 10);
         Assert.Equal(
             """[5,{"cmd":202,"b":1000,"gS":4,"rmT":7000,"aid":1,"Mu":6,"hpwd":false,"tfeg":5000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"","r":false,"As":{},"pi":true,"dCs":[-1],"iTn":true,"cs":[1,27,33,43,44]},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"","r":false,"As":{},"pi":true,"dCs":[0,39]},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":250000,"C":false,"a":"","r":false,"As":{},"pi":true,"dCs":[-1,-1]},"""
-            + """{"uid":"1004","sit":3,"dn":"p4","m":100000,"C":false,"a":"","r":false,"As":{},"pi":false}],"tfegTb":9000,"re":true}]""",
+            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar1","r":false,"As":{},"pi":true,"dCs":[-1],"iTn":true,"cs":[1,27,33,43,44]},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar2","r":false,"As":{},"pi":true,"dCs":[0,39]},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":250000,"C":false,"a":"Avatar3","r":false,"As":{},"pi":true,"dCs":[-1,-1]},"""
+            + """{"uid":"1004","sit":3,"dn":"p4","m":100000,"C":false,"a":"Avatar4","r":false,"As":{},"pi":false}],"tfegTb":9000,"re":true}]""",
             FrameAssert.Json(step.Next.ViewOf(0, ThreeAtTable, TimeSpan.FromSeconds(10)).ToWire()));
 
         // The seat that laid cards down: its own hand alone, its own cards down as its page shows them.

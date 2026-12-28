@@ -30,9 +30,9 @@ public sealed class MauBinhGenerationBFramesTests
         Seats: 4,
         ResultMilliseconds: 7_000,
         [
-            new TableSeat(1001, Seat: 0, "p1", 500_000, IsOwner: true, "/a/03.png", IsReady: false, Dealt: true),
-            new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "/a/07.png", IsReady: false, Dealt: true),
-            new TableSeat(1003, Seat: 2, "p3", 200_000, IsOwner: false, "/a/09.png", IsReady: false, Dealt: false),
+            new TableSeat(1001, Seat: 0, "p1", 500_000, IsOwner: true, "Avatar3", IsReady: false, Dealt: true),
+            new TableSeat(1002, Seat: 1, "p2", 300_000, IsOwner: false, "Avatar7", IsReady: false, Dealt: true),
+            new TableSeat(1003, Seat: 2, "p3", 200_000, IsOwner: false, "Avatar9", IsReady: false, Dealt: false),
         ],
         Wire: GenerationB);
 
@@ -97,10 +97,10 @@ public sealed class MauBinhGenerationBFramesTests
             {
                 var seat = row!.AsObject();
                 Assert.Equal("{}", seat["As"]!.ToJsonString());
-                Assert.Equal("", (string)seat["a"]!);
                 Assert.NotNull(seat["pi"]);
                 Assert.False(seat.ContainsKey("cs"));
             });
+            Assert.Equal(["Avatar3", "Avatar7", "Avatar9"], payload["ps"]!.AsArray().Select(row => (string)row!["a"]!));
             AssertNeverSent(frame, NeverInSnapshot);
         }
 
@@ -113,7 +113,7 @@ public sealed class MauBinhGenerationBFramesTests
         var sunwin = (JsonObject)MauBinhFrames.TableSnapshot(Playing with { Wire = TableWireKind.Sunwin })[1]!;
         Assert.Equal(4L, (long)sunwin["gS"]!);
         Assert.All(sunwin["ps"]!.AsArray(), row => Assert.False(row!.AsObject().ContainsKey("As")));
-        Assert.Equal("/a/03.png", (string)sunwin["ps"]![0]!["a"]!);
+        Assert.Equal("Avatar3", (string)sunwin["ps"]![0]!["a"]!);
     }
 
     /// <summary>
@@ -128,7 +128,7 @@ public sealed class MauBinhGenerationBFramesTests
         Assert.Equal((4L, "true", 30_000L), ((long)payload["gS"]!, payload["re"]!.ToJsonString(), (long)payload["rmT"]!));
         var rows = payload["ps"]!.AsArray().Select(row => row!.AsObject()).ToList();
         Assert.Equal(
-            """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"","r":false,"As":{},"pi":true,"pS":2,"cs":[6,18,34,42,50,44,45,11,25,28,0,13,23]}""",
+            """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar7","r":false,"As":{},"pi":true,"pS":2,"cs":[6,18,34,42,50,44,45,11,25,28,0,13,23]}""",
             rows[1].ToJsonString());
         Assert.Equal("""{"pi":true,"pS":3}""", Picked(rows[0], "pi", "pS", "cs"));
         Assert.Equal("""{"pi":false,"pS":0}""", Picked(rows[2], "pi", "pS", "cs"));

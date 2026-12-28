@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.Lieng;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.Lieng;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -667,8 +668,8 @@ public sealed class LiengTableRunTests
                         var cards = row["cs"];
                         if (GenerationB)
                         {
-                            // Every row has cs, an array — empty unless it is the receiver's own resumed hand — and no avatar.
-                            Assert.Equal("", (string)row["a"]!);
+                            // Every row has cs, an array — empty unless it is the receiver's own resumed hand — and its player's face.
+                            Assert.Equal(AvatarNames.Of(AvatarNames.IdFor(uid, null)), (string)row["a"]!);
                             if (cards!.AsArray().Count == 0)
                             {
                                 Saw("empty cs");

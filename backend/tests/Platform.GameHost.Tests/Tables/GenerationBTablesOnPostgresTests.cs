@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
@@ -54,6 +55,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         await host.ServeAsync();
         var coins = await CoinsAsync(db);
         var (first, second) = (await host.SignUpAsync("genbsam01", "genbsamshow1"), await host.SignUpAsync("genbsam02", "genbsamshow2"));
+
+        // The owner picked a face in the profile popup; the guest never did.
+        Assert.Equal((short)38, await db.ScalarAsync<short>($"UPDATE identity.player SET avatar_id = 38 WHERE id = {first.PlayerId} RETURNING avatar_id"));
         var (owner, ownerInfo) = await host.CardAsync(first);
         var (guest, _) = await host.CardAsync(second);
         Assert.Null(ownerInfo["lr"]);
@@ -82,10 +86,12 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
         var row = Assert.Single((await owner.NextAsync(300))["rs"]!.AsArray())!.AsObject();
         Assert.Equal(((long)SamGid, pool, 2L), ((long)row["gid"]!, (long)row["rid"]!, (long)row["uC"]!));
 
-        // The rows of the generation-B 202: As, pi, an avatar of the client's own (HOP-DONG-BAN-CHOI.md §3.3).
+        // The rows of the generation-B 202: As, pi, and each seat's own face, a frame of the client's atlas (HOP-DONG-BAN-CHOI.md §3.3).
         var joined = Assert.Single(guest.Of(TableWire.Snapshot));
         Assert.Equal(1L, (long)joined["gS"]!);
-        Assert.All(joined["ps"]!.AsArray(), seat => Assert.Equal("""{"As":{},"pi":false,"a":""}""", Picked(seat!.AsObject(), "As", "pi", "a")));
+        var rows = joined["ps"]!.AsArray().Select(seat => seat!.AsObject()).ToDictionary(seat => (string)seat["uid"]!);
+        Assert.Equal("""{"As":{},"pi":false,"a":"Avatar37"}""", Picked(rows[owner.Uid], "As", "pi", "a"));
+        Assert.Equal($$"""{"As":{},"pi":false,"a":"{{Face(guest.Uid)}}"}""", Picked(rows[guest.Uid], "As", "pi", "a"));
         Assert.Equal((short)SamLocVariants.PairStraightsGameId, await db.ScalarAsync<short>($"SELECT game_id FROM game.card_table WHERE id = {tableId}"));
 
         var round = await DealAsync(host, tableId, owner, guest);
@@ -378,6 +384,9 @@ public sealed partial class GenerationBTablesOnPostgresTests(PostgresFixture fix
     /// <summary>A lobby request as the generation-B client writes it: <c>aid</c> the text "1" (MGVM:46-50), the client's gid.</summary>
     private static JsonArray Lobby(long command, int gid) =>
         [6, TableWire.Zone, "channelPlugin", new JsonObject { ["cmd"] = command, ["aid"] = "1", ["gid"] = gid }];
+
+    /// <summary>The face of a player who never picked one: a frame of the client's atlas, given by its id.</summary>
+    private static string Face(string uid) => AvatarNames.Of(AvatarNames.IdFor(long.Parse(uid, CultureInfo.InvariantCulture), null));
 
     private static string Picked(JsonObject row, params string[] keys) =>
         new JsonObject(keys.Select(key => KeyValuePair.Create(key, row[key]?.DeepClone()))).ToJsonString();

@@ -134,7 +134,6 @@ public sealed class XiToGenerationBTests
         var rows = before["ps"]!.AsArray();
         Assert.Equal(("[51,37]", -1L), (rows[2]!["cs"]!.ToJsonString(), (long)rows[2]!["fc"]!));   // its page opens the choice again
         Assert.Equal(["[]", "[]", "[]"], new[] { rows[0], rows[1], rows[3] }.Select(row => row!["cs"]!.ToJsonString()));
-        Assert.All(rows, row => Assert.Equal("", (string)row!["a"]!));
         Assert.Equal((100L, 100L, 1L), ((long)before["mb"]!, (long)rows[2]!["cb"]!, (long)before["re"]!));
         Assert.Empty(before["pots"]!.AsArray());
 
@@ -156,6 +155,6 @@ public sealed class XiToGenerationBTests
         Assert.Equal(
             [(true, "[]"), (false, "[]"), (true, "[]"), (true, "[]")],
             body["ps"]!.AsArray().Select(row => ((bool)row!["pi"]!, row["cs"]!.ToJsonString())));
-        Assert.All(body["ps"]!.AsArray(), row => Assert.Equal(((JsonNode?)null, ""), (row!["fc"], (string)row["a"]!)));
+        Assert.All(body["ps"]!.AsArray(), row => Assert.Null(row!["fc"]));
     }
 }

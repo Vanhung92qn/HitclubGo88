@@ -58,7 +58,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var tableId = await LiengTableAsync(host, db, seats);
         var waiting = ca.Of(TableWire.Snapshot)[0];
         Assert.Equal((10 * LiengStake, 100 * LiengStake), ((long)waiting["mMBI"]!, (long)waiting["MMBI"]!));
-        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal("""{"pi":false,"a":"","cs":[]}""", Picked(row!.AsObject(), "pi", "a", "cs")));
+        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal($$"""{"pi":false,"a":"{{Face((string)row!["uid"]!)}}","cs":[]}""", Picked(row.AsObject(), "pi", "a", "cs")));
 
         // Ready, the countdown (708), the deal: to each its own three cards and a row of every seat dealt in.
         var round = await DealLiengAsync(host, db, tableId, seats);

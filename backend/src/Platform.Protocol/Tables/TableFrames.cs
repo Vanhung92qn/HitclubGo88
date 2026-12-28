@@ -451,13 +451,13 @@ public static class TableFrames
     /// <summary>
     /// A seat's row as <paramref name="wire"/> draws it. The generation-B client hands <c>As</c> to every seat it adds and reads
     /// <c>As.rM</c> (GameController.ts:427-433; PlayerView.ts:185): without it the first row throws and the table stays blank. It counts
-    /// a seat in the running round by <c>pi</c> (GameController.ts:435) and takes an <c>a</c> with no "Avatar" in it for a random
-    /// picture (PlayerView.ts:194-214): "" draws its first (docs/cong/go88/HOP-DONG-BAN-CHOI.md §3.3).
+    /// a seat in the running round by <c>pi</c> (GameController.ts:435), and draws <c>a</c> as a frame of its atlas, "Avatar0" to "Avatar59"
+    /// (PlayerView.ts:194-214): with "" there, every seat wore the first (docs/cong/go88/HOP-DONG-BAN-CHOI.md §3.3).
     /// </summary>
     private static JsonObject Seat(TableSeat player, TableWireKind wire)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
-        ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
+        ArgumentException.ThrowIfNullOrEmpty(player.Avatar);
         var row = new JsonObject
         {
             ["uid"] = TableWire.Uid(player.PlayerId),
@@ -465,7 +465,7 @@ public static class TableFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(player.Balance),
             ["C"] = player.IsOwner,
-            ["a"] = wire == TableWireKind.GenerationB ? "" : player.AvatarUrl,
+            ["a"] = player.Avatar,
             ["r"] = player.IsReady,
         };
         if (wire == TableWireKind.GenerationB)
@@ -495,7 +495,7 @@ public static class TableFrames
 /// <param name="DisplayName"><c>dn</c>: a string (the client reads its <c>.length</c>).</param>
 /// <param name="Balance"><c>m</c>: the number under the name.</param>
 /// <param name="IsOwner"><c>C</c>: the table's owner, who starts a game.</param>
-/// <param name="AvatarUrl"><c>a</c>: an image the client can load.</param>
+/// <param name="Avatar"><c>a</c>: what the page of the wire draws beside the name — an image's address on Sunwin's, a frame of the client's own atlas on the generation-B one.</param>
 /// <param name="IsReady"><c>r</c>: stored by the client and never shown — its ready marks come from cmd 5 alone (TLFS:1433).</param>
 /// <param name="Chips">
 /// At a table of the table stack: the seat's chips as the table last learnt them (<c>m</c> of the family
@@ -503,7 +503,7 @@ public static class TableFrames
 /// two together). 0 at a table that holds per round.
 /// </param>
 /// <param name="Dealt">The seat is dealt into the round in progress, or the one whose result is shown (<c>pi</c>).</param>
-public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long Balance, bool IsOwner, string AvatarUrl, bool IsReady, long Chips = 0, bool Dealt = false);
+public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long Balance, bool IsOwner, string Avatar, bool IsReady, long Chips = 0, bool Dealt = false);
 
 /// <summary>Everything a plain 202 carries (TLFS:658-698).</summary>
 /// <param name="Stake"><c>b</c>.</param>

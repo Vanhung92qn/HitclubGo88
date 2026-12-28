@@ -17,10 +17,10 @@ public sealed class CatteFramesTests
         Seats: 6,
         ResultMilliseconds: 5_000,
         [
-            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "/a/1.png", IsReady: false, Dealt: true),
-            new TableSeat(1002, 1, "p2", 300_000, IsOwner: false, "/a/2.png", IsReady: false, Dealt: true),
-            new TableSeat(1003, 3, "p3", 250_000, IsOwner: false, "/a/3.png", IsReady: false, Dealt: true),
-            new TableSeat(1004, 4, "p4", 100_000, IsOwner: false, "/a/4.png", IsReady: false, Dealt: false),
+            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "Avatar1", IsReady: false, Dealt: true),
+            new TableSeat(1002, 1, "p2", 300_000, IsOwner: false, "Avatar2", IsReady: false, Dealt: true),
+            new TableSeat(1003, 3, "p3", 250_000, IsOwner: false, "Avatar3", IsReady: false, Dealt: true),
+            new TableSeat(1004, 4, "p4", 100_000, IsOwner: false, "Avatar4", IsReady: false, Dealt: false),
         ],
         Wire: TableWireKind.GenerationB);
 
@@ -191,10 +191,10 @@ public sealed class CatteFramesTests
         var waiting = Playing with { Phase = TablePhase.Waiting };
         Assert.Equal(
             """[5,{"cmd":202,"b":2000,"gS":1,"rmT":0,"aid":1,"Mu":6,"hpwd":false,"tfeg":5000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"","r":false,"As":{},"pi":true},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"","r":false,"As":{},"pi":true},"""
-            + """{"uid":"1003","sit":3,"dn":"p3","m":250000,"C":false,"a":"","r":false,"As":{},"pi":true},"""
-            + """{"uid":"1004","sit":4,"dn":"p4","m":100000,"C":false,"a":"","r":false,"As":{},"pi":false}],"tfegTb":9000}]""",
+            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar1","r":false,"As":{},"pi":true},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar2","r":false,"As":{},"pi":true},"""
+            + """{"uid":"1003","sit":3,"dn":"p3","m":250000,"C":false,"a":"Avatar3","r":false,"As":{},"pi":true},"""
+            + """{"uid":"1004","sit":4,"dn":"p4","m":100000,"C":false,"a":"Avatar4","r":false,"As":{},"pi":false}],"tfegTb":9000}]""",
             FrameAssert.Json(CatteFrames.Snapshot(waiting)));
         Assert.Equal(4L, CatteFrames.Snapshot(Playing)[1]!["gS"]!.GetValue<long>());
         Assert.False(((JsonObject)CatteFrames.Snapshot(Playing)[1]!).ContainsKey("re"));
@@ -205,10 +205,10 @@ public sealed class CatteFramesTests
     {
         Assert.Equal(
             """[5,{"cmd":202,"b":2000,"gS":4,"rmT":11500,"aid":1,"Mu":6,"hpwd":false,"tfeg":5000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"","r":false,"As":{},"pi":true,"dCs":[0,-1,44]},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"","r":false,"As":{},"pi":true,"dCs":[-1,30,-1],"cs":[12,19,41]},"""
-            + """{"uid":"1003","sit":3,"dn":"p3","m":250000,"C":false,"a":"","r":false,"As":{},"pi":true,"dCs":[-1,-1],"iTn":true},"""
-            + """{"uid":"1004","sit":4,"dn":"p4","m":100000,"C":false,"a":"","r":false,"As":{},"pi":false}],"tfegTb":9000,"re":true}]""",
+            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar1","r":false,"As":{},"pi":true,"dCs":[0,-1,44]},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar2","r":false,"As":{},"pi":true,"dCs":[-1,30,-1],"cs":[12,19,41]},"""
+            + """{"uid":"1003","sit":3,"dn":"p3","m":250000,"C":false,"a":"Avatar3","r":false,"As":{},"pi":true,"dCs":[-1,-1],"iTn":true},"""
+            + """{"uid":"1004","sit":4,"dn":"p4","m":100000,"C":false,"a":"Avatar4","r":false,"As":{},"pi":false}],"tfegTb":9000,"re":true}]""",
             FrameAssert.Json(CatteFrames.ResumeSnapshot(Playing, Resume)));
 
         // Another seat's snapshot of the same moment carries its hand and no other.

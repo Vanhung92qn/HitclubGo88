@@ -279,7 +279,7 @@ public static class PokerFrames
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, playing && player.Dealt && !generationB, inRound: null, hole: null, generationB));
+            rows.Add(SeatRow(player, playing && player.Dealt && !generationB, inRound: null, hole: null));
         }
 
         var extras = new JsonObject
@@ -370,7 +370,7 @@ public static class PokerFrames
         var rows = new JsonArray();
         foreach (var player in table.Players)
         {
-            rows.Add(SeatRow(player, player.Dealt, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hole : null, generationB));
+            rows.Add(SeatRow(player, player.Dealt, inRound.GetValueOrDefault(player.PlayerId), player.PlayerId == resume?.PlayerId ? resume.Hole : null));
         }
 
         var extras = new JsonObject
@@ -396,12 +396,11 @@ public static class PokerFrames
 
     // A row of ps (PMM:96-117; PPV:140-156): m the chips — left after the round's bets, in a resume —, rM the main balance
     // and the chips together, As an OBJECT the page hangs rM on (PMM:114), pi dealt into the round, pS / cb its state and its
-    // bet of the street, cs the receiver's own cards when it resumes. On the generation-B wire the avatar is "", as on every row
-    // of its tables (TableFrames: its page draws one of its own for a name without "Avatar", PlayerView.ts:194-214).
-    private static JsonObject SeatRow(TableSeat player, bool dealt, PokerSeatInRound? inRound, IReadOnlyList<int>? hole, bool generationB)
+    // bet of the street, cs the receiver's own cards when it resumes.
+    private static JsonObject SeatRow(TableSeat player, bool dealt, PokerSeatInRound? inRound, IReadOnlyList<int>? hole)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
-        ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
+        ArgumentException.ThrowIfNullOrEmpty(player.Avatar);
         var row = new JsonObject
         {
             ["uid"] = TableWire.Uid(player.PlayerId),
@@ -409,7 +408,7 @@ public static class PokerFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
             ["C"] = player.IsOwner,
-            ["a"] = generationB ? "" : player.AvatarUrl,
+            ["a"] = player.Avatar,
             ["r"] = player.IsReady,
             ["pid"] = Int(0),
             ["As"] = new JsonObject(),

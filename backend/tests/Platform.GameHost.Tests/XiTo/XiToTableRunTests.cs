@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.XiTo;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.XiTo;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -1232,9 +1233,9 @@ public sealed class XiToTableRunTests
                         var uid = Uid(row);
                         if (GenerationB)
                         {
-                            // No avatar; while a round is viewed every row has cs, an array, empty when it has nothing to draw — and a
+                            // Its player's face; while a round is viewed every row has cs, an array, empty when it has nothing to draw — and a
                             // seat dealt in that comes back before its choice names its hole card -1 (L-X6).
-                            Assert.Equal("", (string)row["a"]!);
+                            Assert.Equal(AvatarNames.Of(AvatarNames.IdFor(uid, null)), (string)row["a"]!);
                             if (viewing)
                             {
                                 Assert.IsType<JsonArray>(row["cs"]);

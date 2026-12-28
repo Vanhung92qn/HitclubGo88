@@ -411,7 +411,7 @@ Giữ nguyên, không vá: Sâm `lt` hiện bất kể dấu `mX` (`HOP-DONG-BAN
 - Bot không ngồi bàn 2001 / 3001 (`CardTableHosting` không đăng ký `TienLenBotGame` cho hai bản; não `ExpertBrain` chỉ biết `LightBombs`).
   Bot trên cổng đang tắt. Bản 2002 đã có bot từ V572, vẫn tắt theo cài đặt.
 - Bàn có mật khẩu (`hpwd`, `pR` "BÀN RIÊNG") chưa có — chung với Sunwin (`TableTileCommand.PasswordNotServed`).
-- Ảnh đại diện đời B: dòng ghế gửi `a:""` (client vẽ `Avatar0`), như cmd 100 của phương ngữ hôm nay.
+- Ảnh đại diện đời B — ĐÃ LÀM ở lượt 43: dòng ghế gửi tên khung atlas (`Avatars.NameFor`), trước đó `a:""` nên cả bàn một mặt `Avatar0`.
 - Caddy dính màu: cửa cổng chia `/ws/card` ngẫu nhiên giữa hai màu; dính màu bằng cookie lúc bắt tay WS sẽ bỏ phần nối lại trong cửa sổ đổi
   màu (D1).
 - Không đá khỏi bàn: client đời B không có đường gửi / nhận (`HOP-DONG-BAN-CHOI.md` §3.4).

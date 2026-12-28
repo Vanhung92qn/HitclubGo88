@@ -65,7 +65,7 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var tableId = await XiToTableAsync(host, db, seats, [100 * s, 20 * s, 40 * s, 60 * s]);
         var waiting = ca.Of(TableWire.Snapshot)[0];
         Assert.Equal((10 * s, 100 * s), ((long)waiting["mMBI"]!, (long)waiting["MMBI"]!));
-        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal("""{"a":""}""", Picked(row!.AsObject(), "a")));
+        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal(Face((string)row!["uid"]!), (string)row["a"]!));
         Assert.All(waiting["ps"]!.AsArray(), row => Assert.False(row!.AsObject().ContainsKey("cs")));
 
         // The deal: to each its own two cards and every seat dealt in.

@@ -101,7 +101,7 @@ Viết ở `HOP-DONG-BAN-CHOI` (làn Bàn game bài). Poker dùng các khung đ�
 |---|---|---|
 | Sảnh `300` | `[6,"Simms","channelPlugin",{cmd:300, aid:"1", gid:6}]` — `aid` là **chuỗi** | PKR:28-35 |
 | Vào bàn có mua chip | `[3,"Simms",rid,pwd,null,{m}]` (6 phần tử) khi chơi nhanh ở Liêng / Xì Tố / Poker; đặt phòng thường mở popup mua chip trước | GPM:378-386; `scripts/T070/BaseScene.ts:393-416` (Hitclub `:404-…`) |
-| `202` phần chung | `b`, `gS`, `rmT`, `aid`, `Mu`, `hpwd`, `tfeg`, `mMBI`, `MMBI`, `ps[]` (`uid`, `C`, `m`, `pS`, `sit`, `dn`, `r`, `pid`, `pi`, `As`, `rM`, `a`, `id`, `cb`), `cH`. Đời B: `a` là `""` trên mọi dòng, như mọi bàn đời B (`HOP-DONG-BAN-CHOI` §3.3) | PKC:154-178; GC:338-362, :405-439 |
+| `202` phần chung | `b`, `gS`, `rmT`, `aid`, `Mu`, `hpwd`, `tfeg`, `mMBI`, `MMBI`, `ps[]` (`uid`, `C`, `m`, `pS`, `sit`, `dn`, `r`, `pid`, `pi`, `As`, `rM`, `a`, `id`, `cb`), `cH`. Đời B: `a` là tên khung atlas `Avatar<n>`, như mọi bàn đời B (`HOP-DONG-BAN-CHOI` §3.3) | PKC:154-178; GC:338-362, :405-439 |
 | `699` mua chip | Lên `{cmd:699, m}` (PKR:49-55; gọi ở PKC:1335-1339). Xuống `{uid, m}` ⇒ chip ghế (GC:291-295 → :558-572) | |
 | `698` BẮT ĐẦU | `getCmdStart()` = `START_GAME_CARD` 698 (GC:1033-1035); Poker không ghi đè | |
 | `310` | `As{vip,gold,chip,safe}`: Poker đặt `gameRutTien = true` (PKC:73) ⇒ `_realMoney = gold` (GC:936-948) | |
@@ -143,11 +143,11 @@ kế tiếp đưa nó vào ván sau [SUY]. Lead đồng ý (câu L3, 2026-12-14)
 `202` của bàn chờ, `gS` **1** (`TableActor.Seats.cs:398-401`: "never resume in a result phase") — không `cmc`, mọi `pi:false`, như
 bàn chờ của mọi game. Khung `gS` 4 không ván chỉ ra khi bàn đang giữ một ván chưa kể (đang ghi ký quỹ, hoặc đã chia mà chưa kể `750`:
 `WatchOf` trả null, `PokerRound.cs:142`) hoặc đang ghi quyết toán (`TableActor.Seats.cs:431-463` rơi về `TellPlain(…, Playing, …)`).
-Đo: vào bàn ở pha kết quả ⇒ `202` `gS` 1, không `cmc`, mọi dòng `a:""`, `pi:false` (bài PostgreSQL
-`GenerationBTablesOnPostgresTests.Poker.cs`). Khung `gS` 4 không ván: bản vàng ở `PokerGenerationBFramesTests` (`cmc:[]`, mọi `pi:false`,
-`a:""`) và bài chạy ngẫu nhiên đời B (`PokerTableRunTests`, đếm "plain 202 of a round" khi gặp); bài PostgreSQL không dừng được bàn giữa
+Đo (trước lượt 43 mọi dòng `a` là `""`, nay là `Avatar<n>`): vào bàn ở pha kết quả ⇒ `202` `gS` 1, không `cmc`, mọi dòng `pi:false` (bài PostgreSQL
+`GenerationBTablesOnPostgresTests.Poker.cs`). Khung `gS` 4 không ván: bản vàng ở `PokerGenerationBFramesTests` (`cmc:[]`, mọi `pi:false`)
+và bài chạy ngẫu nhiên đời B (`PokerTableRunTests`, đếm "plain 202 of a round" khi gặp); bài PostgreSQL không dừng được bàn giữa
 lúc ghi ký quỹ nên không vào bàn đúng lúc đó. e2e qua dây đo lại trên host thật (P2, `e2e/genb-poker-wire.mjs`, bước L3): người xem rời ngay
-sau `752` rồi vào lại qua pool ⇒ `[3,true,0,bàn,""]`, `202` `gS` 1, không `cmc`, không `re`, mọi dòng `pi:false`, `a:""`, không `cs` —
+sau `752` rồi vào lại qua pool ⇒ `[3,true,0,bàn,""]`, `202` `gS` 1, không `cmc`, không `re`, mọi dòng `pi:false`, không `cs` —
 nhận trong 869 ms (Hitclub) và 43 ms (Go88) kể từ lúc rời; lượt lại trên nhánh rebase (Hitclub) 165 ms; đều trong pha kết quả (8,5 s).
 
 Ghế được chia thì vào `this.players`, ghế không được chia vào hàng chờ (`locPlayingPlayer`, GC:885-907, gọi ở :285 và ở `750` :743);
@@ -450,7 +450,7 @@ nguồn ngoài, REST 200.
 - **Qua trang, ứng viên**: chuỗi CHƠI NHANH → `315` → ngồi bàn, cùng số trên hai cổng:
   1. trang gửi `307 {gid:6, b:0, inc:false}` ⇒ `ri` = pool 2000012586, `b` 200.000, `mMBI` 8 tr, `MMBI` 40 tr;
   2. trang gửi `315 {rid: 2000012586}` ⇒ `{cmd:315, tfb:15000, rid:1, b:200000, MMBI:40000000, mMBI:8000000, sid:1, hpwd:false}`;
-  3. trang gửi `[3,"Simms",1,"",null,{"m":8000000}]` ⇒ `[3,true,0,1,""]` ⇒ `202` `gS` 1 (`pi:false`, `a:""`) ⇒ `699`;
+  3. trang gửi `[3,"Simms",1,"",null,{"m":8000000}]` ⇒ `[3,true,0,1,""]` ⇒ `202` `gS` 1 (`pi:false`) ⇒ `699`;
   4. bàn trên màn hình, chip 8 tr; trên sổ: ví bàn 8 tr, ví chính 2 tr.
 
   Sau đó:

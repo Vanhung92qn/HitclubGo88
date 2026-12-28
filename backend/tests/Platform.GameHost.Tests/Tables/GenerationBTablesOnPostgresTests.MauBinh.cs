@@ -94,10 +94,10 @@ public sealed partial class GenerationBTablesOnPostgresTests
         Assert.All(listed, row => Assert.Equal((long)MauBinhGid, (long)row["gid"]!));
         Assert.Equal(4L, (long)Assert.Single(listed, row => (long)row["rid"]! == pool)["uC"]!);
 
-        // The waiting table's 202: gS 1, the generation-B rows (As, pi, an avatar of the client's own).
+        // The waiting table's 202: gS 1, the generation-B rows (As, pi, each its own face).
         var joined = Assert.Single(watcher.Of(TableWire.Snapshot));
         Assert.Equal(1L, (long)joined["gS"]!);
-        Assert.All(joined["ps"]!.AsArray(), seat => Assert.Equal("""{"As":{},"pi":false,"a":""}""", Picked(seat!.AsObject(), "As", "pi", "a")));
+        Assert.All(joined["ps"]!.AsArray(), seat => Assert.Equal($$"""{"As":{},"pi":false,"a":"{{Face((string)seat!["uid"]!)}}"}""", Picked(seat.AsObject(), "As", "pi", "a")));
 
         // Three say ready: the countdown, 7 s; the fourth is not dealt in and is told the deal with no card.
         await host.PastQuietAsync();
@@ -246,8 +246,8 @@ public sealed partial class GenerationBTablesOnPostgresTests
         var resume = await back.NextAsync(TableWire.Snapshot);
         Assert.Equal(("true", 4L), (resume["re"]!.ToJsonString(), (long)resume["gS"]!));
         var rows = resume["ps"]!.AsArray().Select(row => row!.AsObject()).ToDictionary(row => (string)row["uid"]!);
-        Assert.Equal($$"""{"As":{},"pi":true,"pS":2,"a":"","cs":{{Shown(laid)}}}""", Picked(rows[back.Uid], "As", "pi", "pS", "a", "cs"));
-        Assert.Equal("""{"As":{},"pi":true,"pS":2,"a":"","cs":null}""", Picked(rows[ca.Uid], "As", "pi", "pS", "a", "cs"));
+        Assert.Equal($$"""{"As":{},"pi":true,"pS":2,"a":"{{Face(back.Uid)}}","cs":{{Shown(laid)}}}""", Picked(rows[back.Uid], "As", "pi", "pS", "a", "cs"));
+        Assert.Equal($$"""{"As":{},"pi":true,"pS":2,"a":"{{Face(ca.Uid)}}","cs":null}""", Picked(rows[ca.Uid], "As", "pi", "pS", "a", "cs"));
         var keys = FrameAssert.Keys(resume);
         Assert.Contains("ps.uid", keys);
         Assert.DoesNotContain(keys, key => key is "nArr" or "fPNArr" or "ps.aCs" or "ps.aiCs");

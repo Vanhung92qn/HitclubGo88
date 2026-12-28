@@ -306,7 +306,7 @@ không tắt; cmd 5 tới trước 202 làm Tiến Lên / Sâm đổ vì `_thisP
 | `m` | **số dưới tên** = số dư (PV:166-170) | — |
 | `C` | chủ bàn | — |
 | `r` | sẵn sàng | — |
-| `a` | ảnh: chuỗi; không chứa `"Avatar"` ⇒ client chọn ngẫu nhiên `Avatar<n>` (PV:194-214) | số ⇒ TypeError (`.includes`) |
+| `a` | ảnh: tên khung atlas `Avatar0`…`Avatar59`. Chuỗi rỗng ⇒ `Avatar0` (mọi ghế một mặt); chuỗi khác không chứa `"Avatar"` ⇒ client chọn ngẫu nhiên, đổi mỗi lần vẽ (PV:194-214). Máy chủ gửi `Avatars.NameFor`: mặt người chơi đã chọn, chưa chọn thì mặt theo mã người chơi (lượt 43; trước đó là `""`) | số ⇒ TypeError (`.includes`) |
 | `id`, `pid`, `rM`, `cb` | `id` mặc định 0; `cb` chỉ đọc ở VIEWING (GC:435-438) | — |
 
 Sunwin gửi `uid, sit, dn, m, C, a, r` (`TableFrames.cs:350-364`) ⇒ **thiếu `As` và `pi`**. Dòng `p` của 200 do chính game vẽ bằng

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.Poker;
+using Platform.Core.Identity;
 using Platform.GameHost.Games.Poker;
 using Platform.GameHost.Tables;
 using Platform.GameHost.Tests.Tables;
@@ -688,7 +689,7 @@ public sealed class PokerTableRunTests
                     Assert.True(!playing || body["cmc"] is JsonArray, "a 202 of a running round with no board array");
                     foreach (var row in body["ps"]!.AsArray().OfType<JsonObject>())
                     {
-                        Assert.Equal("", (string)row["a"]!);
+                        Assert.Equal(AvatarNames.Of(AvatarNames.IdFor(Uid(row), null)), (string)row["a"]!);
                         if (Uid(row) == receiver && (bool)row["pi"]!)
                         {
                             Assert.IsType<JsonArray>(row["cs"]);

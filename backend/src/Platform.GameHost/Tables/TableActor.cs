@@ -631,6 +631,9 @@ internal sealed partial class TableActor : IClockTarget
 
         public string DisplayName { get; set; } = "";
 
+        /// <summary>The avatar the player chose, or null for the one its id gives.</summary>
+        public short? AvatarId { get; set; }
+
         /// <summary>The login of the socket bound to the seat now: what a hold checks.</summary>
         public long LoginId { get; set; }
 

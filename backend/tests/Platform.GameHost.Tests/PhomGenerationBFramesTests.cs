@@ -25,9 +25,9 @@ public sealed class PhomGenerationBFramesTests
         Seats: 4,
         ResultMilliseconds: 5_000,
         [
-            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "/a/1.png", IsReady: false, Dealt: true),
-            new TableSeat(1002, 1, "p2", 300_000, IsOwner: false, "/a/2.png", IsReady: false, Dealt: true),
-            new TableSeat(1003, 2, "p3", 250_000, IsOwner: false, "/a/3.png", IsReady: false, Dealt: false),
+            new TableSeat(1001, 0, "p1", 500_000, IsOwner: true, "Avatar1", IsReady: false, Dealt: true),
+            new TableSeat(1002, 1, "p2", 300_000, IsOwner: false, "Avatar2", IsReady: false, Dealt: true),
+            new TableSeat(1003, 2, "p3", 250_000, IsOwner: false, "Avatar3", IsReady: false, Dealt: false),
         ],
         Wire: GenerationB);
 
@@ -129,9 +129,9 @@ public sealed class PhomGenerationBFramesTests
     {
         Assert.Equal(
             """[5,{"cmd":202,"b":2000,"gS":4,"rmT":14500,"aid":1,"Mu":4,"hpwd":false,"tfeg":5000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"","r":false,"As":{},"pi":true,"pS":4,"rmC":6,"dCs":[38,14,9],"sCs":[]},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"","r":false,"As":{},"pi":true,"pS":5,"rmC":3,"dCs":[13,21,43],"sCs":[],"cs":[12,19,41],"sAC":[12,19,41]},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":250000,"C":false,"a":"","r":false,"As":{},"pi":false,"pS":0}]"""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":500000,"C":true,"a":"Avatar1","r":false,"As":{},"pi":true,"pS":4,"rmC":6,"dCs":[38,14,9],"sCs":[]},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":300000,"C":false,"a":"Avatar2","r":false,"As":{},"pi":true,"pS":5,"rmC":3,"dCs":[13,21,43],"sCs":[],"cs":[12,19,41],"sAC":[12,19,41]},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":250000,"C":false,"a":"Avatar3","r":false,"As":{},"pi":false,"pS":0}]"""
             + ""","sAMC":[12],"re":true,"cP":"1002","tft":20000,"ns":2,"mes":[{"uid":"1001","meid":1,"cs":[0,4,8]},{"uid":"1002","meid":2,"cs":[36,40,44,48]},{"uid":"1002","meid":3,"cs":[49,50,51]}]}]""",
             FrameAssert.Json(PhomFrames.ResumeSnapshot(Playing, Resume)));
 

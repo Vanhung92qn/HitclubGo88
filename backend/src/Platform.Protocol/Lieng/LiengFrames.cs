@@ -324,11 +324,11 @@ public static class LiengFrames
     // A row of ps (LMM:95-116; PPV:140-156): m the chips — left after the bet, in a round —, rM the main balance and the
     // chips together, As an OBJECT the page hangs rM on (LMM:112), pi dealt into the round, pS / cb / fc its state in it,
     // cs the receiver's own cards when it resumes — and on the generation-B wire cs:[] on every other row, whose page reads
-    // the length of its own row's cs unchecked (LiengController.ts:449 at Go88), and a as "".
+    // the length of its own row's cs unchecked (LiengController.ts:449 at Go88).
     private static JsonObject SeatRow(TableSeat player, LiengSeatInRound? inRound, IReadOnlyList<int>? hand, bool generationB)
     {
         ArgumentNullException.ThrowIfNull(player.DisplayName);
-        ArgumentException.ThrowIfNullOrEmpty(player.AvatarUrl);
+        ArgumentException.ThrowIfNullOrEmpty(player.Avatar);
         var row = new JsonObject
         {
             ["uid"] = TableWire.Uid(player.PlayerId),
@@ -336,7 +336,7 @@ public static class LiengFrames
             ["dn"] = player.DisplayName,
             ["m"] = Int(Amount(inRound?.ChipsLeft ?? player.Chips, minimum: 0, nameof(player))),
             ["C"] = player.IsOwner,
-            ["a"] = generationB ? "" : player.AvatarUrl,
+            ["a"] = player.Avatar,
             ["r"] = player.IsReady,
             ["pid"] = Int(0),
             ["As"] = new JsonObject(),

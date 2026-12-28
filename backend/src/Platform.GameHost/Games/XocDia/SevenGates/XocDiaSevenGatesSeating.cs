@@ -91,7 +91,7 @@ internal sealed class XocDiaSevenGatesSeating
 
         foreach (var come in after.Where(person => !before.Contains(person.PlayerId)))
         {
-            frames.Add(XocDiaSevenGatesFrames.PlayerJoined(new XocDiaSevenGatesPerson(come.PlayerId, come.DisplayName, come.Money, Avatars.UrlFor(come.PlayerId))));
+            frames.Add(XocDiaSevenGatesFrames.PlayerJoined(new XocDiaSevenGatesPerson(come.PlayerId, come.DisplayName, come.Money, Avatars.NameFor(come.PlayerId))));
         }
 
         if (next.CountWith(self) != CountWith(self))

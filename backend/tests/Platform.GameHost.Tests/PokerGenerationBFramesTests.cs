@@ -20,9 +20,9 @@ public sealed class PokerGenerationBFramesTests
         Seats: 5,
         ResultMilliseconds: 7_000,
         [
-            new TableSeat(1001, 0, "p1", 990_000, IsOwner: true, "/a/1.png", IsReady: false, 10_000, Dealt: true),
-            new TableSeat(1002, 1, "p2", 995_000, IsOwner: false, "/a/2.png", IsReady: false, 5_000, Dealt: true),
-            new TableSeat(1003, 2, "p3", 1_000_000, IsOwner: false, "/a/3.png", IsReady: true, 0, Dealt: false),
+            new TableSeat(1001, 0, "p1", 990_000, IsOwner: true, "Avatar1", IsReady: false, 10_000, Dealt: true),
+            new TableSeat(1002, 1, "p2", 995_000, IsOwner: false, "Avatar2", IsReady: false, 5_000, Dealt: true),
+            new TableSeat(1003, 2, "p3", 1_000_000, IsOwner: false, "Avatar3", IsReady: true, 0, Dealt: false),
         ]);
 
     // 1001 raised to 200 on the flop, 1002 is to act; the pot of the street before is 400.
@@ -109,21 +109,20 @@ public sealed class PokerGenerationBFramesTests
     }
 
     [Fact]
-    public void A_202_that_tells_no_round_draws_nobody_dealt_in_and_no_board_and_no_row_of_it_carries_an_avatar()
+    public void A_202_that_tells_no_round_draws_nobody_dealt_in_and_no_board()
     {
         var genB = PokerFrames.Snapshot(Playing with { Wire = GenerationB }, 4_000, 20_000);
         Assert.Equal(
             """[5,{"cmd":202,"b":100,"gS":4,"rmT":0,"aid":1,"Mu":5,"hpwd":false,"tfeg":7000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":10000,"C":true,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":5000,"C":false,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false}],"mMBI":4000,"MMBI":20000,"cmc":[]}]""",
+            + """{"uid":"1001","sit":0,"dn":"p1","m":10000,"C":true,"a":"Avatar1","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":5000,"C":false,"a":"Avatar2","r":false,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"Avatar3","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false}],"mMBI":4000,"MMBI":20000,"cmc":[]}]""",
             genB.ToJsonString());
 
-        // Sunwin's: the seats dealt in marked, the avatars, no board.
+        // Sunwin's: the seats dealt in marked, no board.
         var sunwin = PokerFrames.Snapshot(Playing, 4_000, 20_000).ToJsonString();
         Assert.Equal(
-            sunwin.Replace("\"/a/1.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/2.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/3.png\"", "\"\"", StringComparison.Ordinal)
-                .Replace("\"pi\":true", "\"pi\":false", StringComparison.Ordinal).Replace("\"MMBI\":20000}", "\"MMBI\":20000,\"cmc\":[]}", StringComparison.Ordinal),
+            sunwin.Replace("\"pi\":true", "\"pi\":false", StringComparison.Ordinal).Replace("\"MMBI\":20000}", "\"MMBI\":20000,\"cmc\":[]}", StringComparison.Ordinal),
             genB.ToJsonString());
         Assert.Contains("\"pi\":true", sunwin, StringComparison.Ordinal);
 
@@ -131,7 +130,7 @@ public sealed class PokerGenerationBFramesTests
         var waiting = PokerFrames.Snapshot(Playing with { Phase = TablePhase.Waiting, Wire = GenerationB }, 4_000, 20_000)[1]!;
         Assert.Equal(1L, (long)waiting["gS"]!);
         Assert.Null(waiting["cmc"]);
-        Assert.All(waiting["ps"]!.AsArray(), row => Assert.Equal(("", false), ((string)row!["a"]!, (bool)row["pi"]!)));
+        Assert.All(waiting["ps"]!.AsArray(), row => Assert.False((bool)row!["pi"]!));
     }
 
     [Fact]
@@ -141,14 +140,13 @@ public sealed class PokerGenerationBFramesTests
         var genB = PokerFrames.ResumeSnapshot(Playing with { Wire = GenerationB }, 4_000, 20_000, Flop, resume).ToJsonString();
         var sunwin = PokerFrames.ResumeSnapshot(Playing, 4_000, 20_000, Flop, resume).ToJsonString();
         Assert.Equal(
-            sunwin.Replace("\"/a/1.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/2.png\"", "\"\"", StringComparison.Ordinal).Replace("\"/a/3.png\"", "\"\"", StringComparison.Ordinal)
-                .Replace("\"pots\":[{\"id\":0,", "\"pots\":[{\"id\":1,", StringComparison.Ordinal),
+            sunwin.Replace("\"pots\":[{\"id\":0,", "\"pots\":[{\"id\":1,", StringComparison.Ordinal),
             genB);
         Assert.Equal(
             """[5,{"cmd":202,"b":100,"gS":4,"rmT":15000,"aid":1,"Mu":5,"hpwd":false,"tfeg":7000,"ps":["""
-            + """{"uid":"1001","sit":0,"dn":"p1","m":9600,"C":true,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":4,"cb":200,"pi":true},"""
-            + """{"uid":"1002","sit":1,"dn":"p2","m":4800,"C":false,"a":"","r":false,"pid":0,"As":{},"rM":1000000,"pS":6,"cb":0,"pi":true,"cs":[48,51]},"""
-            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false}],"mMBI":4000,"MMBI":20000,"cmc":"""
+            + """{"uid":"1001","sit":0,"dn":"p1","m":9600,"C":true,"a":"Avatar1","r":false,"pid":0,"As":{},"rM":1000000,"pS":4,"cb":200,"pi":true},"""
+            + """{"uid":"1002","sit":1,"dn":"p2","m":4800,"C":false,"a":"Avatar2","r":false,"pid":0,"As":{},"rM":1000000,"pS":6,"cb":0,"pi":true,"cs":[48,51]},"""
+            + """{"uid":"1003","sit":2,"dn":"p3","m":0,"C":false,"a":"Avatar3","r":true,"pid":0,"As":{},"rM":1000000,"pS":0,"cb":0,"pi":false}],"mMBI":4000,"MMBI":20000,"cmc":"""
             + """[2,50,27],"D":"1002","sb":"1002","bb":"1001","mb":200,"pots":[{"id":1,"m":400}],"re":1}]""",
             genB);
 

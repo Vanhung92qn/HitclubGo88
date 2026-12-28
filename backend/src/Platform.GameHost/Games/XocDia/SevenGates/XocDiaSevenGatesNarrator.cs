@@ -320,7 +320,7 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
         return (
             first >= everyone.Count
                 ? []
-                : [.. everyone.Skip((int)first).Take(size).Select(person => new XocDiaSevenGatesPerson(person.PlayerId, person.DisplayName, person.Money, Avatars.UrlFor(person.PlayerId)))],
+                : [.. everyone.Skip((int)first).Take(size).Select(person => new XocDiaSevenGatesPerson(person.PlayerId, person.DisplayName, person.Money, Avatars.NameFor(person.PlayerId)))],
             everyone.Count);
     }
 
@@ -445,10 +445,10 @@ internal sealed partial class XocDiaSevenGatesNarrator : BackgroundService, IAsy
 
         var players = new List<XocDiaSevenGatesPlayer>(listed.Length)
         {
-            new(new(watcher.PlayerId, watcher.DisplayName, gold.GetValueOrDefault(watcher.PlayerId), Avatars.UrlFor(watcher.PlayerId)), mine),
+            new(new(watcher.PlayerId, watcher.DisplayName, gold.GetValueOrDefault(watcher.PlayerId), Avatars.NameFor(watcher.PlayerId)), mine),
         };
         players.AddRange(others.Select(other => new XocDiaSevenGatesPlayer(
-            new(other.PlayerId, other.DisplayName, gold.GetValueOrDefault(other.PlayerId), Avatars.UrlFor(other.PlayerId)),
+            new(other.PlayerId, other.DisplayName, gold.GetValueOrDefault(other.PlayerId), Avatars.NameFor(other.PlayerId)),
             playing ? stakes.GetValueOrDefault(other.PlayerId) ?? [] : [])));
 
         // The newest round's MD5 at a room that shows it; what hashes to it only with that round's bowl open — its 907 told (§12).
