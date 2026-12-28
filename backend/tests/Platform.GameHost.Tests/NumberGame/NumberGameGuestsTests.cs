@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.NumberGame;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.NumberGame;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.NumberGame;
@@ -157,6 +158,62 @@ public sealed class NumberGameGuestsTests
         }
 
         Assert.True(said > 200, $"{said} lines");
+    }
+
+    /// <summary>
+    /// The guests type as people do (the owner, 2026-12-26; the chat was found empty, then would have been ten sentences in one voice): a
+    /// line of every topic is filled whole, fits the page's box, and comes in many wordings and more than one hand; what it names is what it
+    /// was given.
+    /// </summary>
+    [Fact]
+    public void The_guests_say_a_thing_in_many_words_and_each_in_a_hand_of_its_own()
+    {
+        var random = new Random(609);
+        var told = new NumberGameGuestTold("mini 2", "tài", Ball: 33, Over: true, Odd: true);
+        foreach (var topic in Enum.GetValues<NumberGameGuestTopic>())
+        {
+            var lines = Enumerable.Range(1, 600).Select(guest => NumberGameGuestLines.Say(topic, told, guest, random)).ToList();
+            Assert.All(lines, line => Assert.InRange(Assert.IsType<string>(line).Length, 1, NumberGameGuestLines.MostLength));
+            Assert.DoesNotContain(lines, line => line!.IndexOfAny(['{', '}', '(', '|']) >= 0 && !line.Contains(":(", StringComparison.Ordinal) && !line.Contains("=(", StringComparison.Ordinal));
+            Assert.InRange(lines.Select(line => ChatHand.KeyOf(line!)).Distinct().Count(), 150, 600);
+            // Some with Vietnamese marks, some without.
+            Assert.InRange(lines.Count(line => line!.All(char.IsAscii)), 100, 500);
+        }
+
+        var balls = Enumerable.Range(1, 600).Select(guest => NumberGameGuestLines.Say(NumberGameGuestTopic.Ball, told, guest, random)!).ToList();
+        Assert.All(balls, line => Assert.Matches("(?i)33|t[àa]i", line));
+        Assert.InRange(balls.Count(line => line.Contains("mini 2", StringComparison.OrdinalIgnoreCase)), 250, 600);
+        var single = Enumerable.Range(1, 200).Select(guest => NumberGameGuestLines.Say(NumberGameGuestTopic.Call, told with { Gate = "23" }, guest, random)!).ToList();
+        Assert.All(single, line => Assert.Contains("23", line, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Six tables bring ten balls out a minute: read out one by one they would fill the room. Its plays and idle words are still heard.
+    /// </summary>
+    [Fact]
+    public void Six_tables_balls_do_not_drown_the_rest_of_the_talk()
+    {
+        var talk = new NumberGameGuestTalk(new Random(12));
+        var guests = Guests(120);
+        var said = new List<string>();
+        for (var second = 0; second < 3_600; second++)
+        {
+            var at = Start.AddSeconds(second);
+            var tables = NumberGameTable.All.Select(table =>
+            {
+                var cycle = (int)table.Schedule.Cycle.TotalSeconds;
+                var into = second % cycle;
+                var length = (int)table.Schedule.Segment.TotalSeconds;
+                var segment = (short)Math.Min(NumberGameGame.Segments, (into / length) + 1);
+                var opens = at.AddSeconds(-into + ((segment - 1) * length));
+                return (NumberGameRoundState?)Round(table, (second / cycle) + 1, segment, opens, Drawn(table, segment, second / cycle));
+            }).ToList();
+            said.AddRange(talk.Look(tables, guests, perMinute: 10, at).Select(line => ChatHand.KeyOf(line.Line)));
+        }
+
+        // Near the ten a minute it is given, and of the balls — by their numbers — not much more than half.
+        Assert.InRange(said.Count, 300, 610);
+        Assert.InRange(said.Count(line => line.Any(char.IsAsciiDigit)) / (double)said.Count, 0.15, 0.65);
     }
 
     [Fact]

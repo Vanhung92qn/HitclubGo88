@@ -7,30 +7,12 @@ using Platform.Infrastructure.Games.NumberGame;
 
 namespace Platform.GameHost.Games.NumberGame;
 
-/// <summary>What a guest of Number Game is talking about.</summary>
-internal enum NumberGameGuestTopic
-{
-    /// <summary>What it is about to play, while a window is open.</summary>
-    Call,
-
-    /// <summary>The ball that just came out.</summary>
-    Ball,
-
-    /// <summary>It had that ball.</summary>
-    Won,
-
-    /// <summary>It did not.</summary>
-    Lost,
-
-    /// <summary>Nothing in particular.</summary>
-    Idle,
-}
-
 /// <summary>
 /// Who of Number Game's guests says what, and when (the owner, 2026-12-26: "bot chat như người gõ thật"): a guest names what it is
 /// about to play while a window is open, reads out the ball a moment after it comes, says it had it or missed it, and in between they
-/// talk of nothing. Every line is a beat after what it speaks of, never the instant — a person types. No guest twice within
-/// <see cref="GuestRests"/>, no line twice within <see cref="Remembered"/>, and no more lines a minute than the settings give.
+/// talk of nothing, each in its own words and hand (<see cref="NumberGameGuestLines"/>). Every line is a beat after what it speaks of, never
+/// the instant — a person types. No guest twice within <see cref="GuestRests"/>, no line twice within <see cref="Remembered"/>, and no more
+/// lines a minute than the settings give.
 /// <para>
 /// A line is decoration: it is told to the pages on this host and kept by the core's chat (one room, game 609), never a bet and never
 /// a row of the game. One caller at a time (the guests' loop).
@@ -50,44 +32,16 @@ internal sealed class NumberGameGuestTalk(Random random)
     // A line later than this is of something long gone: it is dropped rather than said out of its moment.
     private static readonly TimeSpan TooLate = TimeSpan.FromSeconds(10);
 
-    // The chances below are of a room of this many lines a minute, and move with it.
-    private const double UsualPerMinute = 5;
-
-    // Of the lines: plays named, idle words; what a ball brings out is the rest.
+    // Of the lines: plays named, idle words, and what the balls bring out — ten of them a minute over the six tables, so not one in two is
+    // spoken of, or the room would do nothing but read balls out.
     private const double CallShare = 0.30;
     private const double IdleShare = 0.22;
+    private const double BallShare = 0.48;
 
-    // A ball out: somebody reads it out, somebody says it had it, somebody says it missed.
-    private const double ReadChance = 0.55;
-    private const double WonChance = 0.35;
-    private const double LostChance = 0.30;
-
-    private static readonly string[] CallLines =
-    [
-        "vào {0} phát", "ôm {0} ván này", "{0} đi anh em", "theo {0} nhé", "lên {0} thôi", "{0} con này chắc ăn",
-        "mình đánh {0}", "{0} nữa là đủ vốn", "ván này {0}", "cược {0} xem sao",
-    ];
-
-    private static readonly string[] BallLines =
-    [
-        "ra {0} rồi", "{0} à", "banh {0}", "lại {0}", "{0} đẹp đấy", "{0} {1}", "ra {0} {1} nhé", "{0} luôn",
-    ];
-
-    private static readonly string[] WonLines =
-    [
-        "ăn rồi", "ngon, trúng {0}", "{0} ăn đậm", "cuối cùng cũng ăn", "ăn {0} nhẹ", "trúng {0} rồi nhé", "ăn phát này đã",
-    ];
-
-    private static readonly string[] LostLines =
-    [
-        "trượt", "thua {0} tiếc thế", "hụt mất rồi", "lại trượt", "gần ăn", "{0} mà không ra", "thôi ván sau",
-    ];
-
-    private static readonly string[] IdleLines =
-    [
-        "bàn này cầu lạ ghê", "ai còn chơi không", "đợi ván sau vậy", "cầu này khó quá", "hôm nay xui thật",
-        "bàn mini vui hơn", "chờ tí nào", "mạng lag quá", "vào muộn mất rồi", "ngồi xem đã",
-    ];
+    // Of what the balls bring out: somebody reads one out, somebody says it had it, somebody says it missed.
+    private const double ReadShare = 0.46;
+    private const double WonShare = 0.29;
+    private const double LostShare = 0.25;
 
     private readonly Dictionary<string, DateTimeOffset> _said = new(StringComparer.Ordinal);
     private readonly Dictionary<long, DateTimeOffset> _spoke = [];
@@ -118,30 +72,28 @@ internal sealed class NumberGameGuestTalk(Random random)
         ArgumentNullException.ThrowIfNull(tables);
         ArgumentNullException.ThrowIfNull(guests);
         Forget(now);
-        var pace = perMinute / UsualPerMinute;
-        foreach (var state in tables)
+        var running = tables.OfType<NumberGameRoundState>().ToList();
+        var ballsPerMinute = running.Sum(state => NumberGameGame.Segments / state.Round.Table.Schedule.Cycle.TotalMinutes);
+        foreach (var state in running)
         {
-            if (state is not null)
-            {
-                Balls(state, guests, pace, now);
-            }
+            Balls(state, guests, BallShare * perMinute / ballsPerMinute, now);
         }
 
         if (Due(ref _nextCall, CallShare * perMinute, now))
         {
-            Call(tables, guests, now);
+            Call(running, guests, now);
         }
 
         if (Due(ref _nextIdle, IdleShare * perMinute, now) && Rested(guests, now) is { } idler)
         {
-            Keep(new Thought(now, now + TooLate, idler, NumberGameGuestTopic.Idle, Ball: 0, Gate: string.Empty, Over: false, Odd: false));
+            Keep(new Thought(now, now + TooLate, idler, NumberGameGuestTopic.Idle, new NumberGameGuestTold()));
         }
 
         return Say(perMinute, now);
     }
 
-    // The balls a table has settled since this host last looked: read out, and had or missed.
-    private void Balls(NumberGameRoundState state, IReadOnlyList<CrowdName> guests, double pace, DateTimeOffset now)
+    // The balls a table has settled since this host last looked: read out, and had or missed, as many lines a ball as the room has for them.
+    private void Balls(NumberGameRoundState state, IReadOnlyList<CrowdName> guests, double lines, DateTimeOffset now)
     {
         var table = state.Round.TableId;
         var settled = state.Segments
@@ -170,35 +122,34 @@ internal sealed class NumberGameGuestTalk(Random random)
         var board = state.Round.Table.Board;
         var over = ball * 2 > board.Balls;
         var odd = ball % 2 == 1;
-        if (random.NextDouble() < ReadChance * pace && Rested(guests, now) is { } reader)
+        if (random.NextDouble() < ReadShare * lines && Rested(guests, now) is { } reader)
         {
-            Later(reader, NumberGameGuestTopic.Ball, ball, string.Empty);
+            Later(reader, NumberGameGuestTopic.Ball, string.Empty);
         }
 
-        if (random.NextDouble() < WonChance * pace && Rested(guests, now) is { } winner)
+        if (random.NextDouble() < WonShare * lines && Rested(guests, now) is { } winner)
         {
-            Later(winner, NumberGameGuestTopic.Won, ball, Won(ball, over, odd));
+            Later(winner, NumberGameGuestTopic.Won, Won(ball, over, odd));
         }
 
-        if (random.NextDouble() < LostChance * pace && Rested(guests, now) is { } loser)
+        if (random.NextDouble() < LostShare * lines && Rested(guests, now) is { } loser)
         {
-            Later(loser, NumberGameGuestTopic.Lost, ball, Lost(ball, over, odd, board));
+            Later(loser, NumberGameGuestTopic.Lost, Lost(ball, over, odd, board));
         }
 
-        void Later(CrowdName guest, NumberGameGuestTopic topic, int said, string gate)
+        void Later(CrowdName guest, NumberGameGuestTopic topic, string gate)
         {
             var due = now + Between(2, 9);
-            Keep(new Thought(due, due + TooLate, guest, topic, said, gate, over, odd));
+            Keep(new Thought(due, due + TooLate, guest, topic, new NumberGameGuestTold(TableWord(state), gate, ball, over, odd)));
         }
     }
 
     // A guest names what it is about to play, on a window with room left.
-    private void Call(IReadOnlyList<NumberGameRoundState?> tables, IReadOnlyList<CrowdName> guests, DateTimeOffset now)
+    private void Call(IReadOnlyList<NumberGameRoundState> tables, IReadOnlyList<CrowdName> guests, DateTimeOffset now)
     {
         var due = now + Between(1, 3);
         var open = tables
-            .Where(state => state?.Open is { } window && window.ClosesAt - due > CallsEnd)
-            .Select(state => state!)
+            .Where(state => state.Open is { } window && window.ClosesAt - due > CallsEnd)
             .ToList();
         if (open.Count == 0 || Rested(guests, now) is not { } guest)
         {
@@ -211,11 +162,11 @@ internal sealed class NumberGameGuestTalk(Random random)
         var pool = state.Pool;
         var gate = random.Next(3) switch
         {
-            0 => random.Next(2) == 0 ? "Tài" : "Xỉu",
-            1 => random.Next(2) == 0 ? "Chẵn" : "Lẻ",
+            0 => random.Next(2) == 0 ? "tài" : "xỉu",
+            1 => random.Next(2) == 0 ? "chẵn" : "lẻ",
             _ => Free(pool, board).ToString(CultureInfo.InvariantCulture),
         };
-        Keep(new Thought(due, window.ClosesAt - CallsEnd, guest, NumberGameGuestTopic.Call, Ball: 0, gate, Over: false, Odd: false));
+        Keep(new Thought(due, window.ClosesAt - CallsEnd, guest, NumberGameGuestTopic.Call, new NumberGameGuestTold(TableWord(state), gate)));
     }
 
     // The lines whose moment came, worded now, in words nobody used of late.
@@ -233,7 +184,8 @@ internal sealed class NumberGameGuestTalk(Random random)
                 continue;
             }
 
-            if (Words(thought) is not { } words || _said.ContainsKey(ChatHand.KeyOf(words)))
+            if (NumberGameGuestLines.Say(thought.Topic, thought.Told, thought.Guest.PlayerId, random) is not { } words
+                || _said.ContainsKey(ChatHand.KeyOf(words)))
             {
                 continue;
             }
@@ -247,28 +199,6 @@ internal sealed class NumberGameGuestTalk(Random random)
         }
 
         return said;
-    }
-
-    private string? Words(Thought thought)
-    {
-        var pool = thought.Topic switch
-        {
-            NumberGameGuestTopic.Call => CallLines,
-            NumberGameGuestTopic.Ball => BallLines,
-            NumberGameGuestTopic.Won => WonLines,
-            NumberGameGuestTopic.Lost => LostLines,
-            _ => IdleLines,
-        };
-        var form = pool[random.Next(pool.Length)];
-        var ball = thought.Ball.ToString(CultureInfo.InvariantCulture);
-        var tail = thought.Over ? thought.Odd ? "tài lẻ" : "tài chẵn" : thought.Odd ? "xỉu lẻ" : "xỉu chẵn";
-        var words = thought.Topic switch
-        {
-            NumberGameGuestTopic.Ball => string.Format(CultureInfo.InvariantCulture, form, ball, tail),
-            NumberGameGuestTopic.Idle => form,
-            _ => string.Format(CultureInfo.InvariantCulture, form, thought.Gate),
-        };
-        return string.IsNullOrWhiteSpace(words) ? null : words;
     }
 
     private void Keep(Thought thought)
@@ -372,17 +302,22 @@ internal sealed class NumberGameGuestTalk(Random random)
         }
     }
 
+    /// <summary>The table as players type it: "turbo", "mini 2".</summary>
+    private static string TableWord(NumberGameRoundState state) =>
+        state.Round.Table.ClientName.Replace(" Game", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+
     private static string Won(int ball, bool over, bool odd) =>
-        (ball % 3) switch { 0 => ball.ToString(CultureInfo.InvariantCulture), 1 => over ? "Tài" : "Xỉu", _ => odd ? "Lẻ" : "Chẵn" };
+        (ball % 3) switch { 0 => ball.ToString(CultureInfo.InvariantCulture), 1 => over ? "tài" : "xỉu", _ => odd ? "lẻ" : "chẵn" };
 
     private static string Lost(int ball, bool over, bool odd, NumberGameBoard board) =>
         (ball % 3) switch
         {
             0 => (ball % board.Balls) + 1 is var other and > 0 ? other.ToString(CultureInfo.InvariantCulture) : "1",
-            1 => over ? "Xỉu" : "Tài",
-            _ => odd ? "Chẵn" : "Lẻ",
+            1 => over ? "xỉu" : "tài",
+            _ => odd ? "chẵn" : "lẻ",
         };
 
+    /// <summary>A line to say from <see cref="Due"/> until <see cref="Until"/>.</summary>
     private readonly record struct Thought(
-        DateTimeOffset Due, DateTimeOffset Until, CrowdName Guest, NumberGameGuestTopic Topic, int Ball, string Gate, bool Over, bool Odd);
+        DateTimeOffset Due, DateTimeOffset Until, CrowdName Guest, NumberGameGuestTopic Topic, NumberGameGuestTold Told);
 }

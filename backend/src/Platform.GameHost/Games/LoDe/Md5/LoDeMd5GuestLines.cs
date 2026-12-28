@@ -143,10 +143,10 @@ internal static class LoDeMd5GuestLines
             var line = topic switch
             {
                 LoDeMd5Topic.Call => Of(FormsOfCall(told.Call!.Kind), told.Call, random),
-                LoDeMd5Topic.Won => slang ? Expanded(Pick(SlangWon, random), random) : Won(told.Call!, told.Outcome!, random),
-                LoDeMd5Topic.Lost => slang ? Expanded(Pick(SlangLost, random), random) : Lost(told.Call!, told.Outcome!, told.Sheet!, random),
+                LoDeMd5Topic.Won => slang ? ChatForms.Line(SlangWon, random) : Won(told.Call!, told.Outcome!, random),
+                LoDeMd5Topic.Lost => slang ? ChatForms.Line(SlangLost, random) : Lost(told.Call!, told.Outcome!, told.Sheet!, random),
                 LoDeMd5Topic.Sheet => Sheet(told.Sheet!, random),
-                _ => Expanded(Pick(slang ? SlangIdle : lateNight && random.Next(6) == 0 ? Night : Idle, random), random),
+                _ => ChatForms.Line(slang ? SlangIdle : lateNight && random.Next(6) == 0 ? Night : Idle, random),
             };
             // A line with a number of its own is of a draw: which stream's, when it is not the minute's.
             if (stream.Length > 0 && line.Any(char.IsAsciiDigit))
@@ -157,7 +157,7 @@ internal static class LoDeMd5GuestLines
             line = hand.Write(line, random);
             if (random.Next(100) < 14)
             {
-                line += Pick(topic == LoDeMd5Topic.Lost ? SadTails : GladTails, random);
+                line += ChatForms.Pick(topic == LoDeMd5Topic.Lost ? SadTails : GladTails, random);
             }
 
             if (line.Length is > 0 and <= MostLength && line.Count(char.IsAsciiDigit) <= MostDigits)
@@ -229,20 +229,20 @@ internal static class LoDeMd5GuestLines
         switch (random.Next(10))
         {
             case < 4:
-                return Special(Expanded(Pick(SheetSpecial, random), random), sheet.Special);
+                return Special(ChatForms.Line(SheetSpecial, random), sheet.Special);
             case < 7 when lo.GroupBy(number => number, StringComparer.Ordinal).Where(group => group.Count() > 1).ToList() is { Count: > 0 } twice:
                 var most = twice.Max(group => group.Count());
                 var best = twice.Where(group => group.Count() == most).ToList();
-                return Expanded(Pick(SheetTwice, random), random)
+                return ChatForms.Line(SheetTwice, random)
                     .Replace("{x}", best[random.Next(best.Count)].Key, StringComparison.Ordinal).Replace("{k}", Number(most), StringComparison.Ordinal);
             case 7 when Digits.Where(digit => lo.All(number => number[0] != digit)).ToList() is { Count: > 0 } heads:
-                return Expanded(Pick(SheetSilentHead, random), random).Replace("{d}", heads[random.Next(heads.Count)].ToString(), StringComparison.Ordinal);
+                return ChatForms.Line(SheetSilentHead, random).Replace("{d}", heads[random.Next(heads.Count)].ToString(), StringComparison.Ordinal);
             case 8 when Digits.Where(digit => lo.All(number => number[1] != digit)).ToList() is { Count: > 0 } tails:
-                return Expanded(Pick(SheetSilentTail, random), random).Replace("{d}", tails[random.Next(tails.Count)].ToString(), StringComparison.Ordinal);
+                return ChatForms.Line(SheetSilentTail, random).Replace("{d}", tails[random.Next(tails.Count)].ToString(), StringComparison.Ordinal);
             case 9 when Digits.Where(digit => lo.Count(number => number[0] == digit) >= 6).ToList() is { Count: > 0 } loud:
-                return Expanded(Pick(SheetLoudHead, random), random).Replace("{d}", loud[random.Next(loud.Count)].ToString(), StringComparison.Ordinal);
+                return ChatForms.Line(SheetLoudHead, random).Replace("{d}", loud[random.Next(loud.Count)].ToString(), StringComparison.Ordinal);
             default:
-                return Expanded(Pick(SheetNumber, random), random).Replace("{x}", lo[random.Next(lo.Count)], StringComparison.Ordinal);
+                return ChatForms.Line(SheetNumber, random).Replace("{x}", lo[random.Next(lo.Count)], StringComparison.Ordinal);
         }
     }
 
@@ -257,7 +257,7 @@ internal static class LoDeMd5GuestLines
         return came.Count > 0 ? came[random.Next(came.Count)] : null;
     }
 
-    private static string Of(string[] forms, LoDeCall call, Random random) => Expanded(Pick(forms, random), random)
+    private static string Of(string[] forms, LoDeCall call, Random random) => ChatForms.Line(forms, random)
         .Replace("{n}", call.Numbers[0], StringComparison.Ordinal)
         .Replace("{m}", call.Numbers[^1], StringComparison.Ordinal);
 
@@ -266,19 +266,5 @@ internal static class LoDeMd5GuestLines
         .Replace("{h}", special[^2].ToString(), StringComparison.Ordinal)
         .Replace("{t}", special[^1].ToString(), StringComparison.Ordinal);
 
-    // (a|b|): one of them, the innermost first.
-    private static string Expanded(string form, Random random)
-    {
-        while (form.IndexOf(')', StringComparison.Ordinal) is >= 0 and var close)
-        {
-            var open = form.LastIndexOf('(', close);
-            form = string.Concat(form.AsSpan(0, open), Pick(form[(open + 1)..close].Split('|'), random), form.AsSpan(close + 1));
-        }
-
-        return form;
-    }
-
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
-
-    private static string Pick(string[] pool, Random random) => pool[random.Next(pool.Length)];
 }

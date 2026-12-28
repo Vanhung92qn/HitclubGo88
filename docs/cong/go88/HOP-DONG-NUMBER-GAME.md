@@ -504,14 +504,18 @@ Phong bì `["6","MiniGame","numberGameChatPlugin",{cmd,…}]` (NCH:21-51).
 
 Công tắc `NumberGame:Bots:Enabled` — master viết thẳng trong `deploy/compose.portal.yml` (`NumberGame__Bots__Enabled: "true"`, không
 ở `.env`; `DeployConsistencyTests` ghim dòng đó), chỉ gamehost đọc. Hàng cài đặt bot của game 609 (V901: 40 khách, mỗi người 10 phút, ngày
-dùng chung, đỉnh 100, `bet_percent` 3, chat 240 dòng/giờ, `talk_unwatched` **false**, 14 dòng lịch sử — bằng `NumberGameChat.HistoryLines`;
+dùng chung, đỉnh 100, `bet_percent` 3, chat 240 dòng/giờ và im khi không ai xem — V1128 (chủ dự án 29/12: mở ra không thấy chat) đổi thành
+nói liên tục, 600 dòng/giờ lúc đông —, 14 dòng lịch sử, bằng `NumberGameChat.HistoryLines`;
 40 khách × 10 phút = 80 chỗ, 0,0032 kho tên, trần 0,5). Ba điều cố định:
 
 - **Vé của khách chỉ được KỂ, không ghi đâu cả**: không cược, không dòng ván, không ký quỹ, không bút toán — Number Game là nhà cái
   đối ứng nên tiền người chơi không phụ thuộc tiền ai khác (khuôn `BauCuaVirtualTable`). Lịch sử hộp chat (1305) vì thế chỉ có vé của
   **người thật**.
-- **Không vẽ gì khi không ai xem**: host chỉ rút vé và nói khi có trang 609 đang nghe nó (`NumberGameChat.Listening`), nên host không
-  có người chơi 609 thì không đọc bàn, không tốn gì. Hạt giống `talk_unwatched = false` nói đúng điều mã làm.
+- **Vé chỉ vẽ khi có người xem** (`NumberGameChat.Listening`): nó không được giữ ở đâu. **Chat thì nói cả khi không ai xem**
+  (`talk_unwatched`): phòng giữ 50 dòng gần nhất và khung 1305 gửi lại khi mở màn, nên người mới vào thấy phòng đang trò chuyện.
+- **Câu chat** (`NumberGameGuestLines`): ghép từ mảnh như Keno, mỗi khách một kiểu gõ (`ChatHand`), tối đa 40 ký tự, không lặp trong 10 phút.
+  Sáu bàn chung một phòng chat nên câu đọc bi thường kèm tên bàn ("mini 2 ra 33"): màn chỉ hiện một bàn, đọc bi của bàn khác mà không nói tên
+  thì người xem tưởng sai. Sáu bàn ra mười bi mỗi phút; chỉ khoảng một nửa số câu nói về bi, còn lại gọi cửa và nói vu vơ.
 - **Bảng "Vé cược" giữ 8 hàng**: `addVecuocOnChat` xoá hàng cũ nhất khi đã đủ 8 (`NumberGameController.ts:696-699`, cả hai client) ⇒ vé
   của khách đẩy vé cũ ra khỏi bảng. Phép kiểm phải tìm vé **theo tên**, không bao giờ theo "bảng dài thêm một hàng" (e2e bước 6 từng
   đếm như vậy và đỏ ngay khi có khách ảo). Tên dài hơn 8 ký tự bị cắt còn `8 ký tự + "…"` (`:683-685`).

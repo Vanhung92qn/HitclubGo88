@@ -148,11 +148,11 @@ internal static class AviatorClassicChatLines
         var hand = ChatHand.Of(playerId);
         for (var attempt = 0; attempt < 6; attempt++)
         {
-            var form = Pick(FormsOf(talk, told, hand.Slang && random.Next(100) < 35, jackpot, lateNight, random), random);
-            var line = hand.Write(Filled(Expanded(form, random), talk, told, random), random);
+            var form = ChatForms.Line(FormsOf(talk, told, hand.Slang && random.Next(100) < 35, jackpot, lateNight, random), random);
+            var line = hand.Write(Filled(form, talk, told, random), random);
             if (random.Next(100) < 14)
             {
-                line += Pick(talk == AviatorClassicTalk.Lost ? SadTails : GladTails, random);
+                line += ChatForms.Pick(talk == AviatorClassicTalk.Lost ? SadTails : GladTails, random);
             }
 
             if (line.Length is > 0 and <= MostLength)
@@ -184,19 +184,6 @@ internal static class AviatorClassicChatLines
         AviatorClassicTalk.Lost => slang ? SlangBad : told.Rate < EarlyRate && random.Next(3) > 0 ? LostAtOnceForms : LostForms,
         _ => slang ? SlangIdle : lateNight && random.Next(6) == 0 ? NightForms : jackpot && random.Next(7) == 0 ? JackpotForms : IdleForms,
     };
-
-    // (a|b|): one of them, the innermost first.
-    private static string Expanded(string form, Random random)
-    {
-        while (form.IndexOf(')', StringComparison.Ordinal) is >= 0 and var close)
-        {
-            var open = form.LastIndexOf('(', close);
-            var pieces = form[(open + 1)..close].Split('|');
-            form = string.Concat(form.AsSpan(0, open), Pick(pieces, random), form.AsSpan(close + 1));
-        }
-
-        return form;
-    }
 
     private static string Filled(string line, AviatorClassicTalk talk, AviatorClassicTold told, Random random) => line
         .Replace("{s}", Money(told.Stake, random), StringComparison.Ordinal)
@@ -234,10 +221,8 @@ internal static class AviatorClassicChatLines
         var rest = amount % 1_000_000 / 100_000;
         return rest > 0
             ? string.Create(CultureInfo.InvariantCulture, $"{millions}tr{rest}")
-            : string.Create(CultureInfo.InvariantCulture, $"{millions}{Pick(["tr", " củ", "m"], random)}");
+            : string.Create(CultureInfo.InvariantCulture, $"{millions}{ChatForms.Pick(["tr", " củ", "m"], random)}");
     }
-
-    private static string Pick(string[] pool, Random random) => pool[random.Next(pool.Length)];
 }
 
 /// <summary>

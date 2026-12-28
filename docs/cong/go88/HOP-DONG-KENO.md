@@ -427,13 +427,15 @@ Phong bì `["6","MiniGame","kenoChatPlugin",{cmd,…}]` (KCH:19-49; `HOP-DONG-TA
 Trước đó Keno là bàn đông người duy nhất còn trống: ngăn "CƯỢC MỚI" và "CHAT" chỉ có chính người chơi. Khuôn: Number Game 609
 (`HOP-DONG-NUMBER-GAME.md` §6.1). Công tắc `Keno:TwentyOfEighty:Bots:Enabled`, viết thẳng trong `deploy/compose.portal.yml`
 (`DeployConsistencyTests` ghim dòng đó); chỉ gamehost đọc. Dòng cài đặt bot của 2415 là V1126: 40 khách, mỗi người 10 phút, ngày dùng
-chung, `bet_percent` 25 (khoảng mười vé một ván lúc đông), chat 240 dòng một giờ, `talk_unwatched` tắt; 0,0032 kho tên.
+chung, `bet_percent` 25 (khoảng mười vé một ván lúc đông), 0,0032 kho tên. Chat: V1126 cho 240 dòng một giờ và im khi không ai xem;
+V1128 (chủ dự án 29/12: mở ra không thấy chat) cho nói liên tục, 600 dòng một giờ lúc đông, như các bàn đời B khác.
 
 - **Vé của khách chỉ được KỂ** (khung 1212, `KenoTwentyOfEightyChat.TellGuest`): không cược, không dòng ván, không ký quỹ, không bút toán.
   Nhà cái trả từ vốn nhà nên tiền người chơi không phụ thuộc tiền ai khác. Lịch sử 1205 chỉ có vé của người thật.
 - Vé rơi rải từ S+6 (client mở cửa cược ở S+5) tới S+37 (khoá ở S+40), nhiều nhất 14 một ván: bảng của client giữ 14 dòng (KC:726).
   Một phần tư số người đặt thêm một cửa ở nhóm khác; không ai đặt Tài lẫn Xỉu.
-- **Không vẽ gì khi không ai xem** (`KenoTwentyOfEightyChat.Listening`): host không có người mở màn Keno thì không đọc bàn, không nói.
+- **Vé chỉ vẽ khi có người xem** (`KenoTwentyOfEightyChat.Listening`): nó không được giữ ở đâu. **Chat thì nói cả khi không ai xem**
+  (`talk_unwatched`): phòng giữ 50 dòng gần nhất, khung 1205 gửi 14 dòng khi mở màn, nên người mới vào thấy phòng đang trò chuyện.
 - **Câu chat** (`KenoTwentyOfEightyGuestLines`, `…GuestTalk`): gọi cửa mình vừa đặt, đọc tổng vừa ra, báo ăn hay trượt đúng như ván trả, thấy
   tài / xỉu / chẵn / lẻ bệt từ ba ván; mỗi người một kiểu gõ (`ChatHand`). Không câu nào lặp trong 10 phút, tối đa 40 ký tự (ô nhập của client).
 - 🔴 Bi nằm trong dòng ván từ lúc khoá, ba giây trước khi công bố (§3.4): khách chỉ đọc bi của ván đã TRẢ, và chỉ nói sau đó 5 giây, khi bi đã

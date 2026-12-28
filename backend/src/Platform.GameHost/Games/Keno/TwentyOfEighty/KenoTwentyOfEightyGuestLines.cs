@@ -122,10 +122,10 @@ internal static class KenoTwentyOfEightyGuestLines
                 KenoTwentyOfEightyTopic.Lost => slang ? SlangLost : Lost,
                 _ => slang ? SlangIdle : lateNight && random.Next(6) == 0 ? Night : Idle,
             };
-            var line = hand.Write(Filled(Expanded(Pick(forms, random), random), told), random);
+            var line = hand.Write(Filled(ChatForms.Line(forms, random), told), random);
             if (random.Next(100) < 14)
             {
-                line += Pick(topic == KenoTwentyOfEightyTopic.Lost ? SadTails : GladTails, random);
+                line += ChatForms.Pick(topic == KenoTwentyOfEightyTopic.Lost ? SadTails : GladTails, random);
             }
 
             if (line.Length is > 0 and <= MostLength)
@@ -209,19 +209,5 @@ internal static class KenoTwentyOfEightyGuestLines
         return line.Replace("{a}", Money(told.Amount), StringComparison.Ordinal).Replace("{k}", Number(told.Count), StringComparison.Ordinal);
     }
 
-    // (a|b|): one of them, the innermost first.
-    private static string Expanded(string form, Random random)
-    {
-        while (form.IndexOf(')', StringComparison.Ordinal) is >= 0 and var close)
-        {
-            var open = form.LastIndexOf('(', close);
-            form = string.Concat(form.AsSpan(0, open), Pick(form[(open + 1)..close].Split('|'), random), form.AsSpan(close + 1));
-        }
-
-        return form;
-    }
-
     private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
-
-    private static string Pick(string[] pool, Random random) => pool[random.Next(pool.Length)];
 }

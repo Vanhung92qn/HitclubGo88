@@ -83,9 +83,9 @@ internal sealed class NumberGameCrowd(NumberGameBotOptions options, CrowdTimelin
 /// (<see cref="NumberGameGuestTalk"/>), on every host — a page is told by the host it is on, so each host shows its own room, as Lô Đề
 /// Siêu Tốc's guests do. A ticket is told and nothing else: no bet, no row, no escrow, no ledger entry (§6).
 /// <para>
-/// 🔴 Nothing is drawn while no page of this game listens here (<see cref="NumberGameChat.Listening"/>): the tickets would be seen by
-/// nobody and are kept nowhere, and the seed of this game's settings says the guests do not talk to an empty room either
-/// (<c>talk_unwatched</c> false) — so a host with no player on 609 reads nothing and says nothing.
+/// The tickets are drawn only while a page of this game listens here (<see cref="NumberGameChat.Listening"/>): nobody else would see them
+/// and they are kept nowhere. The lines go on without one, as every other room's do (<c>talk_unwatched</c>, V1128): the chat keeps the last
+/// of them, so whoever opens the page finds a room in conversation and not an empty box (the owner, 2026-12-29).
 /// </para>
 /// Decoration: a look that fails is logged now and then, and the loop goes on.
 /// </summary>

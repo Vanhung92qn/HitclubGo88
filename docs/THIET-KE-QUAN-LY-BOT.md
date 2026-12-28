@@ -189,7 +189,8 @@ Admin không tham chiếu GameHost (`Platform.Admin.csproj:10-18`) nhưng **đư
 
 ### 7.2 Thay đổi
 - Bỏ cổng "không ai xem" ở 14 chatter (núm `talk_unwatched`, mặc định bật). Chatter chạy theo nhịp người kể vốn chạy mọi lúc — chi phí
-  là vài dòng vào hàng đợi RAM khi không có socket.
+  là vài dòng vào hàng đợi RAM khi không có socket. 🔴 Game mới để `talk_unwatched` bật: Keno 2415 và Number Game 609 từng gieo tắt nên chủ dự
+  án mở ra thấy phòng chat trống (29/12); V1128 bật lại.
 - Người mới nhận **N dòng gần nhất** (núm `history_lines`, mặc định theo bộ đệm hiện có). Xóc Đĩa 9/14 và Bầu Cua 12/16 chưa có lịch sử:
   đọc mã client — có lệnh lịch sử thì trả theo lệnh, không thì **kể lại N dòng như khung chat thường** ngay sau khi vào bàn (bài e2e cả
   MessagePack và JSON, CLAUDE.md §4).
@@ -443,8 +444,11 @@ Game mới chỉ cần dòng có bốn núm đó, thêm một dòng ở `SimmsJs
 - Tab "Săn hũ" (Tài Xỉu 100, Xóc Đĩa 2009, Bầu Cua 2012, Tài Xỉu Live 2305, Baccarat Live 324, Tài Xỉu Jackpot 327) có người ảo riêng, khác
   người của "Tổng thắng": tổng bằng một phần tư, mỗi 2–6 giờ nhích một lần, không gắn với lần nổ thật (`CrowdTopBoard.Jackpots`).
 - Dòng của người thật đọc tối đa 10 giây một lần mỗi bảng (`RankingReads`).
-- Game có lịch sử nổ hũ ảo (199, 2202, 206): người nổ hũ hôm nay thay chỗ một người cuối bảng từ đầu ngày, và tiền hũ cộng vào đúng lúc nổ
-  (`CrowdTopDay.With`). Vì vậy tên trong lịch sử nổ hũ luôn có trên bảng cùng ngày, với số không nhỏ hơn.
+- Game có lịch sử nổ hũ ảo (199, 2202, 206, 608): người nổ hũ hôm nay thay chỗ một người cuối bảng từ đầu ngày, và tiền hũ cộng vào đúng lúc
+  nổ (`CrowdTopDay.With`). Vì vậy tên trong lịch sử nổ hũ luôn có trên bảng cùng ngày, với số không nhỏ hơn. Hai game có hũ theo mức cược mà
+  không phải slot (Trên Dưới 206, Plinko 608) chung lớp `CrowdPops`.
+- 🔴 Bảng đi đường riêng thì không tự có người ảo: Bầu Cua Mini 4012 hỏi `action/5998/getTopWinnersInfo` ở gamehost nên trống tới 29/12, nay
+  trộn bằng `BauCuaMiniVirtualTop`. Game mới có popup top của riêng nó thì phải trộn ở chính chỗ trả lời ấy.
 
 ---
 
