@@ -1417,3 +1417,10 @@ và đưa ô Kho Báu Aztec về lại diện bảo trì. Commit client `cf12b72
 
 **Đã vá ở nguồn, chưa build, chưa phát hành.** `9dfb68d73` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelGroupController.ts:306`, `:559` và `T784/C6_AZTEC_ReelMotorBase.ts:567`. Người chơi không thấy khác.
 Lỗi, số đo, chỗ chưa vá: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — hình tiếng Việt của bốn slot v3 (28/12, phiếu 04), sau bản build `cf12b7261`
+
+**Chủ duyệt 28/12. Đã vá ở nguồn, chưa build, chưa phát hành.** `c1a3fccdb` + `ddde7a18a` trên `portal/hitclub-m1` (chưa push), nằm sau AZ3. 41 tệp `.fire` và `.prefab` của 9697, 9710, 9775, 9809 (gid 632, 631, 634, 633), giống Go88 từng tệp.
+
+- Người chơi thấy khác: chữ trong hình của bốn game đổi sang tiếng Việt, hộp thông báo của 9809 và 9775 hiện đủ dấu.
+- Đã mở từng bảng trên Preview của cổng này: 0 hình trống, 0 chữ thiếu, 0 lỗi. Danh sách chỗ còn tiếng Anh, cách kiểm, việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).

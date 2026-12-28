@@ -2720,6 +2720,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - **Hàm đổi cỡ của sảnh sống lâu hơn sảnh** và ném `reading 'width'` trên bàn Ktek khi cửa sổ qua mốc 13:6. Đã vá: RS1, mục kế tiếp.
 - **Bốn slot v3 (9697, 9710, 9775, 9809) hiện chữ tiếng Anh dù có sẵn bộ hình tiếng Việt.** `LocalizationLoader<game>` thay hình bằng cách móc vào bộ tải của Cocos 2.1; 2.4 không gọi móc đó (`Ext/cc-loader-213-compat.js`, mục 5). Số phần tử trên bàn đáng lẽ được thay: 51, 43, 11 và 55 (9809, 9710, 9697, 9775).
   Ở 9809 và 9775, phông của hộp thông báo không có chữ có dấu, nên câu tiếng Việt bị mất chữ: "Xác thực tài khoản thất bại." hiện thành "XC THC TI KHON THT BI.". Phông đủ dấu của 9809 có sẵn trong gói.
+  Đã vá ở nguồn, chưa build: mục "hình tiếng Việt của bốn slot v3" ở cuối tệp.
 
 ### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `7bbb6903e`
 
@@ -2758,7 +2759,7 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 - **Engine**: 420 trên 422 module trùng byte. Module âm thanh khác đúng hai dòng của AU1. Module `deserialize-compiled` khác chữ nhưng tương đương: công cụ nén mỗi lần dựng đặt tên biến khác, và ở Go88 còn thay hằng số vào thẳng. Đưa về
   cùng dạng thì hai bản trùng nhau; bốn thay đổi cố ý đều bị phép so bắt (`dot-y/engine-module-equal.mjs` của làn, ngoài repo).
 - Bước đổi tên sáu tệp hình đã chạy trước khi làm bảng băm; bảng băm tính lại lần hai trùng; chạy thử phát hành (`tools/client_release.py`, thử khô) qua ở cả hai cổng. Hai FAIL của phép kiểm sau build là hai mục đã biết.
-- **Hình tiếng Việt của bốn slot v3 không nằm trong bản này**: ở nhánh riêng `portal/hitclub-vi-ktek` và `portal/go88-vi-ktek`, chờ chủ quyết.
+- **Hình tiếng Việt của bốn slot v3 không nằm trong bản này**: ở nhánh riêng `portal/hitclub-vi-ktek` và `portal/go88-vi-ktek`. Chủ duyệt 28/12, đã gộp vào nguồn: mục cuối tệp.
 
 **Chơi thử trên chính hai bản, máy chủ thật ở máy, mỗi lúc một trình duyệt** (mã server main `7e991754b`):
 
@@ -2871,3 +2872,32 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 - **Chơi bình thường không bị chặn**: bản sao của `go88-2812c` có thêm AZ3, `aztec-flow` với máy chủ thật 46 PASS, 0 FAIL.
 - **Chưa vá**: `SpinController`, `WinAnimation`, `PopupResult` còn gọi âm thanh mà chỉ hỏi manager có tồn tại. Chưa thấy chỗ nào trong đó ném lỗi.
 - **Chưa kiểm**: bản build thật. Khi có, bỏ dòng `playSfx` khỏi danh sách `TEARDOWN` của `e2e/genb-aztec-flow.mjs` rồi chạy lại.
+
+### Vá chờ gói kế tiếp — hình tiếng Việt của bốn slot v3 (28/12, phiếu 04), sau bản build `661ff3822`
+
+**Chủ duyệt 28/12. Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `8b1227687` + `def0d1e73`, Hitclub `c1a3fccdb` + `ddde7a18a` (chưa push), nằm sau AZ3.
+Bốn game: Nhịp Điệu Sân Cỏ 631 (9710), Thỏ Ngố 632 (9697), Khủng Long 633 (9809), Sư Tử Hộ Vệ 634 (9775).
+
+- **Người chơi thấy khác**: chữ nằm trong hình đổi sang tiếng Việt ở màn mở, nút, bảng miễn phí, thắng lớn, hũ, bảng luật, lịch sử, cài đặt. Hộp thông báo của 9809 và 9775 hiện đủ dấu.
+- **Vá**: 41 tệp `.fire` và `.prefab` mỗi cổng (9697: 17, 9710: 11, 9775: 5, 9809: 8), chỉ đổi hình, phông, hoạt hình mà từng chỗ trỏ tới; không đổi mã. Hình lấy từ bộ tiếng Việt có sẵn trong gói của nhà làm game, khớp theo mã node của cảnh `g<game>-VI`.
+  Bốn game ở hai cổng giống nhau từng tệp.
+- **Thiếu của lượt đổi đầu, đã bù ở `def0d1e73` / `ddde7a18a`**, thấy khi mở từng bảng:
+  - 9697, lịch sử cược và lịch sử hũ: hàng tiêu đề bị kéo giãn ra cả bảng. Khung tiếng Việt là hình chín mảnh, phải đặt `_type` 1 và `_sizeMode` 0.
+  - 9697, nút quay: còn "HOLD FOR AUTO", "CLICK TO STOP"; nay "GIỮ ĐỂ TỰ QUAY", "BẤM ĐỂ DỪNG".
+  - 9775, nút xác nhận mua và nút chi tiết ở lịch sử: hiện hình tiếng Anh trong khung hình đầu rồi mới đổi.
+
+**Còn tiếng Anh vì bộ tiếng Việt không có hình đó** (giữ hình cũ, không chỗ nào trống). Ở cả bốn game: ký hiệu WILD, SCATTER và chữ JACKPOT trong hình nổ hũ.
+
+| Game | Chỗ còn tiếng Anh |
+|---|---|
+| 9697 | "25 LINES" trên khung; tên trang luật FREE GAME, JACKPOT; nhãn FREE GAME, JACKPOT ở chi tiết cược |
+| 9710 | Tên trang luật MASCOT WILDS, JACKPOT; nhãn FREE GAME, JACKPOT; tên linh vật MAPLE, ZAYU, CLUTCH |
+| 9775 | Tên trang luật GIGABLOX, RE-SPINS, FREE GAME, JACKPOT; nhãn NORMAL, FREE GAME, JACKPOT |
+| 9809 | Tên trang luật WILD; nhãn NORMAL, FREE GAME |
+
+**Đã kiểm trên Preview hai cổng, không có máy chủ** (`vi-panels.mjs`, `vi-extra.mjs` của làn, ngoài repo): mở từng bảng có chữ, mọi trang luật, thắng lớn ba bậc, hũ, chụp rồi xem bằng mắt.
+
+- Khoảng 235 ảnh mỗi cổng: 0 hình trống, 0 chữ thiếu trong phông, 0 lỗi. Trả phông cũ vào hộp thông báo thì phép kiểm báo "lacks áựàảấạ", gỡ một hình thì báo "no picture".
+- Cỡ hình: cỡ ghi trong tệp khác cỡ của hình tiếng Việt ở khoảng 80 chỗ, nhưng lúc chạy hình tự lấy cỡ của nó. Đo lúc chạy, không kết luận từ con số trong tệp.
+- **Có đủ trong gói**: trên hai bản `*-2812c`, 318 hình, phông, chất liệu, hoạt hình mà bộ tiếng Việt trỏ tới đều tải được theo mã và lên hình; một mã giả thêm vào thì bị báo thiếu.
+- **Chưa kiểm**: bản build có các vá này, ván thật với máy chủ trên hình mới, điện thoại.
