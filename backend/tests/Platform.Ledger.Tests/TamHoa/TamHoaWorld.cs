@@ -71,10 +71,14 @@ internal sealed class TamHoaWorld
         await Store.OpenAsync(lease, cancellationToken) ?? throw new InvalidOperationException("The round did not open.");
 
     /// <summary>Closes a round taking bets: its close time moved into the past first.</summary>
-    public async Task<TamHoaClose> CloseAsync(TamHoaLease lease, long roundId, CancellationToken cancellationToken = default)
+    public Task<TamHoaClose> CloseAsync(TamHoaLease lease, long roundId, CancellationToken cancellationToken = default) =>
+        CloseAsync(lease, roundId, JackpotClose.Nothing, cancellationToken);
+
+    /// <summary>As the other, with what the virtual table showed by the close.</summary>
+    public async Task<TamHoaClose> CloseAsync(TamHoaLease lease, long roundId, JackpotClose? shown, CancellationToken cancellationToken = default)
     {
         await ShiftAsync(roundId, PastClose, cancellationToken);
-        var close = await Store.CloseAsync(lease, roundId, cancellationToken);
+        var close = await Store.CloseAsync(lease, roundId, shown, cancellationToken);
         Assert.True(close.Closed);
         return close;
     }

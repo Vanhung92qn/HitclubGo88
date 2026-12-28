@@ -281,8 +281,8 @@ internal sealed class TamHoaJackpotHistoryCommand(TamHoaNarrator narrator) : IZo
 }
 
 /// <summary>
-/// 11016 <c>{pS, pI}</c> (DMM:37-42; DPL:49-68; DRH:64-71): page <c>pI</c> (from 0) of <c>pS</c> players at the table, the richest first
-/// (§6.6). Always answered.
+/// 11016 <c>{pS, pI}</c> (DMM:37-42; DPL:49-68; DRH:64-71): page <c>pI</c> (from 0) of the players at the table, the richest first, <c>pS</c> a
+/// page but no more than the client draws (<see cref="TamHoaWire.MostPerPage"/>; §6.6). Always answered.
 /// </summary>
 internal sealed class TamHoaPlayersCommand(TamHoaNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
 {

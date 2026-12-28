@@ -41,8 +41,12 @@ public static class TamHoaWire
     /// <summary><c>tFP</c>: the result shows this long after 11006 (<c>timePayOut = 28</c>, DWC:129, 448-450).</summary>
     public const long ShowMilliseconds = 28_000;
 
-    /// <summary>The players a 11016 page holds at most, whatever the client asks: it asks 25 (DPL:49-68; contract §6.6, TH3).</summary>
-    public const int MostPerPage = 25;
+    /// <summary>
+    /// The players a 11016 page holds at most: the rows the client draws on one and counts its pages by (<c>DW_PopupPlayerList.prefab:973</c>),
+    /// though it asks 25 (DPL:49-68). Pages of 25 would leave every twenty-fifth player out and its last page empty now and then — an empty page
+    /// it cannot leave (contract §6.6, TH3).
+    /// </summary>
+    public const int MostPerPage = 24;
 
     /// <summary>The paid rounds a table's <c>htr</c> carries: the client shows the last 98 (DPS:21-31; contract §6.8).</summary>
     public const int HistoryShown = 100;

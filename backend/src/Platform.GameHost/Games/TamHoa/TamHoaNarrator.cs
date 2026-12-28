@@ -24,9 +24,10 @@ namespace Platform.GameHost.Games.TamHoa;
 /// result — the gate, the round's string, its key, the jackpot's reels — before that 11006 (§7): the result is drawn at the open and lies in
 /// the database through the betting, but the store hands a round's <see cref="TamHoaRoundRecord.Reveal"/> over only once it is settled, and
 /// this narrator builds a result from nothing else. A round refunded tells each of its bettors here, kept through any table.</para>
-/// <para>The table's numbers and its players are read in ONE place (<see cref="ITamHoaTableFigures"/>; §6.3, the lead's question 9). Its chat
-/// is the players watching here (no bot chat): a line told to every zone here, kept for a joiner (its last <see cref="ChatShown"/>) and across
-/// a deploy with the bot settings in the database.</para>
+/// <para>The table's numbers and its players are read in ONE place (<see cref="ITamHoaTableFigures"/>; §6.3, the lead's question 9), its
+/// guests' among them while its virtual table is on (§8.5). Its chat is the players watching here and those guests
+/// (<see cref="TamHoaGuestChatter"/>): a line told to every zone here, kept for a joiner (its last <see cref="ChatShown"/>) and across a
+/// deploy with the bot settings in the database.</para>
 /// <para>The jackpot's pool is told always, the jackpot off too (§8.4: the client reads <c>tJpV</c> and <c>JNV</c> unchecked), as the table
 /// shows it (<see cref="ITamHoaRoundStore.ReadShownPoolAsync"/>): read as a round opens and once it is paid — never at its close, and a
 /// narrator that starts between a pop's close and its payment tells the amount popped, never the seed the pool is already back at.</para>
@@ -100,6 +101,12 @@ internal sealed partial class TamHoaNarrator(
 
     /// <summary>A watcher disposed: the zone left, logged out, or watches through another.</summary>
     public void Leave(TamHoaWatcher watcher) => _watchers.TryRemove(watcher, out _);
+
+    /// <summary>The settled rounds the table shows, oldest first (<c>htr</c>) — its newest from its 11006 on; none before the first telling.</summary>
+    public IReadOnlyList<TamHoaPast> Road => Volatile.Read(ref _told)?.History ?? [];
+
+    /// <summary>The jackpot's pool as last told (<c>tJpV</c>), the jackpot off too — as the table shows it; null before the first telling.</summary>
+    public long? Pool => Volatile.Read(ref _told)?.Pool;
 
     /// <summary>
     /// The table as it stands, for one zone (11000), in <paramref name="codec"/>. Null when nothing can be shown yet: the first telling
@@ -179,8 +186,14 @@ internal sealed partial class TamHoaNarrator(
         }
 
         var all = await figures.ReadPlayersAsync(watching, cancellationToken);
+        return (all.Count, PageOf(all, page, size));
+    }
+
+    /// <summary>Page <paramref name="page"/> (from 0) of a list, <paramref name="size"/> a page but no more than the client draws.</summary>
+    internal static IReadOnlyList<T> PageOf<T>(IReadOnlyList<T> all, int page, int size)
+    {
         var perPage = Math.Clamp(size, 1, TamHoaWire.MostPerPage);
-        return (all.Count, [.. all.Skip(Math.Max(0, page) * perPage).Take(perPage)]);
+        return [.. all.Skip(Math.Max(0, page) * perPage).Take(perPage)];
     }
 
     /// <summary>
@@ -200,7 +213,7 @@ internal sealed partial class TamHoaNarrator(
     }
 
     /// <summary>
-    /// A chat line of the table (<see cref="TamHoaChatCommand"/>), told under its writer's id and name to every zone watching here — its
+    /// A chat line of the table (<see cref="TamHoaChatCommand"/>, <see cref="TamHoaGuestChatter"/>), told under its writer's id and name to every zone watching here — its
     /// writer's too: the client shows a line only when it comes back (DCC:134-137). Any thread. Kept for a joiner's table and across a
     /// deploy; told nowhere else.
     /// </summary>

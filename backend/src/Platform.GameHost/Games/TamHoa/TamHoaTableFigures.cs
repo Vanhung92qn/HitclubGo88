@@ -8,9 +8,9 @@ namespace Platform.GameHost.Games.TamHoa;
 /// <summary>
 /// The ONE place the table's crowd is read (docs/cong/go88/HOP-DONG-TAM-HOA.md §6.3; the lead, question 9): every number "of the table" —
 /// <c>tbU</c>/<c>tbM</c> of 11007, <c>rs.b[].v</c>/<c>pc</c> of 11006, <c>rs.pc</c>/<c>bm</c> of an 11000 in its result phase — and the
-/// players 11016 lists. Today it reads the real players alone (<see cref="TamHoaRealTableFigures"/>); a crowd shown beside them comes here,
-/// and nowhere else, without touching the money. A player's OWN stakes (11002, <c>p.b</c>) never come through it: they are read from the
-/// database for that player — what is shown of a crowd is never a real player's bet.
+/// players 11016 lists. The real players' are <see cref="TamHoaRealTableFigures"/>'s; the crowd shown beside them comes here
+/// (<see cref="TamHoaVirtualTableFigures"/>, §8.5), and nowhere else, without touching the money. A player's OWN stakes (11002, <c>p.b</c>)
+/// never come through it: they are read from the database for that player — what is shown of a crowd is never a real player's bet.
 /// </summary>
 internal interface ITamHoaTableFigures
 {
@@ -25,7 +25,7 @@ internal interface ITamHoaTableFigures
         IReadOnlyDictionary<long, (string Name, short? Avatar)> watching, CancellationToken cancellationToken);
 }
 
-/// <summary>The table as the database and this host's zones have it: real players only (contract §6.3: no crowd shown now).</summary>
+/// <summary>The table as the database and this host's zones have it: real players only (contract §6.3).</summary>
 internal sealed class TamHoaRealTableFigures(ITamHoaRoundStore store, BalanceReader balances) : ITamHoaTableFigures
 {
     public Task<TamHoaTable> ReadTableAsync(long roundId, CancellationToken cancellationToken) => store.ReadTableAsync(roundId, cancellationToken);

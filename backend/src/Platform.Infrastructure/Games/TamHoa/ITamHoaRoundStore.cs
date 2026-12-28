@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Jackpot;
+
 namespace Platform.Infrastructure.Games.TamHoa;
 
 /// <summary>
@@ -48,7 +50,9 @@ public interface ITamHoaRoundStore
 
     Task<TamHoaRoundRecord?> OpenAsync(TamHoaLease lease, CancellationToken cancellationToken);
 
-    Task<TamHoaClose> CloseAsync(TamHoaLease lease, long roundId, CancellationToken cancellationToken);
+    /// <param name="shown">What the virtual table showed by the close: into the pool, and the names a pop is shared to beside the wallets. Null
+    /// when the host cannot say: the round passes the jackpot by, its ask cancelled at the next close.</param>
+    Task<TamHoaClose> CloseAsync(TamHoaLease lease, long roundId, JackpotClose? shown, CancellationToken cancellationToken);
 
     Task<bool> FreezeForVoidAsync(TamHoaLease lease, long roundId, CancellationToken cancellationToken);
 

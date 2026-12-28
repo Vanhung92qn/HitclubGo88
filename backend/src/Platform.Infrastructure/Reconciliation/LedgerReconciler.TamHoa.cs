@@ -284,8 +284,8 @@ public sealed class TamHoaReconciliation : IReconciliationCheckSet
 
     // A popped jackpot of a recent round (RecentRounds) shared every player that bet its gate, each with all it staked there, and no one else
     // (docs/THIET-KE-HU.md §5; as Bát Môn's). The shares' transfer is held to the shares (JackpotPopPaidItsRealPlayers) and their sum to the
-    // pop's amount (JackpotPopSharedAsItsAmountSays): a player left out, its part given to the others, passes both. Tam Hoa has no bots: every
-    // bettor has a wallet. The subject is the pop.
+    // pop's amount (JackpotPopSharedAsItsAmountSays): a player left out, its part given to the others, passes both. The virtual table's names
+    // share a pop too, never paid (wallet false): not bettors, not read here. The subject is the pop.
     private static readonly string PopWalletsSql = $$"""
         WITH recent AS ({{RecentRounds}})
         SELECT p.id,

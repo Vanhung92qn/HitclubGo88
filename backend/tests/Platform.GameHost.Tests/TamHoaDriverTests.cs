@@ -30,7 +30,8 @@ public sealed class TamHoaDriverTests(PostgresFixture fixture)
         Type[] parts =
         [
             typeof(TamHoaMetrics), typeof(ITamHoaRoundStore), typeof(TamHoaDriver), typeof(TamHoaRoundView), typeof(ITamHoaTableFigures),
-            typeof(TamHoaNarrator), typeof(TamHoaBets), typeof(TamHoaCommands),
+            typeof(TamHoaNarrator), typeof(TamHoaBets), typeof(TamHoaCommands), typeof(TamHoaBotOptions), typeof(TamHoaCrowd),
+            typeof(TamHoaVirtualTable),
         ];
         foreach (var part in parts)
         {

@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.TamHoa;
 using Platform.Infrastructure.Hosting;
 
@@ -21,7 +22,8 @@ namespace Platform.GameHost.Games.TamHoa;
 ///   result drawn, its key, the hash 11005 publishes (<see cref="ITamHoaRoundStore.OpenAsync"/>; contract §7).</item>
 /// <item><b>Close</b>: at the round's close time, in the close's own transaction, the result shown and the jackpot's reels — the admin's set
 ///   result, a jackpot popped, auto-lose, or the draw of the open (<see cref="ITamHoaRoundStore.CloseAsync"/>), each marked with where it came
-///   from —, said in a line here when a lever chose it. No round's end ever moves: a pop's show fits in tFP.</item>
+///   from —, said in a line here when a lever chose it. No round's end ever moves: a pop's show fits in tFP. What the virtual table showed
+///   goes with it, for the jackpot alone (<see cref="TamHoaVirtualTable.ShownToTheClose"/>).</item>
 /// <item><b>Settle</b>: at the round's settlement time, held to the database's clock by the statement — a popped round's shares first; the
 ///   narrator tells the result once it reads the round settled — after the COMMIT.</item>
 /// <item><b>Next</b>: once the round has ended, on the database's clock.</item>
@@ -46,6 +48,7 @@ internal sealed partial class TamHoaDriver : BackgroundService, IDrainParticipan
 
     private readonly ITamHoaRoundStore _store;
     private readonly IGameSwitches? _switches;
+    private readonly TamHoaVirtualTable? _table;
     private readonly TimeProvider _time;
     private readonly TamHoaMetrics _metrics;
     private readonly ILogger _logger;
@@ -69,7 +72,12 @@ internal sealed partial class TamHoaDriver : BackgroundService, IDrainParticipan
     private int _disposed;
 
     public TamHoaDriver(
-        ITamHoaRoundStore store, IGameSwitches switches, TimeProvider time, TamHoaMetrics metrics, ILogger<TamHoaDriver> logger)
+        ITamHoaRoundStore store,
+        IGameSwitches switches,
+        TimeProvider time,
+        TamHoaMetrics metrics,
+        ILogger<TamHoaDriver> logger,
+        TamHoaVirtualTable table)
         : this(
             store,
             time,
@@ -77,11 +85,13 @@ internal sealed partial class TamHoaDriver : BackgroundService, IDrainParticipan
             logger,
             Environment.MachineName,
             LeaseTiming.Production,
-            switches ?? throw new ArgumentNullException(nameof(switches)))
+            switches ?? throw new ArgumentNullException(nameof(switches)),
+            table ?? throw new ArgumentNullException(nameof(table)))
     {
     }
 
     /// <param name="switches">Where the game's switch is read, to tell "closed by its switch" from the other refusals; null in tests.</param>
+    /// <param name="table">The virtual table, whose shown stakes a close puts into the jackpot; null in tests.</param>
     internal TamHoaDriver(
         ITamHoaRoundStore store,
         TimeProvider time,
@@ -89,10 +99,12 @@ internal sealed partial class TamHoaDriver : BackgroundService, IDrainParticipan
         ILogger logger,
         string host,
         LeaseTiming timing,
-        IGameSwitches? switches = null)
+        IGameSwitches? switches = null,
+        TamHoaVirtualTable? table = null)
     {
         _store = store;
         _switches = switches;
+        _table = table;
         _time = time;
         _metrics = metrics;
         _logger = logger;
@@ -525,7 +537,7 @@ internal sealed partial class TamHoaDriver : BackgroundService, IDrainParticipan
             return true;
         }
 
-        var close = await _store.CloseAsync(lease, round.Id, cancellationToken);
+        var close = await _store.CloseAsync(lease, round.Id, _table is { } table ? table.ShownToTheClose(round) : JackpotClose.Nothing, cancellationToken);
         if (close.Closed)
         {
             Log.Closed(_logger, round.Counter);
