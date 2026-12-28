@@ -32,7 +32,8 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
 
     /// <summary>
     /// The board of a game over the business days [<paramref name="from"/>, <paramref name="to"/>] at <paramref name="now"/>, one JSON
-    /// document: <c>{now, today, board}</c>, the board as game.admin_cc30_slot_board tells it (V282).
+    /// document: <c>{now, today, virtualOn, board}</c>, the board as game.admin_cc30_slot_board tells it (V282), with the game's virtual
+    /// jackpot history's switch (V1129; written by <see cref="SlotAdmin.SetVirtualBoardAsync"/>) read in the same statement.
     /// </summary>
     public async Task<string> BoardAsync(short gameId, DateTimeOffset now, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
@@ -53,6 +54,7 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
             SELECT jsonb_build_object(
                        'now', $1::timestamptz,
                        'today', $2::date,
+                       'virtualOn', game.admin_slot_virtual_board($3),
                        'board', game.admin_cc30_slot_board($3, $4, $5, $6, $7::date[], $8::timestamptz[], $9::timestamptz[]))::text
             """,
             connection);

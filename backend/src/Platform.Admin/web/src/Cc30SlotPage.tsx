@@ -401,6 +401,26 @@ export default function Cc30SlotPage({ gid, onExpired }: { gid: number; onExpire
         {CC30_SLOTS[gid] && pools.length === 1 ? (
           <p className="sl-sub">Bản này dùng <b>một quỹ chung</b> cho mọi mức cược: client chỉ đọc được một khoá hũ.</p>
         ) : null}
+        {data && pools.length > 0 ? (
+          <div className="sl-toggle">
+            <div>
+              <b>Lịch sử nổ hũ ảo</b>
+              <p className="sl-sub">
+                Lần nổ của người ảo hiện trong Lịch sử nổ hũ của game, cùng lần nổ thật. Chỉ để xem: không ghi sổ, không trừ hũ. Tắt thì
+                sau khoảng 30 giây chỉ còn lần nổ thật.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="sl-switch"
+              aria-checked={data.virtualOn}
+              aria-label="Bật hoặc tắt lịch sử nổ hũ ảo"
+              disabled={busy}
+              onClick={() => write(() => api.setSlotVirtual(gid, !data.virtualOn), data.virtualOn ? 'Đã tắt lịch sử nổ hũ ảo.' : 'Đã bật lịch sử nổ hũ ảo.')}
+            />
+          </div>
+        ) : null}
       </section>
 
       <section className="sl-card">

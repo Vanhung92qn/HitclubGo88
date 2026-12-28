@@ -2,6 +2,7 @@ using System.Data;
 using System.Net;
 using System.Text.Json;
 using Games.Slots;
+using Games.Slots.Cc30;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
@@ -198,11 +199,11 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
     /// <summary>
     /// Turns a game's virtual board on or off (docs/THIET-KE-SLOT-LON.md §19, VH3): the virtual pops and big wins its jackpot history
     /// and its top show beside the real ones. A lever like the bots: turning it ON is refused while public sign-up is open; turning it
-    /// off is never refused.
+    /// off is never refused. A version of the cc30 family has one too, when it has a jackpot (V1129).
     /// </summary>
     public async Task<SlotOrderResult> SetVirtualBoardAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
-        if (SlotMachines.Of(gameId) is null)
+        if (SlotMachines.Of(gameId) is null && Cc30Slots.Of(gameId) is not { Jackpots.Tiers.Count: > 0 })
         {
             return SlotOrderResult.Refused;
         }

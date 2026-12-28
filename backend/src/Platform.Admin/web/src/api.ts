@@ -3971,6 +3971,8 @@ export interface Cc30SlotGamble {
 export interface Cc30SlotBoard {
   now: string
   today: string
+  // Its virtual jackpot history beside the real pops (V1129); setSlotVirtual writes it, as any slot's.
+  virtualOn: boolean
   board: {
     open: boolean
     autoLoseBp: number

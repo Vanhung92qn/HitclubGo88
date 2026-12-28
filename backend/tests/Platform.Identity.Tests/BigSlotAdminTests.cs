@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Games.Slots;
+using Games.Slots.Cc30;
+using Games.Slots.KhungLong;
 using Games.Slots.MiniPoker;
+using Games.Slots.Witcher;
 using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Infrastructure.Backoffice;
@@ -68,9 +71,10 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A slot's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3): on from V350 (2202 and 2204 from V996, 606 from V871, 605 from V862) for every slot game; off and on
-    /// again by a superadmin, audited, the board telling it as virtualOn; turning it on refused while public sign-up is open, as a
-    /// lever; its setter result_setter's, its read admin_board_reader's, neither the runtime role's.
+    /// A slot's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3): on from V350 (2202 and 2204 from V996, 606 from V871, 605 from V862,
+    /// the thirteen of the cc30 family with a jackpot from V1129) for every slot game; off and on again by a superadmin, audited, the board
+    /// telling it as virtualOn; turning it on refused while public sign-up is open, as a lever; its setter result_setter's, its read
+    /// admin_board_reader's, neither the runtime role's.
     /// </summary>
     [Fact]
     public async Task A_slot_s_virtual_board_switches_off_and_on_and_its_board_says_so()
@@ -78,7 +82,10 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
         var day = new DateOnly(2026, 11, 8);
-        Assert.Equal(11L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_virtual_board WHERE enabled"));
+        Assert.Equal(24L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_virtual_board WHERE enabled"));
+        Assert.Equal(
+            Cc30Slots.All.Where(slot => slot.Jackpots.Tiers.Count > 0).Select(slot => slot.GameId).Order(),
+            await h.Db.ScalarAsync<short[]>("SELECT array_agg(v.game_id ORDER BY v.game_id) FROM game.slot_virtual_board AS v WHERE v.enabled AND v.game_id IN (SELECT p.game_id FROM game.cc30_slot_pool AS p)"));
 
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetVirtualBoardAsync(SlotMachines.ThanTaiWildPopsGid, false, actor, "smokeadmin", Ip, Ct));
         using (var board = JsonDocument.Parse(await h.Admin.BoardAsync(SlotMachines.ThanTaiWildPopsGid, day, day, Ct)))
@@ -108,6 +115,18 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
                 """));
         Assert.False(await h.Db.ScalarAsync<bool>(
             "SELECT has_function_privilege('platform_app', 'game.admin_set_slot_virtual_board(smallint, boolean, text)', 'EXECUTE')"));
+
+        // A version of the cc30 family with a jackpot, the same, its own page telling it; one without a jackpot has no such history.
+        var family = new Cc30SlotAdmin(h.Backoffice, new ConfigurationBuilder().Build());
+        foreach (var on in new[] { false, true })
+        {
+            Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetVirtualBoardAsync(WitcherGame.Gid, on, actor, "smokeadmin", Ip, Ct));
+            using var page = JsonDocument.Parse(await family.BoardAsync(WitcherGame.Gid, DateTimeOffset.UtcNow, day, day, Ct));
+            Assert.Equal(on, page.RootElement.GetProperty("virtualOn").GetBoolean());
+        }
+
+        Assert.Equal("admin:smokeadmin", await h.Db.ScalarAsync<string>($"SELECT changed_by FROM game.slot_virtual_board WHERE game_id = {WitcherGame.Gid}"));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetVirtualBoardAsync(KhungLongGame.Gid, true, actor, "smokeadmin", Ip, Ct));
 
         await using var open = await Harness.CreateAsync(fixture, signUpOpen: true);
         var other = await open.InsertAdminAsync();
