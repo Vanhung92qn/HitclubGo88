@@ -627,6 +627,9 @@ async function spinAndWatch(page, what, { expect } = {}) {
 //     client lane as AZ3 on 2026-12-28; a build WITHOUT AZ2 already throws it, so it is no consequence of that patch.
 // Both cost the player nothing - the scene is already on its way out, no request and no money is touched - so both phases
 // count them apart and NAME them rather than hide them. Every other uncaught error still fails the run.
+// 🔴 A count of none proves nothing by itself: leave the round at a quiet moment and no motor gets another frame. To make a
+// zero mean the patch and not the timing, count the reel frames that run AFTER the manager is destroyed beside it - the client
+// lane does exactly that in Client/_lan-client-x-1712/e2e/run-az-d.sh (113 such frames at hitclub, 85 at go88, 2026-12-28).
 const TEARDOWN = ["reading 'blurThreshold'", "reading 'playSfx'"];
 const teardownThrow = (text) => TEARDOWN.some((mark) => text.includes(mark));
 
@@ -887,20 +890,26 @@ async function main() {
     await settled(page, 120_000);
     const top = LADDER[LADDER.length - 1];
     let presses = 0;
+    const refused = [];
     const climbed = await until(async () => {
       const now = await look(page);
       if (!now) return null;
       if (now.bet === top) return now;
-      presses += 1;
-      await ev(page, () => {
+      const tried = await ev(page, () => {
         const panel = window.__aztec.live('C6_AZTEC_BetPanel');
         return panel ? window.__aztec.tap(panel.plusButton) : 'no panel';
       });
+      // 🔴 A press the button did not take is not a rung: the plus button comes back interactable up to half a second after
+      // the board is IDLE again, so the first try or two answer "not interactable" - and counting those as presses failed the
+      // step with the bet and the label both right (8 presses for 6 rungs, measured on both portals by the client lane,
+      // 2026-12-28). It is the client's own gate (C6_AZTEC_ButtonController.onTouchStart), which a player meets as well.
+      if (tried === 'pressed') presses += 1;
+      else refused.push(`${now.bet}: ${tried}`);
       return null;
     }, 60_000, 250);
     rec.step('the bet panel climbs the ladder a rung a press, up to its top',
       Boolean(climbed) && climbed.bet === top && digits(climbed.betLabel) === top && presses === LADDER.length - 4,
-      { presses, bet: climbed?.bet ?? null, label: climbed?.betLabel ?? null, want: top });
+      { presses, refused: refused.slice(0, 6), bet: climbed?.bet ?? null, label: climbed?.betLabel ?? null, want: top });
     let spent = 0;
     for (let left = gold(); left >= top && spent < 12; left = gold()) {
       order(ORDER.nothing);
