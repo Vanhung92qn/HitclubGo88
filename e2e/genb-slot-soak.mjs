@@ -269,7 +269,9 @@ const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const state = (page) => ev(page, () => window.__soak?.state() ?? null).catch(() => null);
 
 async function logIn(page) {
-  await page.goto(cfg.base);
+  // Only the answer is waited for, and for long: what the page still loads is what until() below looks at, and a machine opening two editors
+  // kept both lanes from their pages for more than half a minute (28/12) - which says nothing about the game.
+  await page.goto(cfg.base, { waitUntil: 'commit', timeout: 180_000 });
   let pressedAt = 0;
   const popup = await until(async () => {
     const s = await state(page);
