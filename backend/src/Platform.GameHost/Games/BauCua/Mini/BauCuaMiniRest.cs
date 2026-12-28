@@ -3,6 +3,7 @@ using Games.BauCua;
 using Games.BauCua.Mini;
 using Platform.Core.Identity;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BauCua;
@@ -38,9 +39,15 @@ internal static class BauCuaMiniRest
     public static IServiceCollection AddBauCuaMiniRest(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return services.AddSingleton<ICc30History>(provider => new BauCuaMiniHistory(
-            provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaMiniWire.GameId),
-            provider.GetRequiredService<DatabaseWork>()));
+        return services
+            .AddSingleton<ICc30History>(provider => new BauCuaMiniHistory(
+                provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaMiniWire.GameId),
+                provider.GetRequiredService<DatabaseWork>()))
+            .AddSingleton(provider => new BauCuaMiniVirtualTop(
+                provider.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaMiniWire.GameId),
+                provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<BotSettingsCache>(),
+                provider.GetRequiredService<BusinessCalendar>()));
     }
 
     public static WebApplication MapBauCuaMiniRest(this WebApplication app)
@@ -49,6 +56,7 @@ internal static class BauCuaMiniRest
         var rest = new Rest(
             app.Services.GetRequiredService<Cc30RestServices>(),
             app.Services.GetRequiredKeyedService<BauCuaHistoryStore>(BauCuaMiniWire.GameId),
+            app.Services.GetRequiredService<BauCuaMiniVirtualTop>(),
             app.Services.GetRequiredKeyedService<BauCuaJackpot>(BauCuaMiniWire.GameId),
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>());
@@ -67,17 +75,25 @@ internal static class BauCuaMiniRest
     /// <summary>
     /// TOP:31-88 (params size 10): <c>data.winners[]</c> of {rank, displayName, winAmount}, which the popup sorts by rank
     /// itself; it reads nothing else — no avatar. The net winnings of today's business day, above 0 only, as Sicbo's and Tài
-    /// Xỉu's ranking (<see cref="BauCuaHistoryStore.ReadTopWinnersAsync"/>: the crowd and the test accounts left out).
+    /// Xỉu's ranking (<see cref="BauCuaHistoryStore.ReadTopWinnersAsync"/>: the crowd and the test accounts left out), ranked
+    /// together with the day's racers of the crowd (<see cref="BauCuaMiniVirtualTop"/>) before the cut to the page.
     /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", 10, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
         var winners = await rest.Common.Database.BoundedAsync(
             ct => rest.Store.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        var racers = await rest.Top.StandingsAsync(now, cancellationToken);
         return new Reply<TopWinnersData>(new TopWinnersData(
-            [.. winners.Select((winner, index) => new Winner(index + 1, winner.DisplayName, winner.Net))]));
+        [
+            .. winners.Concat(racers.Select(racer => new BauCuaWinner(racer.PlayerId, racer.DisplayName, racer.Won)))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId)
+                .Take(count)
+                .Select((winner, index) => new Winner(index + 1, winner.DisplayName, winner.Net)),
+        ]));
     });
 
     /// <summary>
@@ -114,6 +130,7 @@ internal static class BauCuaMiniRest
     private sealed record Rest(
         Cc30RestServices Common,
         BauCuaHistoryStore Store,
+        BauCuaMiniVirtualTop Top,
         BauCuaJackpot Jackpot,
         BusinessCalendar Calendar,
         TimeProvider Time);

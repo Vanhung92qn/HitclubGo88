@@ -253,6 +253,12 @@ trong ván và `jpAmt` là **phần người ấy nhận**, không phải cả q
 nói sai về tiền). Cùng một quy ước với `jpwin` trên dây (§4, mục 14). Lần nổ không ai nhận phần nào thì không có dòng.
 `type` chỉ lọc theo tên bậc: Mini chỉ có `DAILOC`, nên yêu cầu không nhắc `DAILOC` được trả rỗng.
 
+**Bảng "Top" có người ảo** (chủ dự án 29/12: bảng trống). `BauCuaMiniVirtualTop` lấy 20 người của ngày từ khuôn chung `CrowdTop`
+([`THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16.4), theo dòng cài đặt bot của 4012 (`racers`, `top_on`, `leader_least`–
+`leader_most`), xếp chung với người thắng thật trong ngày theo tiền ròng rồi cắt còn `size`. Tắt `top_on` thì chỉ còn người thật. Game này
+không đi qua popup xếp hạng chung nên lần thêm người ảo cho mọi bảng (26/12) đã sót nó. Số ảo chỉ có trong câu trả lời: không DB, không sổ
+cái. Chốt: `BauCuaMiniGatewayTests.The_top_is_the_days_racers_of_the_crowd_…`.
+
 `items[].code` và `result[]` của `getUserHistory` là **chuỗi tên** (`"BAU"`, `"CUA"`, `"TOM"`, `"CA"`, `"GA"`, `"NAI"`),
 không phải số — HIS:250-268 `getCubeFromCode`.
 

@@ -8,12 +8,17 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using Platform.Core.Identity;
+using Platform.Core.Time;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.Mini;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
@@ -317,6 +322,123 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The top on a host that reads the bot settings from the database, as the portals' do (the owner, 2026-12-29: the board stood empty):
+    /// the business day's racers of the crowd by 4012's row — the shared virtual top, worked out here from the same names and settings — with
+    /// the day's real winner among them at its real net, ranked together and cut to the ten the bundle asks for; its top switched off, the
+    /// real winners alone.
+    /// </summary>
+    [Fact]
+    public async Task The_top_is_the_days_racers_of_the_crowd_with_the_real_winners_among_them_and_the_real_ones_alone_with_the_top_off()
+    {
+        await using var host = await HostAsync(settingsFromDatabase: true);
+        var player = await host.SignUpAsync("bcmini11", "bcminitop1");
+        var loser = await host.SignUpAsync("bcmini12", "bcminitop2");
+        await LayTopAsync(host.Db, topOn: true, player.PlayerId, loser.PlayerId);
+        using var http = host.Server.CreateClient();
+
+        // The racers' amounts go up as the day goes by: a call between two readings that agree is answered at one of them.
+        IReadOnlyList<CrowdTopWinner> racers;
+        IReadOnlyList<(int Rank, string Name, long Net)> shown;
+        do
+        {
+            racers = await RacersAsync(host.Db);
+            shown = await TopAsync();
+        }
+        while (!racers.SequenceEqual(await RacersAsync(host.Db)));
+
+        Assert.Equal(CrowdTop.Most, racers.Count);
+        Assert.Equal(
+            [(1, "bcminitop1", 1_000_000_000L), .. racers.Take(9).Select((racer, place) => (place + 2, racer.DisplayName, racer.Won))],
+            shown);
+        Assert.All(shown.Skip(1), row => Assert.StartsWith("minitop", row.Name, StringComparison.Ordinal));
+
+        // The top off, in a version in force at once: the host reads the settings again within its period.
+        await LayTopVersionAsync(host.Db, topOn: false);
+        await host.Services.GetRequiredService<BotSettingsCache>().ReadAsync(Ct);
+        Assert.Equal([(1, "bcminitop1", 1_000_000_000L)], await TopAsync());
+
+        async Task<IReadOnlyList<(int Rank, string Name, long Net)>> TopAsync()
+        {
+            var reply = await GetAsync(http, player.Tokens.Signature, "/cc30/action/5998/getTopWinnersInfo?size=10");
+            return [.. reply["data"]!["winners"]!.AsArray().Select(row => (row!["rank"]!.GetValue<int>(), row["displayName"]!.GetValue<string>(), row["winAmount"]!.GetValue<long>()))];
+        }
+    }
+
+    /// <summary>4012's virtual top of the business day by now, worked out from the database as a host reads it.</summary>
+    private static async Task<IReadOnlyList<CrowdTopWinner>> RacersAsync(TestDatabase db)
+    {
+        var calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+        var names = await new CrowdNameStore(db.App).ReadAsync(Ct);
+        Assert.Equal(CrowdSize, names.Count);
+        var settings = new BotSettingsHistory((await new BotSettingsStore(db.App).ReadAsync(0, TimeSpan.FromDays(3650), Ct)).Versions);
+        var now = TimeProvider.System.GetUtcNow();
+        var day = calendar.BusinessDayOf(now);
+        return CrowdTop.Over(
+            BauCuaMiniOptions.GameId, day, day, now,
+            each => CrowdTop.DayOf(BauCuaMiniOptions.GameId, CrowdTopBoard.Wins, each, names, settings, calendar), settings, calendar);
+    }
+
+    private const int CrowdSize = 400;
+
+    /// <summary>
+    /// The crowd's names (kind 3: a player row and nothing else), made a month ago; the settings with 4012's top; and a round of today, settled,
+    /// that <paramref name="winner"/> won a billion of and <paramref name="loser"/> lost — laid as it ended, the triggers off.
+    /// </summary>
+    private static async Task LayTopAsync(TestDatabase db, bool topOn, long winner, long loser)
+    {
+        const string Alphabet = "23456789abcdefghjkmnpqrstuvwxyz";
+        await OwnerAsync(db, "INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path, created_at) VALUES "
+            + string.Join(", ", Enumerable.Range(0, CrowdSize).Select(place =>
+            {
+                var id = 700_001 + place;
+                var code = string.Concat(Enumerable.Range(0, 8).Select(digit => Alphabet[(int)(id / (long)Math.Pow(Alphabet.Length, digit) % Alphabet.Length)]));
+                return $"({id}, 3, 'minicrowd{place}', 'minitop{place}', repeat('h', 20), '{code}', '{id}', now() - interval '30 days')";
+            })));
+        await LayTopVersionAsync(db, topOn);
+        await OwnerAsync(db, $"""
+            SET LOCAL session_replication_role = replica;
+            WITH laid AS (
+                INSERT INTO game.baucua_round (game_id, gn, status, min_stake, opens_at, betting_at, closes_at, reveals_at, settles_at, ends_at,
+                                               closed_at, settled_at, die1, die2, die3, jp_ticket)
+                SELECT {BauCuaMiniOptions.GameId}, 1, 3, 1000, t, t + interval '3 s', t + interval '23 s', t + interval '24 s', t + interval '26 s',
+                       t + interval '32 s', t + interval '23 s', t + interval '26 s', 0, 1, 2, 123456
+                  FROM (SELECT now() - interval '33 s' AS t) AS v
+             RETURNING id)
+            INSERT INTO game.baucua_round_player (round_id, player_id, stake, returned)
+            SELECT laid.id, bet.player_id, 1000, bet.returned
+              FROM laid, (VALUES ({winner}, 1000001000::bigint), ({loser}, 0::bigint)) AS bet(player_id, returned)
+            """);
+    }
+
+    /// <summary>A version of the bot settings in force since ten days back: 4012 with twenty racers, its top on or off, no other game taking a name.</summary>
+    private static Task LayTopVersionAsync(TestDatabase db, bool topOn) => OwnerAsync(db, $"""
+        WITH newest AS (SELECT max(version) AS v FROM game.bot_settings_version),
+             made AS (INSERT INTO game.bot_settings_version (version, base_version, effective_at, reserve, created_by, note)
+                      SELECT v + 1, v, now() - interval '10 days', 2000, NULL, 'the tests: a virtual top' FROM newest RETURNING version)
+        INSERT INTO game.bot_game_settings (version, game_id, visible, seats_size, seats_stay, guests_size, guests_stay, day_permille, racers,
+                                            per_desk_most, bet_percent, audience_peak, chat_on, chat_per_hour, icon_permille, talk_unwatched,
+                                            history_lines, tip_every_seconds, tips_per_minute, top_on, leader_least, leader_most)
+        SELECT made.version, g.game_id, g.visible, 0, g.seats_stay, 0, g.guests_stay, g.day_permille,
+               CASE WHEN g.game_id = {BauCuaMiniOptions.GameId} THEN 20 ELSE 0 END, g.per_desk_most, g.bet_percent, g.audience_peak, g.chat_on,
+               g.chat_per_hour, g.icon_permille, g.talk_unwatched, g.history_lines, g.tip_every_seconds, g.tips_per_minute,
+               CASE WHEN g.game_id = {BauCuaMiniOptions.GameId} THEN {(topOn ? "true" : "false")} ELSE g.top_on END, g.leader_least, g.leader_most
+          FROM made, newest, game.bot_game_settings AS g
+         WHERE g.version = newest.v
+        """);
+
+    private static async Task OwnerAsync(TestDatabase db, string sql)
+    {
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var command = new NpgsqlCommand(sql, connection, transaction))
+        {
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        await transaction.CommitAsync(Ct);
+    }
+
     /// <summary>A GET as the bundle sends it: the socket signature raw in Authorization; the body of a 200, parsed.</summary>
     private static async Task<JsonNode> GetAsync(HttpClient http, string token, string path)
     {
@@ -399,22 +521,25 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
     }
 
     /// <param name="jackpot">The game's jackpot switched on as the portals switch it (deploy/compose.portal.yml), sign-up closed with it.</param>
-    private async Task<BauCuaMiniTestHost> HostAsync(bool jackpot = false)
+    /// <param name="settingsFromDatabase">The bot settings read from the database, as the portals read them.</param>
+    private async Task<BauCuaMiniTestHost> HostAsync(bool jackpot = false, bool settingsFromDatabase = false)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BauCuaMiniOptions.GameId, open: true, "the tests", "open for the tests", Ct));
-        return new BauCuaMiniTestHost(db, jackpot);
+        return new BauCuaMiniTestHost(db, jackpot, settingsFromDatabase);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database, Bầu Cua Mini on the short schedule.</summary>
     private sealed class BauCuaMiniTestHost : GameHostFactory
     {
         private readonly bool _jackpot;
+        private readonly bool _settingsFromDatabase;
 
-        public BauCuaMiniTestHost(TestDatabase db, bool jackpot = false)
+        public BauCuaMiniTestHost(TestDatabase db, bool jackpot, bool settingsFromDatabase)
         {
             Db = db;
             _jackpot = jackpot;
+            _settingsFromDatabase = settingsFromDatabase;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -459,6 +584,11 @@ public sealed class BauCuaMiniGatewayTests(PostgresFixture fixture)
                 // As the portals write it: the switch on, and public sign-up closed with it (JackpotSwitch).
                 builder.UseSetting(JackpotSwitch.EnabledKey(BauCuaMiniOptions.GameId), "true");
                 builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            }
+
+            if (_settingsFromDatabase)
+            {
+                builder.UseSetting(BotSettingsCache.SourceKey, BotSettingsCache.DatabaseSource);
             }
 
             builder.ConfigureServices(services =>
