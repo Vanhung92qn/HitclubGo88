@@ -3,7 +3,7 @@ using Games.Slots;
 using Games.Slots.MiniPoker;
 using Platform.Core.Identity;
 using Platform.Core.Time;
-using Platform.Infrastructure.Games.Plinko;
+using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.TrenDuoi;
 
@@ -16,7 +16,7 @@ namespace Platform.Api.Dialects.SimmsJson;
 /// <list type="bullet">
 /// <item>Jackpot history. T074/SlotLSHView.showData: <c>GET {jackpot_history_url}?game_id=N&amp;offset=&amp;limit=</c>, N the client's number
 /// (199, 202, 206), no session (T606/GameHTTPManager.sendGetHttpRequest, <c>n = false</c>). The pops, the newest first: the real ones and, among them by time, the game's virtual ones (the owner, 2026-12-26) —
-/// the slots' while their board is on (SlotVirtualBoards), Trên Dưới's while its top shows (TrenDuoiVirtualPops).</item>
+/// the slots' while their board is on (SlotVirtualBoards), Trên Dưới's and Plinko's while their top shows (CrowdPops).</item>
 /// <item>Ranking. T611/PopupXepHangGame.requestRanking: <c>POST {dua_top_tx}?type=turnover&amp;from=0&amp;size=20&amp;gid=vgmn_N</c>, the
 /// session in <c>X-TOKEN</c>, the body <c>"{}"</c>. Each player's net winnings of the business day, the most first, above 0 only, among the
 /// game's virtual top (<see cref="DayTopGames"/>, SimmsJsonRest.RankingGames.cs).</item>
@@ -63,7 +63,7 @@ internal static partial class SimmsJsonRest
             // Mèo Tài Lộc is 224 to its client and runs as 605 (SimmsJsonRest.MeoTaiLocHistory.cs).
             MeoTaiLocPops => await MeoTaiLocPopsAsync(services.GetRequiredService<SlotHistoryStore>(), game, skip, take, ct),
             // Plinko is 270 to its client and runs as 608 (SimmsJsonRest.PlinkoHistory.cs).
-            PlinkoPops => await PlinkoPopsAsync(services.GetRequiredService<PlinkoHistoryStore>(), game, skip, take, ct),
+            PlinkoPops => await PlinkoPopsAsync(services, skip, take, ct),
             TrenDuoiPops => await TrenDuoiPopsAsync(services, skip, take, ct),
             _ => new JackpotHistoryReply(Ok, OkCode, "", [], 0),
         };
@@ -81,7 +81,7 @@ internal static partial class SimmsJsonRest
     private static async Task<JackpotHistoryReply> TrenDuoiPopsAsync(IServiceProvider services, int skip, int take, CancellationToken ct)
     {
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
-        var invented = (await TrenDuoiVirtualPopsAsync(services, ct)).Where(pop => pop.At <= now)
+        var invented = (await CrowdPopsAsync<TrenDuoiVirtualPops>(services, ct)).Where(pop => pop.At <= now)
             .Select(pop => new TrenDuoiPopLine(pop.SessionId, pop.Stake, pop.Name, pop.Paid, pop.At)).ToList();
         var (real, realCount) = await services.GetRequiredService<TrenDuoiHistoryStore>().ReadJackpotPopsAsync(skip + take, 0, ct);
         var (items, count) = (real.Concat(invented).OrderByDescending(pop => pop.At).ThenByDescending(pop => pop.SessionId).Skip(skip).Take(take), realCount + invented.Count);
@@ -90,16 +90,23 @@ internal static partial class SimmsJsonRest
             new JackpotHistoryContent(pop.DisplayName, pop.Stake, pop.JackpotWon, TrenDuoiPops, pop.SessionId, null)))], count);
     }
 
-    /// <summary>Trên Dưới's virtual pops through today, the ones to come with them: while its top shows, on the names its top races.</summary>
-    private static async Task<IReadOnlyList<VirtualWin>> TrenDuoiVirtualPopsAsync(IServiceProvider services, CancellationToken ct) =>
-        await services.GetRequiredService<TrenDuoiVirtualPops>().PopsAsync(
-            await services.GetRequiredService<RankingRacers>().CrowdAsync(TrenDuoiOptions.GameId, ct), ct);
-
-    private static async Task<IReadOnlyList<VirtualWin>> TrenDuoiDayPopsAsync(IServiceProvider services, DateOnly day, CancellationToken ct)
+    /// <summary>
+    /// The virtual pops through today of a game that is no slot (Trên Dưới, Plinko), the ones to come with them: while its top shows, on the
+    /// names its top races.
+    /// </summary>
+    private static async Task<IReadOnlyList<VirtualWin>> CrowdPopsAsync<TPops>(IServiceProvider services, CancellationToken ct)
+        where TPops : CrowdPops
     {
-        var calendar = services.GetRequiredService<BusinessCalendar>();
-        var (from, until) = (calendar.StartOf(day), calendar.StartOf(day.AddDays(1)));
-        return [.. (await TrenDuoiVirtualPopsAsync(services, ct)).Where(pop => pop.At >= from && pop.At < until)];
+        var pops = services.GetRequiredService<TPops>();
+        return await pops.PopsAsync(await services.GetRequiredService<RankingRacers>().CrowdAsync(pops.GameId, ct), ct);
+    }
+
+    /// <summary>The same of one business day, for its ranking (<see cref="RankedGame.Pops"/>).</summary>
+    private static async Task<IReadOnlyList<VirtualWin>> CrowdDayPopsAsync<TPops>(IServiceProvider services, DateOnly day, CancellationToken ct)
+        where TPops : CrowdPops
+    {
+        var pops = services.GetRequiredService<TPops>();
+        return await pops.DayPopsAsync(await services.GetRequiredService<RankingRacers>().CrowdAsync(pops.GameId, ct), day, ct);
     }
 
     /// <summary>

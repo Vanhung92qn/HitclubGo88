@@ -257,10 +257,13 @@ ra **0 dòng** cho `PlinkoController`, `PlinkoCommon`, `PlinkoMiniGameData`, `Pl
 
 ## 12. Lịch sử mọi game
 
-Cảnh Plinko **không có** nút lịch sử của riêng nó (không tệp nào trong `T649/` nhắc tới LSC hay popup lịch sử; chỉ có nhãn hũ `lbJackpot`,
-`PlinkoController.ts`:93). Lần quay hiện ở tab "Lịch sử cược" của hộp hồ sơ — lịch sử mọi game
-([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.9) — và ô "Cược" ĐỌC chi tiết vì `vgs_270` nằm trong `allowShowGameYourBet`
+Lần quay hiện ở hai chỗ: nút "Lịch sử cược" trong menu của chính cảnh (§12.1) và tab "Lịch sử cược" của hộp hồ sơ — lịch sử mọi game
+([`HOP-DONG-DANG-NHAP.md`](HOP-DONG-DANG-NHAP.md) §4.9), mục này. Ô "Cược" ở đó ĐỌC chi tiết vì `vgs_270` nằm trong `allowShowGameYourBet`
 (`T607/RMCGameYourBetOK.ts`:32, Hitclub cùng dòng).
+
+🔴 Bản đầu của mục này ghi "cảnh không có nút lịch sử của riêng nó" vì chỉ tìm trong `assets/scripts`. Menu của cảnh nằm ở bundle con
+(`assets/subgames/plinko/scripts/…/PopupBackPlinko.ts`), nên nút ấy có từ đầu mà máy chủ trả trang trống (chủ dự án thấy 29/12). Tìm nút
+của một cảnh thì tìm cả `assets/`.
 
 - **Một dòng một lần quay**, khoá sổ cái `LedgerReferenceKind.PlinkoSpin` (48): `HistoryRounds.PlinkoSpinsAsync` đọc thẳng `game.plinko_spin`.
   Ván quyết toán ngay khi dòng được ghi (§9) nên không có lần quay "chưa xong" và không bao giờ có huỷ-hoàn.
@@ -274,6 +277,33 @@ Cảnh Plinko **không có** nút lịch sử của riêng nó (không tệp nà
   nếu cổng bật nó, các số `b`, `nB`, `tWA`, `mG`, `mNs`, `jpa` đủ để ô tự viết chữ.
 - Chốt: `GenBAllGamesGuardTests` (608 ⇒ `PlinkoSpin`, ô phải khác `None`) · `AllGamesDetailHistoryTests` (ván ép 150×: "Cược" = cả tiền cược
   dù ví chỉ đổi phần ròng).
+
+### 12.1 "Lịch sử cược" trong menu của cảnh
+
+Nút `btnLSC` của menu (`PopupBackPlinko.onClickLSC`, hitclub `T650`, go88 `T649`) nạp prefab `LSC/LSCPlinko` (`PopupLSCPlinko` ⊂
+`SlotLSCView`) rồi hỏi như mọi game đời B, kèm phiên: `GET {bet_history_url}/?from=<bỏ qua>&size=6&game_id=vgs_270` (`T075/SlotLSCView.ts`).
+
+- **Một dòng một lần quay của người đang hỏi**, cả hai loại (thả bi có cược; mini game của một "Thử Vận May" thắng), và xen vào theo giờ là
+  **những lần "Thử Vận May" thua**: chúng không mở ván nào nên chỉ nằm ở `game.plinko_try`. `total` đếm cả ba. Nguồn:
+  `PlinkoHistoryStore.ReadPlayerBetsAsync`; trang được cắt theo giờ trước, rồi mới đọc bi và mini game của đúng các dòng ấy.
+- **Ô một dòng** (`LSCPlinkoItem.initValue`): giờ `created_time_ts` · mức cược `game_bet_value` (tiền một bi) · tổng cược `game_stake` ·
+  thắng thua `game_winlost` (ròng) · số phiên lấy từ `sid` trong `game_your_bet`.
+  - `game_stake` 0 in "Thử vận may". Cùng `game_ticket_status` `"Lose"` thì in 0 và **tắt nút chi tiết**: đó là lần thử thua, dòng mang
+    `id` 0, `game_winlost` 0 và không có `game_your_bet`.
+- **`game_your_bet` là chuỗi JSON** cho popup chi tiết (`LSCPlinkoDetail.setupDetail`, `LSCPlinkoDetailItem`):
+
+| Khoá | Nghĩa |
+|---|---|
+| `sid`, `b`, `tWA`, `jpa` | số phiên, tiền một bi, tổng trả, tiền hũ |
+| `mG` | lượt thả chính, chỉ có khi lần quay thả bi |
+| `mNs.mNG1[]`, `mNs.mNG2[]` | mini game vòng một và vòng hai, mỗi cấp một hàng, `cLv` đếm từ 1 |
+
+  Một hàng: `nB` số bi; `wA02M`, `wA05M`, `wA2M`, `wA6M`, `wA25M`, `wA150M`, `wA1000M` là **số bi** rơi vào từng ô trả tiền (client gọi
+  `.toString()` không kiểm, thiếu một khoá là popup ném lỗi); `wA` tiền các ô trả; `wALw`, `lWBns` tiền và hệ số của vòng quay may mắn —
+  không có vòng quay thì không có `lWBns`, 0 là BONUS, in "Bonus Game" —; `Js` tiền hũ, ở cấp nổ. Popup có 9 hàng, một lần quay cần nhiều
+  nhất 5.
+- Chốt: `GenBBetHistoryTests.Plinko_s_history_…` (API thật, PostgreSQL thật: đúng bộ khoá, thứ tự, trang, dòng của người khác không lọt
+  vào); bước 7 của `e2e/genb-plinko-flow.mjs` mở từng popup bằng nút của chính cảnh ở hai cổng.
 
 ---
 
@@ -292,6 +322,10 @@ tức `/api/history/jackpots`, đúng tuyến mọi game đời B dùng chung (`
 - **Nguồn**: `game.plinko_spin` có `jackpot_won > 0`, mới nhất trước (`ix_plinko_spin_pops`, V890) — đọc thẳng bảng ván của mình,
   **y như các mini slot**. Hũ Plinko là tiền của tài khoản riêng (`AccountKind.PlinkoJackpot`), không phải hũ dùng chung
   `game.jackpot_pop`, thứ mà V031 ghi rõ "là con số bên cạnh game, không bao giờ là tiền" — hai mô hình không trộn.
+- **Cộng lần nổ ảo** (chủ dự án 29/12: bảng trống), theo khuôn chung `CrowdPops` với Trên Dưới: năm hũ, trung bình một lần nổ mỗi
+  1,5 · 3 · 5 · 8 · 15 ngày từ mức cược thấp lên cao (`PlinkoVirtualPops`), mang tên của đám đông, xếp chung theo giờ với lần nổ thật. Một
+  phần mười là "Thử vận may" (`totalBet` 0), còn lại cược 10, 30 hoặc 60 bi. Người nổ hũ hôm ấy có trên bảng xếp hạng cùng ngày (§13.1).
+  Số ảo chỉ có trong câu trả lời: không DB, không sổ cái, không đổi số hũ. Tắt top của 608 thì lần nổ ảo cũng tắt.
 - **Cả hai loại ván**: mini game của một "Thử Vận May" thắng (kind 2) cũng nổ hũ được và cược 0; dòng của nó mang `totalBet` 0, và
   chính ô của client đọc số 0 đó để in chữ "Thử vận may" (`T648/LSHPlinkoItem.ts:29-33`, hitclub `T649` cùng dòng).
 - **Ô một dòng** (`LSHPlinkoItem.initValue`): `timestamp` (mili giây) · `content.displayName` · `content.betting` (mức cược) ·
@@ -317,6 +351,18 @@ Vàng: popup **có bộ chọn ngày** (`isEnableChooseDate`, `T611/PopupXepHang
   [`THIET-KE-QUAN-LY-BOT.md`](../../THIET-KE-QUAN-LY-BOT.md) §16.4. Số ảo chỉ có trong câu trả lời.
 - Ba popup có bộ chọn ngày đi chung một hàm: `SimmsJsonRest.DatedWinnersAsync`; game mới của nhóm này thêm một dòng ở `DatedTopGameOf`.
 - Chốt: `GenBBoardsTests.The_ranking_of_plinko_…`, `GenBTaiXiuRankingTests` (bảng ngày của cả ba game), `PlinkoRankingRacersMigrationTests`.
+
+### 13.2 Hũ ở ô sảnh
+
+Ô `vgs_270` có **ba nhãn hũ** (`jackPotType "Mini"`, `NewMiniGameJackPot.prefab`: Pot1–Pot3, chữ gốc "0") và bảng hũ của sảnh có một dòng gid
+270 ở mỗi mức cược 1.000 · 5.000 · 10.000 (`mucCuoc`). Cả hai đọc hàng `Js` của khung 10000 trên socket mini:
+`{gid: 270, b: <mức cược>, J: <hũ>, aid: 1}`. `jackpotKeys` của ô để trống nên client lấy mọi hàng của gid, xếp theo `b`.
+
+- Máy chủ gửi **ba hàng 1.000 · 5.000 · 10.000** khi công tắc 608 mở (`SimmsJsonLobbyJackpotRows.PlinkoLobbyLevels`), số đúng bằng khung 1304
+  trong game (`PlinkoPoolReader`). Hai mức 100 và 500 không gửi: client bỏ mọi hàng gid 270 có `b` khác ba mức trên
+  (`T606/MiniGameData.ts:119`). Game đóng thì không gửi hàng nào.
+- Trước 29/12 không gửi hàng nào nên ba nhãn đứng ở "0" (chủ dự án thấy).
+- Chốt: `SocketGatewayTests.A_generation_b_lobby_tells_plinko_s_three_pools_…`; bước 7 của `e2e/genb-plinko-flow.mjs` đọc ba nhãn trên màn.
 
 ---
 

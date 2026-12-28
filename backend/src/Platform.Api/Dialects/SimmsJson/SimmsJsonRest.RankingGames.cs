@@ -88,7 +88,7 @@ internal static partial class SimmsJsonRest
         [TrenDuoiHistory] = new(TrenDuoiOptions.GameId, async (services, from, until, ct) =>
             [.. (await services.GetRequiredService<TrenDuoiHistoryStore>().ReadDayWinnersAsync(from, until, TopMostRows, ct))
                 .Select(winner => new RankedRow(winner.PlayerId, winner.DisplayName, winner.Net))],
-            TrenDuoiDayPopsAsync),
+            CrowdDayPopsAsync<TrenDuoiVirtualPops>),
         ["vgcg_1"] = CardGame(2001),
         ["vgcg_2"] = CardGame(2002),
         ["vgcg_4"] = CardGame(2004),

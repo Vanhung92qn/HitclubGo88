@@ -114,7 +114,7 @@ internal static partial class SimmsJsonRest
     {
         AviatorClassicHistory => AviatorClassicBoard,
         DaoVangHistory => DaoVangBoard,
-        PlinkoRanking => PlinkoBoard,
+        PlinkoHistory => PlinkoBoard,
         _ => null,
     };
 

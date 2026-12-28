@@ -4,6 +4,7 @@ using System.Text.Json;
 using Games.Slots;
 using Platform.Core.Time;
 using Platform.Infrastructure.Games.Crowd;
+using Platform.Infrastructure.Games.Plinko;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -106,6 +107,15 @@ public sealed partial class GenBTaiXiuRankingTests
         foreach (var (gid, gameId) in DatedTops)
         {
             using var dated = await DayTopAsync(client, a.Session, gid, $"&date={yesterday.ToString("dd'/'MM'/'yyyy", CultureInfo.InvariantCulture)}");
+            if (gameId == 608)
+            {
+                // Plinko's virtual jackpot of that day, if it had one, put its winner among the racers (the test below).
+                var nets = NetsOf(dated).Select(row => row.Net).ToList();
+                Assert.Equal(20, nets.Count);
+                Assert.Equal(nets.OrderDescending(), nets);
+                continue;
+            }
+
             var racers = await RacersAsync(api.Db, now, yesterday, gameId, yesterday);
             Assert.Equal(20, racers.Count);
             Assert.Equal(racers.Select(racer => (racer.PlayerId, racer.Won)), NetsOf(dated));
@@ -176,16 +186,18 @@ public sealed partial class GenBTaiXiuRankingTests
     [Fact]
     public async Task The_jackpot_histories_have_virtual_pops_and_each_days_winners_stand_on_that_days_board()
     {
-        // The evening of the first day from today on which Mini Poker, Kim Cương and Trên Dưới all pop: when they do is no name's matter.
+        // The evening of the first day from today on which Mini Poker, Kim Cương, Trên Dưới and Plinko all pop: when they do is no name's matter.
         var today = Calendar.BusinessDayOf(TimeProvider.System.GetUtcNow());
         VirtualName[] anyone = [new(1, "x", DateTimeOffset.MinValue)];
         var pools = new[] { 100L, 1_000, 10_000 }.Select((stake, place) => new VirtualPool(stake, 5_000 * stake, place)).ToList();
         var updown = new[] { 1_000L, 10_000, 50_000, 100_000, 500_000 }.Select((stake, place) => new VirtualPool(stake, 20 * stake, place)).ToList();
+        var plinko = new[] { 100L, 500, 1_000, 5_000, 10_000 }.Select((stake, place) => new VirtualPool(stake, 5_000 * stake, place)).ToList();
         IEnumerable<VirtualWin>[] histories =
         [
             pools.SelectMany(pool => SlotVirtualBoard.Pops(SlotMachines.Of(199)!, pool, anyone, today.AddDays(200), Calendar.StartOf)),
             pools.SelectMany(pool => SlotVirtualBoard.Pops(SlotMachines.Of(2202)!, pool, anyone, today.AddDays(200), Calendar.StartOf)),
             updown.SelectMany(pool => SlotVirtualBoard.Pops(206, TrenDuoiVirtualPops.PopsPerDay, pool, anyone, today.AddDays(200), Calendar.StartOf)),
+            plinko.SelectMany(pool => SlotVirtualBoard.Pops(608, PlinkoVirtualPops.PopsPerDay, pool, anyone, today.AddDays(200), Calendar.StartOf)),
         ];
         var popDays = histories.Select(pops => pops.Where(pop => pop.At < Calendar.StartOf(Calendar.BusinessDayOf(pop.At)).AddHours(20))
             .Select(pop => Calendar.BusinessDayOf(pop.At)).ToHashSet()).ToList();
@@ -196,18 +208,20 @@ public sealed partial class GenBTaiXiuRankingTests
         await using var api = await ApiAsync(clock);
         var client = api.CreateClient();
         await LayCrowdAsync(api.Db);
-        await LayVersionAsync(api.Db, topOn: true, guests: 100, "199, 2202, 206");
+        await LayVersionAsync(api.Db, topOn: true, guests: 100, "199, 2202, 206, 608");
         var a = await SignUpAsync(api, "rankev21", "rankshowg1");
 
-        foreach (var (asked, gid) in new[] { ("199", "vgmn_199"), ("202", "vgmn_202"), ("206", "vgmn_206"), ("204", null) })
+        foreach (var (asked, gid) in new[] { ("199", "vgmn_199"), ("202", "vgmn_202"), ("206", "vgmn_206"), ("270", "vgs_270"), ("204", null) })
         {
             var (rows, total) = await JackpotsAsync(client, asked, 0);
             Assert.True(total > 20, $"{asked}: {total} pops");
             Assert.Equal(13, rows.Count);
             Assert.Equal(rows.OrderByDescending(row => row.At), rows);
             Assert.All(rows, row => Assert.True(row.At <= now && row.Jackpot > 0 && row.SessionId > 0 && row.Name.StartsWith("duatop", StringComparison.Ordinal)));
-            Assert.All(rows, row => Assert.Equal(asked != "206", row.HasSymbols));
+            Assert.All(rows, row => Assert.Equal(asked is not ("206" or "270"), row.HasSymbols));
             Assert.All(rows, row => Assert.Equal(asked == "204", row.PaidLines > 0));
+            // Plinko's cell reads what the spin staked: its level on 10, 30 or 60 balls, or 0, which it words "Thử vận may".
+            Assert.All(rows, row => Assert.True(asked == "270" ? row.TotalBet is 0 || row.TotalBet / row.Stake is 10 or 30 or 60 : row.TotalBet is null));
             var (next, _) = await JackpotsAsync(client, asked, 13);
             Assert.True(next.Count > 0 && next[0].At <= rows[^1].At);
 
@@ -223,14 +237,15 @@ public sealed partial class GenBTaiXiuRankingTests
             }
         }
 
-        // The top switched off: Trên Dưới's virtual pops go with it.
-        await LayVersionAsync(api.Db, topOn: false, guests: 100, "199, 2202, 206");
+        // The top switched off: Trên Dưới's and Plinko's virtual pops go with it.
+        await LayVersionAsync(api.Db, topOn: false, guests: 100, "199, 2202, 206, 608");
         clock.Advance(RacersReadEvery + TimeSpan.FromSeconds(1));
         Assert.Equal(0, (await JackpotsAsync(client, "206", 0)).Total);
+        Assert.Equal(0, (await JackpotsAsync(client, "270", 0)).Total);
         Assert.True((await JackpotsAsync(client, "199", 0)).Total > 20);
     }
 
-    private sealed record PopRow(DateTimeOffset At, string Name, long Jackpot, long SessionId, bool HasSymbols, int PaidLines);
+    private sealed record PopRow(DateTimeOffset At, string Name, long Stake, long Jackpot, long SessionId, bool HasSymbols, int PaidLines, long? TotalBet);
 
     /// <summary>A page of 13 of the jackpot history, as T074/SlotLSHView asks for it: no session.</summary>
     private static async Task<(List<PopRow> Rows, long Total)> JackpotsAsync(HttpClient client, string game, int offset)
@@ -241,10 +256,12 @@ public sealed partial class GenBTaiXiuRankingTests
             .Select(row => new PopRow(
                 DateTimeOffset.FromUnixTimeMilliseconds(row.At),
                 row.Content.GetProperty("displayName").GetString()!,
+                row.Content.GetProperty("betting").GetInt64(),
                 row.Content.GetProperty("jackpot").GetInt64(),
                 row.Content.GetProperty("sessionId").GetInt64(),
                 row.Content.TryGetProperty("symbols", out var symbols) && symbols.ValueKind == JsonValueKind.Array && symbols.GetArrayLength() > 0,
-                row.Content.TryGetProperty("jpWL", out var lines) && lines.ValueKind == JsonValueKind.Array ? lines.GetArrayLength() : 0))], data.GetProperty("total").GetInt64());
+                row.Content.TryGetProperty("jpWL", out var lines) && lines.ValueKind == JsonValueKind.Array ? lines.GetArrayLength() : 0,
+                row.Content.TryGetProperty("totalBet", out var staked) ? staked.GetInt64() : null))], data.GetProperty("total").GetInt64());
     }
 
     [Fact]

@@ -86,6 +86,7 @@ internal static partial class SimmsJsonRest
         services.AddSingleton<TrenDuoiHistoryStore>();
         services.AddSingleton<TrenDuoiVirtualPops>();
         services.AddSingleton<PlinkoHistoryStore>();
+        services.AddSingleton<PlinkoVirtualPops>();
         services.AddSingleton<LivePlayerRoundReader>();
         services.AddSingleton<C5HistoryWarnings>();
         services.TryAddSingleton<GameHistory>();
@@ -144,6 +145,8 @@ internal static partial class SimmsJsonRest
                 services.GetRequiredKeyedService<AviatorHistoryStore>(ClassicRules.GameId), session.PlayerId, skip, take, ct),
             // Đào Vàng is 230 to its client and runs as 607: a row a session that ended (SimmsJsonRest.DaoVangHistory.cs).
             DaoVangHistory => await DaoVangBetsAsync(services.GetRequiredService<DaoVangHistoryStore>(), session.PlayerId, skip, take, ct),
+            // Plinko is 270 to its client and runs as 608: a row a spin, and a "Thử Vận May" that lost (SimmsJsonRest.PlinkoHistory.cs).
+            PlinkoHistory => await PlinkoBetsAsync(services.GetRequiredService<PlinkoHistoryStore>(), session.PlayerId, skip, take, ct),
             // The eight C5 tables, one gate a row (docs/cong/THIET-KE-C5-DOI-B.md §2.9).
             var page when C5Histories.TryGetValue(page, out var c5) => await C5BetsAsync(services, page, c5, session.PlayerId, skip, take, ct),
             // The account popup's all-games tab: no game_id, no prefix (SlotLSCView.ts:62-68; ticket C, C2a, SimmsJsonRest.AllGamesHistory.cs).
