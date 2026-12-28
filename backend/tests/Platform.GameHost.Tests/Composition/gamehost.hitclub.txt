@@ -645,6 +645,7 @@ Platform.Infrastructure.Games.Slots.Cc30.Cc30SlotStepBalances #0: Singleton fact
 Platform.Infrastructure.Games.Slots.SlotGambleStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotGambleStore
 Platform.Infrastructure.Games.Slots.SlotPoolReader #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotPoolReader
 Platform.Infrastructure.Games.Slots.SlotSpinStore #0: Singleton factory Platform.GameHost.Games.Slots.SlotServiceCollectionExtensions -> Platform.Infrastructure.Games.Slots.SlotSpinStore
+Platform.Infrastructure.Games.Slots.SlotVirtualBoards #0: Singleton type Platform.Infrastructure.Games.Slots.SlotVirtualBoards
 Platform.Infrastructure.Games.TaiXiu.Classic.TaiXiuClassicCrowdStore #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.TaiXiu.Classic.TaiXiuClassicCrowdStore
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat #0: Singleton factory Platform.GameHost.Games.TaiXiu.TaiXiuServiceCollectionExtensions -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat
 Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat [key 2100] #0: Singleton factory Platform.GameHost.Games.TaiXiu.Md5.TaiXiuMd5Hosting -> Platform.Infrastructure.Games.TaiXiu.ITaiXiuChat
