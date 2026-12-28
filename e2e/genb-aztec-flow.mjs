@@ -891,11 +891,12 @@ async function main() {
       const now = await look(page);
       if (!now) return null;
       if (now.bet === top) return now;
-      presses += 1;
-      await ev(page, () => {
+      const pressed = await ev(page, () => {
         const panel = window.__aztec.live('C6_AZTEC_BetPanel');
         return panel ? window.__aztec.tap(panel.plusButton) : 'no panel';
       });
+      // The button refuses a press until the spin before it has settled: only a press it took is a rung.
+      if (pressed === 'pressed') presses += 1;
       return null;
     }, 60_000, 250);
     rec.step('the bet panel climbs the ladder a rung a press, up to its top',
