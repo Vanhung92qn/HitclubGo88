@@ -2701,3 +2701,24 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
     âm thanh thứ hai phát. Tắt một lần, đổi âm lượng sau khi tắt, nhạc nền tắt hai lần, tạm dừng rồi phát tiếp: đúng, không còn âm thanh nào kẹt lại.
   - Cách kiểm 2, cho tệp âm thanh về chậm 6 giây (`SLOW_SOUND=6000`, `next/pause.sh 1 0 z-s0.js:__z_s0`), Go88: bản đang chạy và 2712b mỗi bản 2 lỗi, 2712b thay engine có vá 0 lỗi.
   - Chưa kiểm: bản build thật, nghe bằng tai.
+
+### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `7bbb6903e`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `8a3dabe90` trên `portal/go88-m1`, `60eac23aa` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1.
+
+- **KL1** `ktek_slotv3_9809/…/g9809-VI.fire`, node `Canvas`, một dòng: component `CanvasScaleByOrientation` (`489090MPSZEt4mU9TodEQWL`) đổi lớp thành `CanvasModuleController` (`52255JT6lRJypv3ykfpi2YP`). Ba thuộc tính `isPortrait`, `canvas`, `customDSWidth` giữ nguyên; hai lớp dùng cùng tên, cùng nghĩa.
+  - Lỗi: `CustomCanvasModuleSize` (`T284/CustomCanvasModuleSize.ts:23`) hỏi cảnh lấy `CanvasModuleController` rồi đọc thẳng, nên ném `reading '_canvasController'` mỗi lần vào game.
+  - Mười cảnh có `CustomCanvasModuleSize`; chín cảnh kia dùng `CanvasModuleController` và không cảnh nào có cả hai lớp. Vì vậy đổi lớp, không thêm component thứ hai: hai bộ sẽ cùng ghi cỡ khung.
+  - 🔴 **Lỗi này không làm game đứng.** Bản `2812` chưa vá vẫn đi `g9809-VI` → `g9809` → `g9809L`. 633 đứng ở màn "TAP TO START": `GameInit9809.ts:10-14` giao `connect()` cho màn mở đầu, và nó chỉ chạy 3,5 giây sau khi người chơi
+    bấm `Canvas/Director/IntroGame/BtnJoinGame`. Bài chơi thử phải bấm nút đó, cả khi vào lại giữa chừng.
+  - Cách kiểm 1, `dot-z/z-kl.js` và `next/kl.mjs`, không máy chủ, từ sảnh vào bàn, bấm bắt đầu, đổi cỡ cửa sổ, về sảnh. Preview hai cổng: trước vá ném lỗi, sau vá không còn; `connect()` chạy sau 3,5 giây; khung ở cả ba cảnh bằng 9710.
+  - Cách kiểm 2, `next/kl.sh <hitclub|go88> 2812`: bản build của hai cổng, thay riêng tệp cảnh đã vá: hết lỗi, bàn và ba cỡ cửa sổ giống lượt chưa vá và giống 9710. Chạy lại ở cỡ điện thoại nằm ngang (thêm `phone`): như trên.
+  - Chưa kiểm: bản build thật, vào bàn với máy chủ thật.
+
+**Thấy trong lúc kiểm, chưa sửa vì là mã dùng chung hoặc người chơi sẽ thấy khác:**
+
+- **Hàm đổi cỡ của sảnh sống lâu hơn sảnh.** `T022/CanvasScene.ts:37` và `:47` đăng ký `cc.view.setResizeCallback` mà không gỡ khi cảnh bị huỷ. Vào game Ktek (canvas không phải `CanvasScene`) rồi tỉ lệ màn hình qua mốc 13:6 thì hàm đó chạy trên canvas đã mất: `reading 'width'` tại
+  `applySettings`. Trên bản build, lúc vào game không ném, cả ở cỡ điện thoại (Preview thì có, vì thanh công cụ làm lệch tỉ lệ). Theo mã, lần đổi cỡ nào ném thì `FINISHED_UPDATE_VIEW` của lần đó không phát. Chưa thấy hình nào sai.
+  Vá đề xuất: `onDestroy` gỡ đúng hàm mình đã đăng ký.
+- **Bốn slot v3 (9697, 9710, 9775, 9809) hiện chữ tiếng Anh dù có sẵn bộ hình tiếng Việt.** `LocalizationLoader<game>` thay hình bằng cách móc vào bộ tải của Cocos 2.1; 2.4 không gọi móc đó (`Ext/cc-loader-213-compat.js`, mục 5). Số phần tử trên bàn đáng lẽ được thay: 51, 43, 11 và 55 (9809, 9710, 9697, 9775).
+  Ở 9809 và 9775, phông của hộp thông báo không có chữ có dấu, nên câu tiếng Việt bị mất chữ: "Xác thực tài khoản thất bại." hiện thành "XC THC TI KHON THT BI.". Phông đủ dấu của 9809 có sẵn trong gói.

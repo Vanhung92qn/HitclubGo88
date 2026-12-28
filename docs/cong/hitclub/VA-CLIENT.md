@@ -1369,3 +1369,7 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `735b2e534`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành.** `1b8d29666` trên `portal/hitclub-m1` (chưa push), chỉ đổi engine-patch. Lỗi, vá và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `735b2e534`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** `60eac23aa` trên `portal/hitclub-m1` (chưa push), một dòng trong `g9809-VI.fire`. Lỗi, vá, cách kiểm của cả hai cổng và hai việc thấy thêm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
