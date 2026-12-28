@@ -1363,21 +1363,29 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 
 ### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `735b2e534`
 
-**Bản xin phát hành từ nay là `_build/hitclub-2812` (mã bản `dd62484d8ba8a517`), thay `hitclub-2712b`; chưa phát hành.** Lỗi, bước vá `tools/client_subasset_names.py` (chạy sau khi build, trước khi làm bảng băm), chốt chặn
+**`_build/hitclub-2812` (mã bản `dd62484d8ba8a517`) thay `hitclub-2712b`; chưa phát hành, và từ 28/12 đã được `hitclub-2812b` ở mục cuối tệp thay.** Lỗi, bước vá `tools/client_subasset_names.py` (chạy sau khi build, trước khi làm bảng băm), chốt chặn
 ở công cụ phát hành, số đo của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `735b2e534`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** `1b8d29666` trên `portal/hitclub-m1` (chưa push), chỉ đổi engine-patch. Lỗi, vá và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+**Đã build 28/12 (`_build/hitclub-2812b`), chưa phát hành.** `1b8d29666` trên `portal/hitclub-m1` (chưa push), chỉ đổi engine-patch. Lỗi, vá và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `735b2e534`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** `60eac23aa` trên `portal/hitclub-m1` (chưa push), một dòng trong `g9809-VI.fire`. Lỗi, vá, cách kiểm của cả hai cổng và hai việc thấy thêm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+**Đã build 28/12 (`_build/hitclub-2812b`), chưa phát hành.** `60eac23aa` trên `portal/hitclub-m1` (chưa push), một dòng trong `g9809-VI.fire`. Lỗi, vá, cách kiểm của cả hai cổng và hai việc thấy thêm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `735b2e534`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** `0e2024e18` trên `portal/hitclub-m1` (chưa push), tệp `T022/CanvasScene.ts`.
+**Đã build 28/12 (`_build/hitclub-2812b`), chưa phát hành.** `0e2024e18` trên `portal/hitclub-m1` (chưa push), tệp `T022/CanvasScene.ts`.
 
 - Người chơi thấy khác: đổi cỡ cửa sổ trên bàn Sicbo 3932 và 3998 thì bàn hết co lại, hết dải đen; nút MINI GAME không còn ra ngoài màn hình.
 - Không gỡ hàm đổi cỡ ở `onDestroy`: gỡ thì khung MINI GAME đứng ở cỡ cũ. Canvas đã huỷ thì hàm chỉ bỏ phần chỉnh khung và phần ép cỡ 1560×720.
 - Lỗi, số đo và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Bản build `hitclub-2812b` — sáu vá của `hitclub-2812` cộng AU1, KL1, RS1 (28/12, phiếu 04), bản xin phát hành
+
+**Bản xin phát hành từ nay là `_build/hitclub-2812b`, thay `hitclub-2812`; chưa phát hành, phát hành thì hỏi chủ.** Commit client `0e2024e18`, mã bản `c8731424fdf29d47`, 12.325 tệp, bảng băm
+`a4e09e8b04ead27f9349b62d90a35e9fafc0365f1e53c6123c5c5aa3d184d58a`.
+
+- Mọi bài chơi thử đạt trên chính bản này với máy chủ thật ở máy: đăng nhập và sảnh 28, Sâm 20, Tài Xỉu MD5 22 mục, cửa sổ Tài Xỉu thường, vào lại sáu game Ktek 6 trên 6. AU1, KL1, RS1 đều đo trước và sau.
+- Khác `hitclub-2812` ở chỗ nào, phép so engine, số đo của cả hai cổng, lỗi còn lại của 633 (ở server) và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).

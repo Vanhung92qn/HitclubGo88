@@ -2672,7 +2672,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `7bbb6903e`
 
-**Bản xin phát hành từ nay là `_build/go88-2812` và `_build/hitclub-2812`**, thay `*-2712b`; chưa phát hành, phát hành thì hỏi chủ.
+**`_build/go88-2812` và `_build/hitclub-2812`** thay `*-2712b`; chưa phát hành, và từ 28/12 đã được `*-2812b` ở mục cuối tệp thay.
 
 - **Lỗi** (chat 48 thấy 28/12: vào Thỏ Ngố 632 là màn chơi không mở, engine báo lỗi 1210). Trình dựng của Cocos 2.4 có `md5Cache` ghi một hình cắt từ ảnh, nếu hình đó không nằm trong gói nào, thành
   `<uuid>.<md5>@6c48a.json`, và ghi md5 ấy vào `config.json` dưới uuid của **ảnh gốc**. Engine thì hỏi `<uuid>@6c48a.json` ⇒ 404 ⇒ cả màn chơi không nạp.
@@ -2690,7 +2690,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `7bbb6903e`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
+**Đã build 28/12 (`_build/go88-2812b`), chưa phát hành.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
 
 - **AU1** engine `engine-patch/2.4.15-a5786-nhan213.patch`, tệp `cocos2d/audio/CCAudio.js`, dấu `[AU1]` (hai dòng, `stop` và `setVolume`). `engine/` của hai client đã dựng lại.
   - Lỗi: âm thanh bị tắt hai lần trước lúc sẵn sàng phát thì engine ném `Cannot read properties of null (reading 'pause')`: lần tắt đầu đã thu hồi âm thanh, lần sau dùng phần tử đã mất. Lỗi cắt ngang hàng chờ của tệp, nên âm thanh khác
@@ -2700,11 +2700,11 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
   - Cách kiểm 1, bài `dot-z/z-au.js` (`next/au.sh <hitclub|go88>`), bản build 2712b của hai cổng, engine cũ rồi engine có vá: phát, tắt hai lần, phát lại cùng tệp. Engine cũ ném lỗi và âm thanh thứ hai không phát; có vá thì 0 lỗi,
     âm thanh thứ hai phát. Tắt một lần, đổi âm lượng sau khi tắt, nhạc nền tắt hai lần, tạm dừng rồi phát tiếp: đúng, không còn âm thanh nào kẹt lại.
   - Cách kiểm 2, cho tệp âm thanh về chậm 6 giây (`SLOW_SOUND=6000`, `next/pause.sh 1 0 z-s0.js:__z_s0`), Go88: bản đang chạy và 2712b mỗi bản 2 lỗi, 2712b thay engine có vá 0 lỗi.
-  - Chưa kiểm: bản build thật, nghe bằng tai.
+  - Bản build thật: đã đo, xem mục cuối tệp. Chưa kiểm: nghe bằng tai.
 
 ### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `7bbb6903e`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `8a3dabe90` trên `portal/go88-m1`, `60eac23aa` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1.
+**Đã build 28/12 (`_build/go88-2812b`), chưa phát hành.** Commit `8a3dabe90` trên `portal/go88-m1`, `60eac23aa` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1.
 
 - **KL1** `ktek_slotv3_9809/…/g9809-VI.fire`, node `Canvas`, một dòng: component `CanvasScaleByOrientation` (`489090MPSZEt4mU9TodEQWL`) đổi lớp thành `CanvasModuleController` (`52255JT6lRJypv3ykfpi2YP`). Ba thuộc tính `isPortrait`, `canvas`, `customDSWidth` giữ nguyên; hai lớp dùng cùng tên, cùng nghĩa.
   - Lỗi: `CustomCanvasModuleSize` (`T284/CustomCanvasModuleSize.ts:23`) hỏi cảnh lấy `CanvasModuleController` rồi đọc thẳng, nên ném `reading '_canvasController'` mỗi lần vào game.
@@ -2713,7 +2713,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
     bấm `Canvas/Director/IntroGame/BtnJoinGame`. Bài chơi thử phải bấm nút đó, cả khi vào lại giữa chừng.
   - Cách kiểm 1, `dot-z/z-kl.js` và `next/kl.mjs`, không máy chủ, từ sảnh vào bàn, bấm bắt đầu, đổi cỡ cửa sổ, về sảnh. Preview hai cổng: trước vá ném lỗi, sau vá không còn; `connect()` chạy sau 3,5 giây; khung ở cả ba cảnh bằng 9710.
   - Cách kiểm 2, `next/kl.sh <hitclub|go88> 2812`: bản build của hai cổng, thay riêng tệp cảnh đã vá: hết lỗi, bàn và ba cỡ cửa sổ giống lượt chưa vá và giống 9710. Chạy lại ở cỡ điện thoại nằm ngang (thêm `phone`): như trên.
-  - Chưa kiểm: bản build thật, vào bàn với máy chủ thật.
+  - Bản build thật: đã đo, xem mục cuối tệp.
 
 **Thấy trong lúc kiểm, chưa sửa vì là mã dùng chung hoặc người chơi sẽ thấy khác:**
 
@@ -2723,7 +2723,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `7bbb6903e`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `b1c157e62` trên `portal/go88-m1`, `0e2024e18` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1 và KL1. Tệp `CanvasScene.ts` của hai cổng giống nhau.
+**Đã build 28/12 (`_build/go88-2812b`), chưa phát hành.** Commit `b1c157e62` trên `portal/go88-m1`, `0e2024e18` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1 và KL1. Tệp `CanvasScene.ts` của hai cổng giống nhau.
 
 - **RS1** `T022/CanvasScene.ts`, `updateDesktopSize`: canvas đã huỷ thì không chỉnh `fitWidth`/`fitHeight` và không ép `cc.winSize` về 1560×720. Phần còn lại của hàm vẫn chạy.
 - **Lỗi**: `onLoad` đăng ký `cc.view.setResizeCallback` và không ai gỡ. Vào game có canvas không phải `CanvasScene` (Ktek, C5, C6) thì hàm của sảnh vẫn chạy, trên canvas đã huỷ:
@@ -2742,5 +2742,44 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
     | Slot 9710 | 41 trên 41 | 0 trên 41 ở cửa sổ rộng, ném lỗi |
 
   - Preview hai cổng, mã nguồn thật (`next/rs1.sh`): đăng nhập, sảnh, bàn 3998, slot 9710, Keno, và về sảnh sau mỗi game; mỗi cảnh qua mốc 13:6 hai chiều. Đúng chỗ hết, 0 lỗi khi đổi cỡ. Riêng nút cài đặt của 3998 khác bề rộng vì bảng đang thu hay đang mở; bản chưa vá cũng vậy.
-- **Chưa kiểm**: bản build thật, máy thật xoay màn hình, vào bàn với máy chủ thật. Client không có game Ktek màn dọc nào người chơi vào được (`g5998P`, `g9000P` không mã nào mở), nên không có bài màn dọc.
+- Bản build thật: đã đo, xem mục cuối tệp. **Chưa kiểm**: máy thật xoay màn hình. Client không có game Ktek màn dọc nào người chơi vào được (`g5998P`, `g9000P` không mã nào mở), nên không có bài màn dọc.
 - Preview: ẩn thanh công cụ thì khung hình mới theo cỡ cửa sổ; để nguyên thì khung luôn là 1560×720 và phép thử đổi cỡ không chứng minh gì.
+
+### Bản build `*-2812b` — sáu vá của `*-2812` cộng AU1, KL1, RS1 (28/12, phiếu 04), bản xin phát hành
+
+**Bản xin phát hành từ nay là `_build/hitclub-2812b` và `_build/go88-2812b`**, thay `*-2812`. Chưa phát hành, phát hành thì hỏi chủ. Mọi thư mục `_build/*-2712*` và `*-2812*` từ giờ chỉ đọc.
+
+| Bản | Commit client | Mã bản | Tệp | Bảng băm |
+|---|---|---|---|---|
+| `_build/hitclub-2812b` | `0e2024e18` | `c8731424fdf29d47` | 12.325 | `a4e09e8b04ead27f9349b62d90a35e9fafc0365f1e53c6123c5c5aa3d184d58a` |
+| `_build/go88-2812b` | `b1c157e62` | `f40c552d01f9aa47` | 12.308 | `09f9e4a5baf68360cb7aa836e006e3e5ef7d10c779857223d8d7e512f1452453` |
+
+- **Khác `*-2812` chỗ nào**: mỗi cổng 9 tệp mới hoặc đổi, mọi tệp khác trùng byte. Là gói `ktek_slotv3_9809` (KL1), `main` (RS1), engine (AU1) và các tệp ghi tên của ba thứ đó.
+- **Engine**: 420 trên 422 module trùng byte. Module âm thanh khác đúng hai dòng của AU1. Module `deserialize-compiled` khác chữ nhưng tương đương: công cụ nén mỗi lần dựng đặt tên biến khác, và ở Go88 còn thay hằng số vào thẳng. Đưa về
+  cùng dạng thì hai bản trùng nhau; bốn thay đổi cố ý đều bị phép so bắt (`dot-y/engine-module-equal.mjs` của làn, ngoài repo).
+- Bước đổi tên sáu tệp hình đã chạy trước khi làm bảng băm; bảng băm tính lại lần hai trùng; chạy thử phát hành (`tools/client_release.py`, thử khô) qua ở cả hai cổng. Hai FAIL của phép kiểm sau build là hai mục đã biết.
+- **Hình tiếng Việt của bốn slot v3 không nằm trong bản này**: ở nhánh riêng `portal/hitclub-vi-ktek` và `portal/go88-vi-ktek`, chờ chủ quyết.
+
+**Chơi thử trên chính hai bản, máy chủ thật ở máy, mỗi lúc một trình duyệt** (mã server main `7e991754b`):
+
+| Bài (`e2e/`) | Hitclub | Go88 |
+|---|---|---|
+| Đăng nhập, sảnh, tải lại trang, đăng nhập lại (`closed`) | 28 PASS | 28 PASS |
+| Sâm, chơi trọn ván (`cards`) | 20 PASS | 20 PASS |
+| Tài Xỉu MD5 (`txmd5-flow`) | 22 PASS | 21 PASS (soi cầu 101 chỉ có ở Hitclub) |
+| Cửa sổ Tài Xỉu thường: đặt, kết quả, sổ và số dư trên màn hình | đạt | đạt |
+| Vào, ra, vào lại 621, 622, 623, 624, 628, 632 (`reenter-flow`) | 6 trên 6, 0 hình mất | 6 trên 6, 0 hình mất |
+
+**Ba vá, đo trên bản trước (`2812`) rồi bản này:**
+
+| Vá | Trước | Sau, cả hai cổng |
+|---|---|---|
+| AU1: tắt âm thanh hai lần rồi phát lại | ném `reading 'pause'`, các bước sau không chạy | 0 lỗi, âm thanh sau phát |
+| KL1: vào Khủng Long 633 | ném `reading '_canvasController'` | hết lỗi; bàn và ba cỡ cửa sổ như trước |
+| RS1: Sicbo 3932, đổi cỡ cửa sổ sáu lần | có lúc 0–4 trên 156 nút đúng chỗ, nút MINI GAME ra ngoài màn hình | 156 trên 156 |
+| RS1: Sicbo 3998 | có lúc 0–2 trên khoảng 120 | đúng hết, trừ nút cài đặt (bảng đang thu hay mở, trước vá cũng vậy) |
+| RS1: slot 9710 | 0 trên 41 khi cửa sổ qua mốc 13:6 | 41 trên 41; riêng Go88 ở bề rộng 1100 là 40, mở mới ở cỡ đó cũng 40 |
+
+- 🔴 **Khủng Long 633 còn đứng hình, lỗi ở server, không phải ở bản này**: mã của game giống từng byte bản đang chạy. Server cho núi lửa nổ và gửi bàn lớn hơn ngay sau một bước còn ô trống, trong khi client chỉ lớn bàn khi bàn đầy
+  (`ktek_slotv3_9809/scripts/T461/GameDataStore9809.ts:62-67`), nên client ném lỗi ở `T460/VerticalCascadeModule9809.ts:207`. Mô phỏng luật: 1 trong 80 lượt thường, 1 trong 5 vòng mua. Tiền không mất. Chat 49 vá ở server.
+- **Chưa kiểm**: điện thoại và máy thật, nghe bằng tai, bot thật.
