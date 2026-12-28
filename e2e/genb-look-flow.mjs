@@ -4,12 +4,15 @@
 //   1. in from its lobby tile: the game's scene (or its window) up; a card game goes on from its room to a table by the client's own quick join;
 //   2. Tam Hoa 602 and Keno 2415: one bet by the client's own buttons, in the books and off the wallet; its round settled, the wallet what the
 //      books say, and the client's own label told the same;
-//      A card game: every turn of his played by the client's own buttons, the cheapest that goes on (Xem, Theo, Xếp xong), until a round
-//      he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his rounds gave and took;
+//      A card game: every turn of his played by the client's own buttons, the cheapest that goes on (Xem, Theo, Xếp xong, a card tapped and
+//      played), until a round he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his
+//      rounds gave and took;
 //      Keno's guests: tickets of theirs on its board and lines of theirs in its chat, and not one row of theirs in the books;
 //   3. it stands there E2E_LOOK_SECONDS (default 60), a picture taken every third of it: no socket of the game closed, none opened again;
 //   4. no uncaught error, no request refused, nothing the page's own policy blocked;
-//   5. a card game: out by the client's own back button, the seat left in the books (a kept seat is where his next sign-in lands).
+//   5. a table of people: one face a person. The lobby draws him by his login's `avatar`, a table by the `a` beside his uid: both the one he
+//      picked, or the one his number gives when he picked none (every other game of a run signs in with a face picked);
+//   6. a card game: out by the client's own back button, the seat left in the books (a kept seat is where his next sign-in lands).
 // A picture is read by a person, and says whether the table lives. E2E_LOOK: the games to run, comma separated (default: all of
 // GAMES). E2E_LOOK_SECONDS: how long it stands there.
 import { spawnSync } from 'node:child_process';
@@ -41,17 +44,20 @@ if (!Number.isInteger(SECONDS) || SECONDS < 10 || SECONDS > 600) {
   process.exit(2);
 }
 
-// The game in the books and the client's id of its lobby tile (SimmsJsonRest.AllGamesHistory.cs). `room`: a card game opens on its room of tables.
+// The game in the books and the client's id of its lobby tile (SimmsJsonRest.AllGamesHistory.cs). `room`: a card game opens on its room of
+// tables, whose quick join seats him; `row`: Xóc Đĩa opens on a list of rooms, a row of it pressed. `people`: its table draws the people at it,
+// each with a face. `ended`: how many of its rounds have ended; the game is entered once one has. The client throws in a Bầu Cua room with no
+// past round (HOP-DONG-BAU-CUA.md §16): a portal always has one, the database of a run has none yet.
 const GAMES = [
   { game: 602, tile: 'vgmn_89' },
-  { game: 2004, tile: 'vgcg_4', room: true },
-  { game: 2005, tile: 'vgcg_5', room: true },
-  { game: 2007, tile: 'vgcg_7', room: true },
-  { game: 2008, tile: 'vgcg_8', room: true },
-  { game: 603, tile: 'vgcg_18', room: true },
-  { game: 604, tile: 'vgcg_15', room: true },
-  { game: 2009, tile: 'vgcg_9' },
-  { game: 2012, tile: 'vgcg_14' },
+  { game: 2004, tile: 'vgcg_4', room: true, people: true },
+  { game: 2005, tile: 'vgcg_5', room: true, people: true },
+  { game: 2007, tile: 'vgcg_7', room: true, people: true },
+  { game: 2008, tile: 'vgcg_8', room: true, people: true },
+  { game: 603, tile: 'vgcg_18', room: true, people: true },
+  { game: 604, tile: 'vgcg_15', room: true, people: true },
+  { game: 2009, tile: 'vgcg_9', row: true, people: true },
+  { game: 2012, tile: 'vgcg_14', people: true, ended: 'SELECT count(*) FROM game.baucua_round WHERE game_id = 2012 AND status = 3' },
   { game: 2415, tile: 'vgkn_1003' },
 ];
 const asked = (env.E2E_LOOK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
@@ -178,12 +184,43 @@ function installHelpers() {
       return { secondsLeft: Math.round(t.cooldownTime) };
     },
     pressCall(handler) { return this.press(this.buttonWith(handler)) || null; },
+    // The first room open to the whole house in Xóc Đĩa's list (Mu >= 1000; the client lists them first), pressed as a tap presses its row.
+    pressRow() {
+      const cell = this.all('TableCellRoomXocDia').filter((c) => c.isValid && this.seen(c.node) && c.data && c.data.Mu >= 1000 && c.data.rid > 0).sort((a, b) => a.index - b.index)[0];
+      const button = cell && cell.node.getComponent(cc.Button);
+      return button ? { at: `row ${cell.index}, room ${cell.data.rid}`, pressed: this.press(button) } : null;
+    },
+    lobbyFace() { const gp = this.manager('GamePlayManager'); return gp ? gp.avaURL : null; },
     // The button of a card table's turn: the cheapest that goes on. What the client shows is what may be pressed: Xì Tố's two choices of the
-    // card to turn up, its and Liêng's Xem and Theo (shown at his own turn only), Mậu Binh's "Xếp xong".
+    // card to turn up, its and Liêng's Xem and Theo (shown at his own turn only), Mậu Binh's "Xếp xong", Cào Rùa's "Lật tất cả".
     playTurn() {
-      for (const handler of ['chonLaBaiTay', 'onXemClick', 'onBtnXemClicked', 'onTheoClick', 'onBtnTheoClicked', 'onClickedXepXongBtn']) if (this.press(this.buttonWith(handler))) return handler;
+      for (const handler of ['chonLaBaiTay', 'onXemClick', 'onBtnXemClicked', 'onTheoClick', 'onBtnTheoClicked', 'onClickedXepXongBtn', 'buttonFlipAllCardClick']) if (this.press(this.buttonWith(handler))) return handler;
+      return this.playCard();
+    },
+    // Phỏm and Catte: a card of his tapped as a finger taps it (GameCardSprite.onCardClicked), then the button on it - one step a call. Phỏm: draw
+    // from the pack; "Hạ" when the client offers it, with the cards it picked itself; then play any card (none was eaten, so any may go). Catte:
+    // the first card the client lets him play, else one laid face down.
+    playCard() {
+      const phom = this.all('PhomController')[0];
+      const catte = this.all('CatteController')[0];
+      const draw = phom && this.buttons().find((b) => b.node.name === 'BtnRutBai');
+      if (draw) return this.press(draw) ? 'onBtnRutBai' : null;
+      if (phom && this.press(this.buttonWith('onBtnHaPhom'))) return 'onBtnHaPhom';
+      const his = phom ? this.buttonWith('onBtnDanhBai') : catte && [catte.btnDanhBai, catte.btnTrungBai].some((b) => b && this.seen(b.node));
+      if (!his) { this.tapped = []; return null; }
+      const cards = (phom ? phom.myCardSet.listCardNodes : catte._thisPlayerView.cards).filter((c) => c.isAllowClick && c.node.activeInHierarchy);
+      const up = phom ? phom.myCardSet.getCardSelected() : catte.getBaiDangDuocChon();
+      const left = cards.filter((c) => !this.tapped.includes(c.serverCode));
+      if (up !== null) {
+        for (const handler of phom ? ['onBtnDanhBai'] : left.length > 0 ? ['onclickDanhBai', 'onclickTrungBai'] : ['onclickDanhBai', 'onclickTrungBai', 'onClickThiepBai']) {
+          if (this.press(this.buttonWith(handler))) { this.tapped = []; return handler; }
+        }
+      }
+      const next = left[0];
+      if (next) { this.tapped.push(next.serverCode); next.onCardClicked(); }
       return null;
     },
+    tapped: [],
     // Keno's room as the client draws it: the tickets of its tab "Cược mới" (KenoController.addVecuocOnChat) and the lines of its tab "Chat"
     // (ChatKenoController.loadChat: thirty rows, the empty ones not told yet).
     kenoRoom() {
@@ -319,8 +356,32 @@ async function playHands(page, game, shot, step, started) {
     { pressed, rounds: list, net, started, his: allHis() });
 }
 
+// The faces the frames of a table gave its people: whatever carries a person's `uid` with an `a` beside it (202, 200, 915), however deep.
+function gatherFaces(faces, payload) {
+  if (typeof payload !== 'string' || !payload.includes('"uid"')) return;
+  let frame = null;
+  try { frame = JSON.parse(payload); } catch { return; }
+  const walk = (node) => {
+    if (node === null || typeof node !== 'object') return;
+    if (typeof node.uid === 'string' && typeof node.a === 'string') faces.set(node.uid, (faces.get(node.uid) ?? new Set()).add(node.a));
+    Object.values(node).forEach(walk);
+  };
+  walk(frame);
+}
+const FACE = /^Avatar[1-5]?[0-9]$/;
+// At a card table he is never alone (the run's bots); a house game's table may be his only.
+async function facesAgree(page, faces, picked, seated, step) {
+  const expected = `Avatar${picked === null ? Number(playerId) % 60 : picked - 1}`;
+  const lobby = await ev(page, () => window.__look.lobbyFace());
+  const his = [...(faces.get(playerId) ?? [])];
+  const others = [...faces].filter(([uid]) => uid !== playerId).map(([uid, seen]) => [uid, [...seen]]);
+  return step('one face a person: his at the table the lobby\'s, everyone else one of the atlas', his.length === 1 && his[0] === expected && lobby === expected
+    && (others.length > 0 || !seated) && others.every(([, seen]) => seen.length === 1 && FACE.test(seen[0])), { picked, expected, lobby, his, others: Object.fromEntries(others) });
+}
+
 // Out by the client's own back button and its popup's exit, pressed once: in the middle of a round the client leaves when the round ends, and
-// a second press takes that back. A seat kept is where the next sign-in lands, not the lobby.
+// a second press takes that back. He plays his turns until it does: left to their clocks they make a round of Phỏm last minutes. A seat kept is
+// where the next sign-in lands, not the lobby.
 async function leaveTable(page, game, shot, step) {
   const seats = () => Number(query(`SELECT count(*) FROM game.card_seat AS s JOIN game.card_table AS t ON t.id = s.table_id
      WHERE s.player_id = ${playerId} AND s.left_at IS NULL AND t.game_id = ${game}`));
@@ -328,17 +389,22 @@ async function leaveTable(page, game, shot, step) {
   const back = await until(() => ev(page, () => window.__look.pressCall('onBackClick')), 20_000, 500);
   await page.waitForTimeout(1_000);
   const exit = await until(() => ev(page, () => window.__look.pressCall('onClickExit')), 10_000, 500);
-  const left = await until(() => seats() === 0, 150_000, 1_000);
+  const left = await until(async () => {
+    if (seats() === 0) return true;
+    await ev(page, () => window.__look.playTurn()).catch(() => null);
+    return false;
+  }, 240_000, 1_000);
   await page.waitForTimeout(4_000);
   await shot('left');
   return step('out by the client\'s own back button: the seat left in the books', had === 1 && back === true && exit === true && Boolean(left),
     { had, back, exit, seats: seats(), state: await state(page) });
 }
 
-async function look({ game, tile, room }) {
+async function look({ game, tile, room, row, people }, picked) {
   const errors = [];
   const sockets = [];
   const refused = [];
+  const faces = new Map();
   const started = Date.now();
   const browser = await chromium.launch({
     headless: env.E2E_HEADED !== '1',
@@ -356,11 +422,12 @@ async function look({ game, tile, room }) {
     page.on('websocket', (ws) => {
       const socket = { path: new URL(ws.url()).pathname, atMs: Date.now() - started, closedAtMs: null, frames: 0 };
       sockets.push(socket);
-      ws.on('framereceived', () => { socket.frames++; });
+      ws.on('framereceived', ({ payload }) => { socket.frames++; gatherFaces(faces, payload); });
       ws.on('close', () => { socket.closedAtMs = Date.now() - started; });
     });
     page.on('response', (r) => { if (r.status() >= 400) refused.push(`${r.status()} ${new URL(r.url()).pathname}`); });
     const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `look-${cfg.portal}-${game}-${name}.png`) }).catch(() => {});
+    query(`UPDATE identity.player SET avatar_id = ${picked ?? 'NULL'} WHERE id = ${playerId}`);
     const signedIn = await logIn(page);
     if (!signedIn) await shot('not-in');
     if (!step('logged in', signedIn, signedIn ? {} : await state(page))) return false;
@@ -373,11 +440,12 @@ async function look({ game, tile, room }) {
     await shot('opened');
     const offers = await ev(page, () => window.__look.offers()).catch(() => []);
     if (!step('in from its tile', Boolean(opened), { opened, scene: first?.scene, lobby: first?.lobby, offers: offers.slice(0, 40) })) return false;
-    if (room) {
-      const joined = await ev(page, () => window.__look.pressOffer('quick|choingay|choinhanh|playnow|btnChoi'));
+    if (room || row) {
+      const joined = row ? await until(() => ev(page, () => window.__look.pressRow()), 20_000, 1_000)
+        : await ev(page, () => window.__look.pressOffer('quick|choingay|choinhanh|playnow|btnChoi'));
       await page.waitForTimeout(8_000);
       await shot('table');
-      if (!step('from the room to a table by the client\'s own quick join', joined?.pressed === true, { joined, scene: (await state(page))?.scene, offers: (await ev(page, () => window.__look.offers())).slice(0, 40) })) return false;
+      if (!step(row ? 'from the list to a room by its row' : 'from the room to a table by the client\'s own quick join', joined?.pressed === true, { joined, scene: (await state(page))?.scene, offers: (await ev(page, () => window.__look.offers())).slice(0, 40) })) return false;
     }
     const played = BETS[game] ? await betOnce(page, BETS[game], shot, step) : room ? await playHands(page, game, shot, step, hisBefore) : true;
     const peopled = GUESTS[game] ? await GUESTS[game](page, shot, step) : true;
@@ -391,11 +459,12 @@ async function look({ game, tile, room }) {
     }
     const closed = sockets.filter((s) => s.closedAtMs !== null && s.closedAtMs >= standing);
     const words = await ev(page, () => window.__look.words()).catch(() => []);
+    const faced = people ? await facesAgree(page, faces, picked, Boolean(room), step) : true;
     const quiet = step(`it stands ${SECONDS} s: no socket closed, none opened again`, closed.length === 0 && sockets.length === opens && had > 0,
       { sockets: sockets.map((s) => ({ ...s })), closed: closed.length, opened: sockets.length - opens, words });
     const clean = step('no uncaught error, nothing refused', errors.length === before.errors && refused.length === before.refused,
       { errors: errors.slice(before.errors, before.errors + 5), count: errors.length - before.errors, refused: refused.slice(before.refused, before.refused + 8) });
-    return (room ? await leaveTable(page, game, shot, step) : true) && played && peopled && quiet && clean;
+    return (room ? await leaveTable(page, game, shot, step) : true) && played && peopled && faced && quiet && clean;
   } finally {
     results.push(told);
     await browser.close();
@@ -404,10 +473,11 @@ async function look({ game, tile, room }) {
 
 const results = [];
 let ok = true;
-for (const entry of games) {
+for (const [i, entry] of games.entries()) {
   openSwitch(entry.game);
   try {
-    ok = await look(entry) && ok;
+    if (entry.ended && !await until(() => query(entry.ended) !== '0', 120_000, 1_000)) throw new Error('no round of it ended in two minutes');
+    ok = await look(entry, i % 2 === 1 ? 37 : null) && ok;
   } catch (error) {
     ok = false;
     console.log(`FAIL ${entry.game} the flow stopped: ${String(error?.stack ?? error).slice(0, 600)}`);

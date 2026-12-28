@@ -218,7 +218,7 @@
 //                       the game), the same switch and jackpot as russianroulette-wire;
 //                       cardsbots is genb-cards-bots.mjs (no browser: one player at a table of its own, bots beside it — the card bots'
 //                       generation-B package, step B5; Tiến Lên's bots, step T7): E2E_CARD_GID 15, 5, 1 or 11, alone in its run; the
-//                       worker's create-bots makes E2E_CARD_BOTS bots (default 20; 60 for 1 and 11, whose pools take some twenty)
+//                       worker's create-bots makes E2E_CARD_BOTS bots (default 20, 120 for look-flow; 60 for 1 and 11, whose pools take some twenty)
 //                       before the hosts start, the game's row of game.card_bot_settings is the one the migrator left (V764, V765:
 //                       on), its switch opened as for cardswire, and the run's own admin host serves the card bots page
 //                       baucuabonus-flow is genb-baucuabonus-flow.mjs (a browser: Bầu Cua Bonus 3012 through the client's own scene —
@@ -399,9 +399,10 @@ const cardGame = CARD_GAMES[cardGid];
 const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4', 'cardsbots'];
 // Bots beside one player (cardsbots): the games whose bots it sits with, alone in a run — bots would sit at another phase's table too.
 const BOTS_PHASE = phases.includes('cardsbots');
-const CARD_BOTS = Number(process.env.E2E_CARD_BOTS ?? '20');
-// The games looked at (look-flow) with the bots a portal has: the card tables among them are empty without.
+// The games looked at (look-flow) with the bots a portal has: the card tables among them are empty without. Each card game's pools take some
+// twenty and keep them, and a player at a table of a game opened later is left alone when none is free.
 const LOOK_FLOW = phases.includes('look-flow');
+const CARD_BOTS = Number(process.env.E2E_CARD_BOTS ?? (LOOK_FLOW ? '120' : '20'));
 if (BOTS_PHASE && (phases.length !== 1 || ![15, 5, 1, 11].includes(cardGid) || !Number.isInteger(CARD_BOTS) || CARD_BOTS < 1)) {
   console.error(`E2E_PHASES cardsbots: alone in its run, E2E_CARD_GID 15, 5, 1 or 11, E2E_CARD_BOTS a count (got ${process.env.E2E_PHASES}, ${process.env.E2E_CARD_GID}, ${process.env.E2E_CARD_BOTS})`);
   process.exit(2);
