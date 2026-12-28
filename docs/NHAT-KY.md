@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 49: "Lịch sử nổ hũ" của 13 slot mới có người ảo (lead)
+
+- **Vì sao**: 13 slot họ cc30 có hũ (620–625, 627–632, 634) chỉ ghi lần nổ thật, nên popup "Lịch sử nổ hũ" trống trơn khi chưa ai nổ. Các slot lớn cũ đã có người ảo từ trước. 633 và 635 không có hũ.
+- **Nay**: popup xen lần nổ thật và lần nổ ảo theo thời gian. Mỗi bản một lần GRAND và hai lần MAJOR một ngày, chia theo mức cược; số tiền là mầm hũ cộng phần góp. Chỉ để xem: không ghi sổ, không trừ hũ.
+  - Lớp thuần `Games.Slots/Cc30/Cc30VirtualPops.cs` trên `SlotVirtualBoard` (đã có của slot lớn): cùng một ngày thì mọi máy chủ dựng ra cùng một bảng. Cửa đọc: `Cc30SlotRest.JackpotsAsync`.
+  - V1129 (EF `20261229157000`) bật sẵn 13 bản ở `game.slot_virtual_board`. Tắt hay bật ở trang quản trị của từng slot, khối "Hũ", công tắc "Lịch sử nổ hũ ảo"; có hiệu lực sau khoảng 30 giây.
+- **Lỗi tự bắt được**: công tắc ấy lúc đầu bấm không ăn. Cửa HTTP `POST /api/admin/slots/{id}/virtual` chỉ biết các slot lớn nên trả 404 cho họ cc30; bài kiểm gọi thẳng lớp bên trong nên vẫn xanh. Bài bấm thật
+  trên trang quản trị thấy ngay. Nay cửa hỏi `SlotAdmin.KeepsVirtualBoard`, và `SlotVirtualBoardEndpointTests` đi qua HTTP cho cả 14 game (đột biến về cửa cũ: đỏ "620 False: 404").
+- **Đã kiểm bằng client đang phát hành (`*-2812c`)**: The Witcher ở Hitclub cùng trang quản trị của nó (24/24 bước), Nhịp Điệu Sân Cỏ ở Go88; popup đủ hàng, có cả người thật vừa nổ. Mười một bản còn lại dùng chung đường
+  đọc và đã có bài đơn vị; bài chơi của từng bản nay đòi popup có ít nhất sáu hàng, chạy ở lần chơi kế tiếp.
+- **Đã chạy**: bộ kiểm của một lượt có migration, 0 bài đỏ. Bài khách ảo của Tài Xỉu Jackpot, Volta và Sicbo Live từng đỏ khi máy đang tải nặng vì chờ khách ngồi vào bàn chỉ 30 giây; nay chờ theo khách như các bài khác.
+- **Cạm bẫy**: tính năng mới ở trang quản trị phải có một bài đi qua cửa HTTP. Gọi thẳng lớp bên trong không chứng minh được nút bấm.
+- **Rà chat cùng lúc**: chỉ còn Tam Hoa 602 có khung chat mà chưa có khách ảo (lượt 50), và mười bàn bài thì bot ngồi chơi nhưng không nói (chủ, 28/10: "làm sau"; muốn làm thì hỏi).
+
 ## 2026-12-29 — Lượt 48: năm lỗi chủ báo khi chơi thử (lead)
 
 - **Chủ báo lúc 01:25**. Bốn lỗi sửa được ở máy chủ, không cần bản client mới; lỗi còn lại là nguồn hình ngoài đã tắt.
@@ -20,6 +34,8 @@ Mục mới nhất ở trên cùng.
   Keno ở Hitclub.
 - **Đã chạy**: build không cảnh báo; Architecture 130, Api 206 (trọn), Identity đời B 150, các bài đếm của sổ cái 104, GameHost 177 bài của các game bị chạm, hai lớp socket (415 phương thức, tám phần); 0 bài đỏ. Bài chơi Keno
   từng đỏ lúc 3 giờ sáng vì máy thử không đọc cài đặt bot trong DB và rơi về 4 câu mỗi phút: hằng số dự phòng nay bằng V1128 (10 câu).
+- **Lên cổng thật**: Hitclub 03:27, Go88 03:31 (29/12); `game-probe` đạt đủ 75 game ở cả hai. Đọc trên cổng thật: cài đặt bot phiên bản 30, lịch sử nổ hũ của Plinko có hàng. Lượt đối soát đầu sau deploy sạch: Hitclub 03:32,
+  Go88 03:35.
 - **Cạm bẫy**:
   - Bài `boards` của lượt 45 mở bảng từ sảnh nên báo đạt, trong khi nút nằm trong cảnh game mới là thứ người chơi bấm. Bảng nào mở từ trong cảnh thì phải thử từ trong cảnh.
   - Hợp đồng Plinko từng ghi "cảnh không có lịch sử cược" vì chỉ tìm trong `assets/scripts`. Mã của game con nằm ở `assets/subgames`: tìm nút thì tìm cả `assets`.
