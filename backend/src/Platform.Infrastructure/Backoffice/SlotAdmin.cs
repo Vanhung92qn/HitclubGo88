@@ -196,14 +196,17 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
         return SlotOrderResult.Ok;
     }
 
+    /// <summary>Whether a game has a virtual board to turn: a mini or big slot, or a version of the cc30 family with a jackpot (V1129).</summary>
+    public static bool KeepsVirtualBoard(int gameId) => SlotMachines.Of(gameId) is not null || Cc30Slots.Of(gameId) is { Jackpots.Tiers.Count: > 0 };
+
     /// <summary>
     /// Turns a game's virtual board on or off (docs/THIET-KE-SLOT-LON.md §19, VH3): the virtual pops and big wins its jackpot history
     /// and its top show beside the real ones. A lever like the bots: turning it ON is refused while public sign-up is open; turning it
-    /// off is never refused. A version of the cc30 family has one too, when it has a jackpot (V1129).
+    /// off is never refused. A game with none (<see cref="KeepsVirtualBoard"/>) is refused.
     /// </summary>
     public async Task<SlotOrderResult> SetVirtualBoardAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
-        if (SlotMachines.Of(gameId) is null && Cc30Slots.Of(gameId) is not { Jackpots.Tiers.Count: > 0 })
+        if (!KeepsVirtualBoard(gameId))
         {
             return SlotOrderResult.Refused;
         }

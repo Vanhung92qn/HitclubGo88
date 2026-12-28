@@ -38,10 +38,10 @@ public static class AdminSlotEndpoints
         return app;
     }
 
-    // A game's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3), {enabled}.
+    // A game's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3), {enabled}: a version of the cc30 family's too (V1129).
     private static async Task<IResult> SetVirtualBoardAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)
     {
-        var (session, refused) = await WriterAsync(id, http, auth, ct).ConfigureAwait(false);
+        var (session, refused) = await WriterAsync(SlotAdmin.KeepsVirtualBoard(id), http, auth, ct).ConfigureAwait(false);
         if (refused is not null)
         {
             return refused;
@@ -211,7 +211,11 @@ public static class AdminSlotEndpoints
         _ => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request"),
     };
 
-    private static async Task<(AdminSession? Session, IResult? Refused)> WriterAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    private static Task<(AdminSession? Session, IResult? Refused)> WriterAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct) =>
+        WriterAsync(SlotMachines.Of(id) is not null, http, auth, ct);
+
+    // Whether the route serves the game is asked last: a stranger learns nothing of which games there are.
+    private static async Task<(AdminSession? Session, IResult? Refused)> WriterAsync(bool serves, HttpContext http, BackofficeAuth auth, CancellationToken ct)
     {
         var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
         if (session is null)
@@ -229,7 +233,7 @@ public static class AdminSlotEndpoints
             return (null, AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf"));
         }
 
-        return SlotMachines.Of(id) is null ? (null, AdminHttp.Error(StatusCodes.Status404NotFound, "not_found")) : (session, null);
+        return serves ? (session, null) : (null, AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"));
     }
 
     private static async Task<T?> ReadAsync<T>(HttpContext http, CancellationToken ct)
