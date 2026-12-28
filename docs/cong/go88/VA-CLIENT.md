@@ -2717,8 +2717,30 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 **Thấy trong lúc kiểm, chưa sửa vì là mã dùng chung hoặc người chơi sẽ thấy khác:**
 
-- **Hàm đổi cỡ của sảnh sống lâu hơn sảnh.** `T022/CanvasScene.ts:37` và `:47` đăng ký `cc.view.setResizeCallback` mà không gỡ khi cảnh bị huỷ. Vào game Ktek (canvas không phải `CanvasScene`) rồi tỉ lệ màn hình qua mốc 13:6 thì hàm đó chạy trên canvas đã mất: `reading 'width'` tại
-  `applySettings`. Trên bản build, lúc vào game không ném, cả ở cỡ điện thoại (Preview thì có, vì thanh công cụ làm lệch tỉ lệ). Theo mã, lần đổi cỡ nào ném thì `FINISHED_UPDATE_VIEW` của lần đó không phát. Chưa thấy hình nào sai.
-  Vá đề xuất: `onDestroy` gỡ đúng hàm mình đã đăng ký.
+- **Hàm đổi cỡ của sảnh sống lâu hơn sảnh** và ném `reading 'width'` trên bàn Ktek khi cửa sổ qua mốc 13:6. Đã vá: RS1, mục kế tiếp.
 - **Bốn slot v3 (9697, 9710, 9775, 9809) hiện chữ tiếng Anh dù có sẵn bộ hình tiếng Việt.** `LocalizationLoader<game>` thay hình bằng cách móc vào bộ tải của Cocos 2.1; 2.4 không gọi móc đó (`Ext/cc-loader-213-compat.js`, mục 5). Số phần tử trên bàn đáng lẽ được thay: 51, 43, 11 và 55 (9809, 9710, 9697, 9775).
   Ở 9809 và 9775, phông của hộp thông báo không có chữ có dấu, nên câu tiếng Việt bị mất chữ: "Xác thực tài khoản thất bại." hiện thành "XC THC TI KHON THT BI.". Phông đủ dấu của 9809 có sẵn trong gói.
+
+### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `7bbb6903e`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `b1c157e62` trên `portal/go88-m1`, `0e2024e18` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1 và KL1. Tệp `CanvasScene.ts` của hai cổng giống nhau.
+
+- **RS1** `T022/CanvasScene.ts`, `updateDesktopSize`: canvas đã huỷ thì không chỉnh `fitWidth`/`fitHeight` và không ép `cc.winSize` về 1560×720. Phần còn lại của hàm vẫn chạy.
+- **Lỗi**: `onLoad` đăng ký `cc.view.setResizeCallback` và không ai gỡ. Vào game có canvas không phải `CanvasScene` (Ktek, C5, C6) thì hàm của sảnh vẫn chạy, trên canvas đã huỷ:
+  - Cửa sổ qua mốc 13:6 (theo chiều nào cũng vậy): ném `reading 'width'` tại `applySettings`. Phần sau của lượt đổi cỡ không chạy, nên slot v3 giữ tỉ lệ cũ, hàng nút dưới bị cắt.
+  - Chưa qua mốc: không ném lỗi, nhưng `cc.winSize` bị ép về 1560×720. Các bàn Ktek đời cũ tính bố cục theo số đó mỗi khung hình.
+- 🔴 **Người chơi thấy khác, theo hướng đúng lên**: trước vá, đổi cỡ cửa sổ trên bàn Sicbo 3932 và 3998 thì bàn co lại, có dải đen trên dưới, hộp thông báo lệch xuống; nút MINI GAME có lúc ra ngoài màn hình. Sau vá bàn giống hệt lúc mở mới ở cỡ đó.
+- 🔴 **Vì sao không gỡ hàm ở `onDestroy`**: trong các game này, lớp MINI GAME (`MiniGameNode.onWindowResize`) chỉ biết cỡ mới qua `CanvasScene.onSizeChangeCallback`, do chính hàm này gọi. Đã đo cách gỡ hàm: hết lỗi, nhưng khung MINI GAME đứng ở cỡ cũ (1560×878 trong khi màn hình là 1700×720).
+- **Cách kiểm**: so vị trí từng nút đang vẽ sau khi đổi cỡ với chính cảnh đó mở mới ở cùng cỡ (sai số 2 điểm), không máy chủ. Bỏ ô biểu tượng của guồng vì ngẫu nhiên.
+  - Bản build `hitclub-2812`, thay riêng đoạn mã đã vá, sáu lần đổi cỡ mỗi game (`next/own.sh`), 12 game: 9710, 9988, 9991, 3919, 3932, 3997, 3998, 7994, C5 Baccarat, C6 Capybara, C6 Aztec (không máy chủ thì chỉ tới màn mở đầu, so được 5 nút), C6 Football. Có vá: đúng chỗ hết, 0 lỗi. Chưa vá, ví dụ:
+
+    | Game | Nút đúng chỗ khi chưa qua mốc | Khi qua mốc |
+    |---|---|---|
+    | Sicbo 3932 | 0 đến 4 trên 156 | 156, ném lỗi |
+    | Sicbo 3998 | 0 đến 2 trên 124 | 124, ném lỗi |
+    | 7994 | 20 trên 43 | 40 trên 40, ném lỗi |
+    | Slot 9710 | 41 trên 41 | 0 trên 41 ở cửa sổ rộng, ném lỗi |
+
+  - Preview hai cổng, mã nguồn thật (`next/rs1.sh`): đăng nhập, sảnh, bàn 3998, slot 9710, Keno, và về sảnh sau mỗi game; mỗi cảnh qua mốc 13:6 hai chiều. Đúng chỗ hết, 0 lỗi khi đổi cỡ. Riêng nút cài đặt của 3998 khác bề rộng vì bảng đang thu hay đang mở; bản chưa vá cũng vậy.
+- **Chưa kiểm**: bản build thật, máy thật xoay màn hình, vào bàn với máy chủ thật. Client không có game Ktek màn dọc nào người chơi vào được (`g5998P`, `g9000P` không mã nào mở), nên không có bài màn dọc.
+- Preview: ẩn thanh công cụ thì khung hình mới theo cỡ cửa sổ; để nguyên thì khung luôn là 1560×720 và phép thử đổi cỡ không chứng minh gì.

@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Vá client RS1: đổi cỡ cửa sổ trong game Ktek, C5, C6, chờ gói sau (chat 04)
+
+- **RS1, đã vá ở nguồn hai cổng, chưa build**: hàm đổi cỡ của sảnh vẫn chạy sau khi sảnh bị huỷ. Trong game Ktek, C5, C6 nó ném lỗi khi cửa sổ qua mốc 13:6, và chưa qua mốc thì ép cỡ màn hình về 1560×720. Người chơi thấy: đổi cỡ cửa sổ trên bàn Sicbo 3932, 3998 thì bàn co lại, có dải đen.
+  Vá: canvas đã huỷ thì hàm không đụng vào khung. Vào gói kế tiếp cùng AU1 và KL1.
+- 🔴 **Không gỡ hàm khi rời sảnh**, dù đó là cách vá đầu tiên ai cũng nghĩ tới: lớp MINI GAME chỉ biết cỡ mới qua hàm này, gỡ thì nó đứng ở cỡ cũ. Trước khi gỡ một hàm "sống lâu quá", tìm xem ai đang nhờ nó.
+- **Bài học về phép đo**: đếm lỗi và đọc cỡ khung thì bản vá đầu trông đã đạt, trong khi bàn 3932 vẫn sai bố cục. Phép đo bắt được là so vị trí từng nút sau khi đổi cỡ với chính cảnh đó mở mới ở cùng cỡ.
+- Chi tiết, số đo và số commit: mục RS1 của `docs/cong/go88/VA-CLIENT.md`.
+
 ## 2026-12-28 — Lượt 37: Rồng Hổ Ktek vào bàn đúng lúc hiện kết quả, ba bàn và một slot nữa mở cho người chơi (lead)
 
 - **Mở ở cả hai cổng**: Baccarat Classic 2420 và Sicbo Super 3407 (08:26 Hitclub, 08:31 Go88, ngay sau lượt 36), Khủng Long 633 (08:43). Bài chơi thử của cả ba chạy trên đúng bản client đang phục vụ người chơi (`*-2712z`).
@@ -220,7 +228,7 @@ Mục mới nhất ở trên cùng.
 
 - **KL1, đã vá ở nguồn hai cổng, chưa build**: cảnh `g9809-VI` cắm nhầm bộ chỉnh cỡ canvas đời cũ, nên mỗi lần vào game client ném `reading '_canvasController'`. Đổi lớp của đúng component đó, ba thuộc tính giữ nguyên. Vào gói kế tiếp cùng AU1.
 - 🔴 **633 không đứng vì lỗi này.** Game chờ người chơi bấm "TAP TO START" rồi mới gửi khung vào bàn; bài chơi thử chưa bấm nút đó. Bài học: lỗi ném ra ngay trước chỗ dừng chưa chắc là nguyên nhân dừng; chụp màn hình lúc dừng rồi hãy kết luận.
-- **Hai lỗi client thấy thêm, chưa sửa, chờ quyết**: hàm đổi cỡ của sảnh không được gỡ khi rời sảnh (mã dùng chung); bốn slot v3 9697, 9710, 9775, 9809 hiện chữ tiếng Anh dù có sẵn hình tiếng Việt, và hộp thông báo của 9809, 9775 mất chữ có dấu.
+- **Hai lỗi client thấy thêm**: hàm đổi cỡ của sảnh vẫn chạy khi đã rời sảnh (đã vá, RS1 ở trên); bốn slot v3 9697, 9710, 9775, 9809 hiện chữ tiếng Anh dù có sẵn hình tiếng Việt, và hộp thông báo của 9809, 9775 mất chữ có dấu.
 - Chi tiết, cách kiểm và số commit: mục KL1 của `docs/cong/go88/VA-CLIENT.md`.
 
 ## 2026-12-28 — Lượt 35: ba slot Ktek nữa vào nền, dây của Tụ Phú Quý, ba trang admin (lead)
