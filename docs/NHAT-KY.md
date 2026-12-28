@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Dựng bản client `*-2812c` cho hai cổng, vá AZ3 ở nguồn (chat 04)
+
+- **Bản xin phát hành**: `_build/hitclub-2812c` (mã `178a4ebf2a0f188e`) và `_build/go88-2812c` (mã `68e230e0814569c2`), thay `*-2812b`. Chỉ thêm AZ1 và AZ2 của Kho Báu Aztec; mọi tệp khác trùng byte. Chờ chủ duyệt.
+- **Đã kiểm trên chính hai bản**: đăng nhập và sảnh, vào lại 621, `aztec-flow` 46 PASS mỗi cổng. Số đo, bảng băm: mục `*-2812c` của `docs/cong/go88/VA-CLIENT.md`.
+- **AZ3** (âm thanh gọi qua manager đã huỷ khi rời bàn) vá ở nguồn, chưa build: Hitclub `9dfb68d73`, Go88 `443d3a6f4`.
+- **Cạm bẫy**:
+  - "0 lỗi khi rời bàn" từng là xanh giả: bản sao không có AZ2 cũng ra 0 vì rời đúng lúc êm. Phải đếm thêm số khung chạy sau lúc huỷ.
+  - Bài bấm nút phải đếm lần nút nhận, không đếm lần tay bấm: nút bật lại trễ hơn trạng thái bàn.
+  - So hai bản build bằng `files-diff.py` và `main-mods.py` của làn (ngoài repo): từng tệp, rồi từng module trong tệp mã. Biết chính xác cái gì đổi thì chỉ phải chơi lại đúng phần đó.
+  - Dựng client giữ tới 27 GB bộ nhớ: đừng chạy trình duyệt 3D song song.
+
 ## 2026-12-28 — Lượt 45: bảng xếp hạng nào cũng có người, và bài mở thử mọi bảng bằng client thật (lead)
 
 - **Vì sao**: chủ đã dặn bảng xếp hạng nào cũng phải có người ảo (26/12). Soát lại từng nút mở bảng trong mã hai client, từng tab, thì còn ba chỗ người chơi mở ra thấy trống:

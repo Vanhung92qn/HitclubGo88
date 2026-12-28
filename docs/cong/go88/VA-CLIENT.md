@@ -2747,7 +2747,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Bản build `*-2812b` — sáu vá của `*-2812` cộng AU1, KL1, RS1 (28/12, phiếu 04), bản xin phát hành
 
-**Bản xin phát hành từ nay là `_build/hitclub-2812b` và `_build/go88-2812b`**, thay `*-2812`. Chưa phát hành, phát hành thì hỏi chủ. Mọi thư mục `_build/*-2712*` và `*-2812*` từ giờ chỉ đọc.
+Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (mục bên dưới). Mọi thư mục `_build/*-2712*` và `*-2812*` từ giờ chỉ đọc.
 
 | Bản | Commit client | Mã bản | Tệp | Bảng băm |
 |---|---|---|---|---|
@@ -2786,7 +2786,7 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 
 ### Vá chờ gói kế tiếp — AZ1 máy chủ của Kho Báu Aztec 635 (28/12, phiếu 04), sau bản build `b1c157e62`
 
-**Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `9876e9e5c` trên `portal/go88-m1`, Hitclub `c23fe216b` trên `portal/hitclub-m1` (chưa push). Không nằm trong `*-2812b`; đi vào bản kế tiếp. Hợp đồng của game: phiếu 53.
+**Đã build 28/12 (`_build/*-2812c`), chưa phát hành.** Go88 `9876e9e5c` trên `portal/go88-m1`, Hitclub `c23fe216b` trên `portal/hitclub-m1` (chưa push). Hợp đồng của game: phiếu 53.
 
 - **Lỗi**: game gọi thẳng máy chủ của nhà cung cấp cũ, CSP của trang chặn, nên người chơi đứng mãi ở màn "Đang tải trò chơi… Mất kết nối, đang thử lại".
 - **Vá** (Hitclub: thư mục `T` lớn hơn một số, cùng nội dung):
@@ -2812,11 +2812,11 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - **Chính mã nguồn đã commit**, chạy trên Preview của hai editor với cùng câu trả lời đóng thế (`az-prev.mjs` của làn, ngoài repo): bàn sẵn sàng, địa chỉ REST và socket đúng, đúng một socket, atlas 103 và 102, 0 lỗi, cả hai cổng.
 - Máy chủ hứa nhịp `ping` 25 giây thì phải thật sự gửi `{}`. Bản đóng thế lúc đầu không gửi: client nối lại lần hai, có lần nạp lại cả bàn. Gửi nhịp đều và máy rảnh thì hết; chưa tách riêng hai nguyên nhân.
 - **Quay thật với máy chủ C6** (chat 53 chạy `aztec-flow` trên hai bản sao và báo kết quả): 44 trên 44 bước ở mỗi cổng, CSP không chặn gì, không gọi ra ngoài trang, mỗi lần vào bàn đúng một socket. Bài này thấy một lỗi của client, vá ở AZ2 dưới đây.
-- **Chưa kiểm**: bản build thật, điện thoại thật.
+- Bản build thật: đã đo, xem mục `*-2812c` bên dưới. **Chưa kiểm**: điện thoại thật.
 
 ### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `b1c157e62`
 
-**Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `f7c39f9b3` + `661ff3822`, Hitclub `b9d6f19ad` + `cf12b7261` (chưa push). Tệp `T783/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+**Đã build 28/12 (`_build/*-2812c`), chưa phát hành.** Go88 `f7c39f9b3` + `661ff3822`, Hitclub `b9d6f19ad` + `cf12b7261` (chưa push). Tệp `T783/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
 `T783/C6_AZTEC_ReelGroupController.ts:363`, `:559` (Hitclub `T784`). Đi cùng gói với AZ1.
 
 - **Lỗi** (chat 53 thấy): người chơi rời bàn khi trục còn quay thì mỗi khung hình ném `Cannot read properties of undefined (reading 'blurThreshold')`, tới khi cảnh gỡ xong. Không chạm tiền, người chơi không thấy gì.
@@ -2831,4 +2831,42 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 | Hitclub sau vá | 371 | 0 |
 | Go88 sau vá | 364 | 0 |
 
-- **Chưa kiểm**: Go88 trước vá không đo riêng (hai tệp giống nhau; `aztec-flow` đếm 54 lần ở Go88, 125 ở Hitclub). Bản build kế tiếp phải chạy lại `aztec-flow`: số lỗi này phải về 0.
+- Go88 trước vá không đo riêng (hai tệp giống nhau; `aztec-flow` đếm 54 lần ở Go88, 125 ở Hitclub). Trên bản build, với máy chủ thật: 0 lỗi, xem mục `*-2812c` bên dưới.
+
+### Bản build `*-2812c` — `*-2812b` cộng AZ1, AZ2 (28/12, phiếu 04), bản xin phát hành
+
+**Bản xin phát hành từ nay là `_build/hitclub-2812c` và `_build/go88-2812c`**, thay `*-2812b`. Chưa phát hành, phát hành thì hỏi chủ. Hai thư mục này và mọi thư mục `*-2712*`, `*-2812*` khác chỉ đọc.
+
+| Bản | Commit client | Mã bản | Tệp | Bảng băm |
+|---|---|---|---|---|
+| `_build/hitclub-2812c` | `cf12b7261` | `178a4ebf2a0f188e` | 12.325 | `dee85b5e9fe07f66a6388daa77ab5676dae637de89c617e8d58a6bd54cef89f8` |
+| `_build/go88-2812c` | `661ff3822` | `68e230e0814569c2` | 12.308 | `6f4b89c9ecb506732dcfb54f83cb5bb68bc807bb28adec76901c4331c0f498b1` |
+
+- **Khác `*-2812b` chỗ nào**, hai cổng như nhau: tệp mã `assets/main/index.js` và bốn tệp ghi tên theo nó (`assets/main/config.json`, `index.html`, `main.js`, `src/settings.js`). Mọi tệp khác trùng byte, kể cả engine.
+  Trong tệp mã đúng 5 module đổi, đều của Aztec.
+- Hình tiếng Việt của bốn slot v3 và AZ3 (mục dưới) không nằm trong bản này.
+- Bước đổi tên sáu hình chạy trước khi làm bảng băm; bảng băm tính lại lần hai trùng; chạy thử phát hành qua. Hai FAIL của phép kiểm sau build là hai mục đã biết.
+
+**Chơi thử trên chính hai bản, máy chủ thật ở máy** (mã server main `04ea730bc`, build lại trước khi chạy):
+
+| Bài (`e2e/`) | Hitclub | Go88 |
+|---|---|---|
+| Đăng nhập, sảnh, tải lại trang, đăng nhập lại (`closed`) | 28 PASS | 28 PASS |
+| Vào, ra, vào lại 621 (`reenter-flow`) | đạt, 0 hình mất | đạt, 0 hình mất |
+| Kho Báu Aztec (`aztec-flow`) | 46 PASS, 0 FAIL | 46 PASS, 0 FAIL |
+| Khung trục còn quay sau khi manager đã huỷ | 113, 0 lỗi | 85, 0 lỗi |
+
+- `aztec-flow` lượt đầu đỏ ở cả hai cổng, bước leo mức cược. Lỗi của bài: nút cộng bật lại trễ dưới nửa giây sau vòng quay, và bài đếm cả lần bấm bị nút từ chối. 46 PASS là lượt chạy sau khi chỉ đếm lần bấm được nhận; main đã sửa bài đúng như vậy.
+- 🔴 **Số lỗi bằng 0 khi rời bàn chỉ có nghĩa khi đếm được khung chạy sau lúc huỷ**: rời bàn đúng lúc êm thì bản chưa vá cũng ra 0.
+- **Chưa kiểm**: điện thoại và máy thật. Các bài của `*-2812b` không chạy lại, vì không tệp nào của chúng đổi.
+
+### Vá chờ gói kế tiếp — AZ3 âm thanh sau khi rời Kho Báu Aztec (28/12, phiếu 04), sau bản build `661ff3822`
+
+**Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `443d3a6f4`, Hitclub `9dfb68d73` (chưa push).
+
+- **Lỗi** (chat 53 thấy): rời bàn giữa ván thì game còn gọi `playSfx`, `stopSfx` qua manager đã huỷ và ném lỗi. Hẹn giờ ném lỗi thì engine gọi lại ở mỗi khung, nên một tiếng hụt thành hàng chục lỗi. Không chạm tiền, người chơi không thấy.
+- **Vá**: ba hàm kiểm "ván này còn hiệu lực" hỏi manager có tồn tại không; nay hỏi `cc.isValid`, như bảng thắng của chính game (`T782/C6_AZTEC_WinPanel.ts:280`). `T783/C6_AZTEC_ReelGroupController.ts:306`, `:559` và `T783/C6_AZTEC_ReelMotorBase.ts:567` (Hitclub `T784`).
+- **Đo trên Preview, mã nguồn thật** (`az-leave3.mjs` của làn: cho thác chạy liên tục rồi rời bàn): Hitclub trước vá 58 lỗi, sau vá 0 ở hai lượt, trong khi hẹn giờ vẫn nổ muộn 35 và 42 lần; Go88 sau vá 0, nổ muộn 40 lần.
+- **Chơi bình thường không bị chặn**: bản sao của `go88-2812c` có thêm AZ3, `aztec-flow` với máy chủ thật 46 PASS, 0 FAIL.
+- **Chưa vá**: `SpinController`, `WinAnimation`, `PopupResult` còn gọi âm thanh mà chỉ hỏi manager có tồn tại. Chưa thấy chỗ nào trong đó ném lỗi.
+- **Chưa kiểm**: bản build thật. Khi có, bỏ dòng `playSfx` khỏi danh sách `TEARDOWN` của `e2e/genb-aztec-flow.mjs` rồi chạy lại.
