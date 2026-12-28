@@ -284,6 +284,45 @@ http://:8080 {
 		}
 	}
 
+	# Kho Báu Aztec 635's C6 bundle (gps_aztec, docs/cong/go88/HOP-DONG-AZTEC.md §2, §3): the only bundle of either client with a network
+	# stack of its own. Client patch AZ1 points it at this origin and /c6 (T778/C6_AZTEC_SettingsRepository.ts, T835/C6_ApiClient.ts
+	# toWsUrl), so both halves arrive under /c6/ and reach the game host's C6 door (C6Wire.Prefix) with the path as written — no rewrite.
+	# Its Centrifuge socket, with the socket settings, as @genbCc30Socket; the CSP above already allows wss:// on this host.
+	@c6Socket path /c6/connection/ws
+	handle @c6Socket {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+			stream_close_delay 5m
+			stream_buffer_size 4KiB
+		}
+	}
+
+	# …and its four REST calls (C6Rest: game-info, spin, tickets, one ticket). Plain REST: no socket settings. 🔴 The client resends a lost
+	# call up to ten times two seconds apart with the SAME spin_id, so a proxy that answers one of them itself would be answering a spin:
+	# nothing here caches or retries, and the game host alone decides.
+	@c6Rest path /c6/slots/*
+	handle @c6Rest {
+		reverse_proxy {
+			header_up X-Forwarded-For {client_ip}
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+		}
+	}
+
 	# The portal's client release: `current`, a symlink switched between releases (portal.sh init leaves a placeholder page).
 	handle {
 		root * /srv/client/current
