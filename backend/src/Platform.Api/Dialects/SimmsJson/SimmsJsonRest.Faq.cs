@@ -86,6 +86,10 @@ internal static class SimmsJsonFaq
     /// the prefab (its popupFAQ, a HHPopupFAQRemote) and only calls <c>setGameID("hacHong")</c> (T125/HHPopupManager.ts:45-50, the same on
     /// both portals; the "?" is T125/HHMainMenu.ts:19), so no <c>path</c> of this entry is ever loaded — they carry the common popup's, which
     /// nothing reads. In landscape alone, 1040 wide as the prefab shows it.</item>
+    /// <item><c>tamhoa</c>: Tam Hoa 602's one page, in a popup of its own, as Hắc Hồng's: DWPopupManager.showHelpPopup holds the prefab and
+    /// only calls <c>setGameID("tamhoa")</c> (T057/DWPopupManager.ts:62-67, the same on both portals), so no <c>path</c> of this entry is
+    /// read. One page on purpose: that prefab's page arrows name Hắc Hồng's class, so nobody could turn to a second
+    /// (docs/cong/go88/HOP-DONG-TAM-HOA.md §12, TH6). In landscape alone.</item>
     /// <item><c>taixiuLive</c>: Live Tài Xỉu 2305's "?" (TXLiveController.ts, Go88 T099 :604, Hitclub :602), in the popup of <c>taixiuBalance</c>.
     /// Live Xóc Đĩa 2306 opens the client's own popup and asks for no key.</item>
     /// <item><c>vgmn_203</c>: Long Tu 612's "Luật chơi" (LongTuFunction.onRulesClick, both clients), which asks under the client's own
@@ -113,6 +117,7 @@ internal static class SimmsJsonFaq
         ("plinko", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["plinko-rules-landscape"], []),
         ("8Gates", "8Gates/PopupFAQ", "8Gates/PopupFAQ", ["batmon-rules-landscape", "batmon-hu-landscape"], []),
         ("hacHong", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote", ["hachong-rules-landscape", "hachong-hu-landscape"], []),
+        ("tamhoa", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote", ["tamhoa-rules-landscape"], []),
         ("taixiuLive", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["live-taixiu-landscape"], ["live-taixiu-portrait"]),
         ("vgmn_203", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["longtu-rules-landscape"], []),
         ("RussianRoulette", "PopupFAQ/PopupFAQRemote", "PopupFAQ/PopupFAQRemote_portrait", ["russianroulette-rules-landscape"], []),

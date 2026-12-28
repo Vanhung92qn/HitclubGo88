@@ -405,7 +405,7 @@ thứ tự `317`/`11006` như pha `batmon-wire`].
 |---|---|---|
 | Lịch sử cược | `DWPopupLSC.showData("vgmn_89")` (DPM:68-73; DLC kế thừa SLC) ⇒ `GET {bet_history_url}/?from=&size=6&game_id=vgmn_89`, có token (SLC:57-76; `DW_PopupLSC.prefab:4171` `numItemPerPage: 6`) | Tuyến C7a thêm nhánh `vgmn_89`, dòng ở bảng dưới |
 | Xếp hạng | `GET {urlRanking}top/vgmn_89/daily/win` (DBX:25-38) ⇒ `code: 200`, `data[].{fullname, total}`, 20 dòng đầu (DBX:39-45; DXI:20-41) | Tuyến C7c thêm nhánh `vgmn_89`, cùng luật Bát Môn (ròng người thật > 0, nhiều trước). Từ 26/12 bảng có cả người ảo (`../../THIET-KE-QUAN-LY-BOT.md` §16.4) |
-| Luật | `PopupFAQRemote` khoá `tamhoa` (DPM:62-67) | Profile giữ `popupFAQRemoteConfig: {}` ⇒ vá có sẵn hiện bảng "tải thất bại", ẩn mũi tên trang (PFR:102-111, 235-241). Câu 13 |
+| Luật | `PopupFAQRemote` khoá `tamhoa` (DPM:62-67) | Một trang ảnh 920×506 từ 29/12 (trước đó bảng "tải thất bại"): chữ và số ở `tools/faq-images/tamhoa.json`, khai ở `SimmsJsonRest.Faq.cs`, `TamHoaRulesImageTests` ghim từng số vào mã luật. Ô hiện của popup 930×514, ảnh nguyên cỡ. 🔴 Giữ **một** trang: mũi tên lật trang của popup này gọi nhầm lớp (TH6). Câu 13 |
 | Soi cầu | `htr` của `11000` (mục 6.8) | Không REST |
 
 **Dòng lịch sử cược** (DHI:30-100) [ĐỊNH NGHĨA, theo C7a]: một dòng mỗi **ván** của người đó (đã quyết toán, hoặc đã huỷ-hoàn), mới trước.
@@ -438,7 +438,7 @@ thứ tự `317`/`11006` như pha `batmon-wire`].
 | TH3 | Danh sách người chơi xin trang 25 người, vẽ 24 và tính số trang theo 24. Phát đúng 25 thì người thứ 25 của mỗi trang không hiện, và trang cuối có lúc rỗng (vd. 49 người: 3 trang, trang 3 bắt đầu từ người 51); từ trang rỗng client không lùi lại được (DPL:62: mảng rỗng thì không hỏi) | DPL:39-44, 49-68; `DW_PopupPlayerList.prefab:973` | **Server phát 24 người một trang** (29/12, khi bàn có khách ảo; mục 6.6). Không cần vá client. Các danh sách cùng kiểu đã quét, đều khớp: Bát Môn 25/25, Hắc Hồng 25/25, Cò Quay Nga 10/10, Bầu Cua Bonus nhận cả 200 người rồi tự chia trang |
 | TH4 | Rời game gửi `slotMachinePlugin` `1301` với gid 88 (Hắc Hồng — game Tam Hoa được nhân bản ra) | DWC:564; SRH:27-33 | Server bỏ qua, ghi log, không trả lời (`SocketSession.cs:774-779`). Không vá, **không đổi hành vi** (lead). Chú thích `backend/src/Platform.GameHost/Games/Slots/SlotCommands.cs:34` ("1301: không đường nào của client gửi") sai: sửa ở bước 4; log ồn thì chỉ hạ mức log |
 | TH5 | Nút "chi tiết" của dòng lịch sử cược trỏ vào khung chi tiết của Hắc Hồng; nút ẩn trong prefab | `DW_PopupLSC.prefab`; DLC:23-27 | Tính năng chết, không lỗi. Không vá |
-| TH6 | Hai nút lật trang của danh sách người chơi gọi lớp `HHPopupPlayerList` của Hắc Hồng, mà node của popup chỉ có `DWPopupPlayerList` ⇒ bấm không có gì xảy ra, chỉ xem được 24 người đầu (prefab chép từ Hắc Hồng, sót hai chỗ) | `DW_PopupPlayerList.prefab:1440, 1499` | Vá client **V-TH-2**: `_componentId` của hai sự kiện → `0ce5cOnANtDOJnlWOxoM0/n` (lớp của popup, như hai nút đóng ở `:1021`, `:1373`), cả hai cổng. Vào gói client kế tiếp sau `*-2812c` |
+| TH6 | Prefab và cảnh chép từ Hắc Hồng còn năm sự kiện trỏ vào lớp của Hắc Hồng, mà node đích chỉ có lớp của Tam Hoa ⇒ bấm không có gì xảy ra. Người chơi gặp: hai nút lật trang của danh sách người chơi (chỉ xem được 24 người đầu). Ba chỗ còn lại đang ẩn: hai mũi tên của popup luật (luật có một trang), nút đóng khung chat | `DW_PopupPlayerList.prefab:1440, 1499`; `DW_PopupFAQRemote.prefab:1949, 2012`; `TamHoa.fire:15966` (cùng dòng ở hai cổng) | Vá client **V-TH-2**, `_componentId` của từng sự kiện: danh sách → `0ce5cOnANtDOJnlWOxoM0/n` (`DWPopupPlayerList`), luật → `f6934te5j1EjoHqN5Scnxge` (`DWPopupFAQRemote`), chat → `bbfd63bBfZEfYTSZdQDKOyi` (`DWChatController`). Vào gói client kế tiếp sau `*-2812c`. Hai nút ẩn khác của dòng lịch sử (`contentLSC.prefab:1060`, `contentLshDW.prefab:2097`) là tính năng chết, không vá (TH5) |
 
 ## 13. Không có bản Sunwin
 
@@ -510,7 +510,7 @@ Lead gốc trả lời 17/12 ("Lead DUYỆT hợp đồng + kế hoạch Tam Hoa
     hai cổng, trạng thái "Chờ gói", rồi báo lead. Công tắc 602 ĐÓNG sau khi gộp, tới khi gói đó phát hành.
 12. **Ô sảnh**: không làm gì phía server bây giờ (cả hai cổng bỏ ô vì thiếu frame `TQ`, chờ gói client mang ảnh 3.27)? (mục 11) — **Lead:
     đồng ý, không làm gì bây giờ.**
-13. **FAQ** rỗng (bảng "tải thất bại", như Bát Môn)? — **Lead: đồng ý.**
+13. **FAQ** rỗng (bảng "tải thất bại", như Bát Môn)? — **Lead: đồng ý.** Từ 29/12 có một trang ảnh luật do ta vẽ (mục 10).
 14. **Không tách phần chung với Bát Môn**: khác ở cam kết, bảng trả, mã lệnh, số cửa; chép khuôn 601 rồi sửa (như 601 chép 3012). Đồng ý?
     — **Lead: đồng ý**; không sửa mã Bát Môn.
 15. **Dải migration và mốc EF** cho Tam Hoa (làn cần hai số: bảng họ, hàm admin — như V750, V752). — **Lead: V790–V799, EF

@@ -1,0 +1,138 @@
+{
+  "about": "Tam Hoa 602 (generation B, both portals): the text of the one page of its remote FAQ popup (key tamhoa) and every number in it, the server's own rules. Neither client carries rules of the game: DWPopupManager.showHelpPopup only calls PopupFAQRemote.setGameID('tamhoa') (client:scripts/T057/DWPopupManager.ts:62-67). render.mjs draws the image from it; Platform.GameHost.Tests TamHoaRulesImageTests pins each number to the code. A source is repo:<path>:<line> (this repository) or client:<file>:<line> (the gen-B clients' sources, the same in both). One page on purpose: the popup's two page arrows name Hac Hong's class in both releases (TH6, docs/cong/go88/HOP-DONG-TAM-HOA.md §12), so a second page could not be turned to. That the jackpot pops only in a round an operator asked for is not told to players (§8.4): what the page says, four reels on the winning gate's coin, is so in every round that pops and in no other.",
+  "numbers": {
+    "gates": {
+      "value": 3,
+      "source": "repo:backend/src/Games.TamHoa/Wheel.cs:32"
+    },
+    "betSeconds": {
+      "value": 10,
+      "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:249"
+    },
+    "winHundredths": {
+      "value": 294,
+      "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:14"
+    },
+    "exampleStake": {
+      "value": 10000,
+      "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:55"
+    },
+    "exampleReturn": {
+      "value": 29400,
+      "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:55"
+    },
+    "leastStake": {
+      "value": 1000,
+      "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:131"
+    },
+    "mostPerGate": {
+      "value": 100000000,
+      "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:135"
+    },
+    "contributionBasisPoints": {
+      "value": 100,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V790_tamhoa.sql:354"
+    },
+    "seed": {
+      "value": 5000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V790_tamhoa.sql:354"
+    },
+    "reels": {
+      "value": 4,
+      "source": "repo:backend/src/Games.TamHoa/Wheel.cs:59"
+    },
+    "jackpotExample": {
+      "value": 20000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:115"
+    },
+    "gateExample": {
+      "value": 10000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:115"
+    },
+    "stakeExample": {
+      "value": 500000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:115"
+    },
+    "shareExample": {
+      "value": 1000000,
+      "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:115"
+    }
+  },
+  "sections": {
+    "play": {
+      "label": "CÁCH CHƠI",
+      "lines": [
+        {
+          "text": "Vòng quay có **${gates} cửa**: __Ngô__ (đỏ), __Thục__ (xanh lá), __Ngụy__ (xanh dương).",
+          "source": "repo:backend/src/Games.TamHoa/Wheel.cs:32; repo:backend/src/Games.TamHoa/Wheel.cs:38; client:subgames/dynastywheel/_frompack/Localization_DW.csv:10-12"
+        },
+        {
+          "text": "Đặt cược vào một hoặc nhiều cửa trong **${betSeconds} giây** đầu ván. Hết giờ, vòng quay dừng ở cửa nào thì cửa đó thắng.",
+          "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:249; repo:backend/src/Games.TamHoa/RoundRules.cs:32"
+        }
+      ]
+    },
+    "pays": {
+      "label": "TIỀN NHẬN VỀ",
+      "lines": [
+        {
+          "text": "Trúng cửa nhận về **x${winHundredths|percent}** tiền cược, đã gồm tiền cược. Ví dụ: cược ${exampleStake}, nhận về **${exampleReturn}**.",
+          "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:14; repo:backend/src/Games.TamHoa/RoundRules.cs:55"
+        },
+        {
+          "text": "Mỗi lần đặt từ **${leastStake}**, tối đa **${mostPerGate}** cho một cửa mỗi ván.",
+          "source": "repo:backend/src/Games.TamHoa/RoundRules.cs:131; repo:backend/src/Games.TamHoa/RoundRules.cs:135"
+        }
+      ]
+    },
+    "pool": {
+      "label": "HŨ TAM HOA",
+      "lines": [
+        {
+          "kind": "lead",
+          "text": "${reels} ô quay hũ cùng ra đồng xu của cửa thắng thì nổ hũ.",
+          "source": "repo:backend/src/Games.TamHoa/Wheel.cs:59; repo:backend/src/Games.TamHoa/Wheel.cs:99; repo:backend/src/Games.TamHoa/Wheel.cs:119; client:scripts/T055/DWSlotJackpot.ts:16-32"
+        },
+        {
+          "text": "Ai đang cược cửa đó đều được chia hũ theo tiền cược, cộng thêm ngoài tiền thắng của cửa.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:115"
+        },
+        {
+          "text": "Ví dụ: hũ ${jackpotExample}, cửa nổ có ${gateExample}, bạn cược ${stakeExample} thì được chia **${shareExample}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Games/Jackpot/Jackpot.cs:115"
+        },
+        {
+          "text": "Mỗi ván, **${contributionBasisPoints|percent}%** tiền cược của cả bàn cộng vào hũ. Nổ xong, hũ bắt đầu lại từ **${seed}**.",
+          "source": "repo:backend/src/Platform.Infrastructure/Persistence/Sql/V790_tamhoa.sql:354"
+        }
+      ]
+    }
+  },
+  "images": [
+    {
+      "name": "tamhoa-rules-landscape",
+      "key": "tamhoa",
+      "width": 920,
+      "height": 506,
+      "fontSize": 22,
+      "lineHeight": 1.28,
+      "lineGap": 8,
+      "labelGap": 7,
+      "sectionGap": 16,
+      "zones": [
+        {
+          "x": 28,
+          "y": 6,
+          "width": 864,
+          "height": 494,
+          "sections": [
+            "play",
+            "pays",
+            "pool"
+          ]
+        }
+      ],
+      "about": "DW_PopupFAQRemote (DWPopupManager.showHelpPopup): its view is 930x514 and masks what is outside, the sprite RAW (sizeMode 2), so the image is shown whole at its own size. No portrait image: setGameID names no orientation, so fetchImg takes URLs"
+    }
+  ]
+}
