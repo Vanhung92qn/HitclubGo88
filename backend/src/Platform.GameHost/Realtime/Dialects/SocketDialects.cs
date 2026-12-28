@@ -64,8 +64,11 @@ using Games.BauCua.Mini;
 using Platform.GameHost.Games.BauCua.Bonus;
 using Platform.GameHost.Games.BauCua.Mini;
 using Platform.GameHost.Games.BauCua.FourReels;
+using Games.Slots.Aztec;
 using Games.Slots.Cc30;
 using Platform.Infrastructure.Games.Slots.Cc30;
+using Platform.GameHost.Games.C6;
+using Platform.GameHost.Games.Slots.Aztec;
 using Platform.GameHost.Games.Slots.Cc30;
 using Games.BatMon;
 using Platform.GameHost.Games.BatMon;
@@ -148,6 +151,10 @@ internal static class SocketDialects
                 BaccaratVariants.ClassicGameId => services.AddBaccaratClassic(configuration),
                 SicboVariants.SuperGameId => services.AddSicboSuper(configuration),
                 RongHoKtekVariant.GameId => services.AddRongHoKtek(configuration),
+                // 🔴 Before the family's arm below, which it would otherwise fall into: Kho Báu Aztec is of the cc30 slot
+                // family in its MONEY alone (Cc30Slots.All lists it), and is played over the C6 wire — AddCc30Slots would
+                // give it a cc30 game and a jackpot pump it has neither frames nor a pool for, and stop the host.
+                AztecGame.Gid => services.AddAztec(),
                 // Every version of the cc30 slot family: the family's services once, each version's own cc30 game (AddCc30Slots).
                 _ when Cc30Slots.Of(game) is not null => services.AddCc30Slots(game),
                 _ => throw new InvalidOperationException(
@@ -377,6 +384,7 @@ internal static class SocketDialects
             .AddSingleton<IC5Dialect, SimmsJsonC5Dialect>()
             .AddSingleton<IBanCaDialect, SimmsJsonBanCaDialect>()
             .AddSingleton<ICc30Dialect, SimmsJsonCc30Dialect>()
+            .AddSingleton<IC6Dialect, SimmsJsonC6Dialect>()
             .AddSingleton<IVoltaClassicWire, VoltaClassicSimmsJsonWire>()
             .AddSingleton<VoltaClassicSimmsJsonChat>()
             .AddLiveGenerationB<TaiXiuLiveBigSmallGame>()

@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Plinko;
 using Games.Plinko;
 using Games.Slots;
+using Games.Slots.Aztec;
 using Games.Slots.Cc30;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
@@ -1379,6 +1380,7 @@ internal static class HistoryWords
         632 => "Thỏ Ngố",               // the lobby's gameName of kts_9697 (go88 :136, hitclub :2646); gameNameConvert has no key for it
         633 => "Khủng Long",            // the lobby's gameName of kts_9809 (go88 :2412, hitclub :1035); gameNameConvert has no key for it
         634 => "Sư Tử Hộ Vệ",           // the lobby's name of the tile kts_9775, "Su Tu Ho Ve" (go88 :2451, hitclub :2483); gameNameConvert has no key for it
+        635 => "Kho Báu Aztec",          // the client's own word for gp-slot-aztec, "Treasures of Aztec" (T606/GamePlayManager.ts:157), put in Vietnamese; the lobby's tile carries no gameName and gameNameConvert no key
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
         2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
@@ -1433,6 +1435,7 @@ internal static class HistoryWords
         632 => "TN",
         633 => "KL",
         634 => "SH",
+        635 => "AZ",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1464,6 +1467,7 @@ internal static class HistoryWords
         632 => ThoNgoResult(freeSpins, tiers),
         633 => KhungLongResult(freeSpins),
         634 => GuardianLionsResult(freeSpins, tiers, respins),
+        635 => AztecResult(freeSpins, extraLevel),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1735,6 +1739,14 @@ internal static class HistoryWords
     // own cascade is the free round - five spins for every three Scatters (9809_Content_FreeSpins1.png). The board's size, the levels
     // its food reached and both bars are the steps' own: the line does not tell them.
     private static string? KhungLongResult(bool freeSpins) => freeSpins ? "Vòng miễn phí" : null;
+
+    // Kho Báu Aztec has NO jackpot either (docs/cong/go88/THIET-KE-SLOT-AZTEC.md §6), so a session opens only its free round - ten
+    // spins for four Scatters. Its buy button is extra level 2 (AztecGame.BuyExtraLevel) and a bought round is told apart, because
+    // the line's bet is then fifty spins' worth and a reader must see why. The cascade, the tall boxes and the multiplier are the
+    // steps' own: the line does not tell them.
+    private static string? AztecResult(bool freeSpins, int extraLevel) => extraLevel == AztecGame.BuyExtraLevel
+        ? "Mua vòng miễn phí"
+        : freeSpins ? "Vòng miễn phí" : null;
 
     /// <summary>
     /// What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won - "×2" after them
