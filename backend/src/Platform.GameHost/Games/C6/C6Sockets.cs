@@ -16,7 +16,16 @@ internal sealed partial class C6Sockets(TimeProvider time, ILogger<C6Sockets> lo
 {
     private readonly Lock _lock = new();
     private readonly HashSet<C6Socket> _sockets = [];
+    private readonly Dictionary<long, Hold> _holds = [];
     private bool _draining;
+    private long _held;
+
+    /// <summary>
+    /// How long a step of a C6 slot takes to play out at the client, the longest of them: a cascade step's vanish (1 s),
+    /// transform (1 s) and drop (0.25 s) (SR:8-10). A spin's own reels land well inside it -- the client spins them for
+    /// <c>durationSpin</c> 0.05 s off a 0.1 s start stagger and a 0.05 s stop stagger (SS:2-11).
+    /// </summary>
+    public static readonly TimeSpan PlayOut = TimeSpan.FromMilliseconds(2_500);
 
     public int Count
     {
@@ -66,12 +75,102 @@ internal sealed partial class C6Sockets(TimeProvider time, ILogger<C6Sockets> lo
         })).ConfigureAwait(false);
     }
 
-    /// <summary>Each of the player's sockets told its wallet, on the channel it subscribed to.</summary>
+    /// <summary>
+    /// Each of the player's sockets told its wallet, on the channel it subscribed to -- held down to what a step of theirs
+    /// still playing out lets them see (<see cref="Stepped"/>). Held DOWN only: a push never shows more than the ledger holds.
+    /// </summary>
     public void Tell(PlayerBalances balances)
     {
-        foreach (var socket in Of(one => one.PlayerId == balances.PlayerId))
+        var gold = balances.Gold;
+        lock (_lock)
         {
-            socket.BalanceChanged(balances);
+            if (_holds.TryGetValue(balances.PlayerId, out var hold) && gold > hold.Most)
+            {
+                // Held down to what was watched -- and the hold takes this wallet as the one to push when it lapses, so a
+                // deposit that landed mid-cascade is not left out of the label until the player moves again.
+                _holds[balances.PlayerId] = hold with { Whole = gold };
+                gold = hold.Most;
+            }
+        }
+
+        Push(balances.PlayerId, gold);
+    }
+
+    /// <summary>
+    /// A step of the player's has committed. <paramref name="watched"/> is the wallet as they have already WATCHED it --
+    /// the whole wallet less the win of this very step -- and <paramref name="whole"/> is what the ledger now holds.
+    /// <para>
+    /// 🔴 Why: the C6 client's wallet label follows the pushed figure and nothing else, and it snaps to it the moment it
+    /// arrives -- <c>setBalance</c> emits <c>BALANCE_CHANGED</c> (GM:503-509), the hud takes it straight (HUD:30) and the
+    /// counter writes the label without a tween (CC:28-37). The step's COMMIT comes BEFORE the client has even begun to turn
+    /// the reels, so a push of the whole wallet tells the player the result of a spin they are about to watch. The same
+    /// reason Sunwin's mini slots push nothing at all (<see cref="Platform.Infrastructure.Outbox.LedgerBalancePublisher"/>);
+    /// this client, unlike those, never asks for its balance, so the push cannot simply be dropped -- the stake goes out at
+    /// once and the win follows the reels.
+    /// </para>
+    /// <para>
+    /// The hold lapses after <see cref="PlayOut"/>, when the whole wallet is pushed, or sooner: the next step's own hold
+    /// takes its place, and that one's <paramref name="watched"/> already carries every win before it.
+    /// </para>
+    /// </summary>
+    public void Stepped(long playerId, long watched, long whole)
+    {
+        if (whole <= watched)
+        {
+            // The step won nothing the player has not watched: there is nothing to hold back, and a hold standing from an
+            // earlier step of the same session has been watched by now -- the client asked for this step.
+            lock (_lock)
+            {
+                _holds.Remove(playerId);
+            }
+
+            Push(playerId, whole);
+            return;
+        }
+
+        long held;
+        lock (_lock)
+        {
+            held = ++_held;
+            _holds[playerId] = new Hold(watched, whole, held);
+        }
+
+        Push(playerId, watched);
+        _ = LapseAsync(playerId, held);
+    }
+
+    /// <summary>The hold let go once the step has played out, and the whole wallet pushed -- unless a later step holds it now.</summary>
+    private async Task LapseAsync(long playerId, long held)
+    {
+        try
+        {
+            await Task.Delay(PlayOut, time).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        long whole;
+        lock (_lock)
+        {
+            if (!_holds.TryGetValue(playerId, out var hold) || hold.Held != held)
+            {
+                return;
+            }
+
+            _holds.Remove(playerId);
+            whole = hold.Whole;
+        }
+
+        Push(playerId, whole);
+    }
+
+    private void Push(long playerId, long gold)
+    {
+        foreach (var socket in Of(one => one.PlayerId == playerId))
+        {
+            socket.BalanceChanged(playerId, gold);
         }
     }
 
@@ -123,6 +222,9 @@ internal sealed partial class C6Sockets(TimeProvider time, ILogger<C6Sockets> lo
             _sockets.Remove(socket);
         }
     }
+
+    /// <summary>A step playing out at the client: the most the player may be shown until it has, and what follows then.</summary>
+    private readonly record struct Hold(long Most, long Whole, long Held);
 
     private sealed class Membership(C6Sockets sockets, C6Socket socket) : IDisposable
     {

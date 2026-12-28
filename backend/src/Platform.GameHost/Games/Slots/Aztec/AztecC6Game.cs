@@ -215,13 +215,30 @@ internal sealed class AztecC6Game(AztecC6Services services) : IC6Game
     /// <summary>
     /// The step's frame, with the wallet read AFTER it committed. 🔴 Read, not worked out: the wallet moved for reasons of
     /// its own between the client's calls, and a number we computed would be a plausible lie.
+    /// <para>
+    /// The sockets are told to hold the step's own win back until the client has played it out
+    /// (<see cref="C6Sockets.Stepped"/>): the label follows the push alone and snaps to it, and this step committed before
+    /// the reels have begun to turn. Every frame this builds is one the client is about to play -- a frame out of the
+    /// history is built straight from <see cref="AztecFrames.Of"/>, and holds nothing.
+    /// </para>
     /// </summary>
-    private async Task<object> FrameAsync(Session player, Cc30SlotPlayed played, CancellationToken cancellationToken) =>
-        AztecFrames.Of(
+    private async Task<object> FrameAsync(Session player, Cc30SlotPlayed played, CancellationToken cancellationToken)
+    {
+        var frame = AztecFrames.Of(
             player.PlayerId,
             played,
             await WalletAsync(player.PlayerId, cancellationToken).ConfigureAwait(false),
             services.Time.GetUtcNow());
+        if (frame.SpinInfo.CurrentBalance is { } wallet)
+        {
+            services.Sockets.Stepped(
+                player.PlayerId,
+                checked(wallet - frame.SpinInfo.SingleStepAmountWon),
+                wallet);
+        }
+
+        return frame;
+    }
 
     /// <summary>The bet the ask names: its coins at the plain extra level, or at the buy's. Null for a bet the ladder has not got.</summary>
     private static CoinBet? BetOf(C6SpinAsk ask)
@@ -284,6 +301,7 @@ internal sealed record AztecC6Services(
     IGameSwitches Switches,
     ILedgerAccounts Ledger,
     DatabaseWork Database,
+    C6Sockets Sockets,
     TimeProvider Time,
     IRandomSource Random);
 

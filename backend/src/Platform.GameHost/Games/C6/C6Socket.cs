@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Platform.Core.Identity;
-using Platform.Core.Ledger;
 using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Games.C6;
@@ -139,10 +138,17 @@ internal sealed partial class C6Socket : IDisposable
         }
     }
 
-    /// <summary>The wallet as it now stands, pushed on the player's own channel. Fire and forget: a socket that cannot take it is closed.</summary>
-    public void BalanceChanged(PlayerBalances balances)
+    /// <summary>
+    /// A wallet pushed on the player's own channel. Fire and forget: a socket that cannot take it is closed.
+    /// <para>
+    /// 🔴 <paramref name="gold"/> is what the player is to be SHOWN, which is not always what the ledger holds:
+    /// <see cref="C6Sockets.Stepped"/> holds the win of a step back until the client has played it out. The figure a
+    /// decision is made on is never this one -- every spin is decided in its own ledger transaction.
+    /// </para>
+    /// </summary>
+    public void BalanceChanged(long playerId, long gold)
     {
-        var channel = ChannelOf(balances.PlayerId);
+        var channel = ChannelOf(playerId);
         if (!Listening(channel))
         {
             return;
@@ -153,7 +159,7 @@ internal sealed partial class C6Socket : IDisposable
             ["push"] = new JsonObject
             {
                 ["channel"] = channel,
-                ["pub"] = new JsonObject { ["data"] = new JsonObject { ["main_balance"] = balances.Gold } },
+                ["pub"] = new JsonObject { ["data"] = new JsonObject { ["main_balance"] = gold } },
             },
         };
         _ = SendQuietlyAsync(push);

@@ -42,6 +42,7 @@ internal static class AztecHosting
                 provider.GetRequiredService<IGameSwitches>(),
                 provider.GetRequiredService<ILedgerAccounts>(),
                 provider.GetRequiredService<DatabaseWork>(),
+                provider.GetRequiredService<C6Sockets>(),
                 provider.GetRequiredService<TimeProvider>(),
                 // The idle board a player with no session is opened on: drawn, shown and thrown away, no money on it — and
                 // drawn with the same source as a paid spin all the same (CLAUDE.md §3.2.15).
