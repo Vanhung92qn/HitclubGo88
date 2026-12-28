@@ -140,7 +140,7 @@ public static class AdminCc30SlotEndpoints
         try
         {
             return slot.ReadGrid(shown.GetRawText()) is { } grid
-                ? new GridLine(grid.Reels, grid.Rows, grid.Cells, grid.Lit, grid.Marks, grid.Free)
+                ? new GridLine(grid.Reels, grid.Rows, grid.Cells, grid.Lit, grid.Marks, grid.Free, grid.Gilt ?? [])
                 : null;
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
@@ -264,7 +264,8 @@ public static class AdminCc30SlotEndpoints
     private sealed record StepLine(int Version, short Command, long Won, short? JackpotTier, long JackpotWon, GridLine? Grid);
 
     /// <summary>A grid as the page draws it: cells in the version's own symbol codes, the cells a win covers, the sub-symbol's cells.</summary>
-    private sealed record GridLine(int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free);
+    private sealed record GridLine(
+        int Reels, int Rows, IReadOnlyList<short> Cells, IReadOnlyList<int> Lit, IReadOnlyList<int> Marks, bool Free, IReadOnlyList<int> Gilt);
 
     private sealed record AutoLoseRequest(int Bp);
 

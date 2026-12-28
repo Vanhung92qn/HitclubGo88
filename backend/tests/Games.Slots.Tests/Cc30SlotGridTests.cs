@@ -128,7 +128,7 @@ public sealed class Cc30SlotGridTests
                         Assert.InRange(grid.Reels, 1, 10);
                         Assert.InRange(grid.Rows, 1, 10);
                         Assert.Equal(grid.Reels * grid.Rows, grid.Cells.Count);
-                        foreach (var named in new[] { grid.Lit, grid.Marks })
+                        foreach (var named in new[] { grid.Lit, grid.Marks, grid.Gilt ?? [] })
                         {
                             Assert.All(named, cell => Assert.InRange(cell, 0, grid.Cells.Count - 1));
                             Assert.Equal(named.Order().Distinct(), named);
@@ -136,6 +136,10 @@ public sealed class Cc30SlotGridTests
                             // A cell that is not there is drawn as nothing, so it can neither pay nor carry the sub-symbol.
                             Assert.All(named, cell => Assert.NotEqual(Cc30SlotGrid.NoCell, grid.Cells[cell]));
                         }
+
+                        // The second mark is a mark first: a page draws the gilt ones by the frame it already drew for a mark,
+                        // so a gilt cell that is not marked would be drawn as a plain cell and the gilding lost.
+                        Assert.All(grid.Gilt ?? [], cell => Assert.Contains(cell, grid.Marks));
                     }
 
                     AssertSame(slot.ReadGrid(step.Shown), slot.ReadGrid(Seen(step.Shown)));

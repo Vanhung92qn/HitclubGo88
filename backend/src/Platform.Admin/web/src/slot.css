@@ -220,6 +220,11 @@
 .cc-cell img, .cc-reel.tall img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .cc-cell.on, .cc-reel.tall.on { background: rgba(var(--sl-gold-rgb), .32); box-shadow: inset 0 0 0 1px var(--sl-gold); }
 .cc-mark { position: absolute; right: -2px; bottom: -2px; width: 52%; height: 52%; }
+/* A tall box of Kho Báu Aztec: its cells are framed where another version would wear a corner picture, gold for a gold box. */
+.cc-cell.boxed { box-shadow: inset 0 0 0 2px rgba(202, 214, 221, .85); }
+.cc-cell.boxed.gold { box-shadow: inset 0 0 0 2px rgba(250, 191, 61, .95); }
+.cc-cell.boxed.on { box-shadow: inset 0 0 0 2px rgba(202, 214, 221, .85), inset 0 0 0 4px var(--sl-gold); }
+.cc-cell.boxed.gold.on { box-shadow: inset 0 0 0 2px rgba(250, 191, 61, .95), inset 0 0 0 4px var(--sl-gold); }
 .cc-reel.tall { width: var(--cc-cell); align-self: center;
   height: calc((var(--cc-tall, var(--cc-rows)) * var(--cc-cell)) + ((var(--cc-tall, var(--cc-rows)) - 1) * var(--cc-gap)));
   border-radius: 4px; background: rgba(0, 0, 0, .45); }

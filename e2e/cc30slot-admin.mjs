@@ -179,6 +179,22 @@ const VERSIONS = {
     // key names the level (9775_4_GRAND, as the recording holds it).
     poolsSay: 'thirteen, the GRAND of each of the thirteen bet levels',
   },
+  635: {
+    name: 'Kho Báu Aztec (Hitclub/Go88)',
+    orders: [
+      'Vòng quay miễn phí (10 lượt) — chỉ lượt thường',
+      'Vòng miễn phí, thắng từ 50× cược (SUPER MEGA WIN) — chỉ lượt thường',
+      'Vòng miễn phí, thắng từ 35× cược (MEGA WIN) — chỉ lượt thường',
+      'Vòng miễn phí, thắng từ 10× cược (BIG WIN) — chỉ lượt thường',
+      'Không trúng gì — chỉ lượt thường (lượt mua: dùng Auto thua)',
+    ],
+    // 🔴 No jackpot here either (as 633), so the order laid is one of the game's own: the richest big win, which carries no
+    // tier - the three big wins are three KINDS, the client's own banners, not a ladder of pools (AztecOrders).
+    pop: { kind: 5, tier: null, label: 'Vòng miễn phí, thắng từ 50× cược (SUPER MEGA WIN) — chỉ lượt thường' },
+    // V1105 writes no game.cc30_slot_pool row: the lobby tile gp-slot-aztec names no pool at either portal and the client
+    // carries no jackpot class (docs/cong/go88/THIET-KE-SLOT-AZTEC.md §6).
+    poolsSay: null,
+  },
 };
 const V = VERSIONS[GAME];
 if (!V) throw new Error(`cc30slot-admin: game ${GAME} is not in VERSIONS - add it beside the entry of 620`);

@@ -99,6 +99,41 @@ public static class AztecFill
     }
 
     /// <summary>
+    /// A board for a spin that is aiming at a big win an operator ordered: boards are drawn until one pays at least
+    /// <paramref name="atLeastCoins"/> at <paramref name="multiplier"/>, and the richest of the draws if none of them does.
+    /// A spin aims at a SHARE of what the round still owes, so one short draw costs the round nothing: the next spin aims at
+    /// what is left, and the round's last spin is given the Scatters to retrigger while it still owes
+    /// (<see cref="AztecGame.Advance"/>).
+    /// </summary>
+    /// <param name="free">As <see cref="Opening"/>.</param>
+    /// <param name="plantScatters">As <see cref="Opening"/>; the planting still only takes symbols off the board.</param>
+    /// <param name="atLeastCoins">What this board should pay, in coins, at the multiplier it will be read at.</param>
+    /// <param name="multiplier">The multiplier this spin runs at: the same number the step will be read with.</param>
+    public static AztecBoard Aimed(IRandomSource random, bool free, int plantScatters, long atLeastCoins, int multiplier)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        AztecBoard? richest = null;
+        var most = -1L;
+        for (var draw = 0; draw < AztecOdds.AimedDraws; draw++)
+        {
+            var board = Opening(random, free, plantScatters);
+            var coins = AztecWays.Coins(AztecWays.Read(board, multiplier));
+            if (coins >= atLeastCoins)
+            {
+                return board;
+            }
+
+            if (coins > most)
+            {
+                most = coins;
+                richest = board;
+            }
+        }
+
+        return richest ?? throw new InvalidOperationException("No board of Kho Báu Aztec was drawn for a big win; the brake is broken rather than open.");
+    }
+
+    /// <summary>
     /// The step after a board that paid: what won bursts, the boxes that took part turn, what is left falls to the bottom of
     /// its own stretch of the reel, and the holes are filled.
     /// </summary>
