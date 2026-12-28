@@ -109,8 +109,8 @@ internal sealed partial class KenoTwentyOfEightyGuests(
     /// <summary>How often a guest bets a round without the game's bot settings (a test's configuration), in a hundred.</summary>
     public const int DefaultBetPercent = 25;
 
-    /// <summary>The lines a minute without the game's bot settings.</summary>
-    public const int DefaultPerMinute = 4;
+    /// <summary>The lines a minute without the game's bot settings: the settings' own 600 an hour (V1128).</summary>
+    public const int DefaultPerMinute = 10;
 
     // The least share of the evening's lines the small hours get.
     private const double LeastFullness = 0.25;
