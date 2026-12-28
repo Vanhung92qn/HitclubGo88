@@ -15,7 +15,8 @@ Mục mới nhất ở trên cùng.
   - Vì sao: client đọc một kết quả trong `lastEvent` của khung nối lại trước mọi ô khác (`T310/Writer.js:10-15`), hai bản này không gửi ô đó. Bản ghi mẫu của nhà làm game không có
     khung nối lại nào, bài vàng chỉ so các ô đã gửi, và kịch bản của hai bản không tải lại trang giữa ván.
   - Vá: `WitcherFrames.Resume`, `NguLongFrames.Resume` gửi `lastEvent` với đúng một kết quả. Các slot tên ô dài khác (624, 625, 628, 629, 630) đã gửi sẵn. Luật và tiền không đổi.
-- **Máy chơi dài có tải lại trang giữa ván: đủ mười bốn slot Ktek** (`slot-soak`, 60 lượt mỗi game). Mười hai game đạt ngay; 620 và 627 đỏ, vá xong chơi lại đạt.
+- **Máy chơi dài có tải lại trang giữa ván, đủ mười bốn slot Ktek** (`slot-soak`): 60 lượt mỗi game, trừ hai game hết 20 phút trước (630 được 54 lượt; 634 được 24 lượt và 139 vòng miễn phí).
+  620 và 627 đỏ ở lượt thứ 10; vá xong chơi lại 40 lượt mỗi game, tải lại trang 11 và 13 lần, đạt. 621 đạt 50 lượt rồi dừng vì trang thử không tải kịp, đang chơi lại; công tắc của nó còn đóng.
 - Không có migration.
 
 ## 2026-12-28 — Lượt 39: ô Livestream ở sảnh mở được, liệt kê mười bàn Live của cổng (lead)
