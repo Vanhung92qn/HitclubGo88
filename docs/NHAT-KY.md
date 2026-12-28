@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 44: một người một mặt, từ sảnh tới mọi bàn (lead)
+
+- **Vì sao**: lượt 43 cho mỗi ghế bàn bài một mặt nhưng còn ba chỗ hở. Mặt mặc định chỉ có 20 trên 60 khung của client, nên gần nửa số bàn năm người có hai người trùng mặt. Sảnh vẽ
+  `Avatar0` cho ai chưa chọn, còn bàn vẽ mặt suy từ mã người chơi: một người hai mặt. Và nhiều bàn vẽ người khác theo mã, bỏ qua mặt họ đã chọn.
+- **Nay một luật duy nhất**, `AvatarNames.IdFor` ([`backend/src/Platform.Core/Identity/AvatarNames.cs`](../backend/src/Platform.Core/Identity/AvatarNames.cs)): mặt đã chọn, chưa chọn thì suy từ mã,
+  trải đủ 60 khung. Người chưa chọn đổi mặt một lần ở lượt này.
+  - Trả lời đăng nhập và kiểm phiên luôn có `avatar`, `a` của cmd 100 cũng vậy. Phải sửa ở trả lời đăng nhập: trang đặt sẵn `Avatar0` lúc tải nên không nhận `a` của cmd 100.
+  - Nay đọc mặt đã chọn: Hắc Hồng 610, Cò Quay Nga 611, Long Tu 612, Xóc Đĩa 2009, Bầu Cua 2012, Xì Dách 2422 (cả chat), bảng thắng lớn trong ngày của Baccarat và Sicbo.
+  - Dây Sunwin (`avatar_01`…`avatar_20`) và 2306 (`a` rỗng, cố ý) giữ nguyên.
+- **Nợ cũ lộ ra khi chạy trọn lớp `SocketProtocolTests`**: ba mươi bài đỏ từ ngày Bầu Cua Mini 4012 lên (27/12), vì máy chủ thử không có DB chưa khai kho ván của bản này
+  (`NoBauCua.PortalVersions`). Đã khai. Mỗi lượt chỉ chạy lớp bị chạm nên không ai thấy; chỗ phải khai này đã thêm vào phiếu 52.
+- **Bài `look-flow`**: thêm bước "một mặt" (đọc `uid` và `a` trong mọi khung của bàn, so với mặt sảnh vẽ; cứ hai game có một game đăng nhập bằng người đã chọn mặt), biết bấm lượt của Phỏm,
+  Catte, Cào Rùa, và vào Bầu Cua 2012 sau khi có một ván xong. Client ném lỗi ở phòng chưa từng có ván nào (`HOP-DONG-BAU-CUA.md` §16); cổng thật luôn có ván, DB của bài thì chưa.
+- **Đã kiểm**: dựng cả solution 0 cảnh báo; Architecture 130, Api 206 (trọn bộ), Identity 48, Ledger 42, `SocketProtocolTests` 285 và 733 bài GameHost của các lớp bị chạm đều đạt.
+  - **Mở thử bằng client thật**: client Go88 đang phục vụ. Liêng, Phỏm, Catte, Cào Rùa mỗi game một ván bằng nút của client, tiền khớp sổ; Keno một vé, thấy vé và chat của khách; Xóc Đĩa 2009 và
+    Bầu Cua 2012 vào bàn. Mặt ở sảnh và ở bàn là một, kể cả người đã chọn mặt 37; bốn người cùng bàn bốn mặt; không socket nào đứt. Bẫy: bấm rời bàn Phỏm giữa ván rồi để ghế tự hết giờ thì
+    ván dài hơn hạn chờ của bài (sổ: ván xong năm giây thì ghế được trả), nên bài đánh tiếp trong lúc chờ.
+
 ## 2026-12-28 — Lượt 43: mỗi ghế một gương mặt ở bàn bài, khách ảo của Keno, mở thử năm game bằng client thật (lead)
 
 - **Ảnh đại diện ở bàn bài đời B**: mọi ghế cùng một mặt, vì máy chủ gửi `"a": ""` (nợ ghi ở [`docs/cong/go88/THIET-KE-BAN-CHOI.md`](cong/go88/THIET-KE-BAN-CHOI.md) §9). Client chỉ
@@ -15,8 +33,9 @@ Mục mới nhất ở trên cùng.
     máy chủ cùng hạt giống, khác bi, phải nói y hệt nhau tới lúc trả.
 - **Bài mở thử `look-flow`** (`e2e/genb-look-flow.mjs`): game nào chưa từng được mở bằng client thật thì mở từ ô sảnh, cược hoặc chơi lượt bằng nút của client, so tiền với sổ, đứng nửa
   phút, rời bàn bằng nút của client. Bài học của Xì Dách 2422 (mở mười hai ngày mà không ai cược được).
-  - Kết quả năm game Tam Hoa 602, Mậu Binh 2004, Liêng 2005, Xì Tố 2007, Keno 2415: Go88 đạt cả năm (35 bước, tiền khớp sổ). Hitclub đạt Tam Hoa và
-    Mậu Binh; ba game còn lại đang chạy lúc lượt này lên cổng, kết quả ghi thêm ở dòng dưới.
+  - Kết quả năm game Tam Hoa 602, Mậu Binh 2004, Liêng 2005, Xì Tố 2007, Keno 2415: đạt cả năm ở hai cổng, tiền trên màn hình khớp sổ, không socket nào đứt, rời bàn được. Ở
+    Hitclub, Liêng và Xì Tố mỗi game chơi bốn lượt bằng nút của client (ván thua 1.000.000 và 1.200.000, sổ trừ đúng); Keno có năm vé của khách ở "Cược mới" và hai dòng chat, sổ không
+    có dòng nào của họ. Go88 chạy Keno lại ở lượt 44, lúc đã có khách ảo: vé và chat của họ hiện đủ.
   - **Bẫy của bài**: gamehost thử phải có `Tables__Slot`, không thì phòng bài trống bàn. Còn ghế ở bàn thì lần đăng nhập sau client đi thẳng về bàn, không ra sảnh. `owner_id` của người
     chơi có thể trùng số với tài khoản nhà (kind 32): cộng tiền người chơi phải lọc kind 1, 2, 3. Bấm đúng giây đóng ván thì bị từ chối, đúng luật. Ô cược của Keno trong suốt.
 - **Gộp gói 2 của Kho Báu Aztec 635** (chat 53, mục ngay dưới): lệnh thắng lớn ba bậc và trang quản trị. Công tắc vẫn đóng.
@@ -24,6 +43,8 @@ Mục mới nhất ở trên cùng.
 - **Đã kiểm**: dựng cả solution 0 cảnh báo; Architecture 130, Api 99, Ledger 104, Identity 17, Admin 18, luật slot 45 và 300 bài GameHost của các lớp bị chạm đều đạt. Riêng phần ảnh
   đại diện chạy thêm 1.735 bài GameHost: tám bài còn ghim giá trị rỗng cũ, đã sửa và đạt. Danh sách đăng ký của máy chủ chỉ thêm ba dòng của khách Keno.
   - **Đột biến** chốt "không lộ bi": cho đọc bi ngay khi khoá cược, và cho nói ngay khi trả; cả hai đều làm bài đỏ, trả lại thì xanh 17/17.
+- **Lên cổng thật**: Hitclub 17:58, Go88 18:03 (28/12). `game-probe` đạt 75 game ở cả hai, 0 lỗi, đối soát khớp, 75 công tắc (mở 59). Cài đặt bot lên bản 28, tổng kho tên 0,4606 trên
+  trần 0,5.
 
 ## 2026-12-28 — Lượt 42: người ảo ngồi bàn Xì Dách; gộp Kho Báu Aztec 635, công tắc còn đóng (lead)
 
