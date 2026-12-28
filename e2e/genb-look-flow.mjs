@@ -8,7 +8,8 @@
 //      played), until a round he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his
 //      rounds gave and took;
 //      Keno's guests: tickets of theirs on its board and lines of theirs in its chat, and not one row of theirs in the books; Tam Hoa's: their
-//      bets beside his in its count and its money, their names in its list of players, their lines in its chat, and no row either;
+//      bets beside his in its count and its money, their names in its list of players, their lines in its chat, and no row either; and its
+//      rules, the page the portal serves whole inside the game's own popup;
 //   3. it stands there E2E_LOOK_SECONDS (default 60), a picture taken every third of it: no socket of the game closed, none opened again;
 //   4. no uncaught error, no request refused, nothing the page's own policy blocked;
 //   5. a table of people: one face a person. The lobby draws him by his login's `avatar`, a table by the `a` beside his uid: both the one he
@@ -258,6 +259,19 @@ function installHelpers() {
         players: this.all('DWPopupPlayerListItem').filter((x) => this.seen(x.node) && x.lbName.string).map((x) => ({ name: x.lbName.string, money: x.lbMoney.string })),
       };
     },
+    // Tam Hoa's rules in the popup the game holds itself (DWPopupFAQRemote): the pages it took in from the portal, and whether the one drawn is
+    // whole inside the part the popup shows (the sprite keeps the picture's own size, a mask cuts what is outside).
+    tamHoaRules() {
+      const p = this.all('DWPopupFAQRemote').find((x) => this.seen(x.node));
+      if (!p) return null;
+      const image = p.contentImage.node;
+      const [drawn, shown] = [image, image.parent].map((n) => n.getBoundingBoxToWorld());
+      return {
+        pages: (p.faqContents || []).length, drawn: Boolean(p.contentImage.spriteFrame) && this.seen(image), failed: p.nodeLoadingFail.active, arrows: p.arrowLeft.active || p.arrowRight.active,
+        size: [image.width, image.height],
+        whole: drawn.xMin >= shown.xMin - 0.5 && drawn.xMax <= shown.xMax + 0.5 && drawn.yMin >= shown.yMin - 0.5 && drawn.yMax <= shown.yMax + 0.5,
+      };
+    },
     // The first room open to the whole house in Xóc Đĩa's list (Mu >= 1000; the client lists them first), pressed as a tap presses its row.
     pressRow() {
       const cell = this.all('TableCellRoomXocDia').filter((c) => c.isValid && this.seen(c.node) && c.data && c.data.Mu >= 1000 && c.data.rid > 0).sort((a, b) => a.index - b.index)[0];
@@ -455,8 +469,18 @@ const GUESTS = {
     if (last?.list?.page > 1) at = await turn('onCLickPrePage', -1);
     const leafed = last?.list?.pages > 1 && last.list.page === last.list.pages && at !== null && at.players.length === 24;
     await press('onCloseClicked');
+    await page.waitForTimeout(800);
+    await press('onClickedShowMenuBtn');
+    await page.waitForTimeout(600);
+    const help = await press('onClickedFAQBtn');
+    const rules = await until(async () => { const r = await ev(page, () => window.__look.tamHoaRules()).catch(() => null); return r?.drawn || r?.failed ? r : null; }, 15_000, 250);
+    await page.waitForTimeout(600);
+    await shot('rules');
+    await press('onCloseClicked');
+    const ruled = step('its rules: the one page the portal serves, whole inside the popup, no arrow to a page that is not there',
+      Boolean(help) && rules !== null && !rules.failed && rules.pages === 1 && rules.whole && !rules.arrows, { help, ...rules });
     const strangers = Number(query(`SELECT count(*) FROM game.tamhoa_round_player WHERE player_id <> ${playerId}`));
-    return step('its guests: bets beside his, names in the list of players, lines in the chat, no row of theirs in the books',
+    return ruled && step('its guests: bets beside his, names in the list of players, lines in the chat, no row of theirs in the books',
       full !== null && Boolean(opened) && Boolean(asked) && listed !== null && leafed && strangers === 0,
       { bettors: full?.bettors, staked: full?.staked, lines: full?.lines, players: listed?.length, some: listed?.slice(0, 5), turned, deadPageButtonsMended: mended, strangers, ...(full ? {} : { room: await room() }) });
   },
