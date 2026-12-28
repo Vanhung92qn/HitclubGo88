@@ -14,13 +14,14 @@ namespace Platform.Ledger.Tests.Infrastructure;
 internal sealed class ExplainedPlan
 {
     /// <summary>
-    /// The reconciler's own (<see cref="LedgerReconciler.WorkMem"/>, <see cref="LedgerReconciler.Jit"/>), then production's planner costs
+    /// The reconciler's own (<see cref="LedgerReconciler.WorkMem"/>, <see cref="LedgerReconciler.Jit"/>,
+    /// <see cref="LedgerReconciler.ParallelWorkers"/>), then production's planner costs
     /// as deploy/compose.yml gives its postgres (<c>random_page_cost=1.1</c>; <c>effective_cache_size=4GB</c>) — the test cluster keeps
     /// PostgreSQL's defaults (4; 4GB), and a plan is chosen by them. Set here, for this transaction alone: the cluster is everybody's.
     /// </summary>
     public static readonly string ReconcilerSettings = string.Create(
         CultureInfo.InvariantCulture,
-        $"SET LOCAL work_mem = '{LedgerReconciler.WorkMem}'; SET LOCAL jit = {LedgerReconciler.Jit}; SET LOCAL random_page_cost = 1.1; SET LOCAL effective_cache_size = '4GB'");
+        $"SET LOCAL work_mem = '{LedgerReconciler.WorkMem}'; SET LOCAL jit = {LedgerReconciler.Jit}; SET LOCAL max_parallel_workers_per_gather = {LedgerReconciler.ParallelWorkers}; SET LOCAL random_page_cost = 1.1; SET LOCAL effective_cache_size = '4GB'");
 
     private readonly List<Node> _nodes;
 

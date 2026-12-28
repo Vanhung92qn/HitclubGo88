@@ -796,6 +796,8 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      - thống kê sau nén: 3,9 s → 1,6 s khi tắt JIT.
    - Sau deploy kiểm: dòng log lượt đối soát có "with 256MB to sort or hash and JIT off"; thời gian lượt; tệp tạm mỗi lượt
      (`VAN-HANH.md` §6.1); `docker stats` Postgres.
+   - **Sửa 28/12 ở repo này**: `work_mem` 16 MB và một tiến trình mỗi câu. 256 MB là số của máy chủ 6 GB; Postgres của một cổng có 512 MB và `/dev/shm` 64 MB, nối băm song song vượt chỗ
+     đó khi sổ cái được ~2,7 triệu bút toán. Đo cả 245 câu trên hai cổng (chỉ đọc): không câu nào chậm hơn ở 32 MB, nhiều nhất 87 MB bộ nhớ một câu, ~385 MB tệp tạm một lượt.
 8. `pg_stat_statements` + cờ log (#10, #11), gộp một lần khởi động lại → verify: `SELECT … FROM pg_stat_statements ORDER BY total_exec_time DESC`
    có dữ liệu; `SHOW track_io_timing` on. **LIVE prod 25/11** (lead gộp `13fbc8ec`, Postgres tạo lại một lần; `6523fde2`: V503 +
    `compose.yml`, `VAN-HANH.md` §6.1). Thêm `pg_stat_statements.track_utility=off` (không giữ `ALTER ROLE … PASSWORD`
@@ -938,7 +940,7 @@ dõi (§13.3).
   không được "dọn" thành `= 2` (`LedgerReconciler.RoundPaidSql`).
 - **Còn lại:** câu mới vẫn đọc một lượt MỌI giao dịch (prod ~50 nghìn trang). Lượt đó lớn theo sổ cái — P7b nén ván sau 30 ngày, nhưng vài
   loại không bao giờ nén (vd. chuyển két, reference kind 8) — không lớn theo bút toán trên ví chính.
-- **Bài** (`RoundPaidCheckTests`, PG thật, vai runtime). Kế hoạch chạy dưới `ExplainedPlan.ReconcilerSettings`: `work_mem` 256 MB và JIT tắt
+- **Bài** (`RoundPaidCheckTests`, PG thật, vai runtime). Kế hoạch chạy dưới `ExplainedPlan.ReconcilerSettings`: `work_mem`, JIT và số tiến trình
   như lượt đối soát, `random_page_cost` 1,1 và `effective_cache_size` 4 GB như prod (`deploy/compose.yml`) — `SET LOCAL`, cụm test không đổi.
   - *tương đương:* câu cũ nguyên văn tại `ea587dd3` (`RoundPaidBeforeTheFence`) và câu mới trả CÙNG 7 dòng — khác rỗng, mỗi dòng biết trước:
     settle trả thiếu · trả thừa · void hoàn thiếu · hoàn thừa · trả nhầm người (hai vị thế đổi chỗ) · vừa trả vừa hoàn · trả vào két thay ví

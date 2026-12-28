@@ -259,8 +259,8 @@ CollectJackpotNotStartedAsync
 OutboxLagWithinThreshold
 ## statements: what Npgsql sent, in order: SHA-256 of the text (12 hex), its first line
 6c20e5345ee8 SET TRANSACTION READ ONLY
-2acf1f28d8a5 SET LOCAL statement_timeout = 120000; SET LOCAL work_mem = '256MB'; SET LOCAL jit = off
-5e4b3cf60865 SELECT (SELECT count(*) FROM ledger.account),
+8bf59697e19c SET LOCAL statement_timeout = 120000; SET LOCAL work_mem = '16MB'; SET LOCAL jit = off; SE
+6907ad6b2676 SELECT (SELECT count(*) FROM ledger.account),
 f8f65fb0734d SELECT a.asset::bigint,
 601a403164d8 SELECT a.id,
 27379b4a5cdf SELECT e.transaction_id,

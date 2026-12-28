@@ -563,10 +563,12 @@ Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Ch�
   Đặt lại số đếm (vd. trước một phép đo): `SELECT pg_stat_statements_reset();`.
 - **Lùi:** bỏ các cờ khỏi `compose.yml` và deploy (Postgres tạo lại lần nữa). Extension ở lại vô hại: đọc view của nó khi thư viện không
   nạp chỉ báo lỗi "must be loaded via shared_preload_libraries".
-- **Đối soát: bộ nhớ, JIT, tệp tạm mỗi lượt** (bước 7 của làn vòng đời dữ liệu). Giao dịch đối soát đặt `work_mem` 256 MB và tắt JIT cho
-  riêng nó (`SET LOCAL`); máy chủ vẫn 16 MB, JIT bật.
+- **Đối soát: bộ nhớ, JIT, tệp tạm mỗi lượt** (bước 7 của làn vòng đời dữ liệu). Giao dịch đối soát đặt `work_mem` 16 MB, tắt JIT và
+  chạy mỗi câu trong một tiến trình (`max_parallel_workers_per_gather = 0`), chỉ cho riêng nó (`SET LOCAL`); máy chủ của cổng vẫn 4 MB, JIT bật.
+  - 🔴 Đừng tăng lại: Postgres của một cổng có 512 MB, `/dev/shm` 64 MB (`deploy/compose.portal.yml`). Ngày 28/12/2026, với 256 MB và nối băm song song, bảng băm vượt
+    `/dev/shm` ("could not resize shared memory segment … No space left on device") và không lượt đối soát nào chạy hết trong hai giờ, ở cả hai cổng.
   - Dòng cuối mỗi lượt trong log worker nói lượt chạy dưới gì:
-    `docker logs --since 35m platform-worker-1 2>&1 | grep "the run took"` ⇒ "… with 256MB to sort or hash and JIT off", và thời gian lượt.
+    `docker logs --since 35m platform-worker-1 2>&1 | grep "the run took"` ⇒ "… with 16MB to sort or hash, JIT off and 0 parallel workers", và thời gian lượt.
   - Tệp tạm của các câu đối soát (cùng dạng `count(*) OVER ()`), tính từ lần đặt lại số đếm — chia cho số lượt (nghỉ 30 phút giữa hai lượt):
     ```sql
     SELECT sum(calls) AS calls, pg_size_pretty(sum(temp_blks_written) * 8192) AS temp,

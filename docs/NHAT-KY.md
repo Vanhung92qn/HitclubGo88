@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Lượt 47: đối soát chạy hết được trở lại ở hai cổng (lead)
+
+- **Lỗi**: từ 20:24 (Hitclub) và 20:58 (Go88) mọi lượt đối soát dừng ở `CardStackMovesOnlyAtTheTables`: "could not resize shared memory segment … No space left on device". Nối băm song song để bảng
+  băm ở `/dev/shm`; Postgres của một cổng chỉ có 64 MB chỗ đó (`deploy/compose.portal.yml`), sổ cái lên ~2,7 triệu bút toán thì vượt. Hơn hai trăm phép kiểm sau câu ấy không chạy, nên một sai lệch
+  trong lúc đó sẽ không ai biết.
+- **Vì sao lâu mới thấy**: lỗi chỉ nằm trong log worker và trang admin, còn kiểm sau deploy của lead chỉ đọc lượt đầu tiên. Bộ canh mới (đọc log và `report.reconcile_run` của hai cổng mỗi ba phút, chỉ
+  đọc) bắt được ngay lần chạy thử đầu.
+- **Sửa** (`LedgerReconciler.Timing.cs`): giao dịch đối soát chạy mỗi câu trong một tiến trình (`max_parallel_workers_per_gather = 0`) và `work_mem` 16 MB thay cho 256 MB. 256 MB là số của máy chủ 6 GB
+  bên Sunwin; Postgres của cổng có 512 MB, sổ cái lớn thêm thì một câu có thể làm cả Postgres hết bộ nhớ. Dòng log cuối lượt nói thêm số tiến trình.
+- **Đo trên hai cổng** (chỉ đọc, cả 245 câu của một lượt): Hitclub 77 s, Go88 69 s, bằng trước; nhiều nhất 87 MB bộ nhớ một câu. Không câu nào trả về sai lệch, nên hai giờ mù đó không giấu lỗi tiền nào.
+- **Đã kiểm**: dựng cả solution 0 cảnh báo; 370 bài đối soát và kế hoạch truy vấn, 104 bài Ledger khác, Architecture 130 đều đạt. Bản chụp đổi đúng hai dòng: câu đặt cấu hình và câu đếm.
+
+## 2026-12-28 — Lượt 46: bản client mới lên hai cổng, bảy slot mở, ô Kho Báu Aztec hết bảo trì (lead)
+
+- **Bản client `*-2812c`, chủ duyệt phát hành tối 28/12**: Hitclub `178a4ebf2a0f188e`, Go88 `68e230e0814569c2`, cả hai lúc 22:36. Mỗi cổng 54 tệp mới; trang thật nêu đúng tên tệp của bản dựng và
+  lên tới màn đăng nhập không lỗi (trình duyệt headless). Các vá có trong bản: mục `*-2812c` của [`docs/cong/go88/VA-CLIENT.md`](cong/go88/VA-CLIENT.md).
+- **Bảy slot mở cùng bản đó**: Hắc Thoại Ngộ Không 621, Sắc Xuân Chợ Tết 622, Linh Châu Ất Tỵ 623, Ăn Khế Trả Vàng 624, Kho Báu Tứ Linh 628, Thỏ Ngố 632, Kho Báu Aztec 635. Mỗi cổng mở 66 trên 75 công
+  tắc; chín công tắc đóng là game chỉ Sunwin. Sảnh còn bốn ô bảo trì: Đá Gà, Sportsbook, Thể thao A, Thể thao O.
+- **Thứ tự bắt buộc**: client trước, rồi sáu công tắc; sau đó máy chủ bỏ `gp-slot-aztec` khỏi `listMaintenance` (`SimmsJsonProfile.TilesUnderMaintenance`); cuối cùng công tắc 635. Máy chủ lên trước thì
+  người bấm ô đứng mãi ở màn tải, vì client cũ gọi địa chỉ của nhà cung cấp. Quay lui client về trước bản này thì đóng bảy công tắc và đưa ô về lại danh sách.
+- **Bài `aztec-flow`** chỉ đếm lần bấm mà nút nhận và ghi lần bị từ chối (trước đó đếm cả lần nút còn khoá nên lúc đỏ lúc xanh). Trên `*-2812c` với máy chủ của lượt này: 46/46 ở cả hai cổng.
+- **Chủ duyệt thêm**: hình tiếng Việt của bốn slot v3 (631, 632, 633, 634) vào bản client kế tiếp; dọn bộ nhớ đệm dựng cũ trên VPS. Việc tiếp theo là chủ chơi thử, lead sửa lỗi; chưa mở việc dọn dẹp.
+- **Lên cổng thật**: máy chủ Hitclub 22:42, Go88 22:43 (28/12), `game-probe` đạt 75 game ở cả hai, 635 mở lúc 22:43. Đọc trên trang thật của hai cổng: client chỉ còn giữ bốn ô bảo trì.
+  Đĩa VPS sau khi dọn bộ nhớ đệm quá 12 giờ không dùng: từ 81 % xuống 58 % (còn trống 37 GB). Bộ canh lỗi của lead bắt được một lỗi có từ trước lượt này: xem lượt 47.
+
 ## 2026-12-28 — Dựng bản client `*-2812c` cho hai cổng, vá AZ3 ở nguồn (chat 04)
 
 - **Bản xin phát hành**: `_build/hitclub-2812c` (mã `178a4ebf2a0f188e`) và `_build/go88-2812c` (mã `68e230e0814569c2`), thay `*-2812b`. Chỉ thêm AZ1 và AZ2 của Kho Báu Aztec; mọi tệp khác trùng byte. Chờ chủ duyệt.

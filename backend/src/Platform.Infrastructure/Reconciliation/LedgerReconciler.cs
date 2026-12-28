@@ -98,7 +98,8 @@ public sealed partial class LedgerReconciler(
                EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = $1 AND a.owner_id IS NULL),
                current_setting('statement_timeout'),
                current_setting('work_mem'),
-               current_setting('jit')
+               current_setting('jit'),
+               current_setting('max_parallel_workers_per_gather')
         """;
 
     // Every check returns (subject, detail, total number of violations), at most $1 rows.
@@ -257,8 +258,8 @@ public sealed partial class LedgerReconciler(
                 await readOnly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            // On the server too, its statements may run StatementTimeout, sort and hash in WorkMem, and are not JIT-compiled: in this
-            // transaction alone (the role's thirty seconds and the server's 16 MB hold elsewhere).
+            // On the server too, its statements may run StatementTimeout, sort and hash in WorkMem, are not JIT-compiled and run in one
+            // process: in this transaction alone (the role's thirty seconds and the server's own settings hold elsewhere).
             await using (var settings = new NpgsqlCommand(TransactionSettingsSql, connection, transaction))
             {
                 await settings.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
@@ -390,7 +391,7 @@ public sealed partial class LedgerReconciler(
         }
 
         var counted = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3),
-                       new ServerSettings(reader.GetString(4), reader.GetString(5), reader.GetString(6)));
+                       new ServerSettings(reader.GetString(4), reader.GetString(5), reader.GetString(6), reader.GetString(7)));
         clock.Stop(started, 1);
         return counted;
     }
