@@ -68,6 +68,9 @@ internal sealed partial class C6Socket : IDisposable
     /// <summary>The login the token named, for the login sweep.</summary>
     public long LoginId => _player?.LoginId ?? 0;
 
+    /// <summary>Whether this socket has been asked to close, by the drain, by the bus, or by running out.</summary>
+    public bool Closing => Volatile.Read(ref _disposed) != 0 || _closing.IsCancellationRequested;
+
     /// <summary>
     /// Runs the socket until the client goes, the host drains, or the read fails. <paramref name="connect"/> authenticates
     /// the token the <c>connect</c> command carries and reads what its reply must carry.
@@ -156,8 +159,32 @@ internal sealed partial class C6Socket : IDisposable
         _ = SendQuietlyAsync(push);
     }
 
-    /// <summary>The socket closed from this side: the client reconnects by itself unless its login ended.</summary>
-    public void Close() => _closing.Cancel();
+    /// <summary>
+    /// The socket closed from this side: the client reconnects by itself unless its login ended.
+    /// <para>
+    /// 🔴 Harmless once the socket has run out. The drain takes a list of the sockets and closes them up to ten seconds
+    /// later, and the bus closes one from its own thread, so by the time either calls this the socket may have finished and
+    /// disposed; cancelling a disposed source throws, and one throw there failed the WHOLE drain of a deploy because one
+    /// player had just left (the portal lead's reading of the door, 28/12). The same reaches here from
+    /// <see cref="SendQuietlyAsync"/>, which catches that very exception and then calls this.
+    /// </para>
+    /// </summary>
+    public void Close()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _closing.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // It ran out between that read and this line; the socket is closed either way.
+        }
+    }
 
     /// <summary>The channel a player's publications go on: the <c>uid</c> the connect reply gave, which is what the client subscribes to.</summary>
     public static string ChannelOf(long playerId) => playerId.ToString(CultureInfo.InvariantCulture);
@@ -211,7 +238,9 @@ internal sealed partial class C6Socket : IDisposable
                 return false;
             }
 
-            var token = asking["token"]?.GetValue<string>() ?? string.Empty;
+            // A token that is not a string is no token: read it without throwing, rather than logging a warning and
+            // answering the same 103 by a longer road.
+            var token = asking["token"] is JsonValue given && given.TryGetValue<string>(out var sent) ? sent : string.Empty;
             var connected = token.Length == 0 ? null : await connect(token, cancellationToken).ConfigureAwait(false);
             if (connected is null)
             {
@@ -244,7 +273,7 @@ internal sealed partial class C6Socket : IDisposable
 
         if (command["subscribe"] is JsonObject subscribing)
         {
-            var channel = subscribing["channel"]?.GetValue<string>() ?? string.Empty;
+            var channel = subscribing["channel"] is JsonValue named && named.TryGetValue<string>(out var asOne) ? asOne : string.Empty;
             // 🔴 A socket subscribes to ITS OWN channel and no other: the wallet of one player never reaches another's.
             if (_player is null || !string.Equals(channel, ChannelOf(_player.PlayerId), StringComparison.Ordinal))
             {
