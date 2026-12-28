@@ -6,7 +6,7 @@ riêng, A/B và câu hỏi. Gốc: [`SO-LUAT-NHOM-A.md`](SO-LUAT-NHOM-A.md) §26
 [`../lich-su/HOP-DONG-XI-HOANG-GIA.md`](../lich-su/HOP-DONG-XI-HOANG-GIA.md).
 
 Mục lục: 1 Kết luận · 2 Dây: bằng chứng từ client · 3 Họ và bản · 4 Đường tiền · 5 Admin · 6 Sunwin không đổi byte · 7 Các bước X0–X6 ·
-8 A/B và các chốt cho lead cổng · 9 Câu hỏi cho chủ · 10 Số · 11 Việc còn phải đo, rủi ro
+8 A/B và các chốt cho lead cổng · 9 Câu hỏi cho chủ · 10 Số · 11 Việc còn phải đo, rủi ro · 12 Khách ảo
 
 Viết tắt.
 - Client Go88 (repo client, nhánh `portal/go88-m1` @ `b29a73f31`), gốc `assets/`:
@@ -321,6 +321,26 @@ Lúc gửi gộp, so mốc với mốc mới nhất trên `origin/main`; nhỏ h
 
 - **Đọc tiếp ở X4** (chưa rõ): giá trị `ch` server phải gửi để bộ chờ pha khớp (client viết sai `"precense"`, `KNS:1240`, `:430-447`);
   `inf` khác `pi` thế nào; ô đầu của `adc`; nghĩa `psId`; bố cục 5 / 7 ghế có thật trong `R7994L.fire`; `le.currentRound`.
-- **Bot / bàn ảo:** 422 có khách ảo và top ảo (V264). Bản 2422 chưa có, bot trên cổng đang tắt ⇒ ghi nợ trong nhật ký.
+- **Bot / bàn ảo:** có từ 28/12, ở §12.
 - **Hai lớp khung cùng một luật:** sửa luật một lần cho cả hai bản; bài vàng 422 giữ Sunwin.
 - **Cửa cc30 chung:** X3 là chỗ duy nhất chạm Sunwin ngoài X1; đi riêng để soát riêng.
+
+## 12. Khách ảo, chat của khách, top ảo (28/12)
+
+Thiết kế là §19 của tài liệu họ ([`../THIET-KE-XI-HOANG-GIA.md`](../THIET-KE-XI-HOANG-GIA.md)), chủ đã duyệt: khách là tên của đám đông, cầm **lá thật** từ bộ bài
+của ván nên có dòng DB (`xidach_guest`, `xidach_guest_bet`, `xidach_hand`), cược chỉ để nhìn, **không dòng sổ cái nào**. Người lái, kho ván, não khách, lời chat và top ảo là
+phần chung của họ và chạy theo gid. Bản này chỉ thêm phần kể, công tắc và số.
+
+| Việc | Ở 2422 |
+|---|---|
+| Công tắc | `XiDach:AutoDrawTo21:Bots:Enabled`, bật trong `deploy/compose.portal.yml`. Mọi số còn lại chỉnh ở trang "Bot & bàn ảo" |
+| Số ban đầu (V1125) | 12 tên ghế, mỗi tên ở 10 phút (0,00097 kho tên); cược 85 % số ván; chat tối đa 600 câu một giờ; 20 tay đua của top, người đầu bảng 50–200 triệu |
+| Ngồi khi nào | chỉ ở bàn đang có người chơi, và luôn chừa một ghế. Bàn 4 ghế nên một người chơi thấy một hoặc hai khách tuỳ giờ; hai người thì một; ba người thì không |
+| Trong khung | khách là một dòng của `ps` như người chơi, xếp theo giờ vào. Cược hiện ở giây 2–12 của pha cược; trước đó khách chưa sẵn sàng, chưa có tụ. Ví hiển thị trừ cược khi ván đang chạy |
+| Đánh biên | cược được vào Con Đôi của khách từ lúc cược của khách hiện, trả bằng xu thật theo hai lá đầu của khách |
+| Lá úp | như lá của người khác: chỉ lộ khi tay được lật. Bài giữ: hai bàn chỉ khác lá của khách cho cùng một khung tới lúc đó |
+| Cuối ván | `ws` có cả tiền hiển thị của khách; `pp` có khách đã cược |
+| Người kể hỏi lại lúc nào | thêm lúc cược khách hiện vào `XiDachAutoDrawTo21Timeline.NextChange`; thiếu nó thì cược chỉ hiện khi có việc khác |
+| Top trong ngày | người thắng thật trộn với 20 tay đua, xếp theo tiền; chỉ khi khách đang bật |
+
+Bật mà chưa có dòng 2422 trong cài đặt bot thì không ai ngồi: `CrowdUses` không cấp tên cho game chưa có dòng.

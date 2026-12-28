@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Reflection;
 using Games.XiDach;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.GameHost.Games.Cc30;
@@ -41,9 +40,8 @@ public sealed class XiDachHostingTests
     [Fact]
     public void No_part_of_a_version_is_registered_without_its_games_key()
     {
-        var empty = new ConfigurationBuilder().Build();
         var variant = XiDachVariants.AutoDrawTo21;
-        var services = new ServiceCollection().AddXiDachAutoDrawTo21(empty);
+        var services = new ServiceCollection().AddXiDachAutoDrawTo21();
         foreach (var part in PartsOf(variant))
         {
             Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == part && !descriptor.IsKeyedService);

@@ -14,7 +14,7 @@ namespace Platform.GameHost.Games.XiDach.AutoDrawTo21;
 /// AutoDrawTo21's REST calls under the cc30 prefix (<see cref="Cc30Rest"/>, docs/cong/go88/HOP-DONG-XI-DACH.md §6) — the portal's door rewrites the
 /// bundle's own paths there (deploy/portal/Caddyfile, <c>@genbKtekRest</c>): its player history on the path every cc30 bundle shares
 /// (<see cref="XiDachAutoDrawTo21History"/>, by gameId) and its top winners. The bodies are <see cref="XiDachAutoDrawTo21RestBodies"/>'; answered as
-/// <see cref="Cc30Rest"/> answers (401 / 503 without a body). No virtual top: this version's bots are off.
+/// <see cref="Cc30Rest"/> answers (401 / 503 without a body).
 /// </summary>
 internal static class XiDachAutoDrawTo21Rest
 {
@@ -26,11 +26,16 @@ internal static class XiDachAutoDrawTo21Rest
     public static WebApplication MapXiDachAutoDrawTo21Rest(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
+        const short GameId = XiDachVariants.AutoDrawTo21GameId;
         var rest = new Rest(
             app.Services.GetRequiredService<Cc30RestServices>(),
-            app.Services.GetRequiredKeyedService<XiDachRoundStore>(XiDachVariants.AutoDrawTo21GameId),
+            app.Services.GetRequiredKeyedService<XiDachRoundStore>(GameId),
             app.Services.GetRequiredService<BusinessCalendar>(),
-            app.Services.GetRequiredService<TimeProvider>());
+            app.Services.GetRequiredService<TimeProvider>(),
+            // The virtual top: with the guests on; its own switch — the bot settings', or the option — at each answer (XiDachVirtualTop.Shows).
+            app.Services.GetRequiredKeyedService<XiDachBotOptions>(GameId) is { Enabled: true }
+                ? app.Services.GetRequiredKeyedService<XiDachVirtualTop>(GameId)
+                : null);
 
         // The answer is built outside the route handler: the ASP0016 analyzer reads a Task<object> returned by a lambda nested in a handler as the
         // handler's own (as LobbyEndpoints).
@@ -38,19 +43,29 @@ internal static class XiDachAutoDrawTo21Rest
         return app;
     }
 
-    /// <summary>The day's top winners (TOP:125-156): what each wallet netted over today's business day's settled rounds, above 0 only, best first.</summary>
+    /// <summary>
+    /// The day's top winners (TOP:125-156): what each wallet netted over today's business day's settled rounds, above 0 only, best first — with
+    /// the virtual top on, ranked by amount among its racers (<see cref="XiDachVirtualTop"/>), each real winner with its own amount.
+    /// </summary>
     private static Task TopWinnersAsync(HttpContext http, Rest rest) => Cc30Rest.AuthenticatedAsync(http, rest.Common, async (_, cancellationToken) =>
     {
         var count = Cc30Rest.Parameter(http.Request, "size", 10, 1, PageLimit);
-        var day = rest.Calendar.BusinessDayOf(rest.Time.GetUtcNow());
-        var winners = await rest.Common.Database.BoundedAsync(
+        var now = rest.Time.GetUtcNow();
+        var day = rest.Calendar.BusinessDayOf(now);
+        IEnumerable<XiDachDayWinner> winners = await rest.Common.Database.BoundedAsync(
             ct => rest.Store.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
+        if (rest.Top is { } top && top.Shows())
+        {
+            winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
+                .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);
+        }
+
         return XiDachAutoDrawTo21RestBodies.TopWinners([.. winners.Select(winner => new XiDachAutoDrawTo21Winner(winner.DisplayName, winner.Net))]);
     });
 
-    /// <summary>What the calls are answered from.</summary>
-    private sealed record Rest(Cc30RestServices Common, XiDachRoundStore Store, BusinessCalendar Calendar, TimeProvider Time);
+    /// <summary>What the calls are answered from; <see cref="Top"/> only while the guests are on.</summary>
+    private sealed record Rest(Cc30RestServices Common, XiDachRoundStore Store, BusinessCalendar Calendar, TimeProvider Time, XiDachVirtualTop? Top);
 }
 
 /// <summary>AutoDrawTo21's history popup on the paths every cc30 bundle shares (<see cref="ICc30History"/>, gameId ktc_7994).</summary>

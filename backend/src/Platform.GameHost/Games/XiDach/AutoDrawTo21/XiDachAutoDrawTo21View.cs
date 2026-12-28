@@ -19,7 +19,8 @@ internal sealed record XiDachAutoDrawTo21Viewer(long PlayerId, string DisplayNam
 /// result from phase 7; another player's cards, score, strength and result only once that hand is turned over: a natural at the start of
 /// phase 7, a check of the dealer, "xét hết"; until then its count, and "Dằn" once it stood or the draws are over. The dealer's cards face
 /// down until its reveal, each drawn card at its step. A pair bet's result only with the cards it names. A line is cut to 14 fields until
-/// its hand's result (W10). No guests: this version's bots are off (<see cref="XiDachAutoDrawTo21Hosting"/>). Pure.
+/// its hand's result (W10). A guest (docs/THIET-KE-XI-HOANG-GIA.md §19) sits among the players as it came: its bet from the moment it shows,
+/// its wallet as its seat shows it — less its bet while the round is live —, its cards hidden as another player's are. Pure.
 /// </summary>
 internal static class XiDachAutoDrawTo21View
 {
@@ -49,26 +50,43 @@ internal static class XiDachAutoDrawTo21View
         ArgumentNullException.ThrowIfNull(read);
         ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(wallets);
-        if (read.Guests.Count > 0 || read.Round is { GuestBets.Count: > 0 })
-        {
-            // A guest would sit among the players with a wallet and cards of the crowd's: this version has no such line (its bots are off).
-            throw new InvalidOperationException($"Xi Dach table {read.Table.Id} holds guests: AutoDrawTo21 shows none.");
-        }
-
         var tableId = XiDachAutoDrawTo21Wire.TableId(read.Table.Id);
         var autoDraw = XiDachAutoDrawTo21Frames.AutoDraw(viewer.AutoDraw, viewer.AutoDrawScore);
         var round = read.Round;
+        var guests = read.Guests.ToDictionary(guest => guest.PlayerId);
 
-        // The players in the order they sat, then those of the round no longer seated.
-        var people = read.Seats.Select(seat => seat.PlayerId)
+        // The players and the guests in the order they came, then those of the round no longer seated.
+        var people = read.Seats.Select(seat => (seat.PlayerId, seat.JoinedAt))
+            .Concat(read.Guests.Select(guest => (guest.PlayerId, guest.JoinedAt)))
+            .OrderBy(seat => seat.JoinedAt)
+            .Select(seat => seat.PlayerId)
             .Concat(round?.Positions.Select(position => position.PlayerId) ?? [])
+            .Concat(round?.GuestBets.Select(bet => bet.PlayerId) ?? [])
             .Distinct()
             .ToList();
         var others = people.Where(player => player != viewer.PlayerId).ToList();
         var seated = read.Seats.Any(seat => seat.PlayerId == viewer.PlayerId);
         string Name(long player) => player == viewer.PlayerId ? viewer.DisplayName : read.Names?.GetValueOrDefault(player) ?? Nameless;
         string Avatar(long player) => player == viewer.PlayerId ? viewer.Avatar : Cc30Rest.AvatarOf(player);
-        long Wallet(long player) => player == viewer.PlayerId ? viewer.Wallet : wallets.GetValueOrDefault(player);
+
+        // A guest's bet shows from its moment; while the round is live its seat's wallet shows less it, as a player's balance does.
+        XiDachGuestBet? ShownBet(long player) => round?.GuestBetOf(player) is { } bet && bet.ShownAt <= now ? bet : null;
+        long Wallet(long player)
+        {
+            if (player == viewer.PlayerId)
+            {
+                return viewer.Wallet;
+            }
+
+            if (!guests.TryGetValue(player, out var guest))
+            {
+                return wallets.GetValueOrDefault(player);
+            }
+
+            return round is { Status: XiDachRoundStatus.Betting or XiDachRoundStatus.Drawing or XiDachRoundStatus.Dealer } && ShownBet(player) is { } bet
+                ? Math.Max(0, guest.WalletShown - bet.Amount)
+                : guest.WalletShown;
+        }
 
         if (round is null)
         {
@@ -92,7 +110,9 @@ internal static class XiDachAutoDrawTo21View
         // A hand is turned over for everyone at its result's moment; a pair on it is known to its owner from phase 7.
         bool Revealed(long player) => HandOf(player) is not null && timeline.ResultShown(player, now);
         bool PairKnownTo(long player) => Revealed(player) || (player == viewer.PlayerId && drawing);
-        long MainOf(long player) => round.MainOn(player);
+
+        // A main bet: a player's, or a guest's once it shows.
+        long MainOf(long player) => round.IsGuest(player) ? ShownBet(player)?.Amount ?? 0 : round.MainOn(player);
 
         XiDachAutoDrawTo21Line Line(long player)
         {
@@ -103,9 +123,9 @@ internal static class XiDachAutoDrawTo21View
 
         var mine = round.StakesOf(viewer.PlayerId);
 
-        // A cross bet goes on a player seated with a main bet, while bets are taken — as the store admits it.
+        // A cross bet goes on a player seated with a main bet, or on a guest seated whose bet shows, while bets are taken — as the store admits it.
         var crossable = phase.Number == XiDachAutoDrawTo21Wire.PhaseBetting
-            ? others.Where(player => MainOf(player) > 0 && read.Seats.Any(seat => seat.PlayerId == player))
+            ? others.Where(player => MainOf(player) > 0 && (guests.ContainsKey(player) || read.Seats.Any(seat => seat.PlayerId == player)))
                 .Select(player => new XiDachAutoDrawTo21Cross(Id(player), XiDachAutoDrawTo21Wire.PlayerPairGate, MainOf(player)))
                 .ToList()
             : [];
@@ -173,12 +193,22 @@ internal static class XiDachAutoDrawTo21View
             actions.Add(XiDachAutoDrawTo21Wire.MayLeave);
         }
 
-        // What each player netted, from the settlement — the first phase-10 frame must carry it (FST:221-503, L6).
-        IReadOnlyList<(string, long)>? winners = settled
-            ? [.. XiDachRoundStore.SettlementOf(round).Players
-                .OrderBy(player => player.PlayerId)
-                .Select(player => (Id(player.PlayerId), checked(player.Returned - player.Stake - player.ExtraDue)))]
-            : null;
+        // What each player netted, from the settlement — the first phase-10 frame must carry it (FST:221-503, L6) —, and each guest on its
+        // shown bet, by the same results.
+        IReadOnlyList<(string, long)>? winners = null;
+        if (settled)
+        {
+            var settlement = XiDachRoundStore.SettlementOf(round);
+            winners =
+            [
+                .. settlement.Players.Select(player => (player.PlayerId, Net: checked(player.Returned - player.Stake - player.ExtraDue)))
+                    .Concat(round.GuestBets
+                        .Where(bet => settlement.Results.ContainsKey(bet.PlayerId))
+                        .Select(bet => (bet.PlayerId, Net: XiDachRoundStore.ShownNet(bet.Amount, settlement.Results[bet.PlayerId]))))
+                    .OrderBy(player => player.PlayerId)
+                    .Select(player => (Id(player.PlayerId), player.Net)),
+            ];
+        }
 
         var me = Line(viewer.PlayerId);
         return new XiDachAutoDrawTo21PlayerState(

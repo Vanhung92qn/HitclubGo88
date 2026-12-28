@@ -175,6 +175,13 @@ x-portal-app-env: &portal-app-env
   # Only the gamehost reads it.
   RongHo__Ktek__Bots__Enabled: "true"
 
+  # Xì Dách AutoDrawTo21 2422's guests (a generation-B game; docs/cong/THIET-KE-XI-DACH-DOI-B.md section 12): display only - the crowd's
+  # names (kind 3) at a public table while a player sits there, at most three and one seat always left, their bets numbers, their cards the
+  # round's own; their chat, and the names of its top winners beside the real ones - never a coin, a bet of a player or a ledger entry. ON,
+  # written here and not in .env; the master alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how many names, bet share, chat and top are
+  # its row of the bot settings (V1125, page "Bot & bàn ảo"). Nothing shows while 2422's switch is closed. Only the gamehost reads it.
+  XiDach__AutoDrawTo21__Bots__Enabled: "true"
+
   # Live Tài Xỉu 2305's and Live Xóc Đĩa 2306's virtual tables (the owner's ticket of 2026-12-26, docs/cong/THIET-KE-LIVE-DOI-B.md section 4):
   # display only - the crowd's names (kind 3) in their rooms' count and list, their chips in the totals, their chat and gifts to the dealer -
   # never a bet, a row or a ledger entry. ON, written here and not in .env; the masters alone (docs/THIET-KE-QUAN-LY-BOT.md section 16.2): how
