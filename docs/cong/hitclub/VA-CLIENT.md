@@ -1389,3 +1389,17 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 
 - Mọi bài chơi thử đạt trên chính bản này với máy chủ thật ở máy: đăng nhập và sảnh 28, Sâm 20, Tài Xỉu MD5 22 mục, cửa sổ Tài Xỉu thường, vào lại sáu game Ktek 6 trên 6. AU1, KL1, RS1 đều đo trước và sau.
 - Khác `hitclub-2812` ở chỗ nào, phép so engine, số đo của cả hai cổng, lỗi còn lại của 633 (ở server) và việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — AZ1 máy chủ của Kho Báu Aztec 635 (28/12, phiếu 04), sau bản build `0e2024e18`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** `c23fe216b` trên `portal/hitclub-m1` (chưa push): `T779/C6_AZTEC_SettingsRepository.ts:17`, `T779/C6_AZTEC_ApiClient.ts:21`, `T783/C6_AZTEC_BalancePanel.ts:59`.
+
+- Game gọi `/c6` của chính trang thay cho máy chủ của nhà cung cấp cũ, nên vào được bàn thay vì đứng ở màn tải.
+- Người chơi Hitclub thấy khác: avatar trong game lấy từ atlas 103 (của Hitclub, có sẵn trong client), trước vá là 102 của Go88.
+- Capybara và Bóng Đá Nova không đổi gì. Lý do, số đo trước và sau của cả hai cổng, việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — AZ2 rời Kho Báu Aztec giữa lúc quay (28/12, phiếu 04), sau bản build `0e2024e18`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** `b9d6f19ad` + `cf12b7261` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelMotorBase.ts:295`, `:390`, `:426` và
+`T784/C6_AZTEC_ReelGroupController.ts:363`, `:559`. Rời bàn khi trục còn quay thì hết ném lỗi ở mỗi khung hình; người chơi không thấy khác.
+Nguyên nhân, số đo, bẫy về component đã huỷ: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).

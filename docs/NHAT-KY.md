@@ -16,6 +16,18 @@ Mục mới nhất ở trên cùng.
 - **Một lỗi của chính client** (đã báo làn client): rời bàn giữa ván thì `C6_AZTEC_ReelMotorBase.ts:294-296` đọc `speedMode` trên game manager đã bị huỷ (chốt chặn `this.gameManager ?` vẫn đúng), `SpinSpeedProfiles[undefined]` là `undefined` ⇒ ném `TypeError` vài khung — `ReelGroupController.ts:363` chốt chặn đúng chỗ ấy, motor thì không. Không chạm yêu cầu nào, không chạm tiền nào. Bài chơi thử **đếm và gọi tên** nó chứ không giấu (54 lần ở go88, 125 ở hitclub); mọi lỗi không bắt khác vẫn làm đỏ lượt chạy.
 - Công tắc 635 **đóng** (V1105), mở cùng bản client mang vá AZ1 (địa chỉ server ghi cứng + `toWsUrl`).
 
+## 2026-12-28 — Vá client AZ1, AZ2: Kho Báu Aztec 635 gọi máy chủ của mình, chờ gói sau (chat 04)
+
+- **AZ1**: game gọi `/c6` của chính trang thay cho máy chủ của nhà cung cấp cũ, và lấy avatar đúng cổng (Hitclub 103, Go88 102). **AZ2**: rời bàn giữa lúc quay không còn ném lỗi ở mỗi khung hình. Đã vá ở nguồn hai cổng, chưa build, không nằm trong
+  `*-2812b`. Commit: Hitclub `c23fe216b`, `b9d6f19ad`, `cf12b7261`; Go88 `9876e9e5c`, `f7c39f9b3`, `661ff3822`.
+- **Đã kiểm AZ1**: trước và sau trên bản sao của `*-2812b`, chính mã nguồn trên Preview, và chat 53 quay thật với máy chủ C6, 44 trên 44 bước mỗi cổng. AZ2 mới đo trên Preview; bản build kế tiếp phải chạy lại `aztec-flow`.
+- Capybara và Bóng Đá Nova không đổi gì, vẫn trỏ máy chủ cũ.
+- **Cạm bẫy**:
+  - Component Cocos đã huỷ vẫn "có", nhưng trường kiểu chữ của nó thành `""`. Chặn bằng `null != x` không bắt được; dùng `x || mặc định`.
+  - Máy chủ socket đóng thế phải thật sự gửi nhịp đã hứa, không thì client nối lại và nạp lại bàn.
+  - Lệnh nền dùng `curl` không đặt hạn chờ bị treo hơn một giờ rồi mới chạy tiếp, mở editor thứ hai trên cùng project. Luôn đặt `-m`.
+- Chi tiết: mục AZ1 và AZ2 của `docs/cong/go88/VA-CLIENT.md`.
+
 ## 2026-12-28 — Lượt 41: Xì Dách 2422 vào bàn chơi được trên client thật (lead)
 
 - **Triệu chứng**: từ ngày mở (16/12), vào bàn là màn chờ của client che kín, không đặt cược được, ở cả hai cổng. Trên cổng thật có một lần gặp: Hitclub 18:44 ngày
@@ -28,6 +40,7 @@ Mục mới nhất ở trên cùng.
   chơi nhanh, cược ba cửa, rút, dằn, thua đôi, chống non, tải lại trang giữa ván, xin rời giữa ván, lịch sử, chat, bị mời ra sau năm ván không cược, sổ. Phase đòi socket của bàn không đứt lần nào.
 - **Bẫy**: ảnh chụp bàn trông bình thường suốt lúc hỏng, vì màn chờ chỉ hiện một phần mỗi giây. Dấu hiệu chắc là số socket mở trong một lần tải trang.
 - Không có migration.
+- **Lên cổng thật**: Hitclub 16:10, Go88 16:15 (`d75ecbb88`). `game-probe` đạt đủ 74 game, lỗi 0 ở mọi dịch vụ, đối soát khớp ở cả hai cổng.
 
 ## 2026-12-28 — Lượt 40: Đá Gà, Sportsbook báo bảo trì; The Witcher và Ngũ Long tải lại trang giữa vòng miễn phí thì chơi tiếp được (lead)
 
