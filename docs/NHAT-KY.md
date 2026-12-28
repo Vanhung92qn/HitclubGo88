@@ -14,6 +14,10 @@ Mục mới nhất ở trên cùng.
   bên Sunwin; Postgres của cổng có 512 MB, sổ cái lớn thêm thì một câu có thể làm cả Postgres hết bộ nhớ. Dòng log cuối lượt nói thêm số tiến trình.
 - **Đo trên hai cổng** (chỉ đọc, cả 245 câu của một lượt): Hitclub 77 s, Go88 69 s, bằng trước; nhiều nhất 87 MB bộ nhớ một câu. Không câu nào trả về sai lệch, nên hai giờ mù đó không giấu lỗi tiền nào.
 - **Đã kiểm**: dựng cả solution 0 cảnh báo; 370 bài đối soát và kế hoạch truy vấn, 104 bài Ledger khác, Architecture 130 đều đạt. Bản chụp đổi đúng hai dòng: câu đặt cấu hình và câu đếm.
+- **Lên cổng thật**: Hitclub 23:04, Go88 23:08; `game-probe` đạt đủ 75 game ở cả hai. Lượt đối soát đầu của worker mới sạch ở cả hai cổng: Hitclub 23:07, 250 phép kiểm, 92,7 giây; Go88 23:11, 250 phép kiểm, 73,9 giây.
+- **Đo lại bối cảnh "xu ảo, chỉ chủ chơi"** (chỉ đếm, ngày 28/12): mỗi cổng có hai tài khoản người, tạo ngày 16/12 từ một địa chỉ; từ 17/12 mỗi ngày nhiều nhất một tài khoản đăng nhập. Đăng ký đóng
+  (`Identity__RegistrationOpen=false` trong container api), quầy nạp/rút đóng từ 16/12, chưa có yêu cầu nạp/rút nào của người chơi, và dòng ngân hàng duy nhất là dòng mẫu toàn số 0. Lệnh tiền duy nhất: một
+  lần admin cộng xu ở Hitclub, 28/12.
 
 ## 2026-12-28 — Lượt 46: bản client mới lên hai cổng, bảy slot mở, ô Kho Báu Aztec hết bảo trì (lead)
 
