@@ -7,7 +7,8 @@ namespace Platform.Infrastructure.Reconciliation;
 // transaction of its own (reference kind 25, the session's id; key cc30slot:<session>:<version>): the player's main account, the
 // game's pools of the session's POOL level (kind 67, owner the pool's row) and the house. A version keeps a pool at every bet level,
 // and its sessions' pool_level is their bet level; one that keeps a single pool for every level (the Witcher) writes that pool's
-// level there, so each check below still reads the pools that session may move (ICc30Slot.PoolBet). A step that moves nothing has none. Each
+// level there, so each check below still reads the pools that session may move (ICc30Slot.PoolBet). A step that moves nothing has none: a
+// later step that pays nothing, and a paid spin that pays back exactly its bet in a version that keeps no pool (Cc30SlotSessionStore). Each
 // check reads game.cc30_slot_* against the ledger's own entries in the same snapshot as the others — a step commits its rows and its
 // entries together — and names the session (or the pool) that breaks it. What a compaction took is gone with its steps and its
 // transactions alike (V281): the balances keep it, and the ledger's own checks hold them to it.
@@ -38,7 +39,10 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
 
     // A step moved what its row says, in its own transaction: the main account its pay (and the bet out, on the paid spin), the pools
     // of its session's game and pool level what they took (the paid spin's shares, a pool brought to its seed) less what popped, the
-    // house the rest — and no other account a coin. A step that moved nothing — a later step that paid nothing — has no transaction.
+    // house the rest — and no other account a coin. A step has no transaction when it moved nothing, and only then: a later step that
+    // paid nothing, or a paid spin that paid back exactly its bet in a version that feeds no pool. (A transaction under such a step
+    // has entries — the ledger takes none without — and so moved an account the step does not name, or its pools: the check of each
+    // pool's own entry, Cc30SlotPoolTierSql, sees those that cancel out here.)
     private static readonly string Cc30SlotStepSql = $$"""
         SELECT t.session_id,
                format('cc30 slot session %s step %s (player %s): it says %s to the main account and %s to the pools; its transaction %s moved %s and %s (%s entries on other accounts)',
@@ -47,8 +51,7 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
           FROM game.cc30_slot_step AS t
           JOIN game.cc30_slot_session AS s ON s.id = t.session_id
          CROSS JOIN LATERAL (SELECT t.won + t.jackpot_won + t.boost - CASE WHEN t.version = 1 THEN s.total_bet ELSE 0 END AS main,
-                                    t.contribution + t.top_up - t.jackpot_won AS pools,
-                                    t.version = 1 OR t.won + t.jackpot_won + t.boost + t.contribution + t.top_up > 0 AS moves) AS v
+                                    t.contribution + t.top_up - t.jackpot_won AS pools) AS v
           LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('cc30slot:%s:%s', t.session_id, t.version)
           LEFT JOIN LATERAL (SELECT coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.PlayerMain}} AND a.owner_id = s.player_id), 0) AS main,
                                     coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.Cc30SlotJackpot}} AND p.id IS NOT NULL), 0) AS pools,
@@ -59,9 +62,9 @@ public sealed class Cc30SlotReconciliation : IReconciliationCheckSet, IReconcili
                                JOIN ledger.account AS a ON a.id = e.account_id
                                LEFT JOIN game.cc30_slot_pool AS p ON p.id = a.owner_id AND p.game_id = s.game_id AND p.bet_level = s.pool_level
                               WHERE e.transaction_id = x.id) AS m ON true
-         WHERE (v.moves AND (x.id IS NULL OR x.reference_kind IS DISTINCT FROM {{LedgerReferenceKind.Cc30SlotSession}}
-                             OR x.reference_id IS DISTINCT FROM t.session_id OR m.main <> v.main OR m.pools <> v.pools OR m.strangers > 0))
-            OR (NOT v.moves AND x.id IS NOT NULL)
+         WHERE (x.id IS NULL AND (v.main <> 0 OR v.pools <> 0))
+            OR (x.id IS NOT NULL AND (x.reference_kind IS DISTINCT FROM {{LedgerReferenceKind.Cc30SlotSession}}
+                                      OR x.reference_id IS DISTINCT FROM t.session_id OR m.main <> v.main OR m.pools <> v.pools OR m.strangers > 0))
          ORDER BY t.session_id, t.version
          LIMIT $1
         """;

@@ -746,7 +746,11 @@ public sealed partial class PostgresLedger(NpgsqlDataSource dataSource, OutboxWa
         return (transactionId, intentHash, entries);
     }
 
-    private static async Task<IReadOnlyDictionary<AccountId, long>> LockAccountsAsync(
+    /// <summary>
+    /// Locks accounts in ascending order (rule 11: <paramref name="accountIds"/> is given sorted) and reads what each holds. Within the
+    /// assembly for a store's transaction that decides on a balance and moves nothing, which the ledger takes no transaction of.
+    /// </summary>
+    internal static async Task<IReadOnlyDictionary<AccountId, long>> LockAccountsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         long[] accountIds,

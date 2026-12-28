@@ -54,6 +54,12 @@ public sealed partial class Cc30SlotSessionStore(
     /// <summary>Tries of a later step that lost the session's next version to another command, reading the session again each time.</summary>
     private const int StepAttempts = 3;
 
+    /// <summary>
+    /// Tries of a paid spin between its two ways to be written (<see cref="SpinThroughLedgerAsync"/>, <see cref="SpinWithoutMoneyAsync"/>):
+    /// two for a spin that moves nothing, more only when what it was drawn under changed between them.
+    /// </summary>
+    private const int SpinAttempts = 4;
+
     private const short Open = 1;
     private const short Finished = 2;
 
@@ -67,7 +73,13 @@ public sealed partial class Cc30SlotSessionStore(
         return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
 
-    /// <summary>The paid spin that opens a session (<c>ng</c>).</summary>
+    /// <summary>
+    /// The paid spin that opens a session (<c>ng</c>): one ledger transaction — or, for a spin that pays back exactly its bet in a
+    /// version that feeds no pool, none at all: nothing moves, and the ledger takes no transaction of nothing (docs/THIET-KE-SLOT-CC30.md
+    /// §5.1). Which it is, only the draw says, and the draw is made inside the transaction: the ledger's way rolls back and hands the
+    /// spin over as it was drawn. 🔴 Never drawn again: that would quietly throw away every spin that pays exactly its bet, and the
+    /// version would no longer pay what its rules were measured at.
+    /// </summary>
     /// <remarks>Throws as <see cref="PostgresLedger.PostWithinLockedAsync"/> does once its retries are spent: ask again with the SAME order.</remarks>
     public async Task<Cc30SlotResult> SpinAsync(Cc30SpinOrder order, CancellationToken cancellationToken)
     {
@@ -97,41 +109,28 @@ public sealed partial class Cc30SlotSessionStore(
             accounts.Add(pool.Account = await ledger.EnsureAccountAsync(AccountKind.Cc30SlotJackpot, pool.Id, cancellationToken).ConfigureAwait(false));
         }
 
-        var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"cc30slot:{order.SessionId}:1"));
         var now = time.GetUtcNow();
-        var day = calendar.BusinessDayOf(now);
-        Cc30SlotPlayed? played = null;
+        var paid = new PaidSpin(slot, bet, order, pools, main, house, accounts, now, calendar.BusinessDayOf(now));
         try
         {
-            var result = await WithSameKeyAsync(
-                    ct => ledger.PostWithinLockedAsync(
-                        key,
-                        TransactionKind.Settle,
-                        new LedgerReference(LedgerReferenceKind.Cc30SlotSession, order.SessionId),
-                        SpinIntent(order),
-                        accounts,
-                        async (context, balances, inner) =>
-                        {
-                            // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
-                            played = null;
-                            var (postings, taken) = await OpenSessionAsync(context, slot, bet, order, pools, main, house, balances, now, day, inner).ConfigureAwait(false);
-                            played = taken;
-                            return postings;
-                        },
-                        ct),
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (result.Status == PostingStatus.Applied)
+            DrawnSpin? drawn = null;
+            var throughLedger = true;
+            for (var attempt = 0; attempt < SpinAttempts; attempt++)
             {
-                return Cc30SlotResult.Of(played ?? throw new InvalidOperationException("An applied paid spin left no session."));
+                try
+                {
+                    return throughLedger
+                        ? await SpinThroughLedgerAsync(paid, drawn, cancellationToken).ConfigureAwait(false)
+                        : await SpinWithoutMoneyAsync(paid, drawn, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OtherWayException other)
+                {
+                    drawn = other.Drawn;
+                    throughLedger = !throughLedger;
+                }
             }
 
-            return Answered(
-                await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidOperationException($"The paid spin of session {order.SessionId} is applied in the ledger and has no step."),
-                order.GameId,
-                PlayCommand.NormalSpin);
+            throw new InvalidOperationException($"The paid spin of session {order.SessionId} kept changing hands between the two ways to write it.");
         }
         catch (RefusedException refused)
         {
@@ -157,6 +156,63 @@ public sealed partial class Cc30SlotSessionStore(
             // Closed between the transaction's look at the switch and its row: rolled back whole, like any refusal.
             return Cc30SlotResult.Refused(Cc30SlotRefusal.GameClosed);
         }
+    }
+
+    /// <summary>A paid spin that moves money: one ledger transaction, under the session's own key.</summary>
+    private async Task<Cc30SlotResult> SpinThroughLedgerAsync(PaidSpin paid, DrawnSpin? drawn, CancellationToken cancellationToken)
+    {
+        var order = paid.Order;
+        var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"cc30slot:{order.SessionId}:1"));
+        Cc30SlotPlayed? played = null;
+        var result = await WithSameKeyAsync(
+                ct => ledger.PostWithinLockedAsync(
+                    key,
+                    TransactionKind.Settle,
+                    new LedgerReference(LedgerReferenceKind.Cc30SlotSession, order.SessionId),
+                    SpinIntent(order),
+                    paid.Accounts,
+                    async (context, balances, inner) =>
+                    {
+                        // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
+                        played = null;
+                        var (postings, taken) = await OpenSessionAsync(context, paid, drawn, throughLedger: true, balances, inner).ConfigureAwait(false);
+                        played = taken;
+                        return postings;
+                    },
+                    ct),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (result.Status == PostingStatus.Applied)
+        {
+            return Cc30SlotResult.Of(played ?? throw new InvalidOperationException("An applied paid spin left no session."));
+        }
+
+        return Answered(
+            await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The paid spin of session {order.SessionId} is applied in the ledger and has no step."),
+            order.GameId,
+            PlayCommand.NormalSpin);
+    }
+
+    /// <summary>
+    /// A paid spin that moves nothing: an ordinary transaction under the very locks the ledger's takes, so the bet is still held against
+    /// a balance read under the wallet's lock and the player's paid spins still go one after the other. No ledger key stands behind it:
+    /// the command id its step keeps answers a resend, as it does for every later step that pays nothing.
+    /// </summary>
+    private async Task<Cc30SlotResult> SpinWithoutMoneyAsync(PaidSpin paid, DrawnSpin? drawn, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        long[] locked = [.. paid.Accounts.Select(account => account.Value).Distinct().Order()];
+        var balances = await PostgresLedger.LockAccountsAsync(connection, transaction, locked, cancellationToken).ConfigureAwait(false);
+        var context = new LedgerTransactionContext(connection, transaction);
+        var (_, played) = await OpenSessionAsync(context, paid, drawn, throughLedger: false, balances, cancellationToken).ConfigureAwait(false);
+
+        // Never cancelled half-way, and told only once it holds (rule 19). A commit nobody answered says nothing about the spin: the
+        // exception goes to the caller, and the same command asked again is answered from its step, or plays.
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return Cc30SlotResult.Of(played);
     }
 
     /// <summary>
@@ -366,19 +422,21 @@ public sealed partial class Cc30SlotSessionStore(
     // The paid spin
     // ---------------------------------------------------------------------------------------------------------------------
 
-    private async Task<(IEnumerable<Posting> Postings, Cc30SlotPlayed Played)> OpenSessionAsync(
+    /// <param name="drawn">The spin as another try drew it; it stands for as long as what it was drawn under does. Null: draw it here.</param>
+    /// <param name="throughLedger">
+    /// Whether the ledger posts what this returns. A spin that moves nothing under it, or money without it, writes nothing here:
+    /// <see cref="OtherWayException"/> carries it to the other way.
+    /// </param>
+    private async Task<(IReadOnlyList<Posting> Postings, Cc30SlotPlayed Played)> OpenSessionAsync(
         LedgerTransactionContext context,
-        ICc30Slot slot,
-        CoinBet bet,
-        Cc30SpinOrder order,
-        IReadOnlyList<PoolRow> pools,
-        AccountId main,
-        AccountId house,
+        PaidSpin paidSpin,
+        DrawnSpin? drawn,
+        bool throughLedger,
         IReadOnlyDictionary<AccountId, long> balances,
-        DateTimeOffset now,
-        DateOnly day,
         CancellationToken cancellationToken)
     {
+        var (slot, bet, order, pools, main, house, _, now, day) = paidSpin;
+
         // The command may have played already, under another session id: its attempt on another socket (a client back on a new one
         // sends it again while the first still holds the wallet) committed while this one waited for the lock. Looked at first, under
         // the main account's lock every paid spin of the player takes: what played is answered, never refused — a refusal below would
@@ -444,7 +502,12 @@ public sealed partial class Cc30SlotSessionStore(
         var (levers, orderId) = IdentityOptions.RegistrationClosed(configuration)
             ? await ReadLeversAsync(context, slot, bet, order, cancellationToken).ConfigureAwait(false)
             : (Cc30SlotLevers.None, (long?)null);
-        var step = slot.Spin(bet, carries, levers, random);
+        if (drawn is null || !drawn.StandsUnder(carries, levers, orderId))
+        {
+            drawn = new DrawnSpin(slot.Spin(bet, carries, levers, random), carries, levers, orderId);
+        }
+
+        var step = drawn.Step;
         if (step.Pop is { } pop && pools.All(pool => pool.Tier != pop.Tier))
         {
             throw new InvalidOperationException($"Game {order.GameId} popped {pop.Tier}, a jackpot it has no pool of.");
@@ -478,6 +541,13 @@ public sealed partial class Cc30SlotSessionStore(
         var paid = checked(step.Won + jackpotWon + boost);
         postings.Add(new Posting(main, checked(paid - bet.TotalBet)));
         postings.Add(new Posting(house, checked(bet.TotalBet - contributions - step.Won - boost - topUps)));
+
+        // The ledger moves money, not nothing, and refuses it (PostingRules): a spin that pays back exactly its bet and feeds no pool
+        // is written without it, and one that moves money never is. One posting an account, so none moves when every one is zero.
+        if (postings.Any(posting => posting.Amount != 0) != throughLedger)
+        {
+            throw new OtherWayException(drawn);
+        }
 
         await using (var insert = context.CreateCommand(
             """
@@ -1188,6 +1258,29 @@ public sealed partial class Cc30SlotSessionStore(
         public AccountId Account { get; set; }
     }
 
+    /// <summary>A paid spin asked for: what every try of it, either way, is written with.</summary>
+    private sealed record PaidSpin(
+        ICc30Slot Slot,
+        CoinBet Bet,
+        Cc30SpinOrder Order,
+        IReadOnlyList<PoolRow> Pools,
+        AccountId Main,
+        AccountId House,
+        IReadOnlyCollection<AccountId> Accounts,
+        DateTimeOffset Now,
+        DateOnly Day);
+
+    /// <summary>A paid spin as it was drawn, with what it was drawn under: what the player carried, the levers and the order they named.</summary>
+    private sealed record DrawnSpin(Cc30SlotStep Step, Cc30SlotCarries Carries, Cc30SlotLevers Levers, long? OrderId)
+    {
+        /// <summary>Whether another draw now would be made under the very same things: then this one is it.</summary>
+        public bool StandsUnder(Cc30SlotCarries carries, Cc30SlotLevers levers, long? orderId) =>
+            OrderId == orderId
+            && Levers == levers
+            && Carries.BetLevels.SequenceEqual(carries.BetLevels)
+            && carries.BetLevels.All(level => Carries.Of(level) == carries.Of(level));
+    }
+
     /// <summary>The session a gamble round follows, as the round's own transaction reads it.</summary>
     private sealed record PreviousSession(long SessionId, int BetLevel, int ExtraLevel, short Status, string State, long Won);
 
@@ -1209,6 +1302,15 @@ public sealed partial class Cc30SlotSessionStore(
     private sealed class RefusedException(Cc30SlotRefusal refusal) : Exception($"The command was refused: {refusal}.")
     {
         public Cc30SlotRefusal Refusal { get; } = refusal;
+    }
+
+    /// <summary>
+    /// The paid spin is not this way's to write — nothing moves, and the ledger refuses that; or money does, and only the ledger moves it:
+    /// the transaction is rolled back, and the other way writes the spin as it was drawn.
+    /// </summary>
+    private sealed class OtherWayException(DrawnSpin drawn) : Exception("The spin is the other way's to write.")
+    {
+        public DrawnSpin Drawn { get; } = drawn;
     }
 
     /// <summary>The session moved on between the step's look and its write: the transaction is rolled back, the step read again.</summary>

@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-28 — Slot không hũ: lượt trả đúng bằng tiền cược không còn bị sổ cái từ chối (lead)
+
+- **Triệu chứng**: ở Khủng Long 633, lượt quay có bước mở trả đúng bằng tiền cược thì gamehost ghi `A ledger transaction must move money
+  between at least two accounts`, không ghi phiên nào, client xin lại và nhận một lượt rút khác. Tiền không mất vì cả giao dịch huỷ. Tìm ra khi cho
+  máy chơi client thật nhanh gấp tám (bài chơi thử của game chỉ quay ba mươi lượt nên không gặp).
+- **Vì sao chỉ 633**: cược và thưởng của bước mở nằm chung một giao dịch, cộng dồn theo ví thì về 0. Bản có hũ luôn còn phần góp vào hũ; 633 là
+  bản đầu tiên không có hũ. Kho nào về sau ghi cược và thưởng trong một giao dịch mà không góp hũ đều gặp (Kho Báu Aztec 635 đã được nhắc).
+- 🔴 **Không chỉ là một lượt hỏng**: rút lại là vứt mọi kết quả đúng 1,0×. Chat 49 đo trên luật: 1,532 % số lượt thường, vứt đi thì tỉ lệ trả
+  chạy thật tụt từ 94,96 % còn 93,49 %. Vì vậy bản vá giữ nguyên lượt đã rút, không rút lại.
+- **Vá** (`Cc30SlotSessionStore.SpinAsync`): hai lối ghi, như một loạt đạn không có tiền của Bắn Cá. Lối qua sổ cái thấy không có gì để chuyển thì
+  huỷ và trao lượt đã rút cho lối thường: một giao dịch DB cùng khoá ví và nhà cái, số dư đọc dưới khoá, không có giao dịch sổ cái. Đối soát nhận
+  bước không có giao dịch **khi và chỉ khi** số của nó nói không có tiền đi; trước đó mọi lượt trả tiền đều phải có. Không có migration.
+- **Đột biến** (bốn phép, đều đỏ): rút lại ở lối thường; đối soát đòi giao dịch cho mọi lượt trả tiền; đối soát bỏ qua mọi bước thiếu giao dịch;
+  luôn đi lối sổ cái. Khôi phục rồi dựng lại: 69/69 bài `Cc30Slot` xanh. Bài mới `Cc30SlotStillSpinTests` tự tìm một dãy rút trả đúng 1,0× bằng luật
+  của game, nên đổi trọng số thì nó tìm dãy khác chứ không hỏng.
+- Thiết kế: `docs/THIET-KE-SLOT-CC30.md` §5.1 và §10.
+
 ## 2026-12-28 — Vá client RS1: đổi cỡ cửa sổ trong game Ktek, C5, C6, chờ gói sau (chat 04)
 
 - **RS1, đã vá ở nguồn hai cổng, chưa build**: hàm đổi cỡ của sảnh vẫn chạy sau khi sảnh bị huỷ. Trong game Ktek, C5, C6 nó ném lỗi khi cửa sổ qua mốc 13:6, và chưa qua mốc thì ép cỡ màn hình về 1560×720. Người chơi thấy: đổi cỡ cửa sổ trên bàn Sicbo 3932, 3998 thì bàn co lại, có dải đen.

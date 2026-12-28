@@ -204,6 +204,14 @@ dữ liệu: `("9929", gid 421, NaTraRules)`.
 
 5. `INSERT` phiên (`version` 1, trạng thái, `finished` nếu không có tính năng) + bước 1; `COMMIT`, rồi mới trả khung (rule 19).
 
+🔴 **Lượt trả đúng bằng tiền cược ở bản không có hũ** (2026-12-28, Khủng Long 633): mọi bút toán triệt tiêu (ví `−S + S`, nhà cái `S − S`,
+không hũ nào nhận phần góp), mà sổ cái không nhận giao dịch không tiền (`PostingRules.Normalize`). Trước đó lượt ấy ném lỗi, không ghi gì,
+client xin lại và nhận một lượt rút khác. Giờ có **hai lối ghi**: lối qua sổ cái thấy không có gì để chuyển thì huỷ, và chính lượt đã rút được
+ghi bằng một giao dịch thường (`SpinWithoutMoneyAsync`): cùng khoá ví và nhà cái (`ledger.lock_accounts`), số dư đọc dưới khoá, không có giao
+dịch sổ cái, như một bước sau không tiền. Lượt đã rút được dùng lại khi cần gạt, lệnh và phần mang theo còn như lúc rút; **không rút lại vì
+kết quả là 1,0×**: rút lại là âm thầm bỏ mọi kết quả đúng bằng cược và tỉ lệ trả lệch khỏi số đã đo. Bản có hũ không gặp vì phần góp luôn còn
+một bút toán.
+
 ### 5.2 Các bước sau (`fo`, `fg`, `mg`)
 
 Đã viết ở bước D (`Platform.Infrastructure/Games/Slots/Cc30/Cc30SlotSessionStore.cs`), theo khuôn kho phiên Trên Dưới:
@@ -354,7 +362,8 @@ Theo `TINH-NANG-CHO-PHEP.md`: ghi sổ như lượt thường, chỉ đổi kế
   *Khi làm (bước G)* — sáu kiểm:
   1. `Cc30SlotStepMovedAsItSays`: bước có tiền ⇒ đúng một giao dịch khoá `cc30slot:<phiên>:<v>`. Ví chính đổi đúng tiền trả (lượt
      trả tiền trừ thêm cược); hũ của game + mức cược đổi đúng C + T − J. Ngoài nhà cái không tài khoản nào khác bị chạm. Bước không
-     tiền không có giao dịch.
+     tiền không có giao dịch, kể cả lượt trả tiền trả đúng bằng cược ở bản không có hũ (§5.1); bước không có giao dịch mà số của nó nói có
+     tiền đi là vi phạm.
   2. `Cc30SlotSessionHasOnlyItsSteps`: mọi giao dịch mang tên phiên là của một bước.
   3. `Cc30SlotStepsLeadToTheSession`: bước 1…v liền, cùng người chơi, cộng lại đúng `won` của phiên.
   4. `Cc30SlotPoolMovesOnlyWithItsSessions`: hũ chỉ đổi theo bước của phiên cùng game, cùng mức cược. Cùng kiểm 1, đây là
