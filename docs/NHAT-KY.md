@@ -23,6 +23,8 @@ Mục mới nhất ở trên cùng.
     không yêu cầu nào bị từ chối.
 - **Còn lại, chưa sửa**: số tiền của người ảo suy từ mã người chơi, mã game và ngày, không có phần riêng của cổng. Hai cổng có 19.353 trên 25.002 người ảo trùng mã (đếm 28/12), nên cùng một
   ngày bảng của hai cổng ra gần như cùng dãy số, chỉ khác tên.
+- **Lên cổng thật**: Hitclub 19:49, Go88 19:53 (28/12). `game-probe` đạt 75 game ở cả hai, 0 lỗi, đối soát khớp (19:53 và 19:57), 75 công tắc (mở 59). Cài đặt bot lên bản 29, chỉ dòng 2305 đổi;
+  tab "Săn hũ" của 324 và 327 nay do Api trả lời.
 
 ## 2026-12-28 — Lượt 44: một người một mặt, từ sảnh tới mọi bàn (lead)
 
