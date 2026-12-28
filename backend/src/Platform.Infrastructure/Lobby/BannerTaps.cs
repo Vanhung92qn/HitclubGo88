@@ -121,8 +121,8 @@ public static partial class BannerTapTargets
         "vgmn_88", "vgmn_89", "vgmn_97", "vgmn_98", "vgmn_99", "vgmn_100", "vgmn_101", "vgmn_108", "vgmn_199", "vgmn_202", "vgmn_203",
         "vgmn_206", "vgmn_221", "vgmn_224", "vgmn_230", "vgnb_1002", "mn_1005", "vgkn_1003", "vgld_1005",
         // Slots and single-player games (vgs_*, kts_*, ktf_*, ktc_*, ktmn_*, ktrng_*, gp-slot-*).
-        "vgs_204", "vgs_218", "vgs_270", "kts_9697", "kts_9710", "kts_9809", "kts_9831", "kts_9848", "kts_9906", "kts_9968", "kts_9985",
-        "kts_9987", "kts_9988", "kts_9991", "kts_9998", "kts_9999", "ktf_1999", "ktc_7994", "ktmn_5998", "ktrng_3919", "ktrng_3932",
+        "vgs_204", "vgs_218", "vgs_270", "kts_9697", "kts_9710", "kts_9775", "kts_9809", "kts_9831", "kts_9848", "kts_9906", "kts_9968",
+        "kts_9985", "kts_9987", "kts_9988", "kts_9991", "kts_9998", "kts_9999", "ktf_1999", "ktc_7994", "ktmn_5998", "ktrng_3919", "ktrng_3932",
         "ktrng_3997", "ktrng_3998", "gp-slot-aztec",
         // Live tables and the pages that are not games of ours (sb_*, sbt_*, bop_*, lc*, qs_*).
         "lctp_baccarat_77779", "lctp_xocdia_77786", "lcvv_10011", "qs_txgo-101", "qs_xocdia-102", "sb_cockfight", "sb_volta", "sbt_1000",

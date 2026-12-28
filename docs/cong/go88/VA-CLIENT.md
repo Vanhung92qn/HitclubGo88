@@ -2549,24 +2549,43 @@ Cạm bẫy khi kiểm:
 
 Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha e2e của lead, P2 với bot thật.
 
-### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon (27/12, phiếu 04), sau bản build `dfe04d110`
+### Chờ gói sau — SP1 vào sảnh nhanh, HT1 hộp tài khoản đóng sớm, BM1 kết quả Bầu Cua Mini, SD1 Sicbo Dragon, AK1 tên hình Ktek, NK1 rời game 9831 (27/12, phiếu 04), sau bản build `dfe04d110`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/go88-m1` (chưa push), sau
+**Đã build cả hai cổng 28/12, chưa phát hành; phát hành thì hỏi chủ lại.** Trên `portal/go88-m1` (chưa push), sau
 `dfe04d110`. Hitclub: cùng vá.
+
+| Bản build | Commit | Mã bản (tính ở máy) | Tệp | Byte, so với bản đang chạy |
+|---|---|---|---|---|
+| `_build/hitclub-2712b` | `735b2e534` | `89847edc2ce4db31` | 12.325 (59 tệp mới hoặc đổi) | 1.145.870.221 (−21.010) |
+| `_build/go88-2712b` | `7bbb6903e` | `ffb7f789f7de4889` | 12.308 (59 tệp mới hoặc đổi) | 1.173.730.169 (−21.006) |
+
+- Mọi tệp đổi truy được về các vá dưới đây. Engine đổi đúng một chỗ là `[NK1]`; module 232 của engine cũng khác chữ nhưng tương đương (công cụ nén đặt tên biến khác mỗi lần build).
+- Hai FAIL của phép kiểm sau build là hai mục đã biết về kho extension của các bản editor khác.
+- **AK1 trên bản build**: auto-atlas gom đủ thư mục con mới, số hình và dung lượng hình của 24 gói Ktek không đổi (3.016 hình); tên còn đuôi băm 185 → 0; đổi ký hiệu cho mọi mã 0 ô trống.
+- **NK1 trên bản build**, không server, sáu vòng vào ra 9831: sảnh lên cả sáu, 0 lỗi mới, 0 hình chết, số texture và bộ nhớ JS không đổi qua các vòng.
+- **SP1 trên bản build**, một lượt mỗi bản, máy đang đầy tải (bản đang chạy → bản mới): dựng các ô Hitclub 5.853 → 683 ms, Go88 3.739 → 245 ms; khung hình dài nhất lúc vào sảnh Hitclub 6.292 → 1.229 ms, Go88 4.077 → 493 ms.
+- BM1, SD1, HT1: từng giá trị trùng với lượt đo trên Preview.
+- **43 bài trang của gói Y và Z**, hai cổng, so từng giá trị với bản đang chạy: chỉ khác thời gian, thứ tự tải và mã ngẫu nhiên, trừ lỗi `reading 'pause'` ở hai bài của Go88.
+- Lỗi `reading 'pause'` ở hai bài đó có từ trước, bản đang chạy cũng ném; vá AU1 ở mục cuối tệp, chưa nằm trong hai bản này.
+- Server thật ở máy: lead chạy tám bài luồng trên bản Hitclub, đều đạt (mục 2026-12-28 của [`../../NHAT-KY.md`](../../NHAT-KY.md)); bản Go88 lead đang chạy. Chưa kiểm: điện thoại và máy thật.
 
 | Commit | Vá | Người chơi thấy gì khác |
 |---|---|---|
-| `6c7195a42` | SP1: ô game ở sảnh | màn đăng nhập đứng hình ngắn hơn nhiều trước khi sảnh hiện; hình và hoạt cảnh của các ô không đổi |
+| `6c7195a42`, `a0cfe3361` | SP1: ô game ở sảnh | màn đăng nhập đứng hình ngắn hơn nhiều trước khi sảnh hiện; hình và hoạt cảnh của các ô không đổi. Máy yếu: hoạt cảnh của ô chạy chậm ở lượt đầu |
 | `b4352a54e` | HT1: hộp tài khoản và popup SĐT đóng trước khi server trả lời | hết vòng tải nằm lại tới 20 giây; số dư két vẫn được cập nhật |
 | `d420b044b` | BM1: popup kết quả gần đây của Bầu Cua Mini 4012 | hết dòng "undefined" và hết ván lặp hai lần |
 | `ce68e24b2` | SD1: hình đổi chế độ sáng/tối ở bàn Sicbo Dragon 2407 | không (chỉ hết lỗi trong console) |
+| `096ac1d61` | AK1: tên hình của tám gói Ktek | năm game slot hết ô trống trên guồng; Sicbo Dragon đổi sang đêm rồi về ngày thì hình về lại đủ |
+| `7bbb6903e` | NK1: rời game 9831, và lưới an toàn ở engine | rời Hắc Thoại Ngộ Không thì sảnh lên (trước đó màn hình đứng) |
 
-- **SP1** `T589/LobbyViewController.ts:360-364`, `T589/LobbyGameInfo.ts:23`, `:56-61`.
+- **SP1** `T589/LobbyViewController.ts:360-364`, `T589/LobbyGameInfo.ts:23`, `:56-65`.
   - Lỗi: khoảng 90% thời gian dựng sảnh là Spine của các ô game. Nhiều ô dùng chung một tệp Spine (Go88 7 ô trên một tệp; Hitclub 7, 6, 6, 2 ô trên bốn tệp). Ở chế độ cache chung, mỗi khi ô sau đổi
     hoạt cảnh, engine tính nốt cả hoạt cảnh của ô trước ngay tại chỗ (`engine/extensions/spine/skeleton-cache.js:105-119`).
   - Vá, phần một: mỗi ô một cache riêng (`PRIVATE_CACHE`), khung hình được tính dần khi chạy.
   - Vá, phần hai: ô nằm ngoài màn hình thì tạm dừng. **Bỏ phần này là hỏng**: lúc bắt đầu cuộn, client bật lại mọi ô (`showAllItemOutOfView`), các ô chưa tính xong cùng tính dồn, và lần cuộn đầu tiên
     khựng tới 2 giây (đã đo).
+  - Vá, phần ba (`a0cfe3361`, `T589/LobbyGameInfo.ts:61-64`): trong lượt đầu, mỗi khung hình chỉ tính thêm một khung hoạt cảnh. Engine tính bù số khung theo thời gian của khung hình vừa rồi, nên trên máy yếu
+    khung chậm làm khung sau chậm hơn nữa, tới 2,4 giây một khung khi cuộn.
 
 Đo trên bản build gói Y có cùng thay đổi chép vào tệp mã chính, Chrome thật chạy ẩn, 1280 × 720, dữ liệu giả, hai lượt mỗi kiểu, máy đang bận build. Kịch bản `dot-z/next/` của làn (ngoài repo):
 
@@ -2583,7 +2602,18 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
 - **Bộ nhớ**: giảm vì chỉ những ô đã hiện trên màn hình mới được tính. Cuộn qua hết sảnh thì mỗi ô giữ đúng số khung như trước, nên mức cao nhất bằng bản cũ [SUY, từ số khung và cỡ khung bằng nhau].
 - Cuộn sảnh hết chiều dài rồi về, Hitclub: ô nào vào màn hình cũng hiện và chạy, 0 lỗi mới.
 - Kiểm cú pháp TypeScript của mọi tệp đã sửa: 0 lỗi.
-- **Chưa kiểm SP1**: độ mượt lúc cuộn và máy yếu (số đo đang bị nhiễu vì máy bận), Preview của editor, máy thật, tab khác của sảnh.
+- **Máy yếu** (CPU hãm 4 lần, đo xen kẽ trên máy đang bận, `dot-z/next/weak.sh` và `step.sh`; mỗi số là một lượt):
+
+  | | Hitclub trước | Hitclub sau | Go88 trước | Go88 sau |
+  |---|---|---|---|---|
+  | Dựng các ô game, giây | 35,5; 17,1 | 1,6; 3,1 | 14,0; 8,1 | 0,9 |
+  | Khung hình dài nhất lúc vào sảnh, giây | 38,5; 32,8 | 2,7; 5,2 | 15,8; 8,9 | 1,6 |
+  | Khung hình dài nhất lúc cuộn hết sảnh rồi về, giây | 0,30; 0,22 | 0,13; 0,17 | 0,09; 0,16 | 0,13 |
+  | Như trên, chỉ có phần một và hai | | 1,6; 2,4; 1,4 | | 0,38; 0,15 |
+
+- **Ô bị tạm dừng giữa lượt đầu rồi bật lại** (`dot-z/next/resume.mjs`, cuộn đi cuộn về nhanh, CPU hãm 4 lần), Hitclub: 24 ô bị dừng nửa chừng đều chạy tiếp, tính đủ khung và lặp; 19 ô so được có số khung đúng bằng bản cũ.
+- **Preview của editor**, hai cổng, phần một và hai: dựng các ô 64 ms (Hitclub) và 47 ms (Go88); cuộn hết sảnh, ô nào vào màn hình cũng chạy, khung dài nhất 35 ms.
+- **Chưa kiểm SP1**: máy thật, tab khác của sảnh, bài tạm dừng rồi bật lại trên Go88 (bài đo chỉ thấy một ô; mã hai cổng giống hệt).
 - **HT1** `T626/PopupUserInfo.ts:367-372`, `T626/LayerUserSecurityEAuthen.ts:142-143`, `:152-154`, `T613/PopupActivePhone.ts:113-116`, `:225-228`, `:238-240` (chat 03 báo 27/12, từ `e2e/genb-phone-flow.mjs`).
   - Lỗi: mở popup "Kích hoạt SĐT" là huỷ hộp tài khoản; `postSafeLoad` và `eAuthenticator.info` trả lời sau đó thì callback ghi vào nhãn đã mất và ném lỗi. Callback của két ném **trước** khi lưu
     `extraMoney` và trước `hideLoading()`, nên số dư két không cập nhật và vòng tải nằm lại tới lần `showLoading` / `hideLoading` kế tiếp, lâu nhất khoảng 20 giây
@@ -2591,18 +2621,104 @@ Chưa kiểm: mọi thứ sau đăng nhập trên server thật ngoài các pha 
   - Vá: node đã mất thì chỉ bỏ qua phần vẽ; số dư vẫn lưu, vòng tải vẫn tắt. Cùng khuôn, vá luôn: ảnh QR tải xong sau khi đóng, popup SĐT đóng trước khi `postSafeLoad` hoặc `postSendOtp` trả lời.
   - Đo trước vá, bản build gói Y của Hitclub, trả lời thay server, bài `ht` của `dot-z/make-z2.mjs`: sáu tình huống đóng sớm đều ném lỗi; đóng hộp tài khoản hoặc popup SĐT lúc đang chờ két thì vòng tải còn đó 0,9 giây sau
     khi server đã trả lời; hộp tài khoản đóng sớm thì `extraMoney` giữ số cũ. Để mở thì không lỗi.
-  - **Chưa kiểm HT1 sau vá**: chờ Preview, sau hai bản build gói Z. Bản build gói Z chưa có vá này.
+  - Sau vá, trên Preview của editor, hai cổng, cùng bài: sáu tình huống 0 lỗi, vòng tải tắt, `extraMoney` được lưu; để hộp mở thì như cũ. Chưa kiểm: tài khoản và REST thật.
 - **BM1** `T360/StaticPopupController5998.js:57-59` (chat 22 báo 27/12 qua lead: dòng lịch sử in "undefined" ở ô số may mắn).
   - Lỗi: mỗi lần mở bát, client tự thêm một dòng không có số may mắn (`addResultItem`). Dòng đó bị ẩn; chỉ lượt vẽ sau khi REST trả lời mới bật mọi dòng. Nên người chơi chỉ thấy "undefined" khi ván mở bát
     **đúng lúc popup đang chờ REST**, và khi đó ván ấy hiện hai lần.
   - Không điền số vào dòng thêm tại chỗ được: khung `sr` không mang số may mắn (chỉ `jpwin` ở ván nổ hũ có).
   - Vá: REST trả lời thì xoá danh sách cũ rồi mới vẽ.
   - Đo trên bản build gói Z của Hitclub, trước và sau khi chép vá vào tệp mã chính, hai prefab `baucua`, REST trả lời thay server (bài `dot-z/z-bm.js`): `106 | undefined` cộng `#106 | 654321` còn một dòng `#106 | 654321`; tám bước khác
-    không đổi. Chưa kiểm: Preview, REST thật.
+    không đổi. Trên Preview của editor, hai cổng: cùng kết quả. Chưa kiểm: REST thật.
   - 🔴 Cùng lượt đo thấy một lỗi của **server**, không vá ở client: `gn` của 4012 gửi dạng số thì `t.matchId.replace` ném lỗi giữa lúc mở bát, đồng hồ không dừng và bát không mở theo giờ (bài `dot-z/z-bg.js`). Phải gửi
     `"#<số ván>"` như ba bàn Ktek kia. Lead giao chat 22 sửa ở server; 4012 chưa mở tới khi xong.
 - **SD1** `assets/subgames/ktek_rng_3998/scripts/T408/SwitchDynamicAsset3998.js:33-39` (chat 37 báo 27/12 qua lead, từ `e2e/genb-sicbodragon-flow.mjs`).
   - Lỗi: `switchUIMode` đọc `spriteFrame.name` khi ảnh của node chưa tải xong, nên ném lỗi ở `start` và ở mọi khung hình sau đó tới khi có ảnh. Chỉ ảnh hưởng hình.
   - Vá: chưa có ảnh thì chưa làm gì; `update` tự gọi lại khi ảnh tới.
   - Đo trên bản build gói Z của Hitclub, trước và sau khi chép vá vào tệp mã của bundle (bài `dot-z/z-sd.js`): 25–28 lần ném trong 0,4 giây còn 0; ảnh tới sau vẫn đổi đúng chế độ; node có ảnh sẵn không đổi gì.
-    Chưa kiểm: bàn thật. Có bản build mang vá thì chat 37 bỏ mục tha lỗi này.
+    Trên Preview của editor, hai cổng: cùng kết quả. Chưa kiểm: bàn thật. Có bản build mang vá thì chat 37 bỏ mục tha lỗi này.
+- **AK1** 185 hình của tám gói `ktek_slot_9998`, `ktek_slot_9831`, `ktek_slotv3_9710`, `ktek_slot_9848`, `ktek_slot_9906`, `ktek_slot_9991`, `ktek_slotv3_9697`, `ktek_rng_3998` (chat 40 báo 27/12, từ `e2e/genb-ankhe-flow.mjs`;
+  lead giao làm cho cả tám gói).
+  - Lỗi: lúc rã bản web, hai hình trùng tên thì công cụ gắn thêm đuôi vào tên hình thứ hai: `_` cộng 8 ký tự đầu của uuid. Game Ktek tra hình **theo tên** (`assets[tên]`), nên hình có đuôi coi như không có: ô trống
+    trên guồng, và vòng quay miễn phí của 9998 đứng khi trúng thêm lượt vì chờ hoạt cảnh của ô không có hình.
+  - Vá: chuyển từng hình cùng `.meta` vào thư mục con với tên gốc, đổi khoá `subMetas` theo. uuid giữ nguyên nên mọi prefab và cảnh vẫn trỏ đúng; không sửa dòng mã nào. Công cụ `dot-z/next/apply-ak1.py` của làn (ngoài repo).
+  - Bộ dò của lead (`do-ten-bam.py`): 0 ở tám gói, hai cổng. Trong thư viện của editor và lúc chạy trên Preview: 0 trên 185 hình còn đuôi, 0 hình mất, mảng hình trong script đúng tên, đúng thứ tự.
+  - Gọi hàm đổi ký hiệu của guồng cho mọi mã, tĩnh và nhoè (bài `dot-z/z-aks.js`; cột trước vá đo trên bản build gói Z của Hitclub):
+
+    | Game | Ô trống trước vá | Sau vá, Preview hai cổng |
+    |---|---|---|
+    | 9998 | 11 trên 16 ký hiệu | 0 |
+    | 9831 | 3 trên 18 | 0 |
+    | 9848 | 6 trên 10 | 0 |
+    | 9906 | 9 trên 13 | 0 |
+    | 9991 | 8 trên 17 | 0 |
+    | Sicbo Dragon 3998, đổi sang đêm rồi về ngày | mọi hình kẹt ở bản đêm | xúc xắc, nền, biểu tượng về lại đủ |
+
+  - Cố ý để nguyên: hình của phông chữ số ở 3998, 11 hình của Aviator và nhóm hình trong `_autoatlas/`: không mảng nào của script trỏ tới.
+  - **Chưa kiểm AK1**: vòng miễn phí của 9998 và thanh dòng thắng của 9710, 9697 (cần server).
+- **NK1** `assets/subgames/ktek_slot_9831/scripts/T577/SpineMissionPanel9831.js:53-59`, `T579/WinEffect9831.js:457`, `:467`, `:477`, `T576/ReleaseAsset9831.js`, và engine `engine-patch/2.4.15-a5786-nhan213.patch`
+  (`cocos2d/core/node-activator.js`, dấu `[NK1]`) (chat 36 báo 27/12 qua lead: rời game 9831 thì sảnh không lên).
+  - Lỗi: **lần nào cũng gặp**. Đổi cảnh thì engine huỷ cảnh cũ trước khi chạy cảnh mới, con trước cha. `onDestroy` của hai script gán `skeletonData = null` cho Spine đã mất node, engine ném lỗi, và
+    cảnh mới không bao giờ được chạy: màn hình đứng ở khung cuối của game.
+  - Vá, phần một: hai script chỉ gỡ dữ liệu khi node còn.
+  - Vá, phần hai: `ReleaseAsset9831` không ép huỷ tài nguyên của cảnh nữa. Nó huỷ cả ảnh dùng chung, nên chỉ có phần một thì lần vào thứ hai vẽ bằng ảnh đã chết. Các game Ktek khác không có script này. Tên lớp và hai
+    thuộc tính mà cảnh trỏ tới giữ nguyên.
+  - Vá, phần ba, cho mọi game: engine gọi `onDestroy` trong `try`/`catch` rồi `cc._throw`. Lỗi vẫn hiện trong console nhưng không khoá việc đổi cảnh nữa.
+  - Đo trên bản build gói Z của hai cổng, thay tệp mã (và engine ở Go88), không server, vào qua cảnh nạp như người chơi (bài `dot-z/z-nk5.js`), sáu vòng vào game rồi về sảnh, ba vòng có bật bảng thắng lớn:
+    sảnh lên đủ ô cả sáu vòng, 0 lỗi mới; hình, Spine, phông, hạt của bàn và của 26 loại prefab trong pool đều còn sống; số texture sau mỗi vòng không đổi (226 Hitclub, 200 Go88), bộ nhớ JS không tăng đều.
+  - Chỉ có phần ba, không vá script: hai lỗi vẫn hiện trong console, sảnh vẫn lên.
+  - **Chưa xong**: engine cũng không bọc `onDisable`, một lỗi ở đó lúc đổi cảnh vẫn khoá sảnh như trước. Để ngoài vì component có lỗi có thể còn nằm trong danh sách `update`.
+- **CB1, không phải vá mới** (chat 41 báo 27/12 qua lead: `reading 'color'` ở `_updateColorTransition` khi rời game 9999). Đó là lỗi BCB5 của gói Z: lần chạy đó dùng bản `hitclub-2612`, chưa có vá. Cảnh và prefab của 9999
+  không có nút nào dùng hiệu ứng màu, và nút không khai `target` thì engine dùng chính node của nó. Trên hai bản build gói Z, cùng tình huống: 0 lỗi.
+
+### Bước sau khi build — sáu tệp hình được đặt lại đúng tên (28/12, lead), trên bản build `7bbb6903e`
+
+**Bản xin phát hành từ nay là `_build/go88-2812` và `_build/hitclub-2812`**, thay `*-2712b`; chưa phát hành, phát hành thì hỏi chủ.
+
+- **Lỗi** (chat 48 thấy 28/12: vào Thỏ Ngố 632 là màn chơi không mở, engine báo lỗi 1210). Trình dựng của Cocos 2.4 có `md5Cache` ghi một hình cắt từ ảnh, nếu hình đó không nằm trong gói nào, thành
+  `<uuid>.<md5>@6c48a.json`, và ghi md5 ấy vào `config.json` dưới uuid của **ảnh gốc**. Engine thì hỏi `<uuid>@6c48a.json` ⇒ 404 ⇒ cả màn chơi không nạp.
+- Sáu tệp, giống hệt nhau ở **mọi** bản build trước đây của hai cổng: năm tệp của `game_chung`, một tệp của `ktek_common`. Chưa game nào đang mở dùng tới chúng.
+- **Vá**: `tools/client_subasset_names.py <bản>/web-mobile` đọc `config.json` của từng bundle rồi đổi tên; chạy lần hai không đổi gì. Chạy **sau khi build, trước khi làm bảng băm**.
+- **Chốt chặn**: `tools/client_release.py` từ chối bản của một cổng còn tệp sai tên và nói tên bước phải chạy (`tools/test_client_release.py`, `MisnamedPartTests`). Thử thật: bản `hitclub-2712b` bị từ chối.
+- So hai bảng băm: mỗi cổng 6 tên cũ mất, 6 tên mới có, cùng byte; không tệp nào khác đổi. `build-info.json` thêm ô `afterBuild` ghi bước này.
+- **Chơi thử trên chính hai bản này** (chat 48, 28/12, `e2e/genb-thongo-flow.mjs`): Thỏ Ngố đi đủ 11 bước ở cả hai cổng, từ sảnh vào bàn, đóng băng giữa vòng miễn phí rồi vào lại, nổ hũ, hai
+  lịch sử, về sảnh; 0 FAIL, 0 lỗi ném ra, sổ cân tới từng xu.
+
+| Bản | Mã bản | Tệp | Bảng băm |
+|---|---|---|---|
+| `_build/hitclub-2812` | `dd62484d8ba8a517` | 12.325 | `9753f1ddc7c952609547098587cfd0ffd790c34ac0001ec3ab20c8e99ed1182c` |
+| `_build/go88-2812` | `9f00486fbf151d3d` | 12.308 | `8e01147b932a182d265a4f5d0fb0abab3016ebf4179e53708514b894674ffb5c` |
+
+### Vá chờ gói kế tiếp — AU1 âm thanh bị tắt hai lần (28/12, phiếu 04), sau bản build `7bbb6903e`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `07eaff373` trên `portal/go88-m1`, `1b8d29666` trên `portal/hitclub-m1` (chưa push). Không có trong `go88-2712b` và `hitclub-2712b`.
+
+- **AU1** engine `engine-patch/2.4.15-a5786-nhan213.patch`, tệp `cocos2d/audio/CCAudio.js`, dấu `[AU1]` (hai dòng, `stop` và `setVolume`). `engine/` của hai client đã dựng lại.
+  - Lỗi: âm thanh bị tắt hai lần trước lúc sẵn sàng phát thì engine ném `Cannot read properties of null (reading 'pause')`: lần tắt đầu đã thu hồi âm thanh, lần sau dùng phần tử đã mất. Lỗi cắt ngang hàng chờ của tệp, nên âm thanh khác
+    đang chờ cùng tệp đó không bao giờ phát, và lần tắt kế tiếp ném lỗi vào mã game. Hay gặp khi mạng chậm: nhiều lệnh phát và tắt dồn vào lúc tệp về.
+  - Thấy ở: Number Game 609, `playSfxLongQuay` (`T644/NumberGameController.ts`).
+  - Vá: âm thanh đã bị thu hồi thì `stop` và `setVolume` không làm gì.
+  - Cách kiểm 1, bài `dot-z/z-au.js` (`next/au.sh <hitclub|go88>`), bản build 2712b của hai cổng, engine cũ rồi engine có vá: phát, tắt hai lần, phát lại cùng tệp. Engine cũ ném lỗi và âm thanh thứ hai không phát; có vá thì 0 lỗi,
+    âm thanh thứ hai phát. Tắt một lần, đổi âm lượng sau khi tắt, nhạc nền tắt hai lần, tạm dừng rồi phát tiếp: đúng, không còn âm thanh nào kẹt lại.
+  - Cách kiểm 2, cho tệp âm thanh về chậm 6 giây (`SLOW_SOUND=6000`, `next/pause.sh 1 0 z-s0.js:__z_s0`), Go88: bản đang chạy và 2712b mỗi bản 2 lỗi, 2712b thay engine có vá 0 lỗi.
+  - Chưa kiểm: bản build thật, nghe bằng tai.
+
+### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `7bbb6903e`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** Commit `8a3dabe90` trên `portal/go88-m1`, `60eac23aa` trên `portal/hitclub-m1` (chưa push). Cùng gói với AU1.
+
+- **KL1** `ktek_slotv3_9809/…/g9809-VI.fire`, node `Canvas`, một dòng: component `CanvasScaleByOrientation` (`489090MPSZEt4mU9TodEQWL`) đổi lớp thành `CanvasModuleController` (`52255JT6lRJypv3ykfpi2YP`). Ba thuộc tính `isPortrait`, `canvas`, `customDSWidth` giữ nguyên; hai lớp dùng cùng tên, cùng nghĩa.
+  - Lỗi: `CustomCanvasModuleSize` (`T284/CustomCanvasModuleSize.ts:23`) hỏi cảnh lấy `CanvasModuleController` rồi đọc thẳng, nên ném `reading '_canvasController'` mỗi lần vào game.
+  - Mười cảnh có `CustomCanvasModuleSize`; chín cảnh kia dùng `CanvasModuleController` và không cảnh nào có cả hai lớp. Vì vậy đổi lớp, không thêm component thứ hai: hai bộ sẽ cùng ghi cỡ khung.
+  - 🔴 **Lỗi này không làm game đứng.** Bản `2812` chưa vá vẫn đi `g9809-VI` → `g9809` → `g9809L`. 633 đứng ở màn "TAP TO START": `GameInit9809.ts:10-14` giao `connect()` cho màn mở đầu, và nó chỉ chạy 3,5 giây sau khi người chơi
+    bấm `Canvas/Director/IntroGame/BtnJoinGame`. Bài chơi thử phải bấm nút đó, cả khi vào lại giữa chừng.
+  - Cách kiểm 1, `dot-z/z-kl.js` và `next/kl.mjs`, không máy chủ, từ sảnh vào bàn, bấm bắt đầu, đổi cỡ cửa sổ, về sảnh. Preview hai cổng: trước vá ném lỗi, sau vá không còn; `connect()` chạy sau 3,5 giây; khung ở cả ba cảnh bằng 9710.
+  - Cách kiểm 2, `next/kl.sh <hitclub|go88> 2812`: bản build của hai cổng, thay riêng tệp cảnh đã vá: hết lỗi, bàn và ba cỡ cửa sổ giống lượt chưa vá và giống 9710. Chạy lại ở cỡ điện thoại nằm ngang (thêm `phone`): như trên.
+  - Chưa kiểm: bản build thật, vào bàn với máy chủ thật.
+
+**Thấy trong lúc kiểm, chưa sửa vì là mã dùng chung hoặc người chơi sẽ thấy khác:**
+
+- **Hàm đổi cỡ của sảnh sống lâu hơn sảnh.** `T022/CanvasScene.ts:37` và `:47` đăng ký `cc.view.setResizeCallback` mà không gỡ khi cảnh bị huỷ. Vào game Ktek (canvas không phải `CanvasScene`) rồi tỉ lệ màn hình qua mốc 13:6 thì hàm đó chạy trên canvas đã mất: `reading 'width'` tại
+  `applySettings`. Trên bản build, lúc vào game không ném, cả ở cỡ điện thoại (Preview thì có, vì thanh công cụ làm lệch tỉ lệ). Theo mã, lần đổi cỡ nào ném thì `FINISHED_UPDATE_VIEW` của lần đó không phát. Chưa thấy hình nào sai.
+  Vá đề xuất: `onDestroy` gỡ đúng hàm mình đã đăng ký.
+- **Bốn slot v3 (9697, 9710, 9775, 9809) hiện chữ tiếng Anh dù có sẵn bộ hình tiếng Việt.** `LocalizationLoader<game>` thay hình bằng cách móc vào bộ tải của Cocos 2.1; 2.4 không gọi móc đó (`Ext/cc-loader-213-compat.js`, mục 5). Số phần tử trên bàn đáng lẽ được thay: 51, 43, 11 và 55 (9809, 9710, 9697, 9775).
+  Ở 9809 và 9775, phông của hộp thông báo không có chữ có dấu, nên câu tiếng Việt bị mất chữ: "Xác thực tài khoản thất bại." hiện thành "XC THC TI KHON THT BI.". Phông đủ dấu của 9809 có sẵn trong gói.

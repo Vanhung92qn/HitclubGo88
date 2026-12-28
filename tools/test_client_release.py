@@ -23,6 +23,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import client_release as cr  # noqa: E402
+import client_subasset_names as names  # noqa: E402
 
 REPOSITORY = pathlib.Path(__file__).resolve().parent.parent
 CADDYFILE = REPOSITORY / "deploy" / "caddy" / "Caddyfile"
@@ -1056,6 +1057,43 @@ class PortalReleaseTests(TempDir):
         describe_portal_build(self.build_dir, self.beside)
         with self.assertRaisesRegex(cr.ReleaseError, "not a Cocos 2.x web-mobile build"):
             self.release()
+
+
+class MisnamedPartTests(TempDir):
+    """Cocos 2.4's md5Cache writes a part of an asset that lies in no pack as "<uuid>.<md5>@<part>.json", a file the engine never asks for
+    (28/12: six in every build, and Tho Ngo 9697's scene did not open)."""
+
+    FRAME = "3bba437b-0778-4ad7-be22-9b6b43f24e8f"
+    WRONG = "assets/game_chung/import/3b/%s.bcd63@6c48a.json" % FRAME
+
+    def made(self, versions):
+        root = os.path.join(self.tmp, "build", "web-mobile")
+        shutil.rmtree(root, ignore_errors=True)
+        config = {"uuids": ["3bukN7B3hK174im2tD8k6P", self.FRAME + "@6c48a"], "versions": {"import": versions, "native": []}}
+        make_portal_build(root, extra={self.WRONG: "[1]", "assets/game_chung/config.11111.json": json.dumps(config),
+                                       "assets/game_chung/import/0f/0fb6bc546.f22e0.json": "[2]"})
+        return root
+
+    def test_a_portal_build_with_one_is_refused_and_the_step_that_renames_it_is_named(self):
+        root = self.made([0, "bcd63"])
+        info, table = describe_portal_build(root, os.path.dirname(root))
+        with self.assertRaisesRegex(cr.ReleaseError, r"1 file\(s\) under a name the engine never asks for.*client_subasset_names"):
+            cr.build_portal_release(root, info, table, "hitclub")
+        self.assertEqual(1, len(names.rename(root)))
+        info, table = describe_portal_build(root, os.path.dirname(root))
+        self.assertIn("assets/game_chung/import/3b/%s@6c48a.json" % self.FRAME,
+                      [path for path, _, _ in cr.build_portal_release(root, info, table, "hitclub").entries])
+
+    def test_it_gets_the_name_its_bundles_config_makes_the_engine_ask_for_and_a_second_run_changes_nothing(self):
+        # The builder lists the md5 under the picture the frame is cut from (index 0), so the frame (index 1) has none; a config that
+        # lists one for the frame itself makes the engine ask for it at the end.
+        for versions, asked in (([0, "bcd63"], self.FRAME + "@6c48a.json"), ([0, "bcd63", 1, "77777"], self.FRAME + "@6c48a.77777.json")):
+            root = self.made(versions)
+            before = cr.scan_build(root)
+            self.assertEqual(["game_chung: %s -> %s" % (self.WRONG.rsplit("/", 1)[-1], asked)], names.rename(root))
+            self.assertEqual({"assets/game_chung/import/3b/" + asked}, set(cr.scan_build(root)) - set(before))
+            self.assertEqual({self.WRONG}, set(before) - set(cr.scan_build(root)))
+            self.assertEqual([], names.rename(root))
 
 
 class ForeignMarkerTests(TempDir):

@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.BauCua.FourReels;
 using Platform.GameHost.Games.BauCua.Mini;
 using Platform.GameHost.Games.Baccarat;
+using Platform.GameHost.Games.Baccarat.Classic;
 using Platform.GameHost.Games.BanCa;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Live;
@@ -15,6 +16,7 @@ using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.RongHo.Ktek;
 using Platform.GameHost.Games.Sicbo;
 using Platform.GameHost.Games.Sicbo.Dragon;
+using Platform.GameHost.Games.Sicbo.Super;
 using Platform.GameHost.Games.XiDach.AutoDrawTo21;
 using Platform.GameHost.Games.XocDia.SevenGates;
 using Platform.GameHost.Games.Slots;
@@ -54,9 +56,13 @@ IGameHostModule[] modules =
     new SicboModule(),
     // The generation-B clients' Sicbo Dragon (2407): on every host, its switch closed until the owner opens it.
     new SicboDragonModule(),
+    // …and their Sicbo Super (3407, ktek_rng_3932), the same way.
+    new SicboSuperModule(),
     // The generation-B clients' Rồng Hổ (2507, the Ktek bundle ktek_rng_3919): on every host, its switch closed until the owner opens it.
     new RongHoKtekModule(),
     new BaccaratModule(),
+    // The generation-B clients' Baccarat Classic (2420): on a portal that serves it; its switch closed until the owner opens it.
+    new BaccaratClassicModule(),
     // Xì Dách 2422's top winners, on a portal that serves it (its services are the portal's games', composed by the realtime frame).
     new XiDachAutoDrawTo21Module(),
     new Cc30SlotsModule(),

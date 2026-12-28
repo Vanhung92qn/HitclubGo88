@@ -159,6 +159,97 @@ public sealed partial class Cc30SlotSessionStore(
         }
     }
 
+    /// <summary>
+    /// A gamble round (<c>gg</c>): a session of ITS OWN, of one step, finished the moment it is answered. What it stakes is what
+    /// the session before it paid, read here and not from the request - the client's <c>totalBet</c> is never believed. One ledger
+    /// transaction: the stake out of the wallet, twice it or nothing back, no pool fed and none popped (V1055).
+    /// <para>
+    /// 🔴 The chain is held by the player's main account lock, which every paid spin and every round of theirs takes: the round
+    /// reads the newest session of the game under it, so one win is gambled once (CLAUDE.md §3.1 rule 11). A round whose own
+    /// session id is not past that session's is a stale order of a race its sibling won, and is refused rather than allowed to
+    /// bury the row the next round would read.
+    /// </para>
+    /// </summary>
+    /// <remarks>Throws as <see cref="PostgresLedger.PostWithinLockedAsync"/> does once its retries are spent: ask again with the SAME order.</remarks>
+    public async Task<Cc30SlotResult> GambleAsync(Cc30GambleOrder order, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        if (Cc30Slots.Of(order.GameId) is not { } slot || slot is not ICc30SlotGamble gamble || !IsCommandId(order.CommandId))
+        {
+            return Cc30SlotResult.Refused(Cc30SlotRefusal.OutOfTurn);
+        }
+
+        // A command sent again is answered from its step.
+        if (await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false) is { } answered)
+        {
+            return Answered(answered, order.GameId, PlayCommand.GambleSpin);
+        }
+
+        var mains = await ledger.FindAccountsAsync(AccountKind.PlayerMain, [order.PlayerId], cancellationToken).ConfigureAwait(false);
+        if (!mains.TryGetValue(order.PlayerId, out var main))
+        {
+            throw new InvalidOperationException($"Player {order.PlayerId} has no main account.");
+        }
+
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var key = IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"cc30slot:{order.SessionId}:1"));
+        var now = time.GetUtcNow();
+        var day = calendar.BusinessDayOf(now);
+        Cc30SlotPlayed? played = null;
+        try
+        {
+            var result = await WithSameKeyAsync(
+                    ct => ledger.PostWithinLockedAsync(
+                        key,
+                        TransactionKind.Settle,
+                        new LedgerReference(LedgerReferenceKind.Cc30SlotSession, order.SessionId),
+                        GambleIntent(order),
+                        [main, house],
+                        async (context, balances, inner) =>
+                        {
+                            // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
+                            played = null;
+                            var (postings, taken) = await OpenGambleAsync(context, slot, gamble, order, main, house, balances, now, day, inner).ConfigureAwait(false);
+                            played = taken;
+                            return postings;
+                        },
+                        ct),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (result.Status == PostingStatus.Applied)
+            {
+                return Cc30SlotResult.Of(played ?? throw new InvalidOperationException("An applied gamble round left no session."));
+            }
+
+            return Answered(
+                await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false)
+                ?? throw new InvalidOperationException($"The gamble round of session {order.SessionId} is applied in the ledger and has no step."),
+                order.GameId,
+                PlayCommand.GambleSpin);
+        }
+        catch (RefusedException refused)
+        {
+            return Cc30SlotResult.Refused(refused.Refusal);
+        }
+        catch (Exception taken) when (taken is PlayedException || (taken is PostgresException { ConstraintName: "uq_cc30_slot_step_command" }))
+        {
+            return await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false) is { } first
+                ? Answered(first, order.GameId, PlayCommand.GambleSpin)
+                : throw new InvalidOperationException($"The command {order.CommandId} of player {order.PlayerId} is taken and has no step.", taken);
+        }
+        catch (PostgresException opened) when (opened.ConstraintName == "uq_cc30_slot_session_open")
+        {
+            return await FindAsync(order.PlayerId, order.CommandId, cancellationToken).ConfigureAwait(false) is { } first
+                ? Answered(first, order.GameId, PlayCommand.GambleSpin)
+                : Cc30SlotResult.Refused(Cc30SlotRefusal.SessionOpen);
+        }
+        catch (PostgresException closed) when (closed.ConstraintName == "trg_cc30_slot_session_opened")
+        {
+            return Cc30SlotResult.Refused(Cc30SlotRefusal.GameClosed);
+        }
+    }
+
     /// <summary>A later step of the player's open session (<c>fo</c>, <c>fg</c>, <c>mg</c>, <c>rg</c>).</summary>
     /// <remarks>Throws as <see cref="PostgresLedger.PostWithinLockedAsync"/> does once its retries are spent: ask again with the SAME order.</remarks>
     public async Task<Cc30SlotResult> AdvanceAsync(Cc30StepOrder order, CancellationToken cancellationToken)
@@ -453,6 +544,191 @@ public sealed partial class Cc30SlotSessionStore(
             boost,
             paid,
             step.Next is null));
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // The gamble round
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    private async Task<(IEnumerable<Posting> Postings, Cc30SlotPlayed Played)> OpenGambleAsync(
+        LedgerTransactionContext context,
+        ICc30Slot slot,
+        ICc30SlotGamble gamble,
+        Cc30GambleOrder order,
+        AccountId main,
+        AccountId house,
+        IReadOnlyDictionary<AccountId, long> balances,
+        DateTimeOffset now,
+        DateOnly day,
+        CancellationToken cancellationToken)
+    {
+        // As a paid spin's: what played is answered, never refused.
+        await using (var played = context.CreateCommand("SELECT EXISTS (SELECT 1 FROM game.cc30_slot_step AS t WHERE t.player_id = $1 AND t.command_id = $2)"))
+        {
+            played.Parameters.Add(Bigint(order.PlayerId));
+            played.Parameters.Add(Text(order.CommandId));
+            if (await played.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true)
+            {
+                throw new PlayedException();
+            }
+        }
+
+        await using (var login = context.CreateCommand(
+            $"""
+            SELECT 1
+              FROM identity.login AS l
+              JOIN identity.player AS p ON p.id = l.player_id
+             WHERE l.id = $1 AND l.player_id = $2 AND {LoginStateSql.IsLive("$3", "$4")}
+            """))
+        {
+            login.Parameters.Add(Bigint(order.LoginId));
+            login.Parameters.Add(Bigint(order.PlayerId));
+            login.Parameters.Add(Timestamp(now));
+            login.Parameters.Add(Timestamp(now - LoginPolicy.IdleLimit));
+            if (await login.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            {
+                throw new RefusedException(Cc30SlotRefusal.SessionEnded);
+            }
+        }
+
+        await using (var open = context.CreateCommand($"SELECT {GameSwitchStore.IsOpen("$1")}"))
+        {
+            open.Parameters.Add(Smallint(order.GameId));
+            if (await open.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            {
+                throw new RefusedException(Cc30SlotRefusal.GameClosed);
+            }
+        }
+
+        // The round follows a session that is OVER: one still waiting is what the client should be playing instead.
+        var previous = await ReadNewestSessionAsync(context, order, cancellationToken).ConfigureAwait(false)
+            ?? throw new RefusedException(Cc30SlotRefusal.NoSession);
+        if (previous.Status != Finished)
+        {
+            throw new RefusedException(Cc30SlotRefusal.SessionOpen);
+        }
+
+        // 🔴 The id of this round was drawn before the transaction; a sibling of its race may have committed a LATER session
+        // while it waited. Writing an older row would leave the next round reading the sibling's win a second time.
+        if (order.SessionId <= previous.SessionId)
+        {
+            throw new RefusedException(Cc30SlotRefusal.Busy);
+        }
+
+        var bet = slot.Bets.At(previous.BetLevel, previous.ExtraLevel)
+            ?? throw new InvalidOperationException($"Session {previous.SessionId} is of no bet of game {order.GameId}.");
+        var stake = gamble.StakeOf(previous.State, previous.Won);
+        if (stake < 1)
+        {
+            throw new RefusedException(Cc30SlotRefusal.OutOfTurn);
+        }
+
+        if (balances[main] < stake)
+        {
+            throw new RefusedException(Cc30SlotRefusal.InsufficientFunds);
+        }
+
+        // Only the auto-lose: an operator's order is laid on a paid spin, and a round never spends one.
+        var levers = IdentityOptions.RegistrationClosed(configuration)
+            ? new Cc30SlotLevers(null, await ReadAutoLoseAsync(context, order.GameId, cancellationToken).ConfigureAwait(false))
+            : Cc30SlotLevers.None;
+        if (gamble.Gamble(bet, stake, previous.State, levers, order.Option, random) is not { } step)
+        {
+            throw new RefusedException(Cc30SlotRefusal.OutOfTurn);
+        }
+
+        if (step.Next is not null || step.Pop is not null)
+        {
+            throw new InvalidOperationException($"Game {order.GameId} answered a gamble round with a step that is not one finished round.");
+        }
+
+        var postings = new List<Posting>
+        {
+            new(main, checked(step.Won - stake)),
+            new(house, checked(stake - step.Won)),
+        };
+
+        await using (var insert = context.CreateCommand(
+            """
+            INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, pool_level, extra_level, coin, total_bet,
+                                                version, status, next_command, state, won, outcome_from, business_day, finished_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, 2, NULL, $11::jsonb, $12, $13, $14, clock_timestamp())
+            """))
+        {
+            insert.Parameters.Add(Bigint(order.SessionId));
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = order.PublicId });
+            insert.Parameters.Add(Smallint(order.GameId));
+            insert.Parameters.Add(Bigint(order.PlayerId));
+            insert.Parameters.Add(Bigint(order.LoginId));
+            insert.Parameters.Add(Smallint(checked((short)bet.BetLevel)));
+            insert.Parameters.Add(Smallint(checked((short)slot.PoolBet(bet).BetLevel)));
+            insert.Parameters.Add(Smallint(checked((short)bet.ExtraLevel)));
+            insert.Parameters.Add(Bigint(bet.Coin));
+            insert.Parameters.Add(Bigint(stake));
+            insert.Parameters.Add(Text(step.State));
+            insert.Parameters.Add(Bigint(step.Won));
+            insert.Parameters.Add(Smallint((short)step.Source));
+            insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
+            await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (await context.CompactionReachedAsync(new LedgerReference(LedgerReferenceKind.Cc30SlotSession, order.SessionId), cancellationToken).ConfigureAwait(false))
+        {
+            throw new RefusedException(Cc30SlotRefusal.Compacted);
+        }
+
+        await InsertStepAsync(
+                context.CreateCommand,
+                new StepRow(order.SessionId, 1, order.PlayerId, order.CommandId, PlayCommand.GambleSpin, order.Option, step.Shown, 0, step.Won, null, 0, 0, 0),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return (postings, new Cc30SlotPlayed(
+            order.SessionId,
+            order.PublicId,
+            order.GameId,
+            bet.BetLevel,
+            bet.ExtraLevel,
+            1,
+            order.CommandId,
+            PlayCommand.GambleSpin,
+            step.Shown,
+            step.Won,
+            null,
+            0,
+            0,
+            step.Won,
+            true));
+    }
+
+    /// <summary>
+    /// The player's newest session of the game, read inside the round's transaction and so under the main account's lock: what
+    /// the round gambles, and the chain it carries on.
+    /// </summary>
+    private static async Task<PreviousSession?> ReadNewestSessionAsync(LedgerTransactionContext context, Cc30GambleOrder order, CancellationToken cancellationToken)
+    {
+        await using var read = context.CreateCommand(
+            """
+            SELECT s.id, s.bet_level, s.extra_level, s.status, s.state::text, s.won
+              FROM game.cc30_slot_session AS s
+             WHERE s.player_id = $1 AND s.game_id = $2
+             ORDER BY s.id DESC
+             LIMIT 1
+            """);
+        read.Parameters.Add(Bigint(order.PlayerId));
+        read.Parameters.Add(Smallint(order.GameId));
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new PreviousSession(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt16(2), reader.GetInt16(3), reader.GetString(4), reader.GetInt64(5))
+            : null;
+    }
+
+    /// <summary>The game's auto-lose alone, for a step that takes no order.</summary>
+    private static async Task<int> ReadAutoLoseAsync(LedgerTransactionContext context, short gameId, CancellationToken cancellationToken)
+    {
+        await using var lever = context.CreateCommand("SELECT l.auto_lose_bp FROM game.cc30_slot_lever AS l WHERE l.game_id = $1");
+        lever.Parameters.Add(Smallint(gameId));
+        return await lever.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is int bp ? bp : 0;
     }
 
     /// <summary>The game's auto-lose and the order waiting for this player, locked: another spin of theirs waits to see it consumed.</summary>
@@ -859,6 +1135,11 @@ public sealed partial class Cc30SlotSessionStore(
         CultureInfo.InvariantCulture,
         $"cc30 spin {order.SessionId} {order.PublicId:N}: game {order.GameId} player {order.PlayerId} login {order.LoginId} bet {order.BetId} command {order.CommandId}");
 
+    /// <summary>Every value the request states, and none the round decides: a transaction that runs again may draw again.</summary>
+    private static string GambleIntent(Cc30GambleOrder order) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"cc30 gamble {order.SessionId} {order.PublicId:N}: game {order.GameId} player {order.PlayerId} login {order.LoginId} option {order.Option} command {order.CommandId}");
+
     /// <summary>
     /// A later step is decided before its transaction, so its intent holds the decision: another decision under the same key
     /// (another command, or this one decided twice at once) is a conflict, never the first one read back as this one.
@@ -906,6 +1187,9 @@ public sealed partial class Cc30SlotSessionStore(
     {
         public AccountId Account { get; set; }
     }
+
+    /// <summary>The session a gamble round follows, as the round's own transaction reads it.</summary>
+    private sealed record PreviousSession(long SessionId, int BetLevel, int ExtraLevel, short Status, string State, long Won);
 
     private sealed record StepRow(
         long SessionId,

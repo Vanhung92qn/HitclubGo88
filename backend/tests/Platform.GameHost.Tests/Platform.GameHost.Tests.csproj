@@ -89,9 +89,37 @@
     <!-- Ngũ Long's tutorial as the client holds it (ktek_slot_9987/_frompack/TutorialData9987.json), byte for byte: the four sessions
          the vendor's server played, the last of them a free game of nineteen frames with a retrigger and a GRAND (Slots/NguLongFramesTests). -->
     <None Update="Slots/TutorialData9987.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Kho Bau Tu Linh's tutorial as the client holds it (ktek_slot_9991/_frompack/TutorialData9991.json), byte for byte: the five
+         sessions the vendor's server played, a golden bowl of seven pots, a TOP UP of six spins and a FREE GAME of eight
+         (Slots/TuLinhFramesTests). -->
+    <None Update="Slots/TutorialData9991.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Cung Hy Phat Tai's tutorial as the client holds it (ktek_slot_9968/_frompack/TutorialData9968.json, the same file byte for
+         byte in both portals): the two sessions the vendor's server played, one paid spin and one free round of ten spins ending on a
+         GRAND (Slots/CungHyPhatTaiFramesTests). -->
+    <None Update="Slots/TutorialData9968.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Nhip Dieu San Co's tutorial as the client holds it (ktek_slotv3_9710/_frompack/9710-Tutorials-VND.json), byte for byte: the one
          session the vendor's server played, a paid spin and nine free spins (Slots/PitchRhythmFramesTests). -->
     <None Update="Slots/9710-Tutorials-VND.json" CopyToOutputDirectory="PreserveNewest" />
+
+    <!-- Thỏ Ngố's recorded frames (ktek_slotv3_9697/_frompack/9697_TutorialData_VND.json), copied byte for byte: one
+         session the vendor's server played, a paid spin and eight free spins (Slots/ThoNgoFramesTests). -->
+    <None Update="Slots/9697_TutorialData_VND.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Linh Chau At Ty's tutorial as the client holds it (ktek_slot_9848/_frompack/TutorialDataVND_9848.json), byte for byte: the one
+         session the vendor's server played, a paid spin that lit the round and its eight free spins, one of them popping the GRAND
+         (Slots/LinhChauFramesTests). -->
+    <None Update="Slots/TutorialDataVND_9848.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bi Mat Cleopatra's tutorial as the client holds it (ktek_slot_9988/_frompack/TutorialData9988_VND.json), byte for byte: the five
+         sessions the vendor's server played, among them a bonus game of twelve frames and three gamble rounds (Slots/CleopatraFramesTests). -->
+    <None Update="Slots/TutorialData9988.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Khung Long's tutorial as the client holds it (ktek_slotv3_9809/_frompack/9809_Tutorial_VND.json), byte for byte: the one
+         recording of its frames there is, and what KhungLongFramesTests reads its shape from. -->
+    <None Update="Slots/9809_Tutorial_VND.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Sac Xuan Cho Tet's tutorial as the client holds it (ktek_slot_9906/_frompack/TutorialData9906.json), byte for byte: the one
+         session the vendor's server played, a paid spin and sixteen steps of a free game that pops the GRAND (Slots/SacXuanChoTetFramesTests). -->
+    <None Update="Slots/TutorialData9906.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Su Tu Ho Ve's tutorial as the client holds it (ktek_slotv3_9775/_frompack/TutorialData9775_VND.json), byte for byte: the one
+         session the vendor's server played, a paid spin of five Scatters and the twenty-five free spins it opened (Slots/GuardianLionsFramesTests). -->
+    <None Update="Slots/TutorialData9775_VND.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The golden files of the host's composition (Composition/GameHostCompositionTests), recorded from the host before its blocks. -->
     <None Update="Composition\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -50,8 +50,13 @@ public sealed class BaccaratHistoryStore(NpgsqlDataSource dataSource, short game
 
     public short GameId { get; } = gameId > 0 ? gameId : throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "A game id is positive.");
 
-    /// <summary>The version's rates, picked once from its game id: a read re-settles a round by the table it was paid by.</summary>
-    private Paytable Paytable { get; } = BaccaratVariants.PaytableOf(gameId);
+    /// <summary>
+    /// The version's rates, picked from its game id: the read of a player's history re-settles a round by the table it was paid by.
+    /// 🔴 Asked by that read and never while the store is built: the live versions (324, 328) read the crowd's names from this store
+    /// and have no table here (<see cref="BaccaratVariants"/>), and their hosted services ended the whole game host at its start
+    /// (production, 2026-12-28).
+    /// </summary>
+    private Paytable Paytable => BaccaratVariants.PaytableOf(GameId);
 
     /// <summary>The newest <paramref name="count"/> rounds whose result phase has started — closed or settled, never voided — newest first.</summary>
     public async Task<IReadOnlyList<BaccaratResultRecord>> ReadResultsAsync(int count, CancellationToken cancellationToken)

@@ -40,12 +40,26 @@ public sealed class RongHoDriverTests(PostgresFixture fixture)
         var player = await world.Players.PlayerAsync(100_000, Ct);
         await using var driver = await StartedAsync(world, "host-a");
 
-        var round = await RoundAsync(world, r => r.Status == RongHoRoundStatus.Open);
-        await RoundDriverHarness.ReachedAsync(db, round.Times.Betting);
-        // The Dragon's card is black or red, so one of the two colour gates pays 2x whichever side wins; a tie refunds both.
+        // The Dragon's card is black or red, so one of the two colour gates pays whichever side wins; the other loses.
         var request = RongHoWorld.KtekRequest(player, 1, (RongHoKtekGate.DragonBlack, 10_000), (RongHoKtekGate.DragonRed, 10_000));
-        var outcome = await world.BetAsync(round.Id, Ct, request);
-        Assert.Equal(RongHoBetFate.Taken, outcome.Answers[request.RequestId].Fate);
+        RongHoRoundRecord round;
+        for (var asked = 1L; ; asked = round.Gn + 1)
+        {
+            round = await RoundAsync(world, r => r.Status == RongHoRoundStatus.Open && r.Gn >= asked);
+            await RoundDriverHarness.ReachedAsync(db, round.Times.Betting);
+            var answer = (await world.BetAsync(round.Id, Ct, request)).Answers[request.RequestId];
+            if (answer.Fate == RongHoBetFate.Taken)
+            {
+                break;
+            }
+
+            // On a loaded machine the bet can reach the database after so short a betting is over: refused as it must be, and the
+            // next round is asked. Refused for anything else, or before the close, is a failure.
+            var now = await db.ScalarAsync<DateTime>("SELECT clock_timestamp()");
+            Assert.True(
+                answer.Refusal == BetRefusal.BettingClosed && now >= round.Times.Closes && round.Gn < 5,
+                $"the bet was {answer.Fate} ({answer.Refusal}) by {now:O}, round #{round.Gn} betting from {round.Times.Betting:O} to {round.Times.Closes:O}");
+        }
 
         var settled = await RoundAsync(world, round.Id, r => r.Status == RongHoRoundStatus.Settled);
         var paid = RongHoKtekPaytable.Returned(RongHoKtekGate.DragonBlack, settled.Coup, 10_000)

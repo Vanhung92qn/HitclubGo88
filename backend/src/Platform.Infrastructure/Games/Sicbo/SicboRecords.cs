@@ -110,7 +110,27 @@ public sealed record SicboCrowdName(long PlayerId, string DisplayName, DateTimeO
 /// result than the one drawn at its open. <see cref="LeverFault"/> says why the levers did not run when a statement of theirs
 /// or a set result was refused: the round closed on what it drew.
 /// </summary>
-public sealed record SicboClose(bool Closed, CloseDecision? Lever, string? LeverFault = null);
+/// <param name="RichGates">
+/// What Tụ Phú Quý raised in this very close and the close's transaction wrote (<see cref="GateBonusDraw"/>, Sicbo Super
+/// only): none for a version without it, and none when the round did not close. Returned so the caller can tell the
+/// table AFTER the commit — never before (CLAUDE.md rule 19).
+/// </param>
+public sealed record SicboClose(
+    bool Closed,
+    CloseDecision? Lever,
+    string? LeverFault = null,
+    IReadOnlyList<RaisedGate>? RichGates = null)
+{
+    /// <summary>
+    /// What rose, or null when nothing did: an EMPTY set is held as null, so a close that raised nothing equals one built
+    /// without the argument at all — two lists of no gates are otherwise two different objects to a record's equality.
+    /// Read it through <see cref="Raised"/>.
+    /// </summary>
+    public IReadOnlyList<RaisedGate>? RichGates { get; init; } = RichGates is { Count: > 0 } ? RichGates : null;
+
+    /// <summary>The gates the close raised, ascending by gate; empty when none did. Never null.</summary>
+    public IReadOnlyList<RaisedGate> Raised => RichGates ?? [];
+}
 
 /// <summary>A settlement or void found the escrow or the result not adding up: nothing was paid (CLAUDE.md rule 16).</summary>
 public sealed class SicboEscrowMismatchException(long roundId, string detail)

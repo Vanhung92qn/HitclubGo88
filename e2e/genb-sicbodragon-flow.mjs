@@ -90,13 +90,6 @@ const UPDATE_SETTINGS = '/history/update-settings';
 const TOP_WINNERS = `/action/${SERVICE}/getTopWinnersInfo`;
 const TABLE_PLAYERS = `/action/${SERVICE}/getTablePlayers`;
 const CC30_REST = [LAST_RESULT, USER_HISTORY, UPDATE_SETTINGS, TOP_WINNERS, TABLE_PLAYERS];
-// 🔴 SD1 — a known defect of the 3998 bundle itself, excused by its EXACT signature alone; every other uncaught error still fails, on
-// either portal. T408/SwitchDynamicAsset3998.js:switchUIMode reads `this.node.getComponent(cc.Sprite).spriteFrame.name` with no guard, so
-// every node of that component whose sprite has no frame yet throws in its own start(); the UI mode simply does not reach that node, and
-// the scene goes on — pictures only, no money and no frame of the wire. The client lane (chat 04) carries it as SD1 in the package after
-// package Z, one guard in that component covering every node: REMOVE this excuse when a build carries that guard.
-const KNOWN_DEFECT = { name: 'SD1', text: "TypeError: Cannot read properties of undefined (reading 'name')", at: 'switchUIMode' };
-const knownDefect = (e) => String(e?.text ?? '').startsWith(KNOWN_DEFECT.text) && String(e?.text ?? '').includes(KNOWN_DEFECT.at);
 const NAME = /^[a-z0-9]{6,20}$/;
 if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
 
@@ -129,6 +122,13 @@ const listOf = (answer, key) => {
   } catch {
     return null;
   }
+};
+// 🔴 "gate:amount,…" is read by SPLITTING, never by searching for "3:" — that substring is in "23:100" too, so a frame holding
+// gate 23 and no gate 3 would answer for gate 3 (found in Sicbo Super's flow, 2026-12-28, where a table frame did exactly that).
+// Returns the amount on the gate, or null when it is not there. Dragon writes hundredths of a coin (contract §4.4).
+const onGate = (amounts, gate) => {
+  const found = String(amounts ?? '').split(',').map((one) => one.split(':')).find((one) => one[0] === String(gate));
+  return found ? Number(found[1]) : null;
 };
 // The round the client numbers "#0000123": the books hold the number alone.
 const number = (gn) => Number(String(gn ?? '').replace(/[^0-9]/g, ''));
@@ -590,9 +590,9 @@ async function playRound(page, dice, expectedMultiple, label) {
   const sent = await ev(page, (g) => window.__sbd.bet(g), TAI);
   const request = await until(() => cc30('out', BET_REQUEST, from)[0], 20_000);
   // The frames tell the stake back in HUNDREDTHS (contract §4.4: bds is 100 × the coins), the request in whole coins.
-  const told = await until(() => playerFrames(from).find((f) => number(f.gn) === gn && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 20_000);
+  const told = await until(() => playerFrames(from).find((f) => number(f.gn) === gn && onGate(f.bds, TAI) !== null), 20_000);
   const inTheBooks = await until(() => (staked(gn, TAI) === STAKE ? true : null), 25_000);
-  const onTheTable = await until(() => tableFrames(from).find((f) => number(f.gn) === gn && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 25_000);
+  const onTheTable = await until(() => tableFrames(from).find((f) => number(f.gn) === gn && (onGate(f.bds, TAI) ?? 0) >= STAKE / 100), 25_000);
   const settled = await until(() => (roundOf(gn)?.status === 3 ? roundOf(gn) : null), 150_000, 500);
   const finish = await until(() => playerFrames(from).find((f) => number(f.gn) === gn && Number(f.cs) === PHASE.finish && f.dr), 30_000);
   return {
@@ -662,6 +662,8 @@ async function main() {
       // its gate map was built with (betting-gate-manager-3998.js:44) — a member of the gate list the server sent, which is text.
       && String(won.request?.bettingDetails?.[0]?.type) === String(TAI) && won.request.bettingDetails[0].betAmount === STAKE
       && won.bds === `${TAI}:${STAKE / 100}` && won.inTheBooks
+      // The table's own money carries this stake on Tài as well, the gate read by splitting (see onGate).
+      && onGate(won.tableBds, TAI) >= STAKE / 100
       && won.round?.stake === STAKE && won.round?.returned === won.due
       && won.round?.dice.join('-') === WON_DICE.join('-')
       && won.finish?.mn === won.ledgerAfter
@@ -796,7 +798,7 @@ async function main() {
     const betAgain = await ev(page, (g) => window.__sbd.bet(g), TAI);
     const gnAgain = number(again?.gn);
     const heldAgain = await until(() => (staked(gnAgain, TAI) === STAKE ? true : null), 25_000);
-    const snapshot = await until(() => playerFrames(fromBet).find((f) => number(f.gn) === gnAgain && typeof f.bds === 'string' && f.bds.includes(`${TAI}:`)), 25_000);
+    const snapshot = await until(() => playerFrames(fromBet).find((f) => number(f.gn) === gnAgain && onGate(f.bds, TAI) !== null), 25_000);
     await shot(page, 'again');
     rec.step('back in by the tile, mid-round: the table on screen again, its snapshot the running round and the result before it (rh, the panel beside the board), and the stake the player then lays stands in it',
       isOnScreen(back.screen) && back.joins === 0 && typeof running?.gn === 'string' && running.cs !== undefined
@@ -835,14 +837,11 @@ try {
 }
 const sockets = [...new Set(rec.sockets.map((s) => s.host))];
 const uncaught = [...rec.pageErrors, ...rec.thrown];
-const excused = uncaught.filter(knownDefect);
-const kept = uncaught.filter((e) => !knownDefect(e));
-if (excused.length > 0) {
-  console.log(`NOTE ${excused.length} uncaught errors excused as the bundle's own known defect ${KNOWN_DEFECT.name} (SwitchDynamicAsset3998.switchUIMode without a frame): the client lane's to patch`);
-}
 const checks = [
   ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
-  [`no uncaught error but the bundle's known ${KNOWN_DEFECT.name}`, kept.length === 0, kept.slice(0, 5)],
+  // SwitchDynamicAsset3998 once threw here on every sprite still without a frame (SD1): the client waits for the picture since 206869e69 (Hitclub)
+  // and ce68e24b2 (Go88), so nothing is excused any more.
+  ['no uncaught error', uncaught.length === 0, uncaught.slice(0, 5)],
   ['no request to another origin', rec.foreign.length === 0, rec.foreign.slice(0, 5)],
   ['no HTTP 5xx', rec.httpErrors.length === 0, rec.httpErrors.slice(0, 5)],
   ['every REST answer HTTP 200', rec.rest.every((r) => r.http === 200), rec.rest.filter((r) => r.http !== 200).slice(0, 5)],
@@ -856,7 +855,7 @@ for (const [name, passed, detail] of checks) {
 }
 const { page: _page, cc30: messages, ...recorded } = rec;
 fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-sicbodragon-flow.json`), JSON.stringify({
-  portal: cfg.portal, ok, clientCommit: cfg.clientCommit, excusedDefects: excused.length, ...recorded, cc30: messages,
+  portal: cfg.portal, ok, clientCommit: cfg.clientCommit, ...recorded, cc30: messages,
 }, null, 1));
 console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-sicbodragon-flow`);
 process.exit(ok ? 0 : 1);

@@ -90,30 +90,46 @@ export const CLASSES: readonly CoupClass[] = ([PLAYER, TIE, BANKER] as Side[]).f
 ])
 
 /**
- * What a stake of 10,000 gets back on a gate in a class (Paytable.ReturnOf over Paytable.Unit): Con 2, Cái 1.95, Hoà 9, each
- * pair 12; a tie gives Con and Cái their stakes back.
+ * What a stake of 10,000 gets back on each gate when it wins (Games.Baccarat.Paytable over Paytable.Unit). 🔴 A VERSION's,
+ * never the family's: the same page serves Kim Tài and Classic, and the two differ on the tie and the pairs, so every
+ * number the page shows — the odds under a box, the twelve classes' grid, "nhà cái nếu ra cửa này" — is reckoned by the
+ * table of the version it is looking at (BaccaratVariants.PaytableOf).
  */
-export function returnUnits(gate: number, cls: CoupClass): number {
+export interface Paytable {
+  player: number
+  banker: number
+  tie: number
+  pair: number
+}
+
+/** Kim Tài 420 (Paytable.KimTai): Con 2, Cái 1.95, Hoà 9, mỗi đôi 12. */
+export const PAYS_KIM_TAI: Paytable = { player: 20_000, banker: 19_500, tie: 90_000, pair: 120_000 }
+
+/** Baccarat Classic 2420 (Paytable.Classic, the bundle's own rules image): Con 2, Cái 1.95, Hoà 10, mỗi đôi 16. */
+export const PAYS_CLASSIC: Paytable = { player: 20_000, banker: 19_500, tie: 100_000, pair: 160_000 }
+
+/** What a stake of 10,000 gets back on a gate in a class; a tie gives Con and Cái their stakes back, whatever the table. */
+export function returnUnits(gate: number, cls: CoupClass, pays: Paytable): number {
   switch (gate) {
-    case GATE_PLAYER: return cls.winner === PLAYER ? 20_000 : cls.winner === TIE ? 10_000 : 0
-    case GATE_BANKER: return cls.winner === BANKER ? 19_500 : cls.winner === TIE ? 10_000 : 0
-    case GATE_TIE: return cls.winner === TIE ? 90_000 : 0
-    case GATE_PLAYER_PAIR: return cls.playerPair ? 120_000 : 0
-    case GATE_BANKER_PAIR: return cls.bankerPair ? 120_000 : 0
+    case GATE_PLAYER: return cls.winner === PLAYER ? pays.player : cls.winner === TIE ? 10_000 : 0
+    case GATE_BANKER: return cls.winner === BANKER ? pays.banker : cls.winner === TIE ? 10_000 : 0
+    case GATE_TIE: return cls.winner === TIE ? pays.tie : 0
+    case GATE_PLAYER_PAIR: return cls.playerPair ? pays.pair : 0
+    case GATE_BANKER_PAIR: return cls.bankerPair ? pays.pair : 0
     default: return 0
   }
 }
 
 /** What a gate's stake gets back in a class: whole coins (every stake is a sum of 1,000 chips, so it divides exactly). */
-export function returned(gate: number, stake: number, cls: CoupClass): number {
-  return Math.floor((stake * returnUnits(gate, cls)) / 10_000)
+export function returned(gate: number, stake: number, cls: CoupClass, pays: Paytable): number {
+  return Math.floor((stake * returnUnits(gate, cls, pays)) / 10_000)
 }
 
 /** What the house keeps of the real money on the gates if the round comes out of this class (negative: it pays out more). */
-export function houseNet(stakes: ReadonlyMap<number, number>, cls: CoupClass): number {
+export function houseNet(stakes: ReadonlyMap<number, number>, cls: CoupClass, pays: Paytable): number {
   let net = 0
   for (const [gate, stake] of stakes) {
-    net += stake - returned(gate, stake, cls)
+    net += stake - returned(gate, stake, cls, pays)
   }
   return net
 }

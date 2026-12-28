@@ -34,12 +34,23 @@ if (Object.values(cfg).some((v) => !v)) {
 cfg.host = new URL(cfg.base).host;
 cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
 
-// The game in the books and the client's id of its lobby tile. Bầu Cua Mini 4012 is no scene: it opens over the lobby. Sicbo Dragon 2407
-// and Rồng Hổ 2507 go home through their table's menu, which this flow's back button is not, and each one's own flow
-// (genb-sicbodragon-flow.mjs, genb-rongho3919-flow.mjs) leaves by that menu and comes back in.
+// The game in the books and the client's id of its lobby tile. Bầu Cua Mini 4012 is no scene: it opens over the lobby. The crowded tables
+// go home through their own menu, not through a back button, so each one's own flow leaves by that menu and comes back in: Sicbo Dragon 2407
+// (genb-sicbodragon-flow.mjs, step 10), Baccarat 2420 (genb-baccarat-flow.mjs, step 10) and Rồng Hổ 2507 (genb-rongho3919-flow.mjs).
 const GAMES = [
-  { game: 620, tile: 'kts_9985' }, { game: 621, tile: 'kts_9831' }, { game: 624, tile: 'kts_9998' }, { game: 625, tile: 'kts_9999' },
-  { game: 627, tile: 'kts_9987' }, { game: 631, tile: 'kts_9710' }, { game: 2422, tile: 'ktc_7994' },
+  { game: 620, tile: 'kts_9985' },
+  { game: 621, tile: 'kts_9831' },
+  { game: 622, tile: 'kts_9906' },
+  { game: 623, tile: 'kts_9848' },
+  { game: 624, tile: 'kts_9998' },
+  { game: 625, tile: 'kts_9999' },
+  { game: 627, tile: 'kts_9987' },
+  { game: 628, tile: 'kts_9991' },
+  { game: 629, tile: 'kts_9968' },
+  { game: 631, tile: 'kts_9710' },
+  { game: 632, tile: 'kts_9697' },
+  { game: 633, tile: 'kts_9809' },
+  { game: 2422, tile: 'ktc_7994' },
 ];
 const asked = (env.E2E_REENTER ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
 const games = asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
@@ -137,7 +148,8 @@ function installHelpers() {
     },
     // The game's own way home, by the names its scenes give it: the shared BackToLobby prefab, or a back or home button of the table's bar.
     back() {
-      const named = (words) => this.buttons().find((b) => words.test(this.pathOf(b.node)));
+      // The loading screen has a way home of its own (Canvas/LoadingScreen/BtnHome): while it stands, the game is not on the screen yet.
+      const named = (words) => this.buttons().find((b) => { const at = this.pathOf(b.node); return !/LoadingScreen/i.test(at) && words.test(at); });
       return named(/BackToLobby/i) || named(/(btn|button)_?(back|home|exit|leave)|(back|home|exit|leave)_?(btn|button|lobby)/i) || null;
     },
     backShown() { const b = this.state().lobby ? null : this.back(); return b ? this.pathOf(b.node) : null; },

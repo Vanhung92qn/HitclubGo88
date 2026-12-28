@@ -2,20 +2,36 @@ using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.AnKheTraVang;
 using Games.Slots.Cc30;
+using Games.Slots.Cleopatra;
+using Games.Slots.CungHyPhatTai;
+using Games.Slots.GuardianLions;
+using Games.Slots.KhungLong;
+using Games.Slots.LinhChau;
 using Games.Slots.NgoKhong;
 using Games.Slots.NguLong;
 using Games.Slots.PitchRhythm;
+using Games.Slots.SacXuanChoTet;
 using Games.Slots.SonTinhThuyTinh;
+using Games.Slots.TuLinh;
+using Games.Slots.ThoNgo;
 using Games.Slots.Witcher;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.AnKheTraVang;
+using Platform.GameHost.Games.Slots.Cleopatra;
+using Platform.GameHost.Games.Slots.CungHyPhatTai;
+using Platform.GameHost.Games.Slots.GuardianLions;
+using Platform.GameHost.Games.Slots.KhungLong;
+using Platform.GameHost.Games.Slots.LinhChau;
 using Platform.GameHost.Games.Slots.NgoKhong;
 using Platform.GameHost.Games.Slots.NguLong;
 using Platform.GameHost.Games.Slots.PitchRhythm;
+using Platform.GameHost.Games.Slots.SacXuanChoTet;
 using Platform.GameHost.Games.Slots.SonTinhThuyTinh;
+using Platform.GameHost.Games.Slots.TuLinh;
+using Platform.GameHost.Games.Slots.ThoNgo;
 using Platform.GameHost.Games.Slots.Witcher;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -81,10 +97,18 @@ internal static class Cc30SlotHosting
     {
         WitcherGame.Gid => (new WitcherGame(), new WitcherFrames()),
         NgoKhongGame.Gid => (new NgoKhongGame(), new NgoKhongFrames()),
+        LinhChauGame.Gid => (new LinhChauGame(), new LinhChauFrames()),
         AnKheTraVangGame.Gid => (new AnKheTraVangGame(), new AnKheTraVangFrames()),
         SonTinhThuyTinhGame.Gid => (new SonTinhThuyTinhGame(), new SonTinhThuyTinhFrames()),
         NguLongGame.Gid => (new NguLongGame(), new NguLongFrames()),
+        TuLinhGame.Gid => (new TuLinhGame(), new TuLinhFrames()),
+        CungHyPhatTaiGame.Gid => (new CungHyPhatTaiGame(), new CungHyPhatTaiFrames()),
         PitchRhythmGame.Gid => (new PitchRhythmGame(), new PitchRhythmFrames()),
+        ThoNgoGame.Gid => (new ThoNgoGame(), new ThoNgoFrames()),
+        CleopatraGame.Gid => (new CleopatraGame(), new CleopatraFrames()),
+        KhungLongGame.Gid => (new KhungLongGame(), new KhungLongFrames()),
+        SacXuanChoTetGame.Gid => (new SacXuanChoTetGame(), new SacXuanChoTetFrames()),
+        GuardianLionsGame.Gid => (new GuardianLionsGame(), new GuardianLionsFrames()),
         _ => throw new InvalidOperationException(
             $"The cc30 slot {gameId} has no frames in the game host (Cc30SlotHosting.Version). Refusing to start."),
     };

@@ -60,6 +60,7 @@ Platform.Infrastructure.Backoffice.RongHoKtekResultAdmin -> Platform.Infrastruct
 Platform.Infrastructure.Backoffice.RussianRouletteResultAdmin -> Platform.Infrastructure.Backoffice.RussianRouletteResultAdmin | Singleton
 Platform.Infrastructure.Backoffice.ServerAdmin -> Platform.Infrastructure.Backoffice.ServerAdmin | Singleton
 Platform.Infrastructure.Backoffice.SicboResultAdmin [2407] -> factory Platform.Admin.SicboAdminModule | Singleton
+Platform.Infrastructure.Backoffice.SicboResultAdmin [3407] -> factory Platform.Admin.SicboAdminModule | Singleton
 Platform.Infrastructure.Backoffice.SicboResultAdmin [407] -> factory Platform.Admin.SicboAdminModule | Singleton
 Platform.Infrastructure.Backoffice.SlotAdmin -> Platform.Infrastructure.Backoffice.SlotAdmin | Singleton
 Platform.Infrastructure.Backoffice.SlotSectionAdmin -> Platform.Infrastructure.Backoffice.SlotSectionAdmin | Singleton

@@ -16,8 +16,11 @@ namespace Games.Slots.Cleopatra;
 /// </summary>
 public static class CleopatraSymbols
 {
-    /// <summary>Cleopatra herself ("2"), the top symbol.</summary>
-    public const short Cleo = 1;
+    /// <summary>
+    /// The pharaoh ("2"), the top symbol: a gold face under a blue and gold nemes with the uraeus. Not Cleopatra, who is
+    /// the wild.
+    /// </summary>
+    public const short Pharaoh = 1;
 
     /// <summary>Horus ("3").</summary>
     public const short Horus = 2;
@@ -85,12 +88,12 @@ public static class CleopatraSymbols
 
     /// <summary>The paying symbols, from the one worth most.</summary>
     public static readonly IReadOnlyList<short> Paying =
-        [Cleo, Horus, Anubis, Pyramid, Ankh, AceCard, KingCard, QueenCard, JackCard, TenCard];
+        [Pharaoh, Horus, Anubis, Pyramid, Ankh, AceCard, KingCard, QueenCard, JackCard, TenCard];
 
     /// <summary>What a run of three, four and five reels pays in coins, symbol by symbol (Sprites/Info_Page2.png).</summary>
     public static readonly WaysTable Table = new(
     [
-        (Cleo, 88, 188, 388),
+        (Pharaoh, 88, 188, 388),
         (Horus, 48, 80, 188),
         (Anubis, 30, 40, 88),
         (Pyramid, 18, 32, 68),
@@ -105,7 +108,7 @@ public static class CleopatraSymbols
     /// <summary>The symbol's name in the client's grid; the grid carries nothing else.</summary>
     public static string NameOf(short symbol) => symbol switch
     {
-        Cleo => "2",
+        Pharaoh => "2",
         Horus => "3",
         Anubis => "4",
         Pyramid => "5",
@@ -124,7 +127,7 @@ public static class CleopatraSymbols
     };
 
     /// <summary>Whether the symbol pays by itself: not the Scatter, not the scarab, not the wild.</summary>
-    public static bool Pays(short symbol) => symbol is >= Cleo and <= TenCard;
+    public static bool Pays(short symbol) => symbol is >= Pharaoh and <= TenCard;
 
     /// <summary>How many of the symbol the grid shows.</summary>
     public static int Count(IReadOnlyList<short> cells, short symbol)

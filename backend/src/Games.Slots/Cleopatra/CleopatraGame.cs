@@ -43,7 +43,8 @@ public sealed record CleopatraGambleRound(long Stake, int Option, bool Won, int 
 /// <param name="FreeTotal">Free spins the session gave: ten, or none. No free spin opens more.</param>
 /// <param name="Multiplier">What the last free spin multiplied by: its number in the free game, 1 to 10.</param>
 /// <param name="FreeWonCoins">What the free spins' ways paid, in coins, the pool of a pop NOT counted: the client's <c>freeGameWinAmount</c>.</param>
-/// <param name="Board">The bonus board; every cell empty while no bonus game has opened.</param>
+/// <param name="Laid">The scarabs the PAID spin laid, each worth what it drew: the client's <c>extendData.bonusListInNormal</c>, which stands unchanged to the session's last frame.</param>
+/// <param name="Board">The bonus board as it stands: <paramref name="Laid"/> until a respin changes it.</param>
 /// <param name="BonusLeft">Respins still to make, the client's <c>bonusGameRemain</c>: back to three whenever one lands a symbol.</param>
 /// <param name="WonCoins">What the session has paid, in coins, the pool of a pop NOT counted. Always 0 for a gamble round, whose money is its own.</param>
 /// <param name="Popped">Whether a free spin of this session has popped the jackpot.</param>
@@ -61,6 +62,7 @@ public sealed record CleopatraSession(
     int FreeTotal,
     int Multiplier,
     long FreeWonCoins,
+    CleopatraBoard Laid,
     CleopatraBoard Board,
     int BonusLeft,
     long WonCoins,
@@ -72,7 +74,7 @@ public sealed record CleopatraSession(
 /// <param name="Spin">The paid spin, on <see cref="PlayCommand.NormalSpin"/>.</param>
 /// <param name="Free">The free spin, on <see cref="PlayCommand.FreeSpin"/>.</param>
 /// <param name="Respin">The bonus respin, on <see cref="PlayCommand.MiniGame"/>.</param>
-/// <param name="Opened">The board the paid spin opened, on a paid spin of five scarabs; null otherwise.</param>
+/// <param name="Opened">The scarabs the paid spin laid, on <see cref="PlayCommand.NormalSpin"/>; null on every other step.</param>
 /// <param name="BonusPaidCoins">What the bonus board paid, in coins, on the respin that ended it; 0 on every other step.</param>
 /// <param name="Round">The gamble round, on <see cref="PlayCommand.GambleSpin"/>.</param>
 public sealed record CleopatraShown(
@@ -109,7 +111,7 @@ public static class CleopatraOrders
 /// docs/cong/go88/HOP-DONG-BI-MAT-CLEOPATRA.md; the rules and the choice of odds:
 /// docs/cong/go88/THIET-KE-SLOT-BI-MAT-CLEOPATRA.md.
 /// </summary>
-public sealed class CleopatraGame : ICc30Slot
+public sealed class CleopatraGame : ICc30Slot, ICc30SlotGamble
 {
     public const short Gid = 630;
 
@@ -224,31 +226,35 @@ public sealed class CleopatraGame : ICc30Slot
             source = OutcomeSource.Drawn;
         }
 
-        // The scarabs are worth what they draw here, with the spin that laid them, and written down in the step's own transaction.
-        return Opened(bet, spin, spin.OpensBonus ? CleopatraBonus.Open(spin.Matrix, random) : null, popsNext, source);
+        // 🔴 EVERY scarab of a paid spin is worth what it draws here, whether or not five of them open the bonus game: the
+        // client paints the number on the scarab of the normal grid too (the recorded paid spin of ONE scarab carries
+        // "bonus": ["8;68"] and "totalBonusCredit": 68, TDATA step 4). Drawn with the spin that laid them, and written down in
+        // the step's own transaction.
+        return Opened(bet, spin, CleopatraBonus.Open(spin.Matrix, random), popsNext, source);
     }
 
     /// <summary>The session a paid spin opens: what the store books and keeps for it. Public for the tests of recorded sessions.</summary>
-    /// <param name="board">The board the spin's five scarabs opened; null where it opened none.</param>
+    /// <param name="board">The scarabs the spin laid, each worth what it drew (<see cref="CleopatraBonus.Open"/>); blank where the spin laid none.</param>
     /// <param name="popsNext">Whether an operator's jackpot order rides on to the first free spin.</param>
-    public static Cc30SlotStep Opened(CoinBet bet, CleopatraSpin spin, CleopatraBoard? board, bool popsNext, OutcomeSource source)
+    public static Cc30SlotStep Opened(CoinBet bet, CleopatraSpin spin, CleopatraBoard board, bool popsNext, OutcomeSource source)
     {
         ArgumentNullException.ThrowIfNull(spin);
+        ArgumentNullException.ThrowIfNull(board);
         if (spin.Free)
         {
             throw new ArgumentException("A paid spin opens a session, not a free spin.", nameof(spin));
         }
 
-        if (spin.OpensBonus != (board is not null))
+        if (board.Scarabs != spin.Scarabs || board.Filled != spin.Scarabs)
         {
-            throw new ArgumentException("A spin that opens the bonus game lays its board, and one that does not lays none.", nameof(board));
+            throw new ArgumentException("The board of a paid spin holds its scarabs and nothing else.", nameof(board));
         }
 
         var free = spin.FreeSpins;
         var session = new CleopatraSession(
             bet.BetLevel,
             bet.ExtraLevel,
-            board is not null ? CleopatraPhase.BonusGame : free > 0 ? CleopatraPhase.FreeGame : CleopatraPhase.Finished,
+            spin.OpensBonus ? CleopatraPhase.BonusGame : free > 0 ? CleopatraPhase.FreeGame : CleopatraPhase.Finished,
             spin.Matrix,
             spin.Wins,
             [],
@@ -257,8 +263,9 @@ public sealed class CleopatraGame : ICc30Slot
             free,
             0,
             0,
-            board ?? CleopatraBoard.Blank,
-            board is not null ? CleopatraBonus.Respins : 0,
+            board,
+            board,
+            spin.OpensBonus ? CleopatraBonus.Respins : 0,
             spin.WonCoins,
             false,
             popsNext,
@@ -418,6 +425,7 @@ public sealed class CleopatraGame : ICc30Slot
             0,
             0,
             CleopatraBoard.Blank,
+            CleopatraBoard.Blank,
             0,
             0,
             false,
@@ -434,13 +442,28 @@ public sealed class CleopatraGame : ICc30Slot
     /// <summary>
     /// What a finished session leaves to gamble: what it paid, where that is worth gambling and the player has a round left.
     /// 0 for a session that leaves none. The store reads it under the player's account lock, so a win can never be doubled twice.
+    /// <para>
+    /// 🔴 The stake is also at least the session's coin, which is what <c>ck_cc30_slot_session_bet</c> asks of the row the round
+    /// writes (<c>total_bet >= coin</c>, V280). Every win of this game is three coins or more, so the test never fires on a real
+    /// session; it is here so that a version of the rules that one day pays less is refused the gamble rather than the database.
+    /// </para>
     /// </summary>
     public static long GambleStakeOf(CleopatraSession session, long won)
     {
         ArgumentNullException.ThrowIfNull(session);
         var rounds = session.Gamble is { } round ? round.RoundsLeft : GambleRounds;
-        return session.Phase == CleopatraPhase.Finished && rounds > 0 && won >= 1 && won <= MostAmount / 2 ? won : 0;
+        return session.Phase == CleopatraPhase.Finished && rounds > 0
+               && won >= BetOf(session).Coin && won <= MostAmount / 2
+            ? won
+            : 0;
     }
+
+    /// <inheritdoc />
+    long ICc30SlotGamble.StakeOf(string state, long won) => GambleStakeOf(Read(state), won);
+
+    /// <inheritdoc />
+    Cc30SlotStep? ICc30SlotGamble.Gamble(CoinBet bet, long stake, string previous, Cc30SlotLevers levers, int chosen, IRandomSource random) =>
+        Gamble(bet, stake, previous, levers, chosen, random);
 
     /// <summary>
     /// The grid a step showed, as an operator's page draws it. A respin of the bonus board shows the board as it landed, with

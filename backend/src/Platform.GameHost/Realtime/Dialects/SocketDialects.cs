@@ -79,6 +79,9 @@ using Games.RussianRoulette;
 using Games.Plinko;
 using Platform.GameHost.Games.Plinko;
 using Platform.GameHost.Games.Sicbo.Dragon;
+using Platform.GameHost.Games.Baccarat.Classic;
+using Games.Baccarat;
+using Platform.GameHost.Games.Sicbo.Super;
 using Platform.GameHost.Games.RongHo.Ktek;
 using Games.RongHo.Ktek;
 using Games.Sicbo;
@@ -142,6 +145,8 @@ internal static class SocketDialects
                 PlinkoGame.GameId => services.AddPlinko(),
                 DaoVangGame.GameId => services.AddDaoVang(configuration),
                 SicboVariants.DragonGameId => services.AddSicboDragon(configuration),
+                BaccaratVariants.ClassicGameId => services.AddBaccaratClassic(configuration),
+                SicboVariants.SuperGameId => services.AddSicboSuper(configuration),
                 RongHoKtekVariant.GameId => services.AddRongHoKtek(configuration),
                 // Every version of the cc30 slot family: the family's services once, each version's own cc30 game (AddCc30Slots).
                 _ when Cc30Slots.Of(game) is not null => services.AddCc30Slots(game),

@@ -58,8 +58,15 @@ public static class AdminGameEndpoints
     /// <summary>Lô Đề's game with a board: Lô Đề (302), whose results are the state's.</summary>
     private const int LoDeClassicGameId = 302;
 
-    /// <summary>Baccarat's versions with a board: Kim Tài alone (docs/THIET-KE-BACCARAT.md — the live versions wait for the live stream).</summary>
-    private const int BaccaratKimTaiGameId = 420;
+    /// <summary>
+    /// Baccarat's versions with a board: the ones the family BANKS — Kim Tài 420 and Classic 2420 (<see cref="Games.Baccarat.BaccaratVariants.Has"/>,
+    /// docs/THIET-KE-BACCARAT.md; the live versions wait for the live stream and are not here). One board a version, by the gid in the
+    /// path: game.baccarat_admin_table takes the game id, and so does every row the set result writes, so a version's call never reaches
+    /// another's rounds. 🔴 A gid outside the family is 404 before anything is read or written — a pending override laid on a game no
+    /// Baccarat host reads would sit there forever (CLAUDE.md rule 16: a brake that cannot tell closes). The writes answer it AFTER the
+    /// superadmin and CSRF checks, as every other set-result endpoint does: who may not write learns nothing about which gids there are.
+    /// </summary>
+    private static bool IsBaccarat(int id) => IsGameId(id) && Games.Baccarat.BaccaratVariants.Has((short)id);
 
     /// <summary>
     /// Rồng Hổ's version with a board: the Ktek bundle alone (2507, one table, one game). The Dual bundle 507 left this line with
@@ -1019,7 +1026,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (id != BaccaratKimTaiGameId)
+        if (!IsBaccarat(id))
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
@@ -1035,7 +1042,7 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (!IsGameId(id))
+        if (!IsBaccarat(id))
         {
             return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
@@ -1051,11 +1058,6 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (!IsGameId(id))
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -1064,6 +1066,11 @@ public static class AdminGameEndpoints
         if (!AdminHttp.CsrfOk(http, session))
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (!IsBaccarat(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         SetBaccaratResultRequest? request;
@@ -1100,11 +1107,6 @@ public static class AdminGameEndpoints
             return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
         }
 
-        if (!IsGameId(id))
-        {
-            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
-        }
-
         if (!session.Principal.IsSuperadmin)
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
@@ -1113,6 +1115,11 @@ public static class AdminGameEndpoints
         if (!AdminHttp.CsrfOk(http, session))
         {
             return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        if (!IsBaccarat(id))
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
         }
 
         var cleared = await baccarat.ClearAsync((short)id, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);

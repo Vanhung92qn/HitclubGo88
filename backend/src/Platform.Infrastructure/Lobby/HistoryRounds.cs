@@ -115,9 +115,9 @@ internal static class HistoryRounds
     /// <summary>
     /// The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet. With
     /// <paramref name="withVoided"/>, the rounds voided and refunded too (<see cref="HistoryEnd.Voided"/>, no result) — the generation-B all-games
-    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Sicbo, Aviator, the live games, Xì Dách,
+    /// history's "Huỷ" (ticket C, C2b) — of the families a generation-B game plays: Tài Xỉu, Bầu Cua, Xóc Đĩa, Sicbo, Baccarat, Aviator, the live games, Xì Dách,
     /// the hold-model card tables, Bát Môn, Tam Hoa, Keno 2415 and Lô Đề. A void that is not over yet (frozen, quarantined) is none; the
-    /// Sunwin-era families (Rồng Hổ 507, Baccarat 420, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
+    /// Sunwin-era families (Rồng Hổ 507, Roulette 427, Keno 415) never read theirs; a table-stack card round's void
     /// moves no money and has no line to show. Every other reader — the quests, the popup, the server's own reckoning — reads settled rounds alone.
     /// </summary>
     public static async Task<List<PlayedRound>> ReadAsync(
@@ -154,7 +154,7 @@ internal static class HistoryRounds
                     played.AddRange(await AviatorAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.BaccaratRound:
-                    played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    played.AddRange(await BaccaratAsync(connection, transaction, playerId, ids, withVoided, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.SlotSpin:
                     played.AddRange(await SlotsAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -461,20 +461,22 @@ internal static class HistoryRounds
         return played;
     }
 
-    // Baccarat (game.baccarat_round: Kim Tài 420): the gates bet, and the gates the coup won. Faces holds the Player's cards,
-    // then the Banker's, after how many the Player has.
+    // Baccarat (game.baccarat_round, every version - Kim Tài 420, Classic 2420; V150: 3 settled, 4 voided): the gates bet, and the gates the coup
+    // won. Faces holds the Player's cards, then the Banker's, after how many the Player has. A voided round HAS a coup in its row -
+    // the cards are dealt at the open and the column is NOT NULL - but it never revealed one, so it shows no result.
     private static async Task<List<PlayedRound>> BaccaratAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, bool withVoided, CancellationToken cancellationToken)
     {
         var rows = await GatedRowsAsync(
             connection,
             transaction,
-            """
-            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint, false
+            $"""
+            SELECT r.id, r.game_id, r.gn, cardinality(r.player_cards)::smallint, r.player_cards || r.banker_cards, b.gate, sum(b.amount)::bigint,
+                   r.status = 4
               FROM game.baccarat_round AS r
               JOIN game.baccarat_bet AS b ON b.round_id = r.id AND b.player_id = $2
-             WHERE r.id = ANY($1) AND r.status = 3
-             GROUP BY r.id, r.game_id, r.gn, r.player_cards, r.banker_cards, b.gate
+             WHERE r.id = ANY($1) AND {Ended("r.status", 3, 4, withVoided)}
+             GROUP BY r.id, r.game_id, r.gn, r.player_cards, r.banker_cards, r.status, b.gate
              ORDER BY r.id, b.gate
             """,
             ids,
@@ -483,15 +485,19 @@ internal static class HistoryRounds
         return [.. rows.Select(round =>
         {
             var cards = round.Faces.Select(code => new BaccaratCard(code)).ToList();
-            var coup = new BaccaratCoup(cards[..round.Room], cards[round.Room..]);
             return new PlayedRound(
                 new RoundRef(LedgerReferenceKind.BaccaratRound, round.Id),
                 round.Game,
                 "BA" + Number(round.Number),
                 Number(round.Number),
                 Played(round, HistoryWords.BaccaratGate),
-                string.Join(", ", BaccaratGates.Winning(BaccaratOutcome.Of(coup)).Select(gate => HistoryWords.BaccaratGate((short)gate))),
-                0);
+                round.Voided
+                    ? null
+                    : string.Join(
+                        ", ",
+                        BaccaratGates.Winning(BaccaratOutcome.Of(new BaccaratCoup(cards[..round.Room], cards[round.Room..])))
+                            .Select(gate => HistoryWords.BaccaratGate((short)gate))),
+                0) { End = round.Voided ? HistoryEnd.Voided : HistoryEnd.Settled };
         })];
     }
 
@@ -682,7 +688,8 @@ internal static class HistoryRounds
                    bool_or(t.command = 3),
                    count(*) FILTER (WHERE t.command = 5)::int,
                    count(*) FILTER (WHERE t.command = 3)::int,
-                   s.extra_level
+                   s.extra_level,
+                   bool_or(t.command = 6)
               FROM game.cc30_slot_session AS s
               JOIN game.cc30_slot_step AS t ON t.session_id = s.id
              WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
@@ -701,7 +708,7 @@ internal static class HistoryRounds
                 HistoryWords.Cc30CodeOf(game) + Number(id),
                 Number(id),
                 "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt16(9)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt16(9), reader.GetBoolean(10)),
                 0));
         }
 
@@ -1360,12 +1367,22 @@ internal static class HistoryWords
         609 => "Number Game",            // the lobby's gameName of vgnb_1002 ("Number game", go88 :1681), each word capitalised
         620 => "The Witcher",           // the lobby's gameName of kts_9985 (go88 :106, hitclub :106)
         621 => "Hắc Thoại Ngộ Không", // the lobby's gameName of kts_9831, its line break taken out (go88 :192, hitclub :182)
+        622 => "Sắc Xuân Chợ Tết",     // the lobby's gameName of kts_9906, "Sắc xuân chợ tết" (go88 :403, hitclub :162), each word capitalised
+        623 => "Linh Châu Ất Tỵ",        // the lobby's gameName of kts_9848 (go88 :183, hitclub :173), icon linhchauatty
         624 => "Ăn Khế Trả Vàng",       // gameNameConvert "AKTV:An Khe Tra Vang" (Go88 :128, Hitclub :129); the lobby's tile says "AKTV"
         625 => "Sơn Tinh Thuỷ Tinh",     // the lobby's gameName of kts_9999, "Sơn tinh thuỷ tinh" (go88 :116, hitclub :116), each word capitalised
+        629 => "Cung Hỷ Phát Tài",       // gameNameConvert "FortuneGong:FortuneGong" (Go88 :141, Hitclub :142); the lobby's tile says "FortuneGong"
         627 => "Ngũ Long",               // the lobby jackpot table's gameName of kts_9987 (both captures); gameNameConvert has no key for it
+        628 => "Kho Báu Tứ Linh",        // the lobby's gameName of kts_9991, "Kho báu tứ linh" (go88 and hitclub), each word capitalised
+        630 => "Bí Mật Cleopatra",       // gameNameConvert "AiCap:Bi Mat Cleopatra" (T606/GamePlayManager.ts:134, both portals)
         631 => "Nhịp Điệu Sân Cỏ",     // the lobby's gameName of kts_9710 (go88 :266, hitclub :272); gameNameConvert has no key for it
+        632 => "Thỏ Ngố",               // the lobby's gameName of kts_9697 (go88 :136, hitclub :2646); gameNameConvert has no key for it
+        633 => "Khủng Long",            // the lobby's gameName of kts_9809 (go88 :2412, hitclub :1035); gameNameConvert has no key for it
+        634 => "Sư Tử Hộ Vệ",           // the lobby's name of the tile kts_9775, "Su Tu Ho Ve" (go88 :2451, hitclub :2483); gameNameConvert has no key for it
         2407 => "Sicbo Dragon",          // the client's own word for ktrng_3998 (H T643/MessageCardGameHandler.ts:161, G T642:163); gameNameConvert has no key for it
+        2420 => "Baccarat",              // the lobby's gameName of ktrng_3997 (go88 :1597, hitclub :1692); gameNameConvert's "Baccarat Game Center" is Kim Tài 420's
         2507 => "Rồng Hổ",               // the lobby's name of the tile ktrng_3919, "RongHo" (both captures); its GAMEID and gameNameConvert have no line for it
+        3407 => "Sicbo Super",           // the client's own word for ktrng_3932 (H T643/MessageCardGameHandler.ts:162, G T642:164), the lobby's "sicboSuper"; gameNameConvert has no key for it
         _ => "Game bài",
     };
 
@@ -1404,10 +1421,18 @@ internal static class HistoryWords
     {
         620 => "WT",
         621 => "NK",
+        623 => "AT",      // Ất Tỵ: "LC" of Linh Châu is already Xóc Đĩa Live's (LiveCodeOf 322), and no two codes repeat
         624 => "AK",
         625 => "ST",
+        622 => "SX",
+        629 => "CH",
         627 => "NL",
+        628 => "TL",
+        630 => "CL",
         631 => "ND",
+        632 => "TN",
+        633 => "KL",
+        634 => "SH",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1422,14 +1447,23 @@ internal static class HistoryWords
     /// <param name="respins">The respins played (rg).</param>
     /// <param name="freeSteps">The free spins played (fg), for a version that counts them.</param>
     /// <param name="extraLevel">The session's extra level, for a version whose levels mean something of their own.</param>
-    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
+    /// <param name="gamble">The session is a gamble round of its own (a <c>gg</c> step), not a spin.</param>
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0, bool gamble = false) => gameId switch
     {
         620 => WitcherResult(freeSpins, tiers),
         621 => NgoKhongResult(freeSpins, tiers),
+        623 => LinhChauResult(freeSpins, tiers),
         624 => AnKheTraVangResult(picked, option, freeSpins, tiers),
         625 => SonTinhThuyTinhResult(picked, freeSpins, tiers),
+        622 => SacXuanChoTetResult(freeSpins, tiers),
+        629 => CungHyPhatTaiResult(freeSpins, tiers),
         627 => NguLongResult(freeSpins, tiers, freeSteps),
+        628 => TuLinhResult(option, freeSpins, tiers, freeSteps),
+        630 => CleopatraResult(gamble, freeSpins, picked, tiers),
         631 => PitchRhythmResult(freeSpins, tiers),
+        632 => ThoNgoResult(freeSpins, tiers),
+        633 => KhungLongResult(freeSpins),
+        634 => GuardianLionsResult(freeSpins, tiers, respins),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1521,6 +1555,22 @@ internal static class HistoryWords
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 
+    // Cung Hỷ Phát Tài's free round, which the bonus bar's Gong opens ("10 lượt quay miễn phí", TutorialText9968.json
+    // INTRO_GONG), and the four jackpots the wheel pops once that round is over - only the free round reaches them, because the
+    // bar locks cells 2 and 4 to the jackpot and unlocks them there (UN_LOCK_JACKPOT). The credits the Gong collects, the
+    // multiplier and the stacked Wilds are the spins' own: the line does not tell them.
+    private static string? CungHyPhatTaiResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng quay miễn phí");
+        }
+
+        said.AddRange(tiers.Select(tier => "Nổ hũ " + JackpotTiers.Name((JackpotTier)tier)));
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
     // Ngũ Long's free game with the spins it came to, and its two jackpots in the words of its rule page (Info_6.png: KIM TÀI for the
     // GRAND, five jackpot symbols; NGÂN LỘC for the MAJOR, four). The spins are counted, not the dragon named: a dragon grants 6 to 25
     // and a retrigger adds a NEW dragon's on top (TDATA session 3: 10 then 6), so one session holds two picks while the line reads one
@@ -1534,6 +1584,52 @@ internal static class HistoryWords
         }
 
         said.AddRange(tiers.Select(tier => (JackpotTier)tier == JackpotTier.Grand ? "Nổ hũ KIM TÀI" : "Nổ hũ NGÂN LỘC"));
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Kho Báu Tứ Linh's two free games, which the player chooses between (page_4.png "FREE GAME", page_5.png "TOP UP"), and its
+    // jackpots: the golden bowl a wild opens (page_0.png) and the one a round of free spins pops. The line says which free game was
+    // played and how many spins it ran; the gems, the gold beasts bought and the pots opened are the spins' own.
+    private static string? TuLinhResult(int option, bool freeSpins, short[] tiers, int freeSteps)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            var name = option == 2 ? "TOP UP" : "FREE GAME";
+            said.Add(name + " - " + freeSteps.ToString(CultureInfo.InvariantCulture) + " lượt");
+        }
+
+        said.AddRange(tiers.Select(tier => "Nổ hũ " + JackpotTiers.Name((JackpotTier)tier)));
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Bí Mật Cleopatra's three things beyond its ways: the ten free spins the Scatters open (Info_Page3.png), the hold-and-respin
+    // bonus the scarabs open (Info_Page4.png, played as mg steps, which is what `picked` counts) and the jackpot the wild pops on all
+    // five reels of a free spin (infoPage2Right.csv). Its gamble is a session of its own and says so instead: the line's bet is then
+    // what was staked, not what a spin cost.
+    private static string? CleopatraResult(bool gamble, bool freeSpins, bool bonus, short[] tiers)
+    {
+        if (gamble)
+        {
+            return "Nhân đôi";
+        }
+
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (bonus)
+        {
+            said.Add("Vòng bonus");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 
@@ -1555,6 +1651,90 @@ internal static class HistoryWords
 
         return said.Count == 0 ? null : string.Join(", ", said);
     }
+
+    // Thỏ Ngố's free round (9697_Info_3.png: six free spins on three Scatters, "Lượt quay miễn phí") and the jackpot its Lucky Box
+    // pops when it fills (9697_Info_4.png). The gift boxes, the WILD columns and the mooncakes are the spins' own: the line does not
+    // tell them.
+    private static string? ThoNgoResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Lượt quay miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Sắc Xuân Chợ Tết's free game (Info_2.png: ten free spins on three Scatters) and the GRAND its three jackpot symbols pop inside
+    // that free game (Info_3.png). The two mascots' multipliers and the falls are the spins' own: the line does not tell them.
+    private static string? SacXuanChoTetResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Sư Tử Hộ Vệ's respins on the board that grows a row on every win (Info_8.png), its free round (Info_4.png: five Scatters or
+    // more) and the GRAND the twentieth Scatter pours out (Info_6.png). How tall the board grew, the panel's multiplier and where the
+    // badges lay are the spins' own: the line does not tell them.
+    private static string? GuardianLionsResult(bool freeSpins, short[] tiers, int respins)
+    {
+        var said = new List<string>();
+        if (respins > 0)
+        {
+            said.Add(string.Create(CultureInfo.InvariantCulture, $"{respins} lượt quay lại"));
+        }
+
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Linh Châu Ất Tỵ's free round, which its pearl lights ("Vòng Quay Miễn Phí", 9848_Info_2.png), and its one jackpot, won by three
+    // money trees in a free spin (9848_Info_4.png). The pearl's level, its multipliers and the upgraded scroll are the steps' own: the
+    // line does not tell them.
+    private static string? LinhChauResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng Quay Miễn Phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Cây Phát Tài - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+    // Khủng Long has NO jackpot at all (docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md §6), so the only thing a session opens beyond its
+    // own cascade is the free round - five spins for every three Scatters (9809_Content_FreeSpins1.png). The board's size, the levels
+    // its food reached and both bars are the steps' own: the line does not tell them.
+    private static string? KhungLongResult(bool freeSpins) => freeSpins ? "Vòng miễn phí" : null;
 
     /// <summary>
     /// What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won - "×2" after them
@@ -1734,6 +1914,12 @@ internal static class HistoryWords
     /// Config3971.ts BET_IDS 1..5: Player, Banker, Tie, Player pair, Banker pair — in the words the client's own chat uses for
     /// them (Config3971.ts:77 CHAT_SUGGEST: "Con", "Cái", "Hoà", "Đôi"); the client names no gate in its history popup (it
     /// draws them, PopupHistory3971.ts:407).
+    /// <para>
+    /// 🔴 EVERY version of the family, with no branch on game_id: game.baccarat_round holds the FAMILY's numbering. Baccarat
+    /// Classic 2420 numbers its own five gates differently on the wire (1 con đôi, 2 con, 3 hoà, 4 cái, 5 cái đôi,
+    /// BaccaratClassicGates), and its session turns a wire gate into the family's before the bet is ever written — so a row read back
+    /// here means the same gate whichever version laid it, and the words are the ones that version's client uses too.
+    /// </para>
     /// </summary>
     public static string BaccaratGate(short gate) => gate switch
     {

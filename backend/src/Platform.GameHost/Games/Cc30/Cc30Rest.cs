@@ -84,6 +84,22 @@ internal static partial class Cc30Rest
     public const string UserHistoryPath = Prefix + "history/getUserHistory";
 
     /// <summary>
+    /// BTC:243-250 STATISTIC: the chart popups' own path for the rows <see cref="LastResultPath"/> answers, with a
+    /// <c>size</c> of their own (Sicbo Super's PopupController3932.js:49-62 sends gameId, tableId and size 120).
+    /// Served by the same dispatch so a game writes one reader, not two: PopupAnalytic3932.js:338-343, :547-550 reads each
+    /// row's gameNum / score / resultType / facesList, the shape <c>getLastResult</c> already answers, and :177 feeds the
+    /// same updateUI from the last-result event.
+    /// 🔴 Bundle 3932 declares the path (BTBaseConfig3932.js:188) but never asks it: its only caller is
+    /// updateRealTimeAnalyticPopup (T435/BTPopupController3932.js:141-153, T448/PopupController3932.js:49-62), bound to
+    /// UPDATE_STATISTIC — an event nothing in 3932's tree fires (it is fired by other games' directors only, each in its own
+    /// bundle: GameDirectorBar.js:362, GameDirectorRongHo.js:407, GameDirectorSicbo.js:454, GameDirectorStudPoker.js:460).
+    /// The path is opened so the deploy matches the config, and the popup's rows come from <see cref="LastResultPath"/>.
+    /// A bundle that DOES ask it wants another shape: BTDirector3932.js:853-856 guards on <c>data.results</c>, not
+    /// <c>data.resultList</c> — whoever first has a bundle calling it must read that bundle and answer what it reads.
+    /// </summary>
+    public const string StatisticHistoryPath = Prefix + "history/getStatisticHistory";
+
+    /// <summary>
     /// BTC:243-250 STATISTIC: the roads and gate counters of a game's table. Shared, like the two above: every Ktek bundle whose
     /// statistics popup asks it sends its own <c>gameId</c> (Rồng Hổ 3919's PopupAnalytics3919.js:91-105, ktrng_3919).
     /// </summary>
@@ -136,6 +152,7 @@ internal static partial class Cc30Rest
         // The answers are built outside the route handlers: the ASP0016 analyzer reads a Task<object> returned by a lambda
         // nested in a handler as the handler's own (as LobbyEndpoints).
         app.MapGet(LastResultPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
+        app.MapGet(StatisticHistoryPath, (HttpContext http) => LastResultsAsync(http, rest, byGame));
         app.MapGet(UserHistoryPath, (HttpContext http) => UserHistoryAsync(http, rest, byGame));
         app.MapGet(StatisticHistoryFullPath, (HttpContext http) => StatisticsFullAsync(http, rest, byGame));
         var windows = app.Services.GetRequiredService<HistoryWindowStore>();

@@ -4,7 +4,7 @@ import * as api from './api'
 import type { SicboBonus, SicboDay, SicboOrder, SicboPeriod, SicboPlayer, SicboPreview, SicboRoundDetail, SicboTable } from './api'
 import './taiphu.css'
 
-// Sicbo, the admin page's version 2 — ONE page a version, by the gid it is given (407 Tài Phú, 2407 Dragon; XiDach.tsx does the same):
+// Sicbo, the admin page's version 2 — ONE page a version, by the gid it is given (407 Tài Phú, 2407 Dragon, 3407 Super; XiDach.tsx does the same):
 // the pictures are the family's (public/sicbo/), the rounds, the money and every lever are the version's alone. (docs/THIET-KE-SICBO-ADMIN.md §10; contract docs/HOP-DONG-SICBO-ADMIN.md): the round on
 // the client's own "Tài Phú" hall — its golden dice box breathes while bets are taken, rattles while it is shaken and lifts off at the
 // very moment the client opens it (the database's clock) —, the set result for the round taking bets (three dice and a Thiềm Thừ
@@ -27,15 +27,15 @@ const ART = '/sicbo/'
 // (public/sicbo-dragon/SOURCES.md: Dragon's dice and its three result words, cut from ktek_rng_3998). Everything else — the
 // shaker, the lid, the coins, the rank badges, the avatars — is the family's, and the page keeps the panel's own colours:
 // no version wraps it in its game's skin (the owner has said so).
+const OWN_FILES: readonly string[] = [
+  'dice-1.png', 'dice-2.png', 'dice-3.png', 'dice-4.png', 'dice-5.png', 'dice-6.png',
+  'dice3d-1.png', 'dice3d-2.png', 'dice3d-3.png', 'dice3d-4.png', 'dice3d-5.png', 'dice3d-6.png',
+  'word-tai.png', 'word-xiu.png', 'word-bao.png',
+]
 const SKINS: Record<number, { folder: string; own: ReadonlySet<string> }> = {
-  2407: {
-    folder: '/sicbo-dragon/',
-    own: new Set([
-      'dice-1.png', 'dice-2.png', 'dice-3.png', 'dice-4.png', 'dice-5.png', 'dice-6.png',
-      'dice3d-1.png', 'dice3d-2.png', 'dice3d-3.png', 'dice3d-4.png', 'dice3d-5.png', 'dice3d-6.png',
-      'word-tai.png', 'word-xiu.png', 'word-bao.png',
-    ]),
-  },
+  2407: { folder: '/sicbo-dragon/', own: new Set(OWN_FILES) },
+  // Super's own dice and words, cut from ktek_rng_3932 (public/sicbo-super/SOURCES.md): the same fifteen files as Dragon's.
+  3407: { folder: '/sicbo-super/', own: new Set(OWN_FILES) },
 }
 type Art = (file: string) => string
 const FAMILY_ART: Art = (file) => ART + file
@@ -69,7 +69,7 @@ const TOTAL_WAYS: Record<number, number> = { 3: 1, 4: 3, 5: 6, 6: 10, 7: 15, 8: 
 const TYPE_ODDS: Record<number, number> = { 3: 105 / 216, 4: 105 / 216, 11: 6 / 216 }
 const VN_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
 // What each version is called on its own page (Games.Sicbo.SicboVariants).
-const TITLES: Record<number, string> = { 407: 'Sicbo', 2407: 'Sicbo Dragon' }
+const TITLES: Record<number, string> = { 407: 'Sicbo', 2407: 'Sicbo Dragon', 3407: 'Sicbo Super' }
 
 type Gate = SicboTable['gates'][number]
 type Round = NonNullable<SicboTable['round']>
@@ -2035,10 +2035,12 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
               <i className="heat" />
               càng sáng càng nhiều tiền
             </span>
-            <span>
-              <i className="hot" />
-              cửa có thưởng Thiềm Thừ
-            </span>
+            {hasBonus ? (
+              <span>
+                <i className="hot" />
+                cửa có thưởng Thiềm Thừ
+              </span>
+            ) : null}
             <span>Số xanh: số người cược cửa đó</span>
           </div>
         </section>
@@ -2134,12 +2136,14 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
                     <Money value={day0.returned} />
                   </b>
                 </div>
-                <div>
-                  <span>Ván có thưởng</span>
-                  <b className="tp-gold">
-                    <Money value={day0.bonuses} />
-                  </b>
-                </div>
+                {hasBonus ? (
+                  <div>
+                    <span>Ván có thưởng</span>
+                    <b className="tp-gold">
+                      <Money value={day0.bonuses} />
+                    </b>
+                  </div>
+                ) : null}
                 <div>
                   <span>Ván can thiệp</span>
                   <b>
@@ -2158,19 +2162,25 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
                 <div>
                   <h3 className="tp-h3">Tài · Bão · Xỉu hôm nay</h3>
                   <TypeSplit types={day.types} />
-                  <h3 className="tp-h3">Thưởng Thiềm Thừ đã ra</h3>
-                  <div className="tp-bonuses">
-                    {MULTIPLES.map((m) => {
-                      const n = day.bonuses.find((b) => b.multiple === m)?.rounds ?? 0
-                      return (
-                        <div key={m} className={n === 0 ? 'zero' : undefined}>
-                          <img src={art(`x${m}.png`)} alt={`×${m}`} />
-                          <b>{fmt(n)}</b>
-                          <span className="tp-dim">ván</span>
-                        </div>
-                      )
-                    })}
-                  </div>
+                  {/* Only where THIS version pays the toad (SicboVariant.HasBonus): on one that banks none the day's four
+                      multiples are always zero, and a heading for a bonus the game has not is a lie about the game. */}
+                  {hasBonus ? (
+                    <>
+                      <h3 className="tp-h3">Thưởng Thiềm Thừ đã ra</h3>
+                      <div className="tp-bonuses">
+                        {MULTIPLES.map((m) => {
+                          const n = day.bonuses.find((b) => b.multiple === m)?.rounds ?? 0
+                          return (
+                            <div key={m} className={n === 0 ? 'zero' : undefined}>
+                              <img src={art(`x${m}.png`)} alt={`×${m}`} />
+                              <b>{fmt(n)}</b>
+                              <span className="tp-dim">ván</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </>
+                  ) : null}
                 </div>
               </div>
               <div className="tp-day-grid">
@@ -2236,7 +2246,7 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
                   <small>{h.gn % 1000}</small>
                 </button>
               ))}
-              {shownHistory.length === 0 ? <span className="tp-dim">Không có ván nào khớp bộ lọc.</span> : null}
+              {shownHistory.length === 0 ? <span className="tp-dim tp-road-empty">Không có ván nào khớp bộ lọc.</span> : null}
             </div>
           ) : (
             <div className="tp-tablewrap">
@@ -2292,8 +2302,8 @@ export default function Sicbo({ gameId, onExpired }: { gameId: number; onExpired
             </div>
           )}
           <p className="tp-hint">
-            Hạt đỏ Tài, xanh Xỉu, vàng Bão (số là tổng điểm) · viền cam: ván bị chỉnh (set hoặc auto thua) · nền vàng: ván có thưởng Thiềm Thừ · chấm xanh: ván có
-            người thật cược. Bấm một ván để xem chi tiết.
+            Hạt đỏ Tài, xanh Xỉu, vàng Bão (số là tổng điểm) · viền cam: ván bị chỉnh (set hoặc auto thua)
+            {hasBonus ? ' · nền vàng: ván có thưởng Thiềm Thừ' : ''} · chấm xanh: ván có người thật cược. Bấm một ván để xem chi tiết.
           </p>
         </section>
 

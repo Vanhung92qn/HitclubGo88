@@ -126,7 +126,7 @@ public sealed class CleopatraRtpTests
                 continue;
             }
 
-            return CleopatraGame.Opened(bet, spin, null, false, OutcomeSource.Drawn).State;
+            return CleopatraGame.Opened(bet, spin, CleopatraBonus.Open(spin.Matrix, random), false, OutcomeSource.Drawn).State;
         }
     }
 
@@ -147,8 +147,9 @@ public sealed class CleopatraRtpTests
             double won = step.Won;
             run.Paid += step.Won / stake;
             var opened = CleopatraGame.ReadShown(step.Shown);
-            run.Triggers += opened.Spin!.OpensFreeGame ? 1 : 0;
-            run.Bonuses += opened.Opened is null ? 0 : 1;
+            var spin = opened.Spin ?? throw new InvalidOperationException("A paid spin that shows none.");
+            run.Triggers += spin.OpensFreeGame ? 1 : 0;
+            run.Bonuses += spin.OpensBonus ? 1 : 0;
             while (step.Next is { } next)
             {
                 var free = next == PlayCommand.FreeSpin;

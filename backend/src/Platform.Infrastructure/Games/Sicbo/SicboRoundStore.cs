@@ -34,7 +34,18 @@ namespace Platform.Infrastructure.Games.Sicbo;
 /// The version this store keeps the rounds of (<see cref="SicboVariants"/>): every statement names it, so two versions of the
 /// family never read or move one another's rounds (CLAUDE.md §2, a game's family and its versions).
 /// </param>
-public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger ledger, TimeProvider time, short gameId, IConfiguration? configuration = null) : ISicboRoundStore
+/// <param name="richGateDraws">
+/// Where the close draws Tụ Phú Quý from (<see cref="GateBonusDraw.Draw"/>). Left out — always, outside tests — the
+/// operating system's cryptographic generator, as money demands (CLAUDE.md rule 15). A test gives a scripted source to
+/// settle an exact raised rate; it draws nothing else, so the levers keep their own source whatever is passed here.
+/// </param>
+public sealed class SicboRoundStore(
+    NpgsqlDataSource dataSource,
+    PostgresLedger ledger,
+    TimeProvider time,
+    short gameId,
+    IConfiguration? configuration = null,
+    IRandomSource? richGateDraws = null) : ISicboRoundStore
 {
     /// <summary>The canonical game id of this store's version, and the game's row in game.lease and game.game_switch.</summary>
     public short GameId { get; } = SicboVariants.Find(gameId) is not null
@@ -43,6 +54,9 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
 
     /// <summary>The roll of the auto-lose dial and its ties: money is decided, so the operating system's generator (CLAUDE.md rule 15).</summary>
     private static readonly CryptoRandomSource LeverRandom = new();
+
+    /// <summary>Where Tụ Phú Quý is drawn from: the same generator, unless a test scripted one (<c>richGateDraws</c>).</summary>
+    private readonly IRandomSource richGateRandom = richGateDraws ?? LeverRandom;
 
     /// <summary>What a close rolls back to when a lever's statement or order is refused: the round closes on what it drew.</summary>
     private const string LeverSavepoint = "levers";
@@ -296,18 +310,34 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentNullException.ThrowIfNull(schedule);
+        var richGates = SicboVariants.Of(GameId).RichGates;
         if (configuration is null || !IdentityOptions.RegistrationClosed(configuration))
         {
-            await using var plain = dataSource.CreateCommand(
+            // The plain close is one statement — unless the version raises gates, which must be drawn and written in the
+            // transaction that moves the round, so a round is never closed with no gates it will later be told it had.
+            await using var plainConnection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            await using var plainTransaction =
+                await plainConnection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+            await using var plain = new NpgsqlCommand(
                 $"""
                 UPDATE game.sicbo_round AS r
                    SET status = {(short)SicboRoundStatus.Closed}, closed_at = clock_timestamp()
                  WHERE r.id = $4 AND r.status = {(short)SicboRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                    AND {HeldBy("r", "$1", "$2", "$3", PresentAtClose)}
-                """);
+                """,
+                plainConnection,
+                plainTransaction);
             AddLease(plain, lease);
             plain.Parameters.Add(Bigint(roundId));
-            return new SicboClose(await plain.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1, null);
+            if (await plain.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                return new SicboClose(false, null);
+            }
+
+            var plainRaised = GateBonusDraw.Draw(richGates, richGateRandom);
+            await WriteRichGatesAsync(plainConnection, plainTransaction, roundId, plainRaised, cancellationToken).ConfigureAwait(false);
+            await plainTransaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new SicboClose(true, null, null, plainRaised);
         }
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -392,8 +422,78 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
             await CloseRowAsync(connection, transaction, lease, roundId, null, schedule, cancellationToken).ConfigureAwait(false);
         }
 
+        // Drawn here and nowhere else, after the row is closed for good: the draw never sees a die (GateBonusDraw.Draw takes
+        // no Dice), so neither a steered result nor auto-lose can choose which gates rise. Outside the savepoint, because a
+        // lever rolling back must not take the round's gates with it.
+        var raised = GateBonusDraw.Draw(richGates, richGateRandom);
+        await WriteRichGatesAsync(connection, transaction, roundId, raised, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
-        return new SicboClose(true, decision, fault);
+        return new SicboClose(true, decision, fault, raised);
+    }
+
+    /// <summary>
+    /// Writes the gates Tụ Phú Quý raised, in the close's own transaction and only there: the table's trigger refuses a row
+    /// whose round is not being closed, and the runtime role may insert but never update or delete (V1009). Nothing to do for
+    /// a version that raises none.
+    /// </summary>
+    private static async Task WriteRichGatesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long roundId,
+        IReadOnlyList<RaisedGate> raised,
+        CancellationToken cancellationToken)
+    {
+        if (raised.Count == 0)
+        {
+            return;
+        }
+
+        await using var insert = new NpgsqlCommand(
+            """
+            INSERT INTO game.sicbo_round_rich_gate (round_id, gate, normal_payout, payout, badge)
+            SELECT $1, v.gate, v.normal_payout, v.payout, v.badge
+              FROM unnest($2::smallint[], $3::smallint[], $4::smallint[], $5::smallint[]) AS v(gate, normal_payout, payout, badge)
+            """,
+            connection,
+            transaction);
+        insert.Parameters.Add(Bigint(roundId));
+        insert.Parameters.Add(Smallints(raised.Select(gate => (short)gate.GateId)));
+        insert.Parameters.Add(Smallints(raised.Select(gate => (short)gate.NormalPayout)));
+        insert.Parameters.Add(Smallints(raised.Select(gate => (short)gate.Payout)));
+        insert.Parameters.Add(Smallints(raised.Select(gate => (short)gate.Badge)));
+        if (await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != raised.Count)
+        {
+            throw new InvalidOperationException($"Sicbo round {roundId}: {raised.Count} rich gates were drawn and not all were written.");
+        }
+    }
+
+    /// <summary>
+    /// The gates Tụ Phú Quý raised in round <paramref name="roundId"/>, ascending by gate — what the close wrote, which is what
+    /// the settlement pays and what the frames tell. Empty for a round of a version that raises none, and for one closed before
+    /// any rose. Read, never redrawn: a host that restarts mid-round settles the gates the round already has.
+    /// </summary>
+    public async Task<IReadOnlyList<RaisedGate>> ReadRichGatesAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var read = dataSource.CreateCommand(
+            """
+            SELECT gate, normal_payout, payout, badge
+              FROM game.sicbo_round_rich_gate
+             WHERE round_id = $1
+             ORDER BY gate
+            """);
+        read.Parameters.Add(Bigint(roundId));
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var raised = new List<RaisedGate>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            raised.Add(new RaisedGate(
+                reader.GetInt16(0),
+                reader.GetInt16(1),
+                reader.GetInt16(2),
+                (GateBonusBadge)reader.GetInt16(3)));
+        }
+
+        return raised;
     }
 
     /// <summary>The close's UPDATE (1 → 2), laying <paramref name="steered"/> when given; it must touch the round the close locked.</summary>
@@ -682,7 +782,22 @@ public sealed class SicboRoundStore(NpgsqlDataSource dataSource, PostgresLedger 
             }
         }
 
-        var outcome = RoundRules.Settle(bets, round.Draw.Dice, round.Draw.Bonus);
+        // What Tụ Phú Quý raised, as the CLOSE wrote it: read here, never redrawn, so the settlement pays what the table was
+        // told and a host that restarted mid-round pays the same (docs/cong/go88/THIET-KE-SICBO-SUPER.md §4.8). No rows for
+        // a version that raises none.
+        var raised = new List<RaisedGate>();
+        await using (var command = context.CreateCommand(
+            "SELECT gate, normal_payout, payout, badge FROM game.sicbo_round_rich_gate WHERE round_id = $1 ORDER BY gate"))
+        {
+            command.Parameters.Add(Bigint(roundId));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                raised.Add(new RaisedGate(reader.GetInt16(0), reader.GetInt16(1), reader.GetInt16(2), (GateBonusBadge)reader.GetInt16(3)));
+            }
+        }
+
+        var outcome = RoundRules.Settle(bets, round.Draw.Dice, round.Draw.Bonus, raised);
 
         // The bets and the positions are two records of one set of stakes: they agree player by player, or nothing is paid.
         if (outcome.Players.Count != positions.Count

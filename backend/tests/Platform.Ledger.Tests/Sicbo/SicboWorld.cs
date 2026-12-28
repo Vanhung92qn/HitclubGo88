@@ -20,11 +20,11 @@ internal sealed class SicboWorld
 {
     public const long MinimumStake = 1_000;
 
-    private SicboWorld(TestDatabase db, short gameId, IConfiguration? configuration)
+    private SicboWorld(TestDatabase db, short gameId, IConfiguration? configuration, IRandomSource? richGateDraws)
     {
         Db = db;
         Variant = SicboVariants.Of(gameId);
-        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, gameId, configuration);
+        Store = new SicboRoundStore(db.App, db.Ledger, TimeProvider.System, gameId, configuration, richGateDraws);
         Players = new TaiXiuWorld(db);
     }
 
@@ -44,11 +44,16 @@ internal sealed class SicboWorld
     public TaiXiuWorld Players { get; }
 
     /// <param name="gameId">The version whose rounds these are; Tài Phú's when none.</param>
+    /// <param name="richGateDraws">A scripted source for Tụ Phú Quý, to settle an exact raised rate; the real one when none.</param>
     public static async Task<SicboWorld> CreateAsync(
-        TestDatabase db, CancellationToken cancellationToken, IConfiguration? configuration = null, short gameId = SicboVariants.TaiPhuGameId)
+        TestDatabase db,
+        CancellationToken cancellationToken,
+        IConfiguration? configuration = null,
+        short gameId = SicboVariants.TaiPhuGameId,
+        IRandomSource? richGateDraws = null)
     {
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(gameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new SicboWorld(db, gameId, configuration);
+        return new SicboWorld(db, gameId, configuration, richGateDraws);
     }
 
     public static RoundDraw Draw(Dice dice, RoundBonus? bonus = null) =>
@@ -167,4 +172,48 @@ internal sealed class SicboWorld
                              (extract(epoch FROM ends_at - settles_at) * 1000)::bigint)
               FROM game.sicbo_round WHERE id = {roundId}
             """);
+}
+
+/// <summary>
+/// A source that makes Tụ Phú Quý raise exactly the gates named, each to the step named, and no other gate — so a test
+/// can settle an exact rate. <see cref="GateBonusDraw.Draw"/> asks it once per ELIGIBLE gate, ascending, and once more
+/// for the step whenever that chance hit; the counter wraps after the last eligible gate, so one instance scripts round
+/// after round the same way.
+/// </summary>
+internal sealed class RaisingGates(params (int Gate, GateBonusBadge Badge)[] wanted) : IRandomSource
+{
+    private static readonly int[] Eligible =
+        [.. Gates.All.Where(gate => GateBonusOdds.Super.ChanceOf(gate.Id) > 0).Select(gate => gate.Id)];
+
+    private int asked;
+    private GateBonusBadge step = GateBonusBadge.None;
+
+    public int NextBelow(int exclusiveMax)
+    {
+        if (exclusiveMax != 10_000)
+        {
+            // The step, against this version's weights: the first value inside the band of the step this gate was given.
+            var weights = GateBonusOdds.Super.Weights;
+            var pick = 0;
+            for (var i = 0; i < GateBonusSteps.All.Count && GateBonusSteps.All[i] != step; i++)
+            {
+                pick += weights[i];
+            }
+
+            return pick;
+        }
+
+        var gate = Eligible[asked];
+        asked = (asked + 1) % Eligible.Length;
+        foreach (var (wantedGate, badge) in wanted)
+        {
+            if (wantedGate == gate)
+            {
+                step = badge;
+                return 0;
+            }
+        }
+
+        return 9_999;
+    }
 }

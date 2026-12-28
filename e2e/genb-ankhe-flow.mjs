@@ -618,6 +618,9 @@ async function attach(context, page) {
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 }
 const cc30 = (direction, ev, from = 0) => rec.cc30.filter((m, i) => i >= from && m.direction === direction && m.ev === ev);
+// The commands the page sent, each counted once: an answer slower than about two seconds makes the client send the same command again
+// under the same commandId, and the server answers it from the step it already wrote.
+const commandsSent = (request, from) => new Set(cc30('out', request, from).map((m) => m.data?.commandId)).size;
 const ev = (page, fn, arg) => page.evaluate(fn, arg);
 const slot = async (page) => {
   const screen = await ev(page, () => window.__slot.ankhe());
@@ -649,6 +652,9 @@ function versionLadder() {
       broken.push({ atMs: told.atMs, why: 'a step with no id or no version', id: step?.id ?? null, version: step?.version ?? null });
       continue;
     }
+    // A command sent twice is answered twice with one step: the client drops the second itself, its gameCommandId already cleared
+    // (T321/gameStateSlot.js:1168-1187), so only another version is a gap.
+    if (cur && cur.id === step.id && step.version === cur.version) continue;
     if (cur && cur.id === step.id && step.version !== cur.version + 1) {
       broken.push({ atMs: told.atMs, id: step.id, was: cur.version, now: step.version });
     }
@@ -768,7 +774,11 @@ async function spinThrough(page, label, watchReels = true) {
 }
 
 // The coins the server has answered since <from>, oldest first.
-const miniResults = (from) => cc30('in', STATE_UPDATED, from).map(stepOf).map((f) => f?.lastEvent?.miniGameResult).filter(Boolean);
+const miniResults = (from) => {
+  const byVersion = new Map();
+  for (const step of cc30('in', STATE_UPDATED, from).map(stepOf)) if (step?.lastEvent?.miniGameResult) byVersion.set(step.version, step.lastEvent.miniGameResult);
+  return [...byVersion.values()];
+};
 
 // 🔴 Back in with the board half open. The client reads t.lastEvent and then miniGameResult / freeSpinResult / normalSpinResult
 // (T523/DataStore9998b.js:19-46): a resume frame carrying none of the three throws on undefined.type and the scene dies on the way
@@ -934,7 +944,7 @@ async function main() {
       }
     }
     // A free spin's own Scatters add more, so the count is at least the bird's: read the books, not a fixed number.
-    const freeRequests = cc30('out', FREE_REQUEST, freeFrom).length;
+    const freeRequests = commandsSent(FREE_REQUEST, freeFrom);
     const stalled = played ? null : await slot(page).catch(() => null);
     if (stalled) console.log('the free game stood still —', JSON.stringify({ directors: stalled.directors, tables: stalled.tables }));
     const panel = await until(async () => { const s = await slot(page); return s?.totalWinPanel ? s.totalWinPanel : null; }, played ? 90_000 : 5_000);
@@ -969,18 +979,18 @@ async function main() {
         return coins.some((coin) => !coin.opened) ? coins : null;
       }, 20_000, 250);
       if (!shut || shut === 'the session is finished') break;
-      const asked = cc30('out', MINI_REQUEST, miniFrom).length;
+      const asked = commandsSent(MINI_REQUEST, miniFrom);
       const pressedCoin = await ev(page, () => window.__slot.pressCoin());
       if (!pressedCoin.pressed) { picks.push(pressedCoin); break; }
       // The tap that is followed by leaving: paused as soon as its request is out, the client asks for no other coin. The socket
       // still carries the answers, and the recorder reads them.
       const leaving = !cameBack;
       if (leaving) {
-        await until(() => cc30('out', MINI_REQUEST, miniFrom).length > asked, 30_000, 50);
+        await until(() => commandsSent(MINI_REQUEST, miniFrom) > asked, 30_000, 50);
         await ev(page, () => cc.director.pause());
-        await until(() => miniResults(miniFrom).length === cc30('out', MINI_REQUEST, miniFrom).length, 15_000, 200);
+        await until(() => miniResults(miniFrom).length === commandsSent(MINI_REQUEST, miniFrom), 15_000, 200);
       }
-      const answered = await until(() => (cc30('out', MINI_REQUEST, miniFrom).length > asked
+      const answered = await until(() => (commandsSent(MINI_REQUEST, miniFrom) > asked
         ? cc30('in', STATE_UPDATED, miniFrom).map(stepOf).filter((s) => s?.lastEvent?.miniGameResult).pop() : null), 30_000, 200);
       picks.push({ index: pressedCoin.index, result: answered?.lastEvent?.miniGameResult ?? null });
       // 7a. With the board half open, come back in: the resume frame of a mini pick, which is where a slot of this family dies. A board
@@ -996,8 +1006,8 @@ async function main() {
     const won = popBooks?.won ?? 0;
     // Every coin opened, as the wire has it: one request each, one miniGameResult each, the jackpot named on the last - whose frame
     // reaches the page after the books say the session is finished.
-    await until(() => miniResults(miniFrom).length >= cc30('out', MINI_REQUEST, miniFrom).length, 15_000, 200);
-    const taps = cc30('out', MINI_REQUEST, miniFrom).length;
+    await until(() => miniResults(miniFrom).length >= commandsSent(MINI_REQUEST, miniFrom), 15_000, 200);
+    const taps = commandsSent(MINI_REQUEST, miniFrom);
     const opens = miniResults(miniFrom);
     const lastPick = opens[opens.length - 1] ?? null;
     // The cutscene turns its node on before it fills its amount: keep the last amount it showed and wait for the pop.

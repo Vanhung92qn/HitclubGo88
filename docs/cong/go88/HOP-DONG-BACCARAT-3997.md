@@ -287,10 +287,10 @@ Thân khung bàn (`GW97:153-361` `makeScriptResume`, `GW97:626-806` `makeScriptJ
 | `rob` | chuỗi | dải mức cược, `minBet` là mục đầu (§5) |
 | `gr` | chuỗi | tỉ lệ cửa, **theo thứ tự**, 5 mục: `"1:15,1:1,1:9,1:0.95,1:15"` (§7.1) |
 | `er` | bất kỳ khác rỗng | 🔴 `GW:451-461` đòi `mxa && gr && er` **đều** thật thì mới cập nhật bảng trả |
-| `mxa` | chuỗi | trần mỗi cửa: `"cửa:trần,…"`; `_getMaxBet` lấy **mục lớn nhất** làm `maxBet` chung |
+| `mxa` | chuỗi | trần mỗi cửa: `"cửa:trần,…"`, **xu nguyên** (`_getMaxBet` không nhân 100, và lấy **mục lớn nhất** làm `maxBet` chung) |
 | `tbds` | chuỗi | tiền mỗi cửa của cả bàn: `"cửa:tiền100[:số người],…"` |
-| `rh` | chuỗi | lịch sử kết quả, danh sách id cửa thắng ngăn bằng `,` (§8) |
-| `lhr` | chuỗi | kết quả mới nhất cho popup thống kê: `"rs,pair,score"` (`GW:304-316`) |
+| `rh` | chuỗi | lịch sử kết quả, id cửa thắng ngăn bằng `,`, **mới nhất trước** (`TH:29-48` xếp từ `rh[length−1]` sang trái, `rh[0]` là ô nảy); client vẽ tối đa 12 (§10.3) |
+| `lhr` | chuỗi | kết quả mới nhất: `"rs,pair,score"` (`GW:304-316`). 🔴 Client **không đọc nội dung** — `BTAnalytics_v2.js:70-84` vứt tham số và gọi lại REST thống kê; ô này chỉ là cái hích. Chưa có ván nào kết thúc thì bỏ hẳn |
 | `le` | đối tượng | biến động người và cược của người khác (§7.2) |
 | `gv` | chuỗi | phiên bản game hiện ở góc màn hình; rỗng được |
 
@@ -321,15 +321,15 @@ người mới vào) và `le.cps`.
 | `pi` | chuỗi | chính mình: `"id:tên:avatar:tiền100:uenv:"` |
 | `version`, `cs`, `st`, `nt`, `svt`, `clt`, `gn` | | như khung bàn |
 | `pbds` | chuỗi | tiền mình đã cược mỗi cửa: `"cửa:tiền100,…"` |
-| `ttbam` | số | tổng tiền mình đã cược trong ván (đơn vị 100) |
+| `ttbam` | số | tổng tiền mình đã cược trong ván — 🔴 **xu nguyên**, không chia 100 (`BettingStateBacarat.js:191-196` in thẳng `convertNumberToK(t)`) |
 | `gc` | số | cửa được bóp bài: **2** bóp Nhà Con, **4** bóp Nhà Cái (`NAN:71-79`) |
 | `cif` | chuỗi | bài của ván (§8.1) |
 | `gwrs` | chuỗi | id cửa thắng, ngăn `,`; hoà thì gửi `"3"` — client tự thêm `",2,4"` (`FIN:65-124`) |
 | `tbrs` | chuỗi | tiền trả mỗi cửa của cả bàn: `"cửa:tiền100,…"` |
 | `brs` | chuỗi | tiền mình được mỗi cửa: `"cửa:tiền100,…"` |
-| `pwrs` | chuỗi | người khác được bao nhiêu: `"id:được100[:hoàn100],…"` |
-| `wam` | số | mình được bao nhiêu (100) |
-| `tam` | số | mình được hoàn bao nhiêu (100) |
+| `pwrs` | chuỗi | **người khác** được bao nhiêu: `"id:được100[:hoàn100],…"`; 🔴 không ghi dòng của chính mình (`GW:154` bỏ qua `contextPlayerId`, phần của mình đi bằng `wam`/`tam`) |
+| `wam` | số | mình được bao nhiêu — 🔴 **xu nguyên** (`GW:143-174` nhân 100 cho `pwrs` nhưng lấy `wam`/`tam` nguyên; cả hai vào chung `showWonAmountFor`, `FIN:126-140`) |
+| `tam` | số | mình được hoàn bao nhiêu — 🔴 **xu nguyên**, như `wam` |
 | `prd` | chuỗi | chi tiết cược từng người: `"<id>:<cửa>\|<tiền>;<cửa>\|<tiền>,…"` (`FIN:65-124`) |
 | `commandId` | chuỗi | chỉ ở khung riêng tư trả lời một lệnh |
 
@@ -355,7 +355,16 @@ client **nhân lại 100**. Nên mọi ô tiền của khung là `xu / 100`.
 🔴 Hệ quả: mọi số tiền phải chia hết cho 100. Mức cược nhỏ nhất 1 000 và mọi tỉ lệ (2 · 1,95 · 10 · 16) cho bội của
 100, nên điều này tự đúng — nhưng mọi bản vá bảng trả phải kiểm lại.
 
-Riêng `bettingDetails` **đi lên** thì là **xu nguyên** (`BGM` dựng từ giá trị chip), không chia 100.
+🔴 **Năm ô KHÔNG chia 100**, nằm ngay cạnh những ô có chia:
+
+| Ô | Vì sao | Nguồn |
+|---|---|---|
+| `mxa` | `_getMaxBet` không nhân | `GW:204-217` |
+| `rob` | khay chip là xu nguyên | `GW:525-526` |
+| `ttbam` | in thẳng `convertNumberToK(t)` | `BettingStateBacarat.js:191-196` |
+| `wam`, `tam` | `_parseWinnerResult` nhân 100 cho `pwrs` nhưng **không** cho hai ô này | `GW:143-174` |
+
+Riêng `bettingDetails` **đi lên** cũng là **xu nguyên** (`BGM` dựng từ giá trị chip).
 
 ---
 
@@ -369,9 +378,16 @@ Riêng `bettingDetails` **đi lên** thì là **xu nguyên** (`BGM` dựng từ 
 | `history/getLastResult` | popup thống kê | 🔴 **công khai** — `scripts/T256/serviceRest.js` hàm `get` không gắn token |
 | `history/getUserHistory` | popup lịch sử cược (`PH:112-183`) | có token |
 | `action/3997/getTopWinnersInfo` | bảng xếp hạng | có token |
-| `action/3997/getTablePlayers` | danh sách người trong phòng (`GSB:136-160`, POST `{playerId, currPage, pageSize}`) | có token |
+| `action/3997/getTablePlayers` | danh sách người trong bàn, chia trang (§10.4) | có token |
 | `jackpothistory/rng` | **không dùng** — game không có hũ | — |
 | `history/update-settings` | popup "giữ lịch sử bao lâu" — cửa cc30 đã trả lời chung | có token |
+
+🔴 **3997 không gọi `history/getStatisticHistory`** (hỏi 28/12). `TableHistory3997.js:20` lấy
+`gameConfig.API_URL.STATISTIC`; `Config3997.js:22` kế thừa `T128/ConfigBacarat` và không khai `API_URL`;
+`ConfigBacarat.js:39-41` đặt `STATISTIC: "history/getStatisticBaccarat"`, và `ConfigBacarat.js:77` trộn bằng
+`BTBaseConfig.js:212-225` — chỉ điền khoá con mà con thiếu (`o[s] = o[s] || a[s]`), nên con luôn thắng.
+`history/getStatisticHistory` của `BTBaseConfig.js:157` bị đè mất. Quét cả bundle `ktek_rng_3997`: đúng
+**một** chuỗi `history/…`, là `history/getStatisticBaccarat`.
 
 ### 10.1 `getUserHistory`
 
@@ -393,6 +409,21 @@ Riêng `bettingDetails` **đi lên** thì là **xu nguyên** (`BGM` dựng từ 
 `TH:134-152` đổi mỗi mục của `rh` thành một khung ảnh: 4 → khung 0, 2 → khung 2, 3 → khung 1, 6 → khung 3.
 Tức `rh` mang **id cửa thắng chính** (2 Con, 4 Cái, 3 Hòa), không mang cửa đôi.
 
+### 10.4 `getTablePlayers` — danh sách người trong bàn, CHIA TRANG
+
+🔴 Đo lại 28/12 bằng chơi thử: bản này **có** gọi `action/3997/getTablePlayers`. Danh sách người không nằm
+trong bundle mà là `scripts/T200/BTPopupListUser.js` dùng chung, gắn ở `R3997L` nút `Game/Right/ListUserPopupNode`.
+Luồng: `BTPopupListUser.js:136-151` `show()` → `:129-134` `_fetchFirstTime()` bắn `CALL_API_GET_PLAYER_LIST` →
+`BTDirector.js:890-901` → `BTGameState.js:2030-2050` POST thân `{playerId, currPage, pageSize}`.
+
+Trả `data.{currPage, totalPage, players}` — **không** phải `{totalHits, players}` của Kim Tài 3971.
+`GameWriterBacarat.js:926-953` lấy `min(currPage, totalPage)` và **bỏ cả câu trả lời** khi `currPage` thiếu hay bằng 0.
+`players` là chuỗi ghép phẩy `id:tên:avatar:phần-trăm:` — đúng `BaccaratFrames.Seats`, cũng là thứ `_parsePlayerByStr`
+(`GameWriterBacarat.js:111-120`) đọc cho ô `ps` của khung bàn. Client tự bỏ dòng của chính mình và những người đã ngồi.
+
+**Chia trang thật**: mở danh sách xin trang 1, cuộn tới đáy xin trang kế (`BTPopupListUser.js:115-122`).
+Cỡ trang mặc định 15 (`BTBaseConfig.js:164-168` `DEFAULT_NUMBER_PLAYER_ON_LIST`). Khác Kim Tài: 3971 luôn đọc lại từ đầu.
+
 ---
 
 ## 11. Bàn đông người
@@ -406,3 +437,17 @@ danh sách người, chat và đuôi chat qua deploy. Bản này khai: dịch v�
 
 `GW:187-203` `_setupPlayerList`: ghế 1 luôn là chính mình; những người khác nhận ghế 2… theo thứ tự trong `ps`.
 Ai có ghế > `MAX_SEAT` thì client coi là "đứng" và không vẽ (`GW:143-177`, `GW:859-907`).
+
+### 11.1 🔴 Một nút của cảnh mang ký tự điều khiển trong tên
+
+Số người đang xem nằm ở nhãn `txt` của nút `extendPlayers`. Nút cha của nó tên là
+`extendPlayers<BS>Parent` — `<BS>` là U+0008, viết trong `R3997L.fire` dưới dạng `"extendPlayers\bParent"`.
+Ký tự này **không hiện** khi in cây cảnh ra màn hình hay ra tệp, nên đọc cây thấy `extendPlayersParent`
+rồi gõ lại đúng như vậy thì `getChildByName` trả `null`. Trong bài chơi thử, tìm nút theo **tên riêng của nó**
+(`extendPlayers`) rồi ghi lại đường dẫn tìm được, đừng đi theo đường dẫn chép tay.
+
+### 11.2 🔴 `game.baccarat_round.steered` không phải bằng chứng của lệnh đặt kết quả
+
+`BaccaratRoundStore.CloseAsync`: nếu bài chia lúc MỞ ván **đã** đúng lớp mà người vận hành đặt thì bài đó đứng nguyên,
+`steered` vẫn **false**, nhưng dòng lệnh vẫn được đánh dấu đã dùng. Muốn chứng minh lệnh đã ăn thì đọc
+`game.baccarat_result_override`: `status = 2` và `applied_round_id` chính là ván đó.

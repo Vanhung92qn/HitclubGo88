@@ -203,6 +203,12 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
         control: { label: 'Sicbo Dragon (Hitclub/Go88)', icon: 'cube', portalGame: 2407 },
         render: (page) => <SicboPage key={2407} gameId={2407} onExpired={page.onExpired} />,
       },
+      // The gen-B portals' other version, ktrng_3932 (docs/cong/go88/HOP-DONG-SICBO-SUPER.md): only where their hosts serve it.
+      {
+        view: 'sicbo3407',
+        control: { label: 'Sicbo Super (Hitclub/Go88)', icon: 'cube', portalGame: 3407 },
+        render: (page) => <SicboPage key={3407} gameId={3407} onExpired={page.onExpired} />,
+      },
     ],
   },
   {
@@ -218,7 +224,15 @@ export const GAME_BLOCKS: readonly GameBlock[] = [
   },
   {
     name: 'Baccarat',
-    pages: [{ view: 'baccarat', control: { label: 'Baccarat', icon: 'cube' }, render: (page) => <BaccaratPage onExpired={page.onExpired} /> }],
+    pages: [
+      { view: 'baccarat', control: { label: 'Baccarat Kim Tài', icon: 'cube' }, render: (page) => <BaccaratPage key={420} gameId={420} onExpired={page.onExpired} /> },
+      // The gen-B portals' version, ktrng_3997 (docs/cong/go88/HOP-DONG-BACCARAT-3997.md): only where their hosts serve it.
+      {
+        view: 'baccarat2420',
+        control: { label: 'Baccarat (Hitclub/Go88)', icon: 'cube', portalGame: 2420 },
+        render: (page) => <BaccaratPage key={2420} gameId={2420} onExpired={page.onExpired} />,
+      },
+    ],
   },
   {
     name: 'Keno',

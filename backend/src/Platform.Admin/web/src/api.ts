@@ -3955,7 +3955,17 @@ export interface Cc30SlotSessionLine {
   source: number
   finished: boolean
   pops: number
+  /** A gamble round, not a spin: its own session, staked at what the player put up (V1057). */
+  gamble: boolean
   at: string
+}
+
+// What the version's gamble took and gave back over the period (V1057). It pays back every coin it takes, so it is counted apart
+// from the spins: bySource, days and players are the SPINS alone, and the return is read off them.
+export interface Cc30SlotGamble {
+  rounds: number
+  bet: number
+  won: number
 }
 
 export interface Cc30SlotBoard {
@@ -3971,6 +3981,7 @@ export interface Cc30SlotBoard {
     live: Cc30SlotLivePlayer[]
     orders: Cc30SlotOrderLine[]
     recent: Cc30SlotSessionLine[]
+    gamble: Cc30SlotGamble
   }
 }
 

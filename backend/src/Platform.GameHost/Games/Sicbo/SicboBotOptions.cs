@@ -21,6 +21,12 @@ internal sealed class SicboBotOptions
     /// </summary>
     public const string DragonSection = "Sicbo:Dragon:Bots";
 
+    /// <summary>
+    /// Sicbo Super's section (3407): a third table in the same host, switched apart from the other two
+    /// (compose's <c>Sicbo__Super__Bots__Enabled</c>).
+    /// </summary>
+    public const string SuperSection = "Sicbo:Super:Bots";
+
     public const string EnabledKey = Section + ":Enabled";
     public const string ChatEnabledKey = Section + ":ChatEnabled";
     public const string ChatPerMinuteKey = Section + ":ChatPerMinute";

@@ -354,8 +354,8 @@ public sealed class GenerationBBannerTests
             Assert.Contains(tiles, tile => tile.Value);
         }
 
-        // Every tile of the real capture that a banner may lead to: 76 shared ids, less the ten of gameremove among them and Chắn's.
-        Assert.Equal(65, offered.Count);
+        // Every tile of the real capture that a banner may lead to: 76 shared ids, less the nine of gameremove among them and Chắn's.
+        Assert.Equal(66, offered.Count);
         Assert.All(seen, count => Assert.True(count >= 76, $"only {count} tiles"));
     }
 

@@ -1,0 +1,3750 @@
+[
+  [
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "11;168"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 168,
+            "winScatterAmount": 420000
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "2",
+                "44",
+                "9",
+                "55",
+                "66",
+                "44",
+                "44",
+                "33",
+                "44",
+                "55",
+                "44",
+                "A",
+                "55",
+                "7",
+                "33"
+              ],
+              "winAmount": 250000,
+              "payLines": [
+                "44;250000.00;4;2;50"
+              ],
+              "scatter": [
+                "11;168"
+              ],
+              "winScatterCredit": 168,
+              "winScatterAmount": 420000
+            },
+            "commandId": "cb302af4af314e979817e2938f0adc43"
+          },
+          "id": "0e4b75b1-2c6d-4d23-98a2-7b3fbc12e348",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "cb302af4af314e979817e2938f0adc43",
+          "version": 1,
+          "betId": "55",
+          "winAmount": 250000,
+          "normalGameMatrix": [
+            "2",
+            "44",
+            "9",
+            "55",
+            "66",
+            "44",
+            "44",
+            "33",
+            "44",
+            "55",
+            "44",
+            "A",
+            "55",
+            "7",
+            "33"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;250000.00;4;2;50"
+          ],
+          "normalGameWinAmount": 250000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5000440",
+            "TL_JP_5_MAJOR;50000220",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000",
+            "TL_JP_7_MINI;5000000",
+            "TL_JP_7_MINOR;50000000",
+            "TL_JP_7_MAJOR;500000000",
+            "TL_JP_7_GRAND;5000000000",
+            "TL_JP_8_MINI;12500000",
+            "TL_JP_8_MINOR;125000000",
+            "TL_JP_8_MAJOR;1250000000",
+            "TL_JP_8_GRAND;12500000000"
+          ],
+          "updateTrialBet": 220000
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "11;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 38,
+            "winScatterAmount": 95000
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "7",
+                "55",
+                "9",
+                "44",
+                "44",
+                "44",
+                "9",
+                "K",
+                "55",
+                "44",
+                "66",
+                "A",
+                "66",
+                "66",
+                "33"
+              ],
+              "scatter": [
+                "11;38"
+              ],
+              "winScatterCredit": 38,
+              "winScatterAmount": 95000
+            },
+            "commandId": "98a66b701121453b8732bbe0243b5524"
+          },
+          "id": "63133252-6017-4958-b190-ad0083e37e97",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "98a66b701121453b8732bbe0243b5524",
+          "version": 1,
+          "betId": "55",
+          "normalGameMatrix": [
+            "7",
+            "55",
+            "9",
+            "44",
+            "44",
+            "44",
+            "9",
+            "K",
+            "55",
+            "44",
+            "66",
+            "A",
+            "66",
+            "66",
+            "33"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5000880",
+            "TL_JP_5_MAJOR;50000440",
+            "TL_JP_5_GRAND;500000880",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "66",
+                "33",
+                "A",
+                "A",
+                "44",
+                "8",
+                "A",
+                "33",
+                "33",
+                "66",
+                "33",
+                "K",
+                "33",
+                "2",
+                "66"
+              ],
+              "bonusGame": 1,
+              "scatter": [
+                "2;68",
+                "3;18",
+                "6;38"
+              ],
+              "winScatterCredit": 124,
+              "winScatterAmount": 310000
+            },
+            "commandId": "7d4164c33b534bd09d198e570aa72db0"
+          },
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "7d4164c33b534bd09d198e570aa72db0",
+          "version": 1,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 12,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 4
+            },
+            "commandId": "4987d98cc5174cb291c4a81a8df149af"
+          },
+          "bonusGameMatrix": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "4987d98cc5174cb291c4a81a8df149af",
+          "version": 2,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 11,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 1
+            },
+            "commandId": "18252d5343f24e91828b59c9e33ec5b5"
+          },
+          "bonusGameMatrix": [
+            4,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "18252d5343f24e91828b59c9e33ec5b5",
+          "version": 3,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 10,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 1
+            },
+            "commandId": "c96bc26f014b4e27a859c054492d9e73"
+          },
+          "bonusGameMatrix": [
+            4,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "c96bc26f014b4e27a859c054492d9e73",
+          "version": 4,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 9,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 4
+            },
+            "commandId": "2c7c7930001647acb7dc37300875a48c"
+          },
+          "bonusGameMatrix": [
+            4,
+            1,
+            1,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "2c7c7930001647acb7dc37300875a48c",
+          "version": 5,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 8,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 3
+            },
+            "commandId": "113b801f53a04009b942acaa72323283"
+          },
+          "bonusGameMatrix": [
+            4,
+            1,
+            1,
+            4,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "113b801f53a04009b942acaa72323283",
+          "version": 6,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 7,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 3
+            },
+            "commandId": "96bae9cecb504284a7bef3d318018d44"
+          },
+          "bonusGameMatrix": [
+            4,
+            1,
+            1,
+            4,
+            3,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "96bae9cecb504284a7bef3d318018d44",
+          "version": 7,
+          "betId": "55",
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameRemain": 1,
+          "bonusGameTotal": 1,
+          "bonusPlayRemain": 6,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;68",
+              "3;18",
+              "6;38"
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 124,
+            "winScatterAmount": 310000
+          },
+          "lastEvent": {
+            "bonusGameResult": {
+              "symbolMini": 1,
+              "jackpotId": "TL_JP_5_MINI",
+              "jackpot": 503300
+            },
+            "commandId": "2c21a2828cd24c03806fff2419f81186"
+          },
+          "bonusGameMatrix": [
+            4,
+            1,
+            1,
+            4,
+            3,
+            3,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "bonusGameTableFormat": [
+            3,
+            3,
+            3,
+            3
+          ],
+          "id": "ea2309b4-621f-4c86-add1-5a380e5f8daf",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "2c21a2828cd24c03806fff2419f81186",
+          "version": 8,
+          "betId": "55",
+          "winAmount": 503300,
+          "winJackpotAmount": 503300,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "A",
+            "A",
+            "44",
+            "8",
+            "A",
+            "33",
+            "33",
+            "66",
+            "33",
+            "K",
+            "33",
+            "2",
+            "66"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "bonusGameTotal": 1,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJplWin": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;503300",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ],
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;500000",
+            "TL_JP_5_MINOR;5001320",
+            "TL_JP_5_MAJOR;50000660",
+            "TL_JP_5_GRAND;500001320",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "freeSpinOption": [
+              1,
+              2
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "K",
+                "44",
+                "A",
+                "44",
+                "A",
+                "A",
+                "44",
+                "A",
+                "A",
+                "66",
+                "2",
+                "55",
+                "44",
+                "2",
+                "A"
+              ],
+              "freeSpinOption": [
+                1,
+                2
+              ],
+              "winAmount": 75000,
+              "payLines": [
+                "44;75000.00;3;2;15"
+              ],
+              "scatter": [
+                "2;168",
+                "4;8",
+                "5;8",
+                "7;68",
+                "8;18",
+                "14;18"
+              ],
+              "winScatterCredit": 288,
+              "winScatterAmount": 720000
+            },
+            "commandId": "adb595e0ee1c442dac4eb3ad005d7366"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "adb595e0ee1c442dac4eb3ad005d7366",
+          "version": 1,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000
+          },
+          "lastEvent": {
+            "freeGameOptionResult": {
+              "freeSpin": 6,
+              "freeGameType": 2,
+              "scatter": [
+                "2;168",
+                "4;8",
+                "5;8",
+                "7;68",
+                "8;18",
+                "14;18"
+              ]
+            },
+            "commandId": "68bb72cef92840cd924accec8ca21ee3"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "68bb72cef92840cd924accec8ca21ee3",
+          "version": 2,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameRemain": 6,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "scatter1": [
+              "13;288"
+            ],
+            "scatter2": [
+              "3;576",
+              "6;576"
+            ],
+            "sumScatterInfo": "288;288;1152",
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000,
+            "freeGameRealPlay": 1
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "topUp": {
+                "matrix": [
+                  "10",
+                  "10",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "10",
+                  "10",
+                  "10",
+                  "10",
+                  "A1",
+                  "A"
+                ],
+                "scatter": [
+                  "2;168",
+                  "4;8",
+                  "5;8",
+                  "7;68",
+                  "8;18",
+                  "14;18"
+                ],
+                "scatter1": [
+                  "13;288"
+                ],
+                "scatter2": [
+                  "3;576",
+                  "6;576"
+                ],
+                "sumScatterInfo": "288;288;1152",
+                "freeGameRealPlay": 1
+              }
+            },
+            "commandId": "b49fabd46dee4899a4a3e82a0e4be523"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "b49fabd46dee4899a4a3e82a0e4be523",
+          "version": 3,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameRemain": 5,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "10",
+            "10",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "10",
+            "10",
+            "10",
+            "10",
+            "A1",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "scatter1": [
+              "13;288"
+            ],
+            "scatter2": [
+              "3;576",
+              "6;576"
+            ],
+            "sumScatterInfo": "288;288;1152",
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000,
+            "freeGameRealPlay": 2
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "topUp": {
+                "matrix": [
+                  "10",
+                  "10",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "10",
+                  "10",
+                  "10",
+                  "10",
+                  "A",
+                  "A"
+                ],
+                "scatter": [
+                  "2;168",
+                  "4;8",
+                  "5;8",
+                  "7;68",
+                  "8;18",
+                  "14;18"
+                ],
+                "scatter1": [
+                  "13;288"
+                ],
+                "scatter2": [
+                  "3;576",
+                  "6;576"
+                ],
+                "sumScatterInfo": "288;288;1152",
+                "freeGameRealPlay": 2
+              }
+            },
+            "commandId": "dea9373d1ca043539fdc0e0064a9c7b3"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "dea9373d1ca043539fdc0e0064a9c7b3",
+          "version": 4,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameRemain": 4,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "10",
+            "10",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "10",
+            "10",
+            "10",
+            "10",
+            "A",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "scatter1": [
+              "13;288"
+            ],
+            "scatter2": [
+              "3;576",
+              "6;576"
+            ],
+            "sumScatterInfo": "288;288;1152",
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000,
+            "freeGameRealPlay": 3
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "topUp": {
+                "matrix": [
+                  "10",
+                  "10",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "10",
+                  "10",
+                  "10",
+                  "10",
+                  "A1",
+                  "A"
+                ],
+                "scatter": [
+                  "2;168",
+                  "4;8",
+                  "5;8",
+                  "7;68",
+                  "8;18",
+                  "14;18"
+                ],
+                "scatter1": [
+                  "13;288"
+                ],
+                "scatter2": [
+                  "3;576",
+                  "6;576"
+                ],
+                "sumScatterInfo": "288;288;1152",
+                "freeGameRealPlay": 3
+              }
+            },
+            "commandId": "a289eddecae34648b4b5bcf19de33459"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "a289eddecae34648b4b5bcf19de33459",
+          "version": 5,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameRemain": 3,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "10",
+            "10",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "10",
+            "10",
+            "10",
+            "10",
+            "A1",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "scatter1": [
+              "13;288"
+            ],
+            "scatter2": [
+              "3;576",
+              "6;576"
+            ],
+            "sumScatterInfo": "288;288;1152",
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000,
+            "freeGameRealPlay": 4
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "topUp": {
+                "matrix": [
+                  "10",
+                  "10",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "10",
+                  "10",
+                  "10",
+                  "10",
+                  "A",
+                  "A"
+                ],
+                "scatter": [
+                  "2;168",
+                  "4;8",
+                  "5;8",
+                  "7;68",
+                  "8;18",
+                  "14;18"
+                ],
+                "scatter1": [
+                  "13;288"
+                ],
+                "scatter2": [
+                  "3;576",
+                  "6;576"
+                ],
+                "sumScatterInfo": "288;288;1152",
+                "freeGameRealPlay": 4
+              }
+            },
+            "commandId": "23873812f7b143d98532602656c5000d"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "23873812f7b143d98532602656c5000d",
+          "version": 6,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameRemain": 2,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "10",
+            "10",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "10",
+            "10",
+            "10",
+            "10",
+            "A",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "scatter1": [
+              "13;288"
+            ],
+            "scatter2": [
+              "3;576",
+              "6;576",
+              "10;1728"
+            ],
+            "sumScatterInfo": "288;288;2880",
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000,
+            "freeGameRealPlay": 5
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "topUp": {
+                "matrix": [
+                  "10",
+                  "10",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "10",
+                  "A2",
+                  "10",
+                  "10",
+                  "A1",
+                  "A"
+                ],
+                "scatter": [
+                  "2;168",
+                  "4;8",
+                  "5;8",
+                  "7;68",
+                  "8;18",
+                  "14;18"
+                ],
+                "scatter1": [
+                  "13;288"
+                ],
+                "scatter2": [
+                  "3;576",
+                  "6;576",
+                  "10;1728"
+                ],
+                "sumScatterInfo": "288;288;2880",
+                "freeGameRealPlay": 5
+              }
+            },
+            "commandId": "9bd2764d7f164e4384d52e3f4f1b5e58"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "9bd2764d7f164e4384d52e3f4f1b5e58",
+          "version": 7,
+          "betId": "55",
+          "winAmount": 75000,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameRemain": 1,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "10",
+            "10",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "10",
+            "A2",
+            "10",
+            "10",
+            "A1",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "2;168",
+              "4;8",
+              "5;8",
+              "7;68",
+              "8;18",
+              "14;18"
+            ],
+            "scatter1": [
+              "0;288",
+              "1;288",
+              "9;288",
+              "11;288",
+              "12;288",
+              "13;288"
+            ],
+            "scatter2": [
+              "3;576",
+              "6;576",
+              "10;1728"
+            ],
+            "sumScatterInfo": "288;1728;2880",
+            "freeGameType": 2,
+            "extraBetOption": "5",
+            "winScatterCredit": 288,
+            "winScatterAmount": 720000,
+            "freeGameRealPlay": 6
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "topUp": {
+                "matrix": [
+                  "A1",
+                  "A1",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A2",
+                  "A",
+                  "A",
+                  "A1",
+                  "A2",
+                  "A1",
+                  "A1",
+                  "A1",
+                  "A"
+                ],
+                "winAmount": 12240000,
+                "scatter": [
+                  "2;168",
+                  "4;8",
+                  "5;8",
+                  "7;68",
+                  "8;18",
+                  "14;18"
+                ],
+                "scatter1": [
+                  "0;288",
+                  "1;288",
+                  "9;288",
+                  "11;288",
+                  "12;288",
+                  "13;288"
+                ],
+                "scatter2": [
+                  "3;576",
+                  "6;576",
+                  "10;1728"
+                ],
+                "sumScatterInfo": "288;1728;2880",
+                "jackpotInfo": "15;TL_JP_5_GRAND;500001760",
+                "freeGameRealPlay": 6
+              }
+            },
+            "commandId": "f2c2657158f3480199b1914fc927ffc4"
+          },
+          "id": "4e803fc5-3d76-456a-bc65-0a28b66eb468",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "f2c2657158f3480199b1914fc927ffc4",
+          "version": 8,
+          "betId": "55",
+          "winAmount": 512316760,
+          "winJackpotAmount": 500001760,
+          "normalGameMatrix": [
+            "K",
+            "44",
+            "A",
+            "44",
+            "A",
+            "A",
+            "44",
+            "A",
+            "A",
+            "66",
+            "2",
+            "55",
+            "44",
+            "2",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "44;75000.00;3;2;15"
+          ],
+          "normalGameWinAmount": 75000,
+          "freeGameTotal": 6,
+          "freeGameMatrix": [
+            "A1",
+            "A1",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A2",
+            "A",
+            "A",
+            "A1",
+            "A2",
+            "A1",
+            "A1",
+            "A1",
+            "A"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 12240000,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJplWin": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500001760",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ],
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;501100",
+            "TL_JP_5_MINOR;5001760",
+            "TL_JP_5_MAJOR;50000880",
+            "TL_JP_5_GRAND;500000000",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeSpinOption": [
+              1,
+              2
+            ],
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000
+          },
+          "lastEvent": {
+            "normalGameResult": {
+              "matrix": [
+                "66",
+                "33",
+                "55",
+                "66",
+                "A",
+                "A",
+                "66",
+                "A",
+                "33",
+                "A",
+                "A",
+                "44",
+                "66",
+                "66",
+                "A"
+              ],
+              "freeSpinOption": [
+                1,
+                2
+              ],
+              "winAmount": 25000,
+              "payLines": [
+                "66;25000.00;3;1;10"
+              ],
+              "scatter": [
+                "4;18",
+                "5;38",
+                "7;168",
+                "9;18",
+                "10;8",
+                "14;168"
+              ],
+              "winScatterCredit": 418,
+              "winScatterAmount": 1045000
+            },
+            "commandId": "f5ced687eca14de79be999e121057405"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "f5ced687eca14de79be999e121057405",
+          "version": 1,
+          "betId": "55",
+          "winAmount": 25000,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000
+          },
+          "lastEvent": {
+            "freeGameOptionResult": {
+              "freeSpin": 8,
+              "freeGameType": 1,
+              "scatter": [
+                "4;18",
+                "5;38",
+                "7;168",
+                "9;18",
+                "10;8",
+                "14;168"
+              ]
+            },
+            "commandId": "ae786b33303748a082f3c8662ac1ca3f"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "ae786b33303748a082f3c8662ac1ca3f",
+          "version": 2,
+          "betId": "55",
+          "winAmount": 25000,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 8,
+          "freeGameTotal": 8,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "freeGameRealPlay": 1
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "44",
+                  "44",
+                  "33",
+                  "55",
+                  "2",
+                  "33",
+                  "2",
+                  "66",
+                  "55",
+                  "55",
+                  "66",
+                  "44",
+                  "44",
+                  "33",
+                  "44"
+                ],
+                "winScatterAmount": 1045000,
+                "freeGameRealPlay": 1
+              }
+            },
+            "commandId": "a568f0eba9ef48308aad11107a921114"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "a568f0eba9ef48308aad11107a921114",
+          "version": 3,
+          "betId": "55",
+          "winAmount": 25000,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 7,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "44",
+            "44",
+            "33",
+            "55",
+            "2",
+            "33",
+            "2",
+            "66",
+            "55",
+            "55",
+            "66",
+            "44",
+            "44",
+            "33",
+            "44"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "freeGameRealPlay": 2
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "33",
+                  "2",
+                  "33",
+                  "55",
+                  "66",
+                  "44",
+                  "66",
+                  "44",
+                  "44",
+                  "44",
+                  "44",
+                  "44",
+                  "2",
+                  "33",
+                  "66"
+                ],
+                "winScatterAmount": 1045000,
+                "freeGameRealPlay": 2
+              }
+            },
+            "commandId": "2f6479b4be7b4cc98f8e2cfae320e51d"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "2f6479b4be7b4cc98f8e2cfae320e51d",
+          "version": 4,
+          "betId": "55",
+          "winAmount": 25000,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 6,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "33",
+            "2",
+            "33",
+            "55",
+            "66",
+            "44",
+            "66",
+            "44",
+            "44",
+            "44",
+            "44",
+            "44",
+            "2",
+            "33",
+            "66"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "totalScatterCredit": 418,
+            "freeGameRealPlay": 3
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "33",
+                  "33",
+                  "55",
+                  "66",
+                  "66",
+                  "33",
+                  "33",
+                  "55",
+                  "33",
+                  "33",
+                  "A1",
+                  "55",
+                  "33",
+                  "44",
+                  "33"
+                ],
+                "winAmount": 11045000,
+                "totalScatterCredit": 418,
+                "winScatterAmount": 1045000,
+                "payLines": [
+                  "33;10000000.00;5;16;250"
+                ],
+                "freeGameRealPlay": 3
+              }
+            },
+            "commandId": "6e3de1a0fd6747549db0cd07f071397d"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "6e3de1a0fd6747549db0cd07f071397d",
+          "version": 5,
+          "betId": "55",
+          "winAmount": 11070000,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 5,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "33",
+            "33",
+            "55",
+            "66",
+            "66",
+            "33",
+            "33",
+            "55",
+            "33",
+            "33",
+            "A1",
+            "55",
+            "33",
+            "44",
+            "33"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "33;10000000.00;5;16;250"
+          ],
+          "freeGameWinAmount": 11045000,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "totalScatterCredit": 418,
+            "freeGameRealPlay": 4
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "44",
+                  "2",
+                  "33",
+                  "2",
+                  "44",
+                  "33",
+                  "33",
+                  "33",
+                  "33",
+                  "55",
+                  "44",
+                  "66",
+                  "33",
+                  "55",
+                  "44"
+                ],
+                "winAmount": 262500,
+                "totalScatterCredit": 418,
+                "winScatterAmount": 1045000,
+                "payLines": [
+                  "33;262500.00;3;3;35"
+                ],
+                "freeGameRealPlay": 4
+              }
+            },
+            "commandId": "afd96a64cf38495394ff9c743057b9f0"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "afd96a64cf38495394ff9c743057b9f0",
+          "version": 6,
+          "betId": "55",
+          "winAmount": 11332500,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 4,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "44",
+            "2",
+            "33",
+            "2",
+            "44",
+            "33",
+            "33",
+            "33",
+            "33",
+            "55",
+            "44",
+            "66",
+            "33",
+            "55",
+            "44"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "33;262500.00;3;3;35"
+          ],
+          "freeGameWinAmount": 11307500,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "totalScatterCredit": 418,
+            "freeGameRealPlay": 5
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "44",
+                  "33",
+                  "44",
+                  "44",
+                  "2",
+                  "55",
+                  "55",
+                  "55",
+                  "2",
+                  "44",
+                  "2",
+                  "44",
+                  "55",
+                  "44",
+                  "66"
+                ],
+                "totalScatterCredit": 418,
+                "winScatterAmount": 1045000,
+                "freeGameRealPlay": 5
+              }
+            },
+            "commandId": "bfb16b73811d4d26a5ef8210300b298c"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "bfb16b73811d4d26a5ef8210300b298c",
+          "version": 7,
+          "betId": "55",
+          "winAmount": 11332500,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 3,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "44",
+            "33",
+            "44",
+            "44",
+            "2",
+            "55",
+            "55",
+            "55",
+            "2",
+            "44",
+            "2",
+            "44",
+            "55",
+            "44",
+            "66"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 11307500,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "totalScatterCredit": 836,
+            "freeGameRealPlay": 6
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "33",
+                  "66",
+                  "55",
+                  "2",
+                  "44",
+                  "A1",
+                  "55",
+                  "55",
+                  "33",
+                  "44",
+                  "33",
+                  "66",
+                  "33",
+                  "55",
+                  "66"
+                ],
+                "winAmount": 1745000,
+                "totalScatterCredit": 836,
+                "winScatterAmount": 1045000,
+                "payLines": [
+                  "55;75000.00;3;2;15",
+                  "33;625000.00;5;1;250"
+                ],
+                "freeGameRealPlay": 6
+              }
+            },
+            "commandId": "ea1de6e1a8fb4029be6dfba1ef807d89"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "ea1de6e1a8fb4029be6dfba1ef807d89",
+          "version": 8,
+          "betId": "55",
+          "winAmount": 13077500,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 2,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "33",
+            "66",
+            "55",
+            "2",
+            "44",
+            "A1",
+            "55",
+            "55",
+            "33",
+            "44",
+            "33",
+            "66",
+            "33",
+            "55",
+            "66"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "55;75000.00;3;2;15",
+            "33;625000.00;5;1;250"
+          ],
+          "freeGameWinAmount": 13052500,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "totalScatterCredit": 836,
+            "freeGameRealPlay": 7
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "33",
+                  "44",
+                  "44",
+                  "66",
+                  "33",
+                  "33",
+                  "55",
+                  "33",
+                  "33",
+                  "55",
+                  "66",
+                  "33",
+                  "66",
+                  "44",
+                  "44"
+                ],
+                "winAmount": 650000,
+                "totalScatterCredit": 836,
+                "winScatterAmount": 1045000,
+                "payLines": [
+                  "33;650000.00;4;4;65"
+                ],
+                "freeGameRealPlay": 7
+              }
+            },
+            "commandId": "883374061f184ca998048b0b140e8ded"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "883374061f184ca998048b0b140e8ded",
+          "version": 9,
+          "betId": "55",
+          "winAmount": 13727500,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameRemain": 1,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "33",
+            "44",
+            "44",
+            "66",
+            "33",
+            "33",
+            "55",
+            "33",
+            "33",
+            "55",
+            "66",
+            "33",
+            "66",
+            "44",
+            "44"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGamePayLines": [
+            "33;650000.00;4;4;65"
+          ],
+          "freeGameWinAmount": 13702500,
+          "isFinished": false,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ]
+        }
+      }
+    },
+    {
+      "9991": {
+        "data": {
+          "extend": {
+            "scatter": [
+              "4;18",
+              "5;38",
+              "7;168",
+              "9;18",
+              "10;8",
+              "14;168"
+            ],
+            "freeGameType": 1,
+            "extraBetOption": "5",
+            "winScatterCredit": 418,
+            "winScatterAmount": 1045000,
+            "totalScatterCredit": 1254,
+            "freeGameRealPlay": 8
+          },
+          "lastEvent": {
+            "freeGameResult": {
+              "freeGame": {
+                "matrix": [
+                  "66",
+                  "33",
+                  "2",
+                  "55",
+                  "44",
+                  "44",
+                  "33",
+                  "55",
+                  "33",
+                  "44",
+                  "2",
+                  "66",
+                  "2",
+                  "A1",
+                  "44"
+                ],
+                "winAmount": 1045000,
+                "totalScatterCredit": 1254,
+                "winScatterAmount": 1045000,
+                "jackpotInfo": "15;TL_JP_5_GRAND;500000440",
+                "freeGameRealPlay": 8
+              }
+            },
+            "commandId": "86774d4b6db649b4935fb08d7b88d0c1"
+          },
+          "id": "6d8f8c0d-6749-4d3c-be6d-bcc7c8bafa18",
+          "userId": "user167",
+          "serviceId": "9991",
+          "commandId": "86774d4b6db649b4935fb08d7b88d0c1",
+          "version": 10,
+          "betId": "55",
+          "winAmount": 514772940,
+          "winJackpotAmount": 500000440,
+          "normalGameMatrix": [
+            "66",
+            "33",
+            "55",
+            "66",
+            "A",
+            "A",
+            "66",
+            "A",
+            "33",
+            "A",
+            "A",
+            "44",
+            "66",
+            "66",
+            "A"
+          ],
+          "normalGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "normalGamePayLines": [
+            "66;25000.00;3;1;10"
+          ],
+          "normalGameWinAmount": 25000,
+          "freeGameTotal": 8,
+          "freeGameMatrix": [
+            "66",
+            "33",
+            "2",
+            "55",
+            "44",
+            "44",
+            "33",
+            "55",
+            "33",
+            "44",
+            "2",
+            "66",
+            "2",
+            "A1",
+            "44"
+          ],
+          "freeGameTableFormat": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "freeGameWinAmount": 14747500,
+          "isFinished": true,
+          "isTrialMode": true,
+          "stateType": "9991",
+          "trialJpl": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000000",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ],
+          "trialJplWin": [
+            "TL_JP_1_MINI;5000",
+            "TL_JP_1_MINOR;50000",
+            "TL_JP_1_MAJOR;500000",
+            "TL_JP_1_GRAND;5000000",
+            "TL_JP_2_MINI;25000",
+            "TL_JP_2_MINOR;250000",
+            "TL_JP_2_MAJOR;2500000",
+            "TL_JP_2_GRAND;25000000",
+            "TL_JP_3_MINI;50000",
+            "TL_JP_3_MINOR;500000",
+            "TL_JP_3_MAJOR;5000000",
+            "TL_JP_3_GRAND;50000000",
+            "TL_JP_4_MINI;250000",
+            "TL_JP_4_MINOR;2500000",
+            "TL_JP_4_MAJOR;25000000",
+            "TL_JP_4_GRAND;250000000",
+            "TL_JP_5_MINI;502200",
+            "TL_JP_5_MINOR;5002200",
+            "TL_JP_5_MAJOR;50001100",
+            "TL_JP_5_GRAND;500000440",
+            "TL_JP_6_MINI;2500000",
+            "TL_JP_6_MINOR;25000000",
+            "TL_JP_6_MAJOR;250000000",
+            "TL_JP_6_GRAND;2500000000"
+          ],
+          "isFinishedTutorial": true
+        }
+      }
+    }
+  ]
+]

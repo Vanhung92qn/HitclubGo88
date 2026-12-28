@@ -12,10 +12,20 @@ namespace Platform.GameHost.Games.Baccarat;
 /// </summary>
 internal sealed class BaccaratBotOptions
 {
-    public const string EnabledKey = "Baccarat:Bots:Enabled";
-    public const string ChatEnabledKey = "Baccarat:Bots:ChatEnabled";
-    public const string ChatPerMinuteKey = "Baccarat:Bots:ChatPerMinute";
-    public const string VirtualTopEnabledKey = "Baccarat:Bots:VirtualTopEnabled";
+    /// <summary>Kim Tai's section; a version with a table of its own has one of its own (<see cref="ClassicSection"/>).</summary>
+    public const string Section = "Baccarat:Bots";
+
+    /// <summary>
+    /// Baccarat Classic's section (2420): its virtual table, its guests' chat and its virtual top winners are switched apart
+    /// from Kim Tai's, because the two versions run in one host and show two different tables (compose's
+    /// <c>Baccarat__Classic__Bots__Enabled</c>).
+    /// </summary>
+    public const string ClassicSection = "Baccarat:Classic:Bots";
+
+    public const string EnabledKey = Section + ":Enabled";
+    public const string ChatEnabledKey = Section + ":ChatEnabled";
+    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
+    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
     /// <summary>Bot chat lines a minute at the table, every bot together: Tài Xỉu's tuned number, as Sicbo's.</summary>
     public const int DefaultChatPerMinute = TaiXiuBotOptions.DefaultChatPerMinute;
@@ -44,14 +54,19 @@ internal sealed class BaccaratBotOptions
     /// </summary>
     public bool VirtualTopEnabled { get; }
 
-    public static BaccaratBotOptions FromConfiguration(IConfiguration configuration)
+    /// <summary>Kim Tai's (<see cref="Section"/>).</summary>
+    public static BaccaratBotOptions FromConfiguration(IConfiguration configuration) => FromConfiguration(configuration, Section);
+
+    /// <summary>One version's, under <paramref name="section"/> — the same four keys, read the same way, a version's switches its own.</summary>
+    public static BaccaratBotOptions FromConfiguration(IConfiguration configuration, string section)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentException.ThrowIfNullOrEmpty(section);
 
-        var enabled = Flag(configuration, EnabledKey);
-        var chatEnabled = Flag(configuration, ChatEnabledKey);
-        var chatPerMinute = WholeNumber(configuration, ChatPerMinuteKey, DefaultChatPerMinute, 0, 600);
-        var virtualTopEnabled = Flag(configuration, VirtualTopEnabledKey);
+        var enabled = Flag(configuration, section + ":Enabled");
+        var chatEnabled = Flag(configuration, section + ":ChatEnabled");
+        var chatPerMinute = WholeNumber(configuration, section + ":ChatPerMinute", DefaultChatPerMinute, 0, 600);
+        var virtualTopEnabled = Flag(configuration, section + ":VirtualTopEnabled");
         return new BaccaratBotOptions(enabled, chatEnabled, (int)chatPerMinute, virtualTopEnabled);
     }
 

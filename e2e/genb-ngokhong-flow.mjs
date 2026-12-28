@@ -646,7 +646,10 @@ const ev = (page, fn, arg) => page.evaluate(fn, arg);
 // stood there before. It counts on a board at rest - the spin button ready -, or once it has stood in the same cell for HIDDEN_MS.
 const HIDDEN_MS = 3_000;
 const ownPicture = (cell) => cell.frame === `${SERVICE}_${cell.symbol}`;
-// The cells of a board that carry a symbol. A board no spin has dressed yet names fewer than its twenty.
+// The cells of a board that carry a symbol. A board no spin has dressed yet is drawn at random and names fewer than its twenty: a
+// symbol two rows tall hides the cell beside it (two Scatters left 18 named on Go88, a Wild and three demons 16; 28/12). So a whole
+// board is not "as many as the last one": it is at least this many, every one with its own picture (the picture check at the end).
+const WHOLE_BOARD = 12;
 const standing = (seen) => (seen?.cells ?? []).filter((cell) => cell.onScreen && cell.symbol);
 const slot = async (page) => {
   const state = await ev(page, () => window.__slot.ngokhong());
@@ -782,8 +785,8 @@ async function main() {
       && shown.trialMode === false,
       { tile, socket: socket ?? null, sent: joinSent?.data ?? null, join, screen: shown });
 
-    // The board as a player finds it on coming in, before any spin: what coming in again is held to (10b).
-    const asFound = standing(await until(async () => { const s = await slot(page); return s?.spinnable && standing(s).length > 0 ? s : null; }, 60_000, 500)).length;
+    // The board as a player finds it on coming in, before any spin: whole, as it has to be on coming in again (10b).
+    const asFound = standing(await until(async () => { const s = await slot(page); return s?.spinnable && standing(s).length >= WHOLE_BOARD ? s : null; }, 60_000, 500)).length;
 
     // The rung the scene opened at, read off its own store, and the money of that rung: every step after this one counts in it.
     BET = Number(shown?.currentBetData ?? 0);
@@ -1102,10 +1105,10 @@ async function main() {
     // 10b. In again, and out again. A scene that was torn down badly the first time takes its wreckage into the second: the board
     // comes back with pictures missing or the game does not open at all, which one trip through cannot show (chat 04, NK1).
     const again = await until(() => ev(page, (id) => { const o = window.__slot.openGame(id); return o === 'no tile' ? null : o; }, TILE).catch(() => null), 30_000, 1_000);
-    // The board is held to what the first coming in found before any spin, and read once the spin button is ready.
+    // The board is read once the spin button is ready.
     const board = await until(async () => {
       const seen = await slot(page);
-      return seen?.spinnable && standing(seen).length >= asFound ? seen : null;
+      return seen?.spinnable && standing(seen).length >= WHOLE_BOARD ? seen : null;
     }, 90_000, 500);
     await page.screenshot({ path: path.join(cfg.artifacts, `ngokhong-${cfg.portal}-again.png`) });
     const onBoard = standing(board);
@@ -1116,7 +1119,7 @@ async function main() {
       return st?.loggedIn && st.lobby && !g ? st : null;
     }, 90_000, 500);
     rec.step('in again from the lobby and out again: the board comes up whole the second time too, and the lobby comes back (🔴 NK1 again)',
-      again === 'tile pressed' && Boolean(board) && asFound > 0 && onBoard.length >= asFound && leftAgain === 'pressed' && Boolean(lobbyAgain),
+      again === 'tile pressed' && Boolean(board) && asFound >= WHOLE_BOARD && onBoard.length >= WHOLE_BOARD && leftAgain === 'pressed' && Boolean(lobbyAgain),
       { opened: again, cells: onBoard.length, theFirstTime: asFound, wallet: board?.wallet ?? null, left: leftAgain, labels: lobbyAgain?.labels ?? null });
 
     // 11. The money.

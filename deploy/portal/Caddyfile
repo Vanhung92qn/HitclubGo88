@@ -264,8 +264,11 @@ http://:8080 {
 	# whichever game host colour runs. These paths alone; another Ktek game brings its own — The Witcher 9985 brings the cc30 slot family's
 	# four (Cc30SlotRest: its spins, their summary and detail, and its jackpot history), Bầu Cua Mini 5998 its last results, its top winners
 	# and its jackpot history, and Sicbo Dragon 3998 the same last results, its own action/* (its top winners, its table's player list) and
-	# the history window (Cc30Rest.HistorySettingsPath). Plain REST: no socket settings.
-	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot /history/getLastResult /action/5998/* /jackpothistory/rng /action/3998/* /history/getStatisticHistoryFull /action/3919/* /history/update-settings
+	# the history window (Cc30Rest.HistorySettingsPath); Sicbo Super 3932 brings its own action/* and the chart popup's
+	# /history/getStatisticHistory (Cc30Rest.StatisticHistoryPath), which no bundle before it asked; Rồng Hổ 3919 its own
+	# action/* and its table's statistics, /history/getStatisticHistoryFull (Cc30Rest.StatisticHistoryFullPath). Plain REST: no socket
+	# settings.
+	@genbKtekRest path /auth/token/login /history/getUserHistory /action/7994/* /history/getHistoryUserSpins /history/getHistoryUserSpinSummary /history/getHistoryUserSpinDetails /jackpothistory/slot /history/getLastResult /action/5998/* /jackpothistory/rng /action/3998/* /history/getStatisticBaccarat /action/3997/* /history/update-settings /action/3932/* /history/getStatisticHistory /history/getStatisticHistoryFull /action/3919/*
 	handle @genbKtekRest {
 		rewrite * /cc30{uri}
 		reverse_proxy {

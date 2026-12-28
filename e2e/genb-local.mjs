@@ -10,10 +10,10 @@
 //
 // Environment:
 //   E2E_PORTAL          go88 | hitclub — the portal the hosts serve (Platform:Portal) and the client's profile path (/8go88, /ahit)
-//   E2E_CLIENT_ROOT     the portal client's web build (required; read only). 🔴 The builds the portals SERVE, released 26/12, are
-//                       C:/Hitclubgo88/Client/_build/hitclub-2612/web-mobile (commit 5ae4efb7b) and .../go88-2612/web-mobile (7be4e0f3e):
-//                       the "ĐÃ PHÁT HÀNH" entries of each portal's VA-CLIENT.md name them. The *-1712 builds, H:/clients/_build and
-//                       Client/<portal>/build are older, so a run on them measures client defects that are already patched (the lane of
+//   E2E_CLIENT_ROOT     the portal client's web build (required; read only). 🔴 The builds the portals SERVE, released 27/12, are
+//                       C:/Hitclubgo88/Client/_build/hitclub-2712z/web-mobile (commit e8e90d79e) and .../go88-2712z/web-mobile (dfe04d110):
+//                       the last "ĐÃ PHÁT HÀNH" entry of each portal's VA-CLIENT.md names it. The *-2612 and *-1712 builds, H:/clients/_build
+//                       and Client/<portal>/build are older, so a run on them measures client defects that are already patched (the lane of
 //                       Hắc Hồng, 27/12). Every artifact of a run carries the build's commit: read it before taking a client defect for a
 //                       live one.
 //   E2E_ADMIN_PG        libpq URL of the cluster's admin role (the test cluster's: it creates and drops one database)
@@ -63,12 +63,58 @@
 //                       tile kts_9710, the join on the cc30 socket, a spin that pays nothing and two the server draws, a free round left
 //                       in the middle of and resumed from the tile again, a jackpot popped inside its round, both history popups, out to
 //                       the lobby), 631's switch opened on this run's own database by the script;
+//                       khunglong-flow is genb-khunglong-flow.mjs (Khủng Long 633 — the family's first version with NO JACKPOT at all
+//                       and the first with a BUY button on a variant C scene — through the client's own scene g9809: no line for
+//                       kts_9809 on the lobby's jackpot board, the join with its two extra levels, a spin that pays nothing and two the
+//                       server draws with their cascades, a free round left in the middle of and resumed from the tile again, the buy
+//                       button pressed for real, the bet history, out to the lobby), 633's switch opened on this run's own database by
+//                       the script — and 631's with it, so the lobby has a jackpot board for 633 to be absent from;
+//                       tulinh-flow is genb-tulinh-flow.mjs (Kho Báu Tứ Linh 628 — the family's first game whose extra bet BUYS the
+//                       beasts in gold, and the first with two free games to choose between — through the client's own scene g9991: the
+//                       lobby's five keyed jackpots of the tile kts_9991, the join on the cc30 socket, a spin that pays nothing and two
+//                       the server draws, six Scatters that open the choice, TOP UP taken and played out, a FREE GAME left in the middle
+//                       of and resumed, the golden bowl opened on a GRAND, both history popups, out to the lobby), 628's switch opened on
+//                       this run's own database by the script;
+//                       thongo-flow is genb-thongo-flow.mjs (Thỏ Ngố 632 — the family's second variant C, and the first whose jackpot
+//                       can pop more than once inside one round — through the client's own scene g9697: the lobby's four keyed
+//                       jackpots of the tile kts_9697, the join on the cc30 socket, a spin that pays nothing and two the server draws,
+//                       a free round the page is STOPPED inside and then loaded again to resume from the tile, every pop of an ordered
+//                       jackpot against the books, both history popups, out through the back button), 632's switch opened on this run's
+//                       own database by the script;
+//                       cleopatra-flow is genb-cleopatra-flow.mjs (Bí Mật Cleopatra 630 — the third of variant A, and the family's
+//                       FIRST game with a gamble — through the client's own scene g9988: the lobby's five keyed jackpots of the tile
+//                       kts_9988, one a bet level, the join on the cc30 socket, a spin that pays nothing and two the server draws, the
+//                       ten free spins the Scatters open LEFT in the middle of and resumed, the hold-and-respin board whose every turn
+//                       goes out as a mini game request and never a respin, the GRAND popped by the wild on all five reels of a free
+//                       spin, a win gambled round by round and then taken, both history popups, out to the lobby), 630's switch opened
+//                       on this run's own database by the script;
+//                       cc30slot-admin-cleopatra is cc30slot-admin.mjs with E2E_CC30_GAME=630, driving Bí Mật Cleopatra's five pools;
 //                       ngokhong-flow is genb-ngokhong-flow.mjs (Hắc Thoại Ngộ Không 621 — the third Ktek slot, and the FIRST of the
 //                       family's variant B: the short request names (jg, ng, fg, rg) and a step that rides flat in the body
 //                       (KHAO-SAT-KTEK.md §3.3) — through the client's own scene g9831: the lobby's ELEVEN keyed jackpots of the tile
 //                       kts_9831, one a bet level, the join on the cc30 socket, a spin that pays nothing and two the server draws, the
 //                       free game whose spins and respins the client plays by itself, the GRAND popped by the sixth Yêu Vương, both
 //                       history popups, out to the lobby), 621's switch opened on this run's own database by the script;
+//                       cunghyphattai-flow is genb-cunghyphattai-flow.mjs (Cung Hỷ Phát Tài 629 — the family's widest jackpot ladder, four
+//                       tiers at every one of six bet levels, and the first whose pop is three steps deep — through the client's own scene g9968:
+//                       the lobby's four keyed jackpots of the tile kts_9968, the join on the cc30 socket, a spin that pays nothing and two the
+//                       server draws, the bonus bar's credits collected by the Gong, a free round LEFT mid-way and resumed, a GRAND popped by the
+//                       wheel that round leaves owed — the page frozen and reloaded there too — both history popups, out to the lobby), 629's
+//                       switch opened on this run's own database by the script;
+//                       linhchau-flow is genb-linhchau-flow.mjs (Linh Châu Ất Tỵ 623 — variant B as well, but with jg, ng and fg
+//                       alone: no respin, no mini game, no free-game option — through the client's own scene g9848: the lobby's FOUR
+//                       keyed jackpots of the tile kts_9848 (levels 7 to 10) against the TEN the join carries, a spin that pays
+//                       nothing and two the server draws, the eight-spin free round the client plays by itself, that round left
+//                       mid-way and resumed after a reload, a GRAND popped INSIDE a round that then plays on, both history popups,
+//                       out to the lobby and in again), 623's switch opened on this run's own database by the script;
+//                       sacxuanchotet-flow is genb-sacxuanchotet-flow.mjs (Sắc Xuân Chợ Tết 622 — the family's first DIAMOND, six
+//                       reels of [2,3,4,4,3,2] paid all ways from BOTH ends and multiplied by two mascots, a cat on the left that eats
+//                       the red envelopes and a tiger on the right that eats the gold pouches — through the client's own scene g9906:
+//                       the lobby's SEVEN keyed jackpots of the tile kts_9906, one a bet level, the join on the cc30 socket under the
+//                       short names, a spin that pays nothing and two the server draws, the free game whose spins and falls the client
+//                       plays by itself, a free game left in the middle of and resumed, the GRAND popped by three JP on a free spin,
+//                       both history popups, out to the lobby and in again), 622's switch opened on this run's own database by the
+//                       script;
 //                       reenter-flow is genb-reenter-flow.mjs (every Ktek game with a scene of its own, on a login of its own: in from
 //                       its tile, out through its back button, in again with every picture alive, out again; E2E_REENTER names some of
 //                       them), each switch opened on this run's own database by the script;
@@ -77,6 +123,11 @@
 //                       takes, one laid for the runner's player and cancelled again, no auto-lose control on the page, auto thua saved
 //                       from its own page and read back here), that game's switch opened on this run's own database by the worker;
 //                       cc30slot-admin-ankhe is that same script with E2E_CC30_GAME=624, driving Ăn Khế Trả Vàng's twenty pools instead;
+//                       sicbosuper-admin is sicbosuper-admin.mjs (Sicbo Super 3407's own chỉnh cầu page, driven in a browser: the
+//                       family's 52 gates drawn, every die and result word of them cut from the bundle ktek_rng_3932 and none of the
+//                       family's, no bonus picker at all since this version banks none, no auto-lose control on the page, "Auto thua"
+//                       listing it, and four pictures at 390×844 and 1440×900 in light and dark for the owner), 3407's switch opened
+//                       on this run's own database by the worker;
 //                       numbergame-flow is genb-numbergame-flow.mjs (Number Game 129874 → 609 through the client's own scene — the six
 //                       tables of its chooser, a round whose three balls an operator ordered, a winning bet and a losing one, both
 //                       histories, its chat, and Lô Đề Siêu Tốc 2303's chat beside it, which shares the very same plugin): 609's switch
@@ -165,6 +216,21 @@
 //                       the guests' chat, the four popups, out by the table's own menu to the lobby and back in mid-round, and the books
 //                       against the ledger); 2407's switch is opened on this run's database by the script itself, and its guests come from
 //                       the configuration below, as Bau Cua Bonus's do
+//                       baccarat-flow is genb-baccarat-flow.mjs (a browser: Baccarat 2420 — the second CROWDED Ktek table game, and the
+//                       first whose rounds deal cards — through the client's own components, the lobby tile ktrng_3997 opening the SCENE
+//                       R3997 at its table, on screen: the long-key cc30 join, the five gates with the rates the frame sent, a round an
+//                       operator set to a Banker win and one to a Player win, the coup against the books, the guests' chat, the four
+//                       popups, out by the table's own menu to the lobby and back in mid-round, and the books against the ledger);
+//                       2420's switch is opened on this run's database by the script itself, and its guests come from the configuration
+//                       below, as Sicbo Dragon's do
+//                       sicbosuper-flow is genb-sicbosuper-flow.mjs (a browser: Sicbo Super 3407 — the family's second crowded Ktek table,
+//                       and the first that speaks the SHORT key dialect, so every frame is its own event — through the client's own
+//                       components, the lobby tile ktrng_3932 opening the SCENE R3932 at its table, on screen: the join under the table's
+//                       id with the seven-field pi, a round an operator set to 6-5-4 won on Tai and one set to 1-2-3 lost with the stake
+//                       laid by a TAP where the client's own polygon says the gate is, the commitment spliced at 0, Tu Phu Quy's raised
+//                       gates against the books, the guests' chat, the four popups, out by the table's own menu to the lobby and back in
+//                       mid-round, and the books against the ledger); 3407's switch is opened on this run's database by the script itself,
+//                       and its guests come from the configuration below, as 2407's do
 //                       rongho3919-flow is genb-rongho3919-flow.mjs (a browser: Rồng Hổ 2507 — the first Ktek table game of the SHORT cc30
 //                       names — through the client's own components, the lobby tile ktrng_3919 opening the SCENE R3919 at its table, on
 //                       screen: the join with its nineteen gates and the server's chip ladder, a round an operator set to K♠/4♥ won on
@@ -251,10 +317,17 @@ const SCRIPTS = {
   cards4: 'genb-flow.mjs', fish: 'genb-flow.mjs', fish4: 'genb-flow.mjs', 'bigslot-flow': 'genb-bigslot-flow.mjs',
   'tayduky-flow': 'genb-tayduky-flow.mjs', 'minislot-admin': 'minislot-admin.mjs', 'minislot-admin-meo': 'minislot-admin.mjs',
   'plinko-admin': 'plinko-admin.mjs', 'cc30slot-admin': 'cc30slot-admin.mjs', 'cc30slot-admin-ankhe': 'cc30slot-admin.mjs',
+  'sicbosuper-admin': 'sicbosuper-admin.mjs',
   'meotailoc-flow': 'genb-meotailoc-flow.mjs', 'witcher-flow': 'genb-witcher-flow.mjs', 'ankhe-flow': 'genb-ankhe-flow.mjs',
   'ngulong-flow': 'genb-ngulong-flow.mjs', 'sontinhthuytinh-flow': 'genb-sontinhthuytinh-flow.mjs',
-  'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs',
+  'pitchrhythm-flow': 'genb-pitchrhythm-flow.mjs', 'tulinh-flow': 'genb-tulinh-flow.mjs',
+  'khunglong-flow': 'genb-khunglong-flow.mjs',
+  'thongo-flow': 'genb-thongo-flow.mjs',
+  'cleopatra-flow': 'genb-cleopatra-flow.mjs', 'cc30slot-admin-cleopatra': 'cc30slot-admin.mjs',
   'ngokhong-flow': 'genb-ngokhong-flow.mjs',
+  'cunghyphattai-flow': 'genb-cunghyphattai-flow.mjs',
+  'linhchau-flow': 'genb-linhchau-flow.mjs',
+  'sacxuanchotet-flow': 'genb-sacxuanchotet-flow.mjs',
   'numbergame-flow': 'genb-numbergame-flow.mjs',
   'xocdia-wire': 'genb-xocdia-wire.mjs', 'batmon-wire': 'genb-batmon-wire.mjs', 'batmon-flow': 'genb-batmon-flow.mjs', 'tamhoa-wire': 'genb-tamhoa-wire.mjs',
   'hachong-wire': 'genb-hachong-wire.mjs', 'hachong-flow': 'genb-hachong-flow.mjs',
@@ -265,7 +338,9 @@ const SCRIPTS = {
   cardsbots: 'genb-cards-bots.mjs',
   'xocdia-measure': 'genb-xocdia-measure.mjs', 'lobby-look': 'genb-lobby-look.mjs', 'lode-flow': 'genb-lode-flow.mjs',
   'baucuabonus-flow': 'genb-baucuabonus-flow.mjs', 'baucuamini-flow': 'genb-baucuamini-flow.mjs',
-  'sicbodragon-flow': 'genb-sicbodragon-flow.mjs', 'rongho3919-flow': 'genb-rongho3919-flow.mjs',
+  'sicbodragon-flow': 'genb-sicbodragon-flow.mjs', 'sicbosuper-flow': 'genb-sicbosuper-flow.mjs',
+  'baccarat-flow': 'genb-baccarat-flow.mjs',
+  'rongho3919-flow': 'genb-rongho3919-flow.mjs',
   'reenter-flow': 'genb-reenter-flow.mjs',
   'totp-flow': 'genb-totp-flow.mjs',
   'captcha-colour': 'genb-captcha-colour.mjs',
@@ -341,6 +416,12 @@ const BAUCUAMINI_FLOW = phases.includes('baucuamini-flow');
 // master and its chat on here, and its crowd read from the configuration (below) — not from V1006's row — for the reason Bau Cua Bonus's
 // is: a name is judged by the version in force when ITS stint began, so a database just migrated shows almost nobody for twenty minutes.
 const SICBODRAGON_FLOW = phases.includes('sicbodragon-flow');
+// Baccarat 2420 through the page with its table's guests on (HOP-DONG-BACCARAT-3997.md §11): its switch opened by the script, its master
+// and its chat on here, and its crowd read from the configuration (below) — not from V1041's row — for the reason Sicbo Dragon's is.
+const BACCARAT_FLOW = phases.includes('baccarat-flow');
+// Sicbo Super 3407 through the page, the same way: its switch opened by the script, its own master and chat on here (SicboBotOptions
+// .SuperSection is switched apart from Dragon's and Tai Phu's), and its crowd read from the configuration rather than from V1010's row.
+const SICBOSUPER_FLOW = phases.includes('sicbosuper-flow');
 // Rồng Hổ 2507 through the page with its table's guests on (HOP-DONG-RONG-HO-3919.md §9): its switch opened by the script, its master
 // and its chat on here, and its crowd read from the configuration (below) — not from V1076's row — for the reason Sicbo Dragon's is.
 const RONGHO3919_FLOW = phases.includes('rongho3919-flow');
@@ -476,7 +557,8 @@ const WORKER_PORT = lanePort(lane, 3);
 // cardswire and Catte's, for their set hands).
 const ADMIN_PORT = lanePort(lane, 4);
 const ADMIN_SITE_PORT = lanePort(lane, 5);
-const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin', 'cc30slot-admin-ankhe'];
+const ADMIN_PHASES = ['txmd5-admin', 'fish4', 'lobby-look', 'minislot-admin', 'minislot-admin-meo', 'plinko-admin', 'cc30slot-admin', 'cc30slot-admin-ankhe',
+  'cc30slot-admin-cleopatra', 'sicbosuper-admin'];
 // Poker's round without a browser (E2E_CARD_GID 6), Catte's (18) and Cào Rùa's (15) set a hand through it too, by its API alone (no SPA);
 // Xóc Đĩa's sets a room's result; Bát Môn's and Tam Hoa's set the round's result.
 const ADMIN = phases.some((p) => ADMIN_PHASES.includes(p)) || ([6, 15, 18].includes(cardGid) && phases.includes('cardswire')) || phases.includes('xocdia-wire') || BATMON || TAMHOA
@@ -578,6 +660,32 @@ const common = {
     // and with a player whose day is level the client toasts "no top winners" instead of opening the popup.
     Crowd__Uses__2407__Racers__Size: '20',
   } : {}),
+  // Baccarat Classic's virtual table, its guests' chat and its virtual top winners (BaccaratBotOptions.ClassicSection: switched apart
+  // from Kim Tài's, which stays off — one host runs both). 2420's table as V1041 set it (11 seat names for 5.5 minutes, of which the
+  // table seats the six richest, and 90 standing guests for 5), read from the configuration so the table is full from the first round;
+  // the chat is capped at a minute's worth, raised so a run of minutes hears several lines.
+  ...(BACCARAT_FLOW ? {
+    Baccarat__Classic__Bots__Enabled: 'true', Baccarat__Classic__Bots__ChatEnabled: 'true', Baccarat__Classic__Bots__ChatPerMinute: '30',
+    Baccarat__Classic__Bots__VirtualTopEnabled: 'true',
+    Crowd__Reserve: '800', Crowd__Uses__2420__Seats__Size: '11', Crowd__Uses__2420__Seats__StayMinutes: '6',
+    Crowd__Uses__2420__Guests__Size: '90', Crowd__Uses__2420__Guests__StayMinutes: '5',
+    // The 20 racers of its top, as V1041 writes them on a portal: without them the day's board holds the real winners alone, and with a
+    // player whose day is level the client toasts "no top winners" instead of opening the popup.
+    Crowd__Uses__2420__Racers__Size: '20',
+  } : {}),
+  // Sicbo Super's virtual table, its guests' chat and its virtual top winners (SicboBotOptions.SuperSection). 3407's table as V1010 set
+  // it (9 seat names for 6 minutes — the table seats the seven richest of them — and 60 standing guests for 6), read from the
+  // configuration so the table is full from the first round; the chat is capped at a minute's worth, raised so a run of minutes hears
+  // several lines. 🔴 Not in the same run as sicbodragon-flow: the two would each set Crowd:Reserve.
+  ...(SICBOSUPER_FLOW ? {
+    Sicbo__Super__Bots__Enabled: 'true', Sicbo__Super__Bots__ChatEnabled: 'true', Sicbo__Super__Bots__ChatPerMinute: '30',
+    Sicbo__Super__Bots__VirtualTopEnabled: 'true',
+    Crowd__Reserve: '800', Crowd__Uses__3407__Seats__Size: '9', Crowd__Uses__3407__Seats__StayMinutes: '6',
+    Crowd__Uses__3407__Guests__Size: '60', Crowd__Uses__3407__Guests__StayMinutes: '6',
+    // The 20 racers of its top, as V1010 writes them on a portal: without them the day's board holds the real winners alone, and with a
+    // player whose day is level the client toasts "no top winners" instead of opening the popup.
+    Crowd__Uses__3407__Racers__Size: '20',
+  } : {}),
   // Rồng Hổ's virtual table, its guests' chat and its virtual top winners (RongHoKtekBotOptions). 2507's table as V1076 set it
   // (12 seat names of 12 minutes, of whom the five richest sit, and 120 guests of 10), read from the configuration so the table is
   // full from the first round; its chat is capped by the minute, raised so a run of minutes hears several lines.
@@ -606,8 +714,8 @@ const common = {
   // As compose.yml: the bot settings are the database's. Without it a host reads none and shows no virtual table, whatever its master says
   // (the masters, <section>__Bots__Enabled, are the run's own environment; names: the worker's create-crowd). A phase whose crowd is in
   // the lines above reads those instead: one source only — a host given both refuses to start (BotSettingsCache).
-  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || RONGHO3919_FLOW
-    ? {} : { BotSettings__Source: 'Database' }),
+  ...(BATMON_FLOW || BAUCUABONUS_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW
+    || SICBOSUPER_FLOW || RONGHO3919_FLOW ? {} : { BotSettings__Source: 'Database' }),
   // Đào Vàng's virtual people: their places come from the configuration here, not from V881's version in the database (which has its own
   // test on real PostgreSQL). A version holds 90 s after it is written and a name is judged by the uses of its own stint, so a database
   // run would show its guests only twenty minutes in: too slow for a flow, and flaky before then. Read once at the host's start, so the
@@ -737,14 +845,16 @@ if (BOTS_PHASE) {
   if (bots.status !== 0 || counted !== String(CARD_BOTS)) process.exit(1);
 }
 
-if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || RONGHO3919_FLOW) {
+if (BATMON_FLOW || HACHONG_FLOW || DAOVANG_FLOW || NUMBERGAME_FLOW || LONGTU_FLOW || SICBODRAGON_FLOW || BACCARAT_FLOW || SICBOSUPER_FLOW
+  || RONGHO3919_FLOW) {
   // The names the game's guests are drawn from, read by the game host as it starts. A name holds a place by its own share of the
   // settings' RESERVE (CrowdNames.Shows), which the bot settings fix at 25,000 whatever the crowd really is, so a game shows its
   // share of 25,000 — fewer names, fewer guests. 610 asks for 800 of 24,750 (V921), about 3 %: with the production crowd its felt
   // holds some two hundred of a busy hour, with 4,000 names some thirty. The flow of Hắc Hồng therefore makes the whole crowd.
   // 🔴 And a name is judged by the settings in force when ITS 20-minute stint began (CrowdNames, "the places a name is judged by"),
   // so a game whose row a migration has just added fills over the twenty minutes after that version takes effect, not at once.
-  // 2407 asks for its 13 seats and 90 guests of a reserve of 800 (above): with the two equal a place shows about its Size.
+  // 2407 asks for its 13 seats and 90 guests of a reserve of 800 (above): with the two equal a place shows about its Size, and
+  // 2420 asks for its 11 and 90 of the same reserve.
   // 2507 asks for its 12 seats and 120 guests of the same 800.
   const CROWD = HACHONG_FLOW ? '25000' : '800';  // 609 asks for its 800 of a reserve of 800 (above): a room of about 120 by the hour's fullness.
   const names = worker('create-crowd', CROWD);
@@ -1033,8 +1143,18 @@ for (const phase of code === 0 ? phases : []) {
       'baucuamini-flow': `---- ${portal}: Bầu Cua Mini 4012 (the client's ktmn_5998) through the page: the join, a round won, a round lost, out and back in`,
       'sontinhthuytinh-flow': `---- ${portal}: Sơn Tinh Thuỷ Tinh 625 (the client's kts_9999) through the page: the join, spins, the free game, the mini game left mid-way and resumed, a jackpot, both histories`,
       'pitchrhythm-flow': `---- ${portal}: Nhịp Điệu Sân Cỏ 631 (the client's kts_9710) through the page: the join, spins, a free round left and resumed, a jackpot, both histories`,
+      'khunglong-flow': `---- ${portal}: Khủng Long 633 (the client's kts_9809) through the page: no pool and no line on the jackpot board, the join, spins with their cascades, a free round left and resumed, the BUY button pressed, the bet history`,
+      'cleopatra-flow': `---- ${portal}: Bí Mật Cleopatra 630 (the client's kts_9988) through the page: the join, spins, the free game left and resumed, the bonus board, a jackpot, a win gambled and taken, both histories`,
+      'cc30slot-admin-cleopatra': `---- ${portal}: Bí Mật Cleopatra 630 on the cc30 slot family's admin page: its five pools, the four orders it takes, one laid and cancelled, auto thua`,
+      'tulinh-flow': `---- ${portal}: Kho Báu Tứ Linh 628 (the client's kts_9991) through the page: the join, spins, the choice of free games, TOP UP played, a FREE GAME left and resumed, the golden bowl's GRAND, both histories`,
+      'thongo-flow': `---- ${portal}: Thỏ Ngố 632 (the client's kts_9697) through the page: four keyed jackpots, the join, spins, a free round the page was stopped inside and resumed, every pop of one round, both histories`,
       'ngokhong-flow': `---- ${portal}: Hắc Thoại Ngộ Không 621 (the client's kts_9831) through the page: eleven keyed jackpots, the short dialect, spins, the free game with its respins, the GRAND, both histories`,
+      'cunghyphattai-flow': `---- ${portal}: Cung Hỷ Phát Tài 629 (the client's kts_9968) through the page: twenty-four pools, spins, the bar's credits, a free round left and resumed, the wheel owed and resumed, the GRAND, both histories`,
+      'linhchau-flow': `---- ${portal}: Linh Châu Ất Tỵ 623 (the client's kts_9848) through the page: four keyed jackpots of ten pools, the short dialect, spins, the eight-spin free round left and resumed, the GRAND inside it, both histories`,
+      'sacxuanchotet-flow': `---- ${portal}: Sắc Xuân Chợ Tết 622 (the client's kts_9906) through the page: seven keyed jackpots, the diamond of six reels paid from both ends, the cat and the tiger, the free game, the GRAND, both histories`,
       'sicbodragon-flow': `---- ${portal}: Sicbo Dragon 2407 (the client's ktrng_3998) through the page: the table on screen from the tile, a round won on Tài and one lost, the commitment, the chat, the popups, out to the lobby and back in`,
+      'baccarat-flow': `---- ${portal}: Baccarat 2420 (the client's ktrng_3997) through the page: the table on screen from the tile, a round won on Cái and one lost, the coup against the books, the chat, the popups, out to the lobby and back in`,
+      'sicbosuper-flow': `---- ${portal}: Sicbo Super 3407 (the client's ktrng_3932, the SHORT dialect) through the page: the table on screen from the tile, a round won on Tài by a tap on the board and one lost, the commitment, Tụ Phú Quý, the chat, the popups, out to the lobby and back in`,
       'rongho3919-flow': `---- ${portal}: Rồng Hổ 2507 (the client's ktrng_3919) through the page: the table on screen from the tile, a round won on Rồng and one lost, a round opened from its own md5, the chat, the popups, out to the lobby and back in`,
       'reenter-flow': `---- ${portal}: every Ktek game with a scene of its own, through the page: in from its tile, out through its back button, in again, out again`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
@@ -1045,6 +1165,7 @@ for (const phase of code === 0 ? phases : []) {
       'cc30slot-admin': `---- ${portal}: The Witcher 620 on the cc30 slot family's admin page: its one pool, the orders it takes, one laid and cancelled, auto thua`,
       'ankhe-flow': `---- ${portal}: Ăn Khế Trả Vàng 624 (the client's kts_9998) through the page: the join with twenty pools, spins, the free game's bird, the mini game's coins, a jackpot, both histories`,
       'cc30slot-admin-ankhe': `---- ${portal}: Ăn Khế Trả Vàng 624 on the cc30 slot family's admin page: its twenty pools, the seven orders it takes, one laid and cancelled, auto thua`,
+      'sicbosuper-admin': `---- ${portal}: Sicbo Super 3407 on its own chỉnh cầu page: the 52 gates, its own dice from ktek_rng_3932, no toad, auto thua, and the four pictures`,
     }[phase]
       ?? `---- ${portal}: ${SCRIPTS[phase]}`);
   // The fish phase's site: the two Caddy tiers in Docker, the release's /app-config.json given IPMaster1 when it has none (the client
@@ -1106,6 +1227,7 @@ for (const phase of code === 0 ? phases : []) {
       ...(phase === 'minislot-admin-meo' ? { E2E_MINISLOT_GAME: '605' } : {}),
       // One script drives every cc30 slot's admin page; the phase says which version (cc30slot-admin.mjs VERSIONS).
       ...(phase === 'cc30slot-admin-ankhe' ? { E2E_CC30_GAME: '624' } : {}),
+      ...(phase === 'cc30slot-admin-cleopatra' ? { E2E_CC30_GAME: '630' } : {}),
       ...(ADMIN_PHASES.includes(phase) || (phase === 'cardswire' && ADMIN) || phase === 'xocdia-wire' || phase === 'batmon-wire' || phase === 'tamhoa-wire'
         || phase === 'cardsbots'
         ? { E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth }

@@ -51,7 +51,8 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
 
     /// <summary>
     /// The check reads the functions it is given: V509's ledger.compact_rounds, the definition production ran from 2026-11-25 to V555,
-    /// is red with the key it forgot (Lô Đề's set results) and the one a later table brought (V581: MD5's commitments), and no other.
+    /// is red with the key it forgot (Lô Đề's set results) and the ones later tables brought (V581: MD5's commitments; V1009: the gates
+    /// a Sicbo Super round raised), and no other.
     /// </summary>
     [Fact]
     public async Task The_definition_before_V555_is_caught_by_the_key_it_forgot()
@@ -63,7 +64,7 @@ public sealed class CompactionForeignKeyTests(PostgresFixture fixture)
         var (_, problems) = Check(functions, await KeysAsync(db));
 
         Assert.Equal(
-            ["lode_result_override_draw_id_fkey", "taixiu_md5_round_round_id_fkey"],
+            ["lode_result_override_draw_id_fkey", "sicbo_round_rich_gate_round_id_fkey", "taixiu_md5_round_round_id_fkey"],
             problems.Select(p => p[..p.IndexOf(':', StringComparison.Ordinal)]).Order(StringComparer.Ordinal));
     }
 

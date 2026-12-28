@@ -260,7 +260,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                       onChange={(e) => edit(s.gameId, { listPeak: Math.round(Number(e.target.value)) })} />
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
+                    <button className="btn primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
                   </td>
                 </tr>
               )
@@ -322,7 +322,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                       onChange={(e) => edit(s.gameId, { winDeals: e.target.checked })} />
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
+                    <button className="btn primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
                   </td>
                 </tr>
               )
@@ -381,7 +381,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                       onChange={(e) => edit(s.gameId, { recoverWithPeopleOnly: e.target.checked })} />
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <button className="btn btn-primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
+                    <button className="btn primary" type="button" disabled={busy} onClick={() => void save(s.gameId)}>Lưu</button>
                   </td>
                 </tr>
               )
