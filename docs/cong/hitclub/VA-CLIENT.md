@@ -1368,3 +1368,11 @@ dựng các ô từ 4,6–5,0 giây còn 0,4–0,5 giây; bộ đệm hình ở 
 ### Vá chờ gói kế tiếp — KL1 cảnh vào của Khủng Long 633 (28/12, phiếu 04), sau bản build `735b2e534`
 
 **Đã vá ở nguồn, chưa build, chưa phát hành.** `60eac23aa` trên `portal/hitclub-m1` (chưa push), một dòng trong `g9809-VI.fire`. Lỗi, vá, cách kiểm của cả hai cổng và hai việc thấy thêm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá chờ gói kế tiếp — RS1 đổi cỡ cửa sổ trong game Ktek, C5, C6 (28/12, phiếu 04), sau bản build `735b2e534`
+
+**Đã vá ở nguồn, chưa build, chưa phát hành.** `0e2024e18` trên `portal/hitclub-m1` (chưa push), tệp `T022/CanvasScene.ts`.
+
+- Người chơi thấy khác: đổi cỡ cửa sổ trên bàn Sicbo 3932 và 3998 thì bàn hết co lại, hết dải đen; nút MINI GAME không còn ra ngoài màn hình.
+- Không gỡ hàm đổi cỡ ở `onDestroy`: gỡ thì khung MINI GAME đứng ở cỡ cũ. Canvas đã huỷ thì hàm chỉ bỏ phần chỉnh khung và phần ép cỡ 1560×720.
+- Lỗi, số đo và cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
