@@ -1,3 +1,4 @@
+using System.Globalization;
 using Games.Slots.Cc30;
 using Games.Slots.KhungLong;
 using static Games.Slots.KhungLong.KhungLongSymbols;
@@ -457,49 +458,237 @@ public sealed class KhungLongRulesTests
     private static CoinBet Bet() => KhungLongGame.Ladder.At(7, KhungLongGame.Ladder.FirstExtraKey)!.Value;
 
     /// <summary>
-    /// 🔴 A volcano eaten is shown standing on a WHOLE board before it blows, and the board grows only on the step after
-    /// that. The client plays the eruption itself and only off a board it was sent with no cleared cell on it and a bar
-    /// under full (T461/GameDataStore9809.ts:62-67): blow it a step early and the player sees cells vanish with no
-    /// eruption at all. REC steps 10, 11 and 12 go the same way.
+    /// 🔴 The board is a size larger on the step after N if and only if the CLIENT ran the eruption on step N. Both
+    /// directions, on every step of every spin, with nothing allowed through.
+    ///
+    /// The client runs the eruption itself and only off a frame its own guard passes: an F33 on <c>mx1</c>, no <c>"E"</c>
+    /// on it, no <c>payLines</c>, and <c>bcnt</c> under thirty (T461/GameDataStore9809.ts:62-67). Grow when it did not and
+    /// the client keeps its five of five while the next <c>mx</c> brings thirty-six cells: T460/VerticalCascadeModule9809.ts:207
+    /// reads <c>positions[t][s]</c> off the end inside a promise, and the board stands still for the rest of the session.
+    /// Fail to grow when it DID and every later board is a reel out of step with the one on screen.
+    ///
+    /// This used to let half the eruptions through ("whole * 2 &gt;= blasts"), on the reading that a quiet step laid on for
+    /// the volcano was quiet. It is not: old food FALLS next to a dinosaur as often as the filling puts it there. One plain
+    /// spin in eighty and one bought round in 4.6 froze on that.
     /// </summary>
     [Fact]
-    public void A_volcano_is_shown_on_a_whole_board_before_it_blows()
+    public void The_board_grows_exactly_when_the_client_ran_the_eruption()
     {
         var game = new KhungLongGame();
-        var bet = Bet();
-        var blasts = 0;
-        var whole = 0;
-        for (var seed = 0; seed < 400; seed++)
+        var grew = 0;
+        var showings = 0;
+        foreach (var extra in new[] { KhungLongGame.Ladder.FirstExtraKey, KhungLongGame.BuyExtraLevel })
         {
-            var random = new Xoshiro((ulong)(88_900 + seed));
-            var step = game.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
-            var before = KhungLongGame.ReadShown(step.Shown);
-            while (step.Next is { } next)
+            var bet = KhungLongGame.Ladder.At(7, extra)!.Value;
+            for (var seed = 0; seed < 400; seed++)
             {
-                step = game.Advance(step.State, next, 0, random)!;
-                var now = KhungLongGame.ReadShown(step.Shown);
-                if (now.Stage.Size > before.Stage.Size)
+                var random = new Xoshiro((ulong)(88_900 + seed + (extra * 7_001)));
+                var step = game.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
+                var before = KhungLongGame.ReadShown(step.Shown);
+                var at = 0;
+                while (step.Next is { } next)
                 {
-                    blasts++;
-                    // Never blown unseen: the volcano was still standing on the board of the step before the blast, so it was
-                    // sent to the player at least once after it was eaten.
-                    Assert.Contains(Erupting, before.Stage.Final);
-                    if (!before.Stage.Final.Contains(Empty) && before.After.Bar < KhungLongOdds.BarFull)
-                    {
-                        whole++;
-                    }
-                }
+                    step = game.Advance(step.State, next, 0, random)!;
+                    var now = KhungLongGame.ReadShown(step.Shown);
+                    at++;
 
-                before = now;
+                    // The guard, read off the frame step N sent and nothing else.
+                    var ran = before.Stage.Final.Contains(Erupting)
+                        && !before.Stage.Final.Contains(Empty)
+                        && before.Stage.Pays.Count == 0
+                        && before.After.Bar < KhungLongOdds.BarFull;
+                    var grownNow = now.Stage.Size > before.Stage.Size;
+                    var where = $"extra {extra}, seed {seed}, step {at}: bar {before.After.Bar}, "
+                        + $"erupting {before.Stage.Final.Contains(Erupting)}, cleared {before.Stage.Final.Contains(Empty)}, "
+                        + $"pays {before.Stage.Pays.Count}, size {before.Stage.Size} -> {now.Stage.Size}";
+
+                    if (grownNow)
+                    {
+                        grew++;
+                        Assert.True(ran, $"The board grew on a step the client did not erupt on - {where}.");
+                    }
+
+                    if (ran)
+                    {
+                        showings++;
+                        Assert.Equal(before.After.Showed, ran);
+                        if (before.Stage.Size < LastSize)
+                        {
+                            Assert.True(grownNow, $"The client erupted and the board did not grow - {where}.");
+                        }
+                    }
+
+                    before = now;
+                }
             }
         }
 
-        // The measure puts a board that grows at 3.6 % of spins (KhungLongRtpTests), so 400 of them hold a dozen or so:
-        // the count is here to prove the loop above actually looked at eruptions, not to pin the rate down.
-        Assert.True(blasts > 5, $"Only {blasts} boards grew in 400 spins, and the measure says about fourteen do.");
-
-        // And the quiet step did its job on nearly all of them. It is ONE step an eruption, so the rare quiet board that fed
-        // somebody anyway (KhungLongFill.Pad's last resort) costs that eruption its animation rather than the cascade's end.
-        Assert.True(whole * 2 >= blasts, $"Only {whole} of {blasts} eruptions were sent on a whole board.");
+        // The measure puts a board that grows at 3.6 % of spins, and a bought round opens five free spins of its own, so 800
+        // spins hold dozens: the counts are here to prove the loop looked at eruptions at all, not to pin the rate down.
+        Assert.True(grew > 20, $"Only {grew} boards grew in 800 spins, and the measure says far more do.");
+        Assert.True(showings >= grew, $"{showings} showings against {grew} growths: a growth with no showing got through.");
     }
+
+    /// <summary>
+    /// 🔴 A volcano holds the cascade open only while its quiet step is still possible. The bar gives its symbols once a
+    /// spin; once given, a bar standing full again never comes down inside that cascade, so the client's <c>bcnt &lt; 30</c>
+    /// can never come true and the volcano would wait for the brake - three hundred steps, measured at one plain spin in
+    /// 33,000 and one bought round in 700. The cascade ends there instead.
+    /// </summary>
+    [Fact]
+    public void A_volcano_that_can_never_be_shown_ends_the_cascade_instead_of_waiting_for_the_brake()
+    {
+        var game = new KhungLongGame();
+        var longest = 0;
+        var braked = 0;
+        foreach (var extra in new[] { KhungLongGame.Ladder.FirstExtraKey, KhungLongGame.BuyExtraLevel })
+        {
+            var bet = KhungLongGame.Ladder.At(7, extra)!.Value;
+            for (var seed = 0; seed < 600; seed++)
+            {
+                var random = new Xoshiro((ulong)(90_100 + seed + (extra * 3_301)));
+                var step = game.Spin(bet, Cc30SlotCarries.None, Cc30SlotLevers.None, random);
+                var respins = 0;
+                while (step.Next is { } next)
+                {
+                    if (next == PlayCommand.Respin)
+                    {
+                        respins++;
+                    }
+
+                    step = game.Advance(step.State, next, 0, random)!;
+                    var now = KhungLongGame.ReadShown(step.Shown);
+
+                    // 🔴 The state the fix forbids: a volcano standing with the bar full on a spin that has already given
+                    // its award, and the cascade asked to run on regardless.
+                    var hopeless = now.Stage.Final.Contains(Erupting)
+                        && now.After.Bar >= KhungLongOdds.BarFull
+                        && now.After.Awarded;
+                    if (hopeless)
+                    {
+                        Assert.False(
+                            step.Next == PlayCommand.Respin && !now.Stage.Final.Contains(Empty),
+                            $"extra {extra}, seed {seed}: the cascade runs on for a volcano whose bar can never come down "
+                            + $"(bar {now.After.Bar}, respin {respins}).");
+                    }
+                }
+
+                longest = Math.Max(longest, respins);
+                if (respins >= KhungLongOdds.MostRespins)
+                {
+                    braked++;
+                }
+            }
+        }
+
+        Assert.Equal(0, braked);
+        Assert.True(longest < KhungLongOdds.MostRespins, $"The longest cascade ran {longest} respins.");
+    }
+
+    /// <summary>
+    /// 🔴 The new reel comes in on the LEFT and the new row on TOP, so a surviving cell moves to (reel + 1, row + 1) before
+    /// it falls. The client does exactly that - T468/SlotTableData9809.ts:82-100 <c>convertNewMatrix</c> reads new (r, l)
+    /// from old (r − grown, l − grown), and T468/SlotTableModule9809.ts:191-199 moves a volcano still waiting the same way -
+    /// and growing the other way slides every surviving cell one reel across from where the player watched it fall.
+    ///
+    /// Measured against the recording as well: on the blast between steps 11 and 12 of 9809_Tutorial_VND.json, a reel added
+    /// on the left puts 14 of the 17 surviving cells where the recording has them and a reel added on the right puts 1.
+    /// </summary>
+    [Fact]
+    public void A_blast_adds_its_reel_on_the_left_and_its_row_on_the_top()
+    {
+        // A board whose every cell is its own index, so where each one lands is readable on its own.
+        var size = 5;
+        var cells = new short[size * size];
+        for (var at = 0; at < cells.Length; at++)
+        {
+            cells[at] = FoodOf(at % Colours, 1);
+        }
+
+        var board = new KhungLongBoard(size, cells, KhungLongBoard.FirstLevels);
+        var grown = board.Grown();
+
+        Assert.Equal(size + 1, grown.Size);
+        for (var reel = 0; reel < size; reel++)
+        {
+            for (var row = 0; row < size; row++)
+            {
+                Assert.Equal(board.At(reel, row), grown.At(reel + 1, row + 1));
+            }
+        }
+
+        // The reel that came in and the row that came in are empty, every cell of them, for the fall to fill.
+        for (var row = 0; row < grown.Size; row++)
+        {
+            Assert.Equal(Empty, grown.At(0, row));
+        }
+
+        for (var reel = 0; reel < grown.Size; reel++)
+        {
+            Assert.Equal(Empty, grown.At(reel, 0));
+        }
+    }
+
+    /// <summary>
+    /// The same thing said against the recording, and said through the real board: the 5×5 of REC step 11 is blown and let
+    /// fall by <see cref="KhungLongBoard.Blown"/> and <see cref="KhungLongBoard.Fallen"/>, and what survives lands where REC
+    /// step 12 opens with it — 14 of the 17 cells, the three that miss being the three dinosaurs, which move on their own
+    /// during the fall. Growing the other way scores 1 of 17, so the number cannot be reached by the other reading.
+    /// </summary>
+    [Fact]
+    public void The_cells_that_survive_the_recorded_blast_land_where_the_recording_has_them()
+    {
+        // REC step 11's mx1 and REC step 12's mx, by reel, read from
+        // backend/tests/Platform.GameHost.Tests/Slots/9809_Tutorial_VND.json (/0/11 and /0/12: 25 cells, then 36).
+        string[] before =
+        [
+            "3Q", "3Q", "4Q", "2Q", "5", /**/ "5Q", "4Q", "3Q", "3Q", "2", /**/ "5Q", "5Q", "5Q", "4Q", "4Q",
+            "5Q", "3", "4", "5Q", "4Q", /**/ "4Q", "2Q", "5Q", "5Q", "F33-0",
+        ];
+        string[] after =
+        [
+            "2Q", "5Q", "5Q", "3Q", "4Q", "4Q", /**/ "5Q", "3Q", "3Q", "4Q", "2Q", "3", /**/ "M-3", "5Q", "4Q", "3Q", "3Q", "4",
+            "4Q", "4Q", "4Q", "5Q", "5Q", "5Q", /**/ "5Q", "5Q", "3Q", "2Q", "5Q", "2", /**/ "2Q", "4Q", "5", "2Q", "4Q", "2Q",
+        ];
+
+        var board = new KhungLongBoard(5, [.. before.Select(Coded)], KhungLongBoard.FirstLevels);
+        var landed = board.Blown().Fallen();
+        Assert.Equal(6, landed.Size);
+
+        var placed = 0;
+        var kept = 0;
+        for (var at = 0; at < landed.Cells.Count; at++)
+        {
+            if (landed.Cells[at] == Empty)
+            {
+                continue;
+            }
+
+            kept++;
+            if (NameOf(landed.Cells[at]) == after[at])
+            {
+                placed++;
+            }
+        }
+
+        Assert.Equal(17, kept);
+        Assert.Equal(14, placed);
+    }
+
+    /// <summary>A cell of the client's grid, back as the symbol it names; the inverse of <see cref="NameOf"/>, tests only.</summary>
+    private static short Coded(string name) => name switch
+    {
+        "E" => Empty,
+        "K" => Wild,
+        "A" => Scatter,
+        "F1" => Rain,
+        "F2" => Storm,
+        "F3" => Volcano,
+        "F4" => Hurricane,
+        _ when name.StartsWith("F33", StringComparison.Ordinal) => Erupting,
+        _ when name.StartsWith("M-", StringComparison.Ordinal) => MultiplierFor(int.Parse(name[2..], CultureInfo.InvariantCulture)),
+        { Length: 1 } => (short)(Rex + (name[0] - '2')),
+        { Length: 2 } => FoodOf(name[0] - '2', "OPQ".IndexOf(name[1], StringComparison.Ordinal) + 1),
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Not a cell of Khủng Long."),
+    };
 }

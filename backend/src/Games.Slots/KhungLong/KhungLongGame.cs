@@ -69,11 +69,18 @@ public sealed record KhungLongStage(
 /// </param>
 /// <param name="Showed">
 /// An erupting volcano is standing on a board the player has seen whole, so the next step is the one that blows it. 🔴 The
-/// client runs the eruption itself, and only off a board it was sent with NO cleared cell on it and a flower bar under full
-/// (T461/GameDataStore9809.ts:62-67 guards _getExplodeInfo with <c>!mx1.includes("E")</c> and <c>bcnt &lt; 30</c>). Blowing the
-/// volcano on the very next step would never give it one: the cells would simply be gone and the board a size larger, with no
-/// eruption played. So a volcano eaten costs ONE quiet step - fall, fill, nobody eats - and the step after that blows it, which
-/// is what the recording shows as well (REC steps 10, 11 and 12; docs/cong/go88/HOP-DONG-KHUNG-LONG.md §7).
+/// client runs the eruption ITSELF, and only off a frame its own guard passes: an F33 on <c>mx1</c>, no <c>"E"</c> on
+/// <c>mx1</c>, no <c>payLines</c>, and <c>bcnt</c> under thirty (T461/GameDataStore9809.ts:62-67, guarding
+/// <c>_getExplodeInfo</c>). Blowing the volcano on the very next step would never give it one: the cells would simply be gone
+/// and the board a size larger, with no eruption played. So a volcano eaten costs ONE quiet step - fall, fill, nobody eats -
+/// and the step after that blows it, which is what the recording shows as well (REC steps 10, 11 and 12;
+/// docs/cong/go88/HOP-DONG-KHUNG-LONG.md §7).
+///
+/// 🔴 This flag therefore is not a plan, it is a READING of the frame just sent, and the two directions are one invariant: the
+/// board is a size larger on step N+1 if and only if the guard passed on step N. A step laid on to be quiet is not guaranteed
+/// quiet - old food can fall next to a dinosaur - so what matters is what the step turned out to be, never what it was for.
+/// Getting that wrong froze one plain spin in eighty and one bought round in 4.6: the client kept its five of five, the server
+/// sent thirty-six cells, and T460/VerticalCascadeModule9809.ts:207 threw inside a promise with the board left standing.
 /// </param>
 /// <param name="Forced">
 /// An operator ordered the free round on the spin in play and it is not open yet. 🔴 The three Scatters are laid in meals so
@@ -423,7 +430,15 @@ public sealed class KhungLongGame : ICc30Slot
         // The cascade runs on while there is anything left to do: a mouthful to fall into, a volcano waiting to blow, or a
         // full bar whose symbols still have to be laid on a board. The brake ends it whatever is left (KhungLongOdds.MostRespins).
         var waiting = bar >= KhungLongOdds.BarFull && !before.Awarded;
-        var again = (turn.Ate || turn.Board.Erupting() || waiting) && before.Respins < KhungLongOdds.MostRespins;
+
+        // 🔴 A volcano holds the cascade open only while it can still GET its quiet step. The bar gives its symbols once a
+        // spin, so once this spin has given them (before.Awarded) a bar standing full again never comes down inside this
+        // cascade - and the client's guard needs bcnt under thirty (T461/GameDataStore9809.ts:62-67). The volcano would then
+        // wait for the brake: three hundred steps the player watches for nothing, measured at one plain spin in 33,000 and one
+        // bought round in 700. The cascade ends there instead, the volcano standing and the board its own size, which is what
+        // the client has on screen either way - the next spin draws a board of its own.
+        var stuck = bar >= KhungLongOdds.BarFull && before.Awarded;
+        var again = (turn.Ate || (turn.Board.Erupting() && !stuck) || waiting) && before.Respins < KhungLongOdds.MostRespins;
 
         var freeLeft = before.FreeLeft;
         var freeTotal = before.FreeTotal;
@@ -468,13 +483,25 @@ public sealed class KhungLongGame : ICc30Slot
             before.MealsLeft,
             before.Awarded,
             before.Forced && again,
-            // Shown when the client's own guard says it was - an erupting volcano standing on the board this step leaves, no
-            // cell cleared on it, and the bar it is sent with under full (T461/GameDataStore9809.ts:62-67) - or when this step
-            // was the quiet one laid on for it (before.Showed, set in Advance). 🔴 The second half is what bounds it: a quiet
-            // board can still feed somebody (KhungLongFill.Pad's last resort), and a volcano that waited for a board nobody
-            // ate from waited for ever - the measured sessions ran straight into the brake. One quiet step an eruption, no
-            // more, and if that one fed somebody the player misses this eruption's animation rather than the cascade's end.
-            turn.Board.Erupting() && (before.Showed || (!turn.Ate && bar < KhungLongOdds.BarFull)),
+            // 🔴 Shown EXACTLY when the client's own guard runs the eruption on the frame this step sends, read off that frame
+            // and nothing else (T461/GameDataStore9809.ts:62-67): an F33 on mx1, no "E" in mx1, no payLines, and bcnt under
+            // thirty. The server grows the board on the step after a showing, so the two must agree cell for cell - the client
+            // that did not erupt keeps its five of five, and a thirty-six cell mx then throws inside a promise at
+            // T460/VerticalCascadeModule9809.ts:207 (positions[t][s] undefined) and the board stands still for good.
+            //
+            // It once also counted a step "shown" because the step BEFORE it was (before.Showed), on the reasoning that the
+            // quiet step had already been laid on. That is the stall: the quiet step is laid on, but what happens on it is not
+            // settled in advance. Old food can FALL next to a dinosaur - not only the filling can feed one - and then mx1
+            // carries "E" and payLines, the client does not erupt, and the server grows anyway. One in eighty plain spins and
+            // one in 4.6 bought rounds froze on it.
+            //
+            // Nothing bounds this but the brake. A volcano that keeps missing its quiet step keeps the cascade going
+            // (KhungLongOdds.MostRespins ends it), and the board is left standing with the volcano on it, ungrown - which is
+            // what the client draws too.
+            turn.Board.Erupting()
+                && !turn.Board.Cells.Contains(KhungLongSymbols.Empty)
+                && turn.Pays.Count == 0
+                && bar < KhungLongOdds.BarFull,
             before.Starved);
         var stage = new KhungLongStage(
             before.InFree,

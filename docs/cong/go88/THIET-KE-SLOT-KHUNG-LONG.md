@@ -81,17 +81,35 @@ Một **bước**: bàn đã đầy ⇒ bốn con theo thứ tự rút, mỗi co
 thành rỗng. Bước sau: núi lửa nổ (**nếu đã được trưng**, xem ngay dưới) ⇒ bàn lớn thêm ⇒ mọi thứ **rơi xuống đáy** ⇒ lỗ trên
 đỉnh được đổ đầy (§4) ⇒ thanh hoa đầy thì rải ba biểu tượng đặc biệt ⇒ chạy tiếp.
 
-🔴 **Núi lửa tốn một bước lặng trước khi nổ.** Client tự chạy hoạt cảnh nổ, và chỉ chạy khi bàn nó **nhận được** không còn ô
-nào đã dọn và thanh hoa dưới 30 (`T461/GameDataStore9809.ts:62-67` chặn `_getExplodeInfo` bằng `!mx1.includes("E")` và
-`bcnt < 30`). Nổ ngay bước sau thì client không bao giờ có bàn như thế: các ô biến mất, bàn to thêm, **không có hoạt cảnh
-nào**. Nên bước sau khi ăn núi lửa là một bước **không nuôi ai** — rơi, đổ đầy, không con nào ăn — rồi bước kế mới nổ. Đúng
-như REC bước 10 (`F33` nhưng `mx1` còn `E`), bước 11 (bàn đầy ⇒ nổ) và bước 12 (bàn 6×6 đã dọn). Thanh hoa đầy thì **rải
-quà trước**, vì `bcnt ≥ 30` làm client bỏ qua chính hoạt cảnh ấy (HOP-DONG-KHUNG-LONG.md §7). Phiên nhớ việc này ở
-`KhungLongSession.Showed`: cờ ấy đọc **thẳng từ bước vừa gửi** đúng ba điều kiện client kiểm — có `F33`, không ô nào bị
-dọn, `bcnt < 30` — chứ không mang theo từ bước trước. Nhờ vậy bàn lặng lỡ nuôi ai thì bước sau trưng lại (không mất hoạt
-cảnh), và một núi lửa bị ăn **ngay trên bước vừa nổ cái trước** cũng được một bước lặng của riêng nó.
+🔴 **Núi lửa tốn một bước lặng trước khi nổ.** Client tự chạy hoạt cảnh nổ, và chỉ chạy khi **khung nó nhận được qua được
+chốt của chính nó** (`T461/GameDataStore9809.ts:62-67` chặn `_getExplodeInfo`): có `F33` trên `mx1`, `mx1` không còn ô đã
+dọn, **không có `payLines`**, và `bcnt < 30`. Nổ ngay bước sau thì client không bao giờ có bàn như thế: các ô biến mất, bàn
+to thêm, **không có hoạt cảnh nào**. Nên bước sau khi ăn núi lửa là một bước **không nuôi ai** — rơi, đổ đầy, không con nào
+ăn — rồi bước kế mới nổ. Đúng như REC bước 10 (`F33` nhưng `mx1` còn `E`), bước 11 (bàn đầy ⇒ nổ) và bước 12 (bàn 6×6 đã
+dọn). Thanh hoa đầy thì **rải quà trước**, vì `bcnt ≥ 30` làm client bỏ qua chính hoạt cảnh ấy (HOP-DONG-KHUNG-LONG.md §7).
+
+🔴 **Bất biến hai chiều** (`KhungLongSession.Showed`): bàn bước N+1 to hơn **khi và chỉ khi** chốt của client qua được ở
+bước N. Cờ ấy là **phép đọc khung vừa gửi**, không phải lời hứa đặt từ bước trước — bước lặng *được bố trí* để lặng, nhưng
+**không bảo đảm lặng**: thức ăn cũ có thể **rơi** xuống cạnh khủng long, không chỉ ô lấp mới cho ăn. Bản đầu mang cờ theo
+từ bước trước (`before.Showed ||`) và đó chính là lỗi đứng bàn: client giữ 5×5, server gửi 36 ô, `mx` chạy quá đuôi
+`positions[]` **trong một Promise** (`T460/VerticalCascadeModule9809.ts:207`) ⇒ bàn đứng hẳn, **không lỗi nào nổi lên**. Đo
+trên luật thật (28/12): **1 trong 80** lượt thường, **1 trong 4,6** vòng mua. Sửa xong: **0** trên 1.000.000 lượt thường và
+60.000 vòng mua, cả hai chiều.
 
 Thác dừng khi một bước không ăn gì, trừ hai việc còn dở buộc thêm một bước: một `F33` chờ nổ, và một thanh hoa đầy chờ rải.
+
+🔴 **Núi lửa hết cửa thì dừng thác luôn.** Thanh hoa chỉ phát **một lần mỗi vòng quay** (`Awarded`), nên khi vòng ấy đã phát
+rồi mà thanh lại đầy thì `bcnt < 30` **không bao giờ** đúng lại trong cùng cơn thác — núi lửa ấy không còn bước lặng nào để
+chờ. Giữ thác mở cho nó chỉ dẫn tới phanh `MostRespins`: 300 bước người chơi ngồi xem không để làm gì, đo được **1 trong
+33.000** lượt thường và **1 trong 700** vòng mua. Nên thác **kết thúc ngay** ở đó: núi lửa ở lại trên bàn, bàn giữ nguyên cỡ
+— đúng cái client đang có trên màn hình, và vòng quay sau vẽ bàn mới của nó. Sau khi sửa: phanh **không** bị chạm lần nào
+trong 1.060.000 phiên, thác dài nhất 132 (thường) / 142 (mua), trước đó là 300.
+
+🔴 **Trục mới vào BÊN TRÁI, hàng mới vào TRÊN**: ô ở `(trục, hàng)` chuyển sang `(trục+1, hàng+1)` (`KhungLongBoard.Grown`).
+Client làm đúng thế — `T468/SlotTableData9809.ts:82-100` `convertNewMatrix`, `T468/SlotTableModule9809.ts:191-199` dời chỉ
+số núi lửa chưa nổ — và REC xác nhận: cú nổ giữa bước 11 và 12 đặt **14 trên 17** ô sống sót đúng chỗ khi mọc bên trái,
+**1 trên 17** khi mọc bên phải. Mọc sai chiều không làm đứng bàn, nhưng mọi ô sống sót trượt một trục khỏi chỗ người chơi
+vừa nhìn nó rơi.
 
 ## 4. Cách sinh bàn — vì sao có kế hoạch bữa ăn
 

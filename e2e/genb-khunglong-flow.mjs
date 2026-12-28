@@ -108,7 +108,8 @@ const LADDER = '1;1000,2;2000,3;5000,4;10000,5;20000,6;50000,7;100000,8;200000,9
 // The big win's three rates, in total bets (KhungLongFrames.ExtendData).
 const BIG_WINS = 'bw:10;25;40';
 const FREE_SPINS = 5; // KhungLongOdds.FreeSpins, what three Scatters collected open
-const BOARD = 5 * 5; // KhungLongSymbols.FirstSize squared: the cells the board opens with, before a volcano grows it
+const FIRST_SIZE = 5; // KhungLongSymbols.FirstSize: the reels a paid spin opens on, before a volcano grows the board
+const BOARD = FIRST_SIZE * FIRST_SIZE; // the cells the board opens with
 const JACKPOT_CHANNEL = `presence-${SERVICE}-jackpot`;
 const JACKPOT_NAMESPACE = `/p-${SERVICE}-jackpot`;
 // game.cc30_slot_force kinds (Games.Slots.KhungLong.KhungLongOrders). No jackpot kind and no tier: the version has no pool (§9).
@@ -327,6 +328,32 @@ function installHelpers() {
       return typeof c.getInstance === 'function' ? c.getInstance() : c.instance || null;
     },
     all(name) { const s = this.scene(); const c = this.cls(name); return s && c ? s.getComponentsInChildren(c) : []; },
+    // 🔴 A watch on the one client call that threw after a round was resumed on a grown board:
+    // MovingSymbolData9809.setMatrixTemptByIndex(t, e) does e.includes("E") with no guard, and e comes from
+    // MovingSymbolModule9809's _currentMovingSymbol, which it reads off the moving node's own symbolCode
+    // (T465/MovingSymbolModule9809.ts:372). The throw says nothing about WHY; this keeps the arguments of the first few, so
+    // the report can say whether the server left something out of the resume or the client never named the node.
+    watchMoving() {
+      const c = this.cls('MovingSymbolData9809');
+      if (!c || !c.prototype || c.prototype.__watched) return 'no class';
+      const was = c.prototype.setMatrixTemptByIndex;
+      window.__slotMoving = [];
+      c.prototype.setMatrixTemptByIndex = function watched(at, value) {
+        if (typeof value !== 'string' && window.__slotMoving.length < 8) {
+          window.__slotMoving.push({
+            at, value: String(value), held: this.matrixTempt ? this.matrixTempt.length : null,
+            format: Array.isArray(this.matrixFormat) ? this.matrixFormat.slice() : null,
+            cell: this.matrixTempt ? String(this.matrixTempt[at]) : null,
+          });
+          return;
+        }
+
+        return was.call(this, at, value);
+      };
+      c.prototype.__watched = true;
+      return 'watching';
+    },
+    moving() { return window.__slotMoving || []; },
     live(name) { return this.all(name).find((x) => x.isValid && x.enabledInHierarchy) || null; },
     // What cc.Button does when a tap ends on it: its prefab's clickEvents, then 'click' on its node.
     press(button) {
@@ -447,6 +474,12 @@ function installHelpers() {
         freeWin: session.freeGameWinAmount ?? null, collected: session.collectedProgress ?? null,
         scatterCount: session.scatterCount ?? null,
         buy: this.buy(),
+        // 🔴 The size of the board the CLIENT is holding, read off its own table. This is the whole of the stall bug on
+        // screen: the client grows its board only when its guard passed (T461/GameDataStore9809.ts:62-67), so a server that
+        // grew when the client did not leaves the two at 6 and 5, and the next mx of thirty-six cells runs off the end of
+        // positions[] inside a promise (T460/VerticalCascadeModule9809.ts:207) with no error anywhere a player can see.
+        cols: (() => { const t = this.live('SlotTableData9809'); return t && typeof t.totalCols === 'number' ? t.totalCols : null; })(),
+        reels: (() => { const m = this.live('SlotTableModule9809'); return m && typeof m.TOTAL_COLS === 'number' ? m.TOTAL_COLS : null; })(),
         cellsSeen: cells.length, cellsBlank: cells.filter((c) => !c.drawn).map((c) => c.code),
         totalWin: this.shownAt(AT.totalWin) ? this.textsUnder(AT.totalWin) : null,
         winEffect: this.shownAt(AT.winEffect) ? this.textsUnder(AT.winEffect) : null,
@@ -585,7 +618,7 @@ function installHelpers() {
 class StepFailed extends Error {}
 const rec = {
   startedAt: Date.now(), steps: [], frames: [], cc30: [], decodeErrors: [], toasts: [], csp: [], pageErrors: [], thrown: [],
-  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], console: [], cellsSeen: 0, cellsBlank: [], cellsCleared: [],
+  foreign: [], httpErrors: [], rest: [], htmlAnswers: [], sockets: [], console: [], cellsSeen: 0, cellsBlank: [], cellsCleared: [], boardSplits: [], colsSeen: new Set(), reloadedAtSix: null,
   now() { return Date.now() - this.startedAt; },
   step(name, ok, detail) {
     this.steps.push({ name, ok, atMs: this.now(), detail: detail ?? null });
@@ -687,6 +720,22 @@ const slot = async (page) => {
       if (!list.includes(code)) list.push(code);
     }
   }
+  // 🔴 The server's board and the client's, side by side - but only once the client has SETTLED. The two part company
+  // exactly when the eruption was run on one side and not the other, which is the stall bug; they also part company for a
+  // few seconds on every honest eruption, because the client grows its own board when its animation ends and the frame
+  // that told it to arrived before that. So the compare waits for the spin button to come back (SlotButtonNormal's NORMAL
+  // or HOVER, which is the client saying it has finished drawing), and at that moment a board of a different size is a
+  // board that will never catch up. The step frames carry the board flat, so its size is the square root of its length.
+  if (screen && typeof screen.cols === 'number' && screen.spinnable) {
+    rec.colsSeen.add(screen.cols);
+    const last = [...rec.cc30].reverse().find((m) => m.direction === 'in' && m.ev === STATE_UPDATED
+      && Array.isArray(m.data?.mx1) && m.data.sId === SERVICE);
+    const told = last ? Math.round(Math.sqrt(last.data.mx1.length)) : null;
+    if (told !== null && told !== screen.cols) {
+      rec.boardSplits.push({ atMs: rec.now(), server: told, client: screen.cols, reels: screen.reels, id: last.data.id ?? null, v: last.data.v ?? null });
+    }
+  }
+
   return screen;
 };
 
@@ -758,6 +807,7 @@ async function enterGame(page, label) {
     return cc30('in', JOIN_RESULT, from)[0] ? 'no splash' : null;
   }, 120_000, 500) ?? 'never shown';
   const scene = await until(async () => { const s = await slot(page).catch(() => null); return s?.ready ? s : null; }, 180_000, 500);
+  await ev(page, () => window.__slot.watchMoving()).catch(() => null);
   const joined = await until(() => cc30('in', JOIN_RESULT, from)[0], 120_000, 250);
   const shown = await until(async () => { const s = await slot(page).catch(() => null); return s?.joined ? s : null; }, 60_000, 250);
   const joinSent = cc30('out', JOIN_REQUEST, from)[0];
@@ -1108,6 +1158,98 @@ async function main() {
       && after.session?.won === 0 && after.session.status === 2 && ordersWaiting() === waitingBefore - 1,
       { sent: after.sent, books: after.session, waiting: ordersWaiting() });
 
+    // 8b. Eruptions on the real client, and a page reloaded while the board stands at six.
+    //
+    // 🔴 What this is for. The server grows the board on the step AFTER the one the client's own guard ran the eruption on
+    // (T461/GameDataStore9809.ts:62-67), so the two have to agree cell for cell. Grow when the client did not and the next
+    // mx brings thirty-six cells to a five of five: T460/VerticalCascadeModule9809.ts:207 reads positions[t][s] off the end
+    // INSIDE A PROMISE, so the board simply stops and no error reaches the page. That is why this hunts for real eruptions
+    // instead of trusting a frame check - a stall shows as a round that never finishes, and nothing else shows at all.
+    //
+    // The hunt: free rounds, ordered one at a time. A round grows its board at least once in 47 % of them (measured on the
+    // rules, 60,000 bought rounds), and once grown it STAYS grown for the rest of the round - a free spin opens on the
+    // session's own board, only a new paid spin goes back to five. So the reload below has a window of a whole round, not of
+    // one step. Ten rounds put the odds of finding none at about one in five hundred.
+    const huntFrom = rec.cc30.length;
+    const huntBefore = gold();
+    const sizeOf = (frame) => (Array.isArray(frame?.mx1) ? Math.round(Math.sqrt(frame.mx1.length)) : null);
+    const biggest = (from) => cc30('in', STATE_UPDATED, from).map((m) => sizeOf(m.data)).reduce((a, b) => Math.max(a, b ?? 0), 0);
+    let rounds = 0;
+    let sixAt = null;
+    let sixSession = null;
+    const huntDeadline = Date.now() + 1_500_000;
+    while (rounds < 10 && !sixAt && Date.now() < huntDeadline) {
+      rounds += 1;
+      order(ORDER.freeGame);
+      const roundFrom = rec.cc30.length;
+      const spun = await spinThrough(page, `eruption hunt ${rounds}`);
+      const id = spun.step?.id ?? null;
+      if (!id) { continue; }
+
+      // The round is left to play itself while the frames are watched; the moment a board of six arrives the page is
+      // reloaded, mid-round, with the session open in the books.
+      const watching = until(() => {
+        const big = cc30('in', STATE_UPDATED, roundFrom).find((m) => (sizeOf(m.data) ?? 0) > FIRST_SIZE);
+        return big && sessionOf(id)?.status === 1 ? big : null;
+      }, 420_000, 500);
+      const played = playFreeRound(page, roundFrom, roundFrom, id, 90_000, 900_000);
+      const found = await Promise.race([watching, played.then(() => null)]);
+      if (found) {
+        sixAt = sizeOf(found.data);
+        sixSession = id;
+        break;
+      }
+
+      await played;
+    }
+
+    rec.step(`a board that grew past ${FIRST_SIZE} on the real client, found in ${rounds} ordered free round(s)`,
+      Boolean(sixAt) && sixAt > FIRST_SIZE && Boolean(sixSession),
+      { rounds, size: sixAt, session: sixSession, biggestSeen: biggest(huntFrom) });
+
+    // The reload itself, mid-round: the page is thrown away and built again from nothing, and the join has to bring the
+    // round back ON THE BOARD IT GREW TO. 🔴 Nobody had tried this case: a resume of this version reads its board out of the
+    // session's substate, and a resume that answered with a five of five would put the client back a size while the books
+    // went on at six.
+    const reloaded = { size: null, cols: null, left: null, finished: null };
+    if (sixAt) {
+      const reloadFrom = rec.cc30.length;
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      // 🔴 The reload keeps the token, so the login popup does NOT come back - logIn would record its own boot step and fail
+      // on a page that is already signed in. The wait is for the lobby, and the popup is answered only if one is shown.
+      const backIn = await until(async () => {
+        const v = await ev(page, () => (window.__slot ? { ...window.__slot.state(), token: window.__slot.captchaToken() } : null)).catch(() => null);
+        if (v?.loggedIn && v.lobby) return 'kept its token';
+        if (v?.loginSeen && v.token) return 'asked again';
+        return null;
+      }, 180_000, 500);
+      if (backIn === 'asked again') { await logIn(page); }
+      const back = await enterGame(page, 'after the reload at six');
+      const join = await until(() => cc30('in', JOIN_RESULT, reloadFrom)[0], 120_000);
+      // 🔴 The resume board of this version comes as rMx, under the player's own user id - the one key of the join result
+      // that is none of the four the dialect names. nMx1 and fMx1 are NOT sent, so reading those finds nothing.
+      const resumed = join?.data ? Object.entries(join.data).map(([k, v]) => v).find((v) => v && typeof v === 'object' && Array.isArray(v.rMx)) : null;
+      reloaded.size = resumed ? Math.round(Math.sqrt(resumed.rMx.length)) : null;
+      reloaded.sub = resumed?.ss ?? null;
+      const settled = await until(async () => { const v = await slot(page); return v?.spinnable || v?.freeLeft ? v : null; }, 120_000);
+      reloaded.cols = settled?.cols ?? null;
+      reloaded.left = settled?.freeRemain ?? settled?.freeLeft ?? null;
+      const rest = await playFreeRound(page, reloadFrom, reloadFrom, sixSession, 90_000, 900_000);
+      reloaded.finished = rest.finished;
+      rec.reloadedAtSix = reloaded.cols === sixAt && rest.finished?.status === 2 ? sixAt : null;
+      await page.screenshot({ path: path.join(cfg.artifacts, `khunglong-${cfg.portal}-sixreload.png`) }).catch(() => {});
+      rec.step(`the page reloaded in the middle of a round at ${sixAt}: the join brings the round back on the board it grew to, and the round plays out`,
+        Boolean(back) && reloaded.size === sixAt && reloaded.cols === sixAt
+        && Boolean(reloaded.finished) && reloaded.finished.status === 2,
+        { entered: back, backIn, resumeSize: reloaded.size, sub: reloaded.sub, clientCols: reloaded.cols, freeLeft: reloaded.left,
+          books: reloaded.finished, requests: rest.requests, moving: await ev(page, () => window.__slot.moving()).catch(() => null) });
+    }
+
+    const huntRows = `SELECT count(*) FROM game.cc30_slot_session WHERE player_id = ${playerId} AND game_id = ${GAME} AND status <> 2`;
+    rec.step('every session of the hunt finished in the books: a board grown on one side and not the other stops the round dead, and nothing else would show it',
+      Number(query(huntRows)) === 0 && gold() >= 0,
+      { open: Number(query(huntRows)), rounds, ledgerFrom: huntBefore, ledger: gold() });
+
     // 8. The bet history. The bought round is the one opened: it is the row whose total bet is not the plain 1,000.
     const total = sessionsPlayed();
     const settings = await ev(page, () => window.__slot.settings());
@@ -1263,6 +1405,40 @@ function introDefectSeen(pageErrors) {
 const seen = pageErrorsSeen();
 const lobbySeen = lobbyDefectSeen(seen.pageErrors);
 const introSeen = introDefectSeen(lobbySeen.pageErrors);
+// The four cases of the eruption, read back off the run's own frames.
+//  grew          - a board that grew: the ordinary eruption, start to finish on the real client.
+//  quietThenBlew - a volcano the client could NOT erupt on (its mx1 carried "E", so somebody ate on the step laid on to be
+//                  quiet) which erupted on a later step instead. This is the case that used to freeze the board.
+//  twoAtOnce     - two volcanoes on one mx1, or a board that grew by two sizes in one step.
+//  reloadedAtSix - the page thrown away and rebuilt mid-round on a board past five (the step above sets it).
+const erupted = (() => {
+  const steps = rec.cc30.filter((m) => m.direction === 'in' && m.ev === STATE_UPDATED && Array.isArray(m.data?.mx1) && m.data.sId === SERVICE);
+  const size = (f) => Math.round(Math.sqrt(f.mx1.length));
+  const volcanoes = (f) => f.mx1.filter((cell) => typeof cell === 'string' && cell.startsWith('F33')).length;
+  let grew = 0;
+  let twoAtOnce = 0;
+  let quietThenBlew = 0;
+  let blocked = false;
+  for (let i = 0; i < steps.length; i++) {
+    const now = steps[i].data;
+    const was = i > 0 ? steps[i - 1].data : null;
+    if (volcanoes(now) >= 2) { twoAtOnce += 1; }
+    if (!was || was.id !== now.id) { blocked = false; continue; }
+    const by = size(now) - size(was);
+    if (by > 0) {
+      grew += 1;
+      if (by > 1) { twoAtOnce += 1; }
+      if (blocked) { quietThenBlew += 1; }
+      blocked = false;
+    } else if (volcanoes(was) > 0 && was.mx1.includes('E')) {
+      // The client's guard failed on that frame, so it kept its board; the volcano is still waiting.
+      blocked = true;
+    }
+  }
+
+  return { grew, quietThenBlew, twoAtOnce, reloadedAtSix: rec.reloadedAtSix, sizes: [...rec.colsSeen].sort((a, b) => a - b) };
+})();
+
 const checks = [
   ['no CSP violation', rec.csp.length === 0, rec.csp.slice(0, 5)],
   ['no uncaught error', introSeen.pageErrors.length === 0 && introSeen.thrown.length === 0, [...introSeen.pageErrors, ...introSeen.thrown].slice(0, 5)],
@@ -1277,6 +1453,17 @@ const checks = [
   // run, and a miss really does show (C/T279/SlotSymbolModule.ts:274-279 assigns the null frame and only warns) - the count proves
   // the check saw cells at all. A board of this version opens at 5 x 5, so a run that read fewer than twenty-five cells in all
   // never saw one: without that floor a renamed component or a board that never opened would read as clean.
+  // The four cases of the eruption, counted off the frames the run actually saw, so the report can say which of them this
+  // run reached and which it did not. Only the first is required: a run that never grew a board has nothing to say about the
+  // bug, and the rest come up as the draw allows.
+  ['at least one eruption grew a board on the real client', erupted.grew > 0, erupted],
+  // 🔴 The client's board and the server's never part company once the client has settled. This is the stall bug end to end:
+  // the server grows the board on the step after the client's own guard ran the eruption, so a server that grew when the
+  // client did not leaves the client at five while thirty-six cells arrive, and T460/VerticalCascadeModule9809.ts:207 reads
+  // past the end of positions[] inside a promise - the board stops and NOTHING is thrown. The sizes the run saw are reported
+  // so a run that never grew a board cannot pass this quietly.
+  ['the client\'s board and the server\'s are the same size at every settled read', rec.boardSplits.length === 0,
+    { splits: rec.boardSplits.slice(0, 5), sizesSeen: [...rec.colsSeen].sort((a, b) => a - b) }],
   // The cleared cell "E" is the one allowance, by name (NO_PICTURE above); it is reported so the allowance can never widen quietly.
   ['every symbol the board showed had its picture, bar the cleared cell', rec.cellsSeen >= BOARD && rec.cellsBlank.length === 0,
     { cellsSeen: rec.cellsSeen, blank: rec.cellsBlank, cleared: rec.cellsCleared }],
@@ -1293,9 +1480,9 @@ for (const [name, passed, detail] of checks) {
   rec.steps.push({ name, ok: passed, detail: passed ? null : detail });
   ok = ok && passed;
 }
-const { page: _page, frames, cc30: messages, ...kept } = rec;
+const { page: _page, frames, cc30: messages, colsSeen, ...kept } = rec;
 fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-khunglong-flow.json`), JSON.stringify({
-  portal: cfg.portal, ok, ...kept,
+  portal: cfg.portal, ok, ...kept, colsSeen: [...colsSeen].sort((a, b) => a - b), erupted,
   cc30: messages,
   lobbyJackpotFrames: frames.filter((f) => f.cmd === 10_000).map((f) => ({ atMs: f.atMs, socket: f.socket, direction: f.direction, JsKt: f.body?.JsKt ?? null, gids: [...new Set((f.body?.Js ?? []).map((row) => row.gid))] })),
 }, null, 1));

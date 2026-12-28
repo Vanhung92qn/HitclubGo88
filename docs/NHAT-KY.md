@@ -245,6 +245,47 @@ Mục mới nhất ở trên cùng.
 - **Deploy lượt 34 xong ở cả hai cổng (04:31–04:44)**; máy dò game báo đỏ đúng hai bàn 2305, 2306. Nguồn HITCLUB ngừng gửi ván từ 04:04:47 và 04:05:02 ở cả hai cổng, trước khi Go88 được deploy, nên không phải do bản mới. `deploy-both.sh` dừng khi một cổng báo khác 0: phải tự chạy tiếp cổng kia.
 - **Hai bài đỏ vì máy quá tải, không phải vì mã**: `BaccaratGatewayTests.A_player_joins_bets_on_player_and_banker…` và `…The_bonus_tables_guests_sit_bet…` đặt cược theo đồng hồ của ván; máy chậm thì cược rơi ngoài giờ và bài đọc khung của ván sau. Chạy riêng thì xanh.
 
+## 2026-12-28 — Khủng Long 9809 (gid 633): núi lửa nổ làm đứng bàn, và trục mới mọc sai bên (chat 49)
+
+Hai lỗi máy chủ của 633 khi núi lửa nổ, tổ trưởng giao vá trong một gói. Công tắc đang mở trong lúc vá.
+
+- 🔴 **Lỗi 1 — bàn đứng hẳn.** Client tự chạy hoạt cảnh nổ và chỉ chạy khi **khung nó nhận qua được chốt của chính nó**
+  (`T461/GameDataStore9809.ts:62-67`): có `F33` trên `mx1`, `mx1` không còn `"E"`, **không có `payLines`**, `bcnt < 30`.
+  Không qua thì nó giữ bàn 5×5; `mx` 36 ô tới nơi là `T460/VerticalCascadeModule9809.ts:207` đọc `positions[t][s]` quá đuôi
+  **trong một Promise** ⇒ bàn đứng, **không lỗi nào nổi lên**, phiên treo mãi. Chú thích cũ của mình ghi ca này "chỉ mất
+  hoạt cảnh" — **sai**.
+  Chỗ sai: `turn.Board.Erupting() && (before.Showed || …)`. Nửa `before.Showed ||` mang cờ theo từ bước trước, trong khi
+  bước lặng **được bố trí** để lặng nhưng **không bảo đảm lặng** — thức ăn cũ **rơi** xuống cạnh khủng long cũng cho ăn,
+  không chỉ ô lấp. Nay cờ là **phép đọc khung vừa gửi**, đúng bốn điều kiện ấy và không gì khác.
+  Đo trên `Games.Slots.dll` thật (1.000.000 lượt thường + 60.000 vòng mua): **trước 1 trong 79,9 lượt thường và 1 trong 4,6
+  vòng mua** (khớp số chat 04); **sau: 0 và 0**, và bất biến đúng **cả hai chiều** (to-mà-không-nổ 0, nổ-mà-không-to 0).
+- 🔴 **Lỗi 1b — núi lửa hết cửa chờ tới phanh.** Bỏ `before.Showed ||` ra thì lòi tiếp: thanh hoa phát **một lần mỗi vòng
+  quay**, nên vòng đã phát rồi mà thanh lại đầy là `bcnt < 30` không bao giờ đúng lại ⇒ núi lửa chờ mãi, thác chạy tới phanh
+  `MostRespins` = **300 bước**. Tổ trưởng đoán đúng ca này (chưa thử); đo ra **1 trong 33.000** lượt thường, **1 trong 700**
+  vòng mua, thác dài nhất 300. Nay thác **kết thúc ngay** khi núi lửa hết cửa — núi lửa ở lại, bàn giữ nguyên cỡ, đúng cái
+  client đang có. Sau: phanh **0 lần** trong 1.060.000 phiên, dài nhất 132 / 142.
+- 🔴 **Lỗi 2 — trục mới phải ở BÊN TRÁI, hàng mới ở TRÊN.** `KhungLongBoard.Grown()` giữ nguyên `(trục, hàng)` nên trục mới
+  rơi vào bên phải. Client thì đẩy ô cũ sang `(trục+1, hàng+1)` (`T468/SlotTableData9809.ts:82-100` `convertNewMatrix`,
+  `T468/SlotTableModule9809.ts:191-199` dời chỉ số núi lửa chưa nổ). REC chốt: cú nổ bước 11→12 đặt **14 trên 17** ô sống
+  sót đúng chỗ khi mọc bên trái, **1 trên 17** khi mọc bên phải. Không làm đứng bàn, nhưng mọi ô sống sót trượt một trục
+  khỏi chỗ người chơi vừa nhìn nó rơi.
+- **Tỉ lệ trả**: lượt thường **94,6156 % → 94,9583 %** (mốc đã chốt 94,79 %, lệch 0,17 điểm — trong khoảng 0,3 tổ trưởng
+  cho phép). Vòng mua **324,08 → 322,86 xu** trung bình ⇒ ÷ 0,95 = 339,9 ⇒ vẫn **340 xu**, giá không đổi.
+- 🔴 **Số cho lỗi thứ ba (của kho chung, tổ trưởng tự vá)**: lượt mà **bước mở trả đúng bằng tiền cược** — mọi bút toán triệt
+  tiêu nên sổ cái từ chối và cả lượt bị vứt. Đo: **1,532 %** lượt thường (2,62 % trong số 58,5 % lượt có bước mở trả tiền);
+  nhóm ấy có RTP **189,66 %** tính trọn phiên, nên vứt đi làm RTP chạy thật tụt còn **93,4854 %** so với **94,9583 %** trên
+  luật — **mất 1,47 điểm**. Vòng mua: **0 trên 60.000** (tiền cược 17.000, bước mở trả đúng 17.000 gần như không xảy ra).
+- **Bài kiểm**: `The_board_grows_exactly_when_the_client_ran_the_eruption` đòi **100 %** cả hai chiều trên 800 lượt (thường
+  + mua) thay cho `whole * 2 >= blasts` cũ; `A_volcano_that_can_never_be_shown_ends_the_cascade_instead_of_waiting_for_the_brake`;
+  `A_blast_adds_its_reel_on_the_left_and_its_row_on_the_top`; và `The_cells_that_survive_the_recorded_blast_land_where_the_recording_has_them`
+  chạy **bàn thật** (`Blown().Fallen()`) đối chiếu REC.
+  **Đột biến**: trả lại `before.Showed ||` ⇒ **ĐỎ**; bỏ `&& !stuck` ⇒ **ĐỎ**; mọc lại bên phải ⇒ **ĐỎ** cả hai bài trục
+  (bài REC ra đúng `Actual: 1`). 🔴 Bản đầu của bài REC so với bảng chép tay nên **sống sót** phép đột biến — viết lại cho
+  nó gọi `Blown().Fallen()` mới bắt được.
+- **Tệp chính**: `Games.Slots/KhungLong/KhungLongGame.cs` (cờ `Showed`, `stuck`), `KhungLongBoard.cs` (`Grown`),
+  `Games.Slots.Tests/KhungLongRulesTests.cs`, `e2e/genb-khunglong-flow.mjs`, `docs/cong/go88/HOP-DONG-KHUNG-LONG.md` §7,
+  `docs/cong/go88/THIET-KE-SLOT-KHUNG-LONG.md` §3.
+
 ## 2026-12-28 — Khủng Long 9809 (gid 633): nút Mua đo được giá, và auto thua bắt được lượt mua (chat 49)
 
 - **Game**: bàn **vuông 5 lớn dần tới 7**, bốn con khủng long đi ăn hết thức ăn cùng màu chạm tới được, ô trên rơi xuống lấp lỗ và thác chạy tiếp; thức ăn lên ba bậc, một thanh hoa đầy thì rắc

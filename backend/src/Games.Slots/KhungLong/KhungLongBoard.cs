@@ -112,10 +112,19 @@ public sealed record KhungLongBoard(int Size, IReadOnlyList<short> Cells, IReadO
     }
 
     /// <summary>
-    /// The board one size larger, the volcano's doing: a reel is added on the right and a row at the bottom, every cell
-    /// keeping its (reel, row), and everything new is <see cref="KhungLongSymbols.Empty"/> for the fall to fill. At
-    /// <see cref="KhungLongSymbols.LastSize"/> the board is returned as it is.
+    /// The board one size larger, the volcano's doing: a reel is added on the LEFT and a row at the TOP, so every cell that
+    /// stood at (reel, row) now stands at (reel + 1, row + 1), and everything new is <see cref="KhungLongSymbols.Empty"/> for
+    /// the fall to fill. At <see cref="KhungLongSymbols.LastSize"/> the board is returned as it is.
     /// </summary>
+    /// <remarks>
+    /// 🔴 Left and top, not right and bottom. The client moves its own cells that way and nothing tells it otherwise:
+    /// T468/SlotTableData9809.ts:82-100 <c>convertNewMatrix</c> reads new (r, l) from old (r − grown, l − grown), and
+    /// T468/SlotTableModule9809.ts:191-199 moves a volcano still waiting to <c>(reel + grown, row + grown)</c>. The recorded
+    /// frames say the same: on the blast between steps 11 and 12 of 9809_Tutorial_VND.json, a reel added on the left puts 14 of
+    /// the 17 surviving cells where the recording has them (the three that miss are three dinosaurs that swapped places), and a
+    /// reel added on the right puts 1. Growing the wrong way slides every surviving cell one reel across from where the player
+    /// watched it fall.
+    /// </remarks>
     public KhungLongBoard Grown()
     {
         if (Size >= LastSize)
@@ -130,7 +139,7 @@ public sealed record KhungLongBoard(int Size, IReadOnlyList<short> Cells, IReadO
         {
             for (var row = 0; row < Size; row++)
             {
-                cells[(reel * size) + row] = At(reel, row);
+                cells[((reel + 1) * size) + row + 1] = At(reel, row);
             }
         }
 
