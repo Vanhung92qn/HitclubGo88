@@ -1,0 +1,389 @@
+// A game opened on the real client and looked at - the phase look-flow of e2e/genb-local.mjs, a build of either portal, in a browser. For the
+// games that have no play test of their own in a browser: Xì Dách 2422 stood open for twelve days with a table no player could bet at, every
+// server-side test green, because no real client had ever sat at it (2026-12-28). For each game, on a login of its own:
+//   1. in from its lobby tile: the game's scene (or its window) up; a card game goes on from its room to a table by the client's own quick join;
+//   2. Tam Hoa 602 and Keno 2415: one bet by the client's own buttons, in the books and off the wallet; its round settled, the wallet what the
+//      books say, and the client's own label told the same;
+//      A card game: every turn of his played by the client's own buttons, the cheapest that goes on (Xem, Theo, Xếp xong), until a round
+//      he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his rounds gave and took;
+//   3. it stands there E2E_LOOK_SECONDS (default 60), a picture taken every third of it: no socket of the game closed, none opened again;
+//   4. no uncaught error, no request refused, nothing the page's own policy blocked;
+//   5. a card game: out by the client's own back button, the seat left in the books (a kept seat is where his next sign-in lands).
+// A picture is read by a person, and says whether the table lives. E2E_LOOK: the games to run, comma separated (default: all of
+// GAMES). E2E_LOOK_SECONDS: how long it stands there.
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium, devices } from 'playwright';
+
+const env = process.env;
+const cfg = {
+  base: env.BASE_URL,
+  portal: env.E2E_PORTAL,
+  pg: env.E2E_PG,
+  psql: env.E2E_PSQL ?? 'C:/pg-test/pgsql/bin/psql.exe',
+  username: env.E2E_USERNAME,
+  password: env.E2E_PASSWORD,
+  artifacts: env.E2E_ARTIFACTS_DIR,
+  workerDll: env.E2E_WORKER_DLL,
+  appConnection: env.E2E_APP_CONNECTION,
+};
+if (Object.values(cfg).some((v) => !v)) {
+  console.error('genb-look-flow.mjs is run by e2e/genb-local.mjs');
+  process.exit(2);
+}
+cfg.siteAddress = new URL(env.E2E_SITE_ADDRESS ?? cfg.base);
+const SECONDS = Number(env.E2E_LOOK_SECONDS ?? '60');
+if (!Number.isInteger(SECONDS) || SECONDS < 10 || SECONDS > 600) {
+  console.error(`E2E_LOOK_SECONDS is 10 to 600, got ${env.E2E_LOOK_SECONDS}`);
+  process.exit(2);
+}
+
+// The game in the books and the client's id of its lobby tile (SimmsJsonRest.AllGamesHistory.cs). `room`: a card game opens on its room of tables.
+const GAMES = [
+  { game: 602, tile: 'vgmn_89' },
+  { game: 2004, tile: 'vgcg_4', room: true },
+  { game: 2005, tile: 'vgcg_5', room: true },
+  { game: 2007, tile: 'vgcg_7', room: true },
+  { game: 2008, tile: 'vgcg_8', room: true },
+  { game: 603, tile: 'vgcg_18', room: true },
+  { game: 604, tile: 'vgcg_15', room: true },
+  { game: 2009, tile: 'vgcg_9' },
+  { game: 2012, tile: 'vgcg_14' },
+  { game: 2415, tile: 'vgkn_1003' },
+];
+const asked = (env.E2E_LOOK ?? '').split(',').map((id) => Number(id.trim())).filter(Boolean);
+const games = asked.length ? GAMES.filter((g) => asked.includes(g.game)) : GAMES;
+if (games.length === 0 || games.length < asked.length) {
+  console.error(`E2E_LOOK names games of ${GAMES.map((g) => g.game).join(', ')}`);
+  process.exit(2);
+}
+
+function query(statement) {
+  const run = spawnSync(cfg.psql, [cfg.pg, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
+  return run.stdout.trim();
+}
+const answerOf = (token) => query(`SELECT answer FROM identity.captcha WHERE token_hash = '\\x${crypto.createHash('sha256').update(token, 'utf8').digest('hex')}'::bytea AND used_at IS NULL`);
+function openSwitch(game) {
+  const run = spawnSync('dotnet', [cfg.workerDll, 'game-switch', String(game), 'open', '--by', 'e2e-look', '--note', 'genb-look-flow'], {
+    encoding: 'utf8',
+    cwd: path.dirname(cfg.workerDll),
+    env: { ...env, ConnectionStrings__Platform: cfg.appConnection, Platform__Portal: cfg.portal, BusinessCalendar__TimeZoneId: 'Asia/Ho_Chi_Minh' },
+  });
+  if (run.status !== 0) throw new Error(`game-switch ${game} (${run.status}): ${run.stdout} ${run.stderr}`);
+}
+const NAME = /^[a-z0-9]{6,20}$/;
+if (!NAME.test(cfg.username)) throw new Error('the player\'s name is not one the server makes');
+const playerId = query(`SELECT id FROM identity.player WHERE username = '${cfg.username}'`);
+const gold = () => Number(query(`SELECT balance FROM ledger.account WHERE owner_id = ${playerId} AND kind = 1`));
+const json = (statement) => { const text = query(statement); return text ? JSON.parse(text) : null; };
+const digits = (text) => Number(String(text ?? '').replace(/\D/g, ''));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(check, timeoutMs, everyMs = 250) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const found = await check();
+    if (found) return found;
+    if (Date.now() > deadline) return null;
+    await sleep(everyMs);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ in the page
+function installHelpers() {
+  const h = {
+    scene() { return window.cc && cc.director ? cc.director.getScene() : null; },
+    cls(name) { try { return window.cc && cc.js ? cc.js.getClassByName(name) || null : null; } catch (e) { return null; } },
+    seen(node) {
+      const s = this.scene();
+      if (!node || !node.activeInHierarchy) return false;
+      let n = node;
+      for (; n && n !== s; n = n.parent) if (n.opacity === 0 || n.scaleX === 0 || n.scaleY === 0) return false;
+      return n === s;
+    },
+    pathOf(node) { const a = []; for (let n = node; n && n !== this.scene(); n = n.parent) a.unshift(n.name); return a.join('/'); },
+    manager(name) {
+      let c = this.cls(name);
+      if (!c && typeof window.__require === 'function') {
+        try { const m = window.__require(name); c = (m && m.default) || m; } catch (e) { c = null; }
+      }
+      if (!c) return null;
+      return typeof c.getInstance === 'function' ? c.getInstance() : c.instance || null;
+    },
+    all(name) { const s = this.scene(); const c = this.cls(name); return s && c ? s.getComponentsInChildren(c) : []; },
+    buttons() { const s = this.scene(); return s ? s.getComponentsInChildren(cc.Button).filter((b) => this.seen(b.node) && b.enabledInHierarchy && b.interactable) : []; },
+    press(button) {
+      if (!button || !this.seen(button.node) || !button.enabledInHierarchy || !button.interactable) return false;
+      cc.Component.EventHandler.emitEvents(button.clickEvents, new cc.Event.EventCustom('touchend', true));
+      button.node.emit('click', button);
+      return true;
+    },
+    buttonWith(handler, data) { return this.buttons().find((b) => b.clickEvents.some((e) => e.handler === handler && (data === undefined || e.customEventData === data))) || null; },
+    openGame(id) {
+      const tile = this.buttonWith('onClickIConGame', id);
+      if (tile) return this.press(tile) ? 'tile pressed' : null;
+      const lobby = this.cls('LobbyViewController');
+      const lvc = lobby && lobby.Instance;
+      if (lvc && lvc.mapClickLobby && lvc.mapClickLobby.get(id) && typeof lvc.onClickIConGame === 'function') {
+        lvc.onClickIConGame(null, id);
+        return 'opened as a banner opens it (the lobby\'s own tile, off screen)';
+      }
+      return null;
+    },
+    state() {
+      const gp = this.manager('GamePlayManager');
+      const s = this.scene();
+      const lobby = this.all('LobbyViewController').some((x) => x.isValid && x.enabledInHierarchy);
+      return { scene: s ? s.name : null, loggedIn: Boolean(gp && gp.token), lobby, loginSeen: this.all('PopupDangNhap').some((x) => x.enabledInHierarchy && this.seen(x.node)) };
+    },
+    captchaToken() { const m = this.manager('CaptchaManager'); return m ? m.getToken() : null; },
+    pressLogin() {
+      const m = this.manager('CaptchaManager');
+      return Boolean(m && m.data && m.data.auth > 0) && this.press(this.buttonWith('onClickDangNhap'));
+    },
+    logIn(username, password, captcha) {
+      const p = this.all('PopupDangNhap').find((x) => x.enabledInHierarchy && this.seen(x.node));
+      if (!p) return false;
+      p.username.string = username;
+      p.password.string = password;
+      if (p.textBoxcaptcha) p.textBoxcaptcha.string = captcha;
+      if (p.tgAutoLogin) p.tgAutoLogin.isChecked = false;
+      return this.press(p.btnDangNhap);
+    },
+    // Every button on screen with what it calls: how a table's own quick join, a bet door or a way home is found.
+    offers() { return this.buttons().map((b) => ({ at: this.pathOf(b.node), calls: b.clickEvents.map((e) => `${e.handler}(${e.customEventData ?? ''})`) })); },
+    pressOffer(words) {
+      const w = new RegExp(words, 'i');
+      const b = this.buttons().find((x) => w.test(this.pathOf(x.node)) || x.clickEvents.some((e) => w.test(e.handler)));
+      return b ? { at: this.pathOf(b.node), calls: b.clickEvents.map((e) => e.handler), pressed: this.press(b) } : null;
+    },
+    // One chip - the one the scene opens with - on Tam Hoa's first gate (TamHoa.fire, dw_bet_red); null while the round takes no bet.
+    betTamHoa() {
+      const c = this.all('DWController')[0];
+      if (!c || !c.AllowPlaceBet) return null;
+      const amount = c.CurrentBetSelected;
+      return this.press(this.buttonWith('sendBetting')) ? { amount } : null;
+    },
+    // Tài of the Keno table on screen while it takes bets: its popup opens (TableKenoUI.onClickBet). The door is a bare hit area, drawn at
+    // opacity 0 over the green of the table, so it is its parent that has to be seen.
+    kenoDoor() {
+      const t = this.all('TableKenoUI').find((x) => this.seen(x.uiNode) && x.blockTouchImg && !x.blockTouchImg.active);
+      const door = t && t.node.getComponentsInChildren(cc.Button).find((b) => b.enabledInHierarchy && b.interactable && this.seen(b.node.parent)
+        && b.clickEvents.some((e) => e.handler === 'onClickBet' && e.customEventData === '1'));
+      if (!door) return null;
+      cc.Component.EventHandler.emitEvents(door.clickEvents, new cc.Event.EventCustom('touchend', true));
+      return { secondsLeft: Math.round(t.cooldownTime) };
+    },
+    pressCall(handler) { return this.press(this.buttonWith(handler)) || null; },
+    // The button of a card table's turn: the cheapest that goes on. What the client shows is what may be pressed: Xì Tố's two choices of the
+    // card to turn up, its and Liêng's Xem and Theo (shown at his own turn only), Mậu Binh's "Xếp xong".
+    playTurn() {
+      for (const handler of ['chonLaBaiTay', 'onXemClick', 'onBtnXemClicked', 'onTheoClick', 'onBtnTheoClicked', 'onClickedXepXongBtn']) if (this.press(this.buttonWith(handler))) return handler;
+      return null;
+    },
+    moneyOf(component, label) { const c = this.all(component)[0]; return c && c[label] ? c[label].string : null; },
+    words() { const s = this.scene(); return s ? s.getComponentsInChildren(cc.Label).filter((l) => this.seen(l.node) && l.string && l.string.trim()).map((l) => l.string.trim()).slice(0, 80) : []; },
+  };
+  window.__look = h;
+  const hook = () => {
+    if (!window.cc || typeof cc._throw !== 'function') { setTimeout(hook, 50); return; }
+    const thrown = cc._throw;
+    cc._throw = function lookThrown(error) {
+      try { window.__lookThrown(String((error && error.stack) || error).split('\n').slice(0, 4).join(' | ')); } catch (e) { /* closing */ }
+      return thrown.apply(this, arguments);
+    };
+  };
+  hook();
+  document.addEventListener('securitypolicyviolation', (e) => { try { window.__lookThrown(`CSP ${e.violatedDirective} ${e.blockedURI}`); } catch (x) { /* closing */ } });
+}
+
+// ------------------------------------------------------------------------------------------------ a game
+const ev = (page, fn, arg) => page.evaluate(fn, arg);
+const state = (page) => ev(page, () => window.__look?.state() ?? null).catch(() => null);
+
+async function logIn(page) {
+  await page.goto(cfg.base);
+  let pressedAt = 0;
+  const popup = await until(async () => {
+    const s = await state(page);
+    if (s?.loginSeen && await ev(page, () => window.__look.captchaToken()).catch(() => null)) return s;
+    if (s && Date.now() - pressedAt > 5_000 && await ev(page, () => window.__look.pressLogin()).catch(() => false)) pressedAt = Date.now();
+    return null;
+  }, 150_000);
+  if (!popup) return false;
+  await page.waitForTimeout(1_200); // PopupDangNhap.checkTimeLogin drops a press within 1 s of the one before
+  const captcha = answerOf(await ev(page, () => window.__look.captchaToken()));
+  await ev(page, ([u, p, c]) => window.__look.logIn(u, p, c), [cfg.username, cfg.password, captcha]);
+  return Boolean(await until(async () => { const s = await state(page); return s?.loggedIn && s.lobby; }, 90_000));
+}
+
+// A bet by the client's own buttons (null when none could be laid), the books' positions, and the label the client shows its wallet on.
+const BETS = {
+  602: {
+    lay: (page) => until(() => ev(page, () => window.__look.betTamHoa()), 60_000, 200),
+    positions: 'game.tamhoa_round_player',
+    label: ['DWController', 'lbMoneyUser'],
+  },
+  2415: {
+    lay: async (page) => {
+      if (!await until(() => ev(page, () => window.__look.kenoDoor()), 100_000, 300)) return null;
+      await page.waitForTimeout(900);
+      if (!await ev(page, () => window.__look.pressCall('onClickPlus10'))) return null;
+      await page.waitForTimeout(400);
+      return await until(() => ev(page, () => window.__look.pressCall('onClickDatCuoc')), 5_000) ? { amount: 10_000 } : null;
+    },
+    positions: 'game.keno_twenty_of_eighty_round_player',
+    label: ['KenoController', 'balanceLb'],
+  },
+};
+
+async function betOnce(page, { lay, positions, label }, shot, step) {
+  const before = gold();
+  const row = () => query(`SELECT round_id || ' ' || stake || ' ' || coalesce(returned::text, '-') FROM ${positions} WHERE player_id = ${playerId} ORDER BY round_id DESC LIMIT 1`).split(' ');
+  // A press in a round's last second reaches the server after the close and is refused, as any player's is: the next round is bet then.
+  let laid = null;
+  let booked = null;
+  let presses = 0;
+  for (; booked === null && presses < 3 && gold() === before; presses++) {
+    if ((laid = await lay(page)) === null) break;
+    booked = await until(() => { const r = row(); return r.length === 3 ? r : null; }, 10_000, 500);
+    if (booked === null) await page.waitForTimeout(5_000);
+  }
+  const after = gold();
+  await shot('bet-laid');
+  if (!step('a bet by the client\'s own buttons: in the books, off the wallet', laid !== null && booked !== null && Number(booked[1]) === laid.amount && after === before - laid.amount,
+    { laid, booked, presses, before, after })) return false;
+  const paid = await until(() => { const r = row(); return r[0] === booked[0] && r[2] !== '-' ? r : null; }, 120_000, 1_000);
+  const shown = await until(async () => { const text = await ev(page, ([c, l]) => window.__look.moneyOf(c, l), label); return digits(text) === gold() ? text : null; }, 20_000, 500);
+  await shot('bet-settled');
+  return step('its round settled: the wallet what the books say, the client\'s own label the same', paid !== null && shown !== null && gold() === before - Number(paid[1]) + Number(paid[2]),
+    { paid, ledger: gold(), label: await ev(page, ([c, l]) => window.__look.moneyOf(c, l), label) });
+}
+
+// Every coin of his: the wallet, the safe and the chips he sits with (kinds 1 to 3) - an account of the house may carry the same owner's number.
+const allHis = () => Number(query(`SELECT coalesce(sum(balance), 0) FROM ledger.account WHERE owner_id = ${playerId} AND kind IN (1, 2, 3)`));
+async function playHands(page, game, shot, step, started) {
+  const pressed = [];
+  const rounds = () => json(`SELECT coalesce(jsonb_agg(jsonb_build_object('round', r.id, 'net', s.net, 'turns', s.turns, 'machine', s.machine_turns) ORDER BY r.id), '[]')
+      FROM game.card_round_seat AS s JOIN game.card_round AS r ON r.id = s.round_id
+     WHERE s.player_id = ${playerId} AND r.game_id = ${game} AND r.status = 2`);
+  const own = (list) => list.some((r) => r.turns > r.machine);
+  let pictures = 0;
+  let list = [];
+  const deadline = Date.now() + 240_000;
+  while (Date.now() < deadline) {
+    const how = await ev(page, () => window.__look.playTurn()).catch(() => null);
+    if (how) {
+      pressed.push(how);
+      await page.waitForTimeout(700);
+      if (pictures < 4) await shot(`turn-${++pictures}`);
+    }
+    await page.waitForTimeout(400);
+    if (pressed.length > 0 && own(list = rounds())) break;
+  }
+  await shot('played');
+  const net = list.reduce((sum, r) => sum + r.net, 0);
+  // A round may be running again already: its hold is his money still, on another account of his own.
+  const now = await until(() => (allHis() === started + rounds().reduce((sum, r) => sum + r.net, 0) ? allHis() : null), 30_000, 1_000);
+  return step('his turns played by the client\'s own buttons, a round settled with them, his coins what his rounds gave and took', own(list) && now !== null,
+    { pressed, rounds: list, net, started, his: allHis() });
+}
+
+// Out by the client's own back button and its popup's exit, pressed once: in the middle of a round the client leaves when the round ends, and
+// a second press takes that back. A seat kept is where the next sign-in lands, not the lobby.
+async function leaveTable(page, game, shot, step) {
+  const seats = () => Number(query(`SELECT count(*) FROM game.card_seat AS s JOIN game.card_table AS t ON t.id = s.table_id
+     WHERE s.player_id = ${playerId} AND s.left_at IS NULL AND t.game_id = ${game}`));
+  const had = seats();
+  const back = await until(() => ev(page, () => window.__look.pressCall('onBackClick')), 20_000, 500);
+  await page.waitForTimeout(1_000);
+  const exit = await until(() => ev(page, () => window.__look.pressCall('onClickExit')), 10_000, 500);
+  const left = await until(() => seats() === 0, 150_000, 1_000);
+  await page.waitForTimeout(4_000);
+  await shot('left');
+  return step('out by the client\'s own back button: the seat left in the books', had === 1 && back === true && exit === true && Boolean(left),
+    { had, back, exit, seats: seats(), state: await state(page) });
+}
+
+async function look({ game, tile, room }) {
+  const errors = [];
+  const sockets = [];
+  const refused = [];
+  const started = Date.now();
+  const browser = await chromium.launch({
+    headless: env.E2E_HEADED !== '1',
+    executablePath: env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args: cfg.siteAddress.hostname === new URL(cfg.base).hostname ? [] : [`--host-resolver-rules=MAP ${new URL(cfg.base).hostname} ${cfg.siteAddress.hostname}`],
+  });
+  const told = { game, tile, steps: [], sockets, errors, refused };
+  const step = (name, ok, detail) => { told.steps.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${game} ${name} — ${JSON.stringify(detail)}`); return ok; };
+  try {
+    const context = await browser.newContext({ ...devices['Pixel 7 landscape'], ignoreHTTPSErrors: true });
+    context.on('weberror', (e) => errors.push(String(e.error().stack ?? e.error().message).split('\n').slice(0, 4).join(' | ').slice(0, 500)));
+    await context.exposeBinding('__lookThrown', (_, text) => errors.push(text));
+    await context.addInitScript(installHelpers);
+    const page = await context.newPage();
+    page.on('websocket', (ws) => {
+      const socket = { path: new URL(ws.url()).pathname, atMs: Date.now() - started, closedAtMs: null, frames: 0 };
+      sockets.push(socket);
+      ws.on('framereceived', () => { socket.frames++; });
+      ws.on('close', () => { socket.closedAtMs = Date.now() - started; });
+    });
+    page.on('response', (r) => { if (r.status() >= 400) refused.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+    const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `look-${cfg.portal}-${game}-${name}.png`) }).catch(() => {});
+    const signedIn = await logIn(page);
+    if (!signedIn) await shot('not-in');
+    if (!step('logged in', signedIn, signedIn ? {} : await state(page))) return false;
+    await page.waitForTimeout(2_000);
+    const before = { errors: errors.length, sockets: sockets.length, refused: refused.length };
+    const hisBefore = allHis();
+    const opened = await until(() => ev(page, (id) => window.__look.openGame(id), tile).catch(() => null), 30_000, 1_000);
+    await page.waitForTimeout(12_000);
+    const first = await state(page);
+    await shot('opened');
+    const offers = await ev(page, () => window.__look.offers()).catch(() => []);
+    if (!step('in from its tile', Boolean(opened), { opened, scene: first?.scene, lobby: first?.lobby, offers: offers.slice(0, 40) })) return false;
+    if (room) {
+      const joined = await ev(page, () => window.__look.pressOffer('quick|choingay|choinhanh|playnow|btnChoi'));
+      await page.waitForTimeout(8_000);
+      await shot('table');
+      if (!step('from the room to a table by the client\'s own quick join', joined?.pressed === true, { joined, scene: (await state(page))?.scene, offers: (await ev(page, () => window.__look.offers())).slice(0, 40) })) return false;
+    }
+    const played = BETS[game] ? await betOnce(page, BETS[game], shot, step) : room ? await playHands(page, game, shot, step, hisBefore) : true;
+    const standing = Date.now() - started;
+    const live = () => sockets.filter((s) => s.closedAtMs === null).length;
+    const had = live();
+    const opens = sockets.length;
+    for (let i = 1; i <= 3; i++) {
+      await page.waitForTimeout(SECONDS * 1_000 / 3);
+      await shot(`stands-${i}`);
+    }
+    const closed = sockets.filter((s) => s.closedAtMs !== null && s.closedAtMs >= standing);
+    const words = await ev(page, () => window.__look.words()).catch(() => []);
+    const quiet = step(`it stands ${SECONDS} s: no socket closed, none opened again`, closed.length === 0 && sockets.length === opens && had > 0,
+      { sockets: sockets.map((s) => ({ ...s })), closed: closed.length, opened: sockets.length - opens, words });
+    const clean = step('no uncaught error, nothing refused', errors.length === before.errors && refused.length === before.refused,
+      { errors: errors.slice(before.errors, before.errors + 5), count: errors.length - before.errors, refused: refused.slice(before.refused, before.refused + 8) });
+    return (room ? await leaveTable(page, game, shot, step) : true) && played && quiet && clean;
+  } finally {
+    results.push(told);
+    await browser.close();
+  }
+}
+
+const results = [];
+let ok = true;
+for (const entry of games) {
+  openSwitch(entry.game);
+  try {
+    ok = await look(entry) && ok;
+  } catch (error) {
+    ok = false;
+    console.log(`FAIL ${entry.game} the flow stopped: ${String(error?.stack ?? error).slice(0, 600)}`);
+  }
+}
+fs.writeFileSync(path.join(cfg.artifacts, `genb-${cfg.portal}-look-flow.json`), JSON.stringify({ portal: cfg.portal, ok, results }, null, 1));
+console.log(`${ok ? 'PASS' : 'FAIL'} genb ${cfg.portal}-look-flow: ${results.filter((r) => r.steps.length > 0 && r.steps.every((s) => s.ok)).length} of ${games.length} games`);
+process.exit(ok ? 0 : 1);

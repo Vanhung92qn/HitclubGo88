@@ -127,6 +127,9 @@
 //                       reenter-flow is genb-reenter-flow.mjs (every Ktek game with a scene of its own, on a login of its own: in from
 //                       its tile, out through its back button, in again with every picture alive, out again; E2E_REENTER names some of
 //                       them), each switch opened on this run's own database by the script;
+//                       look-flow is genb-look-flow.mjs (the games with no browser play test of their own, or those E2E_LOOK names, each
+//                       opened from its tile on a login of its own and stood at for E2E_LOOK_SECONDS: no socket lost, no error, nothing
+//                       refused, its pictures kept to be read), each switch opened on this run's own database by the script;
 //                       livecasino-flow is genb-livecasino-flow.mjs (the lobby's "Livestream" tile: its ten rooms, its tabs, and a room of
 //                       each kind opened);
 //                       slot-soak is genb-slot-soak.mjs (every cc30 slot, or those E2E_SOAK names, played for a long time on a login of
@@ -367,6 +370,7 @@ const SCRIPTS = {
   'rongho3919-flow': 'genb-rongho3919-flow.mjs',
   'xidach-flow': 'genb-xidach-flow.mjs',
   'reenter-flow': 'genb-reenter-flow.mjs',
+  'look-flow': 'genb-look-flow.mjs',
   'aztec-flow': 'genb-aztec-flow.mjs',
   'slot-soak': 'genb-slot-soak.mjs',
   'livecasino-flow': 'genb-livecasino-flow.mjs',
@@ -394,6 +398,8 @@ const CARD_PHASES = ['cardswire', 'cards', 'cardsplaces', 'cards4', 'cardsbots']
 // Bots beside one player (cardsbots): the games whose bots it sits with, alone in a run — bots would sit at another phase's table too.
 const BOTS_PHASE = phases.includes('cardsbots');
 const CARD_BOTS = Number(process.env.E2E_CARD_BOTS ?? '20');
+// The games looked at (look-flow) with the bots a portal has: the card tables among them are empty without.
+const LOOK_FLOW = phases.includes('look-flow');
 if (BOTS_PHASE && (phases.length !== 1 || ![15, 5, 1, 11].includes(cardGid) || !Number.isInteger(CARD_BOTS) || CARD_BOTS < 1)) {
   console.error(`E2E_PHASES cardsbots: alone in its run, E2E_CARD_GID 15, 5, 1 or 11, E2E_CARD_BOTS a count (got ${process.env.E2E_PHASES}, ${process.env.E2E_CARD_GID}, ${process.env.E2E_CARD_BOTS})`);
   process.exit(2);
@@ -875,7 +881,7 @@ if (TABLES) {
   }
   console.log(`ok   of the games ${books.join(', ')} the run's database has ${runGame.book}'s switch open alone`);
 }
-if (BOTS_PHASE) {
+if (BOTS_PHASE || LOOK_FLOW) {
   // The card bots' reserve, made as an operator makes it (docs/THIET-KE-BOT-GAME-BAI.md §4.4): wallets of different sums, each enough for
   // a buy-in at the least stake; the game host reads them as it starts.
   const bots = worker('create-bots', String(CARD_BOTS), '20000000', '50000000');
@@ -1074,7 +1080,7 @@ const apiEnv = (open) => ({
   ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}`, Identity__RegistrationOpen: open ? 'true' : 'false', Identity__TotpKey: TOTP_KEY,
 });
 start('Platform.GameHost', {
-  ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2', ...(TABLES ? { Tables__Slot: TABLE_SLOT } : {}),
+  ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', Realtime__SweepSeconds: '2', ...(TABLES || LOOK_FLOW ? { Tables__Slot: TABLE_SLOT } : {}),
 });
 start('Platform.Worker', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${WORKER_PORT}`, Identity__RegistrationOpen: 'false' });
 
@@ -1125,7 +1131,7 @@ if (!await ready(HOST_PORT, '/health/live') || !await ready(WORKER_PORT, '/healt
 }
 // The slot made to serve, as the deploy makes the colour it starts serve (deploy/scripts, tables-switch): until then no pool takes a seat.
 // The host claims its slot as it starts; the switch is refused until it has, so it is asked again for a while.
-if (code === 0 && TABLES) {
+if (code === 0 && (TABLES || LOOK_FLOW)) {
   let switched = null;
   for (let i = 0; i < 60 && switched?.status !== 0; i++) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -1199,6 +1205,7 @@ for (const phase of code === 0 ? phases : []) {
       'rongho3919-flow': `---- ${portal}: Rồng Hổ 2507 (the client's ktrng_3919) through the page: the table on screen from the tile, a round won on Rồng and one lost, a round opened from its own md5, the chat, the popups, out to the lobby and back in`,
       'xidach-flow': `---- ${portal}: Xì Dách 2422 (the client's ktc_7994) through the page: its room, a seat, hands bet, drawn and stood by taps, a double loss, chống non, the page loaded again with cards in hand, a leave registered, the popups, sent away`,
       'reenter-flow': `---- ${portal}: every Ktek game with a scene of its own, through the page: in from its tile, out through its back button, in again, out again`,
+      'look-flow': `---- ${portal}: the games no browser had opened, each from its tile and stood at: sockets, errors, refusals, pictures`,
       'numbergame-flow': `---- ${portal}: Number Game 609 (the client's vgnb_1002) through the page: its six tables, a round ordered, a win, a loss, both histories, its chat and Lô Đề Siêu Tốc's`,
       'totp-flow': `---- ${portal}: the player's authenticator through the page: its QR under the door's CSP, activated, asked for at the login`,
       'minislot-admin-meo': `---- ${portal}: Mèo Tài Lộc 605 on the admin's Mini Slot page: its jackpots, a grid and a pop ordered, the switches, auto thua`,
