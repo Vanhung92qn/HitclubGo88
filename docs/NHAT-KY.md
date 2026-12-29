@@ -24,6 +24,10 @@ Mục mới nhất ở trên cùng.
   - Game mới có loại tham chiếu riêng thì phải thêm một dòng vào hàm của V540; không ai nhớ vì không gì đỏ. Đã ghi vào [`docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md`](THIET-KE-CHI-TIET-NGUOI-CHOI.md) §2.3.
   - 🔴 "Trọn đời" đọc thẳng bảng ván của chín game vì P7b chưa biết chúng. Khi P7b nhận game nào thì bỏ game đó khỏi `game.admin_player_lifetime` trong cùng migration, không thì bị đếm hai lần.
 - **Đã kiểm**: trên hai cổng thật (chỉ đọc), tiền tính từ bảng ván khớp sổ cái từng xu ở cả sáu game chủ đã chơi. Trình duyệt thật: trang người chơi 43/43 mục.
+- **Lên cổng thật** 29/12: Hitclub 12:26, Go88 12:29 (mã `3205f30cf`, V1133). `game-probe` 75/75 mỗi cổng, 0 lỗi ở mọi dịch vụ, đối soát sau deploy sạch (12:30 và 12:34). Hai hàm của trang chạy trên người chơi thật:
+  39 game đã chơi ở Hitclub đều có tên, ròng từng game khớp sổ cái; chỉ lệch ở vòng đang chơi dở và tiền tip, đúng như câu ghi chú của trang.
+- **Bot bàn bài (lượt 52) xem nốt trên client thật**: Tiến Lên Miền Nam, Đếm Lá, Sâm Lốc, Poker ở Go88 bằng `E2E_LOOK=3001,2001,2002,6`. Bong bóng nằm đúng ghế, tải lại trang vẫn về đúng bàn, 0 lỗi. Bài này giờ có đủ mười
+  bàn bài; bốn bàn mới để đồng hồ đánh hộ lượt người chơi, vì ván của chúng đã có `genb-flow.mjs` bấm.
 
 ## 2026-12-29 — Lượt 53: cấm chơi có hiệu lực ở mọi game, hai trang admin đủ danh sách game (lead)
 
