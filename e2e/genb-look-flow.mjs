@@ -57,10 +57,11 @@ if (!Number.isInteger(SECONDS) || SECONDS < 10 || SECONDS > 600) {
   process.exit(2);
 }
 
-// The game in the books and the client's id of its lobby tile (SimmsJsonRest.AllGamesHistory.cs). `room`: a card game opens on its room of
-// tables, whose quick join seats him; `row`: Xóc Đĩa opens on a list of rooms, a row of it pressed. `people`: its table draws the people at it,
-// each with a face. `ended`: how many of its rounds have ended; the game is entered once one has. The client throws in a Bầu Cua room with no
-// past round (HOP-DONG-BAU-CUA.md §16): a portal always has one, the database of a run has none yet.
+// The game in the books and the client's id of its lobby tile (SimmsJsonRest.AllGamesHistory.cs). `room`: a card game opens on its room of tables,
+// whose quick join seats him; `row`: Xóc Đĩa opens on a list of rooms, a row of it pressed. `people`: its table draws the people at it, each with a
+// face. `hands: false`: a card game whose hands genb-flow.mjs plays by the client's own buttons; here he leaves his turns to their clocks, and it is
+// the talk of its table, its faces and the way out that are looked at. `ended`: how many of its rounds have ended; the game is entered once one has.
+// The client throws in a Bầu Cua room with no past round (HOP-DONG-BAU-CUA.md §16): a portal always has one, the database of a run has none yet.
 const GAMES = [
   { game: 602, tile: 'vgmn_89' },
   { game: 2004, tile: 'vgcg_4', room: true, people: true },
@@ -69,6 +70,10 @@ const GAMES = [
   { game: 2008, tile: 'vgcg_8', room: true, people: true },
   { game: 603, tile: 'vgcg_18', room: true, people: true },
   { game: 604, tile: 'vgcg_15', room: true, people: true },
+  { game: 3001, tile: 'vgcg_11', room: true, people: true, hands: false },
+  { game: 2001, tile: 'vgcg_1', room: true, people: true, hands: false },
+  { game: 2002, tile: 'vgcg_2', room: true, people: true, hands: false },
+  { game: 6, tile: 'vgcg_6', room: true, people: true, hands: false },
   { game: 2009, tile: 'vgcg_9', row: true, people: true },
   { game: 2012, tile: 'vgcg_14', people: true, ended: 'SELECT count(*) FROM game.baucua_round WHERE game_id = 2012 AND status = 3' },
   { game: 2415, tile: 'vgkn_1003' },
@@ -786,7 +791,7 @@ async function lookAtLobby() {
   }
 }
 
-async function look({ game, tile, room, row, people }, picked) {
+async function look({ game, tile, room, row, people, hands = true }, picked) {
   const errors = [];
   const sockets = [];
   const refused = [];
@@ -820,7 +825,7 @@ async function look({ game, tile, room, row, people }, picked) {
       if (!step(row ? 'from the list to a room by its row' : 'from the room to a table by the client\'s own quick join', joined?.pressed === true, { joined, scene: (await state(page))?.scene, offers: (await ev(page, () => window.__look.offers())).slice(0, 40) })) return false;
     }
     if (room) await ev(page, () => window.__look.listen());
-    const played = BETS[game] ? await betOnce(page, BETS[game], shot, step) : room ? await playHands(page, game, shot, step, hisBefore) : true;
+    const played = BETS[game] ? await betOnce(page, BETS[game], shot, step) : room && hands ? await playHands(page, game, shot, step, hisBefore) : true;
     const peopled = GUESTS[game] ? await GUESTS[game](page, shot, step) : room ? await hearsTheTable(page, game, said, shot, step) && await backAtTheTable(page, game, said, shot, step) : true;
     const standing = Date.now() - started;
     const live = () => sockets.filter((s) => s.closedAtMs === null).length;
