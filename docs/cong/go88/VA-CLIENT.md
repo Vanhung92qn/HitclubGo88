@@ -2871,7 +2871,7 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 - **Đo trên Preview, mã nguồn thật** (`az-leave3.mjs` của làn: cho thác chạy liên tục rồi rời bàn): Hitclub trước vá 58 lỗi, sau vá 0 ở hai lượt, trong khi hẹn giờ vẫn nổ muộn 35 và 42 lần; Go88 sau vá 0, nổ muộn 40 lần.
 - **Chơi bình thường không bị chặn**: bản sao của `go88-2812c` có thêm AZ3, `aztec-flow` với máy chủ thật 46 PASS, 0 FAIL.
 - **Chưa vá**: `SpinController`, `WinAnimation`, `PopupResult` còn gọi âm thanh mà chỉ hỏi manager có tồn tại. Chưa thấy chỗ nào trong đó ném lỗi.
-- Bản build thật: đã đo, xem mục `*-2912` ở cuối tệp. `e2e/genb-aztec-flow.mjs` không còn tha lỗi `playSfx`, nên bản trước AZ3 chạy bài này có thể đỏ.
+- Bản build thật: đã đo, xem mục `*-2912` ở cuối tệp. `e2e/genb-aztec-flow.mjs` không còn tha lỗi nào của client, nên bản trước AZ3 chạy bài này có thể đỏ.
 
 ### Vá chờ gói kế tiếp — hình tiếng Việt của bốn slot v3 (28/12, phiếu 04), sau bản build `661ff3822`
 

@@ -12,6 +12,7 @@ Mục mới nhất ở trên cùng.
   - Mở bảng không có máy chủ thì nhãn lấy từ dữ liệu ván để trống, nên chữ mất dấu ở đó không lộ. Bảng nào hiện dữ liệu ván thì phải xem bằng ván thật.
   - Đổi hình mà cảnh trỏ tới thì Cocos gói tệp lại: thêm 303 tệp nhỏ dù không thêm tài nguyên nào. Muốn biết có thêm bớt gì thì so danh sách uuid trong tệp kê của gói, đừng đếm tệp.
   - "Một trang đầy" là số dòng client xin, mỗi game một khác (634 xin 5, 631 và 632 xin 7).
+- **Lead soát**: so lại hai bản với `*-2812c` (năm gói và hai module đổi, danh sách uuid không thêm bớt), làm lại bảng băm (trùng), đếm lại 222 mục mỗi cổng từ nhật ký chạy. Bài `aztec-flow` nay không tha lỗi nào của client: loại còn được tha (`blurThreshold`, AZ2 đã vá) cũng 0 lần ở cả hai cổng.
 
 ## 2026-12-29 — Lượt 51: bảng luật của Tam Hoa (lead)
 

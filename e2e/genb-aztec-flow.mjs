@@ -611,27 +611,13 @@ async function spinAndWatch(page, what, { expect } = {}) {
   return { pressed, frames, after: settledNow };
 }
 
-// 🔴 The throws this client made by itself, both defects of its own and both of ONE shape: a player who leaves a round
-// destroys the game manager while a handler or a scheduled callback of its own still runs (the event bus hands out a frame or
-// two: ReelEvents.LANDED, STATE_CHANGED), and Cocos's _destruct has by then emptied the destroyed component - so a read off it
-// is undefined, and a read off what it held is null:
-//   · speedMode of the destroyed manager (C6_AZTEC_ReelMotorBase.ts:294-296; ReelGroupController.ts:363 guards the very same
-//     read and the motor does not). The client lane's patch AZ2 cures it, and the AZ1 builds measured here on 2026-12-28 do
-//     NOT carry AZ2 (chat 04 read both mirrors: still the unguarded read), so a run that ends with none of these says only
-//     that the player left at another moment - it is no measurement of the patch.
-//   · gameManager.audio, which the guards do not reach: they ask for `this.gameManager` and then read `.audio.playSfx` off it.
-//     The 28 throws of the go88 run were ONE site, read off the built file at the column the stack names
-//     (index…js:1:2016291): the vanish sound in a scheduleOnce, C6_AZTEC_ReelGroupController.ts:329 (T783 at go88, T784 at
-//     hitclub). Every file that plays a sound is written the same way (ReelGroupController :351, :365, :380, :627, :731;
-//     ReelMotorBase :242, :434, :439, :444; WinEffectsController :175, :189; SpinController :91, :128). The client's patch
-//     AZ3 cures it, in the builds from *-2912 on: it is forgiven no more, and a build before AZ3 may fail here on it.
-// Both cost the player nothing - the scene is already on its way out, no request and no money is touched - so what is still
-// in TEARDOWN is counted apart and NAMED rather than hidden. Every other uncaught error fails the run.
-// 🔴 A count of none proves nothing by itself: leave the round at a quiet moment and no motor gets another frame. To make a
-// zero mean the patch and not the timing, count the reel frames that run AFTER the manager is destroyed beside it - the client
-// lane does exactly that in Client/_lan-client-x-1712/e2e/run-az-d.sh (113 such frames at hitclub, 85 at go88, 2026-12-28).
-const TEARDOWN = ["reading 'blurThreshold'"];
-const teardownThrow = (text) => TEARDOWN.some((mark) => text.includes(mark));
+// 🔴 No uncaught error is forgiven. Until *-2912 the client threw by itself when a player left a round: that destroys the game
+// manager while a handler or a scheduled callback of its own still runs (the event bus hands out a frame or two:
+// ReelEvents.LANDED, STATE_CHANGED), and Cocos's _destruct has by then emptied the destroyed component. AZ2 (speedMode, in
+// *-2812c) and AZ3 (gameManager.audio, in *-2912) cure it, so a build older than those may fail here on it.
+// A count of none proves nothing by itself: leave the round at a quiet moment and no motor gets another frame. To make a zero
+// mean the patch and not the timing, count the reel frames that run AFTER the manager is destroyed beside it - the client lane
+// does exactly that in Client/_lan-client-x-1712 (122 such frames at hitclub-2912, 141 at go88-2912, 2026-12-29).
 
 // ------------------------------------------------------------------------------------------------ the run
 async function main() {
@@ -981,21 +967,9 @@ async function main() {
     // The standing checks, over the whole run.
     rec.step('🔴 no "[C6_AZTEC] Skip" line: every frame reconciled against the board the client held',
       skipped().length === 0, { skipped: skipped().slice(0, 6) });
-    // 🔴 The one throw this client makes by itself, and a defect of its own: leaving a round destroys the game manager while the
-    // reel motors still get a frame or two, and ReelMotorBase:294-296 reads speedMode off the destroyed component (its
-    // 'this.gameManager ?' guard is still truthy), so SpinSpeedProfiles[undefined] is undefined. ReelGroupController:363 guards
-    // the very same read ('null != A ? A : "NORMAL"'); the motor does not. It costs the player nothing -- the scene is already
-    // on its way out, no request and no money is touched -- but it IS an uncaught TypeError, so it is counted and named here
-    // rather than hidden, and reported to the client lane. Every OTHER uncaught error still fails the run.
-    const teardown = rec.pageErrors.filter((e) => teardownThrow(e.text));
-    const uncaught = rec.pageErrors.filter((e) => !teardownThrow(e.text));
-    console.log(`NOTE the client's own teardown throws (AZ2's speedMode): ${teardown.length}`);
-    rec.step('no CSP violation, no uncaught error but those two of the client\'s own, nothing thrown',
-      rec.csp.length === 0 && uncaught.length === 0 && rec.thrown.length === 0,
-      {
-        csp: rec.csp.slice(0, 4), errors: uncaught.slice(0, 4), thrown: rec.thrown.slice(0, 4),
-        teardownThrows: teardown.length,
-      });
+    rec.step('no CSP violation, no uncaught error, nothing thrown',
+      rec.csp.length === 0 && rec.pageErrors.length === 0 && rec.thrown.length === 0,
+      { csp: rec.csp.slice(0, 4), errors: rec.pageErrors.slice(0, 4), thrown: rec.thrown.slice(0, 4) });
     rec.step('no request to another origin, no HTTP 5xx, every socket on the site',
       rec.foreign.length === 0 && rec.httpErrors.length === 0 && rec.sockets.every((s) => s.host === cfg.host),
       { foreign: rec.foreign.slice(0, 4), http: rec.httpErrors.slice(0, 4), sockets: rec.sockets.map((s) => `${s.host}${s.path}`) });
@@ -1005,7 +979,6 @@ async function main() {
       portal: cfg.portal, clientCommit: cfg.clientCommit, playerId, steps: rec.steps,
       calls: rec.calls, centrifuge: rec.centrifuge, sockets: rec.sockets, dropped: rec.dropped,
       csp: rec.csp, pageErrors: rec.pageErrors, thrown: rec.thrown, foreign: rec.foreign, httpErrors: rec.httpErrors,
-      teardownThrows: rec.pageErrors.filter((e) => teardownThrow(e.text)).length,
       skipped: skipped(), console: rec.console,
     }, null, 1));
     if (failed.length > 0) console.log(`---- the client last said ----\n${said(0, 80).join('\n')}`);
@@ -1023,7 +996,7 @@ async function main() {
 // draws is what is played), buys three of the rounds at fifty times the bet, and loads the page again in the MIDDLE of two of
 // them. Of every single round it asks the same four questions:
 //   · did the client say "[C6_AZTEC] Skip" - a frame that did not reconcile against the board it holds;
-//   · did anything throw, or land in the console as an error (the client's own teardown throw apart, see TEARDOWN);
+//   · did anything throw, or land in the console as an error;
 //   · did any call of the door come back 400 or worse;
 //   · do the three numbers agree - the wallet on the screen, the round in the books, the player's ledger account.
 const SOAK_ROUNDS = Number(env.E2E_SOAK_ROUNDS ?? 60);
@@ -1147,8 +1120,7 @@ async function soakRun() {
       round.money = paid;
       round.screen = digits(round.walletLabel) === round.ledger;
       round.skipped = skipped().length - mark.skipped;
-      round.threw = rec.pageErrors.slice(mark.errors).filter((e) => !teardownThrow(e.text)).length
-        + (rec.thrown.length - mark.thrown);
+      round.threw = rec.pageErrors.length - mark.errors + (rec.thrown.length - mark.thrown);
       round.saidError = rec.console.slice(mark.console).filter((m) => m.type === 'error').map((m) => m.text.slice(0, 160));
       round.refused = rec.calls.slice(mark.calls).filter((c) => c.http >= 400).map((c) => `${c.http} ${c.method} ${c.path}`);
       if (n % 10 === 0 || round.bought) {
@@ -1195,13 +1167,11 @@ async function soakRun() {
       skipped().length === 0, { skipped: skipped().slice(0, 6) });
     const threw = rounds.filter((r) => r.threw > 0);
     const spoke = rounds.filter((r) => (r.saidError ?? []).length > 0);
-    const teardown = rec.pageErrors.filter((e) => teardownThrow(e.text));
-    console.log(`NOTE the client's own teardown throws (AZ2's speedMode): ${teardown.length}`);
     rec.step('no round threw, and none put an error in the console',
       threw.length === 0 && spoke.length === 0 && rec.csp.length === 0,
       {
         threw: threw.slice(0, 3).map((r) => r.n), said: spoke.slice(0, 3).map((r) => ({ n: r.n, said: r.saidError })),
-        csp: rec.csp.slice(0, 3), teardownThrows: teardown.length,
+        csp: rec.csp.slice(0, 3),
       });
     const refused = rounds.filter((r) => (r.refused ?? []).length > 0);
     rec.step('no call of the door came back 400 or worse, and every socket stayed on the site',
@@ -1224,7 +1194,6 @@ async function soakRun() {
       portal: cfg.portal, clientCommit: cfg.clientCommit, playerId, wanted: SOAK_ROUNDS,
       buyAt: SOAK_BUY_AT, reloadAt: SOAK_RELOAD_AT, steps: rec.steps, rounds,
       csp: rec.csp, pageErrors: rec.pageErrors, thrown: rec.thrown, foreign: rec.foreign, httpErrors: rec.httpErrors,
-      teardownThrows: rec.pageErrors.filter((e) => teardownThrow(e.text)).length,
       skipped: skipped(), sockets: rec.sockets,
       // A round is thirty cells of board a step: the calls are kept only when something went wrong with them.
       calls: failed.length > 0 ? rec.calls : rec.calls.slice(-20), console: failed.length > 0 ? rec.console : rec.console.slice(-40),
