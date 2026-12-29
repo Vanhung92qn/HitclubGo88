@@ -12,9 +12,12 @@ Mục mới nhất ở trên cùng.
   - "Trọn đời" có thêm chín game ấy. Câu ghi chú cũ còn nói ngược: nó bảo slot, Trên Dưới, Lô Đề, Bắn Cá không được tính, trong khi bốn loại đó có, và chín game trên mới là thiếu.
   - Phiên Đào Vàng đang mở hiện thành một ô tiền và một dòng ở "Đang ở đâu". Phiên giữ tiền cược ngoài ví tới nửa giờ sau lần đập cuối, trước đây trang không nói gì.
   - Số trong các ô tiền tự co theo bề rộng ô: từ chín chữ số trở lên từng chạm vào biểu tượng ở góc.
+- **Trang "Banner sảnh"**: hộp chọn game khi bấm banner thiếu tên Sư Tử Hộ Vệ (chỉ hiện mã `kts_9775`), và mười một game còn mang tên cũ trong mã client ("AKTV", "Wukong", "5 Dragon", "Siêu Thị Thần Tài"…).
+  Nay mỗi game một tên, giống mọi trang khác của admin. Bốn bàn Ktek chuyển từ nhóm "Live · trang ngoài game" sang nhóm game bàn.
 - **Tệp chính**: `V1133_player_page_games.sql` (EF `20261229161000`; thay bốn hàm đọc tại chỗ, không đụng tiền, không đụng thống kê của P7b), `web/src/PlayerDetail.tsx`, `web/src/gameNames.ts`.
 - **Bài kiểm mới**:
   - `LobbyGameNamesTests`: mọi loại tham chiếu của sổ cái mà ví người chơi có thể mang phải có tên trên trang; ván của mỗi game được "Trọn đời" đếm đúng một lần, không sót, không hai lần.
+  - Cũng ở `LobbyGameNamesTests`: mọi ô sảnh mà máy chủ cho banner mở phải có đúng một tên trên trang banner (đột biến: bỏ tên một ô, đặt một ô ở hai nhóm; cả hai đều đỏ).
   - `DaoVangSessionStoreTests` và `NumberGameRoundStoreTests` đọc trang bằng đúng quyền của admin quanh một phiên mở rồi trả tiền, và một ván bị huỷ giữa chừng.
   - Đột biến, phép nào cũng làm đúng bài của nó đỏ: bỏ tên thưởng nhiệm vụ, bỏ dòng Bát Môn, bỏ quyền đọc Plinko, giấu phiên đang mở, bỏ Bát Môn khỏi "Trọn đời", đếm Xóc Đĩa hai lần, bỏ ván Number Game bị huỷ.
 - **Cạm bẫy**:
