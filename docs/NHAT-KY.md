@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Dựng bản client `*-2912` cho hai cổng, chưa phát hành (chat 04)
+
+- **Việc**: vá năm nút Tam Hoa gọi nhầm lớp (V-TH-2, TH6), rồi dựng một bản cho mỗi cổng gồm AZ3, hình tiếng Việt của bốn slot v3 và vá này. Hitclub `cd51cb7f3`, mã bản `97f08c7dcab3abef`; Go88 `37bd32d67`, mã bản `7b702ff1411a8ba9`.
+- **Người chơi sẽ thấy khác**: chữ trong hình của bốn slot (631–634) là tiếng Việt, Tam Hoa lật được trang danh sách người chơi, nhãn ở "Chi tiết cược" của bốn slot hết mất chữ (bản đang chạy viết "Tổng kết" thành "Tng kt").
+- **Đã kiểm trên chính hai bản, máy chủ thật ở máy**: sảnh, vào lại 621, Tam Hoa, Kho Báu Aztec và trọn bốn slot, 222 mục mỗi cổng, 0 trượt. Số đo và việc chưa kiểm: mục `*-2912` ở cuối `docs/cong/go88/VA-CLIENT.md`.
+- **Cạm bẫy**:
+  - Mở bảng không có máy chủ thì nhãn lấy từ dữ liệu ván để trống, nên chữ mất dấu ở đó không lộ. Bảng nào hiện dữ liệu ván thì phải xem bằng ván thật.
+  - Đổi hình mà cảnh trỏ tới thì Cocos gói tệp lại: thêm 303 tệp nhỏ dù không thêm tài nguyên nào. Muốn biết có thêm bớt gì thì so danh sách uuid trong tệp kê của gói, đừng đếm tệp.
+  - "Một trang đầy" là số dòng client xin, mỗi game một khác (634 xin 5, 631 và 632 xin 7).
+
 ## 2026-12-29 — Lượt 51: bảng luật của Tam Hoa (lead)
 
 - **Vì sao**: bấm "?" ở Tam Hoa ra "tải thất bại". Client không mang chữ luật, nó hỏi máy chủ bằng khoá `tamhoa` mà máy chủ chưa có khoá này. Quét mọi khoá luật hai client hỏi: trong các game đang mở, chỉ Tam Hoa thiếu.
