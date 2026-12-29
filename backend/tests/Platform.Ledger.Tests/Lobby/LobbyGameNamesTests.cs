@@ -13,6 +13,16 @@ namespace Platform.Ledger.Tests.Lobby;
 /// </summary>
 public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
 {
+    /// <summary>The games of the Sunwin wire: a migrated database holds their switches, and neither portal of this line opens one.</summary>
+    private static readonly short[] SunwinWire = [1, 2, 4, 5, 7, 8, 400, 407, 420];
+
+    /// <summary>
+    /// The games with no auto-lose of their own: the card tables, whose hands are set on "Can thiệp game bài"; the live games, whose result is
+    /// the dealer's; Lô Đề 302, whose sheet is the state's; Lô Đề Siêu Tốc 2303, by the decision of 2026-12-26 (HOP-DONG-LO-DE.md §15).
+    /// </summary>
+    private static readonly short[] NoAutoLose =
+        [6, 302, 313, 320, 321, 322, 323, 324, 327, 328, 435, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 2303, 2305, 2306, 3001];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -56,7 +66,43 @@ public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
 
         Assert.True(offered.Success, "cardGames.ts lists the card games as `export const CARD_GAMES: readonly number[] = [ … ]`");
         Assert.Contains((short)2004, played);
-        Assert.Equal(played, offered.Groups[1].Value.Split(',').Select(id => short.Parse(id.Trim(), CultureInfo.InvariantCulture)).Order());
+        Assert.Equal(played, IdsOf(offered.Groups[1].Value).Order());
+    }
+
+    /// <summary>
+    /// The groups of the "Cấm game" and "Khoá chat" dialogs (gameNames.ts): every game the portals play, each in one group. A game in none
+    /// cannot be banned from the panel; 43 of the 66 were in none until 2026-12-29.
+    /// </summary>
+    [Fact]
+    public async Task The_admins_ban_dialog_offers_every_game_the_portals_play_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var played = (await IdsAsync(db, "SELECT game_id FROM game.game_switch ORDER BY game_id")).Except(SunwinWire).ToArray();
+        var source = await AdminPageSourceAsync("gameNames.ts");
+        var groups = source[source.IndexOf("export const GAME_FAMILIES", StringComparison.Ordinal)..source.IndexOf("export function gameNameOf", StringComparison.Ordinal)];
+
+        Assert.Contains((short)635, played);
+        Assert.Equal(played, IdLists().Matches(groups).SelectMany(list => IdsOf(list.Groups[1].Value)).Order());
+    }
+
+    /// <summary>
+    /// The rows of the "Auto thua" page (AutoLose.tsx, and cc30Slots.ts for the family it reads there): every game the portals play but the
+    /// ones with no auto-lose, each once. Sicbo Dragon, Sicbo Super, Baccarat Classic and Bầu Cua Mini read the dial at every close and had
+    /// no row to set it on until 2026-12-29.
+    /// </summary>
+    [Fact]
+    public async Task The_admins_auto_lose_page_has_a_row_for_every_game_with_the_dial()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var games = await IdsAsync(db, "SELECT game_id FROM game.game_switch ORDER BY game_id");
+        var page = AutoLoseLists().Matches(await AdminPageSourceAsync("AutoLose.tsx"));
+        var rows = page.Where(list => list.Groups[1].Value != "BIG_SLOTS").SelectMany(list => IdsOf(list.Groups[2].Value))
+            .Concat(Cc30SlotEntry().Matches(await AdminPageSourceAsync("cc30Slots.ts")).Select(entry => short.Parse(entry.Groups[1].Value, CultureInfo.InvariantCulture)));
+
+        // It read the page's four lists (and the big slots', a label of two of them), and nothing named here has left the switches.
+        Assert.Equal(["SUPPORTED", "PORTAL_SUPPORTED", "SLOT_IDS", "BIG_SLOTS", "PLINKO_IDS"], page.Select(list => list.Groups[1].Value));
+        Assert.Empty(NoAutoLose.Concat(SunwinWire).Except(games));
+        Assert.Equal(games.Except(SunwinWire).Except(NoAutoLose), rows.Order());
     }
 
     [Fact]
@@ -79,6 +125,17 @@ public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
 
     [GeneratedRegex(@"^export const CARD_GAMES: readonly number\[\] = \[([\d, ]+)\]\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex CardGamesOffered();
+
+    [GeneratedRegex(@"games: \[([\d, ]+)\]", RegexOptions.CultureInvariant)]
+    private static partial Regex IdLists();
+
+    [GeneratedRegex(@"^const (\w+): readonly number\[\] = \[([\d, ]+)\]\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex AutoLoseLists();
+
+    [GeneratedRegex(@"^  (\d+): \{\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex Cc30SlotEntry();
+
+    private static IEnumerable<short> IdsOf(string list) => list.Split(',').Select(id => short.Parse(id.Trim(), CultureInfo.InvariantCulture));
 
     private static Task<string> AdminPageSourceAsync(string name) =>
         File.ReadAllTextAsync(Path.Combine(RepositoryRoot(), "backend", "src", "Platform.Admin", "web", "src", name), Ct);

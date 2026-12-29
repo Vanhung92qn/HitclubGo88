@@ -2,47 +2,20 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
-import { CC30_SLOTS, CC30_SLOT_IDS, cc30SlotName } from './cc30Slots'
+import { CC30_SLOTS, CC30_SLOT_IDS } from './cc30Slots'
+import { gameNameOf } from './gameNames'
 
-// Games that support auto-lose today. A new game plugs in by adding its gid here once its close-time logic lands
-// (docs/THIET-KE-ADMIN-CAN-THIEP.md §9). gid -> name, as Games.tsx keeps it (game_switch carries no name).
-const GAMES: Record<number, string> = {
-  100: 'Tài Xỉu',
-  2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
-  2009: 'Xóc Đĩa 7 cửa (Hitclub/Go88)',
-  420: 'Baccarat Kim Tài',
-  206: 'Trên Dưới',
-  2506: 'Aviator (Hitclub/Go88)',
-  407: 'Sicbo',
-  400: 'Bắn Cá',
-  2400: 'Bắn Cá Hải Thần',
-  2100: 'Tài Xỉu MD5',
-  2415: 'Keno 2415 (Hitclub/Go88)',
-  2422: 'Xì Dách (Hitclub/Go88)',
-  3012: 'Bầu Cua Bonus',
-  601: 'Bát Môn (Hitclub/Go88)',
-  602: 'Tam Hoa (Hitclub/Go88)',
-  607: 'Đào Vàng (Hitclub/Go88)',
-  609: 'Number Game (Hitclub/Go88)',
-  610: 'Hắc Hồng (Hitclub/Go88)',
-  611: 'Cò Quay Nga (Hitclub/Go88)',
-  612: 'Long Tu (Hitclub/Go88)',
-  2507: 'Rồng Hổ (Hitclub/Go88)',
-}
-const SUPPORTED: readonly number[] = [100, 2012, 2009, 420, 206, 2506, 407, 400, 2400]
+// The games whose rounds the server steers by game.result_control (docs/THIET-KE-ADMIN-CAN-THIEP.md §9), under the names every page of the
+// panel gives them (gameNames.ts). Every game the portals play has a row here — in this list, the next, or one of the slots' below — but the
+// ones with no such lever, which LobbyGameNamesTests names: the card tables (a hand is set on "Can thiệp game bài"), the live games (the
+// dealer's result) and the two lotteries. A new game adds its gid once its close reads the dial.
+const SUPPORTED: readonly number[] = [100, 2009, 2012, 206, 2506, 2400]
 // The games only some portals serve (docs/cong/README.md §6): a row only where this portal's hosts serve the game (/api/admin/portal-games).
-const PORTAL_SUPPORTED: readonly number[] = [2100, 2415, 2422, 2507, 3012, 601, 602, 607, 609, 610, 611, 612]
+const PORTAL_SUPPORTED: readonly number[] = [2100, 3012, 4012, 2407, 3407, 2420, 2507, 2415, 2422, 601, 602, 607, 609, 610, 611, 612]
 
 // The mini slots keep their auto-lose apart (game.slot_lever, parts of ten thousand; docs/THIET-KE-MINI-SLOT.md §8): a spin is
 // drawn again until it pays nothing, a bot's too. Read from the Mini Slot watch, written by the Mini Slot endpoint.
 // The gen-B portals' slots (2202, 2204, 605, 606), each its own lever; a row for every portal until rows follow the portal.
-const SLOTS: Record<number, string> = {
-  199: 'Mini Poker',
-  2202: 'Kim Cương AnyTwo (Hitclub/Go88)',
-  2204: 'Thần Tài WildPops (Hitclub/Go88)',
-  605: 'Mèo Tài Lộc (Hitclub/Go88)',
-  606: 'Tây Du Ký (Hitclub/Go88)',
-}
 const SLOT_IDS: readonly number[] = [199, 2202, 2204, 605, 606]
 // The big slots: a drawn-again spin takes its free spins with it, so the note says so.
 const BIG_SLOTS: readonly number[] = [2204, 605, 606]
@@ -50,11 +23,10 @@ const BIG_SLOTS: readonly number[] = [2204, 605, 606]
 // Plinko 608 keeps its auto-lose the mini slots' way too — game.plinko_lever, parts of ten thousand
 // (docs/cong/go88/HOP-DONG-PLINKO.md §14): the balls of a drawn-again drop come only from the losing bins (the middle one and the
 // 0.2x pair). Read from the Plinko board, written by the Plinko endpoint; a row only where this portal's hosts serve it.
-const PLINKO: Record<number, string> = { 608: 'Plinko (Hitclub/Go88)' }
 const PLINKO_IDS: readonly number[] = [608]
 
-// The cc30 slot family (Ktek) keeps its auto-lose apart again (game.cc30_slot_lever, parts of ten thousand; V282): its names and
-// its gids come from cc30Slots.ts, so a new version of the family needs no line here. Only the portals whose hosts serve one get
+// The cc30 slot family (Ktek) keeps its auto-lose apart again (game.cc30_slot_lever, parts of ten thousand; V282): its gids
+// come from cc30Slots.ts, so a new version of the family needs no line here. Only the portals whose hosts serve one get
 // its row (/api/admin/portal-games), as PORTAL_SUPPORTED's games do; read and written through the family's own endpoints.
 
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.
@@ -120,7 +92,7 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
       }
       if (slots.ok) {
         for (const game of slots.value.games) {
-          if (SLOTS[game.gameId]) next[game.gameId] = game.autoLoseBp / 100
+          if (SLOT_IDS.includes(game.gameId)) next[game.gameId] = game.autoLoseBp / 100
         }
       } else if (slots.status === 401) {
         onExpired()
@@ -172,9 +144,9 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
     }
     setBusy(id)
     setError('')
-    const result = PLINKO[id]
+    const result = PLINKO_IDS.includes(id)
       ? await api.setPlinkoAutoLose(id, n * 100)
-      : SLOTS[id]
+      : SLOT_IDS.includes(id)
         ? await api.setSlotAutoLose(id, n * 100)
         : CC30_SLOTS[id]
           ? await api.setCc30SlotAutoLose(id, n * 100)
@@ -233,11 +205,11 @@ export default function AutoLose({ onExpired }: { onExpired: () => void }): Reac
                     <div className="acct">
                       <span className="av"><Icon name="dice" /></span>
                       <div>
-                        <div className="nm">{GAMES[id] ?? SLOTS[id] ?? PLINKO[id] ?? (CC30_SLOTS[id] ? cc30SlotName(id) : `Game ${id}`)}</div>
+                        <div className="nm">{gameNameOf(id)}</div>
                         <div className="id">
                           #{id}
-                          {SLOTS[id] ? (BIG_SLOTS.includes(id) ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}
-                          {PLINKO[id] ? ' · Plinko (bi chỉ rơi vào ô giữa và 0.2×)' : ''}
+                          {SLOT_IDS.includes(id) ? (BIG_SLOTS.includes(id) ? ' · Slot lớn (cả lượt miễn phí)' : ' · Mini Slot') : ''}
+                          {PLINKO_IDS.includes(id) ? ' · Plinko (bi chỉ rơi vào ô giữa và 0.2×)' : ''}
                           {CC30_SLOTS[id] ? ' · Slot cc30 (chỉ lượt có tính tiền)' : ''}
                         </div>
                       </div>

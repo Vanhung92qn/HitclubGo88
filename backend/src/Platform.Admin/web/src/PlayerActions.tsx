@@ -53,7 +53,7 @@ const ERRORS: Record<string, string> = {
   not_found: 'Không có người chơi này.',
   closed: 'Tài khoản đã đóng vĩnh viễn.',
   not_locked: 'Tài khoản đang không bị khoá.',
-  bad_games: 'Chọn ít nhất một game (tối đa 64).',
+  bad_games: 'Chọn ít nhất một game.',
   not_banned: 'Người chơi đang không bị cấm các game này.',
   forbidden: 'Chỉ superadmin được làm thao tác này.',
   csrf: 'Phiên làm việc hết hạn bảo vệ, tải lại trang.',
@@ -238,7 +238,7 @@ function ActionDialog({ kind, profile, banned, muted, onClose, onExpired }: {
             ) : null}
             {kind === 'ban' || (kind === 'mute' && !everywhere) ? (
               <div className="pd-field">
-                <span>Game ({games.size} đã chọn) — bấm tên họ để chọn cả họ</span>
+                <span>Game ({games.size} đã chọn) — bấm tên nhóm để chọn cả nhóm</span>
                 <div className="pd-games">
                   {GAME_FAMILIES.map((family) => (
                     <div key={family.name} className="pd-family">

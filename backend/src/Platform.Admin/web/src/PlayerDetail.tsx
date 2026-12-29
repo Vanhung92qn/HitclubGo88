@@ -33,6 +33,9 @@ const FAMILY: Record<string, string> = {
 // identity.login.revoke_reason (V003, V005): why a login ended when it was revoked.
 const REVOKED: Record<number, string> = { 1: 'Đăng xuất', 2: 'Thu hồi (token dùng lại)', 3: 'Đăng nhập nơi khác' }
 
+/** The restrictions in force the hero names; the others are counted there, and all are in the "Hạn chế" tab. */
+const MOST_CHIPS = 6
+
 type Tab = 'statement' | 'logins' | 'orders' | 'giftcodes' | 'mail' | 'restrictions' | 'audit'
 
 function money(n: number): string {
@@ -235,6 +238,9 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
     <span className={`pd-bar ${net >= 0 ? 'up' : 'down'}`} style={{ '--w': `${Math.max(2, Math.round((Math.abs(net) / most) * 100))}%` } as CSSProperties} />
   )
 
+  // What holds the whole account, or its chat everywhere, before what holds one game; a group banned at once is a chip a game.
+  const bans = restrictions.filter((r) => r.inForce).sort((a, b) => Number(a.gameId != null) - Number(b.gameId != null))
+
   return (
     <div className="pd">
       <button type="button" className="pd-back" onClick={onBack}>‹ Danh sách người chơi</button>
@@ -248,7 +254,10 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
             <div className="pd-handle">@{p.username} · #{p.id}</div>
             <div className="pd-chips">
               <span className={`pill ${p.status === 1 ? 'ok' : 'fail'}`}>{p.status === 1 ? 'Hoạt động' : p.status === 3 ? 'Đã đóng' : 'Khoá'}</span>
-              {restrictions.filter((r) => r.inForce).map((r) => <span key={r.id} className="pd-ban" title={r.reason}>{restrictionChip(r)}</span>)}
+              {bans.slice(0, MOST_CHIPS).map((r) => <span key={r.id} className="pd-ban" title={r.reason}>{restrictionChip(r)}</span>)}
+              {bans.length > MOST_CHIPS
+                ? <span className="pd-ban" title={bans.slice(MOST_CHIPS).map(restrictionChip).join('\n')}>và {bans.length - MOST_CHIPS} mục khác</span>
+                : null}
               <span className="tag">{KIND[p.kind] ?? p.kind}</span>
               {label ? <span className={`tag ${label.cls}`}>{label.name}</span> : null}
               {p.isTestAccount ? <span className="tag test">tài khoản thử</span> : null}

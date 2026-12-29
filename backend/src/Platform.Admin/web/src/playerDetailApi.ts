@@ -250,11 +250,25 @@ export const logoutPlayer = (id: number, reason: string) => write(`/api/admin/pl
 export const resetPassword = (id: number, reason: string) => write(`/api/admin/players/${id}/password`, { reason })
 export const renamePlayer = (id: number, displayName: string, reason: string) => write(`/api/admin/players/${id}/rename`, { displayName, reason })
 export const closePlayer = (id: number, reason: string, confirm: string) => write(`/api/admin/players/${id}/close`, { reason, confirm })
+
+// One call names 64 games at most (PlayerAccountAdmin.MostGames, V542) and the portals play more: a longer choice goes in turns, and the
+// first refusal stops them. Sending the whole choice again is safe: a ban replaces the one that stands of the same game.
+const GAMES_A_CALL = 64
+async function inTurns(games: number[], send: (some: number[], first: boolean) => Promise<Result<AccountAnswer>>): Promise<Result<AccountAnswer>> {
+  let told = await send(games.slice(0, GAMES_A_CALL), true)
+  for (let at = GAMES_A_CALL; told.ok && at < games.length; at += GAMES_A_CALL) {
+    told = await send(games.slice(at, at + GAMES_A_CALL), false)
+  }
+  return told
+}
+
 // Part B2 (§4): a ban of games, one row a game, until a time or for good; and its lift.
-export const banGames = (id: number, games: number[], until: string | null, reason: string) => write(`/api/admin/players/${id}/game-bans`, { games, until, reason })
-export const liftGameBans = (id: number, games: number[], reason: string) => write(`/api/admin/players/${id}/game-bans/lift`, { games, reason })
+export const banGames = (id: number, games: number[], until: string | null, reason: string) =>
+  inTurns(games, (some) => write(`/api/admin/players/${id}/game-bans`, { games: some, until, reason }))
+export const liftGameBans = (id: number, games: number[], reason: string) =>
+  inTurns(games, (some) => write(`/api/admin/players/${id}/game-bans/lift`, { games: some, reason }))
 // Part B3: a chat ban everywhere (no game) or of the games named; its lift, of the everywhere ban and/or of games.
 export const banChat = (id: number, everywhere: boolean, games: number[], until: string | null, reason: string) =>
-  write(`/api/admin/players/${id}/chat-bans`, { everywhere, games: everywhere ? [] : games, until, reason })
+  inTurns(everywhere ? [] : games, (some) => write(`/api/admin/players/${id}/chat-bans`, { everywhere, games: some, until, reason }))
 export const liftChatBans = (id: number, everywhere: boolean, games: number[], reason: string) =>
-  write(`/api/admin/players/${id}/chat-bans/lift`, { everywhere, games, reason })
+  inTurns(games, (some, first) => write(`/api/admin/players/${id}/chat-bans/lift`, { everywhere: everywhere && first, games: some, reason }))

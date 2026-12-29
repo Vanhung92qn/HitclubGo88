@@ -1,9 +1,8 @@
 // Every game a player can play, by gid, as its lobby tile names it (the lead, 27/12) — the six card games of the Sunwin wire whose
 // name a generation-B game carries too (1, 2, 4, 5, 7, 8: this line serves neither) say so, so no two rows read alike
-// — every game of game.game_switch (LobbyGameNamesTests) — and the families of versions that share a name
-// (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.1: a ban by gid, a button for the whole family). The player detail page reads it; so do the
-// quests' page (the games a quest counts) and every page that prints a game by its id. The FAMILIES are the ban dialog's and are left as
-// they are: a name is a label, a family is a button that bans several games at once.
+// — every game of game.game_switch (LobbyGameNamesTests) — and the groups the ban dialogs offer them in
+// (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.1: a ban by gid, a button for the whole group). The player detail page reads it; so do the
+// quests' page (the games a quest counts) and every page that prints a game by its id.
 
 export const GAME_NAMES: Readonly<Record<number, string>> = {
   1: 'Tiến Lên Miền Nam (dây Sunwin)',
@@ -83,21 +82,24 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   4012: 'Bầu Cua Mini',
 }
 
-// The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".
+// The groups of "Cấm game" and "Khoá chat": the versions of one game together (CLAUDE.md, "họ game và bản game"), then the card games,
+// the one-screen games and the slots by their frame. Every game the portals play is in exactly one (LobbyGameNamesTests) — 43 of the 66
+// were in none until 2026-12-29, so nobody could be banned from them. The Sunwin wire's nine are in none: a ban of one that stands is
+// still listed and lifted, both dialogs reading it from the server.
 export const GAME_FAMILIES: ReadonlyArray<{ name: string; games: readonly number[] }> = [
-  { name: 'Tài Xỉu', games: [100, 327] },
-  { name: 'Xóc Đĩa', games: [321] },
-  { name: 'Bầu Cua', games: [323, 2012, 3012] },
-  { name: 'Baccarat', games: [420, 324, 328] },
-  { name: 'Rồng Hổ', games: [320] },
-  { name: 'Sicbo', games: [407, 322] },
-  { name: 'Roulette', games: [435] },
-  { name: 'Poker', games: [6] },
-  { name: 'Volta', games: [313] },
-  { name: 'Lô Đề', games: [302, 2303] },
-  { name: 'Game bài', games: [1, 2, 4, 5, 7, 8] },
-  { name: 'Mini Slot', games: [199, 2202, 2204, 605, 606] },
-  { name: 'Khác', games: [206, 400, 2400, 2506] },
+  { name: 'Tài Xỉu', games: [100, 2100, 2305, 327] },
+  { name: 'Xóc Đĩa', games: [2009, 2306, 321] },
+  { name: 'Bầu Cua', games: [2012, 3012, 4012, 323] },
+  { name: 'Sicbo', games: [2407, 3407, 322] },
+  { name: 'Baccarat', games: [2420, 324, 328] },
+  { name: 'Rồng Hổ', games: [2507, 320] },
+  { name: 'Lô Đề, Keno', games: [302, 2303, 2415, 609] },
+  { name: 'Game bài', games: [3001, 2001, 2002, 2004, 2008, 2005, 2007, 6, 603, 604, 2422] },
+  { name: 'Mini game', games: [206, 2506, 601, 602, 607, 608, 610, 611, 612] },
+  { name: 'Live khác', games: [313, 435] },
+  { name: 'Bắn Cá', games: [2400] },
+  { name: 'Slot', games: [199, 2202, 2204, 605, 606] },
+  { name: 'Slot Ktek', games: [620, 621, 622, 623, 624, 625, 627, 628, 629, 630, 631, 632, 633, 634, 635] },
 ]
 
 export function gameNameOf(gameId: number | null | undefined): string {

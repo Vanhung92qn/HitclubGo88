@@ -97,6 +97,9 @@ Không có chỗ nào phải rẽ nhánh theo tên cổng: khác nhau giữa Hit
 - hàng của game ở **Auto thua** (`AutoLose.tsx` đọc danh sách từ `/api/admin/cc30-slots`, lọc theo `/api/admin/portal-games`);
 - tên và huy hiệu của game trên mọi trang mục Slot (`SlotParts.tsx` nạp họ cc30 từ chính bảng này).
 
+Ngoài mục đó, `gameNames.ts` cần tên game (`GAME_NAMES`) và gid trong nhóm "Slot Ktek" của hộp "Cấm game" / "Khoá chat" (`GAME_FAMILIES`);
+quên một trong hai thì `LobbyGameNamesTests` đỏ.
+
 🔴 **Không thêm ô chỉnh auto thua vào trang game**: auto thua chỉ ở mục Auto thua (chủ dự án chốt). Trang game chỉ hiện nó.
 
 Backend của trang đã có sẵn cho cả họ: `Platform.Admin/AdminCc30SlotEndpoints.cs` (danh sách bản, bảng một game, auto thua, lệnh,

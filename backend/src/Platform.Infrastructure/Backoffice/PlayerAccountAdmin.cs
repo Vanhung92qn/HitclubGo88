@@ -76,7 +76,7 @@ public sealed partial class PlayerAccountAdmin(
     /// <summary>The longest reason, once trimmed (V541 ck_player_restriction_reason).</summary>
     public const int MostReason = 500;
 
-    /// <summary>The most games one ban or lift names (V542): a family is far fewer.</summary>
+    /// <summary>The most games one ban or lift names (V542): the page sends a longer choice in turns (playerDetailApi.ts).</summary>
     public const int MostGames = 64;
 
     /// <summary>A drawn password's length: inside the rule's 6 to 30.</summary>

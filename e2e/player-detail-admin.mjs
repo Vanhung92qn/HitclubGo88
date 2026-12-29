@@ -166,17 +166,36 @@ async function run(page, dir) {
 
   // ---- Part B2 (§4): a ban of the family of Bầu Cua at once, then its lift, each checked in the database.
   const inForce = () => psql(`SELECT count(*) FROM identity.player_restriction WHERE player_id = ${id} AND what = 2 AND lifted_at IS NULL`);
+  let offered = [];
   await act('button:has-text("Cấm game")', async () => {
+    offered = (await modal.locator('.pd-games .pd-spans button').allTextContents()).sort();
     await modal.locator('.pd-family-name', { hasText: 'Bầu Cua' }).click();
     await modal.locator('.pd-spans button', { hasText: '1 ngày' }).click();
     await page.screenshot({ path: path.join(dir, 'player-detail-ban-dialog.png') });
   });
-  step('a ban of the family of Bầu Cua: its chips, three rows in force, its logins untouched',
-    await shown(hero.locator('.pd-ban', { hasText: 'Cấm Bầu Cua Lộc Thú tới' })) && inForce() === '3'
-      && psql(`SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM identity.player_restriction WHERE player_id = ${id} AND what = 2 AND lifted_at IS NULL`) === '12,16,323');
+  // Every game this line's portals play, each once: the switches but the nine of the Sunwin wire.
+  const played = Number(psql('SELECT count(*) FROM game.game_switch WHERE game_id NOT IN (1, 2, 4, 5, 7, 8, 400, 407, 420)'));
+  step('the ban dialog offers every game the portals play, each once', offered.length === played && new Set(offered).size === played
+    && !offered.some((name) => /^Game \d/.test(name)), [offered.length, played]);
+  step('a ban of the family of Bầu Cua: its chips, four rows in force, its logins untouched',
+    await shown(hero.locator('.pd-ban', { hasText: 'Cấm Bầu Cua 4 ô tới' })) && inForce() === '4'
+      && psql(`SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM identity.player_restriction WHERE player_id = ${id} AND what = 2 AND lifted_at IS NULL`) === '323,2012,3012,4012');
   await act('button:has-text("Gỡ cấm game")');
-  step('the lift of all three: no chip, nothing in force',
+  step('the lift of all four: no chip, nothing in force',
     await gone(hero.locator('.pd-ban', { hasText: 'Cấm ' })) && inForce() === '0');
+
+  // Every group pressed: more games than one call names (64), so the page sends them in turns.
+  await act('button:has-text("Cấm game")', async () => {
+    for (const group of await modal.locator('.pd-family-name').all()) await group.click();
+    await modal.locator('.pd-spans button', { hasText: '1 ngày' }).click();
+  });
+  step('a ban of every group at once: every game the portals play is in force, six named and the others counted', played > 64
+    && await gone(modal) && await shown(hero.locator('.pd-ban', { hasText: `và ${played - 6} mục khác` })) && await hero.locator('.pd-ban').count() === 7
+    && inForce() === String(played), [played, inForce()]);
+  await page.screenshot({ path: path.join(dir, 'player-detail-banned-everywhere-1280.png'), fullPage: true });
+  await act('button:has-text("Gỡ cấm game")');
+  step('and the lift of them all: no chip, nothing in force',
+    await gone(hero.locator('.pd-ban', { hasText: 'Cấm ' })) && inForce() === '0', inForce());
 
   // ---- Part B3 (§5): the chat closed everywhere for a day, then in the family of Xóc Đĩa for good; then all of it lifted.
   const muted = () => psql(`SELECT count(*) FROM identity.player_restriction WHERE player_id = ${id} AND what = 3 AND lifted_at IS NULL`);
@@ -190,12 +209,12 @@ async function run(page, dir) {
     await modal.locator('.pd-spans button', { hasText: 'Vĩnh viễn' }).click();
     await page.screenshot({ path: path.join(dir, 'player-detail-mute-dialog.png') });
   });
-  step('a chat ban of the family of Xóc Đĩa, for good: its chips, six rows in force (the everywhere one kept)',
-    await shown(hero.locator('.pd-ban', { hasText: 'Khoá chat Xóc Đĩa Tứ Linh' })) && muted() === '6'
-      && psql(`SELECT string_agg(coalesce(game_id::text, 'all'), ',' ORDER BY game_id NULLS FIRST) FROM identity.player_restriction WHERE player_id = ${id} AND what = 3 AND lifted_at IS NULL`) === 'all,9,14,306,321,329', muted());
+  step('a chat ban of the family of Xóc Đĩa, for good: its chips, four rows in force (the everywhere one kept)',
+    await shown(hero.locator('.pd-ban', { hasText: 'Khoá chat Xóc Đĩa SevenGates' })) && muted() === '4'
+      && psql(`SELECT string_agg(coalesce(game_id::text, 'all'), ',' ORDER BY game_id NULLS FIRST) FROM identity.player_restriction WHERE player_id = ${id} AND what = 3 AND lifted_at IS NULL`) === 'all,321,2009,2306', muted());
   await page.screenshot({ path: path.join(dir, 'player-detail-muted-1280.png'), fullPage: true });
   await act('button:has-text("Gỡ khoá chat")');
-  step('the lift of everywhere and the five games: no chat chip, nothing in force',
+  step('the lift of everywhere and the three games: no chat chip, nothing in force',
     await gone(hero.locator('.pd-ban', { hasText: 'Khoá chat' })) && muted() === '0');
 
   await tabs.locator('.pd-tabbar button', { hasText: 'Hạn chế' }).click();
@@ -206,7 +225,7 @@ async function run(page, dir) {
   step('a closing for good: closed, its chip, status 3', await shown(hero.locator('.pill', { hasText: 'Đã đóng' }))
     && await shown(hero.locator('.pd-ban', { hasText: 'Đã đóng vĩnh viễn' })) && psql(`SELECT status FROM identity.player WHERE id = ${id}`) === '3');
   await page.screenshot({ path: path.join(dir, 'player-detail-closed-1280.png'), fullPage: true });
-  step('ten acts audited (lock, unlock, password, name, a ban, its lift, two chat bans, their lift, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.game.ban', 'player.game.lift', 'player.chat.ban', 'player.chat.lift', 'player.close')`) === '10');
+  step('fourteen acts audited (lock, unlock, password, name, a ban, its lift, the ban of every game and its lift in two turns each, two chat bans, their lift, closing)', psql(`SELECT count(*) FROM audit.event WHERE target = 'player:${id}' AND action IN ('player.lock', 'player.unlock', 'player.password.reset', 'player.rename', 'player.game.ban', 'player.game.lift', 'player.chat.ban', 'player.chat.lift', 'player.close')`) === '14');
 
   // ---- Back to the list: a closed account leaves it, and comes back when asked for by its status.
   await page.locator('.pd-back').first().click();
