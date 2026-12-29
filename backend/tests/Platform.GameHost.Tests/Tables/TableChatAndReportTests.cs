@@ -105,6 +105,47 @@ public sealed class TableChatAndReportTests
         Assert.Equal((guest.Uid, "ván hay"), ChatOf(owner)[^1]);
     }
 
+    /// <summary>
+    /// A generation-B page takes its whole history of a table's talk from every 202 (<c>cH</c>, T606/GameController.ts:354-361): the last
+    /// lines said at the table, oldest first, each with its writer's name — for whoever sits down, watches a round or comes back on another
+    /// socket. A table where nothing was said has none, and Sunwin's client, which reads no such cell, is sent none.
+    /// </summary>
+    [Fact]
+    public async Task A_page_drawn_anew_is_shown_the_tables_last_lines_on_the_generation_b_wire()
+    {
+        await using var world = await TableWorld.CreateAsync(new LowCardPays(), stake: 100, seats: 4, wire: TableWireKind.GenerationB);
+        var owner = await world.SitAsync(1001);
+        Assert.False(LastPage(owner).ContainsKey("cH"));
+        var first = world.Time.GetUtcNow();
+        for (var line = 1; line <= TablePolicy.Default.ChatKept + 5; line++)
+        {
+            await world.SayAsync(owner, TableWire.Chat, Line($"câu {line}"));
+            world.Time.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        // Refused, or not one line of text: said to nobody, and kept for nobody.
+        await world.SayAsync(owner, TableWire.Chat, Line("hai\ndòng"));
+
+        var guest = await world.SitAsync(1002);
+        var kept = LastPage(guest)["cH"]!.AsArray();
+        Assert.Equal(TablePolicy.Default.ChatKept, kept.Count);
+        Assert.Equal(Enumerable.Range(6, TablePolicy.Default.ChatKept).Select(line => $"câu {line}"), kept.Select(line => (string)line!["mgs"]!));
+        Assert.All(kept, line => Assert.Equal((owner.Uid, owner.Session.DisplayName), ((string)line!["uid"]!, (string)line["fu"]!)));
+        Assert.Equal(first.AddSeconds(5).ToUnixTimeMilliseconds(), (long)kept[0]!["tst"]!);
+
+        // The seat that comes back reads them too; the lines of a seat that has gone stay under the name they were said by.
+        Assert.True((await world.LeaveAsync(owner)).Answer!.Left);
+        var back = await world.RejoinAsync(guest);
+        Assert.Equal(kept.Select(line => line!.ToJsonString()), LastPage(back)["cH"]!.AsArray().Select(line => line!.ToJsonString()));
+
+        await using var sunwin = await TableWorld.CreateAsync(new LowCardPays(), stake: 100, seats: 4);
+        var other = await sunwin.SitAsync(1001);
+        await sunwin.SayAsync(other, TableWire.Chat, Line("chào"));
+        Assert.False(LastPage(await sunwin.SitAsync(1002)).ContainsKey("cH"));
+
+        static JsonObject LastPage(TestSeat seat) => seat.Watch.Of(TableWire.Snapshot)[^1];
+    }
+
     public static TheoryData<string, string?> Lines => new()
     {
         // As written.

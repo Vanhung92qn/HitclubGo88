@@ -16,6 +16,7 @@ Ngày: 2026-10-28 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án đã 
 10. Câu hỏi cho chủ dự án — đã chốt
 11. Nhãn VIP (thiết kế theo yêu cầu chủ dự án)
 12. Trần lỗ ngày + chế độ gỡ lỗ (thiết kế theo yêu cầu chủ dự án)
+13. Bot nói chuyện trong bàn (chủ dự án chốt 2026-12-29)
 
 ## 1. Yêu cầu
 
@@ -31,8 +32,8 @@ Quyết định cũ còn hiệu lực:
   (`THIET-KE-BOT-CHUNG.md` §3.4).
 - 28/10: bias chia bài theo nhãn + set bài một ván đã chạy (`THIET-KE-CAN-THIEP-GAME-BAI.md`).
 
-Phạm vi: Tiến Lên (gid 1), Sâm (2), Mậu Binh (4), Liêng (5), Phỏm (8). Ngoài phạm vi: chat bot trong bàn bài (§10 câu 8), Ba Cây
-(đã dừng, không có client).
+Phạm vi: Tiến Lên (gid 1), Sâm (2), Mậu Binh (4), Liêng (5), Phỏm (8). Ngoài phạm vi lúc đó: chat bot trong bàn bài (§10 câu 8; làm
+2026-12-29, §13), Ba Cây (đã dừng, không có client).
 
 ## 2. Hiện trạng (kiểm 2026-10-28)
 
@@ -990,7 +991,7 @@ Chốt kiểm mới (mỗi cái phải đột biến thử, chứng minh đỏ):
 6. **Ai được bài đẹp:** ✅ **TEST > BOT > USER**; VIP vẫn là user (§7.2). Thêm "BOT trước" và "Tuỳ chỉnh". Nhãn VIP thiết kế lại ở §11.
 7. **Trần lỗ bot:** ✅ **CÓ, ~500K/ngày**, nhưng không phải để dừng bot mà để **kích hoạt chế độ gỡ lỗ** — bot ăn bài đẹp / ăn trắng
    tới khi gỡ xong. Thiết kế ở §12.
-8. **Chat bot trong bàn bài:** ✅ Theo đề xuất: làm sau.
+8. **Chat bot trong bàn bài:** ✅ Theo đề xuất: làm sau. Làm 2026-12-29 (§13).
 
 ## 11. Nhãn VIP (thiết kế theo yêu cầu chủ dự án)
 
@@ -1073,3 +1074,69 @@ Chỉ gỡ ở bàn có người thật (mặc định bật). Mỗi cột CHECK
 (`DealLever.Recovery`, `RecoveryMode`, `DealRecovery`, nhánh gỡ giữa set bài và bias), `CardBots/CardBotDirector.cs` (`Settings()`),
 `Platform.Infrastructure/Tables/CardDealLevers.cs` (`NetsSinceAsync`), `V096_card_bot_recovery.sql`; admin `web/src/CardBots.tsx`
 (bảng "Trần lỗ ngày và gỡ lỗ"), `web/src/CardDeal.tsx` (tên mục tiêu gỡ).
+
+## 13. Bot nói chuyện trong bàn (chủ dự án chốt 2026-12-29)
+
+Chủ duyệt: bot thỉnh thoảng nói vài câu theo ván như người gõ thật, bật tắt ở trang "Bot & bàn ảo", chỉ sửa máy chủ. Áp cho mười game bài đời
+B: 6, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 3001.
+
+### 13.1 Khi nào nói
+
+**Chỉ bàn có người chơi**, từ ván đầu tiên người đó được chia bài (hoặc từ câu đầu người đó gõ). Bàn toàn bot và ván dàn sẵn (§4.8) thì im. Sáu game
+603, 2001, 2002, 2004, 2008, 3001 là bàn ẩn danh: client giấu tên và bong bóng chat tới đúng ván đó, nên nói sớm hơn cũng không ai thấy.
+
+| Dịp | Bot nói | Khi nào |
+|---|---|---|
+| Người mới được chia bài | chào | 3–8 giây sau khi chia, 1–2 bot |
+| Hết ván | thắng, thua, thắng lớn, thua lớn, chuỗi từ ba ván, gỡ được sau chuỗi thua | **sau khi trang chiếu xong kết quả** (Mậu Binh nửa phút); mỗi ván nhiều nhất 2 bot, 3 nếu bàn từ 4 bot |
+| Người khác thắng lớn, người chơi thua lớn | khen, an ủi | sau các câu trên |
+| Bàn im 10 giây giữa ván (Mậu Binh 35), hoặc 12 giây chưa ai bắt đầu | giục | 110 giây một lần |
+| Có câu hiểu được trong khung chat | trả lời | người viết: 85 %, cách nhau 7 giây; bot viết: 15 %, cách nhau 40 giây |
+| Không có dịp nào | câu vu vơ, theo giờ trong ngày và theo game | khi bàn còn nợ câu |
+| Vào bàn, rời bàn có người | chào, tạm biệt | khoảng một nửa số lần |
+
+**Nhịp là của MỘT bàn**, không phải của cả game: bàn nợ `chat_per_hour` câu mỗi giờ (một bot thì một phần ba, hai bot hai phần ba), để dành tối đa 3
+câu, nói một câu trừ một. Nợ càng ít bot càng ít nói về ván, nên ván 20 giây hay 100 giây đều ra đúng số đã đặt. Bot nào hay nói, bot nào ít nói là cố
+định theo mã người chơi.
+
+### 13.2 Nói gì, không nói gì
+
+- Câu ghép từ mẫu (`CardBotLines`) rồi gõ bằng "tay" riêng của từng bot (`ChatHand`): có dấu, không dấu, viết tắt, gõ sai. 60 câu và 24 mẫu gần nhất
+  của cả máy chủ không nói lại; không câu nào trùng câu nhanh của client.
+- 🔴 **Không bao giờ nói về bài**: bài mình, bài được nhìn (§4.9), nước sắp đánh. Bộ nói chỉ nhận `TableRoundSeen`: ai được chia, ai thắng thua bao
+  nhiêu; trong đó không có lá bài nào.
+- Số tiền trong câu là tiền thắng thua thật của chính bot đó ở ván vừa xong.
+- Câu có "bot", "auto", "robot", "tool", "hack": không bot nào trả lời, và không câu nào nhận mình là người.
+- 🔴 Mỗi câu tối đa 40 ký tự và 6 "chữ số" theo cách đếm của client (`CheckContentChatInvalid.ts` đếm cả chữ "hai", "ba", "bảy"…): đủ 7 thì client giấu
+  câu và giấu luôn người viết 10 phút. Thêm mẫu câu thì chạy `CardBotLinesTests`.
+
+### 13.3 Đường đi
+
+- `CardBotTalk` (một cái mỗi máy chủ) quyết định ai nói, khi nào, nói gì; nó không có vòng lặp riêng. Mỗi ghế bot (`CardBotSeat`) hỏi nó trong vòng của
+  mình, rồi gửi lệnh `102` như trang của người chơi.
+- Bàn báo cho ghế máy sau khi đã kể cho cả bàn: `IMachineWatch.SeeRound(TableRoundSeen)` lúc chia ván và lúc bày kết quả.
+- Người chơi đọc chat ở **bong bóng tại ghế**, năm giây một câu. Khung "Tán gẫu" của client chỉ có ô gõ, hình và câu nhanh.
+- Bàn giữ 30 câu cuối trong RAM (`TablePolicy.ChatKept`, không lưu DB) và gửi ở ô `cH` của `202` đời B. 🔴 Client của cả hai cổng nhận ô này mà
+  **chưa vẽ** ở bàn bài: prefab của khung "Tán gẫu" không gắn `ChatController` (`T071/CardGameTableController.ts:317-325`). Muốn vào lại bàn mà thấy
+  câu cũ thì phải vá client.
+
+### 13.4 Chỉnh ở đâu
+
+- Trang Hệ thống › Bot & bàn ảo → chọn game bài → mục Chat: công tắc, và "Câu mỗi giờ của một bàn". V1132 bật sẵn mười game, 90 câu mỗi giờ. Tắt "Hiện
+  bot" cũng im. Bot bị admin cấm chat thì im.
+- Máy phát triển không đọc cài đặt bot từ DB: `CardBots:ChatPerHour` (mặc định 0, im).
+
+### 13.5 Số đo và phép kiểm
+
+- "Thắng lớn", "thua lớn" theo mức cược, khoảng một phần mười số ván thắng và số ván thua (Hitclub, 26–29/12): `CardBotTalk.Great`.
+
+  | Game | 6 | 603 | 604 | 2001 | 2002 | 2004 | 2005 | 2007 | 2008 | 3001 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | Thắng từ | 10 | 18 | 2,9 | 30 | 35 | 19 | 3,9 | 5,5 | 5,8 | 3,5 |
+  | Thua từ | 8 | 8 | 2 | 24 | 25 | 13 | 3 | 3 | 5 | 3 |
+
+- Nhịp đo bằng đồng hồ ảo (`CardBotTalkTests`): đặt 90 câu mỗi giờ thì ván 15, 45 hay 100 giây đều ra 78–102 câu; đặt 30 ra 24–36, đặt 240 ra 200–255.
+- Bộ lọc thật của hai client chạy trên 299.470 câu: không câu nào bị giấu, nhiều nhất 6 "chữ số".
+- `CardBotLinesTests` (lời), `CardBotTalkTests` (khi nào nói), `CardBotTableTests` (bàn thật, bot thật), `TableMachineSeatTests` (`SeeRound`),
+  `TableChatAndReportTests` (`cH`), `CardBotTalkSettingsMigrationTests` (V1132). `CardBotSightTests` đọc mã: bộ nói
+  không nhắc tới thứ gì mang lá bài.

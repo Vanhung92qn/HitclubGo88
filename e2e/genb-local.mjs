@@ -789,8 +789,9 @@ const common = {
     Crowd__Uses__612__Guests__Size: '40', Crowd__Uses__612__Guests__StayMinutes: '6',
   } : {}),
   // The guests of Keno 2415 and Tam Hoa 602 while the games are looked at (V1126's and V1130's rows of them, read from the configuration):
-  // Keno's board "Cược mới", Tam Hoa's bets, both chats.
+  // Keno's board "Cược mới", Tam Hoa's bets, both chats; and the card bots' talk, ten lines a minute at a table (V1132: a line and a half).
   ...(LOOK_FLOW ? {
+    CardBots__ChatPerHour: '600',
     Keno__TwentyOfEighty__Bots__Enabled: 'true', TamHoa__Bots__Enabled: 'true', TamHoa__Bots__ChatEnabled: 'true', Crowd__Reserve: '800',
     Crowd__Uses__2415__Guests__Size: '40', Crowd__Uses__2415__Guests__StayMinutes: '10',
     Crowd__Uses__602__Guests__Size: '120', Crowd__Uses__602__Guests__StayMinutes: '10',

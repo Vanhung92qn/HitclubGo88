@@ -54,6 +54,21 @@ public sealed partial class CardBotSightTests
         Assert.Contains("public void Read(JsonArray frame)", files.Single(file => file.Path == Games + "CaoRua/CaoRuaBotPlayer.cs").Code, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What the bots say at a table (docs/THIET-KE-BOT-GAME-BAI.md §13) is put together from what everybody there was told: neither the talk nor
+    /// its lines name what a bot was shown of the hands, or its brain.
+    /// </summary>
+    [Fact]
+    public void What_a_bot_says_is_made_of_nothing_that_carries_a_card()
+    {
+        foreach (var name in (string[])["CardBotTalk.cs", "CardBotLines.cs"])
+        {
+            var code = WithoutComments(File.ReadAllText(Path.Combine(RepositoryLayout.BackendRoot, "src", "Platform.GameHost", "CardBots", name)));
+            Assert.Contains("CardTopic", code, StringComparison.Ordinal);
+            Assert.DoesNotMatch(@"\bCardBotSight\b|\bSeatView\b|\bICardBotPlayer\b|\bICardBotGame\b|\bSee(?:Truth)\b", code);
+        }
+    }
+
     // A round, a view of one, a frame before it is encoded, a narration, a hand read out of a round's state, a table actor.
     [GeneratedRegex(
         @"\bITableRound\b|\bRoundState\b|\bRoundView\b|\bRoundTranscript\b|\bSeatFrame\b|\bTableFrame\b|\bNarration\b|\bHandOf\b|\bViewOf\b|\bTableActor\b",

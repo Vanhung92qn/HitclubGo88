@@ -24,7 +24,8 @@ internal sealed record CardBotTiming(TimeSpan ThinkLeast, TimeSpan ThinkMost, Ti
 /// table, which knows it for a machine (<see cref="IMachineWatch"/>), deals no round that deals no person in, whatever a bot says.
 /// The one exception is a round the director stages for a person (§4.7, part E: <see cref="Stage"/>): the bot says its "ready"
 /// and starts for it, plays it, and — near its end, while still no person sits there — holds its move and asks the table to
-/// hold the round's clock, until a person sits down or <see cref="HoldMost"/> has passed.
+/// hold the round's clock, until a person sits down or <see cref="HoldMost"/> has passed. Beside a person it talks (§13): what it says, and
+/// when, is <see cref="CardBotTalk"/>'s, and the seat sends it as a page sends a chat line.
 /// </summary>
 /// <remarks>
 /// As <see cref="ISeatWatch"/> asks, every member a table calls may be called from any thread, never waits and never throws.
@@ -78,6 +79,12 @@ internal sealed class CardBotSeat : IMachineWatch
     private readonly Func<long, bool> _isBot;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly CardBotTalk? _talk;
+
+    // The loop's own: the bot's voice at its table, when the table last told it anything but chat, and whether it said its goodbye.
+    private CardBotTalk.Voice? _voice;
+    private DateTimeOffset _movedAt;
+    private bool _saidGoodbye;
 
     // Written under _gate, read anywhere.
     private int _state;
@@ -129,6 +136,7 @@ internal sealed class CardBotSeat : IMachineWatch
     /// <param name="staging">What the bot asks of its table beyond what a page may: the hold of a round staged for a person (part E).</param>
     /// <param name="sitUntil">When the bot leaves a table no person sits at, to make room for another (§4.7).</param>
     /// <param name="isBot">Whether a player is a bot: the director's word, safe from any thread.</param>
+    /// <param name="talk">What the host's bots say at their tables; null for bots that say nothing.</param>
     public CardBotSeat(
         CardBotRow bot,
         PoolKey pool,
@@ -144,7 +152,8 @@ internal sealed class CardBotSeat : IMachineWatch
         DateTimeOffset sitUntil,
         Func<long, bool> isBot,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        CardBotTalk? talk = null)
     {
         ArgumentNullException.ThrowIfNull(bot);
         _session = new Session(bot.PlayerId, bot.LoginId, bot.Username, bot.DisplayName);
@@ -162,6 +171,7 @@ internal sealed class CardBotSeat : IMachineWatch
         _isBot = isBot;
         _time = time;
         _logger = logger;
+        _talk = talk;
     }
 
     public long PlayerId => _session.PlayerId;
@@ -235,7 +245,24 @@ internal sealed class CardBotSeat : IMachineWatch
         {
             if (_state == Live)
             {
-                _frames.Writer.TryWrite(new Incoming(to, Frame: null, new CardBotSight(views, give, _isBot)));
+                _frames.Writer.TryWrite(new Incoming(to, Frame: null, new CardBotSight(views, give, _isBot), Round: null));
+            }
+        }
+    }
+
+    /// <summary>What everybody at the table was told of a round, behind the frames that said it: for the bot's talk alone. Dropped by a full queue, as the truth is.</summary>
+    public void SeeRound(RoomBinding to, TableRoundSeen seen)
+    {
+        if (_talk is null || to is null || seen is null)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_state == Live)
+            {
+                _frames.Writer.TryWrite(new Incoming(to, Frame: null, Sight: null, seen));
             }
         }
     }
@@ -270,6 +297,11 @@ internal sealed class CardBotSeat : IMachineWatch
         finally
         {
             Kill();
+            if (_voice is { } voice)
+            {
+                _talk?.Rise(voice);
+            }
+
             if (_binding is { } binding && !_endedByTable)
             {
                 // As a socket that ended: the seat stays, the table plays its turns, its policies take it away.
@@ -301,6 +333,8 @@ internal sealed class CardBotSeat : IMachineWatch
         _binding = joined.Binding;
         Volatile.Write(ref _tableId, joined.Binding.TableId);
         CardBotLog.Joined(_logger, PlayerId, joined.Binding.TableId, joined.Binding.Seat);
+        _movedAt = _time.GetUtcNow();
+        _voice = _talk?.Sit(PlayerId, Pool.GameId, Pool.Stake, joined.Binding.TableId, _movedAt);
 
         (CardBotIntent Intent, DateTimeOffset Due)? pending = null;
         while (true)
@@ -329,6 +363,17 @@ internal sealed class CardBotSeat : IMachineWatch
             }
 
             var leaving = Leaving;
+            if (leaving && !_player.InRound && !_saidGoodbye)
+            {
+                // Once: a word to the people it leaves, and the while it takes them to read it.
+                _saidGoodbye = true;
+                if (!Alone && _voice is { } parting && _talk?.Goodbye(parting, now) is { } goodbye)
+                {
+                    Say(joined.Binding, goodbye);
+                    _leaveAgainAt = now + WordLeast + ((WordMost - WordLeast) * Random.Shared.NextDouble()) + WordLeast;
+                }
+            }
+
             if (leaving && !_player.InRound && now >= _leaveAgainAt)
             {
                 switch (await _rooms.LeaveAsync(new RoomLeaveRequest(_session, joined.Binding, joined.Binding.TableId), stop).ConfigureAwait(false))
@@ -412,9 +457,29 @@ internal sealed class CardBotSeat : IMachineWatch
                 continue;
             }
 
-            await WaitAsync(pending is { } next ? next.Due - now : Recheck, stop).ConfigureAwait(false);
+            var wait = pending is { } next ? next.Due - now : Recheck;
+            if (_voice is { } voice && !Alone && !leaving)
+            {
+                var moment = new CardTableMoment(_player.InRound, MyTurn: want is { Pace: not CardBotPace.Word }, now - _movedAt);
+                if (_talk!.Next(voice, moment, now) is { } line)
+                {
+                    Say(joined.Binding, line);
+                }
+
+                // Something to say before the seat would wake for its move.
+                if (voice.DueAt is { } dueAt && (dueAt > now ? dueAt - now : Recheck) is var untilDue && untilDue < wait)
+                {
+                    wait = untilDue;
+                }
+            }
+
+            await WaitAsync(wait, stop).ConfigureAwait(false);
         }
     }
+
+    // A chat line, as a page sends one (102).
+    private void Say(RoomBinding binding, string line) =>
+        _rooms.Command(binding, TableWire.Chat, AsDecoded(new JsonObject { ["cmd"] = TableWire.Chat, ["mgs"] = line }));
 
     // A move in a round where only bots sit — a round staged for a person, the one way such a round is dealt (part E). Near its
     // end the bot holds the move back and asks the table to hold the round's clock: until a person sits down (then the move
@@ -482,6 +547,10 @@ internal sealed class CardBotSeat : IMachineWatch
             {
                 _player.See(sight);
             }
+            else if (told.Round is { } seen && _voice is { } voice)
+            {
+                _talk!.See(voice, seen, _isBot, _time.GetUtcNow());
+            }
         }
 
         Volatile.Write(ref _rounds, _player.RoundsPlayed - _alone);
@@ -525,6 +594,17 @@ internal sealed class CardBotSeat : IMachineWatch
             return;
         }
 
+        if (command == TableWire.Chat)
+        {
+            if (_voice is { } voice && PlayerOf(payload["uid"]) is { } writer && FrameValues.TryText(payload["mgs"], out var line))
+            {
+                _talk!.Hear(voice, writer, _isBot(writer), line, _time.GetUtcNow());
+            }
+
+            return;
+        }
+
+        _movedAt = _time.GetUtcNow();
         if (command == TableWire.Snapshot)
         {
             _seated.Clear();
@@ -616,7 +696,7 @@ internal sealed class CardBotSeat : IMachineWatch
                 return false;
             }
 
-            if (!_frames.Writer.TryWrite(new Incoming(to, frame, Sight: null)))
+            if (!_frames.Writer.TryWrite(new Incoming(to, frame, Sight: null, Round: null)))
             {
                 // Behind: the seat is dead, as a socket that falls behind is closed.
                 _state = Dead;
@@ -642,7 +722,7 @@ internal sealed class CardBotSeat : IMachineWatch
         }
     }
 
-    // One item of the seat's queue: a frame the table told (Frame set), or the whole truth of the round for a machine
-    // (Sight set — part F). Exactly one of the two is set; To is the binding either is for.
-    private readonly record struct Incoming(RoomBinding To, WireFrame? Frame, CardBotSight? Sight);
+    // One item of the seat's queue: a frame the table told (Frame set), the whole truth of the round for a machine
+    // (Sight set — part F), or what everybody was told of a round (Round set — §13). Exactly one of them is set; To is the binding it is for.
+    private readonly record struct Incoming(RoomBinding To, WireFrame? Frame, CardBotSight? Sight, TableRoundSeen? Round);
 }

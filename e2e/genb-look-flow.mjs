@@ -6,7 +6,8 @@
 //      books say, and the client's own label told the same;
 //      A card game: every turn of his played by the client's own buttons, the cheapest that goes on (Xem, Theo, Xếp xong, a card tapped and
 //      played), until a round he sat in is settled with a turn he took himself; the wallet and the chips at the table together what his
-//      rounds gave and took;
+//      rounds gave and took; and the bots beside him talk (docs/THIET-KE-BOT-GAME-BAI.md §13): their lines in the bubbles at their own seats,
+//      and, his page loaded again and back at the table he still sits at, the lines last said there given to it;
 //      Keno's guests: tickets of theirs on its board and lines of theirs in its chat, and not one row of theirs in the books; Tam Hoa's: their
 //      bets beside his in its count and its money, their names in its list of players, their lines in its chat, and no row either; and its
 //      rules, the page the portal serves whole inside the game's own popup;
@@ -309,6 +310,29 @@ function installHelpers() {
       return null;
     },
     tapped: [],
+    // What is said at a card table as the client draws it, gathered from now on: the bubble at a seat (PlayerView.showChat, five seconds of
+    // it), by whose seat it is. `up`: the bubbles there now.
+    listen() {
+      this.heard = new Map();
+      clearInterval(this.listening);
+      this.listening = setInterval(() => {
+        const table = this.all('GameController')[0];
+        this.up = 0;
+        for (const [uid, view] of Object.entries((table && table.AllPlayers) || {})) {
+          const bubble = view && view.bubbleChat;
+          if (!bubble || !cc.isValid(bubble.node) || !this.seen(bubble.node) || bubble.node.scale < 0.9 || !bubble.label.string) continue;
+          this.up++;
+          this.heard.set(`${uid} ${bubble.label.string}`, { uid, line: bubble.label.string });
+        }
+      }, 200);
+    },
+    talk() { return { up: this.up || 0, heard: [...(this.heard || new Map()).values()] }; },
+    // The lines the last snapshot of his table gave the client (202 `cH`, GameController.listChatHistory). It draws none of them: the box
+    // "Tán gẫu" of a card table carries no ChatController (ChatInGamePopup.prefab), its talk is read in the bubbles alone. Null off a table.
+    tableLines() {
+      const table = this.all('GameController')[0];
+      return table && (table.players || []).length > 0 ? (table.listChatHistory || []).map((l) => l.mgs) : null;
+    },
     // Keno's room as the client draws it: the tickets of its tab "Cược mới" (KenoController.addVecuocOnChat) and the lines of its tab "Chat"
     // (ChatKenoController.loadChat: thirty rows, the empty ones not told yet).
     kenoRoom() {
@@ -527,6 +551,62 @@ async function playHands(page, game, shot, step, started) {
     { pressed, rounds: list, net, started, his: allHis() });
 }
 
+const QUICK_JOIN = 'quick|choingay|choinhanh|playnow|btnChoi';
+const seatsAt = (game) => Number(query(`SELECT count(*) FROM game.card_seat AS s JOIN game.card_table AS t ON t.id = s.table_id
+     WHERE s.player_id = ${playerId} AND s.left_at IS NULL AND t.game_id = ${game}`));
+// The quick join seats him at the highest stake his wallet reaches, so one lost round can leave him short of the next: the table asks him out,
+// and he sits down again by the button he came by - at a table of its own talk, so `said` starts again.
+async function seated(page, game, said) {
+  if (seatsAt(game) > 0) return;
+  said.length = 0;
+  await ev(page, () => window.__look.listen()).catch(() => null);
+  await ev(page, (words) => window.__look.pressOffer(words), QUICK_JOIN).catch(() => null);
+  await page.waitForTimeout(8_000);
+}
+const byBots = (lines) => lines.filter((l) => l.uid !== playerId);
+// The bots beside him talk (docs/THIET-KE-BOT-GAME-BAI.md §13): lines of theirs told to his page, each drawn in the bubble at its own seat; none
+// of them the client hides (CheckContentChatInvalid.ts), none longer than a player's box takes.
+async function hearsTheTable(page, game, said, shot, step) {
+  const others = async () => byBots((await ev(page, () => window.__look.talk())).heard);
+  await until(async () => {
+    await seated(page, game, said);
+    return (await others()).length >= 3 && (await ev(page, () => window.__look.talk())).up > 0;
+  }, 90_000, 500);
+  await shot('talk');
+  await page.waitForTimeout(1_500);
+  const heard = await others();
+  const told = byBots(said);
+  const strange = heard.filter((h) => !told.some((t) => t.uid === h.uid && t.line === h.line));
+  return step('the bots beside him talk: their lines in the bubbles at their seats, as they were told', heard.length >= 3 && strange.length === 0 && told.every((t) => t.line.length <= 40),
+    { drawn: heard.length, told: told.length, by: new Set(heard.map((h) => h.uid)).size, lines: heard.map((h) => h.line), strange });
+}
+// His page loaded again while he sits at the table: the client signs itself in again (it keeps the sign-in) and goes straight back to the table,
+// whose snapshot holds the lines last said there.
+async function backAtTheTable(page, game, said, shot, step) {
+  await until(async () => {
+    await seated(page, game, said);
+    return byBots(said).length >= 3;
+  }, 60_000, 500);
+  const kept = byBots(said).slice(-3).map((t) => t.line);
+  await page.goto(cfg.base);
+  const given = await until(async () => {
+    const lines = await ev(page, () => window.__look.tableLines()).catch(() => null);
+    return lines?.length > 0 ? lines : null;
+  }, 60_000, 250);
+  await page.waitForTimeout(1_500);
+  await shot('back');
+  return step('his page loaded again: back at the table, the lines last said there given to it', given !== null && kept.length === 3 && kept.every((line) => given.includes(line)),
+    { given: given?.slice(-5), of: given?.length, kept, seats: seatsAt(game) });
+}
+// A card table's chat lines as its frames told them (102).
+function gatherTalk(told, payload) {
+  if (typeof payload !== 'string' || !payload.includes('"cmd":102')) return;
+  try {
+    const body = JSON.parse(payload).at(-1);
+    if (body?.cmd === 102 && typeof body.mgs === 'string') told.push({ uid: String(body.uid), line: body.mgs });
+  } catch { /* another frame */ }
+}
+
 // The faces the frames of a table gave its people: whatever carries a person's `uid` with an `a` beside it (202, 200, 915), however deep.
 function gatherFaces(faces, payload) {
   if (typeof payload !== 'string' || !payload.includes('"uid"')) return;
@@ -553,22 +633,21 @@ async function facesAgree(page, faces, picked, seated, step) {
 // Out by the client's own back button and its popup's exit, pressed once: in the middle of a round the client leaves when the round ends, and
 // a second press takes that back. He plays his turns until it does: left to their clocks they make a round of Phỏm last minutes. A seat kept is
 // where the next sign-in lands, not the lobby.
-async function leaveTable(page, game, shot, step) {
-  const seats = () => Number(query(`SELECT count(*) FROM game.card_seat AS s JOIN game.card_table AS t ON t.id = s.table_id
-     WHERE s.player_id = ${playerId} AND s.left_at IS NULL AND t.game_id = ${game}`));
-  const had = seats();
+async function leaveTable(page, game, said, shot, step) {
+  await seated(page, game, said);
+  const had = seatsAt(game);
   const back = await until(() => ev(page, () => window.__look.pressCall('onBackClick')), 20_000, 500);
   await page.waitForTimeout(1_000);
   const exit = await until(() => ev(page, () => window.__look.pressCall('onClickExit')), 10_000, 500);
   const left = await until(async () => {
-    if (seats() === 0) return true;
+    if (seatsAt(game) === 0) return true;
     await ev(page, () => window.__look.playTurn()).catch(() => null);
     return false;
   }, 240_000, 1_000);
   await page.waitForTimeout(4_000);
   await shot('left');
   return step('out by the client\'s own back button: the seat left in the books', had === 1 && back === true && exit === true && Boolean(left),
-    { had, back, exit, seats: seats(), state: await state(page) });
+    { had, back, exit, seats: seatsAt(game), state: await state(page) });
 }
 
 const launch = () => chromium.launch({
@@ -712,12 +791,13 @@ async function look({ game, tile, room, row, people }, picked) {
   const sockets = [];
   const refused = [];
   const faces = new Map();
+  const said = [];
   const started = Date.now();
   const browser = await launch();
   const told = { game, tile, steps: [], sockets, errors, refused };
   const step = stepsOf(told, game);
   try {
-    const page = await portalPage(browser, { errors, sockets, refused, started, onFrame: (payload) => gatherFaces(faces, payload) });
+    const page = await portalPage(browser, { errors, sockets, refused, started, onFrame: (payload) => { gatherFaces(faces, payload); gatherTalk(said, payload); } });
     const shot = (name) => page.screenshot({ path: path.join(cfg.artifacts, `look-${cfg.portal}-${game}-${name}.png`) }).catch(() => {});
     query(`UPDATE identity.player SET avatar_id = ${picked ?? 'NULL'} WHERE id = ${playerId}`);
     const signedIn = await logIn(page);
@@ -734,13 +814,14 @@ async function look({ game, tile, room, row, people }, picked) {
     if (!step('in from its tile', Boolean(opened), { opened, scene: first?.scene, lobby: first?.lobby, offers: offers.slice(0, 40) })) return false;
     if (room || row) {
       const joined = row ? await until(() => ev(page, () => window.__look.pressRow()), 20_000, 1_000)
-        : await ev(page, () => window.__look.pressOffer('quick|choingay|choinhanh|playnow|btnChoi'));
+        : await ev(page, (words) => window.__look.pressOffer(words), QUICK_JOIN);
       await page.waitForTimeout(8_000);
       await shot('table');
       if (!step(row ? 'from the list to a room by its row' : 'from the room to a table by the client\'s own quick join', joined?.pressed === true, { joined, scene: (await state(page))?.scene, offers: (await ev(page, () => window.__look.offers())).slice(0, 40) })) return false;
     }
+    if (room) await ev(page, () => window.__look.listen());
     const played = BETS[game] ? await betOnce(page, BETS[game], shot, step) : room ? await playHands(page, game, shot, step, hisBefore) : true;
-    const peopled = GUESTS[game] ? await GUESTS[game](page, shot, step) : true;
+    const peopled = GUESTS[game] ? await GUESTS[game](page, shot, step) : room ? await hearsTheTable(page, game, said, shot, step) && await backAtTheTable(page, game, said, shot, step) : true;
     const standing = Date.now() - started;
     const live = () => sockets.filter((s) => s.closedAtMs === null).length;
     const had = live();
@@ -756,7 +837,7 @@ async function look({ game, tile, room, row, people }, picked) {
       { sockets: sockets.map((s) => ({ ...s })), closed: closed.length, opened: sockets.length - opens, words });
     const clean = step('no uncaught error, nothing refused', errors.length === before.errors && refused.length === before.refused,
       { errors: errors.slice(before.errors, before.errors + 5), count: errors.length - before.errors, refused: refused.slice(before.refused, before.refused + 8) });
-    return (room ? await leaveTable(page, game, shot, step) : true) && played && peopled && faced && quiet && clean;
+    return (room ? await leaveTable(page, game, said, shot, step) : true) && played && peopled && faced && quiet && clean;
   } finally {
     results.push(told);
     await browser.close();

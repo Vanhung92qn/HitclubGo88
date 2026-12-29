@@ -114,6 +114,9 @@ internal sealed record TablePolicy
     /// <summary>The most characters of a chat line: what the client's input box takes (docs/THIET-KE-P6.md §5.13).</summary>
     public int ChatMostCharacters { get; init; } = 150;
 
+    /// <summary>How many of its last chat lines a table keeps, to show the pages drawn after them (<see cref="Platform.Protocol.Tables.TableSnapshot.Chat"/>).</summary>
+    public int ChatKept { get; init; } = 30;
+
     /// <summary>
     /// The pause before the registry writer sends again a statement the database did not answer: the first, and the most
     /// it grows to (doubling, spread by <see cref="Realtime.RetryJitter"/>).

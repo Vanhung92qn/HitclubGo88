@@ -39,7 +39,8 @@ internal sealed class CardBotDirector(
     Func<int, bool> gameIsOpen,
     TimeProvider time,
     ILogger logger,
-    TimeSpan? stagePause = null) : BackgroundService
+    TimeSpan? stagePause = null,
+    CardBotTalk? talk = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan SettingsEvery = TimeSpan.FromSeconds(2);
@@ -575,7 +576,8 @@ internal sealed class CardBotDirector(
             now + (IsCheap(pool) ? Between(CheapSitLeast, CheapSitMost) : Between(SitLeast, SitMost)),
             IsSeatedBot,
             time,
-            logger);
+            logger,
+            talk);
         _seats[bot.PlayerId] = seat;
         _running.Add(seat.RunAsync(_stopping));
     }

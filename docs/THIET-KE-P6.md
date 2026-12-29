@@ -1964,7 +1964,8 @@ của một ván treo vào chúng.
   dòng.) Dòng qua được thì phát `[5,{cmd:102,uid,mgs}]` cho **mọi socket đang gắn của bàn, kể cả người gửi và ghế chỉ
   ngồi xem** — ở bàn chờ, trong ván và trong pha kết quả; **ghế ngồi xem cũng gửi được** (lead xác nhận 2026-10-10). Lệnh
   từ một socket không còn là socket của ghế thì bị bỏ. Ngân sách theo người, ở cổng: 3 tin liền, rồi 1 tin / 2 s
-  (`table.chat`); vượt thì bỏ và đếm, không trả lời gì. Chưa lọc từ (P8). Không lưu. Số đo `tables.chat{told | dropped}`.
+  (`table.chat`); vượt thì bỏ và đếm, không trả lời gì. Chưa lọc từ (P8). Không lưu DB; bàn giữ 30 câu cuối trong RAM cho ô `cH` của `202` đời B
+  (`TablePolicy.ChatKept`, 29/12; client nhận mà chưa vẽ: `THIET-KE-BOT-GAME-BAI.md` §13.3). Số đo `tables.chat{told | dropped}`.
   Ở bàn 4 ghế client chỉ **vẽ** một `102` khi ghế của chính trang đó đã lộ danh tính (TLFS:560-564) — đó là luật của
   client; server vẫn phát, không vá vòng quanh nó: ẩn danh là hình thức (đã chốt), `uid` đằng nào cũng đã lên dây.
 - **`106`** ("Báo quây"; nút chỉ có ở bàn 4 ghế — server nhận ở mọi cỡ bàn). Bàn trả `[5,{cmd:106,mgs}]` với câu s

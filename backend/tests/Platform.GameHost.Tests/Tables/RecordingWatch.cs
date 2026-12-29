@@ -324,4 +324,11 @@ internal sealed class RecordingMachineWatch(RecordingWatch inner, long playerId)
 
         _truths.Add(seen);
     }
+
+    /// <summary>Every <see cref="SeeRound"/> the table told, in order, each with how many frames the machine had been told before it.</summary>
+    public IReadOnlyList<(TableRoundSeen Seen, int Frames)> Rounds => _rounds;
+
+    private readonly List<(TableRoundSeen Seen, int Frames)> _rounds = [];
+
+    public void SeeRound(RoomBinding to, TableRoundSeen seen) => _rounds.Add((seen, inner.Frames.Count));
 }

@@ -747,6 +747,48 @@ public sealed partial class CardBotTableTests
         Assert.Empty(world.Log.Errors);
     }
 
+    /// <summary>
+    /// The bots talk at a person's table (docs/THIET-KE-BOT-GAME-BAI.md §13), through the rooms as a page would: nothing before the person's
+    /// first deal — at an anonymous table the client shows no chat until then —, then lines under the bots' own names, round after round; the
+    /// person's page, drawn anew, is shown what was said. The rounds are played as ever.
+    /// </summary>
+    [Fact]
+    public async Task The_bots_talk_at_a_persons_table_once_the_person_is_dealt_in_and_a_page_drawn_anew_shows_what_was_said()
+    {
+        const int gameId = global::Games.SamLoc.SamLocVariants.PairStraightsGameId;
+        await using var world = await World.StartAsync(new SamLocGame(gameId, TableWireKind.GenerationB), new SamLocBotGame(gameId), seats: 5, wire: TableWireKind.GenerationB);
+        var person = await world.JoinAsync(Person);
+        var tableId = person.Binding.TableId;
+        world.FundBots(3);
+        var coins = world.Store.Total;
+        var talk = new CardBotTalk(knobs: null, withoutKnobs: 600, (_, _) => null, instant => instant.ToOffset(TimeSpan.FromHours(7)).Hour, new Random(5));
+        var director = world.Director(botsPerTable: 3, rounds: 20, talk: talk);
+        await world.RunAsync(director, person: null, () => world.Seated(tableId).Count(Bots.Contains) == 3 && ReadyFrom(person.Watch).Where(Bots.Contains).Distinct().Count() == 3, "three bots seated and ready");
+        Assert.Empty(ChatOf(person.Watch));
+
+        var rules = global::Games.SamLoc.SamLocVariants.Of(gameId).Rules;
+        var client = new SamLocBotPlayer(Person, rules, new SamLocRules.NoviceBrain(rules), new SamLocRules.CryptoShuffleSource());
+        await world.RunAsync(director, (person, client), () => ChatOf(person.Watch).Count >= 8, "eight lines of the bots");
+
+        var said = ChatOf(person.Watch);
+        Assert.All(said, line => Assert.Contains(line.Writer, Bots));
+        Assert.True(said.Select(line => line.Writer).Distinct().Count() > 1, "One bot spoke alone.");
+        Assert.Equal(said.Count, said.Select(line => line.Text).Distinct().Count());
+        var commands = Commands(person.Watch).ToList();
+        Assert.True(commands.IndexOf(SamLocWire.Deal) is >= 0 and var deal && deal < commands.IndexOf(TableWire.Chat), "A bot spoke before the person was dealt in.");
+
+        // The person's page comes back on another socket: its 202 carries the lines, each under its bot's name.
+        var back = await world.RejoinAsync(Person, tableId);
+        await world.AtRestAsync("the page back");
+        var history = Payloads(back.Watch).First(payload => payload["cmd"]?.GetValue<long>() == TableWire.Snapshot)["cH"]!.AsArray();
+        Assert.Equal(said.Select(line => (line.Writer, line.Text)), history.Select(line => (PlayerOf(line!["uid"]!), line["mgs"]!.GetValue<string>())).Take(said.Count));
+        Assert.All(history, line => Assert.StartsWith("Bot ", line!["fu"]!.GetValue<string>(), StringComparison.Ordinal));
+
+        BotsPlayedTheirOwnTurns(world);
+        Assert.Equal(coins, world.Store.Total);
+        Assert.Empty(world.Log.Errors);
+    }
+
     /// <param name="gameId">The version: Sunwin's 4, or the generation-B clients' 2004 — scaled scoops — on their wire.</param>
     /// <param name="wire">The host's wire: the bots read the frames of either.</param>
     [Theory]
@@ -1276,6 +1318,9 @@ public sealed partial class CardBotTableTests
         watch.Frames.Skip(from).OfType<JsonArray>().Select(frame => frame[1] as JsonObject).OfType<JsonObject>()
             .Where(payload => payload["cmd"]?.GetValue<long>() == TableWire.Ready).Select(payload => PlayerOf(payload["uid"]!));
 
+    private static List<(long Writer, string Text)> ChatOf(RecordingWatch watch) =>
+        [.. Payloads(watch).Where(payload => payload["cmd"]?.GetValue<long>() == TableWire.Chat).Select(payload => (PlayerOf(payload["uid"]!), payload["mgs"]!.GetValue<string>()))];
+
     private static IEnumerable<long> DeclinedIn(RecordingWatch watch) =>
         Payloads(watch).Where(payload => payload["cmd"]?.GetValue<long>() == SamLocWire.Declined).Select(payload => PlayerOf(payload["uid"]!));
 
@@ -1384,6 +1429,15 @@ public sealed partial class CardBotTableTests
             return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
         }
 
+        /// <summary>The person's page comes back to its table on another socket.</summary>
+        public async Task<(RoomBinding Binding, RecordingWatch Watch)> RejoinAsync(long playerId, long tableId)
+        {
+            var watch = new RecordingWatch(Time);
+            var session = _sessions[playerId] = _sessions[playerId] with { LoginId = ++_lastLogin };
+            var join = await Rooms.JoinAsync(new RoomJoinRequest(session, tableId, watch), Ct);
+            return (Assert.IsType<RoomJoin.Joined>(join).Binding, watch);
+        }
+
         /// <summary>The tables of the host now, as the director reads them.</summary>
         public IReadOnlyList<TableLook> Tables() => Directory.Look();
 
@@ -1423,7 +1477,8 @@ public sealed partial class CardBotTableTests
         /// <param name="reserve">The bots of the reserve: the first three are <see cref="Bots"/>; the test funds them.</param>
         /// <param name="onlyStake">The one stake the bots sit at (the admin's range), or every stake.</param>
         /// <param name="stagePause">The pause before a pool's next staged round: a minute, not the minutes that would cost a test.</param>
-        public CardBotDirector Director(short botsPerTable, short skill = 2, short rounds = 1, short listPeak = 0, int reserve = 3, long? onlyStake = null, TimeSpan? stagePause = null, ITableStaging? staging = null, int? think = null)
+        /// <param name="talk">What the bots say at their tables: nothing unless a test gives it.</param>
+        public CardBotDirector Director(short botsPerTable, short skill = 2, short rounds = 1, short listPeak = 0, int reserve = 3, long? onlyStake = null, TimeSpan? stagePause = null, ITableStaging? staging = null, int? think = null, CardBotTalk? talk = null)
         {
             var settings = new CardBotSettingsRow(
                 (short)_game.GameId, Enabled: true, botsPerTable, JoinMinMs: 500, JoinMaxMs: 500, StakeMin: onlyStake, StakeMax: onlyStake, RoundsMin: rounds, RoundsMax: rounds,
@@ -1445,7 +1500,8 @@ public sealed partial class CardBotTableTests
                 _ => GameOpen,
                 Time,
                 Log,
-                stagePause ?? TimeSpan.FromMinutes(1));
+                stagePause ?? TimeSpan.FromMinutes(1),
+                talk);
             _directors.Add(director);
             return director;
         }

@@ -36,6 +36,9 @@ internal readonly record struct ChatHand(bool NoMarks, bool Shortens, bool Slips
         ["mình"] = ["mềnh", "mk"],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
+    // What follows an "đi" that urges somebody ("đánh đi ae"): only such a one is shortened, never the one that goes somewhere ("đi ngủ").
+    private static readonly FrozenSet<string> Urged = FrozenSet.ToFrozenSet(["ae", "bạn", "mn", "nào", "anh", "các", "chủ"], StringComparer.Ordinal);
+
     /// <summary>The hand of guest <paramref name="guestId"/>: the same in every process.</summary>
     public static ChatHand Of(long guestId)
     {
@@ -58,9 +61,10 @@ internal readonly record struct ChatHand(bool NoMarks, bool Shortens, bool Slips
         var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         for (var i = 0; i < words.Length; i++)
         {
-            if (Shortens && Short.TryGetValue(words[i], out var forms) && random.Next(100) < 60)
+            if (Shortens && Short.TryGetValue(words[i], out var forms) && random.Next(100) < 60
+                && forms[random.Next(forms.Length)] is var shortened && (words[i] != "đi" || i == words.Length - 1 || Urged.Contains(words[i + 1])))
             {
-                words[i] = forms[random.Next(forms.Length)];
+                words[i] = shortened;
             }
         }
 

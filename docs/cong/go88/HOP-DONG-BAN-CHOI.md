@@ -289,7 +289,7 @@ không tắt; cmd 5 tới trước 202 làm Tiến Lên / Sâm đổ vì `_thisP
 | `MMBI`, `mMBI` | ngưỡng mua chip | GBC:41-43 | không (game mua chip tự thêm) |
 | `ps` | **bắt buộc**; **người nhận phải có mặt** (GBC:51) | GBC:44-56 | có, có người nhận |
 | `re` | 🔴 chỉ `true === e.re` (so nghiêm) cùng `gS:4` ⇒ `onReconnect`; không thì "Bàn đang chơi, xin vui lòng chờ!" | GBC:63-69 | **`re:1`** (số) ở bản vào lại của Tiến Lên và Sâm (`TienLenFrames.cs:309`, `SamLocFrames.cs:328`) |
-| `cH` | lịch sử chat `{uid,tst,mgs,fu\|dn}` | GC:355-360 | không (không sao) |
+| `cH` | lịch sử chat `{uid,tst,mgs,fu\|dn}`, `fu` phải là chuỗi; client cất vào `listChatHistory` mà **không vẽ**: khung "Tán gẫu" (`ChatInGamePopup.prefab`) không gắn `ChatController` | GC:354-361, CGTC:317-325 | có từ 29/12: 30 câu cuối của bàn, thiếu ô khi bàn chưa ai nói (`TableFrames.ChatHistory`) |
 
 ### 3.3 Dòng ghế — `ps[]` của 202 và `p` của 200
 

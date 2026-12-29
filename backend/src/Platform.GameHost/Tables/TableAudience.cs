@@ -222,6 +222,19 @@ internal sealed class TableAudience(long tableId, int places)
         }
     }
 
+    /// <summary>What everybody was just told of a round, to every bound watch that is a machine's (<see cref="IMachineWatch.SeeRound"/>).</summary>
+    public void SeeRound(TableRoundSeen seen)
+    {
+        ArgumentNullException.ThrowIfNull(seen);
+        foreach (var line in _lines)
+        {
+            if (line is { Watch: IMachineWatch machine })
+            {
+                machine.SeeRound(line.Binding, seen);
+            }
+        }
+    }
+
     /// <summary>A seat whose watch refused a frame since this was last asked: it is unbound already.</summary>
     public bool TakeLost(out int seat) => _lost.TryDequeue(out seat);
 

@@ -197,6 +197,8 @@ Admin không tham chiếu GameHost (`Platform.Admin.csproj:10-18`) nhưng **đư
 - Núm % icon: từ một số `p` ⇒ câu gọi cửa và câu vu vơ có icon với tỉ lệ p, câu phản ứng 2p (khớp 2/4/2 của `live-polish-3`).
 - Bầu Cua 12/16: núm câu/giờ (15 hiện nay) để chủ tăng.
 - Xì Hoàng Gia 422: giữ "bàn có người" — bàn không người không có khách nào để nói.
+- Mười game bài đời B (V1132, 29/12): người nói là bot đang ngồi bàn, chỉ ở bàn có người; câu/giờ là của **một bàn**. Không có núm icon, dòng cũ hay
+  "nói khi không ai xem" (`THIET-KE-BOT-GAME-BAI.md` §13).
 - **Giữ chat qua deploy** — chủ chọn (§14 Q1). Đề xuất: bảng `game.bot_chat_tail (game_id, room, lines jsonb, written_at)`, **một dòng
   mỗi phòng**, host ghi đè 30 s/lần khi có dòng mới; host mới khởi động nạp lại. ~40 phòng ⇒ ~115 nghìn lần ghi đè/ngày, số dòng bảng
   không tăng.
@@ -278,6 +280,7 @@ bản cài đặt; "giữ" = bảng hiện có.
 | 2012 | Bầu Cua đời B (V981, chủ yêu cầu 26/12) | Q 14/14 · K 120/10 · A 100 · N 20 · % 57 · C 300/giờ, 20 ‰ biểu cảm, giữ 30 câu, nói cả khi vắng · ★ (15–40 tr) (chỉ hiển thị, 0 dòng DB; `cong/go88/HOP-DONG-BAU-CUA.md` §4). Cùng bản: 12, 16, 422, 427 về G 0 · K 0, repo này không chạy | |
 | 2506 | Aviator đời B (V990, chủ 26/12) | Q 40/15 · K 160/10 · A 100 · % 60 · C 900/giờ · ★ (20–80 tr) (chỉ hiển thị, 0 dòng DB, góp hũ; `cong/go88/HOP-DONG-AVIATOR.md` §5.8). Cùng bản đó, 303 · 506 · 507 · 508 về G/Q 0 · K 0: repo này không chạy | |
 | 1 2 4 5 6 7 8 | Game bài | | `card_bot_settings` (`list_peak`, `bots_per_table`…) |
+| 6 603 604 2001 2002 2004 2005 2007 2008 3001 | Mười game bài đời B (V995; V1132, chủ 29/12) | N 20 (chỉ bảng xếp hạng) · C 90 câu/giờ của **một bàn có người** (`THIET-KE-BOT-GAME-BAI.md` §13) | ghế thật, có ví: `card_bot_settings` |
 | 426 · 402 · 408 | Poker AOF · Cờ Úp · Chắn | | `poker_bot_settings` · `coup_bot_settings` · `chan_settings.bots` |
 | 199 202 219 204 205 217 218 | Slot | | bot quay hũ `slot_bots` · bảng ảo `slot_virtual_board` |
 | 206 | Trên Dưới | | bot giữ hũ `trenduoi_bots` |
@@ -406,8 +409,8 @@ https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án
 - **Log khởi động "không có tên"** phải chờ `uses.IsKnown` (mẫu `XiDachGuests.cs:30-34`, `XocDiaTuLinhHosting.cs:75`): kiểm lúc dựng
   dịch vụ chạy TRƯỚC lần đọc cài đặt đầu ⇒ Error giả ở mỗi lần deploy.
 - **Chat giữ qua deploy:** `KeptChat<T>` (`Games/Bots/KeptChat.cs`) + `BotChatTails` (`Track`, đọc lại lúc người kể khởi động).
-- **Trang `Bots.tsx`:** `NAMES` (:10-15; thiếu thì hiện "Game 328"), `LIVE` (:17; câu/giờ bước 60), `REGULARS` (:18; nếu chỗ "Ghế" là khách
-  quen), `familyOf` (:23-28; nhóm cc30 / lode / desk).
+- **Trang `Bots.tsx`:** `NAMES` (thiếu thì hiện "Game 328"), `LIVE` và `BY_THE_MINUTE` (câu/giờ bước 60), `CARD_TABLES` (câu/giờ của một bàn),
+  `REGULARS` (nếu chỗ "Ghế" là khách quen), `familyOf` (nhóm cc30 / lode / desk).
 - **Test:** KHÔNG thêm vào `SeedBotSettings` (chỉ là gương của V441). `BotSettingsDatabaseTests` đọc mọi bản sau migrate: mỗi bản phải qua
   mọi luật và giữ đủ game của bản trước — migration quên `SeedPeak` hay chép nhầm bản sẽ đỏ ở đó. Làn viết thêm bài DB riêng kiểm dòng
   của game mình nằm trong bản mới nhất.
@@ -428,6 +431,7 @@ https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án
   và DỪNG nếu vượt; kiểm trước deploy: `deploy/scripts/batmon601-bots-before.sql`.
   V1130 (Tam Hoa 602, 29/12, 300 khách / 15 phút) cần 0,0162, không lấy chỗ của game nào: trên hai cổng tổng từ 0,4606 lên 0,4768. Chỗ
   trống còn khoảng 0,023 ⇒ game kế tiếp có khách ảo phải lấy chỗ của game khác, hoặc tăng `reserve`.
+  V1132 (chat của mười game bài, 29/12): không đổi phần tên nào.
 - Lúc đổi màu gamehost: màu cũ (chưa có gid trong `SeedPeak`) từ chối bản mới, giữ bản cũ tới khi nghỉ; tên giữa hai màu lệch trong lúc
   đó — chỉ hiển thị, chấp nhận.
 

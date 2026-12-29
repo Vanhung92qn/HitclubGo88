@@ -156,6 +156,11 @@ public static class TableFrames
             ["tfeg"] = Int(snapshot.ResultMilliseconds),
             ["ps"] = players,
         };
+        if (snapshot.Wire == TableWireKind.GenerationB && snapshot.Chat is { Count: > 0 } said)
+        {
+            body["cH"] = ChatHistory(said);
+        }
+
         if (extras is not null)
         {
             foreach (var field in extras)
@@ -522,6 +527,11 @@ public sealed record TableSeat(long PlayerId, int Seat, string DisplayName, long
 /// </param>
 /// <param name="ResultLeftMilliseconds">With <see cref="Result"/>: what is left of the result phase, in milliseconds.</param>
 /// <param name="Wire">Which client family's frames the table's host speaks (<see cref="TableWireKind"/>): Sunwin's unless the host says.</param>
+/// <param name="Chat">
+/// The table's last chat lines, oldest first, for the page of a generation-B client (<c>cH</c>, <see cref="TableFrames.ChatHistory"/>): every
+/// 202 is its whole history of the table's talk. The builds of today keep it and draw none of it at a card table
+/// (docs/THIET-KE-BOT-GAME-BAI.md §13.3). Null where nothing was said, or where the snapshot is no page's.
+/// </param>
 public sealed record TableSnapshot(
     long Stake,
     TablePhase Phase,
@@ -531,7 +541,8 @@ public sealed record TableSnapshot(
     long CountdownMilliseconds = 0,
     JsonArray? Result = null,
     long ResultLeftMilliseconds = 0,
-    TableWireKind Wire = TableWireKind.Sunwin);
+    TableWireKind Wire = TableWireKind.Sunwin,
+    IReadOnlyList<TableChatLine>? Chat = null);
 
 /// <summary><c>ri</c> of 307 / 308 / 313: where to join (TVC:420-424).</summary>
 /// <param name="RoomId"><c>rid</c>: a pool number, or the id of the table the player already sits at.</param>

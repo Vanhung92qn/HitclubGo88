@@ -40,6 +40,9 @@ internal sealed partial class TableActor
     // The rake rate that round's hold recorded: the round's own, whatever the game's rules say later.
     private int _rate;
 
+    // What was last said at the table, oldest first, by whoever sat here: a page that joins, or is drawn anew, is shown it (TableSnapshot.Chat).
+    private readonly Queue<TableChatLine> _chatKept = new();
+
     // A hold, a settlement or a void of _liveRound was sent and its outcome is not known: nothing here may void that
     // round. The table closes on it and the resolver of rounds in doubt ends it (ITableSlots.SweepRoundsInDoubtAsync).
     private bool _inDoubt;
@@ -114,7 +117,8 @@ internal sealed partial class TableActor
     /// <summary>
     /// A chat line (102; docs/THIET-KE-P6.md §5.13): told to everybody bound at the table — the writer included, whose own
     /// box shows nothing until the line comes back, and a seat that only watches the round — in whatever phase the table
-    /// is. Not stored, and nothing of a round waits for it or learns of it.
+    /// is. The table keeps its last <see cref="TablePolicy.ChatKept"/> lines in memory for the pages drawn after them, and
+    /// nowhere else; nothing of a round waits for a line or learns of it.
     /// </summary>
     /// <remarks>
     /// The line is told as ONE line the client's box can show, or not at all: the platform's rule for a chat line, which
@@ -142,6 +146,11 @@ internal sealed partial class TableActor
 
         _metrics.Chat("told");
         _audience.TellAll(TableFrames.Chat(seat.PlayerId, line, seat.DisplayName, _wire));
+        _chatKept.Enqueue(new TableChatLine(seat.PlayerId, seat.DisplayName, line, _time.GetUtcNow()));
+        while (_chatKept.Count > _policy.ChatKept)
+        {
+            _chatKept.Dequeue();
+        }
     }
 
     /// <summary>The first <paramref name="most"/> characters of <paramref name="text"/>, a character above U+FFFF counting as one and never cut in two.</summary>
@@ -693,6 +702,7 @@ internal sealed partial class TableActor
             }
 
             Commit(begun, telling, mover: null);
+            _audience.SeeRound(new TableRoundSeen(_liveRound ?? 0, ShownFor: null, [.. _deal.Select(dealt => new TableSeatSeen(dealt.PlayerId, Net: 0))]));
 
             // A round that shows itself to a seat that watches (IWatchedRound): the seats it did not deal read it once the
             // deal is told — every seat's backs, the first turn —, after the plain snapshot that made their pages watch.
@@ -735,7 +745,7 @@ internal sealed partial class TableActor
     {
         foreach (var seat in Seated().Where(seat => !seat.Dealt && IsBound(seat)).ToList())
         {
-            _audience.Tell(seat.Place, _game.Snapshot(Plain(phase)));
+            _audience.Tell(seat.Place, _game.Snapshot(Page(phase)));
             if (phase == TablePhase.Waiting)
             {
                 ReplayReady(seat);
@@ -949,7 +959,7 @@ internal sealed partial class TableActor
 
         try
         {
-            var views = dealt.Select(ViewOf).ToImmutableArray();
+            var views = dealt.Select(seat => ViewOf(seat, chat: false)).ToImmutableArray();
             foreach (var machine in dealt.Where(seat => seat.Machine && IsBound(seat)))
             {
                 _audience.SeeTruth(machine.Place, views, _giving);
@@ -1051,7 +1061,7 @@ internal sealed partial class TableActor
                     _inDoubt = false;
                     _metrics.Settled(_time.GetElapsedTime(began));
                     _metrics.Round("settled");
-                    ShowResult(end, applied.Value);
+                    ShowResult(roundId, end, applied.Value);
                     return;
                 case MoneyOutcome<SettledRound, SettleRefusal>.Refused { Why: SettleRefusal.Fenced }:
                     // Another start of the slot holds it now and voids this round: this table stops without a word.
@@ -1119,7 +1129,7 @@ internal sealed partial class TableActor
     /// The settlement has committed: the game builds its result from the rows the settlement wrote, everybody is told,
     /// and the result phase begins — no deal before it is over, and never shorter than the client shows a result.
     /// </summary>
-    private void ShowResult(RoundEnd end, SettledRound settled)
+    private void ShowResult(long roundId, RoundEnd end, SettledRound settled)
     {
         if (!settled.Seats.Select(row => row.Seat).Order().SequenceEqual(_deal.Select(dealt => dealt.Seat)))
         {
@@ -1158,6 +1168,7 @@ internal sealed partial class TableActor
         var phase = end.ResultPhase > _game.Rules.ResultDisplay ? end.ResultPhase : _game.Rules.ResultDisplay;
         _showingDeadline = _clock.Schedule(this, phase);
         _showingUntil = After(phase);
+        _audience.SeeRound(new TableRoundSeen(roundId, phase, [.. settled.Seats.Select(row => new TableSeatSeen(row.PlayerId, row.Net))]));
     }
 
     /// <summary>

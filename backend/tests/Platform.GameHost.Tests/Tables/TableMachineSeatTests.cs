@@ -53,6 +53,44 @@ public sealed class TableMachineSeatTests
         Assert.Single(person.Watch.Of(LowCardPays.Hand));
     }
 
+    /// <summary>
+    /// What a machine that talks is told of a round (<see cref="IMachineWatch.SeeRound"/>; docs/THIET-KE-BOT-GAME-BAI.md §13): who was dealt in,
+    /// once the deal was told, and each seat's net as the settlement wrote it, once the result was — with how long the pages show it. Nothing
+    /// before the page's own frame said so, and nothing twice.
+    /// </summary>
+    [Fact]
+    public async Task A_machine_is_told_who_a_round_dealt_and_what_each_won_once_the_pages_were_and_no_sooner()
+    {
+        await using var world = await TableWorld.CreateAsync(new LowCardPays(), stake: 100, seats: 4);
+        var person = await world.SitAsync(1001);
+        var machine = await world.SitAsync(2001, machine: true);
+        var watcher = await world.SitAsync(2002, machine: true);
+        var told = machine.Machine!.Rounds;
+        Assert.Empty(told);
+
+        await world.ReadyAsync(machine);
+        await world.ReadyAsync(person);
+        var round = Assert.Single(world.Store.Rounds);
+        var (dealt, framesAtDeal) = Assert.Single(told);
+        Assert.Equal((round, (TimeSpan?)null), (dealt.RoundId, dealt.ShownFor));
+        Assert.Equal([new TableSeatSeen(1001, 0), new TableSeatSeen(2001, 0)], dealt.Seats.OrderBy(seat => seat.PlayerId));
+        Assert.Contains(LowCardPays.Hand, machine.Watch.Commands.Take(framesAtDeal));
+
+        await world.AdvanceAsync(LowCardPays.TableClock);
+        Assert.Equal(2, told.Count);
+        var (over, framesAtEnd) = told[1];
+        Assert.Equal((round, (TimeSpan?)LowCardPays.ResultPhaseOf(1)), (over.RoundId, over.ShownFor));
+        Assert.Contains(LowCardPays.Result, machine.Watch.Commands.Take(framesAtEnd));
+        Assert.DoesNotContain(LowCardPays.Result, machine.Watch.Commands.Take(framesAtDeal));
+        var nets = over.Seats.ToDictionary(seat => seat.PlayerId, seat => seat.Net);
+        Assert.Equal([1001L, 2001], nets.Keys.Order());
+        Assert.Equal(new[] { -100L, 100 }, nets.Values.Order());
+
+        // A machine that only watched the round is told of it as everybody at the table is.
+        Assert.Equal(told.Select(seen => seen.Seen.RoundId), watcher.Machine!.Rounds.Select(seen => seen.Seen.RoundId));
+        Assert.Empty(world.Log.Errors);
+    }
+
     [Fact]
     public async Task Where_only_machines_sit_nobody_is_taken_away_for_waiting_and_their_table_stays_open()
     {

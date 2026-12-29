@@ -437,7 +437,7 @@ internal sealed partial class TableActor
             WireFrame? frame = null;
             try
             {
-                frame = watched.WatchOf(seat.PlayerId, Plain(TablePhase.Playing), ClockLeft()) is { } watch ? TableAudience.Encode(watch) : null;
+                frame = watched.WatchOf(seat.PlayerId, Page(TablePhase.Playing), ClockLeft()) is { } watch ? TableAudience.Encode(watch) : null;
             }
             catch (Exception fault) when (fault is not OperationCanceledException)
             {
@@ -471,10 +471,11 @@ internal sealed partial class TableActor
     /// here. The view must name the seat it was asked for: a game that hands out another seat's is stopped before a byte
     /// of it is told.
     /// </summary>
-    private SeatView ViewOf(Seat seat)
+    /// <param name="chat">Whether it carries the table's last chat lines: a page's does, the truth shown to the machines at every step does not.</param>
+    private SeatView ViewOf(Seat seat, bool chat = true)
     {
         var round = _round ?? throw new InvalidOperationException("No round is played.");
-        var view = round.ViewOf(seat.Place, Plain(TablePhase.Playing), ClockLeft());
+        var view = round.ViewOf(seat.Place, chat ? Page(TablePhase.Playing) : Plain(TablePhase.Playing), ClockLeft());
         if (view is null || view.Seat != seat.Place)
         {
             throw new InvalidOperationException($"Asked for the view of seat {seat.Place}, the round gave the view of another.");
@@ -485,7 +486,7 @@ internal sealed partial class TableActor
 
     private void TellPlain(Seat seat, TablePhase phase, bool answersJoin, TimeSpan quiet)
     {
-        var snapshot = _game.Snapshot(Plain(phase));
+        var snapshot = _game.Snapshot(Page(phase));
         if (answersJoin)
         {
             _audience.TellSnapshot(seat.Place, snapshot, quiet);
@@ -507,6 +508,9 @@ internal sealed partial class TableActor
             _audience.Tell(to.Place, TableFrames.Ready(ready.PlayerId));
         }
     }
+
+    /// <summary>The table as a page is drawn from it: with what was last said at it, for a snapshot is the page's whole history of the talk.</summary>
+    private TableSnapshot Page(TablePhase phase) => _chatKept.Count == 0 ? Plain(phase) : Plain(phase) with { Chat = [.. _chatKept] };
 
     private TableSnapshot Plain(TablePhase phase) => new(
         _stake,

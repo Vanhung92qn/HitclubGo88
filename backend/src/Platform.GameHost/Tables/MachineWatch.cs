@@ -25,4 +25,22 @@ internal interface IMachineWatch : ISeatWatch
     /// <param name="to">The binding the truth is for: a truth told to an old binding is dropped, as a frame is.</param>
     /// <param name="give">The table drew this round as one the bots give to the people at the table (docs/THIET-KE-BOT-GAME-BAI.md §4.9, part F).</param>
     void SeeTruth(RoomBinding to, ImmutableArray<SeatView> views, bool give);
+
+    /// <summary>
+    /// What everybody at the table has just been told of a round — it was dealt, or its result is on show —, in one shape for every game: who
+    /// was dealt in and, at its end, what each won or lost as its settlement wrote it. For a machine that talks about it
+    /// (docs/THIET-KE-BOT-GAME-BAI.md §13); no card is in it, nothing a page is not told. Handed after the frames that said it, and dropped
+    /// by a machine that is behind, as the truth is.
+    /// </summary>
+    /// <param name="to">The binding it is for, as for a frame.</param>
+    void SeeRound(RoomBinding to, TableRoundSeen seen);
 }
+
+/// <summary>A round as everybody at its table knows it: dealt, or over with its result on show.</summary>
+/// <param name="ShownFor">How long the pages show its result from now; null while the round is only dealt.</param>
+/// <param name="Seats">The seats of its deal.</param>
+internal sealed record TableRoundSeen(long RoundId, TimeSpan? ShownFor, ImmutableArray<TableSeatSeen> Seats);
+
+/// <summary>A seat of a round everybody knows of.</summary>
+/// <param name="Net">What the round won it, its rake taken, or lost it (below zero): 0 at the deal.</param>
+internal readonly record struct TableSeatSeen(long PlayerId, long Net);

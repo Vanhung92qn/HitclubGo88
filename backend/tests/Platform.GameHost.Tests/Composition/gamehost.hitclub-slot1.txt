@@ -39,6 +39,7 @@ Platform.Core.Ledger.ILedger #0: Singleton factory Platform.Infrastructure.Ledge
 Platform.Core.Ledger.ILedgerAccounts #0: Singleton factory Platform.Infrastructure.Ledger.LedgerServiceCollectionExtensions -> Platform.Core.Ledger.ILedgerAccounts
 Platform.Core.Time.BusinessCalendar #0: Singleton instance Platform.Core.Time.BusinessCalendar
 Platform.GameHost.CardBots.CardBotDirector #0: Singleton factory Platform.GameHost.Games.CardTableHosting -> Platform.GameHost.CardBots.CardBotDirector
+Platform.GameHost.CardBots.CardBotTalk #0: Singleton factory Platform.GameHost.Games.CardTableHosting -> Platform.GameHost.CardBots.CardBotTalk
 Platform.GameHost.CardBots.ICardBotGame #0: Singleton instance Platform.GameHost.Games.TienLen.TienLenBotGame game 1
 Platform.GameHost.CardBots.ICardBotGame #1: Singleton instance Platform.GameHost.Games.TienLen.TienLenBotGame game 2001
 Platform.GameHost.CardBots.ICardBotGame #2: Singleton instance Platform.GameHost.Games.TienLen.TienLenBotGame game 3001

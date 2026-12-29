@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import * as api from './api'
 import type { BotGame, BotPreview, BotsPage as Page } from './api'
+import { gameNameOf } from './gameNames'
 import './bots.css'
 
 const NAMES: Record<number, string> = {
@@ -15,9 +16,9 @@ const NAMES: Record<number, string> = {
   601: 'Bát Môn', 602: 'Tam Hoa', 2009: 'Xóc Đĩa (đời B)', 2012: 'Bầu Cua (đời B)', 2100: 'Tài Xỉu MD5', 2303: 'Lô Đề Siêu Tốc', 2305: 'Tài Xỉu Live (đời B)',
   2306: 'Xóc Đĩa Live (đời B)', 2415: 'Keno (đời B)', 2506: 'Aviator (đời B)', 607: 'Đào Vàng', 609: 'Number Game', 610: 'Hắc Hồng', 611: 'Cò Quay Nga',
   612: 'Long Tu',
-  // The games whose row is their ranking's virtual people alone (V995, V847): no seat, no guest.
-  6: 'Poker', 100: 'Tài Xỉu', 199: 'Mini Poker', 206: 'Trên Dưới', 603: 'Catte', 604: 'Cào Rùa', 608: 'Plinko', 2001: 'Tiến Lên',
-  2002: 'Sâm Lốc', 2004: 'Mậu Binh', 2005: 'Liêng', 2007: 'Xì Tố', 2008: 'Phỏm', 2202: 'Kim Cương', 3001: 'Tiến Lên Đếm Lá', 3012: 'Bầu Cua Bonus',
+  // The games whose row is their ranking's virtual people alone (V995, V847): no seat, no guest. The card games' has their bots' chat too (V1132).
+  6: 'Poker', 100: 'Tài Xỉu', 199: 'Mini Poker', 206: 'Trên Dưới', 603: 'Catte', 604: 'Cào Rùa', 608: 'Plinko', 2001: 'Tiến Lên Đếm Lá',
+  2002: 'Sâm Lốc', 2004: 'Mậu Binh', 2005: 'Liêng', 2007: 'Xì Tố', 2008: 'Phỏm', 2202: 'Kim Cương', 3001: 'Tiến Lên Miền Nam', 3012: 'Bầu Cua Bonus',
 }
 
 // 2100 (Tài Xỉu MD5's virtual table, V771), 601 (Bát Môn's, V985) and 602 (Tam Hoa's, V1130) read their knobs as the live pages do (LiveBotKnobs): lines
@@ -26,6 +27,8 @@ const LIVE = new Set([305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329
 // The games whose guests chat by LiveBotKnobs.LinesPerMinute: the live pages, Aviator Classic (V990), Siêu Tốc MD5 (V845), Number Game (V901),
 // Hắc Hồng (V921), Cò Quay Nga (V931), Long Tu (V942) and Keno (V1126).
 const BY_THE_MINUTE = new Set([...LIVE, 609, 610, 611, 612, 2303, 2415, 2506])
+// The card tables: their bots sit there with coins (the page "Bot game bài"), and their lines an hour are ONE table's, one with a person at it (CardBotTalk).
+const CARD_TABLES = new Set([6, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 3001])
 const REGULARS = new Set([305, 501, 506, 508, 2506])
 type Family = 'live' | 'cc30' | 'lode' | 'desk' | 'seat'
 const FAMILIES: Record<Family, string> = { live: 'Live / C5', seat: 'Bàn ghế + khách', cc30: 'Bàn cc30', lode: 'Lô Đề', desk: 'Khách theo bàn' }
@@ -60,7 +63,9 @@ const fmt = (n: number) => nf.format(Math.round(n))
 const millions = (n: number | null) => (n === null ? '—' : `${nf.format(n / 1_000_000)} tr`)
 const time = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const stamp = (iso: string) => new Date(iso).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-const nameOf = (gameId: number) => NAMES[gameId] ?? `Game ${gameId}`
+const nameOf = (gameId: number) => NAMES[gameId] ?? gameNameOf(gameId)
+// A knob's value in a change: a switch in words.
+const valueOf = (value: string | null) => (value === 'true' ? 'bật' : value === 'false' ? 'tắt' : value ?? '—')
 
 const KNOBS: Record<string, string> = {
   reserve: 'Số tên đám đông (Reserve)', visible: 'Hiện bot', seatsSize: 'Sức chứa ghế', seatsStay: 'Ở ghế (phút)', guestsSize: 'Sức chứa khách',
@@ -619,6 +624,7 @@ function Tune({ games, base, selected, onSelect, onEdit, reserve, onReserve, nam
   if (!game) return <p className="bm-dim">Chưa có game nào trong bản cài đặt.</p>
   const was = base.get(game.gameId)
   const byTheMinute = BY_THE_MINUTE.has(game.gameId)
+  const cards = CARD_TABLES.has(game.gameId)
   const basis = game.guestsSize > 0 ? game.guestsSize : game.perDeskMost ?? 3
   const unit = game.guestsSize > 0 ? 'khách đứng' : 'khách mỗi bàn'
   const capacity = unlocked.has(game.gameId)
@@ -719,14 +725,16 @@ function Tune({ games, base, selected, onSelect, onEdit, reserve, onReserve, nam
             <div className="bm-sect">
               <h3>Chat <Switch on={game.chatOn} label="Chat" onChange={on => set({ chatOn: on })} /></h3>
               <div className="bm-fields">
-                <Num label={byTheMinute ? 'Câu mỗi giờ (bước 60)' : 'Câu mỗi giờ'} value={game.chatPerHour ?? 0} min={byTheMinute ? 60 : 0} max={3600} step={byTheMinute ? 60 : 1}
+                <Num label={byTheMinute ? 'Câu mỗi giờ (bước 60)' : cards ? 'Câu mỗi giờ của một bàn' : 'Câu mỗi giờ'} value={game.chatPerHour ?? 0} min={byTheMinute ? 60 : 0} max={3600} step={byTheMinute ? 60 : 1}
                   onChange={v => set({ chatPerHour: byTheMinute ? Math.max(60, Math.round(v / 60) * 60) : v })} />
-                <Num label="Câu có icon (‰)" value={game.iconPermille ?? 0} min={0} max={1000} onChange={v => set({ iconPermille: v })} />
-                <Num label="Dòng cũ cho người mới" value={game.historyLines ?? 0} min={0} max={50} onChange={v => set({ historyLines: v })} />
+                {!cards && <Num label="Câu có icon (‰)" value={game.iconPermille ?? 0} min={0} max={1000} onChange={v => set({ iconPermille: v })} />}
+                {!cards && <Num label="Dòng cũ cho người mới" value={game.historyLines ?? 0} min={0} max={50} onChange={v => set({ historyLines: v })} />}
                 {game.tipEverySeconds !== null && <Num label="Tip ảo mỗi (giây)" value={game.tipEverySeconds} min={1} max={3600} onChange={v => set({ tipEverySeconds: v })} />}
                 {game.tipsPerMinute !== null && <Num label="Tip ảo tối đa / phút" value={game.tipsPerMinute} min={1} max={120} onChange={v => set({ tipsPerMinute: v })} />}
               </div>
-              <p className="bm-hint">= {((game.chatPerHour ?? 0) / 60).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} câu/phút · icon: câu gọi và câu vu vơ {(game.iconPermille ?? 0) / 10}%, câu phản ứng {(game.iconPermille ?? 0) / 5}%.</p>
+              <p className="bm-hint">= {((game.chatPerHour ?? 0) / 60).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} câu/phút{cards
+                ? '. Bot chỉ nói ở bàn có người chơi, từ ván người đó được chia bài: chào, khen, than, giục, trả lời người chơi; không bao giờ nói về bài. Bàn chỉ có bot thì im.'
+                : ` · icon: câu gọi và câu vu vơ ${(game.iconPermille ?? 0) / 10}%, câu phản ứng ${(game.iconPermille ?? 0) / 5}%.`}</p>
               {game.talkUnwatched !== null && (
                 <div className="bm-sws"><label>Nói cả khi không ai xem</label><Switch on={game.talkUnwatched} label="Nói cả khi không ai xem" onChange={on => set({ talkUnwatched: on })} /></div>
               )}
@@ -802,7 +810,7 @@ function SaveBar({ preview, error, note, onNote, busy, onSave, onDrop }: {
         {preview && preview.changes.slice(0, 8).map((change, i) => (
           <div key={i} className="bm-ln">
             <b>{change.gameId === 0 ? 'Chung' : nameOf(change.gameId)}</b> · {KNOBS[change.knob] ?? change.knob}
-            {change.knob === 'day' ? <span className="bm-new"> đổi</span> : <><span className="bm-old">{change.from ?? '—'}</span>→<span className="bm-new">{change.to ?? '—'}</span></>}
+            {change.knob === 'day' ? <span className="bm-new"> đổi</span> : <><span className="bm-old">{valueOf(change.from)}</span>→<span className="bm-new">{valueOf(change.to)}</span></>}
           </div>
         ))}
         {preview && preview.changes.length > 8 && <span className="bm-dim">và {preview.changes.length - 8} thay đổi khác.</span>}
@@ -843,7 +851,7 @@ function Log({ page }: { page: Page }) {
                   {entry.changes.length === 0 && <li>{entry.version === 1 ? 'Bản gieo: cài đặt các game đang chạy trước khi có trang này.' : 'Không đổi gì so với bản trước.'}</li>}
                   {entry.changes.slice(0, 12).map((change, i) => (
                     <li key={i}>{change.gameId === 0 ? 'Chung' : nameOf(change.gameId)}: {KNOBS[change.knob] ?? change.knob}
-                      {change.knob === 'day' ? ' đổi' : ` ${change.from ?? '—'} → ${change.to ?? '—'}`}</li>
+                      {change.knob === 'day' ? ' đổi' : ` ${valueOf(change.from)} → ${valueOf(change.to)}`}</li>
                   ))}
                   {entry.changes.length > 12 && <li>và {entry.changes.length - 12} thay đổi khác.</li>}
                 </ul>

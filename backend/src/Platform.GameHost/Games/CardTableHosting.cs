@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.CardBots;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.GameHost.Realtime.Dialects;
@@ -193,6 +194,14 @@ internal static class CardTableHosting
         // page without a socket, joining through the rooms the sockets use.
         services.AddSingleton<ICardBotSettings>(provider => new CardBotSettingsStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.AddSingleton<ICardBotReserve>(provider => new CardBotReserveStore(provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<TimeProvider>()));
+        // What they say at a table with people (§13): the game's row of the bot settings switches it on and gives its lines an hour; a host
+        // without the settings says nothing, but for the developer's line of the configuration.
+        services.AddSingleton(provider => new CardBotTalk(
+            provider.GetService<IBotKnobs>(),
+            configuration.GetValue(CardBotTalk.PerHourKey, 0),
+            provider.GetService<Realtime.PlayerRestrictions>() is { } reader ? reader.ChatRefusal : static (_, _) => null,
+            instant => provider.GetRequiredService<BusinessCalendar>().LocalTimeOf(instant).Hour));
+
         // How many bots sit in each pool (§4.6, §4.7) goes by the business day's hour; the director seats them only while the
         // host's slot takes new seats, and only for a game its switch leaves open.
         services.AddSingleton(provider => new CardBotDirector(
@@ -207,7 +216,8 @@ internal static class CardTableHosting
             () => provider.GetRequiredService<TableHost>().TakesNewSeats,
             provider.GetRequiredService<GameSwitchCache>().IsOpen,
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<ILoggerFactory>().CreateLogger(BotLogCategory)));
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(BotLogCategory),
+            talk: provider.GetRequiredService<CardBotTalk>()));
         services.AddHostedService(provider => provider.GetRequiredService<CardBotDirector>());
         return services;
     }
