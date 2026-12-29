@@ -88,6 +88,21 @@ public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// The "Mở game" list of the "Banner sảnh" page (Banners.tsx): every tile the server lets a banner open, each named once. A tile without
+    /// a line there is offered by its bare id, as kts_9775 was until 2026-12-29.
+    /// </summary>
+    [Fact]
+    public async Task The_admins_banner_page_names_every_tile_a_banner_may_open_once()
+    {
+        var source = await AdminPageSourceAsync("Banners.tsx");
+        var list = source[source.IndexOf("const TILES", StringComparison.Ordinal)..source.IndexOf("const ERRORS", StringComparison.Ordinal)];
+        var named = NamedTile().Matches(list).Select(line => line.Groups[1].Value).ToArray();
+
+        Assert.Contains("gp-slot-aztec", named);
+        Assert.Equal(BannerTapTargets.Tiles.Order(StringComparer.Ordinal), named.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
     /// The rows of the "Auto thua" page (AutoLose.tsx, and cc30Slots.ts for the family it reads there): every game the portals play but the
     /// ones with no auto-lose, each once. Sicbo Dragon, Sicbo Super, Baccarat Classic and Bầu Cua Mini read the dial at every close and had
     /// no row to set it on until 2026-12-29.
@@ -184,6 +199,9 @@ public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
 
     [GeneratedRegex(@"^export const CARD_GAMES: readonly number\[\] = \[([\d, ]+)\]\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex CardGamesOffered();
+
+    [GeneratedRegex(@"^\s+'?([a-z]+[_-][\w-]+)'?: '[^']+',\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex NamedTile();
 
     [GeneratedRegex(@"games: \[([\d, ]+)\]", RegexOptions.CultureInvariant)]
     private static partial Regex IdLists();

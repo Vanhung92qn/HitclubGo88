@@ -50,8 +50,8 @@ const SETTINGS: Record<string, string> = {
   blockLoginWeb: 'Chặn đăng nhập web',
 }
 
-// The lobby tiles a tap may open, by the id both clients use, grouped as the dropdown shows them. An id the server offers and this table
-// does not name is offered by its id alone.
+// The lobby tiles a tap may open, by the id both clients use, grouped as the dropdown shows them. A game has the name the other pages
+// give it (gameNames.ts). An id the server offers and this table does not name is offered by its id alone (LobbyGameNamesTests).
 const TILES: { group: string; items: Record<string, string> }[] = [
   {
     group: 'Game bài · game bàn',
@@ -69,6 +69,10 @@ const TILES: { group: string; items: Record<string, string> }[] = [
       vgcg_15: 'Cào Rùa',
       vgcg_18: 'Catte',
       ktc_7994: 'Xì Dách',
+      ktrng_3919: 'Rồng Hổ',
+      ktrng_3932: 'Sicbo Super',
+      ktrng_3997: 'Baccarat Classic',
+      ktrng_3998: 'Sicbo Dragon',
     },
   },
   {
@@ -84,8 +88,8 @@ const TILES: { group: string; items: Record<string, string> }[] = [
       vgmn_99: 'Bát Môn',
       vgmn_89: 'Tam Hoa',
       vgmn_88: 'Hắc Hồng',
-      vgmn_98: 'Rulet Nga',
-      vgmn_203: 'Long Tứ',
+      vgmn_98: 'Cò Quay Nga',
+      vgmn_203: 'Long Tu',
       vgmn_230: 'Đào Vàng',
       vgmn_224: 'Mèo Tài Lộc',
       vgmn_108: 'Bầu Cua Live',
@@ -103,20 +107,21 @@ const TILES: { group: string; items: Record<string, string> }[] = [
       vgs_218: 'Tây Du Ký',
       vgs_270: 'Plinko',
       ktf_1999: 'Bắn Cá',
-      'gp-slot-aztec': 'Aztec',
-      kts_9697: 'Thỏ Quà Đường',
+      'gp-slot-aztec': 'Kho Báu Aztec',
+      kts_9697: 'Thỏ Ngố',
       kts_9710: 'Nhịp Điệu Sân Cỏ',
+      kts_9775: 'Sư Tử Hộ Vệ',
       kts_9809: 'Khủng Long',
-      kts_9831: 'Wukong',
+      kts_9831: 'Hắc Thoại Ngộ Không',
       kts_9848: 'Linh Châu Ất Tỵ',
-      kts_9906: 'Tết Mèo Ú',
-      kts_9968: 'Fortune Gong',
+      kts_9906: 'Sắc Xuân Chợ Tết',
+      kts_9968: 'Cung Hỷ Phát Tài',
       kts_9985: 'The Witcher',
-      kts_9987: '5 Dragon',
-      kts_9988: 'Ai Cập',
-      kts_9991: 'Tứ Linh',
-      kts_9998: 'AKTV',
-      kts_9999: 'Siêu Thị Thần Tài',
+      kts_9987: 'Ngũ Long',
+      kts_9988: 'Bí Mật Cleopatra',
+      kts_9991: 'Kho Báu Tứ Linh',
+      kts_9998: 'Ăn Khế Trả Vàng',
+      kts_9999: 'Sơn Tinh Thuỷ Tinh',
     },
   },
   {
@@ -127,10 +132,6 @@ const TILES: { group: string; items: Record<string, string> }[] = [
       lctp_baccarat_77779: 'Baccarat Long Bảo',
       lctp_xocdia_77786: 'Xóc Đĩa Bigwin',
       lcvv_10011: 'Livestream',
-      ktrng_3919: 'Rồng Hổ',
-      ktrng_3932: 'Sicbo Super',
-      ktrng_3997: 'Baccarat',
-      ktrng_3998: 'Sicbo',
       sb_volta: 'Volta',
       sb_cockfight: 'Đá Gà',
       sbt_1000: 'Thể thao A',
