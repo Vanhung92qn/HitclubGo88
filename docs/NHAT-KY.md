@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Client `*-2912` đang chạy ở hai cổng (lead)
+
+- **Chủ duyệt 09:14**, phát hành Hitclub 09:15:42 (35,6 s), Go88 09:17:42 (112,4 s). Hitclub `97f08c7dcab3abef`, Go88 `7b702ff1411a8ba9`; quay lui về `*-2812c`: `178a4ebf2a0f188e`, `68e230e0814569c2`.
+- **Kiểm sau phát hành**: trang của mỗi cổng gọi đúng tên tệp mã và tệp cài đặt của bản; bảng kê của năm gói đổi trùng bản dựng từng byte; mở hai trang bằng trình duyệt, chưa đăng nhập: tới màn Đăng nhập sau 8,5 giây, 0 lỗi, 0 tệp thiếu.
+- **Chưa kiểm**: điện thoại thật.
+- **Lịch sử nổ hũ của bảy game bàn** (Bát Môn, Tam Hoa, Hắc Hồng, Cò Quay Nga, Aviator, Bầu Cua, Bầu Cua Mini): chủ 29/12 chọn để nguyên, chỉ có lần nổ thật.
+
 ## 2026-12-29 — Dựng bản client `*-2912` cho hai cổng, chưa phát hành (chat 04)
 
 - **Việc**: vá năm nút Tam Hoa gọi nhầm lớp (V-TH-2, TH6), rồi dựng một bản cho mỗi cổng gồm AZ3, hình tiếng Việt của bốn slot v3 và vá này. Hitclub `cd51cb7f3`, mã bản `97f08c7dcab3abef`; Go88 `37bd32d67`, mã bản `7b702ff1411a8ba9`.
