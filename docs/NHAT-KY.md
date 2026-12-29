@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 53: cấm chơi có hiệu lực ở mọi game, hai trang admin đủ danh sách game (lead)
+
+- **Vì sao**: lượt 52 gặp hai danh sách game viết tay ở admin bị thiếu, nên quét nốt các danh sách còn lại. Sửa tới hộp "Cấm game" thì thấy lỗi nặng hơn: bốn game không hề hỏi lệnh cấm.
+- **Cấm game**: Keno 2415, Number Game 609, Lô Đề Siêu Tốc MD5 2303 và Kho Báu Aztec 635 vẫn nhận cược của người đang bị admin cấm chơi game đó. Bốn game này nhận tiền qua cửa riêng, không qua các cổng chung có sẵn chỗ hỏi. Nay cả bốn
+  từ chối trước khi trừ tiền. Phiên Aztec đang mở thì vẫn quay tiếp tới hết, như mọi slot khác.
+  - Người chơi thấy: Keno, Number Game và đặt vé Lô Đề hiện câu "Bạn đang bị tạm ngưng chơi game này."; "Nuôi số" và Aztec hiện câu bảo trì, vì client của hai chỗ đó không có chữ cho lệnh cấm.
+  - Khoá chat thì không sót: đã soát mọi cửa chat, cửa nào cũng hỏi. Bảng các cổng: [`docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md`](THIET-KE-CHI-TIET-NGUOI-CHOI.md) §4.6.
+- **Hộp "Cấm game" và "Khoá chat"**: chỉ chọn được 23 trong 66 game đang mở. Nay đủ 66, xếp thành 13 nhóm; bấm tên nhóm là chọn cả nhóm. Chọn hết cả 66 cũng được, dù máy chủ chỉ nhận 64 game một lần: trang tự chia thành hai lượt.
+  Người bị cấm nhiều game thì đầu trang nêu sáu mục và đếm phần còn lại.
+- **Trang "Auto thua"**: thiếu Sicbo Dragon 2407, Sicbo Super 3407, Baccarat Classic 2420 và Bầu Cua Mini 4012. Máy chủ vẫn đọc mức của bốn game này mỗi ván mà admin không có chỗ đặt. Nay có đủ 43 game, tên lấy từ `gameNames.ts`; bỏ ba hàng
+  400, 407, 420 chỉ Sunwin chơi (hai cổng không đặt mức nào ở đó).
+- **Tệp chính**: `KenoTwentyOfEightyRoutes.cs`, `NumberGameSocketSession.cs`, `LoDeMd5Rest.cs`, `AztecC6Game.cs`; `web/src/gameNames.ts`, `web/src/AutoLose.tsx`. Không có migration, không đổi cách tính tiền.
+- **Bài kiểm mới**:
+  - `GameBanDoorTests` dựng máy chủ thật rồi đòi mọi game có công tắc hoặc đứng sau một cổng chung, hoặc có tên trong danh sách cửa riêng kèm bài chứng minh. Game mới quên hỏi lệnh cấm thì bài này đỏ.
+  - `SocketGatewayTests.GameBanDoors.cs` dắt một người bị cấm đi qua từng cửa: không cửa nào trừ một xu, gỡ cấm thì mua được.
+  - `LobbyGameNamesTests` giữ hai danh sách của admin khớp với các game đang có công tắc.
+  - Đột biến: gỡ từng cổng một (8 phép) và làm sai danh sách (5 phép), phép nào cũng làm đúng bài của nó đỏ.
+- **Cạm bẫy**:
+  - Bản thiết kế liệt kê bảy cổng, nhưng game thêm sau mang cửa riêng thì không ai quay lại sửa bản liệt kê, và không bài nào đỏ. Danh sách viết tay nào cũng cần một bài so nó với nguồn thật (ở đây là `game.game_switch`).
+  - Bài kiểm chạy đồng hồ thật không được tự gọi `PlayerRestrictions.ReadAsync`: vòng đọc của chính máy chủ có thể bắt đầu trước lệnh cấm mà xong sau, đặt lại danh sách cũ, nên bài lúc xanh lúc đỏ. Đánh thức vòng đó (`OnResyncedAsync`) rồi chờ
+    nó đọc xong.
+- **Đã kiểm**: các lớp bị chạm và Architecture xanh (lượt c58). Trình duyệt thật: trang người chơi 41/41 mục (cấm và gỡ cả 66 game một lần), trang "Auto thua" ở cả hai cổng, đặt 25 % rồi tắt cho bốn game mới thêm; 0 lỗi trang.
+- **Chưa kiểm**: chưa bấm thử từng câu từ chối trên client thật; chữ trên dây lấy từ mã client (`file:dòng` trong mã và hợp đồng).
+
 ## 2026-12-29 — Lượt 52: bot nói chuyện trong mười bàn bài (lead)
 
 - **Vì sao**: rà chat sau tin của chủ về Keno và Number Game thì thấy mười game bài có bot ngồi chơi mà không bot nào nói. Chủ duyệt 09:14: làm luôn.
@@ -30,6 +54,7 @@ Mục mới nhất ở trên cùng.
   - Client đang phát hành (`*-2912`), máy chủ thật ở máy, chat đặt nhanh gấp gần bảy lần cho dễ thấy: Phỏm, Catte, Liêng ở Go88; Mậu Binh, Xì Tố, Cào Rùa, Liêng ở Hitclub. Mỗi bàn chơi trọn một ván bằng nút của client, tiền khớp sổ;
     câu của bot hiện ở bong bóng đúng ghế, đúng chữ máy chủ gửi. Tải lại trang thì về thẳng bàn (thử ở Phỏm, Catte, Mậu Binh, Liêng). 0 lỗi, 0 socket đứt.
   - Trang admin bằng trình duyệt: đặt bài thử cho Mậu Binh, Tiến Lên, Liêng, Phỏm đều vào; xem lại ván của năm họ vẽ đúng; bật tắt và đổi số câu ở "Bot & bàn ảo" lưu đúng; 0 lỗi trang.
+- **Lên cổng thật** 29/12: Hitclub 11:01, Go88 11:05 (mã `3f8e0a364`). `game-probe` 75/75 mỗi cổng, 0 lỗi ở mọi dịch vụ, hai máy chủ game đã nhận phiên bản cài đặt bot 32; đối soát sau deploy sạch (11:06 và 11:09).
 
 ## 2026-12-29 — Client `*-2912` đang chạy ở hai cổng (lead)
 
