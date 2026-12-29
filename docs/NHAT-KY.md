@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 54: trang người chơi ở admin biết đủ mọi game (lead)
+
+- **Vì sao**: xong lượt 53 em soát tiếp các danh sách viết tay ở trang người chơi. Hàm tra tên game của trang (`game.admin_reference_game`, V540) đứng yên từ 27/11, còn chín game thêm sau đó mang loại tham
+  chiếu riêng: Keno 2415, Bát Môn, Tam Hoa, Đào Vàng, Plinko, Number Game, Hắc Hồng, Cò Quay Nga, Long Tu.
+- **Nay**, ở trang của một người chơi:
+  - "Lãi lỗ theo game" và "Sao kê ví chính" ghi đúng tên chín game ấy, trước đó là "Loại 39" hoặc dấu gạch. Thưởng nhiệm vụ cũng có tên.
+  - "Trọn đời" có thêm chín game ấy. Câu ghi chú cũ còn nói ngược: nó bảo slot, Trên Dưới, Lô Đề, Bắn Cá không được tính, trong khi bốn loại đó có, và chín game trên mới là thiếu.
+  - Phiên Đào Vàng đang mở hiện thành một ô tiền và một dòng ở "Đang ở đâu". Phiên giữ tiền cược ngoài ví tới nửa giờ sau lần đập cuối, trước đây trang không nói gì.
+  - Số trong các ô tiền tự co theo bề rộng ô: từ chín chữ số trở lên từng chạm vào biểu tượng ở góc.
+- **Tệp chính**: `V1133_player_page_games.sql` (EF `20261229161000`; thay bốn hàm đọc tại chỗ, không đụng tiền, không đụng thống kê của P7b), `web/src/PlayerDetail.tsx`, `web/src/gameNames.ts`.
+- **Bài kiểm mới**:
+  - `LobbyGameNamesTests`: mọi loại tham chiếu của sổ cái mà ví người chơi có thể mang phải có tên trên trang; ván của mỗi game được "Trọn đời" đếm đúng một lần, không sót, không hai lần.
+  - `DaoVangSessionStoreTests` và `NumberGameRoundStoreTests` đọc trang bằng đúng quyền của admin quanh một phiên mở rồi trả tiền, và một ván bị huỷ giữa chừng.
+  - Đột biến, phép nào cũng làm đúng bài của nó đỏ: bỏ tên thưởng nhiệm vụ, bỏ dòng Bát Môn, bỏ quyền đọc Plinko, giấu phiên đang mở, bỏ Bát Môn khỏi "Trọn đời", đếm Xóc Đĩa hai lần, bỏ ván Number Game bị huỷ.
+- **Cạm bẫy**:
+  - Game mới có loại tham chiếu riêng thì phải thêm một dòng vào hàm của V540; không ai nhớ vì không gì đỏ. Đã ghi vào [`docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md`](THIET-KE-CHI-TIET-NGUOI-CHOI.md) §2.3.
+  - 🔴 "Trọn đời" đọc thẳng bảng ván của chín game vì P7b chưa biết chúng. Khi P7b nhận game nào thì bỏ game đó khỏi `game.admin_player_lifetime` trong cùng migration, không thì bị đếm hai lần.
+- **Đã kiểm**: trên hai cổng thật (chỉ đọc), tiền tính từ bảng ván khớp sổ cái từng xu ở cả sáu game chủ đã chơi. Trình duyệt thật: trang người chơi 43/43 mục.
+
 ## 2026-12-29 — Lượt 53: cấm chơi có hiệu lực ở mọi game, hai trang admin đủ danh sách game (lead)
 
 - **Vì sao**: lượt 52 gặp hai danh sách game viết tay ở admin bị thiếu, nên quét nốt các danh sách còn lại. Sửa tới hộp "Cấm game" thì thấy lỗi nặng hơn: bốn game không hề hỏi lệnh cấm.
@@ -26,6 +45,7 @@ Mục mới nhất ở trên cùng.
     nó đọc xong.
 - **Đã kiểm**: các lớp bị chạm và Architecture xanh (lượt c58). Trình duyệt thật: trang người chơi 41/41 mục (cấm và gỡ cả 66 game một lần), trang "Auto thua" ở cả hai cổng, đặt 25 % rồi tắt cho bốn game mới thêm; 0 lỗi trang.
 - **Chưa kiểm**: chưa bấm thử từng câu từ chối trên client thật; chữ trên dây lấy từ mã client (`file:dòng` trong mã và hợp đồng).
+- **Lên cổng thật** 29/12: Hitclub 11:55, Go88 11:58 (mã `5e7621e58`). `game-probe` 75/75 mỗi cổng, 0 lỗi ở mọi dịch vụ, đối soát sau deploy sạch (11:59 và 12:03).
 
 ## 2026-12-29 — Lượt 52: bot nói chuyện trong mười bàn bài (lead)
 
