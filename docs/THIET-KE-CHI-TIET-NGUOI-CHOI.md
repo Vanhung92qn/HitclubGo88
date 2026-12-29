@@ -291,7 +291,7 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 | G4 | `Cc30Session.HandleAcceptedAsync` / `SeatFor` (`GH/Games/Cc30/Cc30Session.cs:306-348`) | Sicbo, Baccarat, Roulette, Xèng, Keno, Xì Dách 422, Chắn 408, Cờ Úp 402, Poker AOF 426, 10 slot cc30 | `ICc30Game` thêm `GameId` (hôm nay chỉ có `ServiceId`, `ICc30Game.cs:11-21`) |
 | G5 | `ILiveBetDesk.BetAsync` / `TipAsync` (`GH/Games/Live/Shell/LiveBetDesk.cs:157, 186`) + lúc mở socket C5 (`C5LiveHosting.cs:112-139`) + tuyến Volta | tiền của 13 game Live ở mọi đường (trang Sunwin, C5, Volta REST và socket) | — |
 | G6 | `BanCaLobby.EnterAsync` (`GH/Games/BanCa/BanCaLobby.cs:195-205`) + nhánh bàn của `BanCaHosting.AdmitAsync` (:177-185) | Bắn Cá 400 | — |
-| G7 | hai `OrderAsync` REST Lô Đề (`LoDeSieuTocRest.cs:219`, `LoDeClassicRest.cs:201`) | Lô Đề 302, 303 | — |
+| G7 | cửa riêng của từng game, không cổng chung nào đứng trước: REST Lô Đề (`LoDeClassicRest`, `LoDeMd5Rest`), REST Keno 2415 (`KenoTwentyOfEightyRoutes`), socket Number Game (`NumberGameSocketSession`), REST C6 (`AztecC6Game`) | Lô Đề 302, 2303; Keno 2415; Number Game 609; Kho Báu Aztec 635 | — |
 
 - Lệnh bị từ chối trả đúng khung "từ chối" có sẵn của từng đường, chữ ở §8. Đường nào không có khung thì im lặng.
 
@@ -346,7 +346,11 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
 | G4 | game cc30 không khai `Stakes` (Sicbo, Baccarat, Roulette, Xèng, Keno): lần yêu cầu đầu của socket (không tạo ghế). Game khai `Stakes` (slot cc30, Cờ Úp, Chắn, Poker AOF, Xì Dách): chỉ những lệnh đó, xét mỗi lần tới — ghế vẫn tạo | mọi lệnh nối tiếp: bước sau của phiên slot (fo/fg/mg/rg/glt), nước đi / cầu hoà / xin thua Cờ Úp, nước đi / ù / xướng Chắn, tất tay / bỏ / rút / ngồi ngoài AOF, rút / dằn / xác nhận cược Xì Dách; xem sảnh, xem bàn | mã "bảo trì" của chính game (slot 0029, Cờ Úp 0099; Xì Dách: câu §8, mã 2021) |
 | G5 | cược và tip ở bàn cược Live (13 game, mọi trang) | — | câu §8 ở cược trang C5 và Sunwin; tip Rồng Hổ Live, Tài Xỉu Jackpot, cược Volta: mã có sẵn |
 | G6 | Bắn Cá vào phòng; vé bàn của phiên mở trước lệnh cấm | — | popup bảo trì 503 (khung chỉ có mã); đang ngồi bị đá 3000 / 503 |
-| G7 | Lô Đề 302 / 303 đặt vé | — | `{success:false, msg: câu §8}` |
+| G7 | Lô Đề 302 đặt vé và đặt nhiều ngày; Lô Đề Siêu Tốc 2303 đặt vé và Nuôi số; Keno 2415 và Number Game 609 đặt cược; Kho Báu Aztec 635 mở phiên quay mới | Aztec: các bước còn lại của phiên đang mở, và lần gửi lại một `spin_id` đã quay | 302, 2303 đặt vé: 403 `{msg: câu §8}`. 2303 Nuôi số: mã `MAINTENANCE` cho từng kỳ (trang đó chỉ có câu cho các mã của nó). 2415: 403 `{status, message: câu §8}`. 609: khung `responeBet` mang câu §8. 635: mã `82555`, popup bảo trì đưa về sảnh |
+
+- 🔴 **Game có cửa tiền riêng thì phải tự hỏi lệnh cấm.** Bốn game của G7 (2303, 2415, 609, 635) mở ra sau đợt B2 mà không hỏi: người bị cấm
+  vẫn cược được, không bài nào đỏ, tới 29/12/2026. Từ đó `GameBanDoorTests` đòi mọi game của `game.game_switch` hoặc đứng sau một cổng chung
+  (đọc từ host dựng thật), hoặc có tên trong danh sách cửa riêng kèm bài dắt một người bị cấm đi qua cửa đó.
 
 - **Socket một game** (`IGameBanBook`): mỗi lần đọc, socket của người bị cấm game đó bị đóng — ở bàn Bắn Cá và game cc30 không khai `Stakes`.
   Ván dở của các game đó tự quyết toán (Q5). Game cc30 khai `Stakes` giữ socket: phiên / ván đã vào chơi tiếp tới hết (sau soát của lead).
@@ -373,8 +377,10 @@ Mỗi host có một bộ đọc `PlayerRestrictions` (khuôn `GameSwitchCache`,
   sẵn sàng" của bàn mời người đó ra. Giao dịch giữ tiền kiểm lại lần nữa.
 - Xì Dách, Blackjack không tự cược: mọi cược đi qua lệnh, đã có cổng.
 
-**Trang:** nút "Cấm game" (chọn từng game hoặc bấm tên họ để chọn cả họ, thời hạn như khoá) và "Gỡ cấm game" (các game đang bị cấm, chọn
-sẵn). Chip ghi tên game ("Cấm Bầu Cua Lộc Thú tới …"). Hộp thoại vẽ trên `document.body`: nằm trong khung hero (có `transform`) thì hộp
+**Trang:** nút "Cấm game" (chọn từng game hoặc bấm tên nhóm để chọn cả nhóm, thời hạn như khoá) và "Gỡ cấm game" (các game đang bị cấm, chọn
+sẵn). Danh sách nhóm ở `gameNames.ts` (`GAME_FAMILIES`), dùng chung với "Khoá chat": đủ mọi game hai cổng chơi, mỗi game một lần, có
+`LobbyGameNamesTests` giữ. V542 nhận tối đa 64 game một lần, nên trang gửi lựa chọn dài hơn thành nhiều lượt (`playerDetailApi.ts`).
+Chip ghi tên game ("Cấm Bầu Cua 4 ô tới …"); quá sáu hạn chế thì nêu sáu và đếm phần còn lại, thẻ "Hạn chế" có đủ. Hộp thoại vẽ trên `document.body`: nằm trong khung hero (có `transform`) thì hộp
 `fixed` bị neo vào khung và bị cắt.
 
 **Còn biết / đánh đổi**

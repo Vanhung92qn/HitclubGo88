@@ -122,6 +122,13 @@ internal sealed class AztecC6Game(AztecC6Services services) : IC6Game
         }
         else
         {
+            // A person the admin banned from this game opens no session (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G7); one that is
+            // open goes on to its end, above (Q5). A host that cannot tell says "busy": the client asks again with this same spin id.
+            if (services.Restrictions?.Check(player.PlayerId, GameId) is { IsAllowed: false } access)
+            {
+                throw access.Kind == GameAccessKind.Banned ? C6RefusedException.Banned() : C6RefusedException.Busy();
+            }
+
             var newest = await services.Database
                 .BoundedAsync(ct => services.Sessions.NewestAsync(player.PlayerId, GameId, ct), cancellationToken)
                 .ConfigureAwait(false);
@@ -303,7 +310,8 @@ internal sealed record AztecC6Services(
     DatabaseWork Database,
     C6Sockets Sockets,
     TimeProvider Time,
-    IRandomSource Random);
+    IRandomSource Random,
+    PlayerRestrictions? Restrictions);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // What the three calls that are not a spin answer. Names as the client reads them (GM:197-205, T778/C6_AZTEC_HistoryApiAdapter.ts).

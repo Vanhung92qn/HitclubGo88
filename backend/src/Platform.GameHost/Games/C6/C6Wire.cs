@@ -62,7 +62,7 @@ internal static class C6Wire
     /// <summary>Something the protocol does not allow — a spin id out of turn, a bet the ladder has not got. The client stops.</summary>
     public const string SystemMaintenance = "555";
 
-    /// <summary>The game's switch is closed.</summary>
+    /// <summary>The game's switch is closed — or the admin banned the player from the game (<see cref="C6RefusedException.Banned"/>).</summary>
     public const string GameMaintenance = "82555";
 
     /// <summary>The login is no longer the player's live one (signed in somewhere else).</summary>
@@ -120,6 +120,13 @@ internal sealed class C6RefusedException(string code, string message, int status
 
     public static C6RefusedException GameClosed() =>
         new(C6Wire.GameMaintenance, "the game is closed", StatusCodes.Status503ServiceUnavailable);
+
+    /// <summary>
+    /// The admin banned the player from the game. The client has no words for it: told as the game's maintenance, whose popup leads back to
+    /// the lobby — its "403" would be the "connection issue" popup, which offers to try again (T785/C6_AZTEC_PopupInformation.ts:189-226).
+    /// </summary>
+    public static C6RefusedException Banned() =>
+        new(C6Wire.GameMaintenance, "the player is banned from the game", StatusCodes.Status403Forbidden);
 
     public static C6RefusedException LoginEnded() =>
         new(C6Wire.MultipleSessions, "the login is not live", StatusCodes.Status401Unauthorized);

@@ -218,7 +218,16 @@ internal sealed partial class NumberGameRoutes : ILiveRoutes
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
         var page = new NumberGameSocket(socket, time, logger);
-        var session = new NumberGameSocketSession(store, history, identity, chat, metrics, calendar, time, logger);
+        var session = new NumberGameSocketSession(
+            store,
+            history,
+            identity,
+            chat,
+            metrics,
+            calendar,
+            time,
+            player => GameGate.RefusalOf(http.RequestServices, player, NumberGameGame.GameId),
+            logger);
         await page.RunAsync(session.AnswerAsync, http.RequestAborted);
     }
 

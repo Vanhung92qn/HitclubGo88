@@ -172,6 +172,13 @@ internal sealed partial class KenoTwentyOfEightyRoutes : ILiveRoutes
             return Refuse(StatusCodes.Status401Unauthorized, KenoTwentyOfEightyBodies.SessionEnded);
         }
 
+        // A person the admin banned from this game bets nothing (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G7); the page shows the words.
+        if (GameGate.RefusalOf(http.RequestServices, session.PlayerId, TwentyOfEightyGame.GameId) is { } banned)
+        {
+            metrics.Bet("banned");
+            return Refuse(StatusCodes.Status403Forbidden, banned);
+        }
+
         if (!body.TryGetProperty("bet_type", out var gate) || gate.ValueKind != JsonValueKind.String
             || !TwentyOfEightyBetTypes.TryParse(gate.GetString(), out var type))
         {

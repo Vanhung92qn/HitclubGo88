@@ -168,6 +168,12 @@ internal static partial class LoDeMd5Rest
             return LoDeAnswer.Refused(StatusCodes.Status401Unauthorized, LoDeAnswers.TokenRefused);
         }
 
+        // A person the admin banned from this game buys no ticket (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G7); the page shows msg.
+        if (GameGate.RefusalOf(http.RequestServices, session.PlayerId, LoDeMd5Options.GameId) is { } banned)
+        {
+            return LoDeAnswer.Refused(StatusCodes.Status403Forbidden, banned);
+        }
+
         var body = await ReadBodyAsync(http.Request, cancellationToken);
         if (body is null || AskedTicket.Read(body) is not { } asked)
         {
@@ -237,6 +243,13 @@ internal static partial class LoDeMd5Rest
         if (rest.Options.StreamOf(asked.GameId) is not { } stream)
         {
             return LoDeAnswer.Refused(StatusCodes.Status400BadRequest, NoStreamWords);
+        }
+
+        // Banned from this game by the admin (gate G7): no draw's ticket is bought. This page has words for its codes alone (NSXS:10-23), so
+        // a ban is its "maintenance", as on the cc30 games' pages.
+        if (GameGate.RefusalOf(http.RequestServices, session.PlayerId, LoDeMd5Options.GameId) is not null)
+        {
+            return Every(ahead, PreBetError.Maintenance);
         }
 
         var state = await rest.Database.BoundedAsync(ct => rest.Switches.ReadAsync(LoDeMd5Options.GameId, ct), cancellationToken);

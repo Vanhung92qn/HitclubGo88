@@ -16,7 +16,7 @@ namespace Platform.GameHost.Games.NumberGame;
 /// <c>getBallsResult</c>, and passes over the two frames nothing calls (<c>getBalance</c>, <c>getTotalBetMoney</c>) without closing the
 /// socket. 🔴 Nothing of a frame's body is logged: it carries the session token (§2.3). The session is read again for every bet, and
 /// only cached for the read-only frames, a few seconds at a time (the lead, 2026-12-27): a logout or a locked account stops the betting
-/// at once.
+/// at once — and so does the admin's ban of the person from this game, asked at every bet too (gate G7).
 /// </summary>
 internal sealed partial class NumberGameSocketSession(
     INumberGameRoundStore store,
@@ -26,6 +26,7 @@ internal sealed partial class NumberGameSocketSession(
     NumberGameMetrics metrics,
     BusinessCalendar calendar,
     TimeProvider time,
+    Func<long, string?> banned,
     ILogger logger)
 {
     /// <summary>How many times one bet is sent — with the SAME request id — when the database could not answer (CLAUDE.md rule 10).</summary>
@@ -128,6 +129,13 @@ internal sealed partial class NumberGameSocketSession(
         {
             metrics.Bet("no-session");
             return NumberGameBodies.BetRefused(NumberGameBodies.SessionEnded);
+        }
+
+        // A person the admin banned from this game bets nothing (part B2 of docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md, gate G7); the page shows the words.
+        if (banned(session.PlayerId) is { } words)
+        {
+            metrics.Bet("banned");
+            return NumberGameBodies.BetRefused(words);
         }
 
         if (!TryLong(body, "odds_id", out var segmentId) || !TryLong(body, "amount", out var amount))

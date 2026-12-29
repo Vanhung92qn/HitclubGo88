@@ -317,9 +317,9 @@ Sáu mã client hiểu (`AC:498` và các chỗ bắt nó):
 | Mã | Nghĩa | Khi nào ta trả |
 |---|---|---|
 | `401` | Chưa đăng nhập | `x-token` sai hoặc hết hạn |
-| `403` | Cấm | Tài khoản bị khoá |
+| `403` | Cấm | Lời gọi không nêu game nào của cửa này. Không dùng cho lệnh cấm của admin: client hiện popup "lỗi kết nối" có nút thử lại |
 | `555` | Bảo trì hệ thống | Lời gọi sai giao thức, cùng khoá khác nội dung (§10.2), phiên không còn ở chỗ ấy |
-| `82555` | Bảo trì game | Công tắc 635 đóng |
+| `82555` | Bảo trì game | Công tắc 635 đóng (503), hoặc người chơi bị admin cấm game này (403): popup bảo trì đưa về sảnh. Phiên đang mở vẫn quay tiếp tới hết |
 | `4501` | Đã đăng nhập nơi khác | Phiên đăng nhập bị kết thúc |
 | `1002` | Không đủ tiền | Ví không đủ cho cược (hay cho giá mua) |
 | `NETWORK_BUSY` / 503 | — | **Mọi thứ còn lại** (§2) |

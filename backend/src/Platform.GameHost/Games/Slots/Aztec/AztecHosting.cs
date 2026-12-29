@@ -46,7 +46,8 @@ internal static class AztecHosting
                 provider.GetRequiredService<TimeProvider>(),
                 // The idle board a player with no session is opened on: drawn, shown and thrown away, no money on it — and
                 // drawn with the same source as a paid spin all the same (CLAUDE.md §3.2.15).
-                new CryptoRandomSource()))
+                new CryptoRandomSource(),
+                provider.GetService<PlayerRestrictions>()))
             .AddSingleton<IC6Game, AztecC6Game>();
     }
 
