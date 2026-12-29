@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-12-29 — Lượt 52: bot nói chuyện trong mười bàn bài (lead)
+
+- **Vì sao**: rà chat sau tin của chủ về Keno và Number Game thì thấy mười game bài có bot ngồi chơi mà không bot nào nói. Chủ duyệt 09:14: làm luôn.
+- **Nay**: ở bàn có người chơi, bot chào, khen, than, giục, trả lời và nói vu vơ như người gõ, trung bình 90 câu mỗi giờ mỗi bàn; bàn chỉ có bot thì im. Bot không bao giờ nói về bài. Câu nói hiện ở bong bóng tại ghế.
+  Luật và số đo: [`docs/THIET-KE-BOT-GAME-BAI.md`](THIET-KE-BOT-GAME-BAI.md) §13.
+  - V1132 (EF `20261229160000`) tạo phiên bản cài đặt bot mới, bật chat cho 6, 603, 604, 2001, 2002, 2004, 2005, 2007, 2008, 3001. Chỉnh ở "Bot & bàn ảo" → chọn game → Chat.
+  - Tệp chính: `CardBots/CardBotTalk.cs` (khi nào), `CardBots/CardBotLines.cs` (nói gì), `Tables/TableActor.Round.cs` (báo ván cho ghế máy, giữ 30 câu). Không đụng đường tiền; trên dây chỉ thêm ô `cH` ở `202` đời B.
+- **Sửa kèm**:
+  - Trang "Can thiệp game bài" từ chối đặt bài cho bảy trong mười game bài đang mở (2001, 2002, 2004, 2005, 2007, 2008, 3001), và các ô lọc của mục "Game bài" không có chúng: hai danh sách ấy viết cho dây Sunwin, không ai thêm khi các
+    bản mới vào. Nay `CardDealAdmin.NamedHands` và `cardGames.ts` có đủ, ba bài kiểm giữ chúng khớp với mọi bản máy chủ dựng. Xem lại ván cũng vẽ theo họ game (nọc của Phỏm, lá tẩy của Xì Tố, bài trên bàn của Tiến Lên).
+  - Nhiều trang admin hiện "Game 633", "Game 2407"… thay cho tên. Nay chúng đọc chung `gameNames.ts`, và `LobbyGameNamesTests` đòi mọi game có công tắc phải có tên ở đó. Trang "Bot & bàn ảo" còn gọi 3001 là "Tiến Lên Đếm Lá": đúng ra
+    2001 là Đếm Lá, 3001 là Miền Nam.
+  - Mọi bảng của admin bị giãn dòng: `newsmail.css` đặt kiểu của cả trang "Tin tức & Thư" lên lớp `.nm`, trùng với lớp của tên trong hàng ở 25 chỗ khác. Lớp gốc của trang đó nay là `.nm-page`.
+  - Chat của mọi game có lúc gõ "đi ngủ" thành "đê ngủ" (`ChatHand`): nay chỉ rút "đi" khi nó là tiếng giục.
+  - `TableHostTests` đỏ sẵn trên main từ 18/12, vì còn đòi Tiến Lên 2001 và 3001 không có bot.
+- **Cạm bẫy**:
+  - Cho mỗi sự kiện một xác suất nói thì nhịp chạy theo tốc độ ván: đặt 90 câu ra 180. Bàn phải đếm số câu còn nợ, việc gì xảy ra cũng chỉ được nói trong số nợ ấy.
+  - Bộ lọc của client đếm cả "hai", "ba", "bảy" là chữ số; đủ 7 thì giấu câu và giấu luôn người viết 10 phút. Câu mới phải chạy qua đúng bộ lọc đó, đọc bằng mắt không thấy.
+  - CSS của admin là một khối chung cho mọi trang: lớp gốc của một trang phải mang tên riêng của trang, không dùng hai chữ cái trần.
+  - Kết quả ván tới máy chủ trước khi trang chiếu xong (Mậu Binh nửa phút). Bot nói ngay là lộ kết quả: nó chờ trang chiếu xong.
+  - Đọc mã client thấy ô `cH` được nạp vào khung chat, nên lượt này tưởng vào lại bàn là thấy câu cũ. Tải lại trang trên client thật thì không: khung "Tán gẫu" của bàn bài không gắn `ChatController`, client nhận 30 câu mà không vẽ.
+    Mã script chưa đủ để kết luận, phải xem cả prefab. Vẽ câu cũ là việc của bản client sau, phải hỏi chủ.
+- **Đã kiểm**:
+  - Các lớp bị chạm, bản đăng ký dịch vụ, bài đếm và Architecture: xanh hết (lượt c55, c56, c57). Bộ lọc thật của hai client chạy trên 299.470 câu: không câu nào bị giấu.
+  - Client đang phát hành (`*-2912`), máy chủ thật ở máy, chat đặt nhanh gấp gần bảy lần cho dễ thấy: Phỏm, Catte, Liêng ở Go88; Mậu Binh, Xì Tố, Cào Rùa, Liêng ở Hitclub. Mỗi bàn chơi trọn một ván bằng nút của client, tiền khớp sổ;
+    câu của bot hiện ở bong bóng đúng ghế, đúng chữ máy chủ gửi. Tải lại trang thì về thẳng bàn (thử ở Phỏm, Catte, Mậu Binh, Liêng). 0 lỗi, 0 socket đứt.
+  - Trang admin bằng trình duyệt: đặt bài thử cho Mậu Binh, Tiến Lên, Liêng, Phỏm đều vào; xem lại ván của năm họ vẽ đúng; bật tắt và đổi số câu ở "Bot & bàn ảo" lưu đúng; 0 lỗi trang.
+
 ## 2026-12-29 — Client `*-2912` đang chạy ở hai cổng (lead)
 
 - **Chủ duyệt 09:14**, phát hành Hitclub 09:15:42 (35,6 s), Go88 09:17:42 (112,4 s). Hitclub `97f08c7dcab3abef`, Go88 `7b702ff1411a8ba9`; quay lui về `*-2812c`: `178a4ebf2a0f188e`, `68e230e0814569c2`.
