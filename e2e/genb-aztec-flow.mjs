@@ -611,7 +611,7 @@ async function spinAndWatch(page, what, { expect } = {}) {
   return { pressed, frames, after: settledNow };
 }
 
-// 🔴 The throws this client makes by itself, both defects of its own and both of ONE shape: a player who leaves a round
+// 🔴 The throws this client made by itself, both defects of its own and both of ONE shape: a player who leaves a round
 // destroys the game manager while a handler or a scheduled callback of its own still runs (the event bus hands out a frame or
 // two: ReelEvents.LANDED, STATE_CHANGED), and Cocos's _destruct has by then emptied the destroyed component - so a read off it
 // is undefined, and a read off what it held is null:
@@ -623,14 +623,14 @@ async function spinAndWatch(page, what, { expect } = {}) {
 //     The 28 throws of the go88 run were ONE site, read off the built file at the column the stack names
 //     (index…js:1:2016291): the vanish sound in a scheduleOnce, C6_AZTEC_ReelGroupController.ts:329 (T783 at go88, T784 at
 //     hitclub). Every file that plays a sound is written the same way (ReelGroupController :351, :365, :380, :627, :731;
-//     ReelMotorBase :242, :434, :439, :444; WinEffectsController :175, :189; SpinController :91, :128). Reported to the
-//     client lane as AZ3 on 2026-12-28; a build WITHOUT AZ2 already throws it, so it is no consequence of that patch.
-// Both cost the player nothing - the scene is already on its way out, no request and no money is touched - so both phases
-// count them apart and NAME them rather than hide them. Every other uncaught error still fails the run.
+//     ReelMotorBase :242, :434, :439, :444; WinEffectsController :175, :189; SpinController :91, :128). The client's patch
+//     AZ3 cures it, in the builds from *-2912 on: it is forgiven no more, and a build before AZ3 may fail here on it.
+// Both cost the player nothing - the scene is already on its way out, no request and no money is touched - so what is still
+// in TEARDOWN is counted apart and NAMED rather than hidden. Every other uncaught error fails the run.
 // 🔴 A count of none proves nothing by itself: leave the round at a quiet moment and no motor gets another frame. To make a
 // zero mean the patch and not the timing, count the reel frames that run AFTER the manager is destroyed beside it - the client
 // lane does exactly that in Client/_lan-client-x-1712/e2e/run-az-d.sh (113 such frames at hitclub, 85 at go88, 2026-12-28).
-const TEARDOWN = ["reading 'blurThreshold'", "reading 'playSfx'"];
+const TEARDOWN = ["reading 'blurThreshold'"];
 const teardownThrow = (text) => TEARDOWN.some((mark) => text.includes(mark));
 
 // ------------------------------------------------------------------------------------------------ the run
@@ -989,7 +989,7 @@ async function main() {
     // rather than hidden, and reported to the client lane. Every OTHER uncaught error still fails the run.
     const teardown = rec.pageErrors.filter((e) => teardownThrow(e.text));
     const uncaught = rec.pageErrors.filter((e) => !teardownThrow(e.text));
-    console.log(`NOTE the client's own teardown throws (AZ2's speedMode, AZ3's gameManager.audio): ${teardown.length}`);
+    console.log(`NOTE the client's own teardown throws (AZ2's speedMode): ${teardown.length}`);
     rec.step('no CSP violation, no uncaught error but those two of the client\'s own, nothing thrown',
       rec.csp.length === 0 && uncaught.length === 0 && rec.thrown.length === 0,
       {
@@ -1196,7 +1196,7 @@ async function soakRun() {
     const threw = rounds.filter((r) => r.threw > 0);
     const spoke = rounds.filter((r) => (r.saidError ?? []).length > 0);
     const teardown = rec.pageErrors.filter((e) => teardownThrow(e.text));
-    console.log(`NOTE the client's own teardown throws (AZ2's speedMode, AZ3's gameManager.audio): ${teardown.length}`);
+    console.log(`NOTE the client's own teardown throws (AZ2's speedMode): ${teardown.length}`);
     rec.step('no round threw, and none put an error in the console',
       threw.length === 0 && spoke.length === 0 && rec.csp.length === 0,
       {

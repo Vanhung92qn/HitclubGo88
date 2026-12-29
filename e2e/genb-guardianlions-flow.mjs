@@ -1317,8 +1317,10 @@ async function main() {
     const shows = JSON.stringify(jackpotHistory?.rows ?? []);
     rec.step('the jackpot history popup: jackpothistory/slot answered, the pop listed with its own amount and the player\'s own name, a full page with the crowd\'s pops',
       opened10 === 'pressed' && jackpotRest?.http === 200 && Boolean(jackpotHistory)
-      // The jackpot history lists each POP, not what the whole spin paid.
-      && inBooks.every((pop) => jackpotHistory.rows.some((r) => moneyShown(r.won, pop.amount))) && shows.includes(displayName) && jackpotHistory.rows.length >= 6,
+      // The jackpot history lists each POP, not what the whole spin paid. A full page is what this client asks for: five rows, where the
+      // other slots ask for seven.
+      && inBooks.every((pop) => jackpotHistory.rows.some((r) => moneyShown(r.won, pop.amount))) && shows.includes(displayName)
+      && jackpotHistory.rows.length === Number(new URLSearchParams(jackpotRest.query).get('size')),
       { opened: opened10, rest: jackpotRest ?? null, history: jackpotHistory, pops: inBooks.map((pop) => pop.amount), displayName });
     await ev(page, () => window.__slot.pressAt(window.__slot.AT.jackpotHistoryBack));
     await until(async () => !(await ev(page, () => window.__slot.shownAt(window.__slot.AT.jackpotHistory))), 20_000, 250);
