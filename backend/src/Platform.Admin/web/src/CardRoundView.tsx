@@ -5,6 +5,7 @@ import type { CardReplay, CardRound, ReplayStep } from './api'
 import {
   ago,
   cardFace,
+  cardFamily,
   cardRed,
   cardSuit,
   clock,
@@ -224,7 +225,9 @@ function MauBinhLayouts({ replay, people, live }: { replay: CardReplay; people: 
  * A round's record, step by step: the deal of every seat, then every step, with controls, a slider and a clickable list.
  * `live`: the record of a round still playing, which grows — the player follows its newest step until the viewer steps back.
  */
-export function ReplayPlayer({ gameId, replay, people, live = false }: { gameId: number; replay: CardReplay; people: readonly ReplayPerson[]; live?: boolean }): ReactNode {
+export function ReplayPlayer({ gameId: version, replay, people, live = false }: { gameId: number; replay: CardReplay; people: readonly ReplayPerson[]; live?: boolean }): ReactNode {
+  // Every version of a game is drawn alike: from here on the game is its family.
+  const gameId = cardFamily(version)
   const total = replay.steps.length
   const [step, setStep] = useState(live ? total : 0)
   const [auto, setAuto] = useState(false)

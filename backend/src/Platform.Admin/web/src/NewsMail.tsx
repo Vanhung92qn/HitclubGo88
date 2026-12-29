@@ -96,7 +96,7 @@ export default function NewsMail({ onExpired }: { onExpired: () => void }): Reac
   const index = TABS.findIndex((t) => t.key === tab)
 
   return (
-    <div className="nm">
+    <div className="nm-page">
       <Hero version={version} onExpired={onExpired} />
 
       <nav className="nm-tabs" role="tablist" style={{ ['--i' as string]: index }}>

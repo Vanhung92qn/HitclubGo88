@@ -131,9 +131,7 @@ export default function CardTables({ onExpired }: { onExpired: () => void }): Re
           Game
           <select className="input" value={game} onChange={(e) => setGame(Number(e.target.value))}>
             <option value={0}>Mọi game</option>
-            {Object.entries(CARD_GAMES).map(([id, name]) => (
-              <option key={id} value={id}>{name}</option>
-            ))}
+            {CARD_GAMES.map((id) => <option key={id} value={id}>{gameName(id)}</option>)}
           </select>
         </label>
         <div className="theme-toggle" role="group" aria-label="Lọc bàn" style={{ position: 'static' }}>

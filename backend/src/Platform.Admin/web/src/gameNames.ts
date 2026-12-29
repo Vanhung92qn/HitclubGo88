@@ -1,6 +1,6 @@
 // Every game a player can play, by gid, as its lobby tile names it (the lead, 27/12) — the six card games of the Sunwin wire whose
 // name a generation-B game carries too (1, 2, 4, 5, 7, 8: this line serves neither) say so, so no two rows read alike
-// — and the families of versions that share a name — and the families of versions that share a name
+// — every game of game.game_switch (LobbyGameNamesTests) — and the families of versions that share a name
 // (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §4.1: a ban by gid, a button for the whole family). The player detail page reads it; so do the
 // quests' page (the games a quest counts) and every page that prints a game by its id. The FAMILIES are the ban dialog's and are left as
 // they are: a name is a label, a family is a button that bans several games at once.
@@ -35,8 +35,27 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   604: 'Cào Rùa',
   605: 'Mèo Tài Lộc',
   606: 'Tây Du Ký',
+  607: 'Đào Vàng',
   608: 'Plinko',
+  609: 'Number Game',
   610: 'Hắc Hồng',
+  611: 'Cò Quay Nga',
+  612: 'Long Tu',
+  620: 'The Witcher',
+  621: 'Hắc Thoại Ngộ Không',
+  622: 'Sắc Xuân Chợ Tết',
+  623: 'Linh Châu Ất Tỵ',
+  624: 'Ăn Khế Trả Vàng',
+  625: 'Sơn Tinh Thuỷ Tinh',
+  627: 'Ngũ Long',
+  628: 'Kho Báu Tứ Linh',
+  629: 'Cung Hỷ Phát Tài',
+  630: 'Bí Mật Cleopatra',
+  631: 'Nhịp Điệu Sân Cỏ',
+  632: 'Thỏ Ngố',
+  633: 'Khủng Long',
+  634: 'Sư Tử Hộ Vệ',
+  635: 'Kho Báu Aztec',
   2001: 'Tiến Lên Đếm Lá',
   2002: 'Sâm Lốc',
   2004: 'Mậu Binh',
@@ -52,11 +71,16 @@ export const GAME_NAMES: Readonly<Record<number, string>> = {
   2305: 'Tài Xỉu Live',
   2306: 'Xóc Đĩa Live',
   2400: 'Bắn Cá Hải Thần',
+  2407: 'Sicbo Dragon',
   2415: 'Keno 2415',
+  2420: 'Baccarat Classic',
   2422: 'Xì Dách',
   2506: 'Aviator',
+  2507: 'Rồng Hổ',
   3001: 'Tiến Lên Miền Nam',
   3012: 'Bầu Cua Bonus',
+  3407: 'Sicbo Super',
+  4012: 'Bầu Cua Mini',
 }
 
 // The families: the versions of one game (CLAUDE.md, "họ game và bản game"), and the slots by their frame — the ban dialog's "cả họ".

@@ -3,26 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { CardBotSettings, CardBotsPage } from './api'
-
-// The card games the tables host: gid -> name (game.card_game carries no name).
-const GAMES: Record<number, string> = {
-  1: 'Tiến Lên',
-  2: 'Sâm Lốc',
-  4: 'Mậu Binh',
-  5: 'Liêng',
-  6: 'Poker',
-  7: 'Xì Tố',
-  8: 'Phỏm',
-  603: 'Catte',
-  604: 'Cào Rùa',
-  2001: 'Tiến Lên Đếm Lá',
-  2002: 'Sâm Lốc',
-  2004: 'Mậu Binh',
-  2005: 'Liêng',
-  2007: 'Xì Tố',
-  2008: 'Phỏm',
-  3001: 'Tiến Lên Miền Nam',
-}
+import { gameName } from './cardGames'
 
 // The games whose bots play today (docs/THIET-KE-BOT-GAME-BAI.md §9): the five card games since 2026-10-28, Poker and Xì Tố since
 // 2026-11-05, Catte (603) and Cào Rùa (604) since 2026-12-17, the generation-B versions of Sâm, Mậu Binh, Liêng, Xì Tố and Phỏm
@@ -212,7 +193,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
                     <div className="acct">
                       <span className="av"><Icon name="bot" /></span>
                       <div>
-                        <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
+                        <div className="nm">{gameName(s.gameId)}</div>
                         <div className="id">#{s.gameId}{playing ? '' : ' · bot chưa chơi game này'}{unstored.has(s.gameId) ? ' · chưa có dòng: Lưu để tạo' : ''}</div>
                       </div>
                     </div>
@@ -306,7 +287,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               return (
                 <tr key={s.gameId}>
                   <td>
-                    <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
+                    <div className="nm">{gameName(s.gameId)}</div>
                     <div className="id">{unstored.has(saved.gameId) ? 'chưa có dòng: Lưu để tạo' : <>đang lưu: {saved.givePercent}%{saved.giveAuto ? ', tự động' : ''}{saved.winDeals ? ', bài về bot' : ''}</>}</div>
                   </td>
                   <td>
@@ -356,7 +337,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
               return (
                 <tr key={s.gameId}>
                   <td>
-                    <div className="nm">{GAMES[s.gameId] ?? `Game ${s.gameId}`}</div>
+                    <div className="nm">{gameName(s.gameId)}</div>
                     <div className="id">{unstored.has(saved.gameId) ? 'chưa có dòng: Lưu để tạo' : <>đang lưu: trần {money(saved.lossCap)} · {RECOVERY.find((k) => k.value === saved.recoveryMode)?.label ?? saved.recoveryMode}</>}</div>
                   </td>
                   <td>
@@ -415,7 +396,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
             ) : null}
             {(page?.today.games ?? []).map((g) => (
               <tr key={g.gameId}>
-                <td>{GAMES[g.gameId] ?? `Game ${g.gameId}`}</td>
+                <td>{gameName(g.gameId)}</td>
                 <td>{money(g.rounds)}</td>
                 <td>{money(g.bots)}</td>
                 <td><span className={`pill ${g.net >= 0 ? 'ok' : 'fail'}`}>{money(g.net)}</span></td>
@@ -449,7 +430,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
             ) : null}
             {(page?.today.staged ?? []).map((g) => (
               <tr key={g.gameId}>
-                <td>{GAMES[g.gameId] ?? `Game ${g.gameId}`}</td>
+                <td>{gameName(g.gameId)}</td>
                 <td>{money(g.rounds)}</td>
                 <td>{money(g.rake)}</td>
                 <td>{money(g.housePaid)}</td>
@@ -486,7 +467,7 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
             ) : null}
             {(page?.sittings ?? []).map((b) => (
               <tr key={b.playerId}>
-                <td>{GAMES[b.gameId] ?? `Game ${b.gameId}`}</td>
+                <td>{gameName(b.gameId)}</td>
                 <td>#{b.tableId} · {b.seats} ghế</td>
                 <td>{money(b.stake)}</td>
                 <td>{b.seat}</td>

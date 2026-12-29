@@ -3,9 +3,10 @@
    motion that serves: the ticker fades a line in and out as the client does, the tabs glide, panes and rows rise in, switches slide,
    toasts count down. Every animation and transition stops when the machine asks for less (prefers-reduced-motion). A bundled stylesheet:
    the admin CSP has no 'unsafe-inline' — the two values that move (the tab's index, a meter's width) are custom properties set through
-   the CSSOM. Classes all nm-prefixed: the SPA's CSS is global. */
+   the CSSOM. Classes all nm-prefixed, the page's own root .nm-page: the SPA's CSS is global, and a bare .nm is the
+   name in every other page's rows (it had their bottom padding from here until 2026-12-29). */
 
-.nm {
+.nm-page {
   --nm-gold: #e9a400;
   --nm-gold-rgb: 233, 164, 0;
   display: flex;
@@ -13,9 +14,9 @@
   gap: 1rem;
   padding-bottom: 2.5rem;
 }
-:root[data-theme="dark"] .nm, :root[data-theme="onedark"] .nm { --nm-gold: #ffc53d; --nm-gold-rgb: 255, 197, 61; }
+:root[data-theme="dark"] .nm-page, :root[data-theme="onedark"] .nm-page { --nm-gold: #ffc53d; --nm-gold-rgb: 255, 197, 61; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="onedark"]) .nm { --nm-gold: #ffc53d; --nm-gold-rgb: 255, 197, 61; }
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .nm-page { --nm-gold: #ffc53d; --nm-gold-rgb: 255, 197, 61; }
 }
 
 /* ---------- shared bits ---------- */
@@ -337,6 +338,6 @@
 
 /* ---------- less motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .nm *, .nm *::before, .nm *::after, .nm-hero::after, .nm-hero::before { animation: none !important; transition: none !important; }
+  .nm-page *, .nm-page *::before, .nm-page *::after, .nm-hero::after, .nm-hero::before { animation: none !important; transition: none !important; }
   .nm-ticker-bar::after { display: none; }
 }

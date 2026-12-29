@@ -55,9 +55,10 @@ public enum CardSetHandResult
 public sealed class CardDealAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
     /// <summary>
-    /// The named hands each card game knows — the game host's own lists (<c>ISteerableDeal.NamedHands</c>; a test holds
-    /// the two equal): Tiến Lên and Sâm "instant_win" (the seat wins at the deal), Mậu Binh "natural", Liêng "triple"
-    /// (Sáp) and "straight" (Liêng), Poker "four_of_a_kind" and "straight_flush", Xì Tố "straight_flush" and
+    /// The named hands each card game knows, every version by its own id — the game host's own lists
+    /// (<c>ISteerableDeal.NamedHands</c>; a test holds the two equal). A game without a line here is refused a set hand
+    /// (<see cref="CardSetHandResult.NotACardGame"/>). Tiến Lên and Sâm "instant_win" (the seat wins at the deal), Mậu Binh "natural",
+    /// Liêng "triple" (Sáp) and "straight" (Liêng), Poker "four_of_a_kind" and "straight_flush", Xì Tố "straight_flush" and
     /// "four_of_a_kind", Phỏm none, Catte (603) its three instant wins "four_of_a_kind", "same_suit" and "all_below_six", Cào
     /// Rùa (604) "three_faces" (Ba Tây) and "jqk_hearts" (J♥ Q♥ K♥, the house's bonus).
     /// </summary>
@@ -72,6 +73,15 @@ public sealed class CardDealAdmin(NpgsqlDataSource dataSource, IConfiguration co
         [8] = [],
         [603] = ["four_of_a_kind", "same_suit", "all_below_six"],
         [604] = ["three_faces", "jqk_hearts"],
+
+        // Hitclub's and Go88's versions: 2001 Tiến Lên Đếm Lá, 3001 Miền Nam, 2002 Sâm, 2004 Mậu Binh, 2005 Liêng, 2007 Xì Tố, 2008 Phỏm.
+        [2001] = ["instant_win"],
+        [2002] = ["instant_win"],
+        [2004] = ["natural"],
+        [2005] = ["triple", "straight"],
+        [2007] = ["straight_flush", "four_of_a_kind"],
+        [2008] = [],
+        [3001] = ["instant_win"],
     };
 
     /// <summary>Whether the game host applies the levers now: public sign-up is closed.</summary>

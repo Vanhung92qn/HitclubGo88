@@ -66,6 +66,10 @@ Admin chọn: game, tài khoản, kiểu — **mạnh nhất** / **yếu nhất*
 khoản đó được chia ở game đó, đúng một lần (trạng thái chờ → đã áp, ghi mã ván). Bài đích danh tìm trong tối đa 20.000 ứng
 viên; không thấy ⇒ dùng ứng viên mạnh nhất + ghi lại "không tìm được".
 
+Mỗi bản của một game đặt riêng theo gid của nó, bài đích danh theo họ (2001 và 3001 như Tiến Lên, 2002 Sâm, 2004 Mậu Binh, 2005 Liêng,
+2007 Xì Tố, 2008 Phỏm). Danh sách ở `CardDealAdmin.NamedHands`: gid không có dòng ở đó thì lệnh đặt bài bị từ chối, nên
+`SteerableGamesTests` đòi đủ mọi bản mà máy chủ dựng.
+
 ### 4.3 Thứ tự + cổng
 `set bài một ván` > `bias %` > `RNG mật mã` (như `THIET-KE-ADMIN-CAN-THIEP.md` §3.3). Chỉ áp khi đăng ký đóng
 (`IdentityOptions.RegistrationClosed`, như các can thiệp khác). **Từ 2026-10-29** có thêm cần gạt thứ ba giữa hai bậc đầu —

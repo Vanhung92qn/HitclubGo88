@@ -159,6 +159,14 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
         var bias = await h.Admin.BiasAsync(Ct);
         Assert.Equal(cardGames.Select(game => (game, game == 1 ? 100 : 0)), bias.Select(row => ((int)row.GameId, (int)row.Percent)));
 
+        // Every one of them takes a set hand: a version left out of the lists was refused as no card game at all (2001 … 3001, until 2026-12-29).
+        foreach (var game in cardGames)
+        {
+            Assert.Equal((game, CardSetHandResult.Ok), (game, await h.Admin.SetHandAsync((short)game, "cardtest4", "strongest", null, actor, "smokeadmin", Ip, Ct)));
+        }
+
+        Assert.Equal(CardSetHandResult.Ok, await h.Admin.SetHandAsync(2004, "cardtest4", "named:natural", null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(CardSetHandResult.UnknownHand, await h.Admin.SetHandAsync(2008, "cardtest4", "named:triple", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.UnknownHand, await h.Admin.SetHandAsync(8, "cardtest4", "named:triple", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.NotACardGame, await h.Admin.SetHandAsync(100, "cardtest4", "strongest", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.NoSuchPlayer, await h.Admin.SetHandAsync(Lieng, "nobody_here", "strongest", null, actor, "smokeadmin", Ip, Ct));

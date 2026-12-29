@@ -3,41 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { AdminGame } from './api'
-
-// gid -> name, from the switch-insert migrations (game.game_switch carries no name).
-const GAMES: Record<number, string> = {
-  1: 'Tiến Lên Miền Nam',
-  2: 'Sâm Lốc',
-  4: 'Mậu Binh',
-  5: 'Liêng',
-  6: 'Poker',
-  7: 'Xì Tố',
-  8: 'Phỏm',
-  100: 'Tài Xỉu',
-  199: 'Mini Poker',
-  407: 'Sicbo',
-  420: 'Baccarat Kim Tài',
-  206: 'Trên Dưới',
-  302: 'Lô Đề',
-  320: 'Rồng Hổ Live',
-  321: 'Xóc Đĩa Techplay (Live)',
-  322: 'Sicbo Live',
-  323: 'Bầu Cua Live',
-  324: 'Baccarat Live',
-  327: 'Tài Xỉu Jackpot (Live)',
-  400: 'Bắn Cá',
-  601: 'Bát Môn (Hitclub/Go88)',
-  602: 'Tam Hoa (Hitclub/Go88)',
-  612: 'Long Tu (Hitclub/Go88)',
-  2012: 'Bầu Cua 4 ô (Hitclub/Go88)',
-  2100: 'Tài Xỉu MD5 (Hitclub/Go88)',
-  2303: 'Lô Đề Siêu Tốc MD5 (Hitclub/Go88)',
-  2305: 'Tài Xỉu Live (Hitclub/Go88)',
-  2306: 'Xóc Đĩa Live (Hitclub/Go88)',
-  2422: 'Xì Dách (Hitclub/Go88)',
-  2506: 'Aviator (Hitclub/Go88)',
-  3012: 'Bầu Cua Bonus (Hitclub/Go88)',
-}
+import { gameNameOf } from './gameNames'
 
 // The two whose rounds come from HITCLUB: its login lapses after about two days, and only the owner can log in again.
 const HIT_GAMES = [2305, 2306]
@@ -147,7 +113,7 @@ export default function Games({ onExpired }: { onExpired: () => void }): ReactNo
                     <div className="acct">
                       <span className="av"><Icon name="dice" /></span>
                       <div>
-                        <div className="nm">{GAMES[game.id] ?? `Game ${game.id}`}</div>
+                        <div className="nm">{gameNameOf(game.id)}</div>
                         <div className="id">#{game.id}</div>
                         {sourceSilence(game) ? <div className="muted-sm" style={{ color: 'var(--danger)' }}>{sourceSilence(game)}</div> : null}
                       </div>

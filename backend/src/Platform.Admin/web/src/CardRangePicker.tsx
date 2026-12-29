@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { CardRange } from './api'
-import { CARD_GAMES } from './cardGames'
+import { CARD_GAMES, gameName } from './cardGames'
 
 // Today's business day in Vietnam, "yyyy-MM-dd", for the quick ranges only: the server counts the days itself (BusinessCalendar).
 function vietnamDay(offsetDays: number): string {
@@ -43,7 +43,7 @@ export default function CardRangePicker({ value, onChange, children }: { value: 
         Game
         <select className="input" value={game} onChange={(e) => setGame(Number(e.target.value))}>
           <option value={0}>Mọi game</option>
-          {Object.entries(CARD_GAMES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          {CARD_GAMES.map((id) => <option key={id} value={id}>{gameName(id)}</option>)}
         </select>
       </label>
       {children}

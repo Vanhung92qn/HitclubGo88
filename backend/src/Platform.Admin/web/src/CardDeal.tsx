@@ -3,21 +3,9 @@ import type { FormEvent, ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { CardDealPage, CardRanks } from './api'
+import { CARD_GAMES, cardFamily, gameName } from './cardGames'
 
-// The card games the tables host: gid -> name (game.card_game carries no name).
-const GAMES: Record<number, string> = {
-  1: 'Tiến Lên',
-  2: 'Sâm Lốc',
-  4: 'Mậu Binh',
-  5: 'Liêng',
-  6: 'Poker',
-  7: 'Xì Tố',
-  8: 'Phỏm',
-  603: 'Catte',
-  604: 'Cào Rùa',
-}
-
-// A named hand of a set hand, as the owner calls it, by game: the server's codes (ISteerableDeal.NamedHands).
+// A named hand of a set hand, as the owner calls it, by the game's family: the server's codes (ISteerableDeal.NamedHands).
 const NAMED: Record<string, string> = {
   '1:instant_win': 'Ăn trắng',
   '2:instant_win': 'Tới trắng',
@@ -72,7 +60,7 @@ function kindName(gameId: number, kind: string): string {
   if (kind === 'strongest') return 'Mạnh nhất'
   if (kind === 'weakest') return 'Yếu nhất'
   const named = kind.startsWith('named:') ? kind.slice('named:'.length) : kind
-  return NAMED[`${gameId}:${named}`] ?? named
+  return NAMED[`${cardFamily(gameId)}:${named}`] ?? named
 }
 
 function goalName(gameId: number, goal: string): string {
@@ -100,7 +88,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
-  const [game, setGame] = useState(5)
+  const [game, setGame] = useState(CARD_GAMES[0])
   const [username, setUsername] = useState('')
   const [kind, setKind] = useState('strongest')
   const [note, setNote] = useState('')
@@ -228,7 +216,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
   const kinds: ReadonlyArray<{ value: string; label: string }> = [
     { value: 'strongest', label: 'Mạnh nhất' },
     { value: 'weakest', label: 'Yếu nhất' },
-    ...named.map((n) => ({ value: `named:${n}`, label: NAMED[`${game}:${n}`] ?? n })),
+    ...named.map((n) => ({ value: `named:${n}`, label: kindName(game, `named:${n}`) })),
   ]
 
   return (
@@ -279,7 +267,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
                   <div className="acct">
                     <span className="av"><Icon name="trophy" /></span>
                     <div>
-                      <div className="nm">{GAMES[b.gameId] ?? `Game ${b.gameId}`}</div>
+                      <div className="nm">{gameName(b.gameId)}</div>
                       <div className="id">#{b.gameId}</div>
                     </div>
                   </div>
@@ -352,9 +340,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
       <form className="card card-pad reveal d1" style={{ marginBottom: '1rem' }} onSubmit={setHand}>
         <div className="toolbar" style={{ marginBottom: 0 }}>
           <select className="select" aria-label="Game" value={game} onChange={(e) => { setGame(Number(e.target.value)); setKind('strongest') }}>
-            {Object.entries(GAMES).map(([id, name]) => (
-              <option key={id} value={id}>{name}</option>
-            ))}
+            {CARD_GAMES.map((id) => <option key={id} value={id}>{gameName(id)}</option>)}
           </select>
           <div className="input-ic">
             <Icon name="user" />
@@ -387,7 +373,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
             {(page?.setHands ?? []).map((h) => (
               <tr key={h.id}>
                 <td className="num">{h.id}</td>
-                <td>{GAMES[h.gameId] ?? h.gameId}</td>
+                <td>{gameName(h.gameId)}</td>
                 <td>{h.username}</td>
                 <td>{kindName(h.gameId, h.kind)}{h.note ? <div className="muted-sm">{h.note}</div> : null}</td>
                 <td><span className={`pill ${STATUS[h.status]?.cls ?? ''}`}>{STATUS[h.status]?.name ?? h.status}</span></td>
@@ -427,7 +413,7 @@ export default function CardDeal({ onExpired }: { onExpired: () => void }): Reac
               <tr key={r.roundId}>
                 <td className="num">{r.roundId}</td>
                 <td className="muted-sm">{time(r.at)}</td>
-                <td>{GAMES[r.gameId] ?? r.gameId}</td>
+                <td>{gameName(r.gameId)}</td>
                 <td>{goalName(r.gameId, r.goal)}<div className="muted-sm">{r.candidates} bộ chia</div></td>
                 <td><span className={`pill ${r.reached ? 'ok' : 'fail'}`}>{r.reached ? 'Đạt' : 'Không đạt'}</span></td>
                 <td>

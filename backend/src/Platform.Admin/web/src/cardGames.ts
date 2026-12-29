@@ -1,20 +1,21 @@
 // What every page of the "Game bài" section shares: the card games' names (game.card_game carries none), money and time as the
 // pages show them, and who a seat is (identity.player kind and label, V034).
+import { gameNameOf } from './gameNames'
 
-export const CARD_GAMES: Readonly<Record<number, string>> = {
-  1: 'Tiến Lên',
-  2: 'Sâm Lốc',
-  4: 'Mậu Binh',
-  5: 'Liêng',
-  6: 'Poker',
-  7: 'Xì Tố',
-  8: 'Phỏm',
-  603: 'Catte',
-  604: 'Cào Rùa',
+// The card games the portals play, as the pages' filters list them (LobbyGameNamesTests holds it to game.card_game). The six of
+// the Sunwin wire (1, 2, 4, 5, 7, 8) are open on neither portal: a row of one is named, no filter offers it.
+export const CARD_GAMES: readonly number[] = [3001, 2001, 2002, 2008, 2004, 2005, 6, 2007, 603, 604]
+
+// The family of a version (CLAUDE.md, "họ game và bản game"): what a page draws of a round — the last play, the stock, the hole
+// card — is the family's whichever version was played, and so are the names of a set hand. A family is known by its first id.
+const FAMILY: Readonly<Record<number, number>> = { 2001: 1, 3001: 1, 2002: 2, 2004: 4, 2005: 5, 2007: 7, 2008: 8 }
+
+export function cardFamily(gameId: number): number {
+  return FAMILY[gameId] ?? gameId
 }
 
 export function gameName(gameId: number): string {
-  return CARD_GAMES[gameId] ?? `Game ${gameId}`
+  return gameNameOf(gameId)
 }
 
 export function money(n: number): string {
@@ -134,7 +135,7 @@ const STEP_NAMES: Readonly<Record<string, string>> = {
 
 export function stepName(gameId: number, kind: string): string {
   if (kind === 'declare') {
-    return gameId === 8 ? 'Ù' : 'Báo Sâm'
+    return cardFamily(gameId) === 8 ? 'Ù' : 'Báo Sâm'
   }
   return STEP_NAMES[kind] ?? kind
 }
