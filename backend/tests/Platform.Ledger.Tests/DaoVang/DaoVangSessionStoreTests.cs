@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using Games.DaoVang;
+using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.DaoVang;
@@ -374,6 +376,46 @@ public sealed class DaoVangSessionStoreTests(PostgresFixture fixture)
         Assert.True(ended.AutoTaken);
         Assert.Equal(Paytable.Paid(Stake, Mines, 1), ended.Paid);
         Assert.Equal(Mines, ended.Mines);
+    }
+
+    /// <summary>
+    /// The admin's page of a player (V540, V1133), as the page's role reads it: an open session's stake has left the main account, so the
+    /// page says where it is, names its entry by the game, and drops it once the money is taken. The board stays out of it.
+    /// </summary>
+    [Fact]
+    public async Task The_admins_page_of_a_player_shows_an_open_session_until_its_money_is_taken()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await DaoVangWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        var watch = Guid.NewGuid();
+        await using var page = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        async Task<JsonNode> ReadAsync(string call)
+        {
+            await using var command = page.CreateCommand($"SELECT game.{call}::text");
+            command.Parameters.AddWithValue(player.Id);
+            return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
+        }
+
+        Assert.Null((await ReadAsync("admin_player_money($1)"))["daoVang"]);
+        var opened = (await world.Store.OpenAsync(player.Id, player.LoginId, Stake, Mines, [FirstGold], auto: false, watch, Ct)).Move!;
+
+        var session = (await ReadAsync("admin_player_money($1)"))["daoVang"]!.AsObject();
+        Assert.Equal(["gameId", "gold", "held", "id", "stake", "startedAt"], session.Select(field => field.Key).Order(StringComparer.Ordinal));
+        Assert.Equal((opened.SessionId, 607, Stake, 1, Paytable.Paid(Stake, Mines, 1)),
+            (session["id"]!.GetValue<long>(), session["gameId"]!.GetValue<int>(), session["stake"]!.GetValue<long>(), session["gold"]!.GetValue<int>(), session["held"]!.GetValue<long>()));
+        var seat = Assert.Single((await ReadAsync("admin_player_seats($1)")).AsArray())!;
+        Assert.Equal(("daovang", 607), (seat["family"]!.GetValue<string>(), seat["gameId"]!.GetValue<int>()));
+        var entry = (await ReadAsync("admin_player_statement($1, NULL, 1)"))[0]!;
+        Assert.Equal((LedgerReferenceKind.DaoVangSession, 607, -Stake), (entry["refKind"]!.GetValue<short>(), entry["gameId"]!.GetValue<int>(), entry["amount"]!.GetValue<long>()));
+        Assert.Empty((await ReadAsync("admin_player_lifetime($1)")).AsArray());
+
+        await world.Store.TakeAsync(player.Id, watch, Ct);
+        Assert.Null((await ReadAsync("admin_player_money($1)"))["daoVang"]);
+        Assert.Empty((await ReadAsync("admin_player_seats($1)")).AsArray());
+        var lifetime = Assert.Single((await ReadAsync("admin_player_lifetime($1)")).AsArray())!;
+        Assert.Equal((607, 1L, Stake, Paytable.Paid(Stake, Mines, 1) - Stake),
+            (lifetime["gameId"]!.GetValue<int>(), lifetime["rounds"]!.GetValue<long>(), lifetime["staked"]!.GetValue<long>(), lifetime["net"]!.GetValue<long>()));
     }
 
     private static async Task AssertLedgerHoldsAsync(TestDatabase db)

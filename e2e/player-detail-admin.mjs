@@ -4,7 +4,8 @@
 // email, a mail and an admin's act on it. The superadmin signs in with its password and the TOTP code of its otpauth URI, opens Quản lý ›
 // Người chơi, opens the player from the list, and the page says who it is (the number and the email in full), its main account holding
 // the grant, today's net, the seats it holds (none); then each tab — the statement's grant, the login and its address, the mail, the
-// admin's act — and back to the list. At 1280 and 400 px, no page error, no 5xx, no CSP violation.
+// admin's act —, an open Đào Vàng session (its stake is out of the main account: a tile, and where the player is), and back to the list.
+// At 1280 and 400 px, no page error, no 5xx, no CSP violation.
 //
 // Environment (set by e2e/player-detail-admin-local.mjs):
 //   E2E_ADMIN_URL       the admin host's own https origin
@@ -130,8 +131,24 @@ async function run(page, dir) {
   await page.screenshot({ path: path.join(dir, 'player-detail-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  // ---- Part B1 (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3): the account's writes, each with its reason, each checked in the database.
+  // ---- An open Đào Vàng session (V1133): the stake it holds is a tile and the session is where the player is; ended, both go.
   const id = process.env.E2E_PLAYER_ID;
+  psql(`INSERT INTO game.daovang_session (id, game_id, player_id, login_id, stake, mines, layout, opened, gold, held, watch_token, deadline_at, business_day)
+        SELECT nextval('game.daovang_session_id_seq'), 607, ${id}, max(l.id), 250000, 2, 3, '{5,6}', 2, 308000, gen_random_uuid(),
+               now() + interval '30 minutes', (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+          FROM identity.login AS l WHERE l.player_id = ${id}`);
+  const refresh = page.locator('button.pd-refresh');
+  const session = page.locator('.pd-tile.game', { hasText: 'Phiên Đào Vàng đang mở' });
+  await refresh.click();
+  step('an open Đào Vàng session: its stake, what taking it now pays, and where the player is',
+    await shown(session.locator('strong', { hasText: vnd(250000) })) && await shown(session.filter({ hasText: `2 ô vàng · nhận ngay ${vnd(308000)}` }))
+    && await shown(page.locator('.pd-seats li', { hasText: 'Phiên Đào Vàng' })));
+  await page.screenshot({ path: path.join(dir, 'player-detail-session-1280.png'), fullPage: true });
+  psql(`UPDATE game.daovang_session SET status = 2, ended_at = now() WHERE player_id = ${id} AND status = 1`);
+  await refresh.click();
+  step('the session ended: neither is left', await gone(session) && await shown(page.locator('.pd-empty', { hasText: 'Không ngồi bàn nào' })));
+
+  // ---- Part B1 (docs/THIET-KE-CHI-TIET-NGUOI-CHOI.md §3): the account's writes, each with its reason, each checked in the database.
   const modal = page.locator('.pd-modal');
   const act = async (button, fill) => {
     await hero.locator(button).first().click();

@@ -28,7 +28,7 @@ const LABELS: Record<number, { name: string; cls: string }> = {
 const ACCOUNTS: Record<number, string> = { 1: 'Ví chính', 2: 'Két', 3: 'Ví bàn (bàn bài)', 69: 'Ví bàn Poker AOF' }
 const FAMILY: Record<string, string> = {
   card: 'Bàn bài', poker: 'Bàn Poker AOF', chan: 'Bàn Chắn', coup: 'Bàn Cờ Úp', xidach: 'Bàn Xì Dách', blackjack: 'Phòng Blackjack',
-  banca: 'Bàn Bắn Cá', trenduoi: 'Phiên Trên Dưới',
+  banca: 'Bàn Bắn Cá', trenduoi: 'Phiên Trên Dưới', daovang: 'Phiên Đào Vàng',
 }
 // identity.login.revoke_reason (V003, V005): why a login ended when it was revoked.
 const REVOKED: Record<number, string> = { 1: 'Đăng xuất', 2: 'Thu hồi (token dùng lại)', 3: 'Đăng nhập nơi khác' }
@@ -130,7 +130,7 @@ function Tile({ tone, label, value, sub, icon, index }: {
     <div className={`pd-tile ${tone}`} style={{ '--i': index } as CSSProperties}>
       <span className="pd-tile-icon">{icon}</span>
       <span className="pd-kicker">{label}</span>
-      <strong><Running value={value} /></strong>
+      <strong style={{ '--n': money(value).length } as CSSProperties}><Running value={value} /></strong>
       {sub ? <span className="pd-tile-sub">{sub}</span> : null}
     </div>
   )
@@ -224,6 +224,12 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
   }
   if (purse.trenDuoi) {
     tiles.push({ tone: 'game', label: 'Phiên Trên Dưới đang mở', value: purse.trenDuoi.credit, sub: `cược ${money(purse.trenDuoi.stake)}`, icon: <Icon name="bolt" /> })
+  }
+  if (purse.daoVang) {
+    tiles.push({
+      tone: 'game', label: 'Phiên Đào Vàng đang mở', value: purse.daoVang.stake,
+      sub: `${purse.daoVang.gold} ô vàng · nhận ngay ${money(purse.daoVang.held)}`, icon: <Icon name="bolt" />,
+    })
   }
   if (purse.withdrawalsHeld.length > 0) {
     tiles.push({
@@ -341,7 +347,7 @@ export default function PlayerDetail({ id, onBack, onExpired }: { id: number; on
           </div>
           <p className="pd-hint">
             {span === 'lifetime'
-              ? 'Trọn đời theo thống kê: các game theo ván và bàn bài. Slot, Trên Dưới, Lô Đề, Bắn Cá xem ở cửa sổ ngày.'
+              ? 'Mọi ván đã kết thúc, ở mọi game, từ khi tạo tài khoản. Không gồm ván đang chơi, tiền chia hũ ở game bàn và tip.'
               : `Mọi bút toán trên ví chính từ ${when(span === 'today' ? detail.today.from : detail.week.from)} (sổ cái thô giữ 30 ngày).`}
           </p>
         </section>

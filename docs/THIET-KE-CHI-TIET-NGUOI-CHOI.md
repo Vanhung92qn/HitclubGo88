@@ -125,12 +125,12 @@ Quy ước đường dẫn: `GH` = `backend/src/Platform.GameHost`, `INF` = `bac
 | Khối | Hiện gì | Nguồn |
 |---|---|---|
 | Đầu trang | ảnh đại diện; tên đăng nhập; tên hiển thị; id; loại; nhãn (sửa tại chỗ như danh sách); tài khoản thử; **trạng thái**; ngày tạo + IP lúc tạo; SĐT, email và Telegram; các hạn chế đang có kèm hạn; các nút thao tác (B1–B3) | `identity.player` (V003, V034, V432), `identity.phone_link` (V490), `identity.player_email` (V492), `identity.player_restriction` (§6) |
-| Tiền | ví chính; két; ví bàn (AK 3); ví bàn Poker (AK 69); phiên Bắn Cá đang mở (ký quỹ AK 72); phiên Trên Dưới đang mở (AK 29); yêu cầu rút đang giữ (AK 91) | `ledger.account` theo chủ; `game.banca_session`, `game.trenduoi_session`, `game.admin_money_adjust` |
+| Tiền | ví chính; két; ví bàn (AK 3); ví bàn Poker (AK 69); phiên Bắn Cá đang mở (ký quỹ AK 72); phiên Trên Dưới đang mở (AK 29); phiên Đào Vàng đang mở (AK 79, từ V1133); yêu cầu rút đang giữ (AK 91) | `ledger.account` theo chủ; `game.banca_session`, `game.trenduoi_session`, `game.daovang_session`, `game.admin_money_adjust` |
 | Nạp / rút / cộng-trừ | lịch sử lệnh của người này (đã có) + tổng nạp, tổng rút trọn đời | `game.admin_money_adjust_list` (đã có), thêm tổng |
 | Giftcode | các lần dùng mã của người này (đã có, chỉ superadmin) | V520–V521 |
-| Lãi lỗ | hôm nay và 7 ngày (ngày nghiệp vụ VN): ròng trên ví chính theo game, mọi game; trọn đời theo game, theo thống kê | `game.admin_player_nets` (bút toán ví chính từ mốc, theo game); `report.player_lifetime(p)` (các game theo ván + bàn bài; không có slot, Trên Dưới, Lô Đề, Bắn Cá) |
+| Lãi lỗ | hôm nay và 7 ngày (ngày nghiệp vụ VN): ròng trên ví chính theo game, mọi game; trọn đời theo game: mọi ván đã kết, mọi game | `game.admin_player_nets` (bút toán ví chính từ mốc, theo game); `game.admin_player_lifetime`: `report.player_lifetime(p)` của thống kê, cộng chín game thống kê chưa biết, đọc từ bảng ván của chúng (§2.3) |
 | Sao kê ví chính | mọi bút toán ví chính, mới nhất trước: lúc, game hoặc nguồn, loại giao dịch, số tiền, số dư sau. Đúng từng đồng, đọc theo chỉ mục `(account_id, account_seq)` | `game.admin_player_statement` + `game.admin_reference_game` (game của một tham chiếu) |
-| Đang ở đâu | phiên đăng nhập còn sống không; ghế đang ngồi (bàn bài, Poker AOF, Chắn, Cờ Úp, Xì Dách, Blackjack: game, bàn, từ lúc); phiên Bắn Cá / Trên Dưới đang mở; lượt slot gần nhất | `identity.login`; các bảng ghế `left_at IS NULL`; khuôn CTE "busy" của `game.admin_bot_wallets` (V442:64-78) |
+| Đang ở đâu | phiên đăng nhập còn sống không; ghế đang ngồi (bàn bài, Poker AOF, Chắn, Cờ Úp, Xì Dách, Blackjack: game, bàn, từ lúc); phiên Bắn Cá / Trên Dưới / Đào Vàng đang mở; lượt slot gần nhất | `identity.login`; các bảng ghế `left_at IS NULL`; khuôn CTE "busy" của `game.admin_bot_wallets` (V442:64-78) |
 | Phiên & thiết bị | các lần đăng nhập: lúc tạo, dùng gần nhất, hết hạn, thu hồi + lý do, IP, user agent, device id, nền tảng. Giữ 180 ngày sau khi hết | `identity.login` (V003:109-134) |
 | Thư | thư còn trong hộp (thư người chơi đã xoá không hiện: chỉ mục của hộp chỉ phủ thư chưa xoá); đã đọc chưa | `game.admin_player_mail` (đọc `lobby.mail`) |
 | Nhật ký | mọi thao tác admin lên người này | `audit.event WHERE target = 'player:<id>'`; `identity.phone_event`; lịch sử `player_restriction` |
@@ -152,6 +152,13 @@ Quy ước đường dẫn: `GH` = `backend/src/Platform.GameHost`, `INF` = `bac
   - Thư đọc qua schema `game`, không phải `lobby`: `backoffice_app` không có USAGE trên `lobby`, và không nới thêm.
   - `game.admin_reference_game(kind, id)` trả game của một tham chiếu sổ cái (đọc theo khoá chính bảng ván). Chỉ hai hàm sao kê / ròng gọi
     nó; `backoffice_app` không gọi được.
+  - 🔴 **Loại tham chiếu mới của sổ cái phải có một dòng ở đây**: trong hàm này (tiền của ván), hoặc trong `REFERENCE_NAMES`
+    (`web/src/gameNames.ts`, tiền không thuộc game nào). Chín game thêm sau V540 không có (Keno 2415, Bát Môn, Tam Hoa, Đào Vàng, Plinko,
+    Number Game, Hắc Hồng, Cò Quay Nga, Long Tu) nên trang ghi "Loại 39", cho tới V1133 (2026-12-29). `LobbyGameNamesTests` so hai
+    danh sách với `LedgerReferenceKind`: thiếu là đỏ.
+  - **Trọn đời**: thống kê của P7b (`report.round_positions`) không biết chín game ấy, và cũng không nén, không xoá ván của chúng, nên
+    `game.admin_player_lifetime` đọc thẳng bảng ván. 🔴 Khi P7b nhận một game trong số đó thì bỏ nó khỏi hàm này trong cùng migration, nếu
+    không nó bị đếm hai lần; cùng bài kiểm trên giữ điều đó.
 - **Quyền thêm cho `admin_board_reader`:** đúng các cột cần (`identity.login` đủ cột trừ `handle`; `ledger.entry`, `ledger.transaction`
   phần đọc; `lobby.mail` trừ nội dung; `(id, game_id)` của mọi bảng ván). `backoffice_app` vẫn không đọc được `password_hash`.
 - **Chỉ mục mới:** `audit.event (target, id DESC) WHERE target IS NOT NULL` cho nhật ký admin theo người.

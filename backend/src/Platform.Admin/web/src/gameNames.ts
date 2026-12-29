@@ -107,6 +107,7 @@ export function gameNameOf(gameId: number | null | undefined): string {
 }
 
 // What a ledger entry of no game came from (Platform.Core's LedgerReferenceKind): the sign-up's coins, the safe, a money order, a giftcode…
+// A round's entry reads its game (game.admin_reference_game). A kind in neither turns LobbyGameNamesTests red.
 export const REFERENCE_NAMES: Readonly<Record<number, string>> = {
   1: 'Tài khoản',
   8: 'Két',
@@ -115,6 +116,7 @@ export const REFERENCE_NAMES: Readonly<Record<number, string>> = {
   33: 'Tip Dealer',
   35: 'Nạp / rút / cộng-trừ',
   36: 'Giftcode',
+  41: 'Thưởng nhiệm vụ',
 }
 
 // A ledger transaction's kind (ledger.transaction_kind).

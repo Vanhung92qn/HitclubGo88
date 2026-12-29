@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Games.NumberGame;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games;
@@ -365,6 +366,35 @@ public sealed class NumberGameRoundStoreTests(PostgresFixture fixture)
         Assert.Equal(house, await world.HouseCapitalAsync());
         Assert.Equal(Ten, await world.ReturnedAsync(after.At(1).Id, player));
         Assert.Equal(Ten, await world.ReturnedAsync(after.At(3).Id, player));
+    }
+
+    /// <summary>
+    /// The lifetime of a player on the admin's page (game.admin_player_lifetime, V1133) reads this game's own rows, a position a window: a
+    /// round voided after its first window paid is one voided round, and nets what the wallet does.
+    /// </summary>
+    [Fact]
+    public async Task A_round_voided_part_way_is_one_round_of_a_players_lifetime_and_nets_what_the_wallet_does()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await NumberGameWorld.CreateAsync(db, Ct);
+        var player = await world.Players.PlayerAsync(Funds, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var state = await world.OpenAsync(lease, NumberGameWorld.Turbo, Ct);
+        await world.TakeAsync(state.Round.Id, player, Over, Ten, Ct);
+        await world.TakeAsync(state.Round.Id, player, Warrior2, Ten, Ct);
+        async Task<JsonArray> LifetimeAsync() =>
+            JsonNode.Parse((await db.ScalarAsync<string>($"SELECT game.admin_player_lifetime({player.Id})::text"))!)!.AsArray();
+
+        await world.CloseAndSettleOnAsync(lease, state.Round.Id, 1, Ct);
+        Assert.Empty(await LifetimeAsync()); // still being played
+        Assert.True(await world.Store.FreezeForVoidAsync(lease, state.Round.Id, Ct));
+        Assert.True(await world.Store.VoidAsync(lease, state.Round.Id, Ct));
+
+        // The first window's Over lost on ball 1; the Warrior bet, waiting for the third, came back.
+        Assert.Equal(Funds - Ten, await world.BalanceAsync(player.Main, Ct));
+        var line = Assert.Single(await LifetimeAsync())!;
+        Assert.Equal((609, 0L, 1L, 2 * Ten, -Ten), (line["gameId"]!.GetValue<int>(), line["rounds"]!.GetValue<long>(), line["voidedRounds"]!.GetValue<long>(),
+            line["staked"]!.GetValue<long>(), line["net"]!.GetValue<long>()));
     }
 
     [Fact]

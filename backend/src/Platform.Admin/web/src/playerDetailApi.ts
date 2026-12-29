@@ -44,13 +44,15 @@ export interface DetailMoney {
   accounts: { kind: number; balance: number }[]
   banca: { id: number; gameId: number; deskId: number; seat: number; buyIn: number; topUps: number; openedAt: string; escrow: number | null } | null
   trenDuoi: { id: number; gameId: number; stake: number; credit: number; startedAt: string } | null
+  /** stake: what its escrow holds; held: what taking the money now pays. */
+  daoVang: { id: number; gameId: number; stake: number; gold: number; held: number; startedAt: string } | null
   withdrawalsHeld: { id: number; amount: number; createdAt: string; held: number }[]
   orders: { deposited: number; withdrawn: number; added: number; taken: number }
   giftcodes: { count: number; amount: number }
 }
 
 export interface DetailSeat {
-  family: 'card' | 'poker' | 'chan' | 'coup' | 'xidach' | 'blackjack' | 'banca' | 'trenduoi'
+  family: 'card' | 'poker' | 'chan' | 'coup' | 'xidach' | 'blackjack' | 'banca' | 'trenduoi' | 'daovang'
   gameId: number
   tableId?: number
   deskId?: number

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Platform.Core.Ledger;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Maintenance;
 using Platform.Ledger.Tests.Infrastructure;
@@ -105,6 +107,57 @@ public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
         Assert.Equal(games.Except(SunwinWire).Except(NoAutoLose), rows.Order());
     }
 
+    /// <summary>
+    /// The page of a player names what each entry of its main account came from: a game, by game.admin_reference_game (V540, V1133), or a
+    /// line of its own (gameNames.ts, REFERENCE_NAMES). The rounds of nine games read "Loại 39" there, or a dash, until 2026-12-29.
+    /// </summary>
+    [Fact]
+    public async Task Every_reference_a_wallets_money_can_have_is_named_on_the_admins_page_of_a_player()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var kinds = typeof(LedgerReferenceKind).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .ToDictionary(field => field.Name, field => (short)field.GetRawConstantValue()!);
+        var function = await db.ScalarAsync<string>("SELECT pg_get_functiondef('game.admin_reference_game(smallint, bigint)'::regprocedure)");
+        var ofAGame = KindOfAGame().Matches(function).Select(line => short.Parse(line.Groups[1].Value, CultureInfo.InvariantCulture)).ToHashSet();
+        var source = await AdminPageSourceAsync("gameNames.ts");
+        var list = source[source.IndexOf("export const REFERENCE_NAMES", StringComparison.Ordinal)..source.IndexOf("export const TRANSACTION_NAMES", StringComparison.Ordinal)];
+        var named = NamedGame().Matches(list).Select(line => short.Parse(line.Groups[1].Value, CultureInfo.InvariantCulture)).ToHashSet();
+        // The moves between the house's own accounts: in no player's wallet.
+        short[] houses = [LedgerReferenceKind.CardRakeCollection, LedgerReferenceKind.HouseFundMove, LedgerReferenceKind.PromoBudgetMove];
+
+        // It saw both lists, and every table of the function may be read by the function's owner.
+        Assert.Contains(LedgerReferenceKind.GameRound, ofAGame);
+        Assert.Contains(LedgerReferenceKind.SafeTransfer, named);
+        foreach (var kind in ofAGame)
+        {
+            Assert.True(await db.ScalarAsync<bool>(string.Create(CultureInfo.InvariantCulture, $"SELECT game.admin_reference_game({kind}::smallint, 0) IS NULL")));
+        }
+
+        Assert.DoesNotContain(kinds, kind => !ofAGame.Contains(kind.Value) && !named.Contains(kind.Value) && !houses.Contains(kind.Value));
+    }
+
+    /// <summary>
+    /// The lifetime of the same page counts each game's rounds, and once: by the statistics (report.round_positions; a card table's stack by
+    /// report.stack_round_positions), or from the game's own rows (game.admin_player_lifetime, V1133). The same nine games were in neither.
+    /// </summary>
+    [Fact]
+    public async Task Every_games_rounds_are_counted_once_in_the_lifetime_of_a_player()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        async Task<string> DefinitionAsync(string function) => (await db.ScalarAsync<string>($"SELECT pg_get_functiondef('{function}'::regprocedure)"))!;
+        var statistics = await DefinitionAsync("report.round_positions(timestamptz, timestamptz, bigint[])")
+            + await DefinitionAsync("report.stack_round_positions(timestamptz, timestamptz, bigint[])");
+        var page = await DefinitionAsync("game.admin_player_lifetime(bigint)");
+        // Of a game, and no round of it: a sitting's chips, a pop, a tip — and Poker AOF, which no portal of this line plays.
+        string[] noRounds = ["card_seat", "jackpot_pop", "live_tip", "poker_hand", "poker_seat"];
+        var rounds = TableOfAGame().Matches(await DefinitionAsync("game.admin_reference_game(smallint, bigint)"))
+            .Select(line => line.Groups[1].Value).Distinct().Except(noRounds).ToList();
+
+        Assert.Contains("round", rounds);
+        Assert.Contains("batmon_round", rounds);
+        Assert.All(rounds, table => Assert.Single(new[] { statistics, page }, definition => definition.Contains($"game.{table} AS ", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task Every_jackpot_of_a_game_the_switch_holds_is_named_as_its_game()
     {
@@ -122,6 +175,12 @@ public sealed partial class LobbyGameNamesTests(PostgresFixture fixture)
 
     [GeneratedRegex(@"^  (\d+): '[^']+',\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex NamedGame();
+
+    [GeneratedRegex(@"^\s+WHEN (\d+)\s+THEN ", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex KindOfAGame();
+
+    [GeneratedRegex(@"^\s+WHEN \d+\s+THEN \(SELECT \w\.game_id FROM game\.(\w+) AS ", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex TableOfAGame();
 
     [GeneratedRegex(@"^export const CARD_GAMES: readonly number\[\] = \[([\d, ]+)\]\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex CardGamesOffered();

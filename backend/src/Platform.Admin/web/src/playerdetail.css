@@ -137,6 +137,7 @@
 .pd-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .8rem; }
 .pd-tile {
   --tone: var(--pd-accent);
+  container-type: inline-size;
   position: relative;
   overflow: hidden;
   display: flex; flex-direction: column; gap: .2rem;
@@ -166,10 +167,16 @@
 }
 .pd-tile-icon .ic { width: 1.1rem; height: 1.1rem; }
 .pd-tile:hover .pd-tile-icon { transform: rotate(-8deg) scale(1.08); }
-.pd-tile strong { font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--tone); margin-top: .15rem; }
+/* The label stops before the icon and the number starts under it; the number is as large as its characters (--n) let it be in the tile. */
+.pd-tile .pd-kicker { min-height: 1.6rem; padding-right: 2.4rem; }
+.pd-tile strong {
+  --most: 1.45rem;
+  font-size: min(var(--most), calc(100cqi / (var(--n, 1) * .6)));
+  font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; color: var(--tone); margin-top: .15rem;
+}
 .pd-tile-sub { color: var(--text-muted); font-size: .78rem; }
 .pd-tile.main { --tone: var(--pd-accent); }
-.pd-tile.main strong { font-size: 1.6rem; }
+.pd-tile.main strong { --most: 1.6rem; }
 .pd-tile.safe { --tone: var(--pd-sky); }
 .pd-tile.stack { --tone: var(--pd-violet); }
 .pd-tile.in { --tone: var(--pd-green); }
