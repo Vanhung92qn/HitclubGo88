@@ -2864,18 +2864,18 @@ Bản xin phát hành cho tới 20:06 ngày 28/12, nay thay bằng `*-2812c` (m�
 
 ### Vá chờ gói kế tiếp — AZ3 âm thanh sau khi rời Kho Báu Aztec (28/12, phiếu 04), sau bản build `661ff3822`
 
-**Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `443d3a6f4`, Hitclub `9dfb68d73` (chưa push).
+**Đã build trong `*-2912` (mục cuối tệp), chưa phát hành.** Go88 `443d3a6f4`, Hitclub `9dfb68d73` (chưa push).
 
 - **Lỗi** (chat 53 thấy): rời bàn giữa ván thì game còn gọi `playSfx`, `stopSfx` qua manager đã huỷ và ném lỗi. Hẹn giờ ném lỗi thì engine gọi lại ở mỗi khung, nên một tiếng hụt thành hàng chục lỗi. Không chạm tiền, người chơi không thấy.
 - **Vá**: ba hàm kiểm "ván này còn hiệu lực" hỏi manager có tồn tại không; nay hỏi `cc.isValid`, như bảng thắng của chính game (`T782/C6_AZTEC_WinPanel.ts:280`). `T783/C6_AZTEC_ReelGroupController.ts:306`, `:559` và `T783/C6_AZTEC_ReelMotorBase.ts:567` (Hitclub `T784`).
 - **Đo trên Preview, mã nguồn thật** (`az-leave3.mjs` của làn: cho thác chạy liên tục rồi rời bàn): Hitclub trước vá 58 lỗi, sau vá 0 ở hai lượt, trong khi hẹn giờ vẫn nổ muộn 35 và 42 lần; Go88 sau vá 0, nổ muộn 40 lần.
 - **Chơi bình thường không bị chặn**: bản sao của `go88-2812c` có thêm AZ3, `aztec-flow` với máy chủ thật 46 PASS, 0 FAIL.
 - **Chưa vá**: `SpinController`, `WinAnimation`, `PopupResult` còn gọi âm thanh mà chỉ hỏi manager có tồn tại. Chưa thấy chỗ nào trong đó ném lỗi.
-- **Chưa kiểm**: bản build thật. Khi có, bỏ dòng `playSfx` khỏi danh sách `TEARDOWN` của `e2e/genb-aztec-flow.mjs` rồi chạy lại.
+- Bản build thật: đã đo, xem mục `*-2912` ở cuối tệp. `e2e/genb-aztec-flow.mjs` không còn tha lỗi `playSfx`, nên bản trước AZ3 chạy bài này có thể đỏ.
 
 ### Vá chờ gói kế tiếp — hình tiếng Việt của bốn slot v3 (28/12, phiếu 04), sau bản build `661ff3822`
 
-**Chủ duyệt 28/12. Đã vá ở nguồn hai cổng, chưa build, chưa phát hành.** Go88 `8b1227687` + `def0d1e73`, Hitclub `c1a3fccdb` + `ddde7a18a` (chưa push), nằm sau AZ3.
+**Chủ duyệt 28/12. Đã build trong `*-2912` (mục cuối tệp), chưa phát hành.** Go88 `8b1227687` + `def0d1e73`, Hitclub `c1a3fccdb` + `ddde7a18a` (chưa push), nằm sau AZ3.
 Bốn game: Nhịp Điệu Sân Cỏ 631 (9710), Thỏ Ngố 632 (9697), Khủng Long 633 (9809), Sư Tử Hộ Vệ 634 (9775).
 
 - **Người chơi thấy khác**: chữ nằm trong hình đổi sang tiếng Việt ở màn mở, nút, bảng miễn phí, thắng lớn, hũ, bảng luật, lịch sử, cài đặt. Hộp thông báo của 9809 và 9775 hiện đủ dấu.
@@ -2900,4 +2900,58 @@ Bốn game: Nhịp Điệu Sân Cỏ 631 (9710), Thỏ Ngố 632 (9697), Khủng
 - Khoảng 235 ảnh mỗi cổng: 0 hình trống, 0 chữ thiếu trong phông, 0 lỗi. Trả phông cũ vào hộp thông báo thì phép kiểm báo "lacks áựàảấạ", gỡ một hình thì báo "no picture".
 - Cỡ hình: cỡ ghi trong tệp khác cỡ của hình tiếng Việt ở khoảng 80 chỗ, nhưng lúc chạy hình tự lấy cỡ của nó. Đo lúc chạy, không kết luận từ con số trong tệp.
 - **Có đủ trong gói**: trên hai bản `*-2812c`, 318 hình, phông, chất liệu, hoạt hình mà bộ tiếng Việt trỏ tới đều tải được theo mã và lên hình; một mã giả thêm vào thì bị báo thiếu.
-- **Chưa kiểm**: bản build có các vá này, ván thật với máy chủ trên hình mới, điện thoại.
+- **Chưa kiểm**: điện thoại. Bản build và ván thật đã kiểm, xem mục `*-2912` ngay dưới.
+
+### Vá V-TH-2 (TH6) — năm nút của Tam Hoa gọi nhầm lớp của Hắc Hồng (29/12, phiếu 04), sau bản build `661ff3822`
+
+**Đã build trong `*-2912` (mục dưới), chưa phát hành.** Go88 `37bd32d67`, Hitclub `cd51cb7f3` (chưa push). 🔴 Trùng tên với V-TH-2 của gói Z (`0c346d0df`, lịch sử dài dần) nhưng là lỗi khác.
+
+- **Lỗi**: cảnh và hai popup chép từ Hắc Hồng còn năm sự kiện mang mã lớp của Hắc Hồng, mà node đích chỉ có lớp của Tam Hoa, nên bấm không có gì xảy ra. Người chơi gặp ở hai nút lật trang của danh sách người chơi: chỉ xem được 24 người đầu.
+- **Vá**: đổi `_componentId`, cùng dòng ở hai cổng, dưới `assets/subgames/dynastywheel/`:
+
+| Tệp | Nút | Lớp mới |
+|---|---|---|
+| `_frompack/DW_PopupPlayerList.prefab:1440`, `:1499` | lật trang danh sách người chơi | `DWPopupPlayerList` |
+| `_frompack/DW_PopupFAQRemote.prefab:1949`, `:2012` | lật trang bảng luật (đang ẩn, luật có một trang) | `DWPopupFAQRemote` |
+| `DynastyWheel/TamHoa.fire:15966` | đóng khung chat (đang ẩn) | `DWChatController` |
+
+- **Đã kiểm ở nguồn**: ba mã lớp tính lại từ uuid trong `.meta`; node đích có lớp mới, lớp mới có đúng hàm được gọi. Quét mọi nút của client trước và sau: đúng năm dòng biến mất, không dòng mới (Go88 167 còn 162, Hitclub 185 còn 180).
+- **Không vá**: `contentLSC.prefab:1060` và `contentLshDW.prefab:2097`, nút ẩn của tính năng chết ([`HOP-DONG-TAM-HOA.md`](HOP-DONG-TAM-HOA.md) §12, TH5).
+
+### Bản build `*-2912` — `*-2812c` cộng AZ3, hình tiếng Việt bốn slot v3, V-TH-2 (29/12, phiếu 04), CHƯA phát hành
+
+| Bản | Commit client | Mã bản | Tệp | Bảng băm |
+|---|---|---|---|---|
+| `_build/hitclub-2912` | `cd51cb7f3` | `97f08c7dcab3abef` | 12.628 | `2ca031c95b563ef98f6ab1bc0dc8ca36ab5087a93d45c29fa46a284ba4338136` |
+| `_build/go88-2912` | `37bd32d67` | `7b702ff1411a8ba9` | 12.611 | `48b3b18a28c44fd198941eecd59c1b788cb1a72e4477c846a52ab1cb77f8f84b` |
+
+- **Khác `*-2812c` chỗ nào**, hai cổng như nhau:
+  - bốn gói `ktek_slotv3_*`: hơn 303 tệp. Danh sách tài nguyên không thêm, không bớt mã nào; Cocos chỉ gói lại theo hình mà cảnh trỏ tới;
+  - gói `dynastywheel` (Tam Hoa): ba tệp và bảng kê của gói;
+  - tệp mã `assets/main/index.js`: đúng hai module của AZ3; bốn tệp ghi tên theo nó đổi theo.
+  - Engine và mọi tệp khác trùng byte.
+- Bước đổi tên sáu hình chạy trước khi làm bảng băm; bảng băm tính lại lần hai trùng; chạy thử phát hành qua. Hai FAIL của phép kiểm sau build là hai mục đã biết.
+
+**Chơi thử trên chính hai bản, máy chủ thật ở máy** (mã server main `fa7164b1f`, build lại trước khi chạy):
+
+| Bài (`e2e/`) | Hitclub | Go88 |
+|---|---|---|
+| Đăng nhập, sảnh, tải lại trang, đăng nhập lại (`closed`) | 28 PASS | 28 PASS |
+| Vào, ra, vào lại 621 (`reenter-flow`) | đạt | đạt |
+| Tam Hoa 602 (`look-flow`): lật danh sách người chơi bằng nút của client | 10 PASS, `deadPageButtonsMended: 0` | 10 PASS, `deadPageButtonsMended: 0` |
+| Kho Báu Aztec (`aztec-flow`), không tha `playSfx` | 46 PASS, 0 lỗi ném ra | 46 PASS, 0 lỗi ném ra |
+| Khung trục còn quay sau khi rời bàn, 0 lỗi | 122 | 141 |
+| Nhịp Điệu Sân Cỏ 631 (`pitchrhythm-flow`) | 29 PASS | 29 PASS |
+| Thỏ Ngố 632 (`thongo-flow`) | 29 PASS | 29 PASS |
+| Khủng Long 633 (`khunglong-flow`) | 40 PASS | 40 PASS |
+| Sư Tử Hộ Vệ 634 (`guardianlions-flow`) | 32 PASS | 32 PASS |
+
+- **Đối chứng**: trên `hitclub-2812c`, bài Tam Hoa phải tự nối 2 nút hỏng mới lật được trang.
+- **Mở lại từng bảng của bốn slot trên bản build** (không máy chủ, 231 ảnh ở Hitclub, 236 ở Go88): cùng bộ hình như lượt Preview 28/12, 0 hình trống, 0 lỗi; 318 tài nguyên tiếng Việt đều tải được theo mã.
+- **"Chi tiết cược" với ván thật**, một ván thường và một ván có vòng miễn phí, trang tổng kết và lưới quay, cả bốn game: mọi nhãn và số tiền hiện đủ.
+  - 🔴 Bản đang chạy `*-2812c` mất chữ ở đây: "Tổng kết" ra "Tng kt" (cả bốn game), "Chơi thường", "Game thường" ra "CHI THNG", "GAME THNG" (9697, 9710), vì phông của bản tiếng Anh không có dấu. Bản này hết, nhờ phông của bộ tiếng Việt.
+    Mở bảng không có máy chủ thì các nhãn đó trống, nên lượt Preview không thấy.
+  - 9775: mã phiên dài bị nút đóng che vài chữ. Bản tiếng Anh cũng vậy, của game, không vá.
+- Mở game không tải nhiều tệp hơn bản cũ: 604, 490, 438, 446 tệp ở 9697, 9710, 9775, 9809, so với 624, 516, 488, 530 (Hitclub, hai lượt chụp gần giống nhau).
+- `guardianlions-flow` đòi ít nhất 6 dòng ở lịch sử nổ hũ, trong khi client 634 xin mỗi trang 5 dòng (9697, 9710 xin 7), nên đỏ cả trên bản đang chạy. Nay bài đòi đúng số dòng client xin.
+- **Chưa kiểm**: điện thoại và máy thật. Các bài của những game khác không chạy lại, vì không tệp nào của chúng đổi.

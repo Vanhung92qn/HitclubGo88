@@ -1415,12 +1415,24 @@ và đưa ô Kho Báu Aztec về lại diện bảo trì. Commit client `cf12b72
 
 ### Vá chờ gói kế tiếp — AZ3 âm thanh sau khi rời Kho Báu Aztec (28/12, phiếu 04), sau bản build `cf12b7261`
 
-**Đã vá ở nguồn, chưa build, chưa phát hành.** `9dfb68d73` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelGroupController.ts:306`, `:559` và `T784/C6_AZTEC_ReelMotorBase.ts:567`. Người chơi không thấy khác.
+**Đã build trong `hitclub-2912` (mục cuối tệp), chưa phát hành.** `9dfb68d73` trên `portal/hitclub-m1` (chưa push), tệp `T784/C6_AZTEC_ReelGroupController.ts:306`, `:559` và `T784/C6_AZTEC_ReelMotorBase.ts:567`. Người chơi không thấy khác.
 Lỗi, số đo, chỗ chưa vá: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
 
 ### Vá chờ gói kế tiếp — hình tiếng Việt của bốn slot v3 (28/12, phiếu 04), sau bản build `cf12b7261`
 
-**Chủ duyệt 28/12. Đã vá ở nguồn, chưa build, chưa phát hành.** `c1a3fccdb` + `ddde7a18a` trên `portal/hitclub-m1` (chưa push), nằm sau AZ3. 41 tệp `.fire` và `.prefab` của 9697, 9710, 9775, 9809 (gid 632, 631, 634, 633), giống Go88 từng tệp.
+**Chủ duyệt 28/12. Đã build trong `hitclub-2912` (mục cuối tệp), chưa phát hành.** `c1a3fccdb` + `ddde7a18a` trên `portal/hitclub-m1` (chưa push), nằm sau AZ3. 41 tệp `.fire` và `.prefab` của 9697, 9710, 9775, 9809 (gid 632, 631, 634, 633), giống Go88 từng tệp.
 
 - Người chơi thấy khác: chữ trong hình của bốn game đổi sang tiếng Việt, hộp thông báo của 9809 và 9775 hiện đủ dấu.
 - Đã mở từng bảng trên Preview của cổng này: 0 hình trống, 0 chữ thiếu, 0 lỗi. Danh sách chỗ còn tiếng Anh, cách kiểm, việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Vá V-TH-2 (TH6) — năm nút của Tam Hoa gọi nhầm lớp của Hắc Hồng (29/12, phiếu 04), sau bản build `cf12b7261`
+
+**Đã build trong `hitclub-2912` (mục dưới), chưa phát hành.** `cd51cb7f3` trên `portal/hitclub-m1` (chưa push), năm dòng `_componentId` trong ba tệp của `assets/subgames/dynastywheel/`, giống Go88 từng byte.
+Người chơi thấy khác: hai nút lật trang của danh sách người chơi ở Tam Hoa bấm được. Lỗi, các dòng, cách kiểm của cả hai cổng: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
+
+### Bản build `hitclub-2912` — `hitclub-2812c` cộng AZ3, hình tiếng Việt bốn slot v3, V-TH-2 (29/12, phiếu 04), CHƯA phát hành
+
+Commit client `cd51cb7f3`, mã bản `97f08c7dcab3abef`, 12.628 tệp, bảng băm `2ca031c95b563ef98f6ab1bc0dc8ca36ab5087a93d45c29fa46a284ba4338136`.
+
+- Người chơi thấy khác so với bản đang chạy: chữ trong hình của bốn slot v3 là tiếng Việt; nhãn "Tổng kết", "Chơi thường", "Game thường" ở "Chi tiết cược" hết mất chữ; Tam Hoa lật được trang danh sách người chơi.
+- Tám bài chơi thử với máy chủ thật ở máy đều đạt, 0 mục trượt. Số đo của cả hai cổng, khác bản cũ chỗ nào, việc chưa kiểm: mục cùng tên của [`../go88/VA-CLIENT.md`](../go88/VA-CLIENT.md).
